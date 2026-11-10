@@ -2561,10 +2561,11 @@ var MeetDay = (function () {
     var boarded = {}; boards.forEach(function (b) { boarded[String(b.name || '').trim().toLowerCase() + '|' + b.date] = 1; });
     var groups = groupMeets(S().meets || [], s.athletes || [], t).filter(function (g) { return !boarded[g.key]; });
     var lifters = 0; groups.forEach(function (g) { lifters += g.rows.length; });
-    host.appendChild(E('div', { class: 'md-screen-head' }, E('h1', { class: 'md-screen-title' }, 'Meets'),
-      E('p', { class: 'md-screen-sub' }, groups.length ? groups.length + (groups.length === 1 ? ' meet' : ' meets') + ' ahead · ' + lifters + (lifters === 1 ? ' lifter' : ' lifters') : 'Nothing on the calendar')));
-    // Today's board first: the one red action on this screen.
+    // Today's board first: the one red action on this screen. The header counts it too (it isn't under Coming up).
     var live = boards.filter(function (b) { return b.date === t && b.status !== 'done'; })[0];
+    var ahead = groups.length ? groups.length + (groups.length === 1 ? ' meet' : ' meets') + ' ahead · ' + lifters + (lifters === 1 ? ' lifter' : ' lifters') : '';
+    host.appendChild(E('div', { class: 'md-screen-head' }, E('h1', { class: 'md-screen-title' }, 'Meets'),
+      E('p', { class: 'md-screen-sub' }, live ? (ahead ? '1 today · ' + ahead : '1 meet today') : ahead || 'Nothing on the calendar')));
     if (live) {
       var band = E('div', { role: 'region', class: 'md-today', 'aria-label': 'Today' });
       band.appendChild(E('div', { class: 'md-today-txt' }, E('span', { class: 'md-today-k' }, 'Today'), E('b', {}, live.name), E('small', {}, live.lifters + ' lifters' + (live.status === 'live' ? ' · lifting now' : ' · not started'))));
