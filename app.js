@@ -13014,7 +13014,7 @@ function uiSheet(title, build, opts) {
     veil.classList.add('leaving');
     setTimeout(() => { veil.remove(); if (opts.onClose) opts.onClose(); }, 200);
   };
-  const onKey = (e) => { if (e.key === 'Escape' && _sheetIsTop(veil)) close(); };
+  const onKey = (e) => { if (e.key === 'Escape' && _sheetIsTop(veil, e)) close(); };
   veil.appendChild(sheet);
   _sheetSwallowEarlyClicks(veil);
   _sheetDrag(veil, sheet, close);
@@ -13025,10 +13025,19 @@ function uiSheet(title, build, opts) {
   return close;
 }
 // Sheets stack (Delete template over a template's sheet): Escape closes the top one only, as a tap on its veil does.
-function _sheetIsTop(veil) {
-  const open = document.querySelectorAll('.ui-sheet-veil:not(.leaving)');
-  return !open.length || open[open.length - 1] === veil;
+// "Top" counts the other layers Esc closes (the reaction picker, Lift mode, the Ask AI panel): the highest z-index,
+// then the later in the page. Worked out once per key press, so a layer that closes can't pass the Esc to the next.
+function escTopLayer(e) {
+  if (e && e._escTop !== undefined) return e._escTop;
+  let top = null, topZ = -Infinity;
+  document.querySelectorAll('.ui-sheet-veil:not(.leaving), .react-pop-veil:not(.leaving), .lift-mode, .ai-panel.is-open').forEach(n => {
+    const z = parseInt(getComputedStyle(n).zIndex, 10) || 0;
+    if (z >= topZ) { top = n; topZ = z; }
+  });
+  if (e) e._escTop = top;
+  return top;
 }
+function _sheetIsTop(veil, e) { return escTopLayer(e) === veil; }
 
 // Rest settings: how long (Short / Standard / Long, previewed on three real
 // sets) and whether the timer starts on its own after each set.
@@ -13202,7 +13211,7 @@ function uiActionSheet(title, actions, opts) {
     veil.classList.add('leaving');
     setTimeout(() => veil.remove(), 200);
   };
-  const onKey = (e) => { if (e.key === 'Escape' && _sheetIsTop(veil)) close(); };
+  const onKey = (e) => { if (e.key === 'Escape' && _sheetIsTop(veil, e)) close(); };
   actions.filter(Boolean).forEach(a => {
     const b = el('button', { type: 'button', class: a.danger ? 'danger' : '' });
     b.innerHTML = (a.icon || '') + '<span>' + escHtml(a.label) + '</span>';
@@ -15931,10 +15940,13 @@ function reactionSummary(rows, myId) {
 }
 // A floating row of reactions above (or below) the anchor. Returns close().
 function openReactionPicker(anchor, keys, current, onPick, extra) {
-  document.querySelectorAll('.react-pop-veil').forEach(v => v.remove());
+  document.querySelectorAll('.react-pop-veil').forEach(v => { if (v._offKey) v._offKey(); v.remove(); });
   const veil = el('div', { class: 'react-pop-veil' });
   const pop = el('div', { class: 'react-pop', role: 'menu', 'aria-label': 'React' });
-  const close = () => { veil.classList.add('leaving'); setTimeout(() => veil.remove(), 160); };
+  // Esc closes the picker when it's on top, and goes no further (not the sheet, modal or screen under it).
+  const onKey = (e) => { if (e.key === 'Escape' && escTopLayer(e) === veil) { e.preventDefault(); e.stopImmediatePropagation(); close(); } };
+  veil._offKey = () => document.removeEventListener('keydown', onKey, true);
+  const close = () => { veil._offKey(); veil.classList.add('leaving'); setTimeout(() => veil.remove(), 160); };
   keys.forEach(k => {
     const b = el('button', { type: 'button', role: 'menuitem', class: k === current ? 'on' : '', 'aria-label': 'React ' + k }, REACT_EMOJI[k]);
     b.addEventListener('click', (e) => {
@@ -15956,6 +15968,7 @@ function openReactionPicker(anchor, keys, current, onPick, extra) {
   veil.appendChild(pop);
   veil.addEventListener('click', (e) => { if (e.target === veil) close(); });
   _sheetSwallowEarlyClicks(veil);
+  document.addEventListener('keydown', onKey, true);
   document.body.appendChild(veil);
   const r = anchor.getBoundingClientRect();
   const pw = pop.offsetWidth, ph = pop.offsetHeight;

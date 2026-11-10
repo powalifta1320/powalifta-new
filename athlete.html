@@ -5396,12 +5396,15 @@ function openLiftMode() {
   document.documentElement.classList.add('meet-mode-open');
   let tick = null;
   const onVis = () => { if (document.visibilityState === 'visible') _liftWakeOn(); };
+  // Esc leaves Lift mode, as its × does, when nothing (Plate math, the Ask AI panel) sits above it.
+  const onKey = (e) => { if (e.key === 'Escape' && escTopLayer(e) === root) close(); };
   const close = () => {
     clearInterval(tick); window._liftModeRefresh = null;
-    document.removeEventListener('visibilitychange', onVis); _liftWakeOff();
+    document.removeEventListener('visibilitychange', onVis); document.removeEventListener('keydown', onKey); _liftWakeOff();
     root.remove(); document.documentElement.classList.remove('meet-mode-open');
   };
   document.addEventListener('visibilitychange', onVis);
+  document.addEventListener('keydown', onKey);
   document.body.appendChild(root);
   _liftWakeOn();
 

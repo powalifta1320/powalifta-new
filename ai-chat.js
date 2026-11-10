@@ -1351,8 +1351,9 @@
       open: function (mode) { if (mode && mode !== MODE) setChatMode(mode); open(); },
       support: supportAnswer
     };
+    // Esc closes the panel only when it's the top layer (app.js escTopLayer): a sheet above it closes first.
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape' && panel.classList.contains('is-open')) close();
+      if (e.key === 'Escape' && panel.classList.contains('is-open') && (typeof escTopLayer !== 'function' || escTopLayer(e) === panel)) close();
     });
 
     function greet() {
