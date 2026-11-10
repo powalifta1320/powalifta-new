@@ -1805,9 +1805,9 @@
   function isLastLine(x, ln) { return !!ln && x.lines.length && x.lines[x.lines.length - 1].key === ln.key; }
   function wireLine(inp, aid, wi, d, x, ln) {
     var col = inp.getAttribute('data-col');
-    var focusVal = null, escOnce = false;
+    var focusVal = null, escOnce = false, saidLock = false;
     inp.addEventListener('focus', function () {
-      escOnce = false;
+      escOnce = false; saidLock = false;
       if (!inp.readOnly && inp._edit != null && inp.value === inp._rest) inp.value = inp._edit;
       focusVal = inp.value;
       if (typeof dkBxFocus === 'function') { try { dkBxFocus({ athleteId: aid, wi: wi, di: d.idx, ei: x.idx, label: x.full || x.title }); } catch (e) {} }
@@ -1850,6 +1850,12 @@
     });
     inp.addEventListener('keydown', function (e) {
       var mod = e.metaKey || e.ctrlKey;
+      // A lifted (or swapped) line is read-only: a key that would type or paste says why, once a visit, not nothing.
+      if (inp.readOnly && (mod ? /^[vx]$/i.test(e.key) : !e.altKey && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete'))) {
+        e.preventDefault();
+        if (!saidLock) { saidLock = true; say(x.swapped ? x.swap + ' that day: what you wrote stays as it was' : 'Lifted already: change a week that is still to come.'); }
+        return;
+      }
       if (e.key === 'Enter') {
         e.preventDefault();
         // Enter on the last cell of an exercise (its last line's notes) adds a set below; anywhere else it saves and moves
