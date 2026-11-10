@@ -224,8 +224,8 @@
     }
     // bodyweight
     if (/(body ?weight|bw|weigh)/.test(t)) {
-      if (snap.bw == null) return "No bodyweight logged yet. Add a weigh-in on the **Bodyweight** tab and I'll track the trend.";
-      return "Your latest weigh-in is [[" + fU(snap.bw) + "]]. Log daily on the Bodyweight tab for a clean trend line and an auto wilks-style comparison against your total.";
+      if (snap.bw == null) return "No bodyweight logged yet. Add a weigh-in from **Progress → Tools → Weigh-in** and I'll track the trend.";
+      return "Your latest weigh-in is [[" + fU(snap.bw) + "]]. Log daily from Progress → Tools → Weigh-in for a clean trend line and an auto wilks-style comparison against your total.";
     }
     // a specific lift's e1rm / trend
     var lift = /squat/.test(t) ? 'squat' : /bench/.test(t) ? 'bench' : /(dead|dl)/.test(t) ? 'deadlift' : null;
@@ -248,7 +248,7 @@
         ? "You don't have an active program yet. If you're self-coaching, build one on the **Program** tab."
         : "You don't have an active program yet. If you're self-coaching, build one on the **Program** tab, or grab a proven block from the **Marketplace**.";
       return "Your program **" + esc(snap.program.name) + "** has " + snap.program.weeks + " week" + (snap.program.weeks === 1 ? '' : 's') +
-        " loaded. Head to the **Today** tab. It surfaces the day pinned to today's date with every set, target RPE and a plate breakdown on tap.";
+        " loaded. Head to the **Train** tab. It surfaces the day pinned to today's date with every set, target RPE and a plate breakdown on tap.";
     }
     // e1rm catch-all
     if (/(e1rm|1rm|max|strong|pr)/.test(t)) {
@@ -746,7 +746,7 @@
   function draftProgram(t) {
     var lift = /squat/.test(t) ? 'Squat' : /bench/.test(t) ? 'Bench' : /(dead|dl)/.test(t) ? 'Deadlift' : null;
     var focus = lift ? lift + "-focused" : "full SBD";
-    return "Here's a 4-week RPE wave you can drop into the **Program builder** (" + focus + "):\n\n" +
+    return "Here's a 4-week RPE wave you can drop into **Programs** (" + focus + "):\n\n" +
       "**Week 1: introduce**\n• Main: 4×4 @ RPE 7\n• Back-off: 3×6 @ RPE 7\n\n" +
       "**Week 2: build**\n• Main: 4×3 @ RPE 8\n• Back-off: 3×5 @ RPE 7.5\n\n" +
       "**Week 3: overreach**\n• Main: 3×2 @ RPE 8.5\n• Back-off: 3×4 @ RPE 8\n\n" +
@@ -758,17 +758,17 @@
     var t = q.toLowerCase();
     if (/(log|record|enter|add).*(set|lift|workout|session)/.test(t)) {
       return role === 'athlete'
-        ? "On the **Today** tab, tap into a set, enter weight / reps / RPE and hit the check. Your e1RM updates instantly and PRs pop a toast."
-        : "Athletes log their own sets on the Today tab. As a coach you set the prescription (weight + target RPE) per set in the **Program builder**.";
+        ? "On the **Train** tab, tap into a set, enter weight / reps / RPE and hit the check. Your e1RM updates instantly and PRs pop a toast."
+        : "Athletes log their own sets on their Train tab. As a coach you set the prescription (weight + target RPE) per set in **Programs**.";
     }
     if (/(plate|bar|load|how much)/.test(t)) {
       return "Tap any prescribed weight to open the **plate calculator**. It shows the exact plates per side for a 20kg bar (or 45lb in pound mode).";
     }
     if (/(marketplace|buy|sell|program.*sale|listing)/.test(t)) {
-      if (SHELL) return 'Programs are shared with your athletes from the **Program** tab.';
+      if (SHELL) return 'Programs are shared with your athletes from the **Programs** tab.';
       return role === 'coach'
-        ? "List a program for sale from the **Marketplace** tab. Set a price and POWALIFTA handles checkout (Lemon Squeezy) and pays out your share."
-        : "The **Marketplace** tab has coach-built programs you can buy. Filter by tier, sort by rating or price, and it loads straight into your dashboard.";
+        ? "List a program for sale from **You → Templates** (tap Publish on a template; on a laptop, **Settings → Marketplace**). Set a price and POWALIFTA handles checkout (Lemon Squeezy) and pays out your share."
+        : "**You → Browse programs** has coach-built programs you can buy. Filter by tier, sort by rating or price, and it loads straight into your dashboard.";
     }
     if (/(invite|connect|coach|athlete|link)/.test(t)) {
       return role === 'coach'
@@ -776,7 +776,7 @@
         : "Your coach gives you a 6-character invite code. Enter it on the **Coach** tab to connect. They'll then build and manage your program.";
     }
     if (/(export|download|csv|backup|data)/.test(t)) {
-      return "Settings → **Export** gives you everything as JSON, plus a CSV file per program. Your data is always yours to take.";
+      return (role === 'coach' ? "**Settings → Your data** on a laptop (**You → Your data** on a phone)" : "**You → Your data**") + " gives you everything as JSON, plus a CSV file per program. Your data is always yours to take.";
     }
     if (/(help|what can you|who are you|hello|hi\b|hey)/.test(t)) {
       return role === 'coach'

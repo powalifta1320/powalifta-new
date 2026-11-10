@@ -41,8 +41,8 @@ window.POWA_SUPPORT_KB = [
    "sign up as an athlete",
    "which account should i pick"
   ],
-  "a": "A lifter account is for your own training: Train, Progress, Club and You, plus Coach when you are linked to one or Program (the program builder) when you lift on your own, with every set logged, estimated maxes, bodyweight and goals. A coach account is for programming other people: Home, Lifters, Messages, Programs and You (on a laptop: Today, Lifters, Programs, Meets, Messages, Clients and Club), where you invite lifters, build and assign programs, message your lifters and see who trained today. On the web sign-up pick Lifter · On my own, Lifter · With a coach, or Coach · I train people.",
-  "app": "A lifter account is for your own training: Train, Progress, Club and You, plus Coach when you are linked to one or Program (the program builder) when you lift on your own, with every set logged, estimated maxes, bodyweight and goals. A coach account is for programming other people: Home, Lifters, Messages, Programs and You (on a laptop: Today, Lifters, Programs, Meets, Messages, Clients and Club), where you invite lifters, build and assign programs, message your lifters and see who trained today. When you sign up in the app choose I train on my own, I have a coach, or I coach lifters."
+  "a": "A lifter account is for your own training: Train, Progress, Club and You, plus Coach when you are linked to one or Program (the program builder) when you lift on your own, with every set logged, estimated maxes, bodyweight and goals. A coach account is for programming other people: Home, Lifters, Messages, Programs and You (on a laptop: Today, Lifters, Programs, Teams, Meets, Messages, Clients and Club), where you invite lifters, build and assign programs, message your lifters and see who trained today. On the web sign-up pick Lifter · On my own, Lifter · With a coach, or Coach · I train people.",
+  "app": "A lifter account is for your own training: Train, Progress, Club and You, plus Coach when you are linked to one or Program (the program builder) when you lift on your own, with every set logged, estimated maxes, bodyweight and goals. A coach account is for programming other people: Home, Lifters, Messages, Programs and You (on a laptop: Today, Lifters, Programs, Teams, Meets, Messages, Clients and Club), where you invite lifters, build and assign programs, message your lifters and see who trained today. When you sign up in the app choose I train on my own, I have a coach, or I coach lifters."
  },
  {
   "id": "use-without-coach",
@@ -56,7 +56,7 @@ window.POWA_SUPPORT_KB = [
    "without a coach"
   ],
   "a": "Yes. Sign up as a lifter on your own (the invite code is optional) and log sets as you train; estimated maxes, goals and bodyweight tracking all work without a coach, and the fourth tab becomes Program builder so you can write your own program. To find a coach later, go to You → Find a coach, where you can type a code and tap Join or tap Request to join on any listed coach. You → Browse programs has ready-made programs from coaches.",
-  "app": "Yes. Sign up as a lifter on your own (the coach code is optional) and log sets as you train; estimated maxes, goals and bodyweight tracking all work without a coach, and the fourth tab becomes Program builder so you can write your own program. To find a coach later, go to You → Find a coach, where you can type a code and tap Join or tap Request to join on any listed coach."
+  "app": "Yes. Sign up as a lifter on your own (the coach code is optional) and log sets as you train; estimated maxes, goals and bodyweight tracking all work without a coach, and the fourth tab becomes Program so you can write your own program. To find a coach later, go to You → Find a coach, where you can type a code and tap Join or tap Request to join on any listed coach."
  },
  {
   "id": "join-coach-invite-code",
