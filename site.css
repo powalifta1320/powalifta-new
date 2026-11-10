@@ -50,6 +50,8 @@ body.site .bar { position: sticky; }
 /* The contents of the coach's week. The chapter in view is ink-bright, and a 2 px marker on the bar's lower edge slides
    to it (home.js; a tab indicator, fired often, so 250 ms). */
 .bar-toc { position: relative; display: flex; align-items: center; gap: 26px; margin-right: 12px; }
+/* Lifters as the homepage has it (home.css): on a laptop; a tablet's bar keeps the five. */
+@media (max-width: 1099px) { .bar-toc .bar-link[href="/#lifters"] { display: none; } }
 .bar .bar-toc .bar-link[aria-current] { color: #f4f4f6; }
 .bar-mk { position: absolute; left: 0; bottom: -22px; width: 100px; height: 2px; border-radius: 1px; background: currentColor; pointer-events: none;
   transform-origin: 0 50%; transform: translateX(var(--x, 0px)) scaleX(var(--w, 0)); opacity: 0;
