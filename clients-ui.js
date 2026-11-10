@@ -281,7 +281,12 @@
         });
         if (done) done();
       });
-      sheet.appendChild(save);
+      // The laptop: one footer row, Cancel quiet first, the crimson last (the lead sheet's row). The phone's sheet drags away.
+      if (isDeskNow()) {
+        var cancel = el('button', { type: 'button', class: 'ui-text-btn cs-lead-no' }, 'Cancel');
+        cancel.addEventListener('click', close);
+        sheet.appendChild(el('div', { class: 'cs-lead-acts is-desk' }, cancel, save));
+      } else sheet.appendChild(save);
     }, { cls: 'cs-sheet' });
   }
   function lastMethod(aid) { var p = paymentsOf(aid)[0]; return (p && p.method) || 'bank'; }
