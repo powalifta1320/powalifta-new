@@ -1481,7 +1481,7 @@ function sendWelcomeEmail(email, name, type) {
     const wEl = $('calcW'), rEl = $('calcR'), rpeEl = $('calcRpe');
     if (!wEl) return;
     let unit = 'kg';
-    let shown = 0, animFrom = 0, animTo = 0, animStart = 0;
+    let shown = 0, animFrom = 0, animTo = 0, animStart = 0, bad = false;
     const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function e1rm(w, r, rpe) {
@@ -1495,6 +1495,7 @@ function sendWelcomeEmail(email, name, type) {
     const show = (v) => { $('calcOut').textContent = round(v, 0.5).toLocaleString(); };
 
     function animate(ts) {
+      if (bad) return;   // a bad input cleared the max: no count-up over it
       if (!animStart) animStart = ts;
       const t = Math.min((ts - animStart) / 350, 1);
       const ease = 1 - Math.pow(1 - t, 3);
@@ -1521,9 +1522,21 @@ function sendWelcomeEmail(email, name, type) {
         : '';
     }
 
+    // A bad input clears the max (and its attempts, plates and Share) and says what to fix on the plates' line.
+    function clearOut(msg) {
+      bad = true;
+      $('calcOut').textContent = '–';
+      $('calcAttempts').innerHTML = '';
+      $('calcBar').textContent = msg;
+      $('calcShare').style.visibility = 'hidden';
+    }
+
     function recalc() {
       const w = parseFloat(wEl.value), r = parseInt(rEl.value, 10), rpe = parseFloat(rpeEl.value);
-      if (!w || !r || !rpe || r < 1 || rpe < 5 || rpe > 10) return;
+      if (!(w > 0)) return clearOut('Enter the weight you lifted, above 0.');
+      if (!(r >= 1)) return clearOut('Enter at least 1 rep.');
+      if (!(rpe >= 5 && rpe <= 10)) return clearOut('RPE goes from 5 to 10.');
+      bad = false; $('calcShare').style.visibility = '';
       const max = e1rm(w, Math.min(r, 12), rpe);
       if (still) { shown = max; show(max); }
       else { animFrom = shown; animTo = max; animStart = 0; requestAnimationFrame(animate); }
