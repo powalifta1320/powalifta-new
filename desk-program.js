@@ -251,6 +251,104 @@
     var meet = o.meet && isIso(d10(o.meet.date)) ? { name: o.meet.name || 'Meet', date: d10(o.meet.date), wOut: last && last.start ? outOf(last.start) : null } : null;
     return { tiles: tiles, gap: gap, meet: meet };
   }
+  /* ---------- the block as a sheet (20 Nov 2026): the Block view's rows, its deload, the clipboard ---------- */
+  // An exercise's identity across weeks: the same lift, variant and name (matchIn's rule); a day that has it twice counts.
+  function exIdOf(ex) { return (ex.lift || '') + '|' + (ex.variant || '') + '|' + String(ex.exerciseName || '').trim().toLowerCase(); }
+  // The block's rows: per day position, every exercise any week has there, in the order the weeks write them (an exercise
+  // a later week adds sits after the one it follows there). at[w]: its place in week w's day, -1 when that week hasn't it.
+  // → { days: [{ di, name, rest, rows: [{ key, id, k, di, lift, variant, exerciseName, title, at }] }] }
+  function blockRows(weeks) {
+    weeks = weeks || [];
+    var nDays = weeks.reduce(function (m, w) { return Math.max(m, (w.days || []).length); }, 0), days = [];
+    for (var di = 0; di < nDays; di++) {
+      var rows = [], name = '', anyEx = false, allRest = true, has = false;
+      weeks.forEach(function (W, wi) {
+        var D = (W.days || [])[di];
+        if (!D) return;
+        has = true;
+        if (D.name) name = D.name;
+        if (!isRest(D)) allRest = false;
+        var seen = {}, prev = -1;
+        (D.exercises || []).forEach(function (ex, ei) {
+          anyEx = true;
+          var id = exIdOf(ex), k = seen[id] = (seen[id] || 0) + 1;
+          var ri = -1;
+          for (var j = 0; j < rows.length; j++) if (rows[j].id === id && rows[j].k === k) { ri = j; break; }
+          if (ri < 0) {
+            ri = prev + 1;
+            rows.splice(ri, 0, { key: di + ':' + id + ':' + k, id: id, k: k, di: di, lift: ex.lift, variant: ex.variant || '', exerciseName: ex.exerciseName || '',
+              title: titleOf(ex), at: weeks.map(function () { return -1; }) });
+          }
+          rows[ri].at[wi] = ei;
+          prev = ri;
+        });
+      });
+      days.push({ di: di, name: name || 'Day ' + (di + 1), rest: has && allRest && !anyEx, rows: rows });
+    }
+    return { days: days };
+  }
+  // A deload of a cell's sets: about 60% of each line's sets (one at least), 10% lighter (a % of the max, or a load to the
+  // lifter's jump), 1.5 RPE easier (not under 5). A back-off ("-10%") keeps its words: its load comes from the top set.
+  // → fresh sets, nothing logged (the caller reads them back through gridReadCell).
+  function deloadSets(sets, stepKg) {
+    stepKg = Number(stepKg) > 0 ? Number(stepKg) : 2.5;
+    var groups = typeof groupSets === 'function' ? groupSets(sets || []) : [], out = [];
+    var kg = function (v) { return Math.round(Math.round(Number(v) * 0.9 / stepKg) * stepKg * 100) / 100; };
+    groups.forEach(function (g) {
+      var n = Math.max(1, Math.round(g.count * 0.6));
+      for (var i = 0; i < n; i++) {
+        var s = Object.assign({}, sets[g.startIdx], { completed: false, actualRpe: null, completedAt: null });
+        if (!(Number(s.off) > 0)) {
+          if (s.pct != null && s.pct !== '') {
+            // To the 2.5% steps coaches write (82.5% → 75%, not 74.25%).
+            s.pct = Math.round(Number(s.pct) * 0.9 / 2.5) * 2.5; s.weight = 0; delete s.weightHi;
+            if (s.pctHi != null && s.pctHi !== '') s.pctHi = Math.round(Number(s.pctHi) * 0.9 / 2.5) * 2.5;
+          } else if (Number(s.weight) > 0) {
+            s.weight = kg(s.weight);
+            if (Number(s.weightHi) > 0) s.weightHi = kg(s.weightHi);
+          }
+        }
+        if (s.rpe != null && s.rpe !== '') {
+          s.rpe = Math.max(5, Number(s.rpe) - 1.5);
+          if (s.rpeHi != null && s.rpeHi !== '') { s.rpeHi = Math.max(5, Number(s.rpeHi) - 1.5); if (s.rpeHi <= s.rpe) delete s.rpeHi; }
+        }
+        out.push(s);
+      }
+    });
+    return out;
+  }
+  // A step a week that composes: a target written the same way (the same lines) keeps everything but the fields this step
+  // moves (+0.5 RPE then +2.5% gives both; the old Progress wrote each from the source again, the second undid the first).
+  // A target written another way, or empty, takes the stepped source. cur, stepped: plan sets. → sets
+  var STEP_FIELDS = { rpe: ['rpe', 'rpeHi'], pct: ['pct', 'pctHi', 'weight', 'weightHi'], kg1: ['weight', 'weightHi'], kg2: ['weight', 'weightHi'] };
+  function stepInto(cur, stepped, kind) {
+    var keys = STEP_FIELDS[kind];
+    if (!keys || !cur || !cur.length || cur.length !== stepped.length) return stepped;
+    for (var i = 0; i < cur.length; i++) if (Number(cur[i].reps) !== Number(stepped[i].reps) || !!cur[i].off !== !!stepped[i].off) return stepped;
+    return cur.map(function (s, i) {
+      var o = Object.assign({}, s), n = stepped[i];
+      if (kind === 'pct' && (n.pct == null || n.pct === '')) return o;
+      if ((kind === 'kg1' || kind === 'kg2') && (n.pct != null && n.pct !== '' || !(Number(n.weight) > 0))) return o;
+      if (kind === 'rpe' && (n.rpe == null || n.rpe === '')) return o;
+      keys.forEach(function (k) { if (n[k] == null || n[k] === '') delete o[k]; else o[k] = n[k]; });
+      return o;
+    });
+  }
+  // Cells copied from Sheets, Excel or Numbers: tab-separated rows, a cell with a tab, a line break or a quote in quotes.
+  // → [[cell text]] (each cell's whitespace collapsed; a trailing empty row dropped)
+  function tsvParse(text) {
+    var s = String(text == null ? '' : text).replace(/\r\n?/g, '\n'), rows = [], row = [], cur = '', q = false;
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      if (q) { if (ch === '"') { if (s[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; continue; }
+      if (ch === '"' && cur === '') { q = true; continue; }
+      if (ch === '\t') { row.push(cur); cur = ''; continue; }
+      if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; continue; }
+      cur += ch;
+    }
+    if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+    return rows.map(function (r) { return r.map(function (c) { return c.replace(/\s+/g, ' ').trim(); }); });
+  }
   /* ---------- the add-exercise picker ---------- */
   var ALIASES = [[/\bpause\b/g, 'paused'], [/\bcg\b/g, 'close grip'], [/\bohp\b/g, 'overhead press'], [/\bdb\b/g, 'dumbbell'], [/\bcomp\b/g, 'competition'],
     [/\bdl\b/g, 'deadlift'], [/\bdeads?\b/g, 'deadlift'], [/\bsquats\b/g, 'squat'], [/\bbp\b/g, 'bench'], [/\bsldl\b/g, 'stiff leg deadlift']];
@@ -543,6 +641,8 @@
       return isRest(to.D) ? 'rest' : '';
     }
     if (/^(renameDay|removeDay|moveDay|dupDay|addEx|clearDay)$/.test(op.t)) return dayAt(weeks, op) ? '' : 'stale';
+    // The Block view's new cell: into a day that's there and isn't a rest day.
+    if (op.t === 'insertEx') { var di0 = dayAt(weeks, op); return !di0 ? 'stale' : isRest(di0.D) ? 'rest' : ''; }
     if (op.t === 'addDay' || op.t === 'addRest' || op.t === 'clearWeek') return (weeks || [])[op.wi] ? '' : 'stale';
     return 'stale';
   }
@@ -608,6 +708,13 @@
       case 'clearWeek': { var gone = 0; (weeks[op.wi].days || []).forEach(function (d) { gone += clearOut(d); }); if (!gone) return false; break; }
       case 'dupEx': at.D.exercises.splice(op.ei + 1, 0, cloneEx(at.ex)); break;
       case 'addEx': { var d0 = dayAt(weeks, op); (d0.D.exercises = d0.D.exercises || []).push(op.ex); break; }
+      // After the exercise op.after (by id; first in the day when there's none, or it's gone).
+      case 'insertEx': {
+        var dI = dayAt(weeks, op).D, xs = dI.exercises = dI.exercises || [];
+        var aI = op.after != null ? xs.findIndex(function (e) { return String(e.id) === String(op.after); }) : -1;
+        xs.splice(aI + 1, 0, op.ex);
+        break;
+      }
       case 'renameDay': dayAt(weeks, op).D.name = String(op.name || '').slice(0, 60); break;
       case 'removeDay': weeks[op.wi].days.splice(op.di, 1); break;
       case 'moveDay': if (!moveIn(weeks[op.wi].days, op.di, op.dir)) return false; break;
@@ -1055,7 +1162,7 @@
   // Week | Block: the week day by day, or each lift across the block (V).
   function viewSeg() {
     var seg = E('div', { class: 'dk-seg dp-vseg', role: 'radiogroup', 'aria-label': 'View' });
-    [['sessions', 'Week', 'The week, day by day'], ['progress', 'Block', 'Each lift across the block']].forEach(function (x) {
+    [['progress', 'Block', 'The whole block: write it, change it across the weeks'], ['sessions', 'Week', 'One week, day by day']].forEach(function (x) {
       var on = S.view === x[0];
       var b = E('button', { type: 'button', class: 'dk-seg-btn' + (on ? ' on' : ''), role: 'radio', 'aria-checked': String(on) }, x[1]);
       tip(b, x[2], 'V');
@@ -1146,11 +1253,9 @@
       var wi = setWeek(prog, curWeek(prog));
       S.wi = wi;
       var env = envFor(prog, root._o.aid);
+      // The Block view: the whole block as a sheet, each week a column (its head says what the strip's tile said).
+      if (S.view === 'progress') { root.appendChild(blockGrid(prog, root._o.aid, env)); return; }
       root.appendChild(stripEl(prog, root._o.aid, wi, env));
-      if (S.view === 'progress' && typeof dkPgView === 'function') {
-        root.appendChild(dkPgView(root, prog, env.starts, wi, env.nowIdx, dkPbMeet(prog, root._o.aid)));
-        return;
-      }
       var m = model(prog.weeks, wi, env);
       root.appendChild(toolsEl(prog, root._o.aid, wi));
       root.appendChild(chipsEl(prog, wi, m));
@@ -1826,7 +1931,7 @@
         var prog = progOf(aid), ex = prog && prog.weeks[wi] && prog.weeks[wi].days[d.idx] && prog.weeks[wi].days[d.idx].exercises[x.idx];
         if (!ex) return true;
         var parsed = inp.value.trim() ? gridParseCell(inp.value.trim(), aid, ex.lift, prog) : [];
-        if (parsed == null) { bad(inp, 'Each part needs sets x reps, like 3x5 @8 or 1x3 180, 3x5 75%'); return false; }
+        if (parsed == null) { bad(inp, gridCellProblem(inp.value.trim(), aid, ex.lift, prog) || 'Each part needs sets x reps, like 3x5 @8 or 1x3 180, 3x5 75%'); return false; }
         op = { t: 'sets', wi: wi, di: d.idx, ei: x.idx, exId: x.key, sets: parsed, label: x.title + ', week ' + d.weekN };
       } else {
         var prog2 = progOf(aid);
@@ -2018,6 +2123,567 @@
     blk.scrollIntoView({ block: 'center' });
     var c = blk.querySelector('.dp-cell:not([readonly])') || blk.querySelector('.dp-cell');
     if (c) { c.focus({ preventScroll: true }); if (c.select) c.select(); }
+  }
+
+  /* ====================================================================================================
+     THE BLOCK AS A SHEET (20 Nov 2026). The Block view is where a block is written: one row per exercise, one column per
+     week, each cell the line as a coach writes it ("1x3 @8, 3x3 -10%"), read by app.js gridReadCell (a cell it isn't sure
+     of doesn't save, and the reason shows under the sheet), what was lifted under it. Keys as a spreadsheet's: the arrows,
+     Enter or typing to write, Tab, Esc, Delete, Shift for a range, ⌘C / ⌘V with Sheets and Excel, ⌘R fills right. A range
+     moves on a step a week, fills right or deloads. Every write is one undo (dkPbRemember) through mutate, as the Week's.
+     ==================================================================================================== */
+  function bgSteps() { var lbs = unitTag() === 'lb'; return [['kg1', '+' + (lbs ? '5 lb' : '2.5 kg') + ' a week'], ['kg2', '+' + (lbs ? '10 lb' : '5 kg') + ' a week'], ['pct', '+2.5% a week'], ['rpe', '+0.5 RPE a week']]; }
+  function bgLocked(ex) { return !!ex && (!!swapOf(ex) || (ex.sets || []).some(isLogged)); }
+  function bgExAt(prog, row, c) { var D = prog.weeks[c] && prog.weeks[c].days[row.di], i = row.at[c]; return D && i >= 0 ? D.exercises[i] || null : null; }
+  function bgText(ex) { return ex && typeof gridCellText === 'function' ? gridCellText({ sets: (ex.sets || []).filter(function (s) { return !s.extra; }) }) : ''; }
+  function bgMaxOf(prog, lift) { return isMain(lift) && typeof programMaxKg === 'function' ? programMaxKg(prog, S.aid, lift) : 0; }
+  function bgRange() {
+    var G = S.bg, a = G.anchor || G.sel, b = G.sel;
+    return { r0: Math.min(a.r, b.r), r1: Math.max(a.r, b.r), c0: Math.min(a.c, b.c), c1: Math.max(a.c, b.c) };
+  }
+  // Selection is kept by the row's key and the week, so a repaint (a row added above) finds the same cell.
+  function bgResolve(p) { if (!p) return null; var G = S.bg, r = -1; for (var i = 0; i < G.flat.length; i++) if (G.flat[i].key === p.k) { r = i; break; } return r < 0 ? null : { r: r, c: Math.min(p.c, G.nW - 1), k: p.k }; }
+  function bgAt(r, c) { var G = S.bg, row = G.flat[Math.max(0, Math.min(G.flat.length - 1, r))]; return row ? { r: G.flat.indexOf(row), c: Math.max(0, Math.min(G.nW - 1, c)), k: row.key } : null; }
+  function bgTd(p) { return p && S.root ? S.root.querySelector('td.bg-c[data-k="' + cssEsc('bg|' + p.k + '|' + p.c) + '"]') : null; }
+  function bgMsg(text, bad) {
+    var st = S.root && S.root.querySelector('.bg-status');
+    if (!st) return;
+    S.bg.msg = text ? { text: text, bad: !!bad } : null;
+    st.classList.toggle('is-bad', !!(text && bad));
+    st.textContent = text || 'Write like a sheet: 3x5 @8 · 1x3 @8, 3x3 -10% · 4x6 75% · 3x8 2RIR · tempo 3-1-0 · Bar: SSB. Paste from Sheets, ⌘C copies, ⌘R fills right.';
+  }
+
+  function blockGrid(prog, aid, env) {
+    var weeks = prog.weeks, br = blockRows(weeks);
+    if (!S.bg || S.bg.prog !== prog.id) S.bg = { prog: prog.id, sel: null, anchor: null, msg: null };
+    var G = S.bg;
+    G.flat = []; G.nW = weeks.length; G.days = br.days;
+    br.days.forEach(function (d) { d.rows.forEach(function (r) { G.flat.push(r); }); });
+    G.sel = bgResolve(G.sel); G.anchor = bgResolve(G.anchor) || G.sel;
+    if (!G.sel && G.flat.length) { G.sel = bgAt(0, env.nowIdx >= 0 ? env.nowIdx : 0); G.anchor = G.sel; }
+    var sm = stripModel(weeks, { today: env.today, starts: env.starts, nowIdx: env.nowIdx, meet: typeof dkPbMeet === 'function' ? dkPbMeet(prog, aid) : null, gap: 0 });
+    var wrap = E('div', { class: 'bg' });
+    wrap.appendChild(bgBar(prog, aid));
+    var scroll = E('div', { class: 'bg-scroll' });
+    var t = E('table', { class: 'bg-t', role: 'grid', 'aria-label': (prog.name || 'The block') + ': every week, exercise by exercise', 'aria-multiselectable': 'true' });
+    // The weeks share the width; past what fits, each keeps its minimum and the sheet scrolls across.
+    t.style.minWidth = 'calc(var(--bg-ex) + ' + weeks.length + ' * var(--bg-wk) + 56px)';
+    var cg = E('colgroup');
+    cg.appendChild(E('col', { class: 'bg-col-ex' }));
+    weeks.forEach(function () { cg.appendChild(E('col', {})); });
+    cg.appendChild(E('col', { class: 'bg-col-add' }));
+    t.appendChild(cg);
+    var hr = E('tr');
+    var corner = E('th', { class: 'bg-corner', scope: 'col' }, E('span', {}, 'Exercise'));
+    hr.appendChild(corner);
+    sm.tiles.forEach(function (tl, c) { hr.appendChild(bgWeekHead(prog, tl, c)); });
+    var addTh = E('th', { class: 'bg-addwk', scope: 'col' });
+    var addB = E('button', { type: 'button', class: 'bg-addwk-btn', 'aria-label': 'Add a week' });
+    addB.innerHTML = IC.plus;
+    tip(addB, 'Add a week, written from the last one');
+    addB.addEventListener('click', function () { if (commitOpen()) addWeek(aid, true); });
+    addTh.appendChild(addB);
+    hr.appendChild(addTh);
+    t.appendChild(E('thead', {}, hr));
+    var tb = E('tbody');
+    var span = weeks.length + 2;
+    br.days.forEach(function (d) {
+      var dr = E('tr', { class: 'bg-day' + (d.rest ? ' is-rest' : '') });
+      var dh = E('th', { colspan: String(span), scope: 'rowgroup' });
+      var dl = E('div', { class: 'bg-day-in' });
+      dl.appendChild(E('span', { class: 'bg-day-n' }, d.rest ? 'Rest' : d.name));
+      if (!d.rest) dl.appendChild(bgAddEx(prog, aid, d, env));
+      dh.appendChild(dl);
+      dr.appendChild(dh);
+      tb.appendChild(dr);
+      d.rows.forEach(function (row) {
+        var r = G.flat.indexOf(row);
+        var tr = E('tr', { class: 'bg-row' });
+        tr.appendChild(bgRowHead(row, r, env));
+        weeks.forEach(function (W, c) { tr.appendChild(bgCellEl(prog, env, row, r, c)); });
+        tr.appendChild(E('td', { class: 'bg-pad', 'aria-hidden': 'true' }));
+        tb.appendChild(tr);
+      });
+    });
+    // + Day: a training day at the end of every week (the day by day view names, moves and rests days).
+    var fr = E('tr', { class: 'bg-day bg-foot' }), fh = E('th', { colspan: String(span), scope: 'row' }), fi = E('div', { class: 'bg-day-in' });
+    var addD = E('button', { type: 'button', class: 'bg-addex-btn', 'data-k': 'bgday' });
+    addD.innerHTML = IC.plus;
+    addD.appendChild(E('span', {}, 'Day'));
+    tip(addD, 'A training day at the end of every week');
+    addD.addEventListener('click', function () {
+      if (!commitOpen()) return;
+      var n = br.days.length + 1, ops = weeks.map(function (W, c) { return { t: 'addDay', wi: c, name: 'Day ' + n }; });
+      var res = runMany(ops, 'Add day ' + n);
+      if (res.ok) bgMsg('Day ' + n + ' added to ' + plural(res.n, 'week') + '. ' + undoKey() + ' undoes it');
+    });
+    fi.appendChild(addD); fh.appendChild(fi); fr.appendChild(fh); tb.appendChild(fr);
+    t.appendChild(tb);
+    bgWire(t);
+    scroll.appendChild(t);
+    wrap.appendChild(scroll);
+    wrap.appendChild(E('p', { class: 'bg-status', role: 'status', 'aria-live': 'polite' }));
+    // The keys stay in the sheet across a repaint they didn't start (⌘Z, a save from elsewhere): the picked cell takes the
+    // focus back when it was in the sheet and nothing else has it now.
+    setTimeout(function () {
+      var a = document.activeElement, lost = !a || a === document.body || !a.isConnected;
+      bgPaint(G.focused && lost);
+      bgMsg(G.msg && G.msg.text, G.msg && G.msg.bad);
+    }, 0);
+    t.addEventListener('focusin', function () { G.focused = true; });
+    t.addEventListener('focusout', function (e) { if (e.relatedTarget && !t.contains(e.relatedTarget)) G.focused = false; });
+    return wrap;
+  }
+  // A week's head: Week N (opens it day by day), where it stands, its dates, phase and effort, its sessions as dots.
+  function bgWeekHead(prog, tl, c) {
+    var th = E('th', { class: 'bg-wk' + (tl.now ? ' is-now' : '') + (tl.draft ? ' is-draft' : ''), scope: 'col', 'data-c': String(c) });
+    var top = E('div', { class: 'bg-wk-top' });
+    var open = E('button', { type: 'button', class: 'bg-wk-n', 'data-k': 'bgw|' + c }, 'Week ' + tl.n);
+    tip(open, 'Week ' + tl.n + ', day by day');
+    open.addEventListener('click', function (e) { e.stopPropagation(); if (!commitOpen()) return; setWeek(prog, c); deskSetPbView('sessions'); loadProgram(); });
+    top.appendChild(open);
+    var st = tl.now ? ['now', 'Now'] : tl.draft ? ['draft', 'Draft'] : tl.state === 'done' ? ['done', 'Done'] : tl.state === 'write' ? ['write', 'To write'] : null;
+    if (st) top.appendChild(E('span', { class: 'bg-wk-st is-' + st[0] }, st[1]));
+    th.appendChild(top);
+    // Its Monday and its effort (the main lifts' top RPE, or %, on average). No phase word: it's worked out from the
+    // intensity alone and called a deload week "Build" (20 Nov); the coach's own week names come later.
+    var meta = [tl.start ? fmtMd(tl.start) : '', tl.effort && tl.effort.text ? tl.effort.text : ''].filter(Boolean).join(' · ');
+    var mrow = E('div', { class: 'bg-wk-meta' }, meta || ' ');
+    if (tl.sessions.length && (tl.now || tl.state === 'past' || tl.state === 'done')) {
+      var dots = E('span', { class: 'bg-ses', 'aria-label': tl.done + ' of ' + tl.planned + ' sessions done' });
+      tl.sessions.forEach(function (x) { dots.appendChild(E('i', { class: 'is-' + x.state })); });
+      mrow.appendChild(dots);
+    }
+    th.appendChild(mrow);
+    th.addEventListener('mousedown', function (e) {
+      if (e.target.closest('button') || !S.bg.flat.length || !commitOpen()) return;
+      e.preventDefault();
+      S.bg.anchor = bgAt(0, c); S.bg.sel = bgAt(S.bg.flat.length - 1, c); bgPaint(true);
+    });
+    return th;
+  }
+  function bgRowHead(row, r, env) {
+    var th = E('th', { class: 'bg-ex', scope: 'row' });
+    var main = isMain(row.lift);
+    th.appendChild(E('span', { class: 'bg-tile lift-' + (main ? row.lift : 'acc'), 'aria-hidden': 'true' }, main ? LIFT_GLYPH[row.lift] : ''));
+    var nm = E('span', { class: 'bg-ex-name' });
+    nm.appendChild(E('b', {}, main ? ((typeof LIFT_LABELS !== 'undefined' && LIFT_LABELS[row.lift]) || row.lift) : row.title));
+    if (main && row.variant && row.variant !== 'Competition') nm.appendChild(E('i', {}, row.variant));
+    th.appendChild(nm);
+    var mx = main && env.maxKg ? env.maxKg(row.lift) : 0;
+    if (mx) th.appendChild(E('span', { class: 'bg-ex-max', title: 'The max its % sets work from' }, 'max ' + Math.round(Number(showKg(mx)))));
+    th.addEventListener('mousedown', function (e) {
+      if (!commitOpen()) return;
+      e.preventDefault();
+      S.bg.anchor = bgAt(r, 0); S.bg.sel = bgAt(r, S.bg.nW - 1); bgPaint(true);
+    });
+    return th;
+  }
+  // One line of a cell: sets × reps, the load (a %, with the kg it comes to; a back-off's −10%), the effort, the extras.
+  function bgLineEl(g, ex, env) {
+    var ln = E('div', { class: 'bg-ln' });
+    ln.appendChild(E('b', { class: 'bg-sr' }, g.count + '×' + n2(g.reps)));
+    var ld = '', sub = '', off = Number(g.off) > 0;
+    if (off) { ld = '−' + n2(g.off) + '%'; if (Number(g.weight) > 0) sub = showKg(g.weight) + ' ' + env.unit; }
+    else {
+      var lc = loadCell(g, ex, env);
+      if (lc.kind === 'pct') { ld = rangeText(g.pct, g.pctHi, n2) + '%'; sub = (lc.text.split(' · ')[1] || ''); if (sub) sub += ' ' + env.unit; }
+      else if (lc.kind === 'kg') { ld = rangeText(Number(g.weight), g.weightHi, showKg); sub = env.unit; }
+    }
+    if (ld) ln.appendChild(E('span', { class: 'bg-ld' + (off ? ' is-off' : '') }, ld));
+    if (sub) ln.appendChild(E('span', { class: 'bg-sub' }, sub));
+    var ef = effortCell(g);
+    if (ef.text) ln.appendChild(E('span', { class: 'bg-ef' }, ef.text));
+    var f = typeof setFieldsShort === 'function' ? setFieldsShort(Object.assign({}, g, { off: null })) : '';
+    if (f) ln.appendChild(E('span', { class: 'bg-f' }, f));
+    return ln;
+  }
+  function bgCellEl(prog, env, row, r, c) {
+    var ex = bgExAt(prog, row, c), wnum = wn(prog, c);
+    var td = E('td', { class: 'bg-c', role: 'gridcell', tabindex: '-1', 'data-k': 'bg|' + row.key + '|' + c, 'data-r': String(r), 'data-c': String(c) });
+    if (c === env.nowIdx) td.classList.add('is-now');
+    if (!ex) { td.classList.add('is-empty'); td.setAttribute('aria-label', row.title + ', week ' + wnum + ': nothing written'); return td; }
+    var L = exLines(ex).lines, sw = swapOf(ex), lock = bgLocked(ex);
+    if (lock) td.classList.add('is-lock');
+    var rx = E('div', { class: 'bg-rx' });
+    L.forEach(function (ln) { rx.appendChild(bgLineEl(ln.g, ex, env)); });
+    if (!L.length) rx.appendChild(E('div', { class: 'bg-ln is-none' }, 'No sets yet'));
+    td.appendChild(rx);
+    var did = L.map(function (ln) { return liftedOf(ln, env); }).filter(Boolean);
+    var said = [];
+    if (did.length) {
+      var dv = E('div', { class: 'bg-did' });
+      did.slice(0, 3).forEach(function (l) {
+        var tone = l.top ? gapTone(l.gapN == null ? null : l.gapN) : 'miss';
+        var it = E('span', { class: 'bg-did-ln t-' + tone });
+        it.appendChild(E('i', { 'aria-hidden': 'true' }));
+        it.appendChild(document.createTextNode(l.text + (tone === 'over' || tone === 'half' || tone === 'under' ? ' ' + gapWord(l.gapN) : '')));
+        dv.appendChild(it);
+        said.push(l.text);
+      });
+      td.appendChild(dv);
+    }
+    if (sw) td.appendChild(E('div', { class: 'bg-did is-swap' }, typeof swapLine === 'function' ? swapLine(ex) : 'Swapped that day'));
+    if (/As written:/.test(ex.note || '')) {
+      td.classList.add('has-said');
+      td.appendChild(E('span', { class: 'bg-said', title: ex.note }, 'As written'));
+    }
+    td.setAttribute('aria-label', row.title + ', week ' + wnum + ': ' + bgText(ex) + (said.length ? '. Lifted ' + said.join(', ') : '') + (lock ? '. Lifted, locked' : ''));
+    return td;
+  }
+  // "+ Exercise" under a day's name: type "Paused bench 4x4 @7" (the sets are optional); it goes into every week from the
+  // one they're in (all of them before the block starts) that has the day, at the end of it.
+  function bgAddEx(prog, aid, d, env) {
+    var box = E('span', { class: 'bg-addex' });
+    var b = E('button', { type: 'button', class: 'bg-addex-btn', 'data-k': 'bgadd|' + d.di });
+    b.innerHTML = IC.plus;
+    b.appendChild(E('span', {}, 'Exercise'));
+    b.addEventListener('click', function () {
+      if (!commitOpen()) return;
+      var inp = E('input', { type: 'text', class: 'bg-addex-in', placeholder: 'Paused bench 4x4 @7', 'aria-label': 'Exercise to add to ' + d.name + ', with its sets', autocomplete: 'off', spellcheck: 'false' });
+      box.replaceChild(inp, b);
+      inp.focus();
+      var done = false;
+      var close = function () { if (done) return; done = true; if (inp.isConnected) box.replaceChild(b, inp); };
+      inp._commit = function () {
+        var v = inp.value.trim();
+        if (!v) { close(); return true; }
+        var typed = splitTyped(v), name = typed.name.replace(/\bpause\b/i, 'Paused').replace(/\bcg\b/i, 'Close Grip').replace(/\bclose-grip\b/i, 'Close Grip');
+        if (!name) { bgMsg('Start with the exercise: Squat 3x5 @8', true); return false; }
+        var me = typeof matchExercise === 'function' ? matchExercise(name) : { lift: 'other', variant: '', exerciseName: name };
+        var sets = [];
+        if (typed.rx) {
+          var rd = gridReadCell(typed.rx, aid, me.lift, prog);
+          if (rd.why) { inp.classList.add('is-bad'); bgMsg(rd.why, true); return false; }
+          sets = rd.sets;
+        }
+        var from = env.nowIdx >= 0 ? env.nowIdx : 0, ops = [], first = null;
+        for (var c = from; c < prog.weeks.length; c++) {
+          var D = prog.weeks[c].days[d.di];
+          if (D && isRest(D)) continue;
+          var ex = newExercise(me.lift, me.variant, me.exerciseName);
+          ex.sets = sets.map(function (s) { return Object.assign({}, s, { id: typeof uid === 'function' ? uid('set') : s.id }); });
+          var last = D && (D.exercises || []).length ? D.exercises[D.exercises.length - 1] : null;
+          ops.push({ t: 'insertEx', wi: c, di: d.di, after: last ? last.id : null, ex: ex });
+          if (first == null) first = c;
+        }
+        done = true;
+        var res = runMany(ops, 'Add ' + name);
+        if (res.ok) {
+          var rows = S.bg.flat.filter(function (r) { return r.di === d.di; }), nr = rows[rows.length - 1];
+          if (nr) { S.bg.sel = { r: S.bg.flat.indexOf(nr), c: first, k: nr.key }; S.bg.anchor = S.bg.sel; }
+          bgFocus();
+          bgMsg(name + ' added to ' + plural(ops.length, 'week') + (sets.length ? '' : ': write its sets in each week') + '. ' + undoKey() + ' undoes it');
+        }
+        return true;
+      };
+      inp.addEventListener('keydown', function (e) {
+        e.stopPropagation();
+        if (e.key === 'Enter') { e.preventDefault(); inp._commit(); }
+        else if (e.key === 'Escape') { e.preventDefault(); close(); }
+      });
+      inp.addEventListener('blur', function () { if (!done && !inp.value.trim()) close(); });
+    });
+    box.appendChild(b);
+    return box;
+  }
+  // The bar over the sheet: what's picked, then what it can do (fill right, a step a week, deload, clear).
+  function bgBar(prog, aid) {
+    var bar = E('div', { class: 'bg-bar', role: 'toolbar', 'aria-label': 'The picked cells' });
+    bar.appendChild(E('span', { class: 'bg-pick' }));
+    var btn = function (label, kbd, title, fn) {
+      var b = dkBtn(label, { cls: 'is-quiet', onClick: function () { if (commitOpen()) fn(b); } });
+      b.classList.add('bg-tool');
+      tip(b, title, kbd);
+      hold(b, true);
+      bar.appendChild(b);
+      return b;
+    };
+    btn('Fill right', mac() ? '⌘R' : 'Ctrl R', 'The first week picked, copied into the rest (a single cell: every week after it)', function () { bgApply('same'); });
+    btn('Progress', '', 'A step a week from the first week picked', function (b) {
+      dkPopMenu(b, bgSteps().map(function (k) { return { label: k[1], run: function () { bgApply(k[0]); } }; }));
+    }).classList.add('has-menu');
+    btn('Deload', '', 'Each picked cell: about 60% of the sets, 10% lighter, 1.5 RPE easier', function () { bgApply('deload'); });
+    btn('Clear', '⌫', 'Clear the picked cells (what was lifted stays)', function () { bgApply('clear'); });
+    return bar;
+  }
+  function bgPaint(focus) {
+    var G = S.bg;
+    if (!S.root || !G || !G.sel) return;
+    var R = bgRange();
+    S.root.querySelectorAll('td.bg-c').forEach(function (td) {
+      var r = +td.getAttribute('data-r'), c = +td.getAttribute('data-c');
+      var inR = r >= R.r0 && r <= R.r1 && c >= R.c0 && c <= R.c1, act = r === G.sel.r && c === G.sel.c;
+      td.classList.toggle('is-in', inR && !(R.r0 === R.r1 && R.c0 === R.c1));
+      td.classList.toggle('is-sel', act);
+      td.setAttribute('aria-selected', String(inR));
+      td.tabIndex = act ? 0 : -1;
+    });
+    S.root.querySelectorAll('.bg-wk').forEach(function (th) { var c = +th.getAttribute('data-c'); th.classList.toggle('is-pick', c >= R.c0 && c <= R.c1); });
+    var pk = S.root.querySelector('.bg-pick');
+    if (pk) {
+      var prog = progOf(S.aid), rows = R.r1 - R.r0 + 1, a = G.flat[R.r0];
+      var wk = R.c0 === R.c1 ? 'week ' + wn(prog, R.c0) : 'weeks ' + wn(prog, R.c0) + '–' + wn(prog, R.c1);
+      pk.textContent = (rows === 1 ? (a ? a.title : '') : rows + ' exercises') + ' · ' + wk;
+    }
+    if (focus) { var td = bgTd(G.sel); if (td) { td.focus({ preventScroll: true }); td.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } }
+  }
+  function bgFocus() { bgPaint(true); }
+  function bgMove(dr, dc, extend) {
+    var G = S.bg, p = bgAt(G.sel.r + dr, G.sel.c + dc);
+    if (!p) return;
+    G.sel = p;
+    if (!extend) G.anchor = p;
+    bgPaint(true);
+  }
+
+  /* ---------- writing: one cell, a range, a paste; all one undo ---------- */
+  // Ops on several cells as one change: each resolved by its exercise's id at the time it runs (an insert above moves the
+  // places), a lifted or swapped exercise never touched. → { ok, n, kept }
+  function runMany(ops, label) {
+    var prog = progOf(S.aid);
+    if (!prog || !ops.length) return { ok: false, n: 0, kept: 0 };
+    dkPbRemember(prog, label || 'Edit');
+    var n = 0, kept = 0;
+    Store.update(function (s) {
+      var p = (s.programs || []).find(function (x) { return x.id === prog.id; });
+      if (!p) return;
+      ops.forEach(function (op) {
+        var W = p.weeks[op.wi];
+        if (!W) { kept++; return; }
+        if (op.exId != null) {
+          var D = W.days[op.di], i = D ? (D.exercises || []).findIndex(function (e) { return String(e.id) === String(op.exId); }) : -1;
+          if (i < 0) { kept++; return; }
+          op.ei = i;
+          if (op.t === 'removeEx' && bgLocked(D.exercises[i])) { kept++; return; }
+        }
+        if (op.t === 'insertEx') while (W.days.length <= op.di) W.days.push(newDay('Day ' + (W.days.length + 1)));
+        if (refuse(p.weeks, op)) { kept++; return; }
+        if (mutate(p.weeks, Object.assign({ claim: true }, op))) n++;
+      });
+    });
+    if (!n) { dropUndo(prog.id); return { ok: false, n: 0, kept: kept }; }
+    persistProgram(prog.id);
+    afterEdit({ scope: 'all' });
+    return { ok: true, n: n, kept: kept };
+  }
+  // Cells to write ([{ r, c, sets }] or sets: null to clear) → ops. A cell a week hasn't got yet is inserted after the
+  // exercise of the row above it in that week (or one inserted for it in this same change), else first in the day.
+  function bgOps(prog, cells) {
+    var G = S.bg, made = {}, ops = [];
+    var idIn = function (r, c) { var row = G.flat[r]; if (made[r + ':' + c]) return made[r + ':' + c]; var ex = bgExAt(prog, row, c); return ex ? ex.id : null; };
+    cells.slice().sort(function (a, b) { return a.c - b.c || a.r - b.r; }).forEach(function (x) {
+      var row = G.flat[x.r], ex = bgExAt(prog, row, x.c);
+      if (x.sets == null) { if (ex) ops.push({ t: 'removeEx', wi: x.c, di: row.di, exId: ex.id }); return; }
+      if (ex) { ops.push({ t: 'sets', wi: x.c, di: row.di, exId: ex.id, sets: x.sets }); return; }
+      var after = null;
+      for (var j = x.r - 1; j >= 0 && G.flat[j].di === row.di; j--) { var id = idIn(j, x.c); if (id != null) { after = id; break; } }
+      var nx = newExercise(row.lift, row.variant, row.exerciseName);
+      nx.sets = x.sets;
+      made[x.r + ':' + x.c] = nx.id;
+      ops.push({ t: 'insertEx', wi: x.c, di: row.di, after: after, ex: nx });
+    });
+    return ops;
+  }
+  function bgCommitText(r, c, text) {
+    var prog = progOf(S.aid), row = S.bg.flat[r];
+    if (!prog || !row) return { ok: true, same: true };
+    var ex = bgExAt(prog, row, c);
+    text = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    if (text === bgText(ex)) return { ok: true, same: true };
+    if (bgLocked(ex)) return { ok: false, why: 'Lifted: what they did stays as it was' };
+    if (!text) return ex ? runMany(bgOps(prog, [{ r: r, c: c, sets: null }]), 'Clear ' + row.title + ', week ' + wn(prog, c)) : { ok: true, same: true };
+    var rd = gridReadCell(text, S.aid, row.lift, prog);
+    if (rd.why) return { ok: false, why: rd.why };
+    return runMany(bgOps(prog, [{ r: r, c: c, sets: rd.sets }]), row.title + ', week ' + wn(prog, c));
+  }
+  // The open cell: a box over it with the line as text. Enter writes it and goes down, Tab across, Esc leaves it as it was.
+  // A line the reader isn't sure of stays open, marked, with the reason under the sheet.
+  function bgEdit(td, init) {
+    if (!td || td.querySelector('.bg-in')) return;
+    if (td.classList.contains('is-lock')) { bgMsg('Lifted: what they did stays as it was. The week view keeps every set', true); return; }
+    var G = S.bg, r = +td.getAttribute('data-r'), c = +td.getAttribute('data-c');
+    var prog = progOf(S.aid), row = G.flat[r];
+    if (!prog || !row) return;
+    var orig = bgText(bgExAt(prog, row, c));
+    var ta = E('textarea', { class: 'bg-in', rows: '1', spellcheck: 'false', autocomplete: 'off', 'aria-label': row.title + ', week ' + wn(prog, c), 'data-k': 'bgin|' + row.key + '|' + c });
+    ta.value = init != null ? init : orig;
+    td.classList.add('is-edit');
+    td.appendChild(ta);
+    var grow = function () { ta.style.height = 'auto'; ta.style.height = Math.max(td.clientHeight, ta.scrollHeight) + 'px'; };
+    grow();
+    ta.focus();
+    if (init == null) ta.select(); else ta.setSelectionRange(ta.value.length, ta.value.length);
+    var done = false;
+    var leave = function () { done = true; td.classList.remove('is-edit'); if (ta.parentNode) ta.parentNode.removeChild(ta); };
+    ta._commit = function () {
+      if (done) return true;
+      done = true;
+      var res = bgCommitText(r, c, ta.value);
+      if (res && res.ok === false && res.why) {
+        done = false;
+        ta.classList.add('is-bad'); ta.setAttribute('aria-invalid', 'true');
+        bgMsg(res.why, true);
+        return false;
+      }
+      if (res && res.same) leave();
+      if (!(res && res.ok === false && !res.why)) bgMsg(null);
+      return true;
+    };
+    ta.addEventListener('input', function () { grow(); if (ta.classList.contains('is-bad')) { ta.classList.remove('is-bad'); ta.removeAttribute('aria-invalid'); } });
+    ta.addEventListener('keydown', function (e) {
+      e.stopPropagation();
+      var k = e.key;
+      if (k === 'Escape') { e.preventDefault(); leave(); bgMsg(null); bgFocus(); return; }
+      if (k === 'Enter' && !e.shiftKey && !e.altKey) { e.preventDefault(); if (ta._commit()) bgMove(1, 0, false); return; }
+      if (k === 'Tab') { e.preventDefault(); if (ta._commit()) bgMove(0, e.shiftKey ? -1 : 1, false); }
+    });
+    ta.addEventListener('blur', function () { if (!done && ta.isConnected) ta._commit(); });
+  }
+  // A range action. same (fill right) and the steps run from the first week picked into the rest of the range (a single
+  // cell: into every week after it), row by row; deload and clear act on each cell picked.
+  function bgApply(kind) {
+    var prog = progOf(S.aid), G = S.bg;
+    if (!prog || !G || !G.sel) return;
+    var R = bgRange(), single = R.r0 === R.r1 && R.c0 === R.c1;
+    var cells = [], problems = [], kept = 0, skipped = [];
+    var stepKg = typeof loadStepKg === 'function' ? loadStepKg(typeof getUnit === 'function' ? getUnit() : 'kg') : 2.5;
+    for (var r = R.r0; r <= R.r1; r++) {
+      var row = G.flat[r];
+      if (kind === 'deload' || kind === 'clear') {
+        for (var c = R.c0; c <= R.c1; c++) {
+          var ex = bgExAt(prog, row, c);
+          if (!ex) continue;
+          if (bgLocked(ex)) { kept++; continue; }
+          if (kind === 'clear') { cells.push({ r: r, c: c, sets: null }); continue; }
+          var base = gridReadCell(bgText(ex), S.aid, row.lift, prog).sets;
+          if (!base || !base.length) continue;
+          var rd = gridReadCell(gridCellText({ sets: deloadSets(base, stepKg) }), S.aid, row.lift, prog);
+          if (rd.why) problems.push(row.title + ', week ' + wn(prog, c) + ': ' + rd.why); else cells.push({ r: r, c: c, sets: rd.sets });
+        }
+        continue;
+      }
+      var src = bgExAt(prog, row, R.c0);
+      if (!src) continue;
+      var b0 = gridReadCell(bgText(src), S.aid, row.lift, prog).sets;
+      if (!b0 || !b0.length) continue;
+      if (kind !== 'same' && typeof _dkPbFits === 'function' && !_dkPbFits(b0, kind)) { skipped.push(row.title); continue; }
+      var end = single ? prog.weeks.length - 1 : R.c1;
+      for (var c2 = R.c0 + 1; c2 <= end; c2++) {
+        var tx = bgExAt(prog, row, c2);
+        if (tx && bgLocked(tx)) { kept++; continue; }
+        var next = kind === 'same' ? b0 : dkPbStep(b0, kind, c2 - R.c0, bgMaxOf(prog, row.lift));
+        if (kind !== 'same' && tx) { var cur = gridReadCell(bgText(tx), S.aid, row.lift, prog).sets; if (cur) next = stepInto(cur, next, kind); }
+        var rd2 = gridReadCell(gridCellText({ sets: next }), S.aid, row.lift, prog);
+        if (rd2.why) problems.push(row.title + ', week ' + wn(prog, c2) + ': ' + rd2.why); else cells.push({ r: r, c: c2, sets: rd2.sets });
+      }
+    }
+    var label = kind === 'same' ? 'Fill right' : kind === 'deload' ? 'Deload' : kind === 'clear' ? 'Clear' : (bgSteps().find(function (k) { return k[0] === kind; }) || ['', 'Progress'])[1];
+    if (problems.length) { bgMsg('Nothing changed. ' + problems[0], true); return; }
+    if (!cells.length) {
+      bgMsg(skipped.length ? skipped.join(', ') + ' ha' + (skipped.length === 1 ? 's' : 've') + ' nothing that step moves (' + label + ')' : kind === 'clear' || kind === 'deload' ? 'Nothing written there' + (kept ? ': lifted cells stay as they were' : '') : single ? 'Nothing written in that cell to carry on from' : 'Pick the first week to carry on from, and the weeks after it', true);
+      return;
+    }
+    var res = runMany(bgOps(prog, cells), label);
+    if (!res.ok) { bgMsg('Nothing changed' + (kept ? ': lifted cells stay as they were' : ''), true); return; }
+    var weeksTouched = {}; cells.forEach(function (x) { weeksTouched[x.c] = 1; });
+    var nw = Object.keys(weeksTouched).length;
+    bgFocus();
+    bgMsg(label + ': ' + plural(cells.length, 'cell') + ' in ' + plural(nw, 'week') + (kept || res.kept ? ', ' + (kept + res.kept) + ' lifted kept' : '') + (skipped.length ? '; ' + (skipped.length === 1 ? skipped[0] + ' has' : skipped.length + ' exercises have') + ' nothing that step moves' : '') + '. ' + undoKey() + ' undoes it');
+  }
+  function bgCopyText() {
+    var prog = progOf(S.aid), G = S.bg, R = bgRange(), out = [];
+    for (var r = R.r0; r <= R.r1; r++) {
+      var line = [];
+      for (var c = R.c0; c <= R.c1; c++) line.push(bgText(bgExAt(prog, G.flat[r], c)));
+      out.push(line.join('\t'));
+    }
+    return out.join('\n');
+  }
+  // Cells pasted at the picked cell: each read as typed; one that doesn't read and nothing is written (the reason says
+  // which); an empty one clears; lifted cells stay. A paste that's wider or longer than the block says what it left.
+  function bgPaste(text) {
+    var prog = progOf(S.aid), G = S.bg;
+    if (!prog || !G || !G.sel) return;
+    var grid = tsvParse(text);
+    if (!grid.length) return;
+    var R = bgRange(), cells = [], left = 0, kept = 0;
+    for (var i = 0; i < grid.length; i++) {
+      for (var j = 0; j < grid[i].length; j++) {
+        var r = R.r0 + i, c = R.c0 + j;
+        if (r >= G.flat.length || c >= G.nW) { if (grid[i][j]) left++; continue; }
+        var row = G.flat[r], ex = bgExAt(prog, row, c), v = grid[i][j];
+        if (ex && bgLocked(ex)) { kept++; continue; }
+        if (!v) { if (ex) cells.push({ r: r, c: c, sets: null }); continue; }
+        var rd = gridReadCell(v, S.aid, row.lift, prog);
+        if (rd.why) { bgMsg('Nothing pasted. ' + row.title + ', week ' + wn(prog, c) + ' ("' + v + '"): ' + rd.why + (j === 0 && /sets x reps/.test(rd.why) ? '. To bring in a whole sheet with its exercises, use Import in ⋯' : ''), true); return; }
+        cells.push({ r: r, c: c, sets: rd.sets });
+      }
+    }
+    if (!cells.length) { bgMsg(left ? 'The paste falls outside the block: add weeks or exercises first' : 'Nothing to paste', true); return; }
+    var res = runMany(bgOps(prog, cells), 'Paste');
+    if (!res.ok) { bgMsg('Nothing changed' + (kept ? ': lifted cells stay as they were' : ''), true); return; }
+    G.anchor = bgAt(R.r0, R.c0); G.sel = bgAt(R.r0 + grid.length - 1, R.c0 + Math.max.apply(null, grid.map(function (x) { return x.length; })) - 1);
+    bgFocus();
+    bgMsg('Pasted ' + plural(cells.length, 'cell') + (kept ? ', ' + kept + ' lifted kept' : '') + (left ? ', ' + left + ' outside the block left out' : '') + '. ' + undoKey() + ' undoes it');
+  }
+  function bgWire(t) {
+    var G = S.bg;
+    t.addEventListener('mousedown', function (e) {
+      var td = e.target.closest('td.bg-c');
+      if (!td || e.target.closest('.bg-in')) return;
+      var r = +td.getAttribute('data-r'), c = +td.getAttribute('data-c');
+      if (!commitOpen()) { e.preventDefault(); return; }
+      e.preventDefault();
+      var p = bgAt(r, c);
+      if (!p) return;
+      G.sel = p;
+      if (!e.shiftKey) G.anchor = p;
+      G.drag = true;
+      bgPaint(true);
+    });
+    t.addEventListener('mouseover', function (e) {
+      if (!G.drag || !(e.buttons & 1)) { G.drag = false; return; }
+      var td = e.target.closest('td.bg-c');
+      if (!td) return;
+      var p = bgAt(+td.getAttribute('data-r'), +td.getAttribute('data-c'));
+      if (p && (p.r !== G.sel.r || p.c !== G.sel.c)) { G.sel = p; bgPaint(false); }
+    });
+    t.addEventListener('mouseup', function () { G.drag = false; });
+    t.addEventListener('dblclick', function (e) { var td = e.target.closest('td.bg-c'); if (td && !e.target.closest('.bg-in')) bgEdit(td, null); });
+    t.addEventListener('keydown', function (e) {
+      var tg = e.target;
+      if (!tg.matches || !tg.matches('td.bg-c') || !G.sel) return;
+      var k = e.key, mod = e.metaKey || e.ctrlKey;
+      var stop = function () { e.preventDefault(); e.stopPropagation(); };
+      if (k === 'ArrowUp' || k === 'ArrowDown' || k === 'ArrowLeft' || k === 'ArrowRight') {
+        stop();
+        var dr = k === 'ArrowUp' ? -1 : k === 'ArrowDown' ? 1 : 0, dc = k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0;
+        if (mod) { dr *= 999; dc *= 999; }
+        bgMove(dr, dc, e.shiftKey);
+      } else if (k === 'Home' || k === 'End') { stop(); bgMove(0, k === 'Home' ? -999 : 999, e.shiftKey); }
+      else if (k === 'Tab') { stop(); bgMove(0, e.shiftKey ? -1 : 1, false); }
+      else if (k === 'Enter' || k === 'F2') { stop(); bgEdit(tg, null); }
+      else if (k === 'Escape') { if (G.anchor && (G.anchor.r !== G.sel.r || G.anchor.c !== G.sel.c)) { stop(); G.anchor = G.sel; bgPaint(false); } }
+      else if ((k === 'Backspace' || k === 'Delete') && !mod) { stop(); bgApply('clear'); }
+      else if (mod && !e.shiftKey && !e.altKey && (k === 'r' || k === 'R')) { stop(); bgApply('same'); }
+      else if (mod && !e.shiftKey && (k === 'a' || k === 'A')) { stop(); G.anchor = bgAt(0, 0); G.sel = bgAt(G.flat.length - 1, G.nW - 1); bgPaint(true); }
+      else if (!mod && !e.altKey && k.length === 1) { stop(); bgEdit(tg, k); }
+    });
+    t.addEventListener('copy', function (e) {
+      if (e.target.closest && e.target.closest('.bg-in, .bg-addex-in')) return;
+      if (!G.sel || !e.clipboardData) return;
+      e.preventDefault();
+      e.clipboardData.setData('text/plain', bgCopyText());
+      var R = bgRange();
+      bgMsg('Copied ' + plural((R.r1 - R.r0 + 1) * (R.c1 - R.c0 + 1), 'cell') + ': paste them here or into a sheet');
+    });
+    t.addEventListener('paste', function (e) {
+      if (e.target.closest && e.target.closest('.bg-in, .bg-addex-in')) return;
+      if (!G.sel || !e.clipboardData) return;
+      e.preventDefault();
+      bgPaste(e.clipboardData.getData('text/plain'));
+    });
   }
 
   /* ---------- weeks: write, copy, progress, clear, add, remove, publish ---------- */
@@ -2360,7 +3026,7 @@
       var sets = [];
       if (typed.rx) {
         sets = team ? dsParseMaster(typed.rx, me.lift) : gridParseCell(typed.rx, ctx.aid, me.lift, prog);
-        if (sets == null) { inp.classList.add('is-bad'); say('The sets need sets x reps, like 3x5 @8'); return; }
+        if (sets == null) { inp.classList.add('is-bad'); say(gridCellProblem(typed.rx, team ? null : ctx.aid, me.lift, team ? null : prog) || 'The sets need sets x reps, like 3x5 @8'); return; }
       }
       var ex = newExercise(me.lift, me.variant, me.exerciseName);
       ex.sets = sets;
@@ -2996,6 +3662,7 @@
     refuse: refuse, mutate: mutate, writeSource: writeSource, writeWeek: writeWeek, appendWeeks: appendWeeks, keepDraftsTrailing: keepDraftsTrailing,
     listStatus: listStatus, crimson: crimson, pendingSuggestions: pendingSuggestions, seedAccessories: seedAccessories, isRest: isRest,
     gapTone: gapTone, gapWord: gapWord, setTone: setTone, dayMinutes: dayMinutes, daySummary: daySummary, weekEffort: weekEffort, stripModel: stripModel,
-    pickerItems: pickerItems, pickerSearch: pickerSearch, splitTyped: splitTyped, normQ: normQ
+    pickerItems: pickerItems, pickerSearch: pickerSearch, splitTyped: splitTyped, normQ: normQ,
+    blockRows: blockRows, deloadSets: deloadSets, tsvParse: tsvParse
   };
 })();

@@ -3304,3 +3304,114 @@ html.desk:not([data-theme="light"]) :is(.dk-set-tile.is-gold, .cb-tile.is-gold) 
 html.desk:not([data-theme="light"]) .cb-crest { background: var(--dk-fill-2); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cb-gold) 40%, transparent); }
 html.desk:not([data-theme="light"]) body.powa-app .cb-desk .club-spot { background: var(--dk-card); border-color: color-mix(in srgb, var(--cb-gold) 34%, var(--dk-card-edge)); }
 html.desk:not([data-theme="light"]) body.powa-app .cb-desk .club-spot .cs-ic { background: var(--dk-fill-2); }
+
+/* =====================================================================================================================
+   THE BLOCK AS A SHEET (desk-program.js blockGrid, 20 Nov 2026). The Block view is where a block is written: exercises
+   down, weeks across, the line as a coach writes it in each cell, what was lifted under it. A working surface, not a
+   page of cards: one ruled sheet on the card ground, hairlines between the weeks, the names and the weeks stay in view
+   (sticky), numbers in the number face. Colour has a job only: the lift's own colour on its tile, the gap's colour on
+   what was lifted, a neutral ring and fill for what's picked (red stays the logo and the one action).
+   ===================================================================================================================== */
+html.desk .bg { --bg-ex: 196px; --bg-wk: 150px; --bg-pick: color-mix(in srgb, var(--text) 7%, transparent); --bg-ring: var(--dk-focus); margin-top: var(--s-2); }
+html.desk .bg-bar { display: flex; align-items: center; gap: 4px; min-height: 40px; margin: 0 0 var(--s-2); }
+html.desk .bg-pick { flex: 1; min-width: 0; padding-left: 2px; font: var(--fw-2) var(--fs-2)/1.2 var(--font-body); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+html.desk body.powa-app .bg-bar .bg-tool { height: 32px; padding: 0 12px; border-radius: var(--r-ctl, 10px); font-size: var(--fs-2); color: var(--text-2); }
+html.desk body.powa-app .bg-bar .bg-tool:hover { background: var(--dk-hover); color: var(--text); }
+html.desk body.powa-app .bg-bar .bg-tool.has-menu::after { content: ''; width: 6px; height: 6px; margin: -3px 0 0 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); opacity: 0.7; }
+html.desk .bg-scroll { position: relative; overflow: auto; max-height: calc(100dvh - var(--dp-hh, 140px) - 168px); min-height: 240px; border-radius: 14px; background: var(--dk-card); box-shadow: 0 0 0 1px var(--dk-card-edge, var(--line)); overscroll-behavior: contain; scrollbar-width: thin; }
+html.desk body.powa-app .bg-t { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: var(--fs-2); }
+html.desk .bg-col-ex { width: var(--bg-ex); }
+html.desk .bg-col-add { width: 56px; }
+html.desk body.powa-app .bg-t :is(th, td) { border: 0; text-transform: none; letter-spacing: 0; text-align: left; }
+
+/* The weeks: each head says what it is (Now, Draft, Done, To write), its Monday, phase and effort, its sessions as dots. */
+html.desk body.powa-app .bg-t thead th { position: sticky; top: 0; z-index: 3; padding: 12px 14px 11px; vertical-align: top; background: var(--dk-raise); box-shadow: inset 0 -1px 0 var(--line-2); }
+html.desk body.powa-app .bg-t thead th + th { box-shadow: inset 0 -1px 0 var(--line-2), inset 1px 0 0 var(--line); }
+html.desk body.powa-app .bg-t thead .bg-corner { left: 0; z-index: 4; vertical-align: bottom; font: var(--fw-2) var(--fs-1)/16px var(--font-body); color: var(--text-3); }
+html.desk .bg-wk-top { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+html.desk body.powa-app .bg-wk-n { all: unset; cursor: pointer; font: var(--fw-3) var(--fs-3)/22px var(--font-body); color: var(--text); white-space: nowrap; border-radius: 4px; }
+html.desk body.powa-app .bg-wk-n:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; text-decoration-color: var(--text-4); }
+html.desk body.powa-app .bg-wk-n:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 2px; }
+html.desk .bg-wk-st { padding: 0 7px; border-radius: 999px; font: var(--fw-2) 11px/18px var(--font-body); color: var(--text-2); background: var(--dk-fill); white-space: nowrap; }
+html.desk .bg-wk-st.is-now { color: var(--dk-ok); background: color-mix(in srgb, var(--dk-ok) 13%, transparent); }
+html.desk .bg-wk-st.is-draft { background: transparent; box-shadow: inset 0 0 0 1px var(--line-2); }
+html.desk .bg-wk-st.is-write { color: var(--text-3); background: transparent; box-shadow: inset 0 0 0 1px var(--line-2); }
+html.desk .bg-wk-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 3px; font: var(--fw-1) var(--fs-1)/16px var(--font-num); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; }
+html.desk .bg-ses { display: inline-flex; gap: 3px; flex: none; }
+html.desk .bg-ses i { width: 6px; height: 6px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--text-4); }
+html.desk .bg-ses i.is-done { background: var(--dk-ok); box-shadow: none; }
+html.desk .bg-ses i.is-part { background: color-mix(in srgb, var(--dk-ok) 45%, transparent); box-shadow: none; }
+html.desk .bg-ses i.is-missed { box-shadow: inset 0 0 0 1.5px var(--dk-alert); }
+html.desk body.powa-app .bg-t thead th.bg-wk.is-now { background: color-mix(in srgb, var(--dk-ok) 5%, var(--dk-raise)); }
+html.desk body.powa-app .bg-t thead th.bg-wk.is-pick { box-shadow: inset 0 -2px 0 var(--text-2), inset 1px 0 0 var(--line); }
+html.desk body.powa-app .bg-t thead th.bg-addwk { padding: 10px 12px; vertical-align: middle; }
+html.desk body.powa-app .bg-addwk-btn { all: unset; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; color: var(--text-3); background: var(--dk-fill); cursor: pointer; transition: background-color 0.15s var(--dk-ease), color 0.15s var(--dk-ease); }
+html.desk body.powa-app .bg-addwk-btn svg { width: 16px; height: 16px; }
+html.desk body.powa-app .bg-addwk-btn:hover { color: var(--text); background: var(--dk-hover); }
+html.desk body.powa-app .bg-addwk-btn:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 2px; }
+
+/* The days: a quiet name with room above, + Exercise beside it. */
+html.desk body.powa-app .bg-day th { padding: 20px 14px 8px; background: var(--dk-card); box-shadow: inset 0 -1px 0 var(--line); }
+html.desk body.powa-app tbody .bg-day:first-child th { padding-top: 14px; }
+html.desk .bg-day-in { position: sticky; left: 14px; display: inline-flex; align-items: center; gap: 10px; }
+html.desk .bg-day-n { font: var(--fw-3) var(--fs-2)/20px var(--font-body); color: var(--text); }
+html.desk .bg-day.is-rest .bg-day-n { color: var(--text-4); font-weight: var(--fw-2); }
+html.desk body.powa-app .bg-addex-btn { all: unset; display: inline-flex; align-items: center; gap: 4px; height: 24px; padding: 0 8px 0 6px; border-radius: 999px; font: var(--fw-2) var(--fs-1)/1 var(--font-body); color: var(--text-3); cursor: pointer; transition: background-color 0.15s var(--dk-ease), color 0.15s var(--dk-ease); }
+html.desk body.powa-app .bg-addex-btn svg { width: 12px; height: 12px; }
+html.desk body.powa-app .bg-addex-btn:hover { color: var(--text); background: var(--dk-hover); }
+html.desk body.powa-app .bg-addex-btn:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 1px; }
+html.desk body.powa-app input.bg-addex-in { width: 300px; height: 28px; min-height: 0; padding: 0 10px; border: 0; border-radius: 8px; background: var(--dk-fill); box-shadow: inset 0 0 0 1.5px var(--dk-focus); color: var(--text); font: var(--fw-2) var(--fs-2) var(--font-body); }
+html.desk body.powa-app input.bg-addex-in.is-bad { box-shadow: inset 0 0 0 1.5px var(--dk-alert); }
+
+/* An exercise's row: its tile in the lift's colour, the name, the variant under it, the max its % sets come from. */
+html.desk body.powa-app .bg-t th.bg-ex { position: sticky; left: 0; z-index: 2; padding: 11px 14px 12px 12px; vertical-align: top; background: var(--dk-card); box-shadow: inset 0 -1px 0 var(--line), inset -1px 0 0 var(--line); cursor: default; }
+html.desk .bg-tile { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 10px; border-radius: 7px; vertical-align: top; font: 800 11px/1 var(--font-body); background: var(--dk-fill); color: var(--text-3); }
+html.desk .bg-tile.lift-squat { color: var(--dk-sq); background: color-mix(in srgb, var(--dk-sq) 15%, transparent); }
+html.desk .bg-tile.lift-bench { color: var(--dk-bp); background: color-mix(in srgb, var(--dk-bp) 15%, transparent); }
+html.desk .bg-tile.lift-deadlift { color: var(--dk-dl); background: color-mix(in srgb, var(--dk-dl) 15%, transparent); }
+html.desk .bg-tile.lift-acc::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--text-4); }
+html.desk .bg-ex-name { display: inline-block; width: calc(100% - 82px); vertical-align: top; }
+html.desk .bg-ex-name b { display: block; font: var(--fw-3) var(--fs-2)/22px var(--font-body); color: var(--text); overflow-wrap: anywhere; }
+html.desk .bg-ex-name i { display: block; font: var(--fw-1) var(--fs-1)/16px var(--font-body); font-style: normal; color: var(--text-3); }
+html.desk .bg-ex-max { position: absolute; top: 14px; right: 14px; font: var(--fw-2) var(--fs-1)/16px var(--font-num); color: var(--text-4); font-variant-numeric: tabular-nums; }
+
+/* A cell: each line as written (sets × reps strong, the load strong, what it comes to quiet, the effort, the extras),
+   what was lifted under it with the gap's colour. */
+html.desk body.powa-app .bg-t td.bg-c { position: relative; padding: 11px 12px 12px; vertical-align: top; box-shadow: inset 0 -1px 0 var(--line), inset -1px 0 0 var(--line); cursor: cell; outline: none; transition: background-color 0.12s var(--dk-ease); }
+html.desk body.powa-app .bg-t td.bg-pad { box-shadow: inset 0 -1px 0 var(--line); }
+html.desk body.powa-app .bg-t td.bg-c.is-now { background: color-mix(in srgb, var(--dk-ok) 3.5%, transparent); }
+html.desk body.powa-app .bg-t td.bg-c:hover { background: var(--dk-hover); }
+html.desk .bg-ln { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; font: var(--fw-1) var(--fs-2)/20px var(--font-num); color: var(--text-2); font-variant-numeric: tabular-nums; }
+html.desk .bg-ln + .bg-ln { margin-top: 1px; }
+html.desk .bg-sr { min-width: 30px; font-weight: var(--fw-3); color: var(--text); }
+html.desk .bg-ld { font-weight: var(--fw-3); color: var(--text); }
+html.desk .bg-ld.is-off { font-weight: var(--fw-2); color: var(--text-2); }
+html.desk .bg-sub { margin-left: -3px; font-size: var(--fs-1); color: var(--text-4); }
+html.desk .bg-ef { color: var(--text-2); }
+html.desk .bg-f { flex-basis: 100%; font: var(--fw-1) var(--fs-1)/16px var(--font-body); color: var(--text-3); }
+html.desk .bg-ln.is-none { color: var(--text-4); font-family: var(--font-body); }
+html.desk body.powa-app .bg-t td.bg-c.is-lock :is(.bg-sr, .bg-ld) { color: var(--text-2); font-weight: var(--fw-2); }
+html.desk .bg-did { display: flex; flex-direction: column; gap: 1px; margin-top: 7px; padding-top: 6px; box-shadow: inset 0 1px 0 var(--line); font: var(--fw-1) var(--fs-1)/16px var(--font-num); color: var(--text-3); font-variant-numeric: tabular-nums; }
+html.desk .bg-did.is-swap { font-family: var(--font-body); }
+html.desk .bg-did-ln i { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; background: var(--text-4); }
+html.desk .bg-did-ln.t-ok i { background: var(--dk-ok); }
+html.desk .bg-did-ln.t-over { color: var(--dk-warn); } html.desk .bg-did-ln.t-over i { background: var(--dk-over-fill); }
+html.desk .bg-did-ln.t-half i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--dk-warn); }
+html.desk .bg-did-ln.t-under { color: var(--dk-cool); } html.desk .bg-did-ln.t-under i { background: var(--dk-cool); }
+html.desk .bg-did-ln.t-miss i { background: transparent; box-shadow: inset 0 0 0 1.5px var(--text-4); }
+html.desk .bg-said { position: absolute; top: 9px; right: 9px; padding: 0 6px; border-radius: 999px; font: var(--fw-2) 10.5px/16px var(--font-body); color: var(--dk-warn); background: color-mix(in srgb, var(--dk-warn) 12%, transparent); }
+html.desk body.powa-app .bg-t td.bg-c.is-empty::after { content: '–'; color: var(--text-4); font: var(--fw-1) var(--fs-2)/20px var(--font-num); }
+html.desk body.powa-app .bg-t td.bg-c.is-empty.is-sel::after { content: 'Type to write'; font-family: var(--font-body); font-size: var(--fs-1); }
+
+/* What's picked: a neutral fill over the range, a ring on the cell the keys are in. */
+html.desk body.powa-app .bg-t td.bg-c.is-in { background: var(--bg-pick); }
+html.desk body.powa-app .bg-t td.bg-c.is-sel { z-index: 1; box-shadow: inset 0 0 0 2px var(--bg-ring); }
+html.desk body.powa-app .bg-t td.bg-c.is-sel.is-in { background: color-mix(in srgb, var(--text) 10%, transparent); }
+
+/* The open cell: a box over it, the line as text, the caret in it. */
+html.desk body.powa-app textarea.bg-in { position: absolute; inset: 0; z-index: 5; display: block; width: 100%; min-height: 100%; box-sizing: border-box; margin: 0; padding: 11px 12px; resize: none; overflow: hidden; border: 0; border-radius: 0; outline: none;
+  background: var(--dk-raise); box-shadow: inset 0 0 0 2px var(--bg-ring), 0 14px 32px -14px rgba(0, 0, 0, 0.7); color: var(--text); font: var(--fw-2) var(--fs-2)/20px var(--font-num); font-variant-numeric: tabular-nums; caret-color: var(--text); }
+html.desk body.powa-app textarea.bg-in.is-bad { box-shadow: inset 0 0 0 2px var(--dk-alert), 0 14px 32px -14px rgba(0, 0, 0, 0.7); }
+html.desk .bg-status { min-height: 18px; margin: 10px 2px 0; font: var(--fw-1) var(--fs-1)/18px var(--font-body); color: var(--text-3); }
+html.desk .bg-status.is-bad { color: var(--dk-alert); font-weight: var(--fw-2); }
+@media (prefers-reduced-motion: reduce) { html.desk body.powa-app .bg-t td.bg-c, html.desk body.powa-app .bg-addwk-btn, html.desk body.powa-app .bg-addex-btn { transition: none; } }

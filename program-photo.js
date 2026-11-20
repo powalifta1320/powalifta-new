@@ -77,15 +77,18 @@
     days.forEach(function (d) { d.exercises = d.exercises.filter(function (e) { return e.name && e.cells.some(function (c) { return c; }); }); });
     days = days.filter(function (d) { return d.exercises.length; });
     if (!days.length) return null;
-    return { name: clean(read.name, 80), unit: read.unit === 'lb' ? 'lb' : 'kg', weeks: weeks, days: days };
+    // skipped: the lines of a file nothing could be read from (import-core programToRead), said in the review.
+    var skipped = (Array.isArray(read.skipped) ? read.skipped : []).map(function (t) { return clean(t, 120); }).filter(Boolean).slice(0, 20);
+    return { name: clean(read.name, 80), unit: read.unit === 'lb' ? 'lb' : 'kg', weeks: weeks, days: days, skipped: skipped };
   }
 
   // One cell: the builder's own reader (app.js gridParseCell). '' is a rest week for that exercise.
   function cellRead(text, lift) {
     var t = String(text || '').trim();
     if (!t) return { state: 'empty', sets: [] };
-    var sets = typeof gridParseCell === 'function' ? gridParseCell(t, null, lift, null) : null;
-    return sets && sets.length ? { state: 'ok', sets: sets } : { state: 'bad', sets: [] };
+    // why: what the builder's reader wasn't sure of ("3x8-10 is a rep range…"), said under the cell.
+    var r = typeof gridReadCell === 'function' ? gridReadCell(t, null, lift, null) : { sets: typeof gridParseCell === 'function' ? gridParseCell(t, null, lift, null) : null, why: '' };
+    return r.sets && r.sets.length && !r.why ? { state: 'ok', sets: r.sets } : { state: 'bad', sets: [], why: r.why || '' };
   }
 
   // Everything the coach should look at: cells that don't read, and what the reader wasn't sure of.
@@ -96,8 +99,8 @@
       d.exercises.forEach(function (ex, ei) {
         if (ex.unsure[-1]) { out.unsure++; out.list.push({ d: di, e: ei, w: -1, kind: 'unsure', why: ex.unsure[-1] }); }
         for (var w = 0; w < draft.weeks; w++) {
-          var st = cellRead(ex.cells[w], ex.lift).state;
-          if (st === 'bad') { out.bad++; out.list.push({ d: di, e: ei, w: w, kind: 'bad', why: ex.unsure[w] || 'Needs sets x reps, like 3x5 @8' }); }
+          var cr = cellRead(ex.cells[w], ex.lift), st = cr.state;
+          if (st === 'bad') { out.bad++; out.list.push({ d: di, e: ei, w: w, kind: 'bad', why: ex.unsure[w] || cr.why || 'Needs sets x reps, like 3x5 @8' }); }
           else if (ex.unsure[w]) { out.unsure++; out.list.push({ d: di, e: ei, w: w, kind: 'unsure', why: ex.unsure[w] }); }
         }
       });
@@ -462,6 +465,9 @@
         var nx = el('button', { class: 'pp-tocheck', type: 'button' }, n + ' to check');
         nx.addEventListener('click', function () { var it = draftIssues(draft).list[0]; if (it) focusCell(it.d, it.e, it.w); });
         sub.appendChild(nx);
+      } else if (draft.skipped && draft.skipped.length) {
+        var nsk = draft.skipped.length;
+        sub.appendChild(el('span', { class: 'pp-skipped', title: draft.skipped.join('\n') }, nsk + (nsk === 1 ? ' line not read' : ' lines not read')));
       } else sub.appendChild(el('span', { class: 'pp-allok' }, 'All read'));
       paintFootNote(iss);
       return res;
@@ -472,11 +478,11 @@
         'aria-label': (ex.name || 'Exercise') + ', week ' + (w + 1), placeholder: desk ? '' : 'Rest this week' });
       ta.value = ex.cells[w] || '';
       var paintState = function () {
-        var st = cellRead(ta.value, ex.lift).state;
+        var cr = cellRead(ta.value, ex.lift), st = cr.state;
         ta.classList.toggle('is-bad', st === 'bad');
         ta.classList.toggle('is-unsure', st !== 'bad' && !!ex.unsure[w]);
         ta.classList.toggle('is-empty', st === 'empty');
-        var why = st === 'bad' ? (ex.unsure[w] || 'Needs sets x reps, like 3x5 @8') : (ex.unsure[w] || '');
+        var why = st === 'bad' ? (ex.unsure[w] || cr.why || 'Needs sets x reps, like 3x5 @8') : (ex.unsure[w] || '');
         if (why) ta.title = why; else ta.removeAttribute('title');
         var hint = ta.parentNode && ta.parentNode.querySelector('.pp-why');
         if (hint) { hint.textContent = why; hint.hidden = !why; hint.className = 'pp-why' + (st === 'bad' ? ' is-bad' : ''); }
@@ -588,7 +594,8 @@
     var noteEl = el('p', { class: 'pp-note' });
     var paintFootNote = function (iss) {
       var n = iss.bad;
-      noteEl.textContent = n ? n + (n === 1 ? ' cell doesn\'t read yet. Fix it, or it\'s left out.' : ' cells don\'t read yet. Fix them, or they\'re left out.') : (iss.unsure ? 'Check the marked cells against your photo.' : 'Every cell reads. Change anything you like.');
+      var sk = draft && draft.skipped ? draft.skipped : [];
+      noteEl.textContent = n ? n + (n === 1 ? ' cell doesn\'t read yet. Fix it, or it\'s left out.' : ' cells don\'t read yet. Fix them, or they\'re left out.') : (iss.unsure ? 'Check the marked cells against your photo.' : sk.length ? 'Not read from your file, so not here: ' + sk.slice(0, 3).map(function (t) { return '"' + t + '"'; }).join(', ') + (sk.length > 3 ? ' and ' + (sk.length - 3) + ' more' : '') + '. Add them in a cell if they belong.' : 'Every cell reads. Change anything you like.');
       noteEl.className = 'pp-note' + (n ? ' is-bad' : iss.unsure ? ' is-unsure' : '');
     };
     var paintFoot = function () {

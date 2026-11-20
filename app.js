@@ -9514,7 +9514,10 @@ function setLoadText(s, opts) {
 // prog.setFields = { on: ['tempo', 'pause', 'acc'], cols: ['Bar', 'Belt'] } (programs.set_fields,
 // sql/migration-set-fields-2026-10-22.sql; db.js keeps it on the device until that runs).
 // `var` and function declarations only: coach.html's demo reads these during its first render.
-var SET_FIELD_KEYS = ['tempo', 'pause', 'pauseAt', 'acc', 'accTxt', 'accKg', 'cx'];
+//   off      a back-off from the day's top set, in % ("3x3 -10%": 10% lighter than the top set). When
+//            the top set has a load (kg or %) the set carries that load too, worked out (offLoad);
+//            after an RPE top set it's worked out on the day, and the lifter reads the words.
+var SET_FIELD_KEYS = ['off', 'tempo', 'pause', 'pauseAt', 'acc', 'accTxt', 'accKg', 'cx'];
 var SET_FIELD_KINDS = [['tempo', 'Tempo'], ['pause', 'Pause'], ['acc', 'Bands & chains']];
 var SET_FIELD_MAX_COLS = 8;
 function _sfClean(v, n) {
@@ -9524,6 +9527,7 @@ function _sfClean(v, n) {
 function setFieldsOf(s) {
   const o = {};
   if (!s) return o;
+  const off = Number(s.off); if (off > 0 && off <= 50) o.off = Math.round(off * 10) / 10;
   const t = _sfClean(s.tempo, 24); if (t) o.tempo = t;
   const p = Number(s.pause); if (p > 0 && p <= 60) o.pause = Math.round(p * 10) / 10;
   const pa = _sfClean(s.pauseAt, 24); if (pa) o.pauseAt = pa;
@@ -9562,6 +9566,7 @@ function _sfLoc(t) {
 // What the lifter reads: [{ k, label, value }], in a fixed order.
 function setFieldBits(s) {
   const f = setFieldsOf(s), out = [];
+  if (f.off) out.push({ k: 'off', label: 'Back-off', value: _num(f.off) + '% lighter than the top set' });
   if (f.tempo) out.push({ k: 'tempo', label: 'Tempo', value: f.tempo });
   if (f.pause || f.pauseAt) {
     const at = f.pauseAt ? ((/^(bottom|chest|knee|floor|top|shin|mid-shin|lockout|sticking point)$/.test(f.pauseAt) ? 'at the ' : 'at ') + f.pauseAt) : '';
@@ -9607,6 +9612,7 @@ function setFieldsCellText(s, unitTag) {
   const f = setFieldsOf(s), out = [];
   const u = unitTag || (typeof getUnit === 'function' && getUnit() === 'lbs' ? 'lb' : 'kg');
   const w = (kg) => _sfAccDisp(kg, u) + u;
+  if (f.off) out.push('-' + _num(f.off) + '%');
   if (f.tempo) {
     const t = 'tempo ' + f.tempo;
     out.push(_sfReads(t).tempo === f.tempo ? t : 'tempo: ' + f.tempo.replace(/[·|;,:]/g, ' '));
@@ -9711,6 +9717,14 @@ function parseSetFields(str, opts) {
     s = s.slice(0, cu.at) + ' '.repeat(s.length - cu.at);
   }
   let m;
+  // 1b. A back-off from the top set: "-10%", "−8%", "@-10%", "10% off", "10% lighter than the top set".
+  //     Never a % of the max (that was 10% of it: a 20 kg squat, 19 Nov). A minus straight after a
+  //     number is a range ("70-75%"), not this.
+  if ((m = s.match(/(^|[\s@(,])[-−–]\s*(\d{1,2}(?:\.\d+)?)\s*%/)) ||
+      (m = s.match(/(^|[\s(,])(\d{1,2}(?:\.\d+)?)\s*%\s*(?:off|drop|lighter|less|under|below)\b(?:\s+(?:than\s+|from\s+)?(?:the\s+)?top(?:\s*set)?)?/i))) {
+    const v = Number(m[2]);
+    if (v > 0 && v <= 50) { f.off = v; m.index += m[1].length; m[0] = m[0].slice(m[1].length); cut(m); }
+  }
   // Free text after "tempo:" or "at:" runs to the next field ("paused", "+ chains", a "·").
   const freeEnd = (from) => {
     const tail = s.slice(from), stop = tail.search(/[·|;,]|\s(?:tempo\b|paused?\b|pause\b|\+|w\/)/i);
@@ -9823,6 +9837,7 @@ function programSetFields(prog) {
 // A short line for folded rows and chips: "3-1-0 · 2s pause · chains 20 kg · Bar SSB".
 function setFieldsShort(s) {
   const f = setFieldsOf(s), out = [];
+  if (f.off) out.push('-' + _num(f.off) + '% from the top set');
   if (f.tempo) out.push(/^[\dX](-[\dX]){2,3}$/.test(f.tempo) ? f.tempo : 'tempo ' + f.tempo);
   if (f.pause || f.pauseAt) out.push((f.pause ? _num(f.pause) + 's ' : '') + (f.pauseAt ? f.pauseAt + ' ' : '') + 'pause');
   if (f.acc === 'chains') out.push('chains' + (f.accKg ? ' ' + formatWeight(f.accKg) : ''));
@@ -16918,12 +16933,52 @@ function matchExercise(name) {
 // with rir: true; a load range as kg / kgHi, a % range as pct / pctHi. Set fields ride along as
 // `fields` ("4x3 160 @8 tempo 3-1-0 paused 2s + chains 20kg · Bar: SSB": parseSetFields), read
 // first so a chain's "20kg" is never the load. opts: { cols } (the program's own columns).
+// `doubt`: what it didn't understand, as [{ why, drop }] in the coach's words (drop: the fields it may
+// have read wrong: 'load', 'reps', 'sets', 'rpe'). A grid cell with a doubt doesn't save (gridReadCell);
+// an import keeps the line's words for the lifter and lists it for the coach (parseProgramSheet).
+// Never a silent number: "3x3 -10%" was 10% of the max, "+2.5kg" a 2.5 kg load, "3x8-10" plain 3x8,
+// "140x5x3" 20 sets of 5 (19 Nov).
 function parsePrescription(str, unit, opts) {
   const sf = parseSetFields(str, { unit, cols: opts && opts.cols, anywhere: opts && opts.anywhere });
-  const s = sf.rest;
+  let s = sf.rest;
   let m, sets = null, reps = null, rpe = null, rpeHi = null, rir = false, kg = null, kgHi = null, pct = null, pctHi = null;
   const okRpe = (v) => v >= 5 && v <= 10;
-  if ((m = s.match(/(\d+)\s*(?:x|×|\*|sets?\s*(?:of|x)?)\s*(\d+)/i))) { sets = +m[1]; reps = +m[2]; }
+  const doubt = [];
+  const flag = (why, drop) => { if (!doubt.some(d => d.why === why)) doubt.push({ why, drop: drop || [] }); };
+  const blank = (re) => { s = s.replace(re, (x, lead) => (typeof lead === 'string' ? lead : '') + ' '.repeat(x.length - (typeof lead === 'string' ? lead.length : 0))); };
+  const uf = unit === 'lbs' ? KG_PER_LB : 1;
+  // A change rather than a load ("+2.5kg", "-5kg", "+5%"): from what, the line doesn't say.
+  const CHANGE = /(^|[\s@(,])((?:[+]\s*\d+(?:\.\d+)?(?:\s*(?:kgs?|lbs?|%))?(?![\dx×*.%])|[-−–]\s*\d+(?:\.\d+)?\s*(?:kgs?|lbs?)\b))/i;
+  if ((m = s.match(CHANGE))) {
+    flag('"' + m[2].replace(/\s+/g, '') + '" is a change from another set or week, not a load. Write the load itself, like 3x5 142.5kg', ['load']);
+    blank(new RegExp(CHANGE.source, 'ig'));
+  }
+  // More than one load or RPE in one part ("75/80/85%", "@7-8-9"): one per set? one per week?
+  if ((m = s.match(/\d+(?:\.\d+)?\s*%?\s*\/\s*\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)*\s*(?:%|kgs?|lbs?)/i))) {
+    flag('"' + m[0].replace(/\s+/g, '') + '" is more than one load. Give each its own part, like 1x5 75%, 1x5 80%, 1x5 85%', ['load']);
+    blank(/\d+(?:\.\d+)?\s*%?\s*\/\s*\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)*\s*(?:%|kgs?|lbs?)/ig);
+  }
+  if ((m = s.match(/(?:@\s*rpe\s*|\brpe\s*@?\s*|@\s*)\d{1,2}(?:\.5)?(?:\s*[-–]\s*\d{1,2}(?:\.5)?){2,}/i))) flag('"' + m[0].replace(/\s+/g, '') + '" is more than one RPE. Give each its own part, like 1x3 @7, 1x3 @8, 1x3 @9', ['rpe']);
+  else if ((m = s.match(/(?:@\s*rpe\s*|\brpe\s*@?\s*|@\s*)(\d{1,2}(?:\.\d+)?)(?!\d|\.\d|\s*(?:kg|lb|%|rir)|\s*(?:-|–|to)\s*\d)/i)) && (+m[1] > 10 || (+m[1] < 5 && +m[1] > 0) || (+m[1] * 2) % 1)) flag('RPE ' + m[1] + ' isn\'t on the scale the app reads (5 to 10, in halves)', ['rpe']);
+  // Three numbers ("3x5x140", "140x5x3"): sets x reps x load, or load x reps x sets.
+  if ((m = s.match(/(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+)\s*[x×*]\s*(\d+(?:\.\d+)?)(?:\s*(kgs?|lbs?))?/i))) {
+    const a = +m[1], b = +m[2], c = +m[3], f = m[4] ? (/lb/i.test(m[4]) ? KG_PER_LB : 1) : uf;
+    if (c >= 20 && a < 20 && b < 50) { sets = a; reps = b; kg = c * f; }
+    else if (a >= 20 && c < 20 && b < 50) { kg = a * f; reps = b; sets = c; }
+    else flag('"' + m[0].replace(/\s+/g, '') + '" is three numbers. Write sets x reps and the load, like 3x5 140kg', ['sets', 'reps', 'load']);
+    s = s.replace(/\d+(?:\.\d+)?\s*[x×*]\s*\d+\s*[x×*]\s*\d+(?:\.\d+)?(?:\s*(?:kgs?|lbs?))?/i, (x) => ' '.repeat(x.length));
+  }
+  // What the scheme says that one rep count can't: a range, a time, a cluster, "as many as you can".
+  const SCH = '(\\d+)\\s*(?:x|×|\\*|sets?\\s*(?:of|x)?)\\s*';
+  if ((m = s.match(new RegExp(SCH + '(?:\\(\\s*(\\d+(?:\\s*\\+\\s*\\d+)+)\\s*\\)|(\\d+(?:\\+\\d+)+|\\d+(?:\\.\\d+){2,}))', 'i')))) {
+    const cl = (m[2] || m[3]).replace(/\s+/g, ''), total = cl.split(/[+.]/).reduce((a, v) => a + Number(v), 0);
+    flag('"' + m[0].replace(/\s+/g, '') + '" is a cluster. One rep count per set for now: write the total, like ' + m[1] + 'x' + total + ', and add Cluster: ' + cl, ['reps']);
+  }
+  else if ((m = s.match(new RegExp(SCH + '(\\d+)\\s*(?:-|–|to)\\s*(\\d+)(?![\\d.]|\\s*(?:%|kgs?|lbs?)\\b)', 'i')))) flag('"' + m[0].replace(/\s+/g, '') + '" is a rep range. One rep count for now: pick it, like ' + m[1] + 'x' + m[2], ['reps']);
+  else if ((m = s.match(new RegExp(SCH + '(\\d+)\\s*(?:s|secs?|seconds?|m|mins?|minutes?|")(?![a-z])', 'i')))) flag('"' + m[0].replace(/\s+/g, '') + '" is a time, not reps. The app counts reps for now: write it as ' + m[1] + 'x1 and add Hold: ' + m[2] + 's', ['reps']);
+  else if ((m = s.match(new RegExp(SCH + '(\\d+)\\s*\\+(?=\\s|$|@|,)', 'i'))) || /amrap\b|\bmax(?:imum)?\s*reps\b|\bas many\b/i.test(s)) flag('As many reps as possible (AMRAP) can\'t be a target yet. Write the reps to beat, like 1x5, and add AMRAP: yes', ['reps']);
+  if ((m = s.match(/(\d+)\s*(?:x|×|\*|sets?\s*(?:of|x)?)\s*(\d+)/i)) && sets == null) { sets = +m[1]; reps = +m[2]; }
+  if (sets != null && (m = s.slice((s.search(/(\d+)\s*(?:x|×|\*|sets?\s*(?:of|x)?)\s*(\d+)/i) + 1) || 0).match(/\s(\d+)\s*(?:x|×|\*)\s*(\d+)/i))) flag('Two set schemes in one part. Split them with a comma, like 1x3 @8, 3x3 @7', ['sets', 'reps']);
   // RIR first ("2 RIR", "RIR 1-2", "@2RIR"): its digits must not read as an RPE.
   if ((m = s.match(/\brir\s*@?\s*(\d(?:\.5)?)(?:\s*(?:-|–|to)\s*(\d(?:\.5)?))?/i)) || (m = s.match(/@?\s*(\d(?:\.5)?)(?:\s*(?:-|–|to)\s*(\d(?:\.5)?))?\s*rir\b/i))) {
     const a = +m[1], b = m[2] != null ? +m[2] : null;
@@ -16963,7 +17018,33 @@ function parsePrescription(str, unit, opts) {
       if (b && +b[1] >= 20) kg = +b[1] * f;
     }
   }
-  return { sets, reps, rpe, rpeHi, rir, kg, kgHi, pct, pctHi, fields: sf.fields };
+  // What's left once everything read is taken out: a number there is something the coach meant
+  // ("1RM", "5%", "@ 180", "5-3-1") and nothing above said what.
+  if (!doubt.length) {
+    const left = s.replace(/(\d+)\s*(?:x|×|\*|sets?\s*(?:of|x)?)\s*(\d+)/i, ' ')
+      .replace(/\brir\s*@?\s*\d(?:\.5)?(?:\s*(?:-|–|to)\s*\d(?:\.5)?)?|@?\s*\d(?:\.5)?(?:\s*(?:-|–|to)\s*\d(?:\.5)?)?\s*rir\b/ig, ' ')
+      .replace(/(?:@\s*rpe\s*|\brpe\s*@?\s*|@\s*)\d{1,2}(?:\.5)?(?:\s*(?:-|–|to)\s*\d{1,2}(?:\.5)?)?(?![\d.])/ig, ' ')
+      .replace(/\d+(?:\.\d+)?\s*(?:kgs?|lbs?)?\s*(?:(?:-|–|to)\s*\d+(?:\.\d+)?\s*)?(?:kgs?|lbs?)\b/ig, ' ')
+      .replace(/\d{2,3}(?:\.\d+)?\s*%?\s*(?:(?:-|–|to)\s*\d{2,3}(?:\.\d+)?\s*)?%/g, ' ')
+      .replace(/(^|\s)\d{2,3}(?:\.\d+)?(?:\s*(?:-|–|to)\s*\d{2,3}(?:\.\d+)?)?(?=\s|$)/, (x, lead) => (kg != null ? lead + ' ' : x));
+    const bits = left.match(/\S*\d\S*/g);
+    if (bits) flag('"' + bits.join(' ') + '" wasn\'t read. Write it as sets x reps with a load, an RPE or a %, like 3x5 140kg @8', []);
+  }
+  return { sets, reps, rpe, rpeHi, rir, kg, kgHi, pct, pctHi, fields: sf.fields, doubt };
+}
+// A back-off's load from its top set: 10% lighter than 85% is 76.5% (then that % of the max), 10%
+// lighter than 180 kg is 162.5 kg (to the lifter's own jump). → { pct } or { kg } or {} (the top set
+// is by RPE: the back-off is worked out on the day).
+function offLoad(top, off) {
+  const f = 1 - Number(off) / 100;
+  if (!top || !(f > 0 && f < 1)) return {};
+  if (top.pct != null && top.pct !== '' && Number(top.pct) > 0) return { pct: Math.round(Number(top.pct) * f * 10) / 10 };
+  const w = Number(top.weight != null ? planWeight(top) : top.kg);
+  if (w > 0) {
+    const step = typeof loadStepKg === 'function' ? loadStepKg(typeof getUnit === 'function' ? getUnit() : 'kg') : 2.5;
+    return { kg: Math.round(Math.round(w * f / step) * step * 100) / 100 };
+  }
+  return {};
 }
 // ===== GRID CELLS (coach.html buildProgramGrid, desk.js): a cell as a coach writes it =====
 // "1x3 180kg @8 · Belt: yes, 3x5 160kg @7 tempo 3-1-0", "4x6 75%", "3x8 2RIR", "4x3 140kg @8 paused 2s
@@ -16975,25 +17056,44 @@ function gridCellText(ex) {
   const plan = ex.sets.map(s => Object.assign({}, s, { weight: planWeight(s), reps: s.plannedReps || s.reps }));
   return groupSets(plan).map(b => {
     let t = b.count + 'x' + b.reps;
-    if (b.pct != null) t += ' ' + _num(b.pct) + (Number(b.pctHi) > Number(b.pct) ? '-' + _num(b.pctHi) : '') + '%';
+    // A back-off says "-10%" (setFieldsCellText) and its load is worked out from the top set again.
+    if (b.off) {}
+    else if (b.pct != null) t += ' ' + _num(b.pct) + (Number(b.pctHi) > Number(b.pct) ? '-' + _num(b.pctHi) : '') + '%';
     else if (b.weight > 0) t += ' ' + kgToDisplay(b.weight) + (Number(b.weightHi) > Number(b.weight) ? '-' + kgToDisplay(b.weightHi) : '') + unitTag;
     if (b.rpe != null) t += b.rir ? ' ' + effortInputText(b, true) + 'RIR' : ' @' + effortInputText(b, false);
     const f = setFieldsCellText(b, unitTag);
     return f ? t + ' ' + f : t;
   }).join(', ');
 }
+// Parts start at a comma, a semicolon, a "+", "then" or "&" followed by sets x reps:
+// "1x3 @8, 3x3 -10%", "1x1 @8 + 4x3 -8%", "1x2 @8 then 3x3 @7".
 function gridSplitParts(text) {
-  return String(text || '').split(/\s*[,;]\s*(?=\d+\s*(?:x|×|\*|sets?\b))/i).map(s => s.trim()).filter(Boolean);
+  return String(text || '').split(/\s*(?:[,;+&]|\bthen\b)\s*(?=\d+\s*(?:x|×|\*|sets?\b))/i).map(s => s.trim()).filter(Boolean);
 }
-// Text → sets, or null when a part doesn't read (each part needs "sets x reps").
-function gridParseCell(text, athleteId, lift, prog) {
+// Text → sets, or null when a part doesn't read (each part needs "sets x reps") or the reader isn't
+// sure of it (parsePrescription doubt). gridCellProblem says why, in words for the coach.
+function gridParseCell(text, athleteId, lift, prog) { const r = gridReadCell(text, athleteId, lift, prog); return r.why ? null : r.sets; }
+function gridCellProblem(text, athleteId, lift, prog) { return gridReadCell(text, athleteId, lift, prog).why; }
+// → { sets, why } (why '' when every part reads).
+function gridReadCell(text, athleteId, lift, prog) {
   const parts = gridSplitParts(text);
   const out = [];
   const maxKg = MAIN_LIFTS.includes(lift) ? programMaxKg(prog, athleteId, lift) : 0;
   const cols = prog ? programSetFields(prog).cols : [];
+  let top = null;
   for (const part of parts) {
     const p = parsePrescription(part, getUnit(), { cols });
-    if (!(p.sets > 0) || !(p.reps > 0)) return null;
+    if (p.doubt.length) return { sets: null, why: p.doubt[0].why };
+    if (!(p.sets > 0) || !(p.reps > 0)) return { sets: null, why: 'Each part needs sets x reps, like 3x5 @8 or 1x3 180, 3x5 75%' };
+    // A back-off ("3x3 -10%") from the first part, the top set: its load, or the words after an RPE top set.
+    const off = p.fields && p.fields.off;
+    if (off) {
+      if (!top) return { sets: null, why: '-' + _num(off) + '% from what? Put the top set first, like 1x3 @8, 3x3 -' + _num(off) + '%' };
+      if (p.kg || p.pct) return { sets: null, why: '"' + part + '" has a load and a back-off. Keep one' };
+      const d = offLoad(top, off);
+      if (d.pct) p.pct = d.pct; else if (d.kg) p.kg = d.kg;
+    }
+    if (!top) top = { pct: p.pct, kg: p.kg };
     for (let i = 0; i < Math.min(20, p.sets); i++) {
       const kg = p.pct ? (maxKg ? pctLoadKg(p.pct, maxKg) : 0) : (p.kg ? Math.round(p.kg * 100) / 100 : 0);
       const s = newSet(kg, p.reps, p.rpe);
@@ -17009,13 +17109,16 @@ function gridParseCell(text, athleteId, lift, prog) {
       out.push(s);
     }
   }
-  return out;
+  return { sets: out, why: '' };
 }
 function parseProgramSheet(text, opts) {
   opts = opts || {};
   const unit = opts.unit || 'kg';
   const lines = String(text || '').replace(/\r/g, '').split('\n').filter(l => l.trim());
-  const weeks = [], warnings = [];
+  // unsure: the lines read with a doubt, [{ week, day, exercise (its place in the day, from 0), text, why }].
+  // Their exercise keeps the coach's own words in its note ("As written: …"), so the lifter reads what was
+  // meant, and no load the reader wasn't sure of; the coach sees the list before saving.
+  const weeks = [], warnings = [], unsure = [];
   let wk = null, day = null, lastEx = null;
   const ensureWeek = (n) => {
     if (wk && (n == null || wk.number === n)) return wk;
@@ -17033,7 +17136,7 @@ function parseProgramSheet(text, opts) {
     lastEx = null;
     return day;
   };
-  const addSets = (name, p, note) => {
+  const addSets = (name, p, note, raw) => {
     if (!day) ensureDay(null);
     const ex = matchExercise(name);
     const key = ex.lift + '|' + ex.variant + '|' + ex.exerciseName;
@@ -17043,6 +17146,32 @@ function parseProgramSheet(text, opts) {
       target._key = key;
       day.exercises.push(target);
       lastEx = target;
+    }
+    const doubt = (p.doubt || []).slice();
+    // A back-off ("-10%") from this exercise's top set, the first one written for it on the day.
+    const off = p.fields && p.fields.off;
+    if (off) {
+      const topSet = target.sets[0];
+      if (!topSet) doubt.push({ why: '-' + _num(off) + '% from what? There\'s no top set before it', drop: [] });
+      else if (p.kg || p.pct) doubt.push({ why: 'It has a load and a back-off', drop: ['load'] });
+      else { const d = offLoad(topSet, off); if (d.pct) p.pct = d.pct; else if (d.kg) p.kg = d.kg; }
+    }
+    if (doubt.length) {
+      const drop = doubt.reduce((a, d) => a.concat(d.drop || []), []);
+      const text = String(raw || name).replace(/\t+/g, ' · ').replace(/\s+/g, ' ').trim().slice(0, 160);
+      const why = doubt.map(d => d.why).join('. ');
+      // Sets and reps it can't tell apart: the line isn't added (skipped, and listed with why).
+      if (drop.indexOf('sets') >= 0 || !(p.reps > 0)) {
+        if (!target.sets.length) { day.exercises.splice(day.exercises.indexOf(target), 1); lastEx = null; }
+        unsure.push({ week: wk.number, day: day.name, exercise: -1, text, why });
+        warnings.push(text);
+        return;
+      }
+      unsure.push({ week: wk.number, day: day.name, exercise: day.exercises.indexOf(target), text, why });
+      if (drop.indexOf('load') >= 0) { p.kg = null; p.kgHi = null; p.pct = null; p.pctHi = null; }
+      if (drop.indexOf('rpe') >= 0) { p.rpe = null; p.rpeHi = null; p.rir = false; }
+      const said = 'As written: ' + text;
+      if ((target.note || '').indexOf(said) < 0) target.note = (target.note ? target.note + ' · ' : '') + said;
     }
     const n = Math.max(1, Math.min(20, p.sets || 1));
     for (let i = 0; i < n; i++) {
@@ -17098,16 +17227,37 @@ function parseProgramSheet(text, opts) {
       if (wkTxt) { const n = parseInt(wkTxt.replace(/[^0-9]/g, ''), 10); if (n) ensureWeek(n); }
       if (dayTxt) ensureDay(/^\d+$/.test(dayTxt) ? 'Day ' + dayTxt : dayTxt);
       if (!name) { if (!wkTxt && !dayTxt) warnings.push(line.trim()); return; }
-      const scheme = parsePrescription(get('scheme') + ' ' + get('load') + ' ' + (get('rpe') ? '@' + get('rpe') : ''), unit);
+      // Sets and Reps columns are read as "sets x reps" with the load and the RPE, so the one reader
+      // judges all of it: "8-10" in Reps is a range, "60s" a time, "3-4" in Sets isn't 4 (19 Nov).
+      const dec = (v) => String(v || '').replace(/(\d),(\d)/g, '$1.$2');
+      const schemeTxt = get('scheme'), lv = dec(get('load')), rv = dec(get('rpe')), pcv = dec(get('pct'));
+      const parts = schemeTxt ? gridSplitParts(schemeTxt) : [];
+      if (parts.length > 1) {
+        // "1x3 @8, 3x3 -10%" in one cell: each part is its own run of sets.
+        parts.forEach((pt, i) => addSets(name, parsePrescription(pt, unit), i ? null : get('note'), name + ' ' + pt));
+        return;
+      }
+      const base = schemeTxt || (get('sets') || get('reps') ? (get('sets') || '1') + 'x' + get('reps') : '');
+      const rpePart = rv ? (header.rir ? ' ' + rv + (/rir/i.test(rv) ? '' : ' rir') : ' @' + rv.replace(/^@\s*/, '')) : '';
+      const scheme = parsePrescription(base + ' ' + lv + rpePart, unit);
+      // A % column: "75", "0.75", "70-75", or a back-off "-8%" from the top set.
+      let pctCol = null;
+      if (/^[-−–]\s*\d/.test(pcv)) {
+        const v = Math.abs(parseFloat(pcv.replace(/^[-−–]\s*/, '')));
+        if (v > 0 && v <= 50) scheme.fields = Object.assign({}, scheme.fields, { off: v });
+        else scheme.doubt.push({ why: '"' + pcv + '" in the % column wasn\'t read', drop: ['load'] });
+      } else if (/^\+/.test(pcv)) scheme.doubt.push({ why: '"' + pcv + '" is a change from another set or week, not a load. Write the % itself, like 77.5', drop: ['load'] });
+      else if (pcv) { const v = parseFloat(pcv); if (v > 0) pctCol = v <= 1.5 ? Math.round(v * 1000) / 10 : v; }
       const p = {
         sets: parseInt(get('sets'), 10) || scheme.sets || 1,
-        reps: parseInt(get('reps'), 10) || scheme.reps || 0,
+        reps: scheme.reps || parseInt(get('reps'), 10) || 0,
         rpe: scheme.rpe, rpeHi: scheme.rpeHi, rir: scheme.rir,
         kg: scheme.kg, kgHi: scheme.kgHi,
-        pct: (get('pct') ? parseFloat(get('pct')) : null) || scheme.pct, pctHi: scheme.pctHi
+        pct: pctCol || scheme.pct, pctHi: scheme.pctHi, doubt: scheme.doubt
       };
+      const raw = [name, base, lv, pcv ? pcv + (/%/.test(pcv) ? '' : '%') : '', rv ? (header.rir ? rv + ' RIR' : '@' + rv.replace(/^@\s*/, '')) : ''].filter(Boolean).join(' ');
       // A % column with a range ("70-75").
-      const pr = get('pct').match(/^(\d+(?:\.\d+)?)\s*%?\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)/i);
+      const pr = pcv.match(/^(\d+(?:\.\d+)?)\s*%?\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)/i);
       if (pr && +pr[1] !== +pr[2]) { p.pct = Math.min(+pr[1], +pr[2]); p.pctHi = Math.max(+pr[1], +pr[2]); }
       if (header.rir) {
         // An RIR column: "2" or "1-2".
@@ -17118,7 +17268,7 @@ function parseProgramSheet(text, opts) {
       // A load column with a bare range ("140-145"), in the coach's unit.
       const lr = p.kg == null && get('load').match(/^(\d+(?:\.\d+)?)\s*(?:-|–|to)\s*(\d+(?:\.\d+)?)$/i);
       if (lr && +lr[1] !== +lr[2]) { const f = unit === 'lbs' ? KG_PER_LB : 1; p.kg = Math.min(+lr[1], +lr[2]) * f; p.kgHi = Math.max(+lr[1], +lr[2]) * f; }
-      if (!p.reps) { warnings.push(line.trim()); return; }
+      if (!p.reps && !p.doubt.length) { warnings.push(line.trim()); return; }
       // Set fields: in the scheme text ("@8 3-1-0"), or a column of their own.
       const f = Object.assign({}, scheme.fields || {});
       const tv = get('tempo');
@@ -17139,7 +17289,7 @@ function parseProgramSheet(text, opts) {
       if (cxt) { const r = _sfCustom(cxt, 0, []); if (r) r.pairs.forEach(pr => { f.cx = f.cx || {}; f.cx[pr[0]] = pr[1]; }); }
       header.custom.forEach(cc => { const v = _sfClean(c[cc.ci], 40); if (v) { f.cx = f.cx || {}; f.cx[cc.name] = v; } });
       p.fields = f;
-      addSets(name, p, get('note'));
+      addSets(name, p, get('note'), raw);
     });
   } else {
     const DAY_RE = /^(day\s*\d+\b.*|(mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?|sun)(day)?\b.*|session\s*\d+.*)$/i;
@@ -17147,12 +17297,19 @@ function parseProgramSheet(text, opts) {
       const line = raw.replace(/^[\s•\-*–]+/, '').trim();
       let m;
       if ((m = line.match(/^(?:week|wk)\s*(\d+)\b/i))) { ensureWeek(+m[1]); const after = line.slice(m[0].length).replace(/^[\s:–\-,|]+/, ''); if (DAY_RE.test(after)) ensureDay(after.replace(/[:\s]+$/, '')); return; }
+      const idx = line.search(/(\d+)\s*(?:x|×|\*|sets?\s*(?:of|x)?)\s*(\d+)/i);
       const p = parsePrescription(line, unit);
-      if (p.sets != null && p.reps) {
-        const idx = line.search(/(\d+)\s*(?:x|×|\*|sets?\s*(?:of|x)?)\s*(\d+)/i);
+      if (idx >= 0 && (p.sets != null || p.doubt.length)) {
         const name = line.slice(0, idx).replace(/[\s:–\-,|@]+$/, '').trim();
         if (!name) { warnings.push(raw.trim()); return; }
-        addSets(name, p, null);
+        // "Squat 1x3 @8, 3x3 -10%": every part, not only the first (the back-offs were lost, 19 Nov).
+        // A field written with the name ("Tempo squat 3-1-0") belongs to every part.
+        const nameF = parseSetFields(line.slice(0, idx), { unit }).fields;
+        gridSplitParts(line.slice(idx)).forEach(pt => {
+          const pp = parsePrescription(pt, unit);
+          pp.fields = Object.assign({}, nameF, pp.fields);
+          addSets(name, pp, null, name + ' ' + pt);
+        });
         return;
       }
       if (DAY_RE.test(line) || (/:$/.test(line) && !/\d+\s*x\s*\d+/i.test(line))) { ensureDay(line.replace(/[:\s]+$/, '')); return; }
@@ -17163,7 +17320,7 @@ function parseProgramSheet(text, opts) {
   const days = weeks.reduce((a, w) => a + w.days.length, 0);
   const exercises = weeks.reduce((a, w) => a + w.days.reduce((b, d) => b + d.exercises.length, 0), 0);
   const sets = weeks.reduce((a, w) => a + w.days.reduce((b, d) => b + d.exercises.reduce((c, e) => c + e.sets.length, 0), 0), 0);
-  const out = { name: opts.name || 'Imported program', weeks: weeks.sort((a, b) => a.number - b.number), warnings, stats: { weeks: weeks.length, days, exercises, sets } };
+  const out = { name: opts.name || 'Imported program', weeks: weeks.sort((a, b) => a.number - b.number), warnings, unsure, stats: { weeks: weeks.length, days, exercises, sets } };
   // The fields the sheet used, so the builder shows them (columns in the sheet's own order).
   const sfDef = programSetFields(out);
   if (header && header.custom && header.custom.length) sfDef.cols = header.custom.map(x => x.name).filter(n => sfDef.cols.some(c => c.toLowerCase() === n.toLowerCase())).concat(sfDef.cols.filter(c => !header.custom.some(x => x.name.toLowerCase() === c.toLowerCase())));

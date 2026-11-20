@@ -617,6 +617,7 @@ html.desk body.powa-app .pp-pick-acts .btn { margin: 0; }
 .pp-subrow { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 10px; row-gap: 2px; }
 .pp-tocheck { padding: 0; border: 0; background: none; color: var(--ch-warn); font: inherit; font-weight: 600; cursor: pointer; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .pp-allok { color: var(--text-2); }
+.pp-skipped { color: var(--ch-warn); font-weight: 600; }   /* lines of the file nothing was read from (never "All read") */
 .pp-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 16px; }
 .pp-main { min-width: 0; }
 

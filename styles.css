@@ -10834,6 +10834,13 @@ html.meet-mode-open, html.meet-mode-open body { overflow: hidden; }
 .imp-day { margin: 12px 0 6px; font-size: var(--fs-meta, 13px); font-weight: 600; color: var(--text-3); }
 .imp-none { font-size: var(--fs-sm, 14px); color: var(--text-3); }
 .imp-skip { margin-top: 10px; font-size: var(--fs-meta, 13px); color: var(--text-3); }
+/* Lines read with a doubt (parseProgramSheet unsure): each line as written, the reason under it. */
+.imp-unsure { margin-top: 12px; padding: 12px 14px; border-radius: var(--r-ctl); background: var(--fill-1); }
+.imp-unsure-head { font-size: var(--fs-sm, 14px); font-weight: 700; color: var(--warn, #ff9f43); }
+.imp-unsure-row { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; font-size: var(--fs-meta, 13px); }
+.imp-unsure-row b { font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.imp-unsure-row span { color: var(--text-2); }
+.imp-unsure-foot { margin: 10px 0 0; font-size: var(--fs-meta, 13px); color: var(--text-3); }
 .imp-skip summary { cursor: pointer; }
 .imp-skip-list { margin-top: 6px; padding: 10px 12px; border-radius: var(--r-ctl); background: var(--fill-1); white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 .imp-name-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding: 0 14px; border-radius: var(--r-ctl); background: var(--fill-2); font-size: var(--fs-body, 15px); color: var(--text-2); }

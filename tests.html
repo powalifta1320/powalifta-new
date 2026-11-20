@@ -3410,6 +3410,47 @@ test('set fields: chains written as a pair are not the load', () => {
   const a = parsePrescription('3x5 120 + chains 2x10kg', 'kg'); eq(a.kg, 120); eq(a.fields.acc, 'chains'); eq(a.fields.accKg, 20);
   const b = parsePrescription('5x3 160 @8 chains 2 x 10kg', 'kg'); eq(b.kg, 160); eq(b.rpe, 8); eq(b.fields.accKg, 20);
 });
+// 19 Nov: "3x3 -10%" was 10% of the max (a 20 kg squat the lifter saw), "+2.5kg" a 2.5 kg load, "3x8-10"
+// plain 3x8, "140x5x3" twenty sets of 5, and "1x1@8 + 4x3 -8%" lost its back-offs, all saved without a word.
+test('prescriptions: a back-off is from the top set, and a doubt never becomes a number', () => {
+  _sfUnit('kg', () => {
+    const prog = { maxes: { squat: 210 }, weeks: [] };
+    const cell = (t) => gridReadCell(t, null, 'squat', prog);
+    const a = cell('1x3 @8, 3x3 -10%'); eq(a.why, ''); eq(a.sets.length, 4); eq(a.sets[1].off, 10); eq(a.sets[1].weight, 0); eq(a.sets[1].pct, undefined);
+    eq(gridCellText({ sets: a.sets }), '1x3 @8, 3x3 -10%');
+    assert(setFieldsText(a.sets[1]).indexOf('10% lighter than the top set') >= 0, 'the lifter reads the back-off in words');
+    const b = cell('1x3 85%, 3x3 -10%'); eq(b.sets[1].pct, 76.5); eq(b.sets[1].weight, pctLoadKg(76.5, 210)); eq(gridCellText({ sets: b.sets }), '1x3 85%, 3x3 -10%');
+    const c = cell('1x1 180kg + 4x3 -8%'); eq(c.sets.length, 5); eq(c.sets[1].weight, 165);
+    eq(cell('1x2 @8 then 3x3 -8%').sets.length, 4);
+    assert(/from what/.test(cell('3x3 -10%').why), 'a back-off needs a top set before it');
+    ['3x5 +2.5kg', '+2.5kg', '3x8-10', '4x6-8 70%', 'plank 3x60s', '3x30 sec', '3xAMRAP', '1x5+ 85%', '4x2+2 @8', '3x(2+2+2) @8', '5x2.2.2',
+      '3x5 75/80/85%', '3x3x3', '3x5 @11', '3x5 1RM', '3x3 @7-8-9', '1x5 5-3-1', '1x3 85% -10%'].forEach(t => {
+      const r = cell(t); assert(r.sets === null && !!r.why, t + ' is refused, with a reason'); eq(gridParseCell(t, null, 'squat', prog), null, t);
+    });
+    const t1 = parsePrescription('140x5x3', 'kg'); eq(t1.sets, 3); eq(t1.reps, 5); eq(t1.kg, 140);
+    const t2 = parsePrescription('3 x 5 x 140', 'kg'); eq(t2.sets, 3); eq(t2.reps, 5); eq(t2.kg, 140); eq(t2.doubt.length, 0);
+    // The rewrites the reasons suggest all read.
+    ['3x1 Hold: 60s', '1x5 AMRAP: yes', '4x4 @8 Cluster: 2+2', '3x8 @7'].forEach(t => eq(cell(t).why, '', t));
+    ['3x5 @8', '4x6 70-75%', '3x8 2 RIR', '3x5 RIR 1-2', '3x5 140-145kg', '3x5 225lb', '4x3 160 @8 tempo 3-1-0 paused 2s + chains 20kg', '3x5 @7-8', '5 sets of 5 @7', '3x5 140 @8 tempo 3-1-0 · Bar: SSB', '@ 180kg']
+      .forEach(t => eq(parsePrescription(t, 'kg').doubt.length, 0, t));
+  });
+});
+test('import: every part of a line, and a doubt is listed with the coach\'s words kept', () => {
+  _sfUnit('kg', () => {
+    const r = parseProgramSheet('Day 1\nSquat 1x3 @8, 3x3 -10%\nDB bench 3x8-10 @7\nSquat 3x5 +2.5kg from last week\nTempo squat 3-1-0 3x5 @6', { unit: 'kg' });
+    const ex = r.weeks[0].days[0].exercises;
+    eq(ex[0].sets.length, 4); eq(ex[0].sets[3].off, 10);
+    eq(ex[1].sets[0].reps, 8); assert(/As written: DB bench 3x8-10 @7/.test(ex[1].note), 'the lifter reads what the coach wrote');
+    eq(ex[2].sets[0].weight, 0);
+    eq(ex[3].sets[0].tempo, '3-1-0');
+    eq(r.unsure.length, 2); assert(/rep range/.test(r.unsure[0].why) && /change/.test(r.unsure[1].why), 'why, in words');
+    const t = parseProgramSheet('Exercise\tSets\tReps\tLoad\t%\tRPE\nSquat\t1\t3\t\t85\t\nSquat\t3\t3\t\t-10%\t\nRow\t3\t10-12\t\t\t\nBench\t3\t5\t+2.5kg\t\t8', { unit: 'kg' });
+    const e = t.weeks[0].days[0].exercises;
+    eq(e[0].sets.length, 4); eq(e[0].sets[1].pct, 76.5); eq(e[0].sets[1].off, 10);
+    eq(e[1].sets[0].reps, 10); eq(e[2].sets[0].weight, 0); eq(e[2].sets[0].rpe, 8);
+    eq(t.unsure.length, 2);
+  });
+});
 test('set fields: a column value with its own colon keeps its column', () => {
   _sfUnit('kg', () => {
     [{ Stance: 'wide: toes out' }, { Cue: 'knees: out' }, { Bar: 'SSB', Cue: 'up: fast, down: slow' }].forEach(cx => {

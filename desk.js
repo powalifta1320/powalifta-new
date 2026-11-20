@@ -3912,16 +3912,16 @@ window.deskOnPersist = function (id) {
   if (st.length > 60) st.shift();
   dkPbPaintUndo();
 };
-// The view: Sessions (default) or Progression, remembered; the set-by-set editor only for this visit.
-// An older saved 'weeks' (the Weeks view) opens Sessions.
+// The view: the Block (default since 20 Nov: the block as a sheet, where it's written) or the Week, remembered; the
+// set-by-set editor only for this visit. A new key, so the old default (Week) saved before doesn't hide the Block.
 function deskPbView() {
   if (_dk.pbSetsView) return 'sets';
-  return _dkLS('powa-pb-view-desk') === 'progress' ? 'progress' : 'sessions';
+  return _dkLS('powa-pb-view-desk2') === 'sessions' ? 'sessions' : 'progress';
 }
 function deskSetPbView(v) {
   _dk.pbSetsView = v === 'sets';
   if (v === 'sets') { try { activeWeekIdx = dkPbWeekIdx(); } catch (e) {} return; }
-  _dkLS('powa-pb-view-desk', v === 'progress' ? 'progress' : null);
+  _dkLS('powa-pb-view-desk2', v === 'sessions' ? 'sessions' : null);
 }
 // coach.html's loadProgram calls this first on the desk: the list pane, and the template view.
 // Returns true when the centre belongs to a template (loadProgram stops).
@@ -4992,7 +4992,7 @@ function dkBxCommit(box, inp, noHistory) {
   var prog = dkProgOf(o.aid), ex = dkPbEx(prog, W, D, E);
   if (!ex) return true;
   var parsed = text ? gridParseCell(text, o.aid, ex.lift, prog) : [];
-  if (parsed == null) { inp.classList.add('is-bad'); dkTip(inp.parentNode, 'Each part needs sets x reps, like 3x5 @8 or 1x3 180, 3x5 75%'); return false; }
+  if (parsed == null) { inp.classList.add('is-bad'); dkTip(inp.parentNode, gridCellProblem(text, o.aid, ex.lift, prog) || 'Each part needs sets x reps, like 3x5 @8 or 1x3 180, 3x5 75%'); return false; }
   inp.classList.remove('is-bad');
   if (!noHistory) dkPbRemember(prog, exTitle(ex) + ', week ' + (prog.weeks[W].number || W + 1));
   Store.update(function (s) {
@@ -5162,7 +5162,7 @@ function dkBxAddRow(box, wi, di) {
     var said = name.replace(/\bpause\b/i, 'Paused').replace(/\bcg\b/i, 'Close Grip').replace(/\bclose-grip\b/i, 'Close Grip');
     var prog = dkProgOf(o.aid), me = matchExercise(said);
     var sets = rx ? gridParseCell(rx, o.aid, me.lift, prog) : [];
-    if (sets == null) { inp.classList.add('is-bad'); dkTip(row, 'The sets need sets x reps, like 3x5 @8'); return; }
+    if (sets == null) { inp.classList.add('is-bad'); dkTip(row, gridCellProblem(rx, o.aid, me.lift, prog) || 'The sets need sets x reps, like 3x5 @8'); return; }
     inp.classList.remove('is-bad');
     dkPbRemember(prog, 'Add ' + name);
     var ex = newExercise(me.lift, me.variant, me.exerciseName);

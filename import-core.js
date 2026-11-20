@@ -1162,8 +1162,11 @@ var ImportCore = (function () {
   }
   // A program table (Week / Day / Exercise / Sets / Reps rows) or a written program → the same read,
   // through app.js parseProgramSheet and gridCellText (the builder's own cell text).
-  function weeksToRead(weeks, name, unit) {
+  // unsure: parseProgramSheet's doubts ({ week, day, exercise, text, why }) → the read's marks, so the
+  // review shows the coach's own line and why beside the cell it became (never a silent number).
+  function weeksToRead(weeks, name, unit, unsure) {
     weeks = (weeks || []).slice(0, 16);
+    var at = {};
     var dayNames = [];
     weeks.forEach(function (w) { (w.days || []).forEach(function (d) { if (dayNames.indexOf(d.name) < 0) dayNames.push(d.name); }); });
     var exName = function (ex) {
@@ -1177,18 +1180,26 @@ var ImportCore = (function () {
         var d = (w.days || []).find(function (x) { return x.name === dn; });
         if (!d) return;
         var seenK = {};
-        (d.exercises || []).forEach(function (ex) {
+        (d.exercises || []).forEach(function (ex, ei) {
           var key = ex.lift + '|' + (ex.variant || '') + '|' + (ex.exerciseName || '');
           var k = seenK[key] = (seenK[key] || 0) + 1;
           var row = list.find(function (x) { return x.key === key && x.k === k; });
           if (!row) { row = { key: key, k: k, name: exName(ex), note: ex.note || '', cells: [] }; list.push(row); }
           row.cells[wi] = typeof gridCellText === 'function' ? gridCellText(ex) : '';
+          at[w.number + '|' + dn + '|' + ei] = { row: row, wi: wi };
         });
       });
-      return { name: dn, exercises: list.slice(0, 20).map(function (x) { var cells = []; for (var w = 0; w < weeks.length; w++) cells.push(x.cells[w] || ''); return { name: x.name, note: x.note, cells: cells }; }) };
+      return { name: dn, list: list, exercises: list.slice(0, 20).map(function (x) { var cells = []; for (var w = 0; w < weeks.length; w++) cells.push(x.cells[w] || ''); return { name: x.name, note: x.note, cells: cells }; }) };
     }).filter(function (d) { return d.exercises.length; });
     if (!days.length) return null;
-    return { name: String(name || 'Imported program').slice(0, 80), unit: unit === 'lb' ? 'lb' : 'kg', weeks: weeks.length, days: days, unsure: [] };
+    var marks = [];
+    (unsure || []).forEach(function (u) {
+      var p = u && u.exercise >= 0 ? at[u.week + '|' + u.day + '|' + u.exercise] : null;
+      if (!p) return;
+      days.forEach(function (d, di) { var ri = d.list.indexOf(p.row); if (ri >= 0 && ri < 20) marks.push({ day: di + 1, exercise: ri + 1, week: p.wi + 1, why: ('Your sheet says "' + u.text + '". ' + u.why).slice(0, 118) }); });
+    });
+    days.forEach(function (d) { delete d.list; });
+    return { name: String(name || 'Imported program').slice(0, 80), unit: unit === 'lb' ? 'lb' : 'kg', weeks: weeks.length, days: days, unsure: marks };
   }
   function programToRead(a, opts) {
     opts = opts || {};
@@ -1198,8 +1209,9 @@ var ImportCore = (function () {
     if (typeof parseProgramSheet !== 'function') return null;
     var p = parseProgramSheet(text, { unit: opts.unit === 'lb' ? 'lbs' : 'kg', name: opts.name || 'Imported program' });
     if (!p.stats.sets) return null;
-    var read = weeksToRead(p.weeks, opts.name || String(a.table.name || '').replace(/\.[a-z0-9]+$/i, '') || 'Imported program', opts.unit);
-    if (read) read.notRead = p.warnings.length;
+    var read = weeksToRead(p.weeks, opts.name || String(a.table.name || '').replace(/\.[a-z0-9]+$/i, '') || 'Imported program', opts.unit, p.unsure);
+    // The lines it couldn't read at all: the review says so, never "All read" (19 Nov).
+    if (read) { read.notRead = p.warnings.length; read.skipped = p.warnings.slice(0, 20); }
     return read;
   }
 

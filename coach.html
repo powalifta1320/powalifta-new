@@ -3567,6 +3567,18 @@ function openSheetImport(athleteId) {
           return uiRow({ lead: el('span', { class: 'lift-dot lift-' + (MAIN_LIFTS.includes(ex.lift) ? ex.lift : 'acc'), 'aria-hidden': 'true' }), title, sub });
         })));
       }
+      // What the reader wasn't sure of (a rep range, "+2.5kg", a cluster): listed with why, never a silent
+      // number. Those lines come in with the coach's words in the exercise note and no load it doubted.
+      const uns = (parsed.unsure || []).filter(u => u.exercise >= 0);
+      if (uns.length) {
+        const box = el('div', { class: 'imp-unsure', role: 'status' });
+        box.appendChild(el('div', { class: 'imp-unsure-head' }, uns.length + (uns.length === 1 ? ' line needs a look' : ' lines need a look')));
+        uns.slice(0, 8).forEach(u => box.appendChild(el('div', { class: 'imp-unsure-row' },
+          el('b', {}, 'Week ' + u.week + ' · ' + u.text), el('span', {}, u.why))));
+        if (uns.length > 8) box.appendChild(el('div', { class: 'imp-unsure-row' }, el('span', {}, 'And ' + (uns.length - 8) + ' more like these')));
+        box.appendChild(el('p', { class: 'imp-unsure-foot' }, 'They come in with your words in the exercise note, so ' + (ath ? first : 'the lifter') + ' reads what you meant. Fix the numbers here or in the builder.'));
+        preview.appendChild(box);
+      }
       if (parsed.warnings.length) {
         const det = el('details', { class: 'imp-skip' });
         det.appendChild(el('summary', {}, parsed.warnings.length + (parsed.warnings.length === 1 ? ' line' : ' lines') + ' skipped'));
@@ -3775,7 +3787,7 @@ function buildProgramGrid(prog, athleteId, opts) {
     if (text === inp.dataset.orig) { inp.classList.remove('is-bad'); return; }
     const proto = rows.find(r => !r.day && r.di === D && r.ei === E).proto;
     const parsed = text ? _gridParse(text, athleteId, proto ? proto.lift : '', prog) : [];
-    if (parsed == null) { inp.classList.add('is-bad'); inp.title = 'Each part needs sets x reps, like 3x5 @8'; return; }
+    if (parsed == null) { inp.classList.add('is-bad'); inp.title = gridCellProblem(text, athleteId, proto ? proto.lift : '', prog) || 'Each part needs sets x reps, like 3x5 @8'; return; }
     inp.classList.remove('is-bad'); inp.removeAttribute('title');
     if (!noHistory) { undo.push([{ inp, prev: inp.dataset.orig }]); paintUndo(); }
     Store.update(s => {
