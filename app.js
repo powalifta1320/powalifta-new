@@ -10357,6 +10357,20 @@ function _prIndex(athleteId, lift) {
 function _prCounts(l) {
   return !MAIN_LIFTS.includes(l.lift) || !l.variant || l.variant === 'Competition';
 }
+// The PR MOMENT, as a set is logged or rated (20 Nov): does it beat every other set of this lift up to and including
+// its day? isPRForLog below orders a day's sets by their id, which is random (uuid), so a back-off set could be judged
+// before the heavier top set of the same day and claim a PR the lifter didn't set. Pure over Store: tests.html.
+function isNewBestNow(athleteId, log) {
+  if (!log || !_prCounts(log) || !(Number(log.e1rmComp) > 0)) return false;
+  let prev = -Infinity, any = false;
+  (Store.get().workoutLogs || []).forEach(l => {
+    if (l.athleteId !== athleteId || l.lift !== log.lift || l.id === log.id || !_prCounts(l) || String(l.date) > String(log.date)) return;
+    any = true;
+    if (Number(l.e1rmComp) > prev) prev = Number(l.e1rmComp);
+  });
+  return any && Number(log.e1rmComp) > prev + 0.05;   // a lift's first set beats nothing yet: no PR moment
+}
+if (typeof window !== 'undefined') window.isNewBestNow = isNewBestNow;
 function isPRForLog(athleteId, log) {
   if (!log || !_prCounts(log)) return false;
   if (log && typeof log.date === 'string' && typeof log.id === 'string') {

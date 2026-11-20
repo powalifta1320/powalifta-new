@@ -1756,7 +1756,7 @@ function rateLoggedSet(a, rpe) {
   try { hapticTick(); } catch (e) {}
   const fresh = (getCurrentDay() || { day: { exercises: [] } }).day.exercises.find(e => e.id === a.exId);
   const nextSmart = fresh ? planSmartNext(fresh, a.si, r) : null;
-  if (log && MAIN_LIFTS.includes(log.lift) && isPRForLog(user.id, log)) showPRToast(log.lift, log.e1rmComp, log);
+  if (log && MAIN_LIFTS.includes(log.lift) && isNewBestNow(user.id, log)) showPRToast(log.lift, log.e1rmComp, log);
   else toast('RPE ' + r + (nextSmart ? ' · next set ' + (nextSmart.dir === 'down' ? 'lighter, ' : nextSmart.dir === 'up' ? 'heavier, ' : '') + formatWeight(nextSmart.kg) : ''));
   renderToday();
 }
@@ -3466,13 +3466,13 @@ function openSetSheet(ex, si) {
       return;
     }
     const scale = uiRpeScale(feltRpeFor(ex, si), (r) => { _feltRpe[key] = r; syncRowFelt(ex.id, si); },
-      { cls: 'tx-rpe', target: set.rpe, empty: 'How hard was it? Tap the RPE' });
+      { cls: 'tx-rpe', target: set.rpe, empty: (set.rpe != null && set.rpe !== '' ? 'Target ' + setEffortText(set) + '. ' : '') + 'Rate it now, or after you log' });
     sheet.appendChild(scale);
     const log = el('button', { class: 'btn btn-primary btn-lg btn-block', type: 'button' });
     log.innerHTML = ICONS.check + '<span>Log set</span>';
     log.addEventListener('click', () => {
+      // No RPE picked: it logs anyway and the NOW card asks right after (as the tick and the hero do).
       const r = scale.getValue();
-      if (r == null) { scale.nudge(); return; }
       // The row's own weight box follows the sheet's weight, so the logged load is the one chosen.
       const w = document.getElementById('wt_' + ex.id + '_' + si);
       if (w && selKg > 0) w.value = String(kgToDisplay(selKg));
@@ -4449,7 +4449,7 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
       // Your first bodyweight bench, a 1.5× squat… (relative, so fair to every size)
       bwm = newBwMilestone(prevBest, newLogObj.weight, latestBodyweight(user.id), ex.lift, getSexPref());
     }
-    const isPR = MAIN_LIFTS.includes(ex.lift) && newLogObj && isPRForLog(user.id, newLogObj);
+    const isPR = MAIN_LIFTS.includes(ex.lift) && newLogObj && isNewBestNow(user.id, newLogObj);
     // A heavier single than ever (competition lift): a PR attempt, or a near-max one (RPE 9+), so
     // a light opener single at RPE 6 never claims to be a max.
     const singlePR = MAIN_LIFTS.includes(ex.lift) && newLogObj && Number(newLogObj.reps) === 1 &&
@@ -5459,7 +5459,8 @@ function openLiftMode() {
     const scale = isCardio ? null : uiRpeScale(feltRpeFor(ex, si), (r) => { _feltRpe[key] = r; }, { cls: 'lm-rpe', target: set.rpe, empty: 'How hard was it?' });
     const doLog = () => {
       const r = scale ? scale.getValue() : feltRpeFor(ex, si);
-      if (scale && r == null) { scale.nudge(); return; }
+      // Lift mode keeps the pick first (the question after a set would sit behind this full screen); never a silent tap.
+      if (scale && r == null) { scale.nudge(); toast('Tap how hard it felt, then log'); return; }
       if (!isCardio && !(kg > 0) && writes && isMain) { promptSetWeight(ex, si); return; }
       toggleSet(ex.id, si, true, { rpe: r });
     };

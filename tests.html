@@ -2169,6 +2169,24 @@ test('a PR on the big three is set on the competition lift; a variation neither 
   eq(isPRForLog('a1', L('p5')), true, 'accessories as before');
   resetState();
 });
+test('isNewBestNow: a back-off set never claims the PR its own top set set the same day (ids are random)', () => {
+  resetState();
+  // The top set's id sorts AFTER the back-off's: by-id ordering would judge the back-off first.
+  seed({ workoutLogs: [
+    { id: 'h0', athleteId: 'a1', lift: 'squat', variant: 'Competition', weight: 175, reps: 3, rpe: 8, e1rmComp: 201.9, date: '2026-11-10' },
+    { id: 'zz-top', athleteId: 'a1', lift: 'squat', variant: 'Competition', weight: 182.5, reps: 3, rpe: 8, e1rmComp: 210.5, date: '2026-11-20' },
+    { id: 'aa-back', athleteId: 'a1', lift: 'squat', variant: 'Competition', weight: 167.5, reps: 5, rpe: 8, e1rmComp: 209.3, date: '2026-11-20' },
+    { id: 'p1', athleteId: 'a1', lift: 'squat', variant: 'Paused', weight: 170, reps: 3, rpe: 8, e1rmComp: 221, date: '2026-11-20' },
+    { id: 'first', athleteId: 'a2', lift: 'bench', variant: 'Competition', weight: 100, reps: 5, rpe: 8, e1rmComp: 125, date: '2026-11-20' },
+  ] });
+  const L = (id) => Store.get().workoutLogs.find(l => l.id === id);
+  eq(isNewBestNow('a1', L('zz-top')), true, 'the top set beats everything up to today: a PR');
+  eq(isNewBestNow('a1', L('aa-back')), false, 'the back-off is under today\'s top set: no PR moment');
+  eq(isPRForLog('a1', L('aa-back')), true, '(why: by-id ordering would have called it one)');
+  eq(isNewBestNow('a1', L('p1')), false, 'a variation never does');
+  eq(isNewBestNow('a2', L('first')), false, 'a lift\'s first set beats nothing yet');
+  resetState();
+});
 test('boardTotal: the public total is competition lifts only, under today\'s rules', () => {
   resetState();
   seed({ workoutLogs: [
