@@ -1703,27 +1703,18 @@ function exTileText(ex) {
   return n.charAt(0).toUpperCase();
 }
 
-// HOW HARD WAS IT? (20 Nov). A set logged without a pick asks right after, at the top of the NOW card: the scale
-// (the coach's target its quiet mark, never pre-picked) and Skip. A pick saves the RPE on the set and its log, and
-// re-reads the next set's load from it; Skip leaves the set with no RPE and no estimate (rated later from its row:
-// openRateSet). Pure DOM over _askRpe; null when there is nothing to ask.
-function buildRpeAsk(cur) {
+// HOW HARD WAS IT? (20 Nov). A set logged without a pick is asked about right after, in the NOW card's own RPE
+// slot (buildTodayHero): the scale (the coach's target its quiet mark, never pre-picked) and Skip. A pick saves the
+// RPE on the set and its log, and re-reads the next set's load from it; Skip leaves the set with no RPE and no
+// estimate (rated later from its row: openRateSet). Pure over _askRpe: { a, ex, set }, or null when there is
+// nothing to ask.
+function rpeAskFor(cur) {
   const a = _askRpe;
   if (!a || !cur || String(cur.week.id) !== String(a.weekId) || String(cur.day.id) !== String(a.dayId)) return null;
   const ex = cur.day.exercises.find(e => e.id === a.exId);
   const set = ex && ex.sets[a.si];
   if (!set || !set.completed || set.lastLogId !== a.logId || (set.actualRpe != null && set.actualRpe !== '')) { _askRpe = null; return null; }
-  const box = el('div', { class: 'tx-ask', role: 'group', 'aria-label': 'How hard was set ' + (a.si + 1) + '?' });
-  const head = el('div', { class: 'tx-ask-head' });
-  const what = (Number(set.weight) > 0 ? formatWeight(set.weight) + ' × ' : '') + (Number(set.reps) || 0);
-  head.appendChild(el('div', { class: 'tx-ask-title' }, 'How hard was set ' + (a.si + 1) + '?',
-    el('small', {}, shortExTitle(ex) + ' · ' + what + (set.rpe != null && set.rpe !== '' ? ' · target ' + setEffortText(set).replace(/^@\s*/, '') : ''))));
-  const skip = el('button', { type: 'button', class: 'ui-text-btn tx-ask-skip' }, 'Skip');
-  skip.addEventListener('click', () => { _askRpe = null; renderToday(); });
-  head.appendChild(skip);
-  box.appendChild(head);
-  box.appendChild(uiRpeScale(null, (r) => rateLoggedSet(a, r), { cls: 'tx-rpe tx-ask-rpe', target: set.rpe, hint: false, label: 'How hard was set ' + (a.si + 1) + '? RPE' }));
-  return box;
+  return { a, ex, set };
 }
 // Give a logged set its RPE after the fact (the ask above, or its row later). The set and its log row both get
 // it, the estimate is worked out from it, the next set's load re-reads it; the server gets the set's patch and the
@@ -1860,16 +1851,34 @@ function buildTodayHero(cur) {
     hero.appendChild(sm);
   }
 
+  // ONE SLOT for how hard it was (20 Nov, the owner: "the primary action should not shift around"). The scale
+  // sits here in every state and only its caption changes: before a set it is that set's ("Target RPE 8. Rate
+  // it now, or after you log"); right after a set logged without a pick it asks about that set ("How hard was
+  // set 1? 170 kg × 5", Skip). The card keeps its height, so Log set never moves.
   const key = next.ex.id + '_' + next.si;
-  const scale = uiRpeScale(feltRpeFor(next.ex, next.si), (r) => { _feltRpe[key] = r; syncRowFelt(next.ex.id, next.si); },
-    { cls: 'tx-rpe', target: s.rpe, empty: (s.rpe != null && s.rpe !== '' ? 'Target ' + setEffortText(s) + '. ' : '') + 'Rate it now, or after you log', label: 'How hard was set ' + (next.si + 1) + '? RPE' });
+  const ask = rpeAskFor(cur);
+  let scale;
+  if (ask) {
+    const as = ask.set;
+    const what = (Number(as.weight) > 0 ? formatWeight(as.weight) + ' × ' : '') + (Number(as.reps) || 0);
+    const whose = ask.ex.id === next.ex.id ? 'set ' + (ask.a.si + 1) : shortExTitle(ask.ex) + ' set ' + (ask.a.si + 1);
+    scale = uiRpeScale(null, (r) => rateLoggedSet(ask.a, r),
+      { cls: 'tx-rpe tx-ask is-ask', target: as.rpe, empty: 'How hard was ' + whose + '? ' + what, label: 'How hard was ' + whose + '? RPE' });
+    const skip = el('button', { type: 'button', class: 'ui-text-btn tx-ask-skip', 'aria-label': 'Skip rating ' + whose }, 'Skip');
+    skip.addEventListener('click', () => { _askRpe = null; renderToday(); });
+    scale.appendChild(skip);
+  } else {
+    scale = uiRpeScale(feltRpeFor(next.ex, next.si), (r) => { _feltRpe[key] = r; syncRowFelt(next.ex.id, next.si); },
+      { cls: 'tx-rpe', target: s.rpe, empty: (s.rpe != null && s.rpe !== '' ? 'Target ' + setEffortText(s) + '. ' : '') + 'Rate it now, or after you log', label: 'How hard was set ' + (next.si + 1) + '? RPE' });
+  }
   hero.appendChild(scale);
 
   const btn = el('button', { class: 'btn btn-primary btn-lg tdh-log', type: 'button' });
   btn.innerHTML = ICONS.check + '<span>Log set</span>';
   // Logs on finger-up (uiFastTap) so iOS can never swallow the tap that logs a set.
-  // No pick yet: it logs anyway and asks right after (_askRpe); a pick made first goes with it.
-  uiFastTap(btn, () => heroLogNext(next.ex.id, next.si, scale.getValue()));
+  // No pick yet: it logs anyway and the slot above asks right after (_askRpe); a pick made first goes with it.
+  // While the slot is asking about the set before, the scale is that set's, so Log set logs this one unrated.
+  uiFastTap(btn, () => heroLogNext(next.ex.id, next.si, ask ? null : scale.getValue()));
   hero.appendChild(btn);
   return hero;
 }
@@ -4184,9 +4193,7 @@ function renderToday() {
     if (b) { _bouncerAsked.add(nextKey); setTimeout(() => openBouncer(b), 350); }
   }
 
-  const nowCard = buildTodayHero(cur);
-  const ask = buildRpeAsk(cur);   // the set just logged without an RPE: asked for at the top of the card
-  if (ask) { nowCard.insertBefore(ask, nowCard.firstChild); nowCard.classList.add('has-ask'); }   // one question at a time
+  const nowCard = buildTodayHero(cur);   // a set just logged without an RPE is asked about in the card's own RPE slot
   area.appendChild(nowCard);
   // ALLOW NOTIFICATIONS (notify.js): today's session is done, so ask once, with the reason that fits
   // (the coach's reply, a buddy's nudge, rest is up). Never in the first minute on a new phone,

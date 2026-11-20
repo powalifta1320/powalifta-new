@@ -10986,14 +10986,6 @@ body.powa-app .wrap-mode .ui-btn-soft, [data-theme="light"] body.powa-app .wrap-
 /* A set logged with its RPE skipped (20 Nov): the chip says Rate, in ink, outlined, so it reads as a thing to do. */
 .tx-set.is-done .tx-felt.is-unrated { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1.5px var(--line-2); font-family: var(--font-body); font-size: var(--fs-meta, 13px); font-weight: 700; }
 
-/* HOW HARD WAS IT? (20 Nov): the set just logged without an RPE, asked at the top of the NOW card. */
-.tx-ask { margin: -2px 0 14px; padding: 0 0 14px; border-bottom: 1px solid var(--hair); }
-.tx-ask-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-.tx-ask-title { font-size: 17px; font-weight: 750; line-height: 1.25; color: var(--text); }
-.tx-ask-title small { display: block; margin-top: 3px; font-size: var(--fs-meta, 13px); font-weight: 550; color: var(--text-3); font-variant-numeric: tabular-nums; }
-.tx-ask-skip { min-height: 44px; padding: 0 4px 0 12px; margin: -10px -4px 0 0; color: var(--text-2); }
-/* While it asks, the next set's own scale steps aside (Log set still logs it; the asked set then stays unrated). */
-.tx-hero.has-ask > .tx-rpe { display: none; }
 
 /* Club board: three boards, one line saying what this one measures. */
 .ui-seg.club-rank-seg { width: 100%; margin: 2px 0 0; }
