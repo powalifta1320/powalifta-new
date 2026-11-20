@@ -1,0 +1,126 @@
+/* =====================================================================
+   PROGRESS v2 (20 Nov 2026). Progress > Overview in Train v10's system (train.css): sections on the page,
+   hairline ledgers, figures in tabular numerals, no crimson (this screen reads, it doesn't act).
+   Loaded after train.css on athlete.html; everything is scoped to .pg-ov, the overview's own column.
+
+   What it answers, in order: what have I lifted (Total), how strong am I now (Estimated, labelled), is it
+   going up (the chart: the estimate as measured, what was lifted as squares), each lift (a ledger: Lifted |
+   Est. now), this week (one line), and the tools (a plain list).
+     text    48 total · 19 section · 16 row · 15 body · 13 meta
+     space   4 · 8 · 12 · 16 · 24 · 32
+   ===================================================================== */
+
+#progressArea .pg-ov { padding: 4px 0 8px; }
+
+/* ---- the head: what was lifted, then the estimate, each saying which it is ---- */
+#progressArea .pg-head { padding: 8px 2px 0; }
+#progressArea .pg-k { font-size: 15px; font-weight: 600; color: var(--text-2); }
+#progressArea .pg-big { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; }
+#progressArea .pg-big b {
+  font-family: var(--font-num); font-stretch: var(--num-stretch, 112%); font-variant-numeric: tabular-nums;
+  font-size: 48px; font-weight: 750; line-height: 1.02; letter-spacing: -0.02em; color: var(--text);
+}
+#progressArea .pg-big small { font-size: 17px; font-weight: 600; color: var(--text-3); }
+#progressArea .pg-meta { margin-top: 8px; font-size: 15px; line-height: 1.4; color: var(--text-2); }
+#progressArea .pg-meta .pg-move { margin: 0; }
+/* Stronger than X%: a plain line that opens the comparison (painted when the meet table is in). */
+#progressArea .pg-pct {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px;
+  margin: 2px 0 0; padding: 0; border: 0; background: transparent; color: var(--text-2);
+  font: inherit; font-size: 15px; text-align: left; -webkit-tap-highlight-color: transparent;
+}
+#progressArea .pg-pct[hidden] { display: none; }
+#progressArea .pg-pct b { color: var(--text); font-weight: 700; font-variant-numeric: tabular-nums; }
+#progressArea .pg-pct svg { flex: none; width: 16px; height: 16px; color: var(--text-3); }
+#progressArea .pg-pct:active { opacity: 0.6; }
+#progressArea .pg-est {
+  display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; row-gap: 2px;
+  margin-top: 12px; padding: 16px 0 4px; border-top: 1px solid var(--hair);
+  font-size: 15px; color: var(--text-3);
+}
+#progressArea .pg-est > span:first-child { margin-right: 4px; font-weight: 600; color: var(--text-2); }
+#progressArea .pg-est b { font-family: var(--font-num); font-stretch: var(--num-stretch, 112%); font-variant-numeric: tabular-nums; font-size: 21px; font-weight: 700; color: var(--text); }
+#progressArea .pg-move { margin-left: 6px; font-size: 15px; font-weight: 650; font-variant-numeric: tabular-nums; }
+#progressArea .pg-move.ui-flat { color: var(--text-3); }
+#progressArea .pg-est-best { flex-basis: 100%; font-size: 13px; color: var(--text-3); }
+
+/* ---- section heads: one size, sentence case, no card under them ---- */
+#progressArea .pg-ov .pg-h {
+  margin: 36px 2px 10px; font-family: var(--font-body); font-size: 19px; font-weight: 750; letter-spacing: -0.02em;
+  line-height: 1.2; color: var(--text);
+}
+
+/* ---- the chart, on the page ---- */
+#progressArea .pg-chart { padding: 0; margin: 0; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+#progressArea .pg-chart .sc-chips { gap: 8px; margin: 0 0 8px; }
+#progressArea .pg-chart .sc-chip { height: 36px; padding: 0 14px; font-size: 15px; }
+#progressArea .pg-chart .sc-chart { position: relative; }
+#progressArea .pg-chart .sc-svg .sc-ring, #progressArea .pg-chart .sc-svg .sc-last { stroke: var(--bg); }
+#progressArea .pg-chart .sc-svg .sc-hole, #progressArea .pg-chart .sc-svg .sc-pr { fill: var(--bg); }
+/* Two lines, told apart by shape and weight as well as colour: the estimate thin-ish in the lift's colour (the
+   total's in ink-2), what was lifted heavier, stepped, in full ink, a square at each step. */
+#progressArea .pg-chart.is-total .sc-svg { color: var(--text-2); }
+#progressArea .pg-chart .sc-svg .sc-lifted { stroke: var(--text); stroke-width: 2.5; }
+#progressArea .pg-chart .sc-svg .sc-mark { fill: var(--text); stroke: var(--bg); stroke-width: 2; }
+#progressArea .pg-chart .sc-svg .sc-last-lifted { fill: var(--text); }
+#progressArea .pg-key-none { color: var(--text-3); }
+#progressArea .pg-chart .sc-x { font-size: 12px; }
+#progressArea .pg-key {
+  display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; row-gap: 4px;
+  margin-top: 6px; padding: 0 2px; font-size: 13px; color: var(--text-3);
+}
+#progressArea .pg-key-i { display: inline-flex; align-items: center; gap: 6px; }
+#progressArea .pg-key .k-line { display: inline-block; width: 14px; height: 2.5px; border-radius: 999px; background: var(--text); }
+#progressArea .pg-key .k-mark { display: inline-block; width: 8px; height: 8px; border-radius: 0; background: var(--text); }
+#progressArea .pg-key-facts { flex-basis: 100%; font-variant-numeric: tabular-nums; color: var(--text-2); }
+
+/* ---- the lifts: a ledger (name and the set behind it | Lifted | Est. now) ---- */
+#progressArea .pg-ledger { border-top: 1px solid var(--hair); }
+#progressArea .pg-lrow {
+  display: grid; grid-template-columns: minmax(0, 1fr) 76px 84px; align-items: center; column-gap: 8px;
+  width: 100%; min-height: 64px; padding: 12px 2px; margin: 0;
+  border: 0; border-bottom: 1px solid var(--hair); border-radius: 0;
+  background: transparent; color: var(--text); font: inherit; text-align: left; -webkit-tap-highlight-color: transparent;
+}
+#progressArea button.pg-lrow { transition: background-color 0.15s linear; }
+#progressArea button.pg-lrow:active { background: var(--fill-1); }
+#progressArea .pg-lhead { min-height: 34px; padding-top: 4px; padding-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--text-3); }
+#progressArea .pg-lhead span:not(:first-child) { text-align: right; }
+#progressArea .pg-lname { min-width: 0; }
+#progressArea .pg-lname b { display: flex; align-items: center; gap: 9px; font-size: 16px; font-weight: 700; }
+#progressArea .pg-lname small {
+  display: block; margin-top: 3px; padding-left: 18px; font-size: 13px; color: var(--text-3);
+  font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+#progressArea .pg-lnum { text-align: right; font-variant-numeric: tabular-nums; }
+#progressArea .pg-lnum b { display: block; font-family: var(--font-num); font-stretch: var(--num-stretch, 112%); font-size: 19px; font-weight: 700; line-height: 1.15; color: var(--text); }
+#progressArea .pg-lnum small { display: block; margin-top: 2px; font-size: 13px; font-weight: 650; color: var(--text-3); }
+#progressArea .pg-lnum small.ui-flat { color: var(--text-3); }
+#progressArea .pg-lnum.is-none { font-size: 17px; color: var(--text-3); }
+#progressArea .pg-note { margin: 10px 2px 0; font-size: 13px; line-height: 1.45; color: var(--text-3); max-width: 60ch; }
+
+/* ---- this week: one line ---- */
+#progressArea .pg-week {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  margin-top: 32px; padding: 16px 2px; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair);
+}
+#progressArea .pg-week span { flex: none; font-size: 16px; font-weight: 700; color: var(--text); }
+#progressArea .pg-week b { font-size: 15px; font-weight: 600; color: var(--text-2); text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---- tools: a plain list ---- */
+#progressArea .pg-tools { border-top: 1px solid var(--hair); }
+#progressArea .pg-tool {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 60px;
+  padding: 12px 2px; margin: 0; border: 0; border-bottom: 1px solid var(--hair); border-radius: 0;
+  background: transparent; color: var(--text); font: inherit; text-align: left; -webkit-tap-highlight-color: transparent;
+  transition: background-color 0.15s linear;
+}
+#progressArea .pg-tool:active { background: var(--fill-1); }
+#progressArea .pg-tool b { display: block; font-size: 16px; font-weight: 650; }
+#progressArea .pg-tool small { display: block; margin-top: 2px; font-size: 13px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+#progressArea .pg-tool svg { flex: none; width: 16px; height: 16px; color: var(--text-3); }
+
+@media (hover: hover) {
+  #progressArea button.pg-lrow:hover, #progressArea .pg-tool:hover { background: var(--fill-1); }
+}
+:is(#progressArea button.pg-lrow, #progressArea .pg-tool, #progressArea .pg-pct):focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }

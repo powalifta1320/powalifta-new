@@ -30,6 +30,7 @@
 <link rel="stylesheet" href="feedback.css"><!-- FEEDBACK: the idea / problem sheet (feedback.js) -->
 <link rel="stylesheet" href="solo-start.css"><!-- SOLO START: log without a program, the block preview, the exercise picker (solo-start.js) -->
 <link rel="stylesheet" href="train.css"><!-- TRAIN v10: the session screen's own small system; replaces the Train rules in styles.css (last on purpose) -->
+<link rel="stylesheet" href="progress.css"><!-- PROGRESS v2: Overview in Train v10's system (sections, hairline ledgers, lifted before estimated) -->
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
 <script>/* Plausible counts a page by its path (utm_ tags kept): never its query or hash, which carry reset, sign-in and email tokens; an invite link counts as /j/ (sweep 2026-10-28 #13) */window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)};plausible('pageview',{u:location.origin+location.pathname.replace(/^\/j\/[^/]+/,'/j/')+(location.search.match(/[?&]utm_[a-z]+=[^&#]*/g)||[]).join('').replace(/^&/,'?')})</script><script defer data-domain="powalifta.com" src="https://plausible.io/js/script.manual.js"></script>
 <script defer src="error-log.js"></script>
@@ -7832,37 +7833,41 @@ function renderProgOverview(area, logs) {
   const bw = latestBodyweight(user.id);
   const dots = (bw && total > 0) ? dotsScore(total, bw, getSexPref()) : 0;
 
-  // One big number, the estimate from training; under it, one line for what has actually been
-  // on the bar (the three best singles, training or a meet) with its DOTS. DOTS belongs to a
-  // real total, so it moves to that line when there is one.
+  // PROGRESS v2 (20 Nov, the owner: "way more professional, way less AI generated"; his rule since the e1RM fix:
+  // "distinguish actual lifts from estimates"). In this sport "total" is what was on the bar, so the screen leads
+  // with it: the three best singles (a meet's, or training's), its DOTS, where it stands. The estimate from
+  // training sits under it as its own labelled line with its four-week move; every estimate says "est.".
+  // Sections on the page, hairline ledgers, no hero card, no stat tiles (train.css's system; progress.css).
+  const ov = el('div', { class: 'pg-ov' });
+  area.appendChild(ov);
   const singles = bestSinglesTotal(user.id);
-  const hero = el('div', { class: 'ui-hero pg-hero' });
-  hero.appendChild(el('div', { class: 'ui-hero-label' }, 'Estimated total (e1RM)'));
-  hero.appendChild(el('div', { class: 'ui-num-xl', html: Math.round(kgToDisplay(total)) + '<small>' + u + '</small>' }));
-  const sub = el('div', { class: 'ui-hero-sub' });
-  if (prevPt && prevPt.total > 0) {
-    const d = Math.round(kgToDisplay(total - prevPt.total));
-    sub.appendChild(el('span', { class: d > 0 ? 'ui-up' : 'ui-flat' }, (d > 0 ? '+' : '') + d + ' ' + u + ' in 4 weeks'));
-  }
-  if (bestGap >= 0.5) sub.appendChild(el('span', {}, 'Best ever ' + Math.round(kgToDisplay(lastPt.bestTotal)) + ' ' + u));
-  if (!singles && dots > 0) sub.appendChild(el('span', {}, dots.toFixed(1) + ' DOTS'));
-  if (sub.children.length) hero.appendChild(sub);
-  // Stronger than X% (night C): this total among everyone in their class at a meet (OpenPowerlifting). Tap: each lift.
-  const pct = el('button', { type: 'button', class: 'pg-pct', hidden: '' });
+  const head = el('div', { class: 'pg-head' });
+  const pct = el('button', { type: 'button', class: 'pg-pct', hidden: '' });   // stronger than X%: painted once the table is in
   pct.addEventListener('click', () => openStrongerSheet());
-  hero.appendChild(pct);
-  let realLine = null;
+  const fourWk = (prevPt && prevPt.total > 0) ? Math.round(kgToDisplay(total - prevPt.total)) : null;
+  const moveHtml = fourWk == null ? '' : '<span class="pg-move ' + (fourWk > 0 ? 'ui-up' : 'ui-flat') + '">' + (fourWk > 0 ? '+' : fourWk < 0 ? '−' : '') + Math.abs(fourWk) + ' in 4 weeks</span>';
   if (singles) {
     const allMeet = ['squat', 'bench', 'deadlift'].every(l => singles.parts[l].source === 'meet');
     const meetNames = new Set(['squat', 'bench', 'deadlift'].map(l => singles.parts[l].meet).filter(Boolean));
     const rd = bw ? dotsScore(singles.kg, bw, getSexPref()) : 0;
-    realLine = el('div', { class: 'pg-real-line', html:
-      '<span>' + (allMeet && meetNames.size === 1 ? 'Meet total' : 'Lifted total') + '</span> <b>' + exactW(singles.kg) + '</b> ' + u +
-      (allMeet && meetNames.size === 1 ? ' · ' + escHtml(Array.from(meetNames)[0]) : ' · best singles') + (rd > 0 ? ' · ' + rd.toFixed(1) + ' DOTS' : '') });
-    hero.appendChild(realLine);
+    head.appendChild(el('div', { class: 'pg-k' }, 'Total'));
+    head.appendChild(el('div', { class: 'pg-big', html: '<b>' + exactW(singles.kg) + '</b><small>' + u + '</small>' }));
+    head.appendChild(el('div', { class: 'pg-meta' }, (allMeet && meetNames.size === 1 ? Array.from(meetNames)[0] : 'Best singles') + (rd > 0 ? ' · ' + rd.toFixed(1) + ' DOTS' : '')));
+    head.appendChild(pct);
+    if (total > 0) {
+      head.appendChild(el('div', { class: 'pg-est', html: '<span>Estimated now</span><b>' + Math.round(kgToDisplay(total)) + '</b> ' + u + moveHtml +
+        (bestGap >= 0.5 ? '<span class="pg-est-best">best est. ' + Math.round(kgToDisplay(lastPt.bestTotal)) + '</span>' : '') }));
+    }
+  } else {
+    // Nothing lifted yet as a single of each: the estimate leads, and says it is one.
+    head.appendChild(el('div', { class: 'pg-k' }, 'Estimated total'));
+    head.appendChild(el('div', { class: 'pg-big is-est', html: '<b>' + Math.round(kgToDisplay(total)) + '</b><small>' + u + ' est.</small>' }));
+    head.appendChild(el('div', { class: 'pg-meta', html: (moveHtml ? moveHtml + ' · ' : '') + (dots > 0 ? dots.toFixed(1) + ' DOTS est. · ' : '') + 'from training, until you lift a single of each' }));
+    head.appendChild(pct);
   }
-  paintStrongerLine(pct, realLine);
-  area.appendChild(hero);   // the trend lives in the strength chart below, so no sparkline here
+  ov.appendChild(head);
+  paintStrongerLine(pct, null);
+  area = ov;   // the rest of the overview goes in the same column
 
   // The tighter estimates (20 Nov), said once: which best estimates moved and why; what was lifted didn't.
   let recalcSeen = false; try { recalcSeen = localStorage.getItem('powa-e1rm-v2-seen') === '1'; } catch (e) {}
@@ -7884,12 +7889,41 @@ function renderProgOverview(area, logs) {
 
   // UI v8: one big strength chart (app.js uiStrengthChart). Chips pick the total or a lift,
   // PR weeks are gold dots, drag to read any week; with a meet date the total runs on to it.
-  area.appendChild(uiLabel('Strength'));
-  const sc = el('div', { class: 'ui-card sc-card' });
+  // The chart sits on the page (no card): the estimate as measured week to week, what was lifted as squares on it.
+  area.appendChild(el('h2', { class: 'pg-h' }, 'Strength'));
+  const sc = el('div', { class: 'sc-card pg-chart' });
   const chips = el('div', { class: 'sc-chips', role: 'radiogroup', 'aria-label': 'Show' });
   const body = el('div', { class: 'sc-body' });
   sc.appendChild(chips); sc.appendChild(body);
   area.appendChild(sc);
+  // What was on the bar, as the chart's second line: the same rule as the Lifts rows and the Total above
+  // (bestSingle: a competition single from training, or a meet's attempt). For a lift, its running best; for the
+  // total, the running sum of the three once all three exist. { start (as of the chart's first week), steps }.
+  const myMeets = (Store.get().meets || []).filter(m => m.athleteId === user.id && !isPlannedMeet(m));
+  const liftedEvents = [];
+  logs.forEach(l => {
+    if (!MAIN_LIFTS.includes(l.lift) || Number(l.reps) !== 1 || String(l.variant || 'Competition') !== 'Competition' || !(Number(l.weight) > 0)) return;
+    liftedEvents.push({ date: l.date, lift: l.lift, kg: Number(l.weight), what: 'Single' });
+  });
+  myMeets.forEach(m => ['squat', 'bench', 'deadlift'].forEach(L => { if (Number(m[L]) > 0) liftedEvents.push({ date: m.date, lift: L, kg: Number(m[L]), what: m.name || 'Meet' }); }));
+  liftedEvents.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const liftedSeries = (k, firstWeek) => {
+    const best = { squat: 0, bench: 0, deadlift: 0 };
+    let start = 0, cur = 0;
+    const steps = [];
+    liftedEvents.forEach(ev => {
+      if (ev.kg <= best[ev.lift]) return;
+      best[ev.lift] = ev.kg;
+      const v = k === 'total' ? (best.squat > 0 && best.bench > 0 && best.deadlift > 0 ? best.squat + best.bench + best.deadlift : 0) : best[k];
+      if (!(v > cur)) return;
+      cur = v;
+      const step = { date: ev.date, value: v, label: ev.what + ', ' + ev.date + ': ' + exactW(v) + ' ' + u };
+      if (ev.date < firstWeek) start = v;
+      else if (steps.length && steps[steps.length - 1].date === ev.date) steps[steps.length - 1] = step;   // a meet's three lifts: one step
+      else steps.push(step);
+    });
+    return { start, steps };
+  };
   healthRecoverySection(area);
   const lc = liftColors();
   let pick = 'total'; try { pick = localStorage.getItem('powa-prog-chart') || 'total'; } catch (e) {}
@@ -7901,27 +7935,40 @@ function renderProgOverview(area, logs) {
     body.innerHTML = '';
     const pts = pick === 'total' ? progCurrentWeeks(logs, 16) : strengthSeries(logs, pick);   // the total: current strength, which can fall
     const proj = strengthProjection(pts, meetDay);
+    sc.classList.toggle('is-total', pick === 'total');
+    const lifted = pts.length ? liftedSeries(pick, pts[0].week) : { start: 0, steps: [] };
+    const hasLifted = lifted.start > 0 || lifted.steps.length > 0;
     body.appendChild(uiStrengthChart(pts, {
-      color: pick === 'total' ? null : lc[pick],   // the total wears the theme's ink
-      width: body.clientWidth || (area.clientWidth - 34),
+      // Two lines: the estimate in the lift's colour (the total's: Progress's own cyan would read as squat, so the
+      // muted ink-2), what was lifted in full ink as steps with squares. Shape and weight tell them apart, not colour.
+      color: pick === 'total' ? null : lc[pick],   // null = currentColor; .pg-chart.is-total sets it to ink-2
+      width: body.clientWidth || (area.clientWidth - 2),
       projection: proj,
-      prDots: pick !== 'total',   // the total rises with every lift PR, so gold would carpet the line
-      ariaLabel: (pick === 'total' ? 'Total' : LIFT_LABELS[pick]) + ' over the last 16 weeks', fmt: disp,
+      straight: true, fill: 0.07, lifted: hasLifted ? lifted : null, endLabels: hasLifted ? { est: 'Est. ', lifted: 'Lifted ' } : null,
+      fmtLifted: (v) => exactW(v) + ' ' + u,   // lifts as they were on the bar (187.5, never 188)
+      prDots: false,   // the lifted line's squares are the PRs that were lifted; rings on the estimate were noise
+      ariaLabel: 'Estimated ' + (pick === 'total' ? 'total' : LIFT_LABELS[pick].toLowerCase()) + ' over the last 16 weeks' + (hasLifted ? ', and what was lifted' : ''), fmt: disp,
       label: (p) => escHtml(wkLabel(p.week)) + ' · <b>' + disp(p.value) + '</b>' + (p.pr && pick !== 'total' ? '<span class="sc-pr-tag">PR</span>' : '') +
         (p.top ? '<small>' + escHtml(formatWeight(p.top.weight) + ' × ' + p.top.reps + (p.top.rpe ? ' @ RPE ' + p.top.rpe : '')) + '</small>' : ''),
       empty: pick === 'total' ? 'Log the three lifts for a few weeks and your total shows up here.' : 'Log ' + LIFT_LABELS[pick].toLowerCase() + ' for a few weeks and your line shows up here.'
     }));
     // This block vs last (best of the last four weeks against the four before), plus meet day.
-    const bd = pick === 'total' ? null : strengthBlockDelta(pts);   // the hero already says the total's four-week move
-    const cells = [];
+    // Under the chart, one line: what the line and the squares are, then this block against the last and where
+    // meet day lands (a lift's chart), each figure an estimate and saying so.
+    const bd = pick === 'total' ? null : strengthBlockDelta(pts);   // the head already says the total's four-week move
+    const key = el('div', { class: 'pg-key' });
+    // The two lines name themselves at their ends; with nothing lifted yet, say so in words (no line drawn at zero).
+    if (!hasLifted) key.appendChild(el('span', { class: 'pg-key-none' }, pick === 'total'
+      ? 'Only the estimate: a lifted total needs a single, or a meet, of each lift'
+      : 'Only the estimate: no ' + LIFT_LABELS[pick].toLowerCase() + ' single or meet yet'));
+    const facts = [];
     if (bd) {
       const dv = Math.round(kgToDisplay(bd.delta));
-      cells.push(['This block', Math.round(kgToDisplay(bd.now)), dv ? '<em class="' + (dv > 0 ? 'ui-up' : 'ui-flat') + '">' + (dv > 0 ? '+' : '') + dv + '</em>' : '']);
-      cells.push(['Last block', Math.round(kgToDisplay(bd.before)), '']);
+      facts.push('This block ' + Math.round(kgToDisplay(bd.now)) + (dv ? ' (' + (dv > 0 ? '+' : '−') + Math.abs(dv) + ')' : '') + ', last ' + Math.round(kgToDisplay(bd.before)));
     }
-    if (proj) cells.push(['Meet · ' + new Date(proj.date + 'T00:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }), '~' + Math.round(kgToDisplay(proj.value)), '']);
-    if (cells.length) body.appendChild(el('div', { class: 'sc-stats', html: cells.map(([k, v, extra]) =>
-      '<div><span>' + escHtml(k) + '</span><b>' + v + '<small>' + u + '</small>' + extra + '</b></div>').join('') }));
+    if (proj) facts.push('Meet ' + new Date(proj.date + 'T00:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }) + ' ~' + Math.round(kgToDisplay(proj.value)) + ' ' + u + ' est.');
+    if (facts.length) key.appendChild(el('span', { class: 'pg-key-facts' }, facts.join(' · ')));
+    body.appendChild(key);
   };
   [['total', 'Total', null], ['squat', 'Squat', lc.squat], ['bench', 'Bench', lc.bench], ['deadlift', 'Deadlift', lc.deadlift]].forEach(([k, label, c]) => {
     const b = el('button', { type: 'button', role: 'radio', class: 'sc-chip', 'data-k': k });
@@ -7932,63 +7979,66 @@ function renderProgOverview(area, logs) {
   });
   draw();
 
-  // The three lifts. The sub line is the set that earned the number.
+  // The three lifts as a ledger: what was lifted (the heaviest single, a meet's or training's), then the estimate
+  // now with its four-week move. The line under each name is the set behind the best estimate.
   const prs = getLifetimePRs(user.id);
-  area.appendChild(uiLabel('Lifts'));
-  area.appendChild(uiList(['squat', 'bench', 'deadlift'].map(lift => {
+  area.appendChild(el('h2', { class: 'pg-h' }, 'Lifts'));
+  const led = el('div', { class: 'pg-ledger', role: 'table', 'aria-label': 'Each lift: lifted and estimated' });
+  led.appendChild(el('div', { class: 'pg-lrow pg-lhead', role: 'row' },
+    el('span', { role: 'columnheader' }, ''), el('span', { role: 'columnheader' }, 'Lifted'), el('span', { role: 'columnheader' }, 'Est. now')));
+  ['squat', 'bench', 'deadlift'].forEach(lift => {
     const now = lastPt[lift] || 0;
-    const dot = el('span', { class: 'lift-dot lift-' + lift, 'aria-hidden': 'true' });
-    if (!now) return uiRow({ lead: dot, title: LIFT_LABELS[lift], sub: 'Not logged yet' });
+    const one = bestSingle(user.id, lift);
     const pr = prs[lift];
     const before = prevPt ? prevPt[lift] : 0;
-    const d = before ? Math.round(kgToDisplay(now - before)) : 0;
-    // Current e1RM (with its four-week move) over the best single actually lifted. The sub line is the best set ever;
-    // when today's form is under it, it says so.
-    const one = bestSingle(user.id, lift);
-    const under = (lastPt.best[lift] || 0) - now >= 0.5;
-    return uiRow({
-      lead: dot,
-      title: LIFT_LABELS[lift],
-      sub: pr ? (under ? 'Best ' + Math.round(kgToDisplay(lastPt.best[lift])) + ' ' + u + ' from ' : '') + kgToDisplay(pr.weight) + ' × ' + pr.reps + ' at RPE ' + pr.rpe : null,
-      // "207 kg  +10", then the real 1RM under it.
-      endHtml: '<span class="pg-lift-end"><span class="pg-e1"><b>' + Math.round(kgToDisplay(now)) + '</b> ' + u +
-        (d ? '<span class="pg-d ' + (d > 0 ? 'ui-up' : 'ui-flat') + '">' + (d > 0 ? '+' : '') + d + '</span>' : '') + '</span>' +
-        '<span class="pg-1rm">' + (one ? 'Lifted <b>' + exactW(one.kg) + '</b> ' + u : 'No single yet') + '</span></span>'
+    const d = now && before ? Math.round(kgToDisplay(now - before)) : 0;
+    const under = now && (lastPt.best[lift] || 0) - now >= 0.5;
+    const name = el('span', { class: 'pg-lname', role: 'cell' },
+      el('b', {}, el('i', { class: 'tx-dot', style: '--lc:' + liftColors()[lift], 'aria-hidden': 'true' }), LIFT_LABELS[lift]),
+      el('small', {}, !now ? 'Not logged yet' : pr ? (under ? 'Best est. ' + Math.round(kgToDisplay(lastPt.best[lift])) + ' from ' : '') + exactW(pr.weight) + ' × ' + pr.reps + ' @ ' + pr.rpe : ''));
+    const lifted = el('span', { class: 'pg-lnum' + (one ? '' : ' is-none'), role: 'cell', html: one ? '<b>' + exactW(one.kg) + '</b>' + (one.source === 'meet' ? '<small>meet</small>' : '') : '–' });
+    const est = el('span', { class: 'pg-lnum', role: 'cell', html: now ? '<b>' + Math.round(kgToDisplay(now)) + '</b>' +
+      (d ? '<small class="' + (d > 0 ? 'ui-up' : 'ui-flat') + '">' + (d > 0 ? '+' : '−') + Math.abs(d) + '</small>' : '') : '–' });
+    const row = el('button', { type: 'button', class: 'pg-lrow', role: 'row', 'aria-label': LIFT_LABELS[lift] + ': lifted ' + (one ? exactW(one.kg) + ' ' + u : 'nothing yet') + ', estimated ' + (now ? Math.round(kgToDisplay(now)) + ' ' + u : 'not yet') + '. Show its chart' }, name, lifted, est);
+    // A lift's row shows its line in the chart above.
+    row.addEventListener('click', () => {
+      const chip = chips.querySelector('[data-k="' + lift + '"]');
+      if (chip) { chip.click(); sc.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); }
     });
-  })));
+    led.appendChild(row);
+  });
+  area.appendChild(led);
+  area.appendChild(el('p', { class: 'pg-note' }, 'Lifted is what was on the bar: your heaviest single or meet attempt. Est. is worked out from your sets and RPE, in ' + u + '.'));
 
-  // This week, in three numbers.
+  // This week: one row, the three figures in one sentence (three stat tiles before).
   const wk = mondayOf(new Date());
   const wkLogs = logs.filter(l => l.date >= wk);
   const ton = kgToDisplay(wkLogs.reduce((a, l) => a + (Number(l.weight) || 0) * (Number(l.reps) || 0), 0));
-  area.appendChild(uiLabel('This week'));
   const wkSessions = new Set(wkLogs.map(l => l.date)).size;
-  area.appendChild(uiStats([
-    { value: wkSessions, label: wkSessions === 1 ? 'Session' : 'Sessions' },
-    { value: wkLogs.length, label: wkLogs.length === 1 ? 'Set' : 'Sets' },
-    ton >= 10000 ? { value: (Math.round(ton / 100) / 10).toLocaleString(), unit: getUnit() === 'lbs' ? 'k lb' : 't', label: 'Moved' }
-                 : { value: Math.round(ton).toLocaleString(), unit: u, label: 'Moved' }
-  ]));
+  const tonTxt = ton >= 10000 ? (Math.round(ton / 100) / 10).toLocaleString() + (getUnit() === 'lbs' ? 'k ' + u : ' t') : Math.round(ton).toLocaleString() + ' ' + u;
+  area.appendChild(el('div', { class: 'pg-week' },
+    el('span', {}, 'This week'),
+    el('b', {}, wkSessions + (wkSessions === 1 ? ' session' : ' sessions') + ' · ' + wkLogs.length + (wkLogs.length === 1 ? ' set' : ' sets') + ' · ' + tonTxt)));
 
-  // Tools: one grouped list, a calm icon and a live line under each name (a 2×3 grid of identical
-  // tiles before, audit #17).
-  area.appendChild(uiLabel('Tools'));
-  const SV = (d) => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>';
-  const tools = [];
-  const tool = (icon, title, sub, onClick) => tools.push(uiRow({
-    lead: el('span', { class: 'yr-ic t-gray tool-ic', html: icon }), title, sub, chevron: true, onClick
-  }));
+  // Tools: a plain list, a name and its live line (no icon tiles). Every entry stays here.
+  area.appendChild(el('h2', { class: 'pg-h' }, 'Tools'));
+  const tools = el('div', { class: 'pg-tools' });
+  const tool = (title, sub, onClick) => {
+    const b = el('button', { type: 'button', class: 'pg-tool' }, el('span', {}, el('b', {}, title), el('small', {}, sub)));
+    b.insertAdjacentHTML('beforeend', UI_CHEV);
+    b.addEventListener('click', onClick);
+    tools.appendChild(b);
+  };
   let md = null; try { md = localStorage.getItem('powa-meet-date'); } catch (e) {}
   const dd = md ? daysUntil(md) : null;
   const bwl = _bwSeries(); const lastBw = bwl[bwl.length - 1];
-  tool(ICONS.trophy, 'Meet day', dd != null && dd >= 0 ? (dd === 0 ? 'It\'s meet day' : dd + (dd === 1 ? ' day out' : ' days out')) : 'Attempts and warm-ups', () => openMeetSheet());
-  tool(SV('<path d="M2 12h20"/><rect x="5" y="6.5" width="3.2" height="11" rx="1"/><rect x="15.8" y="6.5" width="3.2" height="11" rx="1"/>'), 'Plate math', 'What goes on the bar', () => openPlateSheet(0));
-  tool(SV('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.4"/>'), 'Load finder', 'Weight for any reps and RPE', () => openLoadFinder());
-  tool(ICONS.scale, 'Weigh-in', lastBw ? formatWeight(lastBw.weight) + ' · ' + _relDay(lastBw.date) : 'Log your bodyweight', () => openWeighInSheet(() => { try { renderProgress(); } catch (e) {} }));
-  const wkS = new Set(wkLogs.map(l => l.date)).size;
-  tool(ICONS.share, 'Share my week', wkS + (wkS === 1 ? ' session' : ' sessions') + ' this week', () => shareWeekCard());
-  tool(SV('<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>'), 'Import history', 'From Strong, Hevy or a spreadsheet', () => (window.SwitchKit && SwitchKit.openMyImport ? SwitchKit.openMyImport() : openImportModal()));   // IMPORTS hook
-  area.appendChild(uiList(tools));
+  tool('Meet day', dd != null && dd >= 0 ? (dd === 0 ? 'It\'s meet day' : dd + (dd === 1 ? ' day out' : ' days out')) : 'Attempts and warm-ups', () => openMeetSheet());
+  tool('Plate math', 'What goes on the bar', () => openPlateSheet(0));
+  tool('Load finder', 'Weight for any reps and RPE', () => openLoadFinder());
+  tool('Weigh-in', lastBw ? formatWeight(lastBw.weight) + ' · ' + _relDay(lastBw.date) : 'Log your bodyweight', () => openWeighInSheet(() => { try { renderProgress(); } catch (e) {} }));
+  tool('Share my week', wkSessions + (wkSessions === 1 ? ' session' : ' sessions') + ' this week', () => shareWeekCard());
+  tool('Import history', 'From Strong, Hevy or a spreadsheet', () => (window.SwitchKit && SwitchKit.openMyImport ? SwitchKit.openMyImport() : openImportModal()));   // IMPORTS hook
+  area.appendChild(tools);
 }
 
 // ── ANALYSIS ──────────────────────────────────────────────────────────

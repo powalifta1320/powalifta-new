@@ -15483,19 +15483,28 @@ function uiStrengthChart(points, opts) {
   const color = opts.color || 'currentColor', proj = opts.projection || null;   // currentColor = the theme's ink (.sc-svg)
   const tx = points.map(p => Date.parse(p.week + 'T00:00:00Z'));
   const xMin = tx[0], xMax = Math.max(tx[tx.length - 1], proj ? Date.parse(proj.date + 'T00:00:00Z') : 0);
-  const vals = points.map(p => p.value).concat(proj ? [proj.value] : []);
+  // opts.lifted: what was actually on the bar, as a second line (the owner, 20 Nov: "shouldnt there be two total
+  // graph lines, e1rm and actual"). { start: the best as of the chart's first week (0 = none yet), steps: [{ date,
+  // value, label }] each heavier lift or meet inside the chart }. Drawn as steps (it only moves on the day something
+  // heavier is lifted), in ink, a square at each step; the estimate stays the line it is.
+  const lifted = opts.lifted && (opts.lifted.start > 0 || (opts.lifted.steps || []).length) ? opts.lifted : null;
+  const lSteps = lifted ? (lifted.steps || []).filter(m => m && m.value > 0 && m.date)
+    .map(m => Object.assign({ t: Math.max(xMin, Date.parse(m.date + 'T00:00:00Z')) }, m)).sort((a, b) => a.t - b.t) : [];
+  const vals = points.map(p => p.value).concat(proj ? [proj.value] : [], lifted && lifted.start > 0 ? [lifted.start] : [], lSteps.map(m => m.value));
   let yMin = Math.min(...vals), yMax = Math.max(...vals);
   const span = Math.max(1, yMax - yMin); yMin -= span * 0.12; yMax += span * 0.08;
-  const X = (t) => padL + (W - padL - padR) * (t - xMin) / Math.max(1, xMax - xMin);
+  const X = (t) => padL + (W - padL - padR) * (Math.min(t, xMax) - xMin) / Math.max(1, xMax - xMin);
   const Y = (v) => padT + (H - padT - padB) * (1 - (v - yMin) / (yMax - yMin));
   const pts = points.map((p, i) => [X(tx[i]), Y(p.value)]);
-  const d = _smoothPath(pts);
+  // opts.straight: week to week as measured (a smoothed curve invents values between weeks).
+  const d = opts.straight ? pts.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ') : _smoothPath(pts);
+  const fillTop = opts.fill != null ? opts.fill : 0.2;
   const gid = 'scg' + Math.random().toString(36).slice(2, 8);
   const lastP = pts[pts.length - 1], latest = points[points.length - 1].value;
   const fmtD = (s) => { const dt = new Date(s + 'T00:00:00Z'); return dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }); };
   const aria = (opts.ariaLabel || 'Strength over time') + '. Latest ' + (opts.fmt ? opts.fmt(latest) : Math.round(latest)) + (proj ? ', about ' + (opts.fmt ? opts.fmt(proj.value) : Math.round(proj.value)) + ' by meet day' : '');
   let svg = '<svg class="sc-svg" viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="' + escHtml(aria) + '">' +
-    '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + color + '" stop-opacity="0.2"/><stop offset="1" stop-color="' + color + '" stop-opacity="0"/></linearGradient>' +
+    '<defs><linearGradient id="' + gid + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + color + '" stop-opacity="' + fillTop + '"/><stop offset="1" stop-color="' + color + '" stop-opacity="0"/></linearGradient>' +
     '</defs>' +
     // The area fill and one clean line: no blurred glow under it (it read cheap).
     '<path d="' + d + ' L' + lastP[0].toFixed(1) + ' ' + (H - padB) + ' L' + pts[0][0].toFixed(1) + ' ' + (H - padB) + ' Z" fill="url(#' + gid + ')"/>' +
@@ -15508,9 +15517,36 @@ function uiStrengthChart(points, opts) {
   // PR weeks: a hollow ring in the line's own colour (gold dots with halos read as "deadlift"
   // on the squat and bench charts).
   if (opts.prDots !== false) points.forEach((p, i) => { if (p.pr) svg += '<circle class="sc-pr" cx="' + pts[i][0].toFixed(1) + '" cy="' + pts[i][1].toFixed(1) + '" r="4" fill="var(--bg-1, #121214)" stroke="' + color + '" stroke-width="2"/>'; });
+  // Lifted: a stepped line in ink with a square at each step, ending under the estimate's end with its figure.
+  let liftedEnd = null;
+  if (lifted) {
+    const xEnd = Math.max(lastP[0], lSteps.length ? X(lSteps[lSteps.length - 1].t) : 0);
+    let v = lifted.start > 0 ? lifted.start : 0, path = '';
+    if (v > 0) path = 'M' + X(xMin).toFixed(1) + ' ' + Y(v).toFixed(1);
+    const squares = [];
+    lSteps.forEach(m => {
+      if (m.value <= v) return;
+      const sx = X(m.t);
+      path += v > 0 ? ' H' + sx.toFixed(1) + ' V' + Y(m.value).toFixed(1) : 'M' + sx.toFixed(1) + ' ' + Y(m.value).toFixed(1);
+      v = m.value;
+      squares.push([sx, Y(v), m.label || '']);
+    });
+    if (path) {
+      path += ' H' + xEnd.toFixed(1);
+      svg += '<path class="sc-lifted" d="' + path + '" fill="none" stroke-width="2" stroke-linejoin="round"/>';
+      squares.forEach(([sx, sy, lab]) => { svg += '<rect class="sc-mark" x="' + (sx - 4.5).toFixed(1) + '" y="' + (sy - 4.5).toFixed(1) + '" width="9" height="9" rx="1.5"><title>' + escHtml(lab) + '</title></rect>'; });
+      liftedEnd = { x: xEnd, y: Y(v), v };
+    }
+  }
+  const pre = opts.endLabels ? opts.endLabels : null;   // { est: 'Est. ', lifted: 'Lifted ' }: each line's end says which it is
   svg += '<circle class="sc-end-halo" cx="' + lastP[0].toFixed(1) + '" cy="' + lastP[1].toFixed(1) + '" r="9" fill="' + color + '"/>' +
     '<circle cx="' + lastP[0].toFixed(1) + '" cy="' + lastP[1].toFixed(1) + '" r="5" class="sc-ring" fill="' + color + '" stroke-width="2.5"/>' +
-    '<text class="sc-last" x="' + (lastP[0] - 11).toFixed(1) + '" y="' + Math.max(padT + 2, lastP[1] - 12).toFixed(1) + '" text-anchor="end" fill="' + color + '">' + escHtml(opts.fmt ? opts.fmt(latest) : String(Math.round(latest))) + '</text>';
+    '<text class="sc-last" x="' + (lastP[0] - 11).toFixed(1) + '" y="' + Math.max(padT + 2, lastP[1] - 12).toFixed(1) + '" text-anchor="end" fill="' + color + '">' + escHtml((pre ? pre.est : '') + (opts.fmt ? opts.fmt(latest) : String(Math.round(latest)))) + '</text>';
+  if (liftedEnd) {
+    // Under its own line; when the two ends sit close, under the estimate's dot instead of on it.
+    const ly = Math.min(H - padB - 4, Math.max(liftedEnd.y + 18, lastP[1] + 22));
+    svg += '<text class="sc-last sc-last-lifted" x="' + (liftedEnd.x - 4).toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="end">' + escHtml((pre ? pre.lifted : '') + (opts.fmtLifted || opts.fmt || ((x) => String(Math.round(x))))(liftedEnd.v)) + '</text>';
+  }
   svg += '<text class="sc-x" x="' + padL + '" y="' + (H - 6) + '" text-anchor="start">' + escHtml(fmtD(points[0].week)) + '</text>' +
     '<text class="sc-x" x="' + (W - padR) + '" y="' + (H - 6) + '" text-anchor="end">' + escHtml(proj ? 'Meet day' : fmtD(points[points.length - 1].week)) + '</text>';
   svg += '<g class="sc-cursor"><line x1="0" x2="0" y1="' + padT + '" y2="' + (H - padB) + '" stroke="currentColor" stroke-opacity="0.35" stroke-width="1"/><circle r="5.5" class="sc-ring" fill="' + color + '" stroke-width="2.5"/></g></svg>';
