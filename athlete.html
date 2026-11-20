@@ -7899,34 +7899,8 @@ function renderProgOverview(area, logs) {
   const body = el('div', { class: 'sc-body' });
   sc.appendChild(chips); sc.appendChild(body);
   area.appendChild(sc);
-  // What was on the bar, as the chart's second line: the same rule as the Lifts rows and the Total above
-  // (bestSingle: a competition single from training, or a meet's attempt). For a lift, its running best; for the
-  // total, the running sum of the three once all three exist. { start (as of the chart's first week), steps }.
-  const myMeets = (Store.get().meets || []).filter(m => m.athleteId === user.id && !isPlannedMeet(m));
-  const liftedEvents = [];
-  logs.forEach(l => {
-    if (!MAIN_LIFTS.includes(l.lift) || Number(l.reps) !== 1 || String(l.variant || 'Competition') !== 'Competition' || !(Number(l.weight) > 0)) return;
-    liftedEvents.push({ date: l.date, lift: l.lift, kg: Number(l.weight), what: 'Single' });
-  });
-  myMeets.forEach(m => ['squat', 'bench', 'deadlift'].forEach(L => { if (Number(m[L]) > 0) liftedEvents.push({ date: m.date, lift: L, kg: Number(m[L]), what: m.name || 'Meet' }); }));
-  liftedEvents.sort((a, b) => String(a.date).localeCompare(String(b.date)));
-  const liftedSeries = (k, firstWeek) => {
-    const best = { squat: 0, bench: 0, deadlift: 0 };
-    let start = 0, cur = 0;
-    const steps = [];
-    liftedEvents.forEach(ev => {
-      if (ev.kg <= best[ev.lift]) return;
-      best[ev.lift] = ev.kg;
-      const v = k === 'total' ? (best.squat > 0 && best.bench > 0 && best.deadlift > 0 ? best.squat + best.bench + best.deadlift : 0) : best[k];
-      if (!(v > cur)) return;
-      cur = v;
-      const step = { date: ev.date, value: v, label: ev.what + ', ' + ev.date + ': ' + exactW(v) + ' ' + u };
-      if (ev.date < firstWeek) start = v;
-      else if (steps.length && steps[steps.length - 1].date === ev.date) steps[steps.length - 1] = step;   // a meet's three lifts: one step
-      else steps.push(step);
-    });
-    return { start, steps };
-  };
+  // One line, the estimate (the owner, 20 Nov, after seeing a second "lifted" line beside it: "Just remove the
+  // actual lifted part"). What was lifted lives in the Total above and the Lifts ledger below, not on the chart.
   healthRecoverySection(area);
   const lc = liftColors();
   let pick = 'total'; try { pick = localStorage.getItem('powa-prog-chart') || 'total'; } catch (e) {}
@@ -7938,40 +7912,29 @@ function renderProgOverview(area, logs) {
     body.innerHTML = '';
     const pts = pick === 'total' ? progCurrentWeeks(logs, 16) : strengthSeries(logs, pick);   // the total: current strength, which can fall
     const proj = strengthProjection(pts, meetDay);
-    sc.classList.toggle('is-total', pick === 'total');
-    const lifted = pts.length ? liftedSeries(pick, pts[0].week) : { start: 0, steps: [] };
-    const hasLifted = lifted.start > 0 || lifted.steps.length > 0;
     body.appendChild(uiStrengthChart(pts, {
-      // Two lines: the estimate in the lift's colour (the total's: Progress's own cyan would read as squat, so the
-      // muted ink-2), what was lifted in full ink as steps with squares. Shape and weight tell them apart, not colour.
-      color: pick === 'total' ? null : lc[pick],   // null = currentColor; .pg-chart.is-total sets it to ink-2
+      // The estimate in the lift's colour; the total's in ink (Progress's own cyan would read as squat).
+      color: pick === 'total' ? null : lc[pick],
       width: body.clientWidth || (area.clientWidth - 2),
       projection: proj,
-      straight: true, fill: 0.07, lifted: hasLifted ? lifted : null, endLabels: hasLifted ? { est: 'Est. ', lifted: 'Lifted ' } : null,
-      fmtLifted: (v) => exactW(v) + ' ' + u,   // lifts as they were on the bar (187.5, never 188)
-      prDots: false,   // the lifted line's squares are the PRs that were lifted; rings on the estimate were noise
-      ariaLabel: 'Estimated ' + (pick === 'total' ? 'total' : LIFT_LABELS[pick].toLowerCase()) + ' over the last 16 weeks' + (hasLifted ? ', and what was lifted' : ''), fmt: disp,
+      straight: true, fill: 0.07, endLabels: { est: 'Est. ' },   // the line's end says it is an estimate
+      prDots: false,   // hollow rings on most weeks read as noise; the scrub readout tags a PR week
+      ariaLabel: 'Estimated ' + (pick === 'total' ? 'total' : LIFT_LABELS[pick].toLowerCase()) + ' over the last 16 weeks', fmt: disp,
       label: (p) => escHtml(wkLabel(p.week)) + ' · <b>' + disp(p.value) + '</b>' + (p.pr && pick !== 'total' ? '<span class="sc-pr-tag">PR</span>' : '') +
         (p.top ? '<small>' + escHtml(formatWeight(p.top.weight) + ' × ' + p.top.reps + (p.top.rpe ? ' @ RPE ' + p.top.rpe : '')) + '</small>' : ''),
       empty: pick === 'total' ? 'Log the three lifts for a few weeks and your total shows up here.' : 'Log ' + LIFT_LABELS[pick].toLowerCase() + ' for a few weeks and your line shows up here.'
     }));
-    // This block vs last (best of the last four weeks against the four before), plus meet day.
-    // Under the chart, one line: what the line and the squares are, then this block against the last and where
-    // meet day lands (a lift's chart), each figure an estimate and saying so.
+    // Under the chart, one line (a lift's chart): this block against the last, and where meet day lands, each
+    // figure an estimate and saying so.
     const bd = pick === 'total' ? null : strengthBlockDelta(pts);   // the head already says the total's four-week move
     const key = el('div', { class: 'pg-key' });
-    // The two lines name themselves at their ends; with nothing lifted yet, say so in words (no line drawn at zero).
-    if (!hasLifted) key.appendChild(el('span', { class: 'pg-key-none' }, pick === 'total'
-      ? 'Only the estimate: a lifted total needs a single, or a meet, of each lift'
-      : 'Only the estimate: no ' + LIFT_LABELS[pick].toLowerCase() + ' single or meet yet'));
     const facts = [];
     if (bd) {
       const dv = Math.round(kgToDisplay(bd.delta));
       facts.push('This block ' + Math.round(kgToDisplay(bd.now)) + (dv ? ' (' + (dv > 0 ? '+' : '−') + Math.abs(dv) + ')' : '') + ', last ' + Math.round(kgToDisplay(bd.before)));
     }
     if (proj) facts.push('Meet ' + new Date(proj.date + 'T00:00:00Z').toLocaleDateString(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' }) + ' ~' + Math.round(kgToDisplay(proj.value)) + ' ' + u + ' est.');
-    if (facts.length) key.appendChild(el('span', { class: 'pg-key-facts' }, facts.join(' · ')));
-    body.appendChild(key);
+    if (facts.length) { key.appendChild(el('span', { class: 'pg-key-facts' }, facts.join(' · '))); body.appendChild(key); }
   };
   [['total', 'Total', null], ['squat', 'Squat', lc.squat], ['bench', 'Bench', lc.bench], ['deadlift', 'Deadlift', lc.deadlift]].forEach(([k, label, c]) => {
     const b = el('button', { type: 'button', role: 'radio', class: 'sc-chip', 'data-k': k });
