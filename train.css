@@ -28,8 +28,8 @@
   flex: none; display: inline-flex; align-items: center; gap: 4px;
   font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 650; color: var(--text-3);
 }
-.tx-count.is-all { color: var(--ok, #34d982); }
-.tx-count-ic { display: inline-flex; }
+.tx-count.is-all { color: var(--text-2); }   /* the word in ink (green text read 1.7:1 on light); the tick carries the green */
+.tx-count-ic { display: inline-flex; color: var(--ok, #34d982); }
 .tx-count-ic svg { width: 14px; height: 14px; }
 /* "More" sits over the head's stretched button (which opens the exercise detail). */
 .tx-more {
@@ -39,6 +39,8 @@
 }
 .tx-more svg { width: 20px; height: 20px; }
 .tx-more:active { background: var(--fill-1, rgba(255, 255, 255, 0.06)); }
+/* The head's stretched button (open the exercise detail) stops short of More, so a tap on More is only More. */
+#todayArea .tx-head:has(.tx-more) .tx-head-hit { right: 40px; }
 
 /* The coach's cue for a lift: one quiet line under its name, the name of who said it in ink. */
 #todayArea .tx-card .tx-cue { margin: 4px 0 0 20px; font-size: 14px; line-height: 1.45; color: var(--text-2); }
@@ -61,12 +63,15 @@
   content: ''; display: block; position: absolute; left: -16px; top: 12px; bottom: 12px; right: auto; width: 3px; height: auto;
   border-radius: 0 999px 999px 0; background: var(--lc);
 }
-#todayArea .tx-n { font-size: 13px; color: var(--text-3); }
-#todayArea .tx-set.is-next .tx-n { color: var(--lc); font-weight: 750; }
+#todayArea .tx-n { font-size: 13px; color: var(--text-2); }   /* text-3 read 1.8:1 in the light theme */
+#todayArea .tx-set.is-next .tx-n { color: var(--text); font-weight: 750; }   /* the bar carries the colour; the number stays readable on light */
 #todayArea .tx-set-load b { font-size: 21px; font-weight: 700; letter-spacing: -0.01em; }
 #todayArea .tx-set.is-done .tx-set-load b { color: var(--text-2); }
-#todayArea .tx-set.is-done .tx-n { color: var(--text-4, var(--text-3)); }
+#todayArea .tx-set.is-done .tx-n { color: var(--text-2); }
 #todayArea .tx-set-sub { font-size: 13px; color: var(--text-3); }
+/* Your own program's boxes: weight and reps are 44 pt to the touch (the reps box was 26 x 32). */
+#todayArea .tx-w-input { height: 40px; }
+#todayArea .tx-w-input.tx-r-input { min-width: 44px; }
 
 /* RPE: a number, not a pill. Before the set, the coach's target, faint ("@8.5"); your pick in ink;
    logged, in ink; skipped, an outlined "Rate". */
