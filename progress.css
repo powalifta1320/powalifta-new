@@ -57,21 +57,11 @@
 #progressArea .pg-chart .sc-chart { position: relative; }
 #progressArea .pg-chart .sc-svg .sc-ring, #progressArea .pg-chart .sc-svg .sc-last { stroke: var(--bg); }
 #progressArea .pg-chart .sc-svg .sc-hole, #progressArea .pg-chart .sc-svg .sc-pr { fill: var(--bg); }
-/* Two lines, told apart by shape and weight as well as colour: the estimate thin-ish in the lift's colour (the
-   total's in ink-2), what was lifted heavier, stepped, in full ink, a square at each step. */
-#progressArea .pg-chart.is-total .sc-svg { color: var(--text-2); }
-#progressArea .pg-chart .sc-svg .sc-lifted { stroke: var(--text); stroke-width: 2.5; }
-#progressArea .pg-chart .sc-svg .sc-mark { fill: var(--text); stroke: var(--bg); stroke-width: 2; }
-#progressArea .pg-chart .sc-svg .sc-last-lifted { fill: var(--text); }
-#progressArea .pg-key-none { color: var(--text-3); }
 #progressArea .pg-chart .sc-x { font-size: 12px; }
 #progressArea .pg-key {
   display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; row-gap: 4px;
   margin-top: 6px; padding: 0 2px; font-size: 13px; color: var(--text-3);
 }
-#progressArea .pg-key-i { display: inline-flex; align-items: center; gap: 6px; }
-#progressArea .pg-key .k-line { display: inline-block; width: 14px; height: 2.5px; border-radius: 999px; background: var(--text); }
-#progressArea .pg-key .k-mark { display: inline-block; width: 8px; height: 8px; border-radius: 0; background: var(--text); }
 #progressArea .pg-key-facts { flex-basis: 100%; font-variant-numeric: tabular-nums; color: var(--text-2); }
 
 /* ---- the lifts: a ledger (name and the set behind it | Lifted | Est. now) ---- */
