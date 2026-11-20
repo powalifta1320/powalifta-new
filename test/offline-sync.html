@@ -1,0 +1,10 @@
+<!doctype html>
+<!-- The page test/offline-sync.browser.mjs drives: the app's real sync code (app.js) over the real Supabase
+     client (supabase.js + db.js), with nothing else on it. Never published (.vercelignore drops test/). -->
+<html lang="en"><head><meta charset="utf-8"><title>Offline sync harness</title></head>
+<body>
+<div id="powa-conn-banner"><span class="pcb-text"></span></div>
+<script src="../supabase.js"></script>
+<script src="../db.js"></script>
+<script src="../app.js"></script>
+</body></html>

@@ -199,9 +199,18 @@
     return { title: day.name || 'Training', sets: done.length, totalKg: Math.round(totalKg * 10) / 10, summary,
       start: new Date(start).toISOString(), end: new Date(end).toISOString(), sig: done.length + ':' + Math.round(totalKg) };
   }
+  // Did this phone see the session happen? Only then does it go to Health, at the times it happened (19 Nov). A day
+  // logged on another device, ticked off later for a past date, or whose clock times were pruned has no live times
+  // here: without this it went in stamped "now", on the wrong day. Such a day is left alone (never written, never
+  // deleted: one saved earlier stays as it was).
+  function seenLive(times, date) {
+    if (!times || !times.last || !(Date.parse(times.last) > 0)) return false;
+    return !date || isoDay(Date.parse(times.last)) === date;
+  }
   let _sessBusy = false;
   async function sessionChanged(cur, date) {
     if (!cur || !isOn() || _sessBusy) return;
+    if (!seenLive(get('times', {})[dayKey(cur, date)], date)) return;
     if (!(await available())) return;
     _sessBusy = true;
     try {
@@ -420,6 +429,6 @@
     setLogged, sessionChanged, recovery, cachedRecovery, suggestReadiness, recoveryLine, sleepText,
     getShare, setShare, cachedReadiness, nutrition, cachedNutrition, getShareFood, setShareFood, retryPendingOff, offPending,
     // pure, for tests
-    _planWeights: planWeights, _sessionWorkout: sessionWorkout, _rhrBaseline: rhrBaseline, _hrvDaily: hrvDaily, _heartRows: heartRows
+    _planWeights: planWeights, _sessionWorkout: sessionWorkout, _seenLive: seenLive, _rhrBaseline: rhrBaseline, _hrvDaily: hrvDaily, _heartRows: heartRows
   };
 })();
