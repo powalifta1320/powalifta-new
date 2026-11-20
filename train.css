@@ -1,0 +1,130 @@
+/* =====================================================================
+   TRAIN v10 (20 Nov 2026). The session screen, rebuilt for the moment it is used: between sets,
+   phone on the floor, chalk on the hands. Loaded last on athlete.html; it REPLACES the Train rules
+   spread through styles.css (v2-v9). Once this look is approved those old rules are deleted, not kept.
+
+   The system, small on purpose (Train uses only these):
+     text    34 load · 19 lift · 16 row · 15 body · 13 meta
+     surface the page (--bg) · one raised card, the NOW card (--bg-1) · hairlines (--hair)
+     radius  28 bars and the NOW card · 22 buttons
+     space   4 · 8 · 12 · 16 · 24 · 32
+   One focal object (the NOW card), one crimson action (Log set). The list under it is a plain
+   ledger: no card inside a card, no pill rows. The lift's colour marks where you are, nothing else.
+   ===================================================================== */
+
+/* ---- the session list: exercises are sections, not cards ---- */
+#todayArea .tx-card {
+  background: transparent; border: 0; border-radius: 0; box-shadow: none;
+  padding: 0; margin: 0 0 32px;
+}
+#todayArea .tx-card.is-done { border: 0; }
+#todayArea .tx-head { gap: 8px; min-height: 44px; padding: 0 0 0 2px; }
+#todayArea .tx-tile, #todayArea .tx-ring { display: none; }
+#todayArea .tx-title h3 { display: flex; align-items: center; gap: 9px; font-size: 19px; font-weight: 750; letter-spacing: -0.02em; line-height: 1.2; }
+.tx-dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--lc); }
+#todayArea .tx-card:is(.lift-squat, .lift-bench, .lift-deadlift) .tx-meta { padding-left: 18px; }
+#todayArea .tx-meta { margin-top: 1px; font-size: 13px; color: var(--text-3); }
+.tx-count {
+  flex: none; display: inline-flex; align-items: center; gap: 4px;
+  font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 13px; font-weight: 650; color: var(--text-3);
+}
+.tx-count.is-all { color: var(--ok, #34d982); }
+.tx-count-ic { display: inline-flex; }
+.tx-count-ic svg { width: 14px; height: 14px; }
+/* "More" sits over the head's stretched button (which opens the exercise detail). */
+.tx-more {
+  position: relative; z-index: 2; flex: none; width: 44px; height: 44px; margin: 0 -8px 0 0;
+  display: grid; place-items: center; border: 0; border-radius: 999px; background: transparent; color: var(--text-2);
+  -webkit-tap-highlight-color: transparent; transition: background-color 0.15s linear;
+}
+.tx-more svg { width: 20px; height: 20px; }
+.tx-more:active { background: var(--fill-1, rgba(255, 255, 255, 0.06)); }
+
+/* The coach's cue for a lift: one quiet line under its name, the name of who said it in ink. */
+#todayArea .tx-card .tx-cue { margin: 4px 0 0 20px; font-size: 14px; line-height: 1.45; color: var(--text-2); }
+#todayArea .tx-card .tx-cue span { margin-right: 6px; font-size: 14px; font-weight: 650; color: var(--text); }
+#todayArea .tx-card .tx-adj { margin: 4px 0 0 20px; font-size: 13px; color: var(--text-3); }
+#todayArea .tx-card .tx-adj::before { display: none; }
+#todayArea .tx-card .tx-sf { margin: 6px 0 0 20px; }
+#todayArea .tx-card .prog-hint { margin: 8px 0 0 20px; }
+
+/* The sets: a ledger. Hairlines between rows, the next set marked by a bar in the lift's colour. */
+#todayArea .tx-sets { display: block; margin-top: 10px; border-top: 1px solid var(--hair, rgba(255, 255, 255, 0.08)); }
+#todayArea .tx-set {
+  position: relative; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto 44px; align-items: center; gap: 10px;
+  min-height: 64px; padding: 10px 0 10px 2px; border-radius: 0; background: transparent; box-shadow: none;
+  border-bottom: 1px solid var(--hair, rgba(255, 255, 255, 0.08));
+}
+#todayArea .tx-set::before { content: none; }
+#todayArea .tx-set.is-next { background: transparent; box-shadow: none; }
+#todayArea .tx-set.is-next::before {
+  content: ''; display: block; position: absolute; left: -16px; top: 12px; bottom: 12px; right: auto; width: 3px; height: auto;
+  border-radius: 0 999px 999px 0; background: var(--lc);
+}
+#todayArea .tx-n { font-size: 13px; color: var(--text-3); }
+#todayArea .tx-set.is-next .tx-n { color: var(--lc); font-weight: 750; }
+#todayArea .tx-set-load b { font-size: 21px; font-weight: 700; letter-spacing: -0.01em; }
+#todayArea .tx-set.is-done .tx-set-load b { color: var(--text-2); }
+#todayArea .tx-set.is-done .tx-n { color: var(--text-4, var(--text-3)); }
+#todayArea .tx-set-sub { font-size: 13px; color: var(--text-3); }
+
+/* RPE: a number, not a pill. Before the set, the coach's target, faint ("@8.5"); your pick in ink;
+   logged, in ink; skipped, an outlined "Rate". */
+html body.powa-app #todayArea .tx-felt {
+  height: 44px; min-width: 44px; padding: 0 6px; border-radius: 999px; background: transparent; box-shadow: none;
+  font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 700; color: var(--text);
+}
+html body.powa-app #todayArea .tx-felt.is-target { color: var(--text-3); font-weight: 600; }
+html body.powa-app #todayArea .tx-felt.is-empty:not(.is-target):not(.is-unrated) { color: var(--text-3); font-family: var(--font-body); font-size: 13px; font-weight: 650; }
+html body.powa-app #todayArea .tx-set.is-done .tx-felt.is-locked { color: var(--text-2); }
+html body.powa-app #todayArea .tx-set.is-done .tx-felt.is-unrated { height: 32px; margin: 6px 0; padding: 0 12px; box-shadow: inset 0 0 0 1.5px var(--line-2, rgba(255, 255, 255, 0.18)); color: var(--text); font-family: var(--font-body); font-size: 13px; }
+html body.powa-app #todayArea .tx-felt:active { background: var(--fill-1, rgba(255, 255, 255, 0.06)); transform: none; }
+
+/* The tick: an outline to do; done is a quiet green, not a loud disc on every row. */
+#todayArea .tx-check { width: 44px; height: 44px; box-shadow: inset 0 0 0 2px var(--line-2, rgba(255, 255, 255, 0.2)); }
+#todayArea .tx-set.is-next .tx-check { box-shadow: inset 0 0 0 2px var(--lc); }
+#todayArea .tx-check.on { background: color-mix(in srgb, var(--ok, #34d982) 18%, transparent); box-shadow: none; color: var(--ok, #34d982); }
+
+/* One more set: a quiet line under the ledger (the rest of the day's extras are behind "More"). */
+.tx-add-set {
+  display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 2px; margin-top: 2px;
+  border: 0; background: transparent; color: var(--text-2); font-family: var(--font-body); font-size: 15px; font-weight: 600;
+  -webkit-tap-highlight-color: transparent;
+}
+.tx-add-set svg { width: 16px; height: 16px; }
+.tx-add-set:active { opacity: 0.55; }
+#todayArea .tx-card .ex-note { margin-top: 10px; }
+
+/* The coach's note for the session: their words under the NOW card, no box around them. */
+#todayArea .tn-group.tn-coach { margin-top: 20px; background: transparent; border: 0; box-shadow: none; overflow: visible; }
+#todayArea .tn-group.tn-coach .today-note.tn-row { padding: 0 2px; background: transparent; }
+
+/* ---- the rest timer: a slim bar riding on the tab bar (iOS's "now playing" place), one bottom ---- */
+html.native body.powa-app .rest-timer {
+  left: 16px; right: 16px; width: auto; max-width: 560px; margin-inline: auto;
+  bottom: calc(max(10px, calc(env(safe-area-inset-bottom) - 12px)) + 64px + 8px);
+  height: 56px; padding: 0 6px; gap: 10px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.09); background: rgba(22, 22, 26, 0.94);
+  backdrop-filter: blur(30px) saturate(180%); -webkit-backdrop-filter: blur(30px) saturate(180%);
+  box-shadow: 0 12px 30px -16px rgba(0, 0, 0, 0.9);
+}
+html.native body.powa-app .rest-timer .rt-ring { width: 44px; height: 44px; background: transparent; }
+html.native body.powa-app .rest-timer .rt-prog { filter: none; stroke-width: 4; }
+html.native body.powa-app .rest-timer .rt-track { stroke-width: 4; }
+html.native body.powa-app .rest-timer .rt-glyph svg { width: 15px; height: 15px; }
+html.native body.powa-app .rest-timer .rt-mid { gap: 0; }
+html.native body.powa-app .rest-timer .rt-num { order: 1; font-size: 24px; letter-spacing: -0.01em; }
+html.native body.powa-app .rest-timer .rt-label { order: 2; font-size: 11px; color: var(--text-3); }
+html.native body.powa-app .rest-timer .rt-why { display: none; }
+html.native body.powa-app .rest-timer :is(.rt-chip, .rt-skip) { height: 40px; min-width: 44px; border-radius: 999px; font-size: 15px; }
+html.native[data-theme="light"] body.powa-app .rest-timer { background: rgba(250, 250, 252, 0.94); border-color: rgba(15, 15, 25, 0.08); }
+/* The screen behind clears the two bars and fades out under them (shorter now there is one slim bar). */
+html.native body.powa-app.rest-open:has(.dash-main)::after,
+html.native body.powa-app.rest-open:has(.rest-timer.has-why):has(.dash-main)::after {
+  height: calc(max(10px, calc(env(safe-area-inset-bottom) - 12px)) + 64px + 8px + 56px + 28px);
+  background: linear-gradient(180deg, transparent 0, var(--bg) 28px);
+}
+html.native body.powa-app.rest-open .dash-main { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
+@media (prefers-reduced-transparency: reduce) {
+  html.native body.powa-app .rest-timer { background: #16161a; backdrop-filter: none; -webkit-backdrop-filter: none; }
+}

@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="notify.css"><!-- ALLOW NOTIFICATIONS: the card after a finished session (notify.js) -->
 <link rel="stylesheet" href="feedback.css"><!-- FEEDBACK: the idea / problem sheet (feedback.js) -->
 <link rel="stylesheet" href="solo-start.css"><!-- SOLO START: log without a program, the block preview, the exercise picker (solo-start.js) -->
+<link rel="stylesheet" href="train.css"><!-- TRAIN v10: the session screen's own small system; replaces the Train rules in styles.css (last on purpose) -->
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
 <script>/* Plausible counts a page by its path (utm_ tags kept): never its query or hash, which carry reset, sign-in and email tokens; an invite link counts as /j/ (sweep 2026-10-28 #13) */window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)};plausible('pageview',{u:location.origin+location.pathname.replace(/^\/j\/[^/]+/,'/j/')+(location.search.match(/[?&]utm_[a-z]+=[^&#]*/g)||[]).join('').replace(/^&/,'?')})</script><script defer data-domain="powalifta.com" src="https://plausible.io/js/script.manual.js"></script>
 <script defer src="error-log.js"></script>
@@ -2869,7 +2870,10 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
   // The ring already counts the sets (0/3), so the line under the name doesn't.
   if (meta.length) tb.appendChild(el('div', { class: 'tx-meta' }, meta.join(' · ')));
   head.appendChild(tb);
-  head.appendChild(uiRing(ex.sets.length ? doneCount / ex.sets.length : 0, { size: 40, stroke: 4, cls: 'tx-ring', label: allLogged ? ICONS.check : doneCount + '<small>/' + ex.sets.length + '</small>' }));
+  // TRAIN v10 (20 Nov): the lift's colour is a dot on its name (not a letter tile); progress is words, not a ring.
+  if (isMain) tb.querySelector('h3').insertBefore(el('span', { class: 'tx-dot', 'aria-hidden': 'true' }), tb.querySelector('h3').firstChild);
+  head.appendChild(el('span', { class: 'tx-count' + (allLogged ? ' is-all' : ''), 'aria-label': doneCount + ' of ' + ex.sets.length + ' sets done' },
+    allLogged ? el('span', { class: 'tx-count-ic', html: ICONS.check }) : null, allLogged ? 'Done' : doneCount + ' of ' + ex.sets.length));
   if (!isCardio) {   // UI v8: the head opens the exercise detail (openExerciseDetail)
     tb.querySelector('h3').insertAdjacentHTML('beforeend', '<span class="tx-chev" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></span>');
     const hit = el('button', { class: 'tx-head-hit', type: 'button', 'aria-label': exTitleOf(ex) + ': last time, your best and form cues' });
@@ -3016,9 +3020,11 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
     const picked = !set.completed && _feltRpe[ex.id + '_' + si] != null;
     const asWritten = !set.completed && !picked && set.rpe != null && (set.rpeHi != null || set.rir) ? setEffortText(set).replace(/^RPE /, '') : null;
     const unrated = set.completed && felt == null && ex.lift !== 'cardio';   // logged, RPE skipped: tap to rate it
-    const chip = el('button', { class: 'tx-felt' + (felt == null ? ' is-empty' : '') + (set.completed && !unrated ? ' is-locked' : '') + (asWritten ? ' is-range' : '') + (unrated ? ' is-unrated' : ''), type: 'button', id: 'felt_' + ex.id + '_' + si,
-      style: '--rc:' + (felt == null ? 'var(--text-3)' : rpeColor(felt)), 'aria-label': unrated ? 'Set ' + (si + 1) + ': no RPE yet. Rate it' : (set.completed ? 'Logged at RPE ' : 'RPE ') + (felt == null ? 'not set' : (asWritten || felt)) },
-      unrated ? 'Rate' : felt == null ? 'RPE' : (asWritten || String(felt)));
+    // Not logged, nothing picked: the coach's target, faint, as a reference ("@8.5"); it is never what gets logged.
+    const tgtTxt = !set.completed && felt == null && set.rpe != null && set.rpe !== '' ? '@' + String(asWritten || _num(set.rpe)).replace(/^@\s*/, '') : null;
+    const chip = el('button', { class: 'tx-felt' + (felt == null ? ' is-empty' : '') + (set.completed && !unrated ? ' is-locked' : '') + (asWritten ? ' is-range' : '') + (unrated ? ' is-unrated' : '') + (tgtTxt ? ' is-target' : ''), type: 'button', id: 'felt_' + ex.id + '_' + si,
+      style: '--rc:' + (felt == null ? 'var(--text-3)' : rpeColor(felt)), 'aria-label': unrated ? 'Set ' + (si + 1) + ': no RPE yet. Rate it' : tgtTxt ? 'Target RPE ' + tgtTxt.slice(1) + '. Pick how it felt' : (set.completed ? 'Logged at RPE ' : 'RPE ') + (felt == null ? 'not set' : (asWritten || felt)) },
+      unrated ? 'Rate' : tgtTxt ? tgtTxt : felt == null ? 'RPE' : (asWritten || String(felt)));
     chip.addEventListener('click', () => (unrated ? openRateSet(ex, si) : openSetSheet(ex, si)));
     row.appendChild(chip);
 
@@ -3034,8 +3040,8 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
         ]);
         return;
       }
+      // Logs now; with no RPE picked, the NOW card asks how it felt right after (as Log set does).
       const r = feltRpeFor(ex, si);
-      if (r == null) { openSetSheet(ex, si); return; }
       if (liftWritesLoad(ex, set)) {
         const w = document.getElementById('wt_' + ex.id + '_' + si);
         if (w && !(Number(w.value) > 0) && MAIN_LIFTS.includes(ex.lift)) { toast('Enter the weight first'); focusSetRow(ex.id, si, 'wt'); return; }
@@ -3066,7 +3072,27 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
     }
   });
   exNote.value = existingNote;
-  // What the day might add: another set, a PR attempt (the big three), a note.
+  // TRAIN v10: what the day might add lives behind one "More" button on the exercise's head (an action sheet),
+  // not five pills under every lift. Add set stays one tap, as a quiet line under the sets.
+  {
+    const more = [];
+    if (isMain && multiplierFor(ex.lift, ex.variant) === 1) more.push({ label: 'PR attempt', icon: ICONS.trophy, onClick: () => openPRAttemptSheet(ex.id) });
+    if (isMain && ex.sets.some(s => !s.completed)) more.push({ label: 'Swap for a variation', icon: swapIconSvg(), onClick: () => openSwapSheet(ex.id) });
+    if (!existingNote) more.push({ label: 'Add a note', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/></svg>',
+      onClick: () => { const tail = card.querySelector('.tx-add-set') || null; card.insertBefore(exNote, tail); setTimeout(() => exNote.focus(), 60); } });
+    if (user.coachId && (isCurrent || (doneCount > 0 && !exDone))) more.push({ label: 'Something hurt', icon: painIconSvg(), onClick: () => openPainFromExercise(ex, cur) });
+    const mb = el('button', { class: 'tx-more', type: 'button', 'aria-label': 'More for ' + exTitleOf(ex), html: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>' });
+    mb.addEventListener('click', (e) => { e.stopPropagation(); uiActionSheet(exTitleOf(ex), more); });
+    if (more.length) head.appendChild(mb);
+    if (existingNote) card.appendChild(exNote);
+    if (!isCardio) {
+      const add = el('button', { class: 'tx-add-set', type: 'button', html: ICONS.plus + '<span>Add set</span>' });
+      add.addEventListener('click', () => addExtraSet(ex.id));
+      card.appendChild(add);
+    }
+    return card;
+  }
+  // (Before v10: the row of pills below. Unreachable now; kept until the new Train is approved, then deleted.)
   const acts = el('div', { class: 'tx-acts' });
   // Add set and PR attempt are 34 pt pills: their row answers 5 pt above and below them (its padding) and hands the
   // tap to the pill under it, so they're 44 pt to the touch as drawn.
@@ -7160,6 +7186,9 @@ function startRestTimer(seconds, label, why) {
   ));
   // The rest suggestion's reason, on its own line under the dock (readinessFrom / restSuggestion).
   if (why) wrap.appendChild(el('div', { class: 'rt-why' }, why));
+  // TRAIN v10: in the app the timer is a slim bar on the tab bar; a suggested longer rest says "+60 s" on its label.
+  const add = why && /\+(\d+)\s*s/.exec(why);
+  if (add) { const lab = wrap.querySelector('#rtLabel'); if (lab) lab.appendChild(el('span', { class: 'rt-plus', title: why }, ' · +' + add[1] + ' s')); }
 
   restPaint();
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
