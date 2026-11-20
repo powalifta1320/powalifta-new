@@ -104,6 +104,19 @@ html body.powa-app #todayArea .tx-felt:active { background: var(--fill-1, rgba(2
 #todayArea .tn-group.tn-coach { margin-top: 20px; background: transparent; border: 0; box-shadow: none; overflow: visible; }
 #todayArea .tn-group.tn-coach .today-note.tn-row { padding: 0 2px; background: transparent; }
 
+/* ---- the NOW card's RPE slot: one place, one height (20 Nov, the owner: "the primary action should not shift
+   around"). Before a set it is that set's; right after a set logged without a pick it asks about that set. Only
+   the one-line caption changes, so Log set stays where the thumb left it. ---- */
+#todayArea .tx-hero .tx-rpe { position: relative; }
+#todayArea .tx-hero .tx-rpe .rpe-hint { height: 18px; min-height: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#todayArea .tx-hero .tx-rpe.is-ask:not(.has-value) .rpe-hint { padding-right: 56px; color: var(--text); font-weight: 650; }
+/* Skip rides on the caption's line (a 44 pt target that adds no height). */
+#todayArea .tx-hero .tx-rpe .tx-ask-skip {
+  position: absolute; right: -6px; bottom: -13px; height: 44px; min-height: 44px; padding: 0 6px 0 14px; margin: 0;
+  font-size: 15px; font-weight: 650; color: var(--text-2);
+}
+#todayArea .tx-hero .tx-rpe.is-ask.has-value .tx-ask-skip { visibility: hidden; }   /* mid-drag: the caption is the reading */
+
 /* ---- the rest timer: a slim bar riding on the tab bar (iOS's "now playing" place), one bottom ---- */
 html.native body.powa-app .rest-timer {
   left: 16px; right: 16px; width: auto; max-width: 560px; margin-inline: auto;
