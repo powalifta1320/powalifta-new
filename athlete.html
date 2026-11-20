@@ -31,6 +31,7 @@
 <link rel="stylesheet" href="solo-start.css"><!-- SOLO START: log without a program, the block preview, the exercise picker (solo-start.js) -->
 <link rel="stylesheet" href="train.css"><!-- TRAIN v10: the session screen's own small system; replaces the Train rules in styles.css (last on purpose) -->
 <link rel="stylesheet" href="progress.css"><!-- PROGRESS v2: Overview in Train v10's system (sections, hairline ledgers, lifted before estimated) -->
+<link rel="stylesheet" href="you.css"><!-- YOU v2: no hero card, figures on one line, plain rows, real switches (#youArea.you-flat) -->
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
 <script>/* Plausible counts a page by its path (utm_ tags kept): never its query or hash, which carry reset, sign-in and email tokens; an invite link counts as /j/ (sweep 2026-10-28 #13) */window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)};plausible('pageview',{u:location.origin+location.pathname.replace(/^\/j\/[^/]+/,'/j/')+(location.search.match(/[?&]utm_[a-z]+=[^&#]*/g)||[]).join('').replace(/^&/,'?')})</script><script defer data-domain="powalifta.com" src="https://plausible.io/js/script.manual.js"></script>
 <script defer src="error-log.js"></script>
@@ -6589,6 +6590,7 @@ function renderAthleteYou() {
   const go = (tab) => () => { const t = document.getElementById('tab-' + tab); if (t) t.click(); };
 
   renderYouHub(area, {
+    flat: true,   // You v2 (20 Nov): no hero card, figures on one line, plain rows, real switches (you.css)
     name: user.name,
     avatarUrl: user.avatarUrl,
     instagram: user.instagram,
@@ -6601,10 +6603,10 @@ function renderAthleteYou() {
       { label: 'DOTS', value: dots > 0 ? dots.toFixed(1) : '–' },
       { label: 'Streak', value: streak || 0, unit: streak === 1 ? 'week' : 'weeks' }
     ],
-    action: { label: 'Lifter card', onClick: () => openLifterCardView() },
     afterHero: buildYouBodyweight(),
     groups: [
       { title: 'Training', rows: [
+        { label: 'Lifter card', value: 'Share', onClick: () => openLifterCardView() },   // was the hero's second button
         selfCoached ? null : { label: 'Full program', onClick: go('program') },
         { label: 'Career', value: careerRowValue(), onClick: go('career') },
         { label: 'Goals', onClick: () => openGoalsModal() },
