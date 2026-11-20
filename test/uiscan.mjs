@@ -49,6 +49,9 @@ const T44P = '.cp, section[data-pane="program"] > .dash-header, .nav-actions';
 const OB_GOOGLE = "window.Capacitor = { isPluginAvailable: (n) => n === 'PowaWebAuth', Plugins: { PowaWebAuth: { start: async () => ({ cancelled: true }) } } };";
 const OB_SIGNUP_STEP3 = "setTimeout(() => { const st = document.querySelector('.ob-sheet .ob-track .ob-step:nth-child(2)'); const i = st.querySelector('input[aria-label=\"Full name\"]'); i.value = 'Jane Doe'; i.dispatchEvent(new Event('input', { bubbles: true })); st.querySelector('.nw-btn-primary').click(); }, 600); true";
 const CP_DAYS = (n) => "Store.update(s => { const w = s.programs.find(p => p.athleteId === 'demo-a1').weeks[0]; ['Upper Day', 'Lower Day', 'Arms'].slice(0, " + n + ").forEach((nm, k) => { const d = newDay(nm), e = newExercise('push', '', 'Overhead Press'); for (let i = 0; i < 3; i++) e.sets.push(newSet(60, 8, 7)); d.exercises.push(e); w.days.splice(3 + k, 0, d); }); });";
+// A set-up that never returns fails its screen after 20 s instead of stopping the whole run (20 Nov: a step that threw
+// inside a timer left its promise pending, and the scan sat on that screen for hours).
+const withLimit = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(what + ' did not finish in ' + ms / 1000 + ' s')), ms))]);
 const screens = [];
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
   for (const t of ['today', 'progress', 'club', 'coach', 'you', 'bodyweight', 'library', 'career']) screens.push({ name: 'a-' + t + suf, page: A, theme, eval: t === 'today' ? null : tab(t) });
@@ -226,27 +229,29 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push({ name: 'w-ws-swap' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + SWAP_INJ + "; openAthletePage('demo-a1')" });
 // The same swap in the laptop's builder (the lift as written, "Lifted as …") and in Messages' Last sessions, dark and light.
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
-  { name: 'w-pb-swap' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + SWAP_INJ + "; const p = Store.get().programs.find(x => x.athleteId === 'demo-a1'); const wi = p.weeks.findIndex(w => w.days.some(d => d.exercises.some(e => e.swap))); deskGo('programs'); const s = document.getElementById('progAthlete'); if (s) { s.value = 'demo-a1'; s.dispatchEvent(new Event('change', { bubbles: true })); } activeWeekIdx = wi; loadProgram(); true" },
+  { name: 'w-pb-swap' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + SWAP_INJ + "; const p = Store.get().programs.find(x => x.athleteId === 'demo-a1'); const wi = p.weeks.findIndex(w => w.days.some(d => d.exercises.some(e => e.swap))); deskSetPbView('sessions'); deskGo('programs'); const s = document.getElementById('progAthlete'); if (s) { s.value = 'demo-a1'; s.dispatchEvent(new Event('change', { bubbles: true })); } activeWeekIdx = wi; loadProgram(); true" },
   { name: 'w-msg-swap' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + SWAP_INJ + "; deskGo('messages'); new Promise(r => setTimeout(r, 400)).then(() => { dkOpenThread('demo-a1'); return true; })" });
 // The desk's program editor (desk-program.js, 2 Nov): Arjun's week, a load cell being typed in, the weeks to the meet
 // written as drafts with drafts on (Publish week N is the crimson), Marcus's lifted week (Take 1 suggestion, the Lifted caption), Progress the week's menu, a team's week with every lifter's load, dark
 // and light; the previous editor (?pb=v1); and the phone's builder on a draft week (its quiet Draft, ⋯ with Publish).
-const PB = (theme, js) => (theme === 'light' ? "applyTheme('light'); " : '') + "deskGo('programs'); DeskProgram.openLifter('demo-a1'); " + (js || '');
+// WK: these screens are the week, day by day. Programs opens on the Block sheet (20 Nov), so each one asks for the week first.
+const WK = "deskSetPbView('sessions'); ";
+const PB = (theme, js) => (theme === 'light' ? "applyTheme('light'); " : '') + WK + "deskGo('programs'); DeskProgram.openLifter('demo-a1'); " + (js || '');
 const CP_DRAFT = "DRAFTS_ON = true; Store.update(s => { const p = s.programs.find(x => x.athleteId === 'demo-a1'); p.weeks[p.weeks.length - 1].draft = true; }); activeWeekIdx = Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks.length - 1; ";
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-pb-week' + suf, page: C, mode: 'web', theme, eval: PB(theme) },
   { name: 'w-pb-edit' + suf, page: C, mode: 'web', theme, eval: PB(theme, "new Promise(r => setTimeout(() => { const c = document.querySelector('.dp-cell.dp-l:not([readonly])'); if (c) c.focus(); r(true); }, 300))") },
   { name: 'w-pb-write' + suf, page: C, mode: 'web', theme, eval: "DRAFTS_ON = true; " + PB(theme, "new Promise(r => setTimeout(() => { const g = document.querySelector('.dp-tile-gap'); if (g) g.click(); r(true); }, 300))") },
-  { name: 'w-pb-marcus' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + "deskGo('programs'); DeskProgram.openLifter('demo-d3'); setTimeout(() => DeskProgram.pickWeek(0, false), 300)" },
+  { name: 'w-pb-marcus' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + WK + "deskGo('programs'); DeskProgram.openLifter('demo-d3'); setTimeout(() => DeskProgram.pickWeek(0, false), 300)" },
   { name: 'w-pb-progress' + suf, page: C, mode: 'web', theme, eval: PB(theme, "new Promise(r => setTimeout(() => { const b = [...document.querySelectorAll('.dp-rebuild .dp-tool')].find(x => /Progress/.test(x.getAttribute('aria-label'))); if (b) b.click(); r(true); }, 300))") },
   { name: 'w-teams-week' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + "deskGo('teams')" },
   { name: 'c-program-draft' + suf, page: C, theme, t44: T44P, eval: CP_DRAFT + tab('program') },
   { name: 'sh-program-menu-draft' + suf, page: C, theme, t44: '.cp-menu', eval: CP_DRAFT + tab('program') + ";setTimeout(() => document.querySelector('.cp-more').click(), 400)" });
-screens.push({ name: 'w-pb-v1', page: C + '&pb=v1', mode: 'web', eval: "deskGo('programs'); const s = document.getElementById('progAthlete'); if (s) { s.value = 'demo-a1'; loadProgram(); }" });
+screens.push({ name: 'w-pb-v1', page: C + '&pb=v1', mode: 'web', eval: WK + "deskGo('programs'); const s = document.getElementById('progAthlete'); if (s) { s.value = 'demo-a1'; loadProgram(); }" });
 // The Programs redo (3 Nov): week 1 as lifted, the week scrolled under the sticky head and days, the add-exercise picker
 // (empty and searched), the suggestions popover, Progress's preview, a day's ⋯, Preview as the lifter, the Block view, a
 // lifter with no program, a long block of drafts, Teams scrolled, dark and light; 1280 x 720, 1100 x 800 and the folded rail.
-const PBW = (theme, js) => PB(theme, "new Promise(r => setTimeout(() => { " + js + "; setTimeout(() => r(true), 350); }, 350))");
+const PBW = (theme, js) => PB(theme, "new Promise((r, x) => setTimeout(() => { try { " + js + "; setTimeout(() => r(true), 350); } catch (e) { x(e); } }, 350))");
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-pb-week1' + suf, page: C, mode: 'web', theme, eval: PBW(theme, "DeskProgram.pickWeek(0, false)") },
   { name: 'w-pb-scroll' + suf, page: C, mode: 'web', theme, eval: PBW(theme, "document.getElementById('programArea').scrollTop = 620") },
@@ -257,13 +262,25 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-pb-daymenu' + suf, page: C, mode: 'web', theme, eval: PBW(theme, "document.querySelector('.dp-day-more').click()") },
   { name: 'w-pb-preview' + suf, page: C, mode: 'web', theme, eval: PBW(theme, "DeskProgram.preview(true)") },
   { name: 'w-pb-block' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + "deskSetPbView('progress'); deskGo('programs'); DeskProgram.openLifter('demo-a1')" },
-  { name: 'w-pb-none' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + "deskGo('programs'); DeskProgram.openLifter('demo-d10')" },
+  { name: 'w-pb-none' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + WK + "deskGo('programs'); DeskProgram.openLifter('demo-d10')" },
   { name: 'w-pb-drafts' + suf, page: C, mode: 'web', theme, eval: "DRAFTS_ON = true; " + PBW(theme, "document.querySelector('.dp-tile-gap').click()") },
   { name: 'w-teams-scroll' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + "deskGo('teams'); setTimeout(() => { const m = document.querySelector('#deskTeams .ds-main'); if (m) m.scrollTop = 420; }, 300)" });
 for (const [w, h] of [[1280, 720], [1100, 800]]) screens.push(
   { name: 'w-pb-week-' + w, page: C, mode: 'web', w, h, eval: PB('dark') },
-  { name: 'w-pb-marcus-' + w, page: C, mode: 'web', w, h, eval: "deskGo('programs'); DeskProgram.openLifter('demo-d3'); setTimeout(() => DeskProgram.pickWeek(0, false), 300)" });
+  { name: 'w-pb-marcus-' + w, page: C, mode: 'web', w, h, eval: WK + "deskGo('programs'); DeskProgram.openLifter('demo-d3'); setTimeout(() => DeskProgram.pickWeek(0, false), 300)" });
 screens.push({ name: 'w-pb-week-railmin', page: C, mode: 'web', eval: "if (!document.documentElement.classList.contains('rail-min')) dkToggleRail(); " + PB('dark') });
+// The Block sheet (20 Nov; w-pb-block is Arjun's at rest): Marcus's lifted block, a cell open for typing, a range picked,
+// the sheet scrolled, narrower windows and the folded rail. Every step is guarded, so a build without the sheet still loads.
+const BS = (theme, who, js) => (theme === 'light' ? "applyTheme('light'); " : '') + "deskSetPbView('progress'); deskGo('programs'); DeskProgram.openLifter('" + who + "'); "
+  + (js ? "new Promise((r, x) => setTimeout(() => { try { " + js + "; setTimeout(() => r(true), 350); } catch (e) { x(e); } }, 400))" : '');
+const BS_CELLS = "[...document.querySelectorAll('table.bg-t td.bg-c')].filter(td => !td.classList.contains('is-empty'))";
+for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
+  { name: 'w-bs-marcus' + suf, page: C, mode: 'web', theme, eval: BS(theme, 'demo-d3') },
+  { name: 'w-bs-edit' + suf, page: C, mode: 'web', theme, eval: BS(theme, 'demo-a1', "const td = " + BS_CELLS + "[1]; if (td) td.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))") },
+  { name: 'w-bs-range' + suf, page: C, mode: 'web', theme, eval: BS(theme, 'demo-a1', "const c = " + BS_CELLS + "; if (c.length > 4) { c[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); c[4].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, shiftKey: true })); c[4].dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); }") },
+  { name: 'w-bs-scroll' + suf, page: C, mode: 'web', theme, eval: BS(theme, 'demo-a1', "const a = document.getElementById('programArea'); if (a) a.scrollTop = 620") });
+for (const [w, h] of [[1280, 720], [1100, 800]]) screens.push({ name: 'w-bs-' + w, page: C, mode: 'web', w, h, eval: BS('dark', 'demo-a1') });
+screens.push({ name: 'w-bs-railmin', page: C, mode: 'web', eval: "if (!document.documentElement.classList.contains('rail-min')) dkToggleRail(); " + BS('dark', 'demo-a1') });
 // The desk's Last week report (coach.html at laptop width), dark and light.
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push({ name: 'w-report' + suf, page: C, mode: 'web', theme, eval: 'CoachReportUI.open()' });
 // Imports on the desk (coach.html at laptop width): the intake, a client list, a lifter's history, a guide, dark and light.
@@ -626,7 +643,7 @@ for (const s of run) {
   try {
     await page.goto(BASE + s.page, { timeout: 60000 });
     await page.waitForTimeout(2400);
-    if (s.eval) { await page.evaluate(s.eval); await page.waitForTimeout(1200); }
+    if (s.eval) { await withLimit(page.evaluate(s.eval), 20000, "the screen's set-up"); await page.waitForTimeout(1200); }
     await page.evaluate(async () => { const m = document.querySelector('.dash-main'); const sc = document.scrollingElement; for (let y = 0; y < 9000; y += 500) { sc.scrollTo(0, y); if (m) m.scrollTo(0, y); await new Promise(r => setTimeout(r, 40)); } sc.scrollTo(0, 0); if (m) m.scrollTo(0, 0); });
     await page.waitForTimeout(500);
     const issues = await page.evaluate(scan, [app, s.t44 || null]);
