@@ -23,9 +23,10 @@
 <meta name="twitter:image:alt" content="The powerlifting app for coaches and their lifters: Sam’s laptop with his lifters and Arjun’s page, and Arjun’s phone mid-session, his top set of 182.5 kg for 5 ready to log.">
 <meta name="theme-color" content="#0b0b0c">
 <script>/* The theme: on the website the visitor's own setting, followed live (the stored powa-theme is the dashboards' own); inside the iPhone app its stored theme, as before. */(function(){try{var h=document.documentElement,C=window.Capacitor,app=h.classList.contains('native')||!!(C&&C.isNativePlatform&&C.isNativePlatform());var q=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)');var s=app?localStorage.getItem('powa-theme'):null;var t=(s==='light'||s==='dark')?s:(q&&q.matches?'light':'dark');h.setAttribute('data-theme',t);if(t==='light'){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#ffffff');}if(!app&&q&&q.addEventListener)q.addEventListener('change',function(e){var v=e.matches?'light':'dark';if(window.applyTheme)applyTheme(v);else{h.setAttribute('data-theme',v);var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute('content',v==='light'?'#ffffff':'#0b0b0c');}});}catch(e){}})();</script>
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.json">
-<link rel="apple-touch-icon" href="/favicon.svg">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="POWALIFTA">
@@ -74,33 +75,25 @@
 
   <header>
     <h1 class="guide-title">Powerlifting guides</h1>
-    <p class="guide-standfirst">The theory behind what POWALIFTA does: RPE, estimated 1RM, DOTS, and peaking. Written plainly, using the same math the app runs. No fluff, no filler, no "10 tips" listicles.</p>
+    <p class="guide-standfirst">The theory behind what POWALIFTA does: RPE, estimated 1RM, DOTS, and peaking. Written plainly, using the same math the app runs.</p>
   </header>
 
   <div class="guides-hub-grid">
     <a class="guide-hub-card" href="guide-rpe.html">
       <h2>RPE &amp; RIR, explained</h2>
       <p>What "8 @ RPE 9" actually means, how reps-in-reserve maps to RPE, and why rating a set beats chasing percentages of an old max.</p>
-      <span class="ghc-kicker">Autoregulation · 9 min read</span>
-      <span class="ghc-read">Read the guide<svg class="arr" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg></span>
     </a>
     <a class="guide-hub-card" href="guide-e1rm.html">
       <h2>Estimated 1RM (e1RM)</h2>
       <p>The RPE-based formula POWALIFTA uses to turn every set into a one-rep-max estimate, and why that's a better progress signal than testing a true max.</p>
-      <span class="ghc-kicker">Progress tracking · 8 min read</span>
-      <span class="ghc-read">Read the guide<svg class="arr" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg></span>
     </a>
     <a class="guide-hub-card" href="guide-dots.html">
       <h2>DOTS score, explained</h2>
       <p>How a 60 kg lifter and a 120 kg lifter get compared fairly, the DOTS formula, what a "good" score is, and how it replaced Wilks.</p>
-      <span class="ghc-kicker">Scoring · 7 min read</span>
-      <span class="ghc-read">Read the guide<svg class="arr" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg></span>
     </a>
     <a class="guide-hub-card" href="guide-peaking.html">
       <h2>How to peak for a meet</h2>
       <p>Turning training maxes into openers, third attempts, and a taper that leaves you fresh and strong on the platform. The practical version.</p>
-      <span class="ghc-kicker">Meet prep · 9 min read</span>
-      <span class="ghc-read">Read the guide<svg class="arr" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg></span>
     </a>
   </div>
 
