@@ -41,6 +41,7 @@
     up: '<path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/>',
     send2: '<path d="M5 12h13M13 6l6 6-6 6"/>',
     top: '<path d="M6 15l6-6 6 6"/>',
+    me: '<circle cx="12" cy="8.5" r="3.6"/><path d="M5 19.5a7 7 0 0 1 14 0"/>',
     pause: '<path d="M9 6.5v11M15 6.5v11" stroke-width="2.4"/>'   /* beside K.ic play (filled): two round strokes, as heavy */
   };
   DESK.ic = function (k, w) {
@@ -49,6 +50,42 @@
   };
   DESK.mark = '<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><rect class="ink" x="1.5" y="14.6" width="29" height="2.8" rx="1.4"/><rect class="plate" x="8" y="3" width="7.5" height="26" rx="2.2"/><rect class="ink" x="17" y="7.5" width="4" height="17" rx="1.6"/><rect class="ink" x="22.5" y="12" width="2.6" height="8" rx="1.1"/></svg>';
   DESK.esc = esc;
+
+  /* ---------------- a person's photo ----------------
+     Beside a person's name, wherever a page lists people (the owner, 21 Nov: "beside each person's name, maybe there
+     can be a small profile photo of them"): their own profile photo when they have one, else their initials on their
+     own tint ("just like initial or smth na"). A record's own .photo (a URL) wins; PHOTOS maps a lifter's id to a file
+     in kit/faces/ (none yet: the demo's people are made up). A plain round shape: no ring, no gradient, no status mark
+     (what was called cheap on 13 Nov was the ring and the loud fill). The name is always beside it, so both the picture
+     and the initials are silent to a screen reader. */
+  var FACES = (function () { var s = document.currentScript; return s && s.src ? s.src.replace(/r6\/desk\.js.*$/, 'faces/') : '../kit/faces/'; })();
+  var PHOTOS = {};
+  DESK.photos = PHOTOS;
+  DESK.photoUrl = function (who) { if (!who) return ''; if (who.photo) return String(who.photo); var f = PHOTOS[who.id]; return f ? FACES + f : ''; };
+  function iniOf(who) {
+    var s = who.ini || String(who.name || who.lifter || '').split(/\s+/).filter(Boolean).map(function (w) { return w.charAt(0); }).join('');
+    return s.length > 2 ? (s.charAt(0) + s.charAt(s.length - 1)).toUpperCase() : s.toUpperCase();
+  }
+  /* the tint is the record's own hue (the data gives each lifter one of eight); a record without one gets a steady one from its name */
+  function hueOf(who) {
+    if (typeof who.hue === 'number' && who.hue >= 0) return who.hue % 8;
+    var s = String(who.name || who.lifter || who.id || ''), h = 0, i;
+    for (i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return h % 8;
+  }
+  DESK.photo = function (who, size, cls) {
+    if (!who) return '';
+    var u = DESK.photoUrl(who), s = size || 36, c = cls ? ' ' + cls : '', ini = iniOf(who), h = hueOf(who);
+    if (u) return '<span class="ph' + c + '" style="--s:' + s + 'px" data-ini="' + esc(ini) + '" data-h="' + h + '"><img src="' + esc(u) + '" alt="" width="' + s + '" height="' + s + '" loading="lazy" decoding="async" draggable="false"></span>';
+    if (!ini) return '';
+    return '<span class="ph ini h' + h + c + '" style="--s:' + s + 'px" aria-hidden="true">' + esc(ini) + '</span>';
+  };
+  /* a picture that fails to load gives way to the initials (an image's error does not bubble: caught on the way down) */
+  document.addEventListener('error', function (e) {
+    var t = e.target, p = t && t.parentNode;
+    if (!t || t.tagName !== 'IMG' || !p || !p.classList || !p.classList.contains('ph')) return;
+    p.classList.add('ini', 'h' + (p.getAttribute('data-h') || 0)); p.setAttribute('aria-hidden', 'true'); p.textContent = p.getAttribute('data-ini') || '';
+  }, true);
 
   /* ---------------- places, pages and where they live ----------------
      DESK.pages names every page of the desk; DESK.routes every page that is built (all of them), plus the two old names
@@ -138,20 +175,61 @@
       var href = DESK.routes[p[0]], k = key[p[0]], v = k ? c[k] : null;
       if (!href) return '';   /* a place without a page is not in the sidebar: no dead ends */
       if (p[0] === 'lifters') href = liftersHref();
-      return '<a class="it" href="' + href + '" data-place-link="' + p[0] + '"' + (what[p[0]] ? ' data-what="' + what[p[0]] + '"' : '') + (v ? ' title="' + v + ' ' + what[p[0]] + '"' : '') + '>' + DESK.ic(p[2]) + '<span class="l">' + p[1] + '</span>' +
-        (k ? '<span class="n' + (p[0] === 'messages' ? ' hot' : '') + '" data-count="' + k + '">' + badge(v) + '</span>' : '') + '</a>';
+      return '<a class="it" href="' + href + '" data-place-link="' + p[0] + '"' + (what[p[0]] ? ' data-what="' + what[p[0]] + '"' : '') + ' data-label="' + p[1] + '" title="' + p[1] + (v ? ': ' + v + ' ' + what[p[0]] : '') + '">' + DESK.ic(p[2]) + '<span class="l">' + p[1] + '</span>' +
+        (k ? '<span class="n' + (p[0] === 'messages' ? ' hot' : '') + '" data-count="' + k + '">' + badge(v) + '</span>' : '') +
+        (p[0] === 'messages' ? '<span class="pip" data-count="' + k + '" aria-hidden="true">' + badge(v) + '</span>' : '') + '</a>';
     };
     /* a View is words and a count: no icon, no colour */
     var view = function (x) { return '<a class="it" href="' + DESK.routes.lifters + '#f=' + x[0] + '" data-view="' + x[0] + '"><span class="l">' + x[1] + '</span><span class="n" data-count="' + x[2] + '">' + badge(c[x[2]]) + '</span></a>'; };
     var coach = D.coach || { name: 'Sam Ellis', plan: 'Pro' };
+    /* three groups, set apart by space: the day's work, the people side, then the tool. Messages carries its count on the
+       icon too (.pip), so a folded rail still says a lifter is waiting. */
+    var GROUPS = [['overview', 'lifters', 'programs', 'teams', 'meets'], ['messages', 'clients'], ['settings']];
+    var byKey = {}; PLACES.forEach(function (p) { byKey[p[0]] = p; });
+    var navs = GROUPS.map(function (g, i) {
+      return '<nav' + (i === 0 ? ' aria-label="Places"' : i === 1 ? ' aria-label="Lifters and clients"' : ' aria-label="Settings"') + '>' + g.map(function (k) { return it(byKey[k]); }).join('') + '</nav>';
+    });
+    var pinned = isPinned();
     return '<aside class="side" data-crop="sidebar" aria-label="Coach desk">' +
-      '<a class="brand" href="' + DESK.routes.overview + '" aria-label="POWALIFTA, the Overview">' + DESK.mark + '<b>POWALIFTA</b></a>' +
-      '<button class="find" type="button" data-find aria-keyshortcuts="Meta+K">' + DESK.ic('find', 2) + '<span>Find</span><kbd>⌘K</kbd></button>' +
-      '<nav aria-label="Places">' + PLACES.map(it).join('') + '</nav>' +
-      '<div class="side-h" id="views-h"' + (viewsShown(c) ? '' : ' hidden') + '>Views</div><nav aria-labelledby="views-h"' + (viewsShown(c) ? '' : ' hidden') + '>' + VIEWS.map(view).join('') + '</nav>' +
-      '<div class="spacer"></div>' +
-      '<button class="me" type="button" data-account aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(coach.name + ', account') + '"><b>' + esc(coach.name) + '</b><small>' + esc(seatsLine()) + '</small></button>' +
+      '<div class="top"><a class="brand" href="' + DESK.routes.overview + '" aria-label="POWALIFTA, the Overview">' + DESK.mark + '<b>POWALIFTA</b></a>' +
+      '<button class="pin" type="button" data-side-pin aria-pressed="' + pinned + '" aria-label="Keep the sidebar open" title="' + (pinned ? 'Fold the sidebar' : 'Keep the sidebar open') + '">' + DESK.ic('sidebar') + '</button></div>' +
+      '<button class="find" type="button" data-find aria-keyshortcuts="Meta+K" aria-label="Find">' + DESK.ic('find', 2) + '<span>Find</span><kbd>⌘K</kbd></button>' +
+      navs[0] + navs[1] +
+      '<div class="side-h" id="views-h"' + (viewsShown(c) ? '' : ' hidden') + '>Lifters who</div><nav aria-labelledby="views-h"' + (viewsShown(c) ? '' : ' hidden') + '>' + VIEWS.map(view).join('') + '</nav>' +
+      '<div class="spacer"></div>' + navs[2] +
+      '<button class="me" type="button" data-account aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(coach.name + ', account') + '">' + DESK.ic('me') + '<span class="who"><b>' + esc(coach.name) + '</b><small>' + esc(seatsLine()) + '</small></span></button>' +
       '</aside>';
+  }
+  /* the sidebar folds to a rail and opens under the pointer or the keyboard (ui.css); the pin keeps it open and the page
+     makes room (tokens.css :root.side-pinned), remembered in localStorage powa-r6-side */
+  var SIDE_KEY = 'powa-r6-side';
+  function isPinned() { var v = store.get('localStorage', SIDE_KEY); if (v === 'open') return true; if (v === 'fold') return false; try { return matchMedia('(hover: none) and (min-width: 1100px)').matches; } catch (e) { return false; } }   /* a touch screen has no hover to open it, so it starts open, but only where there is room: on a tablet held upright it stays a rail (22 Nov) */
+  function setPinned(on) {
+    store.set('localStorage', SIDE_KEY, on ? 'open' : 'fold');
+    document.documentElement.classList.toggle('side-pinned', !!on);
+    var b = $('.side [data-side-pin]'); if (b) { b.setAttribute('aria-pressed', String(!!on)); b.title = on ? 'Fold the sidebar' : 'Keep the sidebar open'; }
+    dispatchEvent(new Event('resize'));
+  }
+  if (isPinned()) document.documentElement.classList.add('side-pinned');
+  DESK.side = { pinned: isPinned, pin: setPinned };
+  /* going to another place from the open sidebar: the next page draws it open (no fold-then-open flicker) and lets it
+     fold once the pointer has left it */
+  var HOLD_KEY = 'powa-r6-side-hold';
+  function sideBehaviour() {
+    var side = $('.side'); if (!side) return;
+    side.addEventListener('click', function (e) {
+      var pin = e.target.closest('[data-side-pin]');
+      if (pin) { setPinned(!isPinned()); return; }
+      if (e.target.closest('a[href]') && !isPinned()) store.set('sessionStorage', HOLD_KEY, String(Date.now()));
+    });
+    var held = +store.get('sessionStorage', HOLD_KEY) || 0; store.set('sessionStorage', HOLD_KEY, null);
+    if (held && Date.now() - held < 4000 && !isPinned()) {
+      side.classList.add('is-open');
+      var off = function (e) { if (e.type === 'mousemove' && side.contains(e.target)) return; side.classList.remove('is-open'); removeEventListener('mousemove', off, true); removeEventListener('keydown', off, true); };
+      addEventListener('mousemove', off, true); addEventListener('keydown', off, true);
+    }
+    /* Escape folds it again when the keyboard is what opened it */
+    side.addEventListener('keydown', function (e) { if (e.key === 'Escape' && side.contains(document.activeElement) && !isPinned() && !$('[data-layer]')) document.activeElement.blur(); });
   }
   /* the coach line's plan and seats, from the store (an accepted application holds a seat) */
   function seatsLine() {
@@ -187,7 +265,7 @@
       var side = el.closest('.side'), t = side ? badge(v) : String(v);
       if (t !== el.textContent) el.textContent = t;
       var a = side && el.closest('.it[data-what]');
-      if (a) { if (v) a.setAttribute('title', v + ' ' + a.getAttribute('data-what')); else a.removeAttribute('title'); }
+      if (a) a.setAttribute('title', a.getAttribute('data-label') + (v ? ': ' + v + ' ' + a.getAttribute('data-what') : ''));
     });
     emit('counts', c);
   }
@@ -223,6 +301,7 @@
     var page = document.getElementById('page');
     if (o.fixed) document.body.classList.add('is-fixed');
     document.body.insertAdjacentHTML('afterbegin', sidebarHtml());
+    sideBehaviour();
     /* a view switch sits in the leading group, right after back and the arrows (function-polish PX4): what a page gives as
        mid goes there, before the collapsed title; the middle group stays empty. Arriving at the example desk from the
        fresh one, the Overview leads with a quiet way back (first-time-coach §2.1). */
@@ -404,7 +483,7 @@
     var t = trigger.getBoundingClientRect(), a = o.anchor && o.anchor.isConnected ? o.anchor.getBoundingClientRect() : t;
     var W = document.documentElement.clientWidth, H = innerHeight, w = el.offsetWidth, h = el.offsetHeight;
     var m = 12, gap = 8, aside = 12, top = px('--edge-h', 56) + gap, lo = m, hi = W - m;
-    var side = $('.side'); if (side) { var sr = side.getBoundingClientRect(); if (t.left >= sr.right) lo = Math.max(lo, sr.right + gap); }
+    var side = $('.side'); if (side) { var sw = px('--sidebar-w', 68), inSide = !!(trigger && trigger.closest && trigger.closest('.side')); if (!inSide && t.left >= sw) lo = Math.max(lo, sw + gap); }
     if (DESK.insp.isOpen()) { var ir = DESK.insp.el().getBoundingClientRect(); if (t.right <= ir.left) hi = Math.min(hi, ir.left - gap); }
     var cx = function (x) { return Math.max(lo, Math.min(hi - w, x)); }, cy = function (y) { return Math.max(top, Math.min(H - m - h, y)); };
     var below = a.bottom + gap, above = a.top - gap - h, fitsBelow = below + h <= H - m, fitsAbove = above >= top;
