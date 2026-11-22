@@ -144,3 +144,12 @@ html.native body.powa-app.rest-open .dash-main { padding-bottom: calc(190px + en
 @media (prefers-reduced-transparency: reduce) {
   html.native body.powa-app .rest-timer { background: #16161a; backdrop-filter: none; -webkit-backdrop-filter: none; }
 }
+
+/* The strip under the coach's note (readiness, voice note, check-in, weigh-in...): outlined tiles on the page
+   (22 Nov). No glow blob behind each tile, no lit drop shadow, no icon tile; the carousel itself is unchanged. */
+html body.powa-app #todayArea .today-strip .ts-tile > .today-note.tn-row {
+  background: transparent; border: 1px solid var(--hair); border-radius: 16px; box-shadow: none;
+}
+html body.powa-app #todayArea .today-strip .ts-tile > .today-note.tn-row::before { content: none; }
+html body.powa-app #todayArea .today-strip .tn-ic { width: 24px; height: 24px; border-radius: 0; background: transparent; box-shadow: none; }
+html body.powa-app #todayArea .today-strip .tn-title { font-size: 16px; }
