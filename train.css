@@ -153,3 +153,13 @@ html body.powa-app #todayArea .today-strip .ts-tile > .today-note.tn-row {
 html body.powa-app #todayArea .today-strip .ts-tile > .today-note.tn-row::before { content: none; }
 html body.powa-app #todayArea .today-strip .tn-ic { width: 24px; height: 24px; border-radius: 0; background: transparent; box-shadow: none; }
 html body.powa-app #todayArea .today-strip .tn-title { font-size: 16px; }
+
+/* After a set the toast ("Logged · next set …", its Send to coach) sat at the top, over the day's title and out of
+   the thumb's reach (22 Nov). While the rest bar is up it sits just above the bar instead, rising into place:
+   rest bar's bottom (tab bar + 8) + its 56 + 8. With no rest bar it stays where it was. */
+html.native body.powa-app.rest-open .toast {
+  top: auto; bottom: calc(max(10px, calc(env(safe-area-inset-bottom) - 12px)) + 64px + 8px + 56px + 8px);
+  animation-name: toastRise;
+}
+@keyframes toastRise { from { transform: translate(-50%, 12px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { html.native body.powa-app.rest-open .toast { animation: none; } }
