@@ -1769,7 +1769,8 @@
     const head = el('div', { class: 'club-ch-head' });
     head.appendChild(el('span', { class: 'club-ch-ic', 'aria-hidden': 'true', html: IC.trophy || '' }));
     const t = el('div', { class: 'club-ch-t' });
-    t.appendChild(el('span', { class: 'club-ch-lbl' }, 'This week\'s challenge'));
+    // flat (the lifter's Club, which also shows the coach's challenge above it): say whose challenge this is
+    t.appendChild(el('span', { class: 'club-ch-lbl' }, flatOn() ? 'Club challenge this week' : 'This week\'s challenge'));
     t.appendChild(el('b', {}, ch.title));
     head.appendChild(t);
     const daysLeft = 7 - ((new Date().getDay() + 6) % 7);
@@ -1784,7 +1785,9 @@
     const mine = u && ch.rows.find(r => r.m.userId === u.id);
     const nth = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'));
     const leadName = u && lead.m.userId === u.id ? 'You lead' : firstName(lead.m.displayName) + ' leads';
-    const you = !u || (mine && mine.rank === 1) ? '' : mine ? ' · you\'re ' + nth(mine.rank) : ' · you\'re not on it yet';
+    // flat: the rank names its scope ("4th in the club"), so it can't be read against the coach's "3rd of 12"
+    const scope = flatOn() ? ' in the club' : '';
+    const you = !u || (mine && mine.rank === 1) ? '' : mine ? ' · you\'re ' + nth(mine.rank) + scope : ' · you\'re not on it yet';
     card.appendChild(el('p', { class: 'club-ch-you' }, leadName + ' with ' + challengeValueText(ch.key, lead.v) + you));
     return card;
   }
