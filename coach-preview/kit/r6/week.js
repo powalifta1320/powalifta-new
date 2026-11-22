@@ -58,7 +58,7 @@
   var LIFTS = ['squat', 'bench', 'deadlift'];
   var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  var KEY_LAST = 'powa-r6-prog-last', KEY_DENSITY = 'powa-r6-prog-density';
+  var KEY_LAST = 'powa-r6-prog-last', KEY_DENSITY = 'powa-r6-prog-density', KEY_COLS = 'powa-r6-prog-cols';
   var isNum = function (v) { return typeof v === 'number' && isFinite(v); };
   var plural = function (k, w, ws) { return k + ' ' + (k === 1 ? w : (ws || w + 's')); };
   var cap1 = function (s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); };
@@ -244,16 +244,21 @@
     }
 
     /* the column set for this window (programs.md §5.3), the Notes floor, the tempo that follows a name */
+    /* 22 Nov (a cold review: "no column resize, hide"): the coach's own widths (a drag on a head's edge; a double click
+       puts the column back) and which of Last week and Tempo show, kept on this laptop for every lifter */
+    function colPrefs() { var j = null; try { j = JSON.parse(store.get(KEY_COLS) || 'null'); } catch (e) { j = null; } return j && typeof j === 'object' ? { w: j.w && typeof j.w === 'object' ? j.w : {}, hide: j.hide && typeof j.hide === 'object' ? j.hide : {}, show: j.show && typeof j.show === 'object' ? j.show : {} } : { w: {}, hide: {}, show: {} }; }
+    function saveColPrefs(pf) { var empty = !Object.keys(pf.w).length && !Object.keys(pf.hide).length && !Object.keys(pf.show).length; store.set(KEY_COLS, empty ? null : JSON.stringify(pf)); }
     function layout() {
-      var w = W.innerWidth || 1440, band = w <= 1280 ? 'narrow' : w >= 1600 ? 'wide' : 'mid', nb = band === 'narrow';
+      var w = W.innerWidth || 1440, band = w <= 1280 ? 'narrow' : w >= 1600 ? 'wide' : 'mid', nb = band === 'narrow', pf = colPrefs();
       var on = (opts.columns || []).map(function (x) { return typeof x === 'string' ? x : x && x.key; });
       var cols = ['ex'];
-      if (mode !== 'team' && mode !== 'template') cols.push('last');
+      if (mode !== 'team' && mode !== 'template' && !pf.hide.last) cols.push('last');
       cols.push('sets', 'reps', 'effort', 'load');
-      var tempo = on.indexOf('tempo') >= 0 || band === 'wide';
-      if (tempo && !(nb && on.indexOf('tempo') < 0)) cols.push('tempo');
+      var tempo = on.indexOf('tempo') >= 0 || band === 'wide' || !!pf.show.tempo;
+      if (tempo && !(nb && on.indexOf('tempo') < 0 && !pf.show.tempo) && !pf.hide.tempo) cols.push('tempo');
       on.forEach(function (k) { if (EXTRA[k] && BL.FIELDS.indexOf(k) >= 0 && cols.indexOf(k) < 0) cols.push(k); });
       var widths = cols.map(function (k) {
+        if (isNum(pf.w[k])) return Math.max(36, Math.min(480, Math.round(pf.w[k])));
         if (k === 'last' && st.last === '3') return nb ? 172 : 184;
         if (k === 'load' && mode === 'team') return 136;
         if (COL[k]) return nb ? COL[k].wn : COL[k].w;
@@ -264,10 +269,12 @@
       /* a host far narrower than the desk's detail column (a page that did not plan for the grid) puts the notes on a
          second line rather than spill: within 96 px the columns keep their sizes, as the desk's own pages give them */
       var room = budget - sum, notes = !nb && room >= NOTES_MIN && !(avail && avail < budget - 96) ? 'col' : 'line';
+      /* with widths of the coach's own, the notes keep their column while the sheet has 140 px left for them */
+      if (!nb && avail && Object.keys(pf.w).length) notes = avail - 30 - sum >= 140 ? 'col' : 'line';
       /* notes on a second line: the Exercise and Last week columns share the room, and the row ends in a 40 px track that
          holds the line's "…" (so it never sits on a number) */
       var tpl = widths.map(function (x, i) { return notes === 'line' && (cols[i] === 'ex' || cols[i] === 'last') ? 'minmax(' + x + 'px, 1fr)' : x + 'px'; });
-      if (notes === 'col') { cols.push('note'); tpl.push('minmax(' + NOTES_MIN + 'px, 1fr)'); }
+      if (notes === 'col') { cols.push('note'); tpl.push('minmax(' + (Object.keys(pf.w).length ? 140 : NOTES_MIN) + 'px, 1fr)'); }
       else tpl.push('40px');
       return { band: band, cols: cols, tpl: tpl.join(' '), notes: notes, tempoIn: cols.indexOf('tempo') < 0 };
     }
@@ -395,9 +402,9 @@
             : '<span>' + words + '</span>';
         } else if (k === 'effort') inner = '<span>' + termHtml('rpe', 'RPE') + ' or ' + termHtml('pct', '%') + '</span>';   /* F11 rpe, pct */
         else inner = '<span>' + esc(k === 'load' && mode === 'team' ? 'Load' : COL[k] ? COL[k].head : EXTRA[k] || k) + '</span>';
-        return '<div class="wg-h wg-k-' + k + (COL[k] && COL[k].num ? ' is-num' : '') + '" role="columnheader" data-col="' + k + '" aria-colindex="' + (i + 1) + '">' + inner + '</div>';
+        return '<div class="wg-h wg-k-' + k + (COL[k] && COL[k].num ? ' is-num' : '') + '" role="columnheader" data-col="' + k + '" aria-colindex="' + (i + 1) + '">' + inner + (k !== 'note' ? '<i class="wg-rz" data-rz="' + k + '" aria-hidden="true" title="Drag to size the column. Double-click puts it back."></i>' : '') + '</div>';
       }).join('');
-      return '<div class="wg-tr wg-hr" role="row" aria-rowindex="1">' + cells + '</div>';
+      return '<div class="wg-tr wg-hr" role="row" aria-rowindex="1"><button class="wg-g wg-gc" type="button" data-cols-menu aria-haspopup="menu" aria-label="Columns" title="Columns: show, hide, put the widths back">' + (D && D.ic ? D.ic('more') : K.ic('more')) + '</button>' + cells + '</div>';
     }
     function exHtml(m, r, ci, ro, o) {
       var p = exParts(m, r);
@@ -465,7 +472,9 @@
       }
       var menu = ro ? '' : '<button class="wg-more" type="button" data-more data-row-menu tabindex="-1" aria-label="' + attr(row.name + ' moves') + '" title="Moves (⇧F10)">' + (D && D.ic ? D.ic('more') : K.ic('more')) + '</button>';
       var cls = 'wg-tr wg-line' + (ro ? ' is-ro' : '') + (row.line ? ' is-sub' : '') + (m.w.out && m.w.out[row.key] ? ' is-out' : '');
-      return '<div class="' + cls + '" role="row" data-row="' + attr(row.key) + '"' + (lk ? ' data-line="' + attr(lk) + '"' : '') + ' aria-rowindex="' + ri + '"' + (ro ? ' aria-readonly="true"' : '') + '>' + cells + lineNote + (st.notes === 'line' ? menu : '') + '</div>';
+      /* 22 Nov: the gutter a sheet has. The line's number; a click takes the whole line, shift a run of them */
+      var gut = '<div class="wg-g" data-gut aria-hidden="true" title="Select the line (⇧Space)">' + (o && o.n ? o.n : '') + '</div>';
+      return '<div class="' + cls + '" role="row" data-row="' + attr(row.key) + '"' + (lk ? ' data-line="' + attr(lk) + '"' : '') + ' aria-rowindex="' + ri + '"' + (ro ? ' aria-readonly="true"' : '') + '>' + gut + cells + lineNote + (st.notes === 'line' ? menu : '') + '</div>';
     }
     function dayState(m, g) {
       var b = m.b, w = m.w, out = [];
@@ -510,12 +519,12 @@
       var key = '+' + g.day, open = st.density !== 'compact' || (st.hand && st.hand.key === key);
       var ncols = st.cols.length + (st.notes === 'line' ? 1 : 0);
       return '<div class="wg-tr wg-add' + (open ? '' : ' is-folded') + '" role="row" data-add-row="' + attr(g.day) + '" aria-rowindex="' + ri + '">' +
-        '<div class="wg-c wg-k-ex"' + cellAttrs('ex', 0, false) + '><span class="wg-t is-add add-row">Add an exercise</span></div>' +
+        '<div class="wg-g" aria-hidden="true"></div><div class="wg-c wg-k-ex"' + cellAttrs('ex', 0, false) + '><span class="wg-t is-add add-row">Add an exercise</span></div>' +
         (ncols > 1 ? '<div class="wg-c wg-fill" role="gridcell" aria-colindex="2" aria-colspan="' + (ncols - 1) + '" aria-readonly="true"></div>' : '') + '</div>';
     }
     /* the body as a list of keyed rows: a structure change redraws it, a value change redraws only its rows */
     function bodyItems(m) {
-      var items = [], nav = [], ri = 2, di = 0, wn = m.w.n || m.c + 1, boDone = false;
+      var items = [], nav = [], ri = 2, di = 0, wn = m.w.n || m.c + 1, boDone = false, ln = 0;
       m.groups.forEach(function (g) {
         items.push({ key: 'd:' + g.day, html: dayHtml(m, g, ri++) });
         if (g.meet) return;
@@ -523,7 +532,7 @@
         var d = di++;
         g.rows.forEach(function (r, li) {
           var row = m.b.rows[r], mb = !boDone && exParts(m, r).bo; if (mb) boDone = true;
-          items.push({ key: 'r:' + row.key, html: lineHtml(m, r, ri++, mode === 'team' ? wn + '.' + d + '.' + li : '', { markBo: mb }) }); nav.push({ key: row.key, r: r, day: g.day });
+          items.push({ key: 'r:' + row.key, html: lineHtml(m, r, ri++, mode === 'team' ? wn + '.' + d + '.' + li : '', { markBo: mb, n: ++ln }) }); nav.push({ key: row.key, r: r, day: g.day });
         });
         if (!m.lifted) { items.push({ key: 'a:' + g.day, html: addHtml(m, g, ri++) }); nav.push({ key: '+' + g.day, r: -1, day: g.day, add: true }); }
       });
@@ -568,6 +577,7 @@
       elDays.innerHTML = !m.lifted && mode !== 'team' ? '<button class="wg-addday add-row" type="button" data-add-day>Add a day</button>' : '';
       fixHand();
       paintSel();
+      paintCut();
       if (ed && ed.input) reattach(ed);
       else if (hadFocus) focusHand();
       paintShape(m);
@@ -634,6 +644,8 @@
       root.querySelectorAll('[role=gridcell][tabindex="0"]').forEach(function (x) { if (x !== h) x.setAttribute('tabindex', '-1'); });
       if (h) h.setAttribute('tabindex', '0');
       var re = rowEl(st.hand.key); if (re) re.classList.add('is-hand');
+      root.querySelectorAll('.wg-line.is-whole').forEach(function (el) { el.classList.remove('is-whole'); });
+      if (R.many && R.cols.length === st.order.length) R.rows.forEach(function (x) { var le = rowEl(x.key); if (le) le.classList.add('is-whole'); });
       paintHandle();
     }
     function focusHand(scroll) {
@@ -970,10 +982,25 @@
     }
     function rename(r, text) {
       var b = B(), row = b.rows[r], nm = words0(text); if (!row || !nm || nm === row.name) { focusHand(); return; }
-      var vr = row.lift ? variantOf(nm, row.lift) : null, lifted = b.weeks.some(function (w, c) { return row.cells[w.uid] && b.isRO(r, c); });
-      if (lifted && !vr) { st.msg = { key: row.key, col: 'ex', say: row.name + ' has lifted weeks. Swap it from this week on in the line\u2019s moves.', warn: true }; paintStatus(); focusHand(); return; }
-      var res = write(function (bb) { var rr = rowIdxIn(bb, row.key); return vr ? bb.setVariant(rr, vr) : bb.renameRow(rr, nm); }, { kind: 'rename', key: row.key });
-      after(res);
+      /* 22 Nov (the owner: "I'm not able to edit the lift if it's already been entered"): a typed name changes the exercise,
+         not only its words. The lift it counts toward and its variant follow the name, and a line with lifted weeks is no
+         longer refused: it changes from this week on and the lifted weeks keep the old exercise (block.js changeExercise).
+         A name that says no lift asks once which lift it counts toward, as a new line does. */
+      if (typeof b.changeExercise !== 'function') {
+        var vr = row.lift ? variantOf(nm, row.lift) : null;
+        after(write(function (bb) { var rr = rowIdxIn(bb, row.key); return vr ? bb.setVariant(rr, vr) : bb.renameRow(rr, nm); }, { kind: 'rename', key: row.key }));
+        return;
+      }
+      var go = function (lift) {
+        var o = {}; if (lift !== undefined) o.lift = lift;
+        var res = write(function (bb) { return bb.changeExercise(rowIdxIn(bb, row.key), st.c, nm, o); }, { kind: 'rename', key: row.key });
+        after(res);
+        var nb = B(), nr = res && res.data && isNum(res.data.r) ? nb.rows[res.data.r] : null;
+        if (nr && nr.key !== row.key) setHand(nr.key, 'ex');
+        if (res && res.data && res.data.from != null && nr) { st.msg = { key: nr.key, col: 'ex', say: nr.name + ' from week ' + ((nb.weeks[res.data.from] || {}).n || res.data.from + 1) + ' on. The weeks already lifted keep ' + row.name.toLowerCase() + '.' }; paintStatus(); }
+      };
+      var lib = BL.libFind ? BL.libFind(nm) : null;
+      if (lib || liftWord(nm)) go(lib ? lib.lift : undefined); else askLift(nm, go);
     }
 
     /* the suggestion list for an exercise name (§5.6): words that start with what was typed, the day's own lift first, then
@@ -988,6 +1015,9 @@
       var own = [], seen = {}, add = function (n, lift, rank) { var k = n.toLowerCase(); if (seen[k]) return; seen[k] = 1; own.push({ name: n, lift: lift, rank: rank }); };
       b.rows.forEach(function (row) { add(row.name, row.lift, 1); });
       (BL.LIBRARY || []).forEach(function (e) { add(e.name, e.lift, 2); });
+      /* 22 Nov: the library's own search finds the short names coaches type ("cgbp", "ssb", "bss") and words inside a name;
+         those it adds come after the names the old rule found, so what was first stays first */
+      var found = BL.libSearch ? BL.libSearch(q, { block: b, limit: 8 }) : [];
       var hits = own.filter(function (x) { var ws = x.name.toLowerCase().split(/[\s-]+/); return x.name.toLowerCase().indexOf(q) === 0 || ws.some(function (w) { return w.indexOf(q) === 0; }) || (q.indexOf(' ') > 0 && x.name.toLowerCase().indexOf(q) >= 0); });
       hits.sort(function (a, z) {
         var ea = a.name.toLowerCase() === q ? 0 : 1, ez = z.name.toLowerCase() === q ? 0 : 1; if (ea !== ez) return ea - ez;
@@ -995,7 +1025,8 @@
         var pa = a.name.toLowerCase().indexOf(q) === 0 ? 0 : 1, pz = z.name.toLowerCase().indexOf(q) === 0 ? 0 : 1; if (pa !== pz) return pa - pz;
         return a.rank - z.rank || a.name.length - z.name.length;
       });
-      hits = hits.slice(0, 6);
+      found.forEach(function (e) { if (!hits.some(function (x) { return x.name.toLowerCase() === e.name.toLowerCase(); })) hits.push({ name: e.name, lift: e.lift, rank: 3 }); });
+      hits = hits.slice(0, 8);
       if (!hits.length) { hideSug(); return; }
       ed.sug = { items: hits.map(function (x) { return x.name; }), i: 0 };
       if (!sugEl) {
@@ -1094,13 +1125,51 @@
         try { e.clipboardData.setData('application/x-powa-rows', JSON.stringify({ v: 1, lines: lines })); } catch (er) { /* a browser that keeps only text */ }
       }
       e.preventDefault();
-      if (cut) clearSel();
+      if (cut && whole) cutLines(R); else if (cut) clearSel();
       return true;
+    }
+    /* 22 Nov (a cold review: "⇧Space ⌘X empties a line but leaves its shell, so a move is paste plus clean-up"): whole
+       lines cut are a move waiting for its place, as in a sheet. They stay where they are, marked, until ⌘V puts them
+       under the line in hand (the same lines, every week of theirs with them); Esc lets them go. Nothing is emptied. */
+    function cutLines(R) {
+      var keys = R.rows.map(function (x) { return x.key; }).filter(function (k) { return editable(k, 'sets'); });
+      if (!keys.length) { flash('Lifted already. Only weeks still to come can change.'); return; }
+      st.cut = { keys: keys, c: st.c }; paintCut();
+      toast(plural(keys.length, 'line') + ' cut. ⌘V moves ' + (keys.length === 1 ? 'it' : 'them') + ' under the line in hand. Esc lets go.', false);
+    }
+    function paintCut() {
+      root.querySelectorAll('.wg-line.is-cut').forEach(function (el) { el.classList.remove('is-cut'); });
+      if (!st.cut || st.cut.c !== st.c) { st.cut = null; return; }
+      st.cut.keys.forEach(function (k) { var el = rowEl(k); if (el) el.classList.add('is-cut'); });
+    }
+    /* the cut lines land under the line in hand: each exercise once, with all its lines, in the order they stood */
+    function moveCut() {
+      var cut = st.cut, b = B(); st.cut = null;
+      var handKey = st.hand && !isAdd(st.hand.key) ? st.hand.key : null, handRow = handKey ? b.rows[rowAt(handKey)] : null;
+      var day = handRow ? handRow.day : st.hand ? addDay(st.hand.key) : null; if (!day) { paintCut(); return; }
+      var tops = [], seen = {}; cut.keys.forEach(function (k) { var row = b.rows[rowAt(k)]; if (!row) return; var id = row.day + '|' + row.ex; if (seen[id]) return; seen[id] = 1; tops.push(k); });
+      if (handRow && tops.some(function (k) { var row = b.rows[rowAt(k)]; return row && row.day === handRow.day && row.ex === handRow.ex; })) { paintCut(); flash('Pick the line to put them under: one that is not being moved.'); return; }
+      var res = write(function (bb) {
+        return batch(bb, 'Move ' + plural(tops.length, 'line'), function () {
+          var err = null, n = 0;
+          tops.forEach(function (k) {
+            if (err) return; var rr = rowIdxIn(bb, k); if (rr < 0) return;
+            /* its place among the day's other exercises: right after the line in hand, then after the one before it */
+            var hr = handKey ? bb.rows[rowIdxIn(bb, handKey)] : null, mine = bb.rows[rr], at = 1e9;
+            if (hr) { var order = [], got = {}; bb.rows.forEach(function (y) { if (y.day !== day || got[y.ex] || (y.day === mine.day && y.ex === mine.ex)) return; got[y.ex] = 1; order.push(y.ex); }); at = order.indexOf(hr.ex) + 1 + n; }
+            var d = bb.moveRowTo(rr, day, at); if (d && d.error) err = d; else n++;
+          });
+          return err || { data: { lines: n } };
+        });
+      }, { kind: 'move', lines: tops.length });
+      after(res);
+      if (!(res && res.error)) toast('Moved ' + plural(tops.length, 'line') + ' under ' + (handRow ? handRow.name.toLowerCase() : 'the day') + '.', true);
     }
     /* paste (§5.10): a header row maps columns by name and adds lines to the day of the cell in hand (a blank line or a
        line naming a day starts the next day); otherwise a rectangle lands cell by cell from the cell in hand */
     function pasteText(tsv, html, rowsJson) {
       if (!st.hand) return;
+      if (st.cut && st.cut.c === st.c && rowsJson) { moveCut(); return; }   /* the lines cut here: a move, not a second copy */
       var rows = null, lines = null;
       if (rowsJson) { try { lines = JSON.parse(rowsJson).lines; } catch (e) { lines = null; } }
       if (!lines) {
@@ -1147,9 +1216,13 @@
       var nLines = plan.reduce(function (a, g) { return a + g.length; }, 0);
       if (!nLines) return;
       var bad = 0, made = [];
+      /* the first day's lines land right under the exercise in hand (they used to go to the day's end) */
+      var underKey = !isAdd(st.hand.key) ? st.hand.key : null;
       var res = write(function (bb) {
         return batch(bb, 'Paste ' + plural(nLines, 'line'), function () {
           var dayNames = groups.map(function (g) { return g.day; });
+          var placeAt = -1;
+          if (underKey && typeof bb.moveRowTo === 'function') { var ur = bb.rows[rowIdxIn(bb, underKey)]; if (ur) { var seen = {}, n0 = 0; bb.rows.forEach(function (y) { if (y.day !== ur.day || seen[y.ex]) return; seen[y.ex] = 1; n0++; if (y.ex === ur.ex) placeAt = n0; }); } }
           plan.forEach(function (g, k) {
             var di = gi + k, day = dayNames[di];
             if (!day) { var ad = bb.addDay(); day = ad && ad.data && ad.data.day; dayNames[di] = day; if (!day) return; }
@@ -1164,6 +1237,7 @@
                 var t = x.f[f]; if (t == null || t === '') return;
                 var a = bb.setField(rowIdxIn(bb, key), c, f, String(t)); if (a && a.data && a.data.bad) bad++;
               });
+              if (k === 0 && placeAt >= 0 && !(prev && prev.name.toLowerCase() === nm.toLowerCase())) { bb.moveRowTo(rowIdxIn(bb, key), day, placeAt); placeAt++; }
               prev = { name: nm, key: key }; made.push(key);
             });
           });
@@ -1424,10 +1498,50 @@
        cell in hand, so the grid keeps the focus and what is typed next goes into the new line */
     function addExOf(t) { var f = t && t.closest && t.closest('.wg-fill'); var tr = f && elBody.contains(f) ? f.closest('[data-add-row]') : null; return tr ? tr.querySelector('.wg-k-ex[data-col]') : null; }
     function keyOfCell(cell) { var tr = cell.closest('.wg-tr'); if (!tr) return null; if (tr.hasAttribute('data-add-row')) return '+' + tr.getAttribute('data-add-row'); return tr.getAttribute('data-row'); }
+    /* a head's edge dragged sizes its column (the template follows the pointer; the rows are not redrawn until it is let go) */
+    var colRz = null, lastRz = { k: null, t: 0 };
+    function onRzMove(e) { if (!colRz) return; var wv = Math.max(36, Math.min(480, Math.round(colRz.w0 + e.clientX - colRz.x0))); colRz.w = wv; var parts = colRz.tpl.slice(); parts[colRz.i] = wv + 'px'; root.style.setProperty('--wg-cols', parts.join(' ')); }
+    function onRzUp() { if (!colRz) return; var r0 = colRz; colRz = null; root.classList.remove('is-sizing'); document.removeEventListener('pointermove', onRzMove); document.removeEventListener('pointerup', onRzUp); if (isNum(r0.w) && r0.w !== r0.w0) { var pf = colPrefs(); pf.w[r0.k] = r0.w; saveColPrefs(pf); } paint(true); }
+    root.addEventListener('pointerdown', function (e) {
+      var h = e.target.closest && e.target.closest('[data-rz]'); if (!h || e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation(); if (st.ed) commit(null);
+      var k = h.getAttribute('data-rz'), i = st.cols.indexOf(k), cell = h.parentNode; if (i < 0) return;
+      /* a second press on the same edge within a moment: the column goes back to its own width */
+      if (lastRz.k === k && Date.now() - lastRz.t < 450) { lastRz = { k: null, t: 0 }; var pfd = colPrefs(); delete pfd.w[k]; saveColPrefs(pfd); paint(true); return; }
+      lastRz = { k: k, t: Date.now() };
+      colRz = { k: k, i: i, x0: e.clientX, w0: Math.round(cell.getBoundingClientRect().width), w: null, tpl: root.style.getPropertyValue('--wg-cols').match(/minmax\([^)]*\)|\S+/g) || [] };
+      root.classList.add('is-sizing'); document.addEventListener('pointermove', onRzMove); document.addEventListener('pointerup', onRzUp);
+    });
+    function colsMenu(btn) {
+      if (!D || !D.menu) return;
+      var pf = colPrefs(), has = function (k) { return st.cols.indexOf(k) >= 0; }, items = [];
+      if (mode !== 'team' && mode !== 'template') items.push({ id: 'last', label: 'Last week', checked: has('last') });
+      items.push({ id: 'tempo', label: 'Tempo', checked: has('tempo') });
+      items.push({ sep: true });
+      items.push({ id: 'compact', label: 'Compact rows', checked: st.density === 'compact' });
+      items.push({ id: 'reset', label: 'Put the columns back', disabled: !Object.keys(pf.w).length && !Object.keys(pf.hide).length && !Object.keys(pf.show).length });
+      D.menu.open(btn, items, { title: 'Columns', label: 'Columns', run: function (id) {
+        var p2 = colPrefs();
+        if (id === 'reset') p2 = { w: {}, hide: {}, show: {} };
+        else if (id === 'compact') { api.density(st.density === 'compact' ? 'standard' : 'compact'); return; }
+        else if (has(id)) { p2.hide[id] = 1; delete p2.show[id]; } else { delete p2.hide[id]; p2.show[id] = 1; }
+        saveColPrefs(p2); if (st.hand && st.cols.indexOf(st.hand.col) >= 0 && (id === st.hand.col)) st.hand.col = 'ex';
+        paint(true);
+      } });
+    }
+    /* whole lines, from the gutter or ⇧Space: every column of the line, from the line taken first to this one */
+    function selectLines(key, extend) {
+      if (!key || isAdd(key) || navIdx(key) < 0) return;
+      var from = extend && st.hand && !isAdd(st.hand.key) ? (st.anchor || st.hand).key : key;
+      st.anchor = { key: from, col: st.order[0] }; st.hand = { key: key, col: st.order[st.order.length - 1] };
+      st.msg = null; paintSel(); focusHand(false); paintStatus();
+    }
     root.addEventListener('mousedown', function (e) {
       if (e.button !== 0) return;
       var t = e.target;
       if (st.ed && t === st.ed.input) return;
+      var gut = t.closest && t.closest('[data-gut]');
+      if (gut && elBody.contains(gut)) { e.preventDefault(); if (st.ed) commit(null); var gk = gut.parentNode.getAttribute('data-row'); selectLines(gk, e.shiftKey); gutDrag = { key: st.anchor ? st.anchor.key : gk }; return; }
       if (t.closest('button, a, input, textarea')) return;
       var cell = cellOfEvent(t) || addExOf(t); if (!cell) return;
       e.preventDefault();
@@ -1437,8 +1551,14 @@
       if (!isAdd(key)) drag = { key: st.anchor ? st.anchor.key : key, col: st.anchor ? st.anchor.col : col, moved: false };
     });
     /* a drag across cells selects the range under it (the cell where it started stays the anchor) */
-    var drag = null;
+    var drag = null, gutDrag = null;
     function onDragMove(e) {
+      if (gutDrag) {
+        if (!(e.buttons & 1)) { gutDrag = null; return; }
+        var ge = document.elementFromPoint(e.clientX, e.clientY), gr = ge && ge.closest && ge.closest('.wg-line');
+        if (gr && elBody.contains(gr) && st.hand && gr.getAttribute('data-row') !== st.hand.key) { st.anchor = { key: gutDrag.key, col: st.order[0] }; st.hand = { key: gr.getAttribute('data-row'), col: st.order[st.order.length - 1] }; paintSel(); paintStatus(); }
+        return;
+      }
       if (!drag || !(e.buttons & 1)) { drag = null; return; }
       var el = document.elementFromPoint(e.clientX, e.clientY), cell = el && cellOfEvent(el);
       if (!cell) return;
@@ -1447,10 +1567,11 @@
       st.anchor = { key: drag.key, col: drag.col }; st.hand = { key: key, col: col }; drag.moved = true;
       paintSel(); paintStatus();
     }
-    function onDragUp() { if (drag && drag.moved) focusHand(false); drag = null; }
+    function onDragUp() { if (drag && drag.moved) focusHand(false); drag = null; gutDrag = null; }
     document.addEventListener('mousemove', onDragMove);
     document.addEventListener('mouseup', onDragUp);
     root.addEventListener('dblclick', function (e) {
+      if (e.target.closest && e.target.closest('[data-rz]')) { e.preventDefault(); return; }   /* the edge's own second press put the column back */
       var cell = cellOfEvent(e.target) || addExOf(e.target); if (!cell || st.ed) return;
       e.preventDefault();
       setHand(keyOfCell(cell), cell.getAttribute('data-col'));
@@ -1471,6 +1592,7 @@
       var t = e.target, b;
       if ((b = t.closest('[data-act]'))) { var a = st.acts[+b.getAttribute('data-act')]; if (a) runAct(a); return; }
       if ((b = t.closest('[data-last-menu]'))) { if (D && D.pop && D.pop.justClosed && D.pop.justClosed(b)) return; lastMenu(b); return; }
+      if ((b = t.closest('[data-cols-menu]'))) { if (D && D.pop && D.pop.justClosed && D.pop.justClosed(b)) return; colsMenu(b); return; }
       if ((b = t.closest('[data-wg-send]'))) { send(); return; }
       if ((b = t.closest('[data-add-day]'))) { if (typeof opts.onAddDay === 'function') opts.onAddDay(); else after(write(function (bb) { return bb.addDay(); }, { kind: 'add-day' })); return; }
       if ((b = t.closest('[data-row-menu]'))) { var tr = b.closest('[data-row]'), r = rowAt(tr.getAttribute('data-row')); if (r >= 0) { setHand(tr.getAttribute('data-row'), st.hand && st.hand.key === tr.getAttribute('data-row') ? st.hand.col : 'ex', { scroll: false }); if (typeof opts.onRowMenu === 'function') opts.onRowMenu(r, b); } return; }
@@ -1534,8 +1656,15 @@
       }
       if (st.ed) return;
       var h = st.hand; if (!h) return;
+      /* 22 Nov: ⌥⇧↑ ⌥⇧↓ move the line in hand, as in Simple (a cold review: in Advanced they changed lifter) */
+      if (alt && shift && !meta && (k === 'ArrowUp' || k === 'ArrowDown')) {
+        stop(); if (isAdd(h.key)) return;
+        var mk = h.key, mcol = h.col, mres = write(function (bb) { var rr = rowIdxIn(bb, mk); if (rr < 0) return { error: { code: 'invalid', message: 'That line is gone.' } }; return typeof bb.moveRow === 'function' ? bb.moveRow(rr, k === 'ArrowUp' ? 'up' : 'down') : { error: { code: 'invalid', message: 'Lines cannot move here.' } }; }, { kind: 'move', key: mk });
+        after(mres); if (!(mres && mres.error) && navIdx(mk) >= 0) setHand(mk, mcol);
+        return;
+      }
       /* ---- the desk's moves ---- */
-      if (alt && !meta && /^Arrow(Up|Down|Left|Right)$/.test(k)) {
+      if (alt && !meta && !shift && /^Arrow(Up|Down|Left|Right)$/.test(k)) {
         var vert = k === 'ArrowDown' || k === 'ArrowUp', dir = k === 'ArrowDown' || k === 'ArrowRight' ? 1 : -1, swap = tabPerWeek();
         var lifterKey = swap ? !vert : vert;
         if (lifterKey) { if (mode === 'lifter' || mode === 'team' || typeof opts.onLifter !== 'function') return; stop(); opts.onLifter(dir); return; }
@@ -1574,11 +1703,11 @@
         }
         case 'Enter': stop(); if (shift) { step(-1, 0); return; } if (h.col === 'last') { lastAct(); return; } openEditor(null, 'edit'); return;
         case 'F2': stop(); openEditor(null, 'edit'); return;
-        case 'Escape': if (st.anchor) { stop(); st.anchor = null; paintSel(); paintStatus(); } return;
+        case 'Escape': if (st.cut) { stop(); st.cut = null; paintCut(); st.msg = null; paintStatus(); return; } if (st.anchor) { stop(); st.anchor = null; paintSel(); paintStatus(); } return;
         case 'Delete': case 'Backspace': stop(); clearSel(); return;
         case 'F10': if (shift && typeof opts.onRowMenu === 'function' && !isAdd(h.key)) { stop(); opts.onRowMenu(rowAt(h.key), cellEl(h.key, h.col)); } return;
         case 'ContextMenu': if (typeof opts.onRowMenu === 'function' && !isAdd(h.key)) { stop(); opts.onRowMenu(rowAt(h.key), cellEl(h.key, h.col)); } return;
-        case ' ': if (shift) { stop(); if (isAdd(h.key)) return; st.anchor = { key: h.key, col: st.order[0] }; st.hand = { key: h.key, col: st.order[st.order.length - 1] }; paintSel(); focusHand(false); paintStatus(); return; } break;
+        case ' ': if (shift) { stop(); selectLines(h.key, false); return; } break;
         default: break;
       }
       /* typing replaces the cell and starts editing */

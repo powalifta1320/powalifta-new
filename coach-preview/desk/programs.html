@@ -17,12 +17,17 @@
 /* the theme before any CSS: ?theme= wins, then powa-r6-theme (auto follows the Mac), else dark */
 (function () { var t = null; var m = /[?&]theme=(light|dark)\b/.exec(location.search); if (m) t = m[1]; if (!t) { try { t = localStorage.getItem('powa-r6-theme'); } catch (e) { t = null; } } if (t === 'auto') { try { t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; } catch (e) { t = 'dark'; } } document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark'); })();
 </script>
+<!-- 23 Nov: the files this page's editor is made of carry a version (?v=). A browser that kept an older copy of one
+     stylesheet beside a newer script drew the grid a column out with an unstyled button over it; a new address is
+     never answered from an old copy. Change the number whenever one of these files changes. -->
 <link rel="stylesheet" href="../kit/r6/tokens.css">
 <link rel="stylesheet" href="../kit/r6/glass.css">
-<link rel="stylesheet" href="../kit/r6/ui.css">
-<link rel="stylesheet" href="../kit/r6/week.css">
-<link rel="stylesheet" href="../kit/r6/sheet.css">
-<link rel="stylesheet" href="../kit/r6/simple.css">
+<link rel="stylesheet" href="../kit/r6/ui.css?v=1123">
+<link rel="stylesheet" href="../kit/r6/week.css?v=1123">
+<link rel="stylesheet" href="../kit/r6/sheet.css?v=1123">
+<link rel="stylesheet" href="../kit/r6/simple.css?v=1123">
+<link rel="stylesheet" href="../kit/r6/picker.css?v=1123">
+<link rel="stylesheet" href="../kit/r6/importer.css?v=1123">
 <link rel="stylesheet" href="../kit/r6/fix.css">
 <link rel="stylesheet" href="../kit/r6/newcoach.css">
 <style>
@@ -45,10 +50,9 @@
   .pg-frame .pg .pane-detail > * { flex: none; }
   .pg-frame .pg .pane-detail > .wk { flex: 1 1 auto; min-height: 0; }
   .pg-frame .wk.is-rows { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-  /* the week bar holds at the card's top until the status line, pinned under it, slides over it: while the rows scroll
-     the status line and the column heads are the band, the most rows a window shows */
-  .pg-frame .wk.is-rows > .wb { position: sticky; top: 0; z-index: 1; background: var(--card); }
-  .pg-frame .wk.is-rows.is-past > .wb { visibility: hidden; }
+  /* 22 Nov: the week bar holds at the card's top for good (it used to slide away, and the week on screen lost its
+     name). The grid's own pinned lines sit under it: --wb-h is the bar's height, set after each paint (syncWbH). */
+  .pg-frame .wk.is-rows > .wb { position: sticky; top: 0; z-index: 5; background: var(--card); border-radius: var(--r-card) var(--r-card) 0 0; }
   /* the Block view: the sheet is the pane that scrolls, both ways, its week heads and exercise names pinned inside it */
   .pg-frame .wk.is-sheet { display: flex; flex-direction: column; overflow: hidden; }
   .pg-frame .wk.is-sheet > #wg { --sx-top: 0px; --sx-reach: 0px; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
@@ -63,7 +67,7 @@
   .ql-g > .lh[data-list-head] .seg > button { padding: 0 5px; }
   .ql-new { flex: none; height: 32px; padding: 0 var(--sp-2); }
   .ql-q { display: flex; align-items: center; gap: var(--sp-2); margin: 0 0 var(--sp-2); }
-  .ql-q .field { flex: 1; min-width: 0; height: 32px; }
+  .ql-q .field { flex: 1; min-width: 0; height: var(--ctl-h); }
   .ql-q .field::after { content: ''; }
   .ql-g { display: flex; flex-direction: column; }
   .ql-h { display: flex; align-items: baseline; gap: var(--sp-2); min-height: 32px; margin: var(--sp-3) var(--sp-4) var(--sp-1); color: var(--ink-2); font: 600 var(--fs-sub)/var(--lh-tight) var(--font); }
@@ -94,24 +98,44 @@
   .ql-empty .link { margin-left: var(--sp-2); }
   .ql-foot { display: flex; margin: var(--sp-3) var(--sp-4) 0; }
 
-  /* ---------------- the header: flat on the floor ---------------- */
-  .hd { margin: 0 var(--sp-1) var(--sp-5); }
-  .hd h1 { margin: 0; font: 700 var(--fs-large)/var(--lh-large) var(--font); letter-spacing: var(--ls-large); text-wrap: balance; }
-  .hd .facts { margin: var(--sp-2) 0 0; color: var(--ink-2); font: 500 var(--fs-sub)/var(--lh-sub) var(--font); text-wrap: pretty; }
-  .hd-line { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--sp-5); row-gap: var(--sp-1); margin-top: var(--sp-3); font: 500 var(--fs-sub)/var(--lh-sub) var(--font); }
+  /* ---------------- the header: one band ---------------- */
+  /* 22 Nov, after a cold review ("more than half the window is header"): the lifter, their block and their training
+     maxes share one line, what they said is a slim strip under it, and nothing folds or jumps. A start panel, a
+     template and All done keep the large title (they are documents, not a week being written). */
+  .hd { margin: 0 var(--sp-1) var(--sp-3); }
+  .hd h1 { margin: 0; font: 700 var(--fs-title)/var(--lh-title) var(--font); letter-spacing: var(--ls-title); text-wrap: balance; }
+  .hd .facts { margin: 2px 0 0; color: var(--ink-2); font: 500 var(--fs-label)/var(--lh-label) var(--font); text-wrap: pretty; }
+  .hd-top { display: flex; align-items: center; column-gap: var(--sp-3); min-height: var(--ctl-h); }
+  .hd-top h1 { flex: none; max-width: 38%; overflow: hidden; font: 700 var(--fs-head)/var(--lh-head) var(--font); letter-spacing: var(--ls-head); white-space: nowrap; text-overflow: ellipsis; }
+  .hd-top .facts { flex: 1 1 0; min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .hd-line { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--sp-3); row-gap: var(--sp-2); margin-top: var(--sp-2); font: 500 var(--fs-label)/var(--lh-label) var(--font); }
   .hd-line .say { color: var(--ink); text-wrap: pretty; }
-  .hd-line .who { color: var(--ink-3); }
-  .hd-line .acts { display: inline-flex; flex-wrap: wrap; column-gap: var(--sp-5); row-gap: var(--sp-1); }
+  .hd-line .who { color: var(--ink-3); white-space: nowrap; }
+  .hd-line .acts { display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: var(--sp-2); row-gap: var(--sp-2); }
   .hd-line .done-say { color: var(--ink-2); }
-  .hd .link { position: relative; font-size: var(--fs-sub); }
-  .hd .link::after { content: ''; position: absolute; inset: -8px -4px; }
+  /* what the lifter said, and what can be done about it, where the coach reads it: the words take the room, the moves
+     keep their size at the end of the line */
+  .hd-words { flex-wrap: nowrap; align-items: center; min-height: var(--ctl-h); padding: var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-3); border-radius: var(--r-row); background: var(--fill); }
+  .hd-words .say, .hd-words .done-say { flex: 1 1 auto; min-width: 0; padding: var(--sp-1) 0; }
+  .hd-words .acts { flex: none; flex-wrap: nowrap; margin-left: auto; }
+  .hd-words .link { background: var(--fill-2); }
+  .hd-words .link.is-main { background: var(--ink); color: var(--card); }
+  .hd .link, .wb .link {
+    position: relative; height: 28px; padding: 0 var(--sp-3); border-radius: var(--r-pill); background: var(--fill); font: 600 var(--fs-label)/1 var(--font); text-decoration: none; white-space: nowrap;
+    transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--ease-out);
+  }
+  .hd .link::after, .wb .link::after { content: ''; position: absolute; inset: -6px 0; }
+  .hd .link *, .wb .link * { text-decoration: none; }   /* a word the desk can explain keeps its meaning, not its underline, inside a button */
+  .hd .link:active, .wb .link:active { transform: scale(var(--press)); }
+  @media (hover: hover) and (pointer: fine) { .hd .link:hover, .wb .link:hover { background: var(--fill-2); } .hd-words .link:hover { background: var(--fill-3); } .hd-words .link.is-main:hover { background: var(--ink-2); } }
   .hd-limits { color: var(--ink-2); }
-  .hd-maxes .mx-l { color: var(--ink-2); }
-  .hd-maxes .acts { column-gap: var(--sp-6); }
-  .hd-maxes .mx { font-variant-numeric: tabular-nums; }
-  .hd-maxes .mx b { font-weight: 600; }
+  /* the training maxes at the end of the lifter's line: three quiet numbers in their lifts' colours, each a button */
+  .hd-maxes { flex: none; display: flex; align-items: center; column-gap: var(--sp-1); margin: 0; }
+  .hd-maxes .mx { background: transparent; padding: 0 var(--sp-2); font-variant-numeric: tabular-nums; font-weight: 500; }
+  .hd-maxes .mx b { font-weight: 700; }
+  .hd-maxes .mx-use { color: var(--ink-2); }
   .hd-maxes .quiet { color: var(--ink-2); font-weight: 500; }
-  .hd .composer { max-width: 640px; margin-top: var(--sp-3); }
+  .hd .composer { max-width: 640px; margin-top: var(--sp-2); }
   .hd .composer textarea.input { min-height: 76px; }
   .hd .composer .row { gap: var(--sp-3); }
   .hd .composer .kbd { color: var(--ink-3); font: 500 var(--fs-label)/var(--lh-none) var(--font); }
@@ -134,9 +158,10 @@
   /* the week bar: the week, its dates and its one state word on the first line; what moved, what is held, what to check
      and what waits on a session on a quieter second line, only when there is any */
   .wb { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; border-bottom: 1px solid var(--line); }
-  .wb-r1 { grid-column: 1; grid-row: 1; display: flex; align-items: center; column-gap: var(--sp-3); min-width: 0; min-height: 52px; padding: 0 0 0 var(--sp-4); }
-  .wb-r2 { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--sp-5); row-gap: var(--sp-1); min-height: 28px; margin-top: calc(var(--sp-2) * -1); padding: 0 var(--sp-6) var(--sp-2); }
-  .wb > .wb-end { grid-column: 2; grid-row: 1; margin-right: var(--sp-3); }
+  .wb-r1 { grid-column: 1; grid-row: 1; display: flex; align-items: center; column-gap: var(--sp-3); min-width: 0; min-height: 44px; padding: 0 0 0 var(--sp-3); }
+  .wb-r2 { grid-column: 1 / -1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--sp-2); row-gap: var(--sp-1); min-height: 28px; margin-top: calc(var(--sp-1) * -1); padding: 0 var(--sp-4) var(--sp-2); }
+  .wb > .wb-end { grid-column: 2; grid-row: 1; display: inline-flex; align-items: center; gap: 2px; margin-right: var(--sp-2); }
+  .wb-end .wb-rule { width: 1px; height: 18px; margin: 0 var(--sp-1); background: var(--line-2); }
   .wk.is-compact .wb-r1 { min-height: 44px; }
   .wk.is-compact .wb-r2 { min-height: 24px; margin-top: calc(var(--sp-1) * -1); padding-bottom: var(--sp-1); }
   .wb h2 { margin: 0; font: 600 var(--fs-head)/var(--lh-head) var(--font); letter-spacing: var(--ls-head); white-space: nowrap; }
@@ -148,8 +173,23 @@
   .wb .wb-sep { margin: 0 calc(var(--sp-2) * -1); }
   .wb .wb-st.is-strong { color: var(--ink); font-weight: 600; }
   .wb .wb-w { color: var(--ink-3); font: 500 var(--fs-label)/var(--lh-label) var(--font); }
-  .wb .link { position: relative; font-size: var(--fs-label); white-space: nowrap; }
-  .wb .link::after { content: ''; position: absolute; inset: -8px -4px; }
+  .wb .link { height: 26px; }
+  .wb .link.is-stop { background: var(--warn-tint); color: var(--warn); }
+  /* 23 Nov, the Apple pass: one thing on each line carries weight, the rest is words. Beside the lifter's note the
+     answer the desk suggests is the one filled button; Reply and Keep are words that light under the pointer. On the
+     week bar what the desk noticed reads as a quiet line of words after the week's state (it was a row of pills the
+     same weight as the buttons). The maxes are numbers in their lifts' colours; the offer beside them is words too. */
+  .hd-words { background: var(--hover); }
+  .hd-words .link:not(.is-main) { background: transparent; color: var(--ink-2); padding: 0 var(--sp-2); }
+  .hd-maxes .mx-use { background: transparent; padding: 0 var(--sp-2); }
+  .wb .wb-r1 .link:not(.is-stop):not(.wb-more), .wb .wb-r2 .link:not(.is-stop) { background: transparent; color: var(--ink-2); padding: 0 var(--sp-2); font-weight: 500; }
+  .wb .wb-more { background: var(--fill); color: var(--ink-2); padding: 0 var(--sp-2); }
+  .wb .wb-r1 .link[data-checks]:not(.is-stop):not(.wb-more), .wb .wb-r2 .link[data-checks]:not(.is-stop) { color: var(--warn); font-weight: 600; }   /* a flag keeps its colour: colour with a job */
+  @media (hover: hover) and (pointer: fine) {
+    .hd-words .link:not(.is-main):hover, .hd-maxes .mx-use:hover, .wb .wb-r1 .link:not(.is-stop):not(.wb-more):hover, .wb .wb-r2 .link:not(.is-stop):hover { background: var(--fill); color: var(--ink); }
+  }
+  .wb .btn.icon.sm { width: 30px; height: 30px; }
+  .wb .btn.icon.sm svg { width: 18px; height: 18px; }
 
   .wk-f { display: flex; flex-direction: column; gap: var(--sp-2); padding: var(--sp-4) var(--sp-6) var(--sp-5); border-top: 1px solid var(--line); }
   /* under a sheet the page is dimmed and inert: its pinned foot steps out of the way */
@@ -309,12 +349,15 @@
 <script src="../kit/data.js"></script>
 <script src="../kit/kit.js"></script>
 <script src="../kit/coach.js"></script>
-<script src="../kit/r6/block.js"></script>
+<script src="../kit/r6/block.js?v=1123"></script>
 <script src="../kit/r6/store.js"></script>
-<script src="../kit/r6/desk.js"></script>
-<script src="../kit/r6/week.js"></script>
-<script src="../kit/r6/sheet.js"></script>
-<script src="../kit/r6/simple.js"></script>
+<script src="../kit/r6/desk.js?v=1123"></script>
+<script src="../kit/r6/picker.js?v=1123"></script>
+<script src="../kit/r6/import.js?v=1123"></script>
+<script src="../kit/r6/importer.js?v=1123"></script>
+<script src="../kit/r6/week.js?v=1123"></script>
+<script src="../kit/r6/sheet.js?v=1123"></script>
+<script src="../kit/r6/simple.js?v=1123"></script>
 <script src="../kit/r6/fix.js"></script>
 <script src="../kit/r6/newcoach.js"></script>
 <script>
@@ -762,11 +805,11 @@
     /* two ways to write the same program (20 Nov, the owner): Simple, one day of plain fields at a time (kit/r6/simple.js),
        and Advanced, the sheet, as a week of rows or the whole block with its weeks across */
     var simple = isSimple(), canSimple = simpleOK();
-    mid.innerHTML = (lifterBlock ? '<div class="seg" role="group" aria-label="How to write"><button type="button" data-mode="simple" aria-pressed="' + simple + '"' + (canSimple ? ' title="One day at a time, in plain fields"' : ' disabled title="A change is checked on the sheet"') + '>Simple</button><button type="button" data-mode="advanced" aria-pressed="' + !simple + '" title="The sheet: every line a row, every week a column">Advanced</button></div>' +
+    mid.innerHTML = (lifterBlock ? '<div class="seg" role="group" aria-label="How to write"><button type="button" data-mode="simple" aria-pressed="' + simple + '"' + (canSimple ? ' title="The whole week, every lift a line you change in place"' : ' disabled title="A change is checked on the sheet"') + '>Simple</button><button type="button" data-mode="advanced" aria-pressed="' + !simple + '" title="The sheet: every line a row, every week a column">Advanced</button></div>' +
       (simple ? '' : '<div class="seg seg-sub" role="group" aria-label="Sheet"><button type="button" data-view="week" aria-pressed="' + (st.view === 'week') + '" title="The week in rows">Week</button><button type="button" data-view="block" aria-pressed="' + (st.view === 'block') + '" title="The whole block, weeks across">Block</button></div>') : '') +
       (folded ? '<h1 class="tb-h1" id="ttl-tb"><button type="button" data-unfold title="Back to the top of ' + esc(cur.l.name) + '"><span data-ellipsis title="' + esc(cur.l.name) + '">' + esc(cur.l.name) + '</span></button></h1>' : '');
     var pr = primaryFor(), h = '';
-    if (cur && cur.id && cur.b && cur.kind !== 'start' && cur.kind !== 'runin') h += '<button class="btn icon quiet" type="button" data-prog-menu data-more aria-haspopup="menu" aria-label="Program moves" title="Program moves">' + K.ic('more', 2.2) + '</button>';
+    if (cur && cur.id && cur.b && cur.kind !== 'start' && cur.kind !== 'runin') h += '<button class="btn icon quiet" type="button" data-prog-menu data-more aria-haspopup="menu" aria-label="Program menu" title="Import a sheet, export, templates, rules">' + K.ic('more', 2.2) + '</button>';
     if (st.tab === 'templates' && cur && cur.tpl && cur.tpl.starter && PL.templates && fn(PL.templates, 'save')) h += '<button class="btn icon quiet" type="button" data-starter-menu data-more aria-haspopup="menu" aria-label="' + esc(cur.tpl.name) + ' moves" title="Starter moves">' + K.ic('more', 2.2) + '</button>';
     if (st.tab === 'templates' && cur && cur.tpl && !cur.tpl.starter && PL.templates && fn(PL.templates, 'duplicate')) h += '<button class="btn icon quiet" type="button" data-tpl-menu data-more aria-haspopup="menu" aria-label="' + esc(cur.tpl.name) + ' moves" title="Template moves">' + K.ic('more', 2.2) + '</button>';
     if (cur && cur.l && cur.b && (cur.kind === 'week' || cur.kind === 'change' || cur.kind === 'recovery')) h += '<button class="btn quiet" type="button" data-preview>Preview as ' + esc(cur.l.first) + '</button>';
@@ -794,14 +837,21 @@
     var ws = pr.weeks || [cur.c, cur.sendC].filter(function (x, i, a) { return x != null && a.indexOf(x) === i; });
     var bad = null;
     ws.concat([cur.c]).forEach(function (c) { if (bad == null && unreadIn(cur.b, c).length) bad = c; });
-    if (bad != null) { var n = unreadIn(cur.b, bad).length; return { label: 'Fix ' + plural(n, 'cell') + ' before sending', run: function () { if (bad !== cur.c) goWeek(bad); refuseUnread(cur.b, bad); } }; }
+    /* 22 Nov: the crimson keeps its words ("Send week 5 to Mei") whatever stands in the way of the send. What stands
+       in the way is said when it is pressed (a cell to fix, a line with no load) or asked once (lines about @10, the
+       lifter's open note), and shown on the week bar the whole time. It used to change its label to the obstacle. */
+    var keep = function (o) { var q = {}; for (var k0 in pr) q[k0] = pr[k0]; for (var k1 in o) q[k1] = o[k1]; delete q.companion; return q; };
+    if (bad != null) { var n = unreadIn(cur.b, bad).length; return keep({ title: 'Fix ' + plural(n, 'cell') + ' first', blocked: true, run: function () { if (bad !== cur.c) goWeek(bad); refuseUnread(cur.b, bad); } }); }
     /* C1b: a line with no load never goes; the crimson walks to it (first-time-coach §7.3) */
     var nl = 0, nlWeek = null;
     ws.forEach(function (c) { var k = checksIn(cur.b, c, ['noload']).length; if (k && nlWeek == null) nlWeek = c; nl += k; });
-    if (nl) return { label: 'Check ' + plural(nl, 'line') + ' first', run: function () { walkChecks(nlWeek, ['noload']); } };
+    if (nl) return keep({ title: plural(nl, 'line') + ' with no load yet', blocked: true, run: function () { DESK.toast((nl === 1 ? 'One line has' : nl + ' lines have') + ' no load yet. Give ' + (nl === 1 ? 'it' : 'each') + ' a load, an RPE or a percent first.'); walkChecks(nlWeek, ['noload']); } });
+    /* the lifter's open note holds the week (P13): asked once, with their words, when the send is pressed */
+    var hd0 = cur.kind === 'week' ? holdAct() : null, hkey = hd0 ? 'hold:' + cur.id + ':' + hd0.item.id : null;
+    if (hd0 && !ASKED[hkey]) return keep({ title: 'Asks about ' + cur.l.first + '’s note first', run: function (btn) { askHold(btn, pr, hd0, hkey); } });
     /* C2: the lines this send carries that are about a full RPE off what is written (FD7, F4.1) */
     var rp = rpeLines(pr);
-    if (rp && rp.keys.length) return { label: 'Let RPE set ' + plural(rp.keys.length, 'line'), run: function () { letRpeNow(rp); }, companion: { label: 'Send as written', run: function () { sendAsWritten(pr, rp); } } };
+    if (rp && rp.keys.length) return keep({ title: plural(rp.keys.length, 'line') + ' about a full RPE heavier than written', run: function (btn) { askRpe(btn, pr, rp); } });
     /* a week's or a block's send with lines still to check: the send stays the crimson and asks once, plainly, when pressed
        (send anyway, or look at the checks first); on a first block the way to them also sits beside it */
     if (/\bchanges?\b|\breply\b/.test(pr.label)) return pr;
@@ -833,6 +883,36 @@
       var t = e.target.closest('button'); if (!t) return;
       if (t.hasAttribute('data-ask-look')) { ASKED[o.key] = 1; DESK.pop.close(); walkChecks(o.c, ['limit', 'pain', 'jump']); }
       else if (t.hasAttribute('data-ask-send')) { ASKED[o.key] = 1; DESK.pop.close(); pr.run(btn); }
+    });
+  }
+  /* the lifter's note is still open: their words, and the two answers (the move that answers it, or the week as it is) */
+  function askHold(btn, pr, hold, key) {
+    var anchor = btn && btn.nodeType === 1 ? btn : $('[data-primary]'); if (!anchor) { ASKED[key] = 1; pr.run(btn); return; }
+    var wl = cur.wl || wordsLine() || {}, first = cur.l.first;
+    var el = DESK.pop.open(anchor, '<h3>' + esc(first + '’s note is still open') + '</h3>' + (wl.say ? '<p class="who-l">' + esc(wl.say) + '</p>' : '') +
+      '<div class="acts"><button class="btn sm" type="button" data-ask-do>' + esc(hold.label) + '</button><button class="btn quiet sm" type="button" data-ask-send>Send as written</button></div>', { label: first + '’s note is still open', focus: '[data-ask-do]' });
+    el.addEventListener('click', function (e) {
+      var t = e.target.closest('button'); if (!t) return;
+      if (t.hasAttribute('data-ask-do')) { DESK.pop.close(); runHoldAct(hold); }
+      else if (t.hasAttribute('data-ask-send')) {
+        ASKED[key] = 1; DESK.pop.close();
+        /* the note is answered "as written": it settles the way its own Keep does, so it is not asked again after the send */
+        var kp = hold.item.acts.filter(function (a) { return a.keep || /^keep/.test(a.id) || (/^Keep\b/.test(a.label) && !a.ops); })[0];
+        if (kp) own(function () { return fn(PL.items, 'settle') ? PL.items.settle(hold.item.id, { label: kp.done || 'Kept as written' }) : PL.items.run(hold.item.id, kp.id); });
+        var again = primaryFor(); if (again && again.run) again.run(btn);
+      }
+    });
+  }
+  /* lines written about a full RPE heavier than their RPE says: set them by RPE, or send them as they are */
+  function askRpe(btn, pr, rp) {
+    var anchor = btn && btn.nodeType === 1 ? btn : $('[data-primary]'); if (!anchor) { sendAsWritten(pr, rp); return; }
+    var n = rp.keys.length, names = []; rp.keys.forEach(function (k) { var r = rowIx(cur.b, k), nm = r >= 0 ? cur.b.rows[r].name : null; if (nm && names.indexOf(nm) < 0) names.push(nm); });
+    var el = DESK.pop.open(anchor, '<h3>' + esc(n === 1 ? 'One line is heavier than its RPE' : n + ' lines are heavier than their RPE') + '</h3><p class="who-l">' + esc(K.list(names, 4) + '. The load written is about a full RPE over what the max says.') + '</p>' +
+      '<div class="acts"><button class="btn sm" type="button" data-ask-rpe>' + esc('Let RPE set ' + (n === 1 ? 'it' : 'them')) + '</button><button class="btn quiet sm" type="button" data-ask-send>Send as written</button></div>', { label: 'Lines heavier than their RPE', focus: '[data-ask-rpe]' });
+    el.addEventListener('click', function (e) {
+      var t = e.target.closest('button'); if (!t) return;
+      if (t.hasAttribute('data-ask-rpe')) { DESK.pop.close(); letRpeNow(rp); }
+      else if (t.hasAttribute('data-ask-send')) { DESK.pop.close(); sendAsWritten(pr, rp); }
     });
   }
   function plainQ(s) { return String(s || '').replace(/[‘’]/g, "'"); }
@@ -905,7 +985,6 @@
       if (cur.applied && cur.cmp && cur.cmp.hold && !cur.next) { var wn4 = (cur.b.weeks[cur.sendC] || {}).n || cur.sendC + 1; return { label: 'Send week ' + wn4 + ' and reply to ' + first, key: '⌘↵', sends: true, weeks: [cur.sendC], run: sendWithReply }; }
       /* C3: a first block, nothing sent: its weeks up to and including the first deload, at most 4 (first-time-coach §7.4) */
       var fb = firstWeeks(); if (fb) return { label: fb.ns.length > 1 ? 'Send weeks ' + fb.ns[0] + ' to ' + fb.ns[fb.ns.length - 1] + ' to ' + first : 'Send week ' + fb.ns[0] + ' to ' + first, key: '⌘⇧↵', sends: true, weeks: fb.cs, run: function () { sendFirst(fb.ns); } };
-      var hold = holdAct(); if (hold) return { label: hold.label, run: function () { runHoldAct(hold); } };
       /* a change to a week the lifter has (this week, or another sent week open on screen) waits: it is the crimson until it goes */
       var oc = cur.c, pc = oc !== cur.sendC ? pendingN(cur.b, oc) : 0;
       if (pc) return { label: 'Send ' + plural(pc, 'change') + ' to ' + first, key: '⌘⇧↵', run: function () { sendNow(oc); } };
@@ -1105,8 +1184,12 @@
     }) : null;
     if (held && held.every(Boolean)) return { say: say + ' ' + held.join(' '), who: who, acts: [], quote: !!q };
     var PROG_OPS = /^(set|load|cap|lighter|swapWeek|moveDay|dropDay|restoreDay|merge|swapDays|deload|fill)$/;
+    /* 22 Nov: the move that answers the lifter's words ("Cap squats at RPE 7") is the first button beside them. It
+       used to take over the crimson, which then meant something different on every click; the crimson stays the send. */
+    var hold = cur.kind === 'week' && !cur.applied ? holdAct() : null;
+    if (hold) acts.push({ label: hold.label, main: true, run: function () { runHoldAct(hold); } });
     it.acts.forEach(function (a) {
-      if (acts.length >= 2) return;
+      if (acts.length >= (hold ? 3 : 2)) return;
       if (cur.kind === 'change' && a.id === cur.act.id) return;
       if (cur.kind === 'week' && a === main && a.ops && a.ops.length) return;
       if (a.go || /^(safe|board|seen|cut|up|watch|plan|class)$/.test(a.id)) return;
@@ -1139,11 +1222,12 @@
     /* the training max (FD2): the number loads are worked out from; each value's title says where it comes from */
     var nums = cur.id && fn(PL.lifters, 'numbers') ? (PL.lifters.numbers(cur.id).data || {}).lifts || {} : {};
     var src = { lifting: 'from the e1RM of the last sessions', intake: 'from the intake', typed: 'typed by you' };
-    var btns = LIFTS.map(function (k) { var mx = b.maxes ? b.maxes[k] : null, nx = nums[k] && nums[k].max, tt = LIFT[k] + ' training max ' + (mx != null ? nf(mx) : 'not set') + (b.maxFrom && src[b.maxFrom[k]] ? ', ' + src[b.maxFrom[k]] : '') + (nums[k] && nums[k].shown != null ? '. e1RM ' + nf(nums[k].shown) : '') + '. Change it here.'; void nx; return '<button class="link mx" type="button" data-max="' + k + '" aria-haspopup="dialog" title="' + esc(tt) + '"><span data-lift="' + k + '">' + LIFT[k] + ' ' + (mx != null ? '<b>' + nf(mx) + '</b>' : '<span class="quiet">Set it</span>') + '</span></button>'; }).join('');
+    var btns = LIFTS.map(function (k) { var mx = b.maxes ? b.maxes[k] : null, tt = LIFT[k] + ' training max ' + (mx != null ? nf(mx) : 'not set') + (b.maxFrom && src[b.maxFrom[k]] ? ', ' + src[b.maxFrom[k]] : '') + (nums[k] && nums[k].shown != null ? '. e1RM ' + nf(nums[k].shown) : '') + '. Change it here.'; return '<button class="link mx" type="button" data-max="' + k + '" aria-haspopup="dialog" title="' + esc(tt) + '"><span data-lift="' + k + '">' + LIFT[k] + ' ' + (mx != null ? '<b>' + nf(mx) + '</b>' : '<span class="quiet">Set it</span>') + '</span></button>'; }).join('');
     var offer = !o.noOffer ? rebaseOffer(b) : null;
-    var tail = (offer ? '<button class="link" type="button" data-rebase="' + offer.lift + '" title="' + esc(LIFT[offer.lift] + ' e1RM is ' + nf(offer.kg) + ' to the plate; the training max reads ' + nf(b.maxes[offer.lift]) + '.') + '">Use ' + nf(offer.kg) + ' for ' + offer.lift + '</button>' : '') +
-      (cur.id && cur.kind !== 'start' ? '<button class="link quiet" type="button" data-rules aria-label="' + esc('Progression: ' + (b.rules ? cur.l.first + "'s own" : 'your rules')) + '" title="' + esc(ruleWords(b)) + '"><span><span data-term="progression">Progression</span>: ' + (b.rules ? esc(cur.l.first) + '’s own' : 'your rules') + '</span></button>' : '');
-    return '<div class="hd-line hd-maxes" data-crop="maxes"><span class="mx-l"><span data-term="max">Training max</span></span><span class="acts">' + btns + tail + '</span></div>';
+    /* 22 Nov: the offer is short ("Use 190") beside its lift; how loads move each week (Rules) lives in the program's
+       own menu, not on the lifter's line */
+    var tail = offer ? '<button class="link mx-use" type="button" data-rebase="' + offer.lift + '" aria-label="' + esc('Use ' + nf(offer.kg) + ' for ' + offer.lift) + '" title="' + esc(LIFT[offer.lift] + ' e1RM is ' + nf(offer.kg) + ' to the plate; the training max reads ' + nf(b.maxes[offer.lift]) + '. Use ' + nf(offer.kg) + '.') + '">Use ' + nf(offer.kg) + '</button>' : '';
+    return '<div class="hd-maxes" data-crop="maxes" role="group" aria-label="Training max">' + btns + tail + '</div>';
   }
   function ruleWords(b) {
     var rs = null; try { rs = BL.rulesFor(b); } catch (e) { rs = null; } if (!rs || !rs.add) return 'How loads move week to week.';
@@ -1161,16 +1245,17 @@
     return null;
   }
   function headerHtml() {
-    var l = cur.l, h = '<div class="hd' + (cur.folded ? ' is-folded' : '') + '" id="hd" data-crop="header"><h1 id="ttl">' + esc(l ? l.name : cur.tpl ? cur.tpl.name : 'Programs') + '</h1>';
-    var f = cur.tpl ? cur.tpl.facts : factsOf(); if (f) h += '<p class="facts">' + esc(f) + '</p>';
+    var l = cur.l, name = l ? l.name : cur.tpl ? cur.tpl.name : 'Programs';
+    var f = cur.tpl ? cur.tpl.facts : factsOf(), h = '<div class="hd" id="hd" data-crop="header"><div class="hd-top"><h1 id="ttl" title="' + esc(name) + '">' + esc(name) + '</h1>' + (f ? '<p class="facts" title="' + esc(f) + '">' + esc(f) + '</p>' : '<p class="facts"></p>');
+    if (cur.id && cur.b && cur.kind !== 'start' && cur.kind !== 'runin') h += maxesHtml(cur.kind === 'recovery' ? cur.b0 || cur.b : cur.b);
+    h += '</div>';
     if (cur.id) {
       var wl = wordsLine();
-      if (wl) h += '<div class="hd-line hd-words">' + (wl.done ? '<span class="done-say">' + esc(wl.say) + '</span>' : '<span class="say"' + (wl.quote ? ' data-quote' : '') + '>' + esc(wl.say) + '</span>' + (wl.who ? '<span class="who">' + esc(wl.who) + '</span>' : '')) +
-        (wl.acts.length ? '<span class="acts">' + wl.acts.map(function (a, i) { return '<button class="link" type="button" data-hd-act="' + i + '">' + esc(a.label) + '</button>'; }).join('') + '</span>' : '') + '</div>';
+      if (wl) h += '<div class="hd-line hd-words">' + (wl.done ? '<span class="done-say">' + esc(wl.say) + '</span>' : '<span class="say"' + (wl.quote ? ' data-quote' : '') + '>' + esc(wl.say) + (wl.who ? ' <span class="who">' + esc(wl.who) + '</span>' : '') + '</span>') +
+        (wl.acts.length ? '<span class="acts">' + wl.acts.map(function (a, i) { return '<button class="link' + (a.main ? ' is-main' : '') + '" type="button" data-hd-act="' + i + '"' + (a.main ? ' data-hd-main' : '') + '>' + esc(a.label) + '</button>'; }).join('') + '</span>' : '') + '</div>';
       cur.wl = wl;
       h += '<div class="composer" id="cmp" hidden></div>';
       var lim = limitsLine(); if (lim) h += '<p class="hd-line hd-limits">' + esc(lim) + '</p>';
-      if (cur.b && cur.kind !== 'start' && cur.kind !== 'runin') h += maxesHtml(cur.kind === 'recovery' ? cur.b0 || cur.b : cur.b);
     }
     return h + '</div>';
   }
@@ -1220,7 +1305,11 @@
   function weekbarHtml() {
     var b = cur.b, c = cur.c, w = b.weeks[c], n = w ? w.n || c + 1 : c + 1, ds = weekDates(b, c), l = cur.l;
     var prev = c > 0 ? weekName(b, c - 1) || 'Week ' + n : null, next = c < b.weeks.length - 1 ? weekName(b, c + 1) : null;
-    var stw = stateWord(b, c), src = sourceWord(), hold = holdWord(), chk = cur.grid && cur.grid.checks ? cur.grid.checks().filter(function (k) { return k.kind !== 'held'; }).length : 0;
+    /* what the desk flags in this week, from the grid when it keeps its own list, else from the block (Simple keeps none,
+       so its week bar used to say nothing); a cell that cannot be read is its own count: it stops the send */
+    var flags = (cur.grid && fn(cur.grid, 'checks') ? cur.grid.checks() : checksIn(b, c)).filter(function (k) { return k.kind !== 'held'; });
+    var unread = unreadIn(b, c).length, chk = flags.filter(function (k) { return k.kind !== 'unread'; }).length;
+    var stw = stateWord(b, c), src = sourceWord(), hold = holdWord();
     var out = '', notes = '';
     var mt = l && l.meet && l.meet.days > 0 && l.meet.days <= 112 && ds ? Math.ceil((dt(l.meet.date) - dt(ds.from)) / 864e5 / 7) : null;
     var meetWeek = l && l.meet && ds && l.meet.date >= ds.from && l.meet.date <= ds.to;
@@ -1238,11 +1327,17 @@
     if (tag) out += '<span class="wb-sep" aria-hidden="true">·</span><span class="wb-tag" title="' + esc((cur.rv.sourceText || tag) + ': half the sets, 1.5 easier.') + '">' + esc(tag) + '</span>';
     else if (kind) out += '<span class="wb-sep" aria-hidden="true">·</span><span class="wb-tag">' + (kterm ? '<span data-term="' + esc(kterm) + '">' + esc(kind) + '</span>' : esc(kind)) + '</span>';
     var fo = l && l.meet && l.meet.days > 0 && fn(PL.fmt, 'out') ? PL.fmt.out(l.meet.days) : null;
-    if (meetWeek && kind !== 'Meet week') out += '<span class="wb-o">Meet week</span>'; else if (fo && mt && mt <= 16 && kind !== 'Meet week') out += '<span class="wb-o" title="' + esc(fo.title) + '">' + esc(fo.text) + '</span>';
-    var menuBtn = '<button class="btn icon quiet sm wb-end" type="button" data-week-menu data-more aria-haspopup="menu" aria-label="' + esc(weekName(b, c)) + ' moves" title="Week moves">' + K.ic('more', 2.2) + '</button>';
+    /* how far out the meet is: only when the lifter's own line above does not already say it */
+    var said = factsOf() || '';
+    if (meetWeek && kind !== 'Meet week') out += '<span class="wb-o">Meet week</span>'; else if (fo && mt && mt <= 16 && kind !== 'Meet week' && said.indexOf(fo.text) < 0) out += '<span class="wb-o" title="' + esc(fo.title) + '">' + esc(fo.text) + '</span>';
+    /* 22 Nov: Undo and Redo are two buttons on the week bar in every view (they were keys only, and a pair hidden in Simple) */
+    var canEdit = w && w.state !== 'lifted' && cur.kind !== 'change';
+    var menuBtn = '<span class="wb-end">' + (canEdit ? '<button class="btn icon quiet sm" type="button" data-wk-undo aria-label="Undo" title="Undo (⌘Z)">' + UNDO_IC + '</button><button class="btn icon quiet sm" type="button" data-wk-redo aria-label="Redo" title="Redo (⇧⌘Z)">' + REDO_IC + '</button><button class="btn icon quiet sm" type="button" data-wk-copy aria-haspopup="menu" aria-label="Copy this week onto another" title="Copy this week onto another week">' + COPY_IC + '</button><i class="wb-rule" aria-hidden="true"></i>' : '') +
+      '<button class="btn icon quiet sm" type="button" data-week-menu data-more aria-haspopup="menu" aria-label="' + esc(weekName(b, c)) + ' menu" title="Copy, duplicate, deload, add a day">' + K.ic('more', 2.2) + '</button></span>';
+    if (unread) notes += '<button class="link is-stop" type="button" data-fix title="It stops the send until it reads">' + esc(plural(unread, 'cell') + ' to fix') + '</button>';
+    if (chk) notes += '<button class="link" type="button" data-checks title="The next line to check (⌘G)">' + chk + ' to check</button>';
     if (src) notes += '<button class="link" type="button" data-changes aria-haspopup="dialog">' + esc(src) + '</button>';
     if (hold) notes += '<button class="link" type="button" data-hold>' + esc(hold) + '</button>';
-    if (chk) notes += '<button class="link" type="button" data-checks title="The next line to check (⌘G)">' + chk + ' to check</button>';
     if (cur.p && cur.p.waitText && c === cur.sendC) notes += '<span class="wb-w">' + esc(cur.p.waitText) + '</span>';
     /* a next block that starts weeks after this one ends: the gap is named, never silent */
     if (cur.next && c === 0) {
@@ -1254,6 +1349,26 @@
     var later = cur.kind === 'week' && !cur.next ? weeksOf(cur.id).filter(function (x) { return (x.block || 'current') === 'current' && x.n > n && x.check > 0; }) : [];
     if (later.length) notes += '<button class="link" type="button" data-later="' + later[0].n + '">' + esc((later.length === 1 ? 'Week ' + later[0].n : 'Weeks ' + K.list(later.map(function (x) { return x.n; }), 9)) + ': ' + later.reduce(function (a, x) { return a + x.check; }, 0) + ' to check') + '</button>';
     return '<div class="wb" data-crop="weekbar"><div class="wb-r1">' + out + '</div>' + (notes ? '<div class="wb-r2">' + notes + '</div>' : '') + menuBtn + '</div>';
+  }
+  var COPY_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V7a2.5 2.5 0 0 0-2.5-2.5H7A2.5 2.5 0 0 0 4.5 7v6A2.5 2.5 0 0 0 7 15.5h1.5"/></svg>';
+  var UNDO_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 8h7a5 5 0 0 1 0 10H9M8 8l3.5-3.5M8 8l3.5 3.5"/></svg>';
+  var REDO_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 8H9a5 5 0 0 0 0 10h6M16 8l-3.5-3.5M16 8l-3.5 3.5"/></svg>';
+  /* Undo and Redo from the week bar: the grid in hand walks its own history (a lifter's week: the store's) and the bars follow */
+  function walkHistory(dir) {
+    if (!cur || !cur.grid) return;
+    var g = cur.grid; if (fn(g, 'flush')) g.flush();
+    var r = fn(g, dir) ? g[dir]() : storeWalk(dir);
+    if (!fn(g, dir) && fn(g, 'render')) g.render({ c: cur.c, force: true });
+    if (r && r.data && r.data.label && !(r.meta && r.meta.label)) DESK.toast(r.data.label);
+    paintWeekbar(); paintToolbar(); paintQueue();
+  }
+  /* the next thing the desk flags in the week on screen: the grid's own walk, else the first flagged line's field */
+  function nextFlag() {
+    if (!cur || !cur.grid || !cur.b) return;
+    if (fn(cur.grid, 'nextCheck')) { cur.grid.nextCheck(); cur.grid.focus(); return; }
+    var k = checksIn(cur.b, cur.c).filter(function (x) { return x.kind !== 'held'; })[0], row = k ? cur.b.rows[k.r] : null; if (!row) return;
+    cur.grid.select(row.key, { sets: 'sets', reps: 'reps', effort: 'effort', load: 'load', note: 'note' }[k.field] || 'load');
+    if (k.words) DESK.toast(row.name + ': ' + String(k.words));
   }
   function footHtml() {
     var first = cur.l.first, w = cur.b.weeks[cur.c], n = w ? w.n || cur.c + 1 : cur.c + 1;
@@ -1303,7 +1418,17 @@
       var gap = parseFloat(getComputedStyle(r1).columnGap) || 12, w = function (els) { return els.reduce(function (a, e) { return a + e.getBoundingClientRect().width; }, 0) + gap * Math.max(0, els.length - 1); };
       var used = w([].slice.call(r1.children)) + parseFloat(getComputedStyle(r1).paddingLeft || 0), need = w([].slice.call(r2.children));
       if (used + gap * 2 + need <= r1.clientWidth) { while (r2.firstChild) r1.appendChild(r2.firstChild); r2.remove(); }
+      else {
+        /* 22 Nov: the bar stays one line. The notes that fit sit beside the week; the rest wait behind "+2", which
+           opens them as a second line (it used to be two lines every time, 87 px before the first lift) */
+        var room = r1.clientWidth - used - gap * 2 - 44, moved = 0;
+        while (r2.firstChild && r2.firstChild.getBoundingClientRect().width + gap <= room) { room -= r2.firstChild.getBoundingClientRect().width + gap; r1.appendChild(r2.firstChild); moved++; }
+        var left = r2.children.length;
+        if (!left) r2.remove();
+        else { var open = !!(cur && cur.wbOpen); r2.hidden = !open; r1.insertAdjacentHTML('beforeend', '<button class="link wb-more" type="button" data-wb-more aria-expanded="' + open + '" title="' + (open ? 'Hide them' : 'Show ' + left + ' more') + '">' + (open ? 'Less' : '+' + left) + '</button>'); }
+      }
     }
+    card.style.setProperty('--wb-h', wb.offsetHeight + 'px');
     if (cur && cur.grid && fn(cur.grid, 'refit')) cur.grid.refit();
   }
   addEventListener('resize', function () { if (cur && cur.b && $('#pd .wb')) paintWeekbar(); });
@@ -1318,6 +1443,9 @@
   }
   function setFold(on, o) {
     o = o || {};
+    /* 22 Nov: the header is one line now and never folds; a fold made the week jump 225 px under the pointer at the
+       first key press and took the week's name off the screen */
+    if (on) return;
     var hd = $('#hd'); if (!cur || !hd) return;
     if (on && cur.cmp) return;   /* the composer is open: the words stay */
     if (hd.classList.contains('is-folded') === !!on) { cur.folded = !!on; return; }
@@ -1334,9 +1462,8 @@
   function foldBy() { var hd = $('#hd'), card = $('#pd .wk'); return hd && card ? Math.max(1, card.getBoundingClientRect().top - hd.getBoundingClientRect().top) : 1e9; }
   function bindScroll() {
     var sc = scrollerEl(); if (!sc) return;
-    var wbPast = function () { var wb = sc.querySelector(':scope > .wb'); if (wb) sc.classList.toggle('is-past', sc.scrollTop >= wb.offsetHeight); };
-    sc.addEventListener('scroll', function () { if (cur && !cur.folded && sc.isConnected && sc.scrollTop > 0 && sc.scrollTop >= foldBy()) setFold(true, { keep: true }); wbPast(); }, { passive: true });
-    sc.addEventListener('wheel', function (e) { if (cur && cur.folded && e.deltaY < 0 && sc.scrollTop <= 0) setFold(false, { keep: true }); }, { passive: true });
+    /* a hairline under the week bar once the rows run under it */
+    sc.addEventListener('scroll', function () { sc.classList.toggle('is-scrolled', sc.scrollTop > 0); }, { passive: true });
   }
   /* what went today, from the week's record: weeks sent (a lifter's or a team's) and changes sent from a change row */
   function todayCounts() {
@@ -1370,6 +1497,7 @@
     if (cur && cur.grid && cur.grid.flush) cur.grid.flush();
     st.mode = m; ls.set('powa-r6-prog-mode', m);
     paintAll({ focus: false });
+    fadeIn($('#wg'));   /* the same week, written another way: it arrives, it does not snap (150 ms; 100 with reduced motion) */
   }
   function mountSimple(host, o) {
     cur.grid = W.SIMPLE.grid(host, {
@@ -1379,22 +1507,31 @@
       onRowMenu: function (r, btn) { rowMenu(r, btn); },
       onDayMenu: function (day, btn) { dayMenu(day, btn); },
       onSaveTemplate: PL.templates && fn(PL.templates, 'save') ? function (btn) { saveTemplatePop(btn); } : null,
-      onAdvanced: function () { setMode('advanced'); }
+      onAdvanced: function () { setMode('advanced'); },
+      /* 22 Nov: ⌘Z and ⇧⌘Z in Simple walk the same history the Week view walks (a lifter's week: the store's; else the block's own) */
+      onWeek: function (step) { stepWeek(step); },
+      onUndo: cur.kind === 'week' ? function () { return storeWalk('undo'); } : undefined,
+      onRedo: cur.kind === 'week' && !cur.next ? function () { return storeWalk('redo'); } : undefined
     });
     cur.grid.render({ c: cur.c });
     if (cur.hand && cur.hand.key) quietly(function () { cur.grid.select(cur.hand.key, cur.hand.col); });
+    /* the week gets the window when the coach works it by keys, as in the Week view (P17): the header folds, the lines stay put */
+    host.addEventListener('focusin', function (e) { var from = e.relatedTarget; if (quiet || ptrDown || !isSimple() || (from && from.closest && from.closest('[data-layer], dialog'))) return; focusMode(); });
   }
 
   /* ---------------- the grid: the Week view (kit/r6/week.js) or the Block view (kit/r6/sheet.js) ---------------- */
   function mountGrid(o) {
     o = o || {};
     var host = $('#wg'); if (!host) return;
+    /* 22 Nov: the grid being replaced lets go first. Switching Simple, Week and Block used to leave the old view's document
+       listeners (keys, paste, resize) attached, one more set every switch */
+    if (cur.grid && fn(cur.grid, 'destroy')) { try { cur.grid.destroy(); } catch (e) { /* gone already */ } cur.grid = null; }
     if (isSimple()) return mountSimple(host, o);
     if (st.view === 'block' && SH && fn(SH, 'grid')) return mountBlock(host, o);
     cur.grid = WK.grid(host, {
       block: function () { return cur.b; }, c: cur.c,
-      /* the card is the pane the rows scroll in: the status line and the heads pin at its top, over the week bar */
-      top: '0px',
+      /* the card is the pane the rows scroll in: the status line and the heads pin under its week bar, which stays */
+      top: 'var(--wb-h, 44px)',
       lifter: { id: cur.id, first: cur.l ? cur.l.first : '' },
       meet: cur.l && cur.l.meet && cur.l.meet.date ? { date: cur.l.meet.date, name: cur.l.meet.name } : undefined,
       write: gridWrite,
@@ -1437,12 +1574,7 @@
   document.addEventListener('pointerdown', function () { ptrDown = true; }, true);
   document.addEventListener('pointerup', function () { ptrDown = false; }, true);
   document.addEventListener('pointercancel', function () { ptrDown = false; }, true);
-  function focusMode() {
-    if (!cur || !cur.grid || cur.cmp) return;
-    if (!cur.folded) setFold(true, { keep: true });
-    var sc = scrollerEl(), g = $('#wg'); if (!sc || !g || sc === g) return;
-    if (sc.scrollTop < g.offsetTop) sc.scrollTop = g.offsetTop;
-  }
+  function focusMode() { /* 22 Nov: nothing moves when the keys take the grid (see setFold) */ }
   /* when a week opens, the cell in hand is the first held line, else the first cell a rule changed, else the first line's
      Load (programs.md §5.2) */
   function initialHand(o) {
@@ -1600,6 +1732,9 @@
     if (c < 0 || c >= cur.b.weeks.length || c === cur.c) return;
     if (cur.grid && cur.grid.flush) cur.grid.flush();
     cur.c = c; if (cur.next) cur.sendC = c;
+    /* 22 Nov (a cold review: "the ‹ › week arrows do nothing" in the Block view): there the week on the bar is the column
+       in hand; it comes into view and the line in hand stays the line */
+    if (!isSimple() && st.view === 'block' && cur.grid && fn(cur.grid, 'sel')) { var bs = cur.grid.sel() || {}; cur.grid.select(isNum(bs.r) ? bs.r : 0, c, { reveal: 'x' }); cur.grid.focus(); paintWeekbar(); paintToolbar(); syncHash(); return; }
     if (cur.grid) cur.grid.render({ c: c });
     var sc = scrollerEl(); if (sc) sc.scrollTop = 0;   /* another week starts at its first day */
     paintWeekbar(); paintToolbar(); syncHash();
@@ -1635,7 +1770,19 @@
     cur.grid = SH.grid(host, {
       block: function () { return cur.b; },
       ctx: function () { return { first: cur.l ? cur.l.first : '', meet: cur.l && cur.l.meet ? cur.l.meet.date : null, onAct: function (label) { gridAct(label, null); } }; },
-      done: function (res) { if (res && res.error) { DESK.toast(res.error.message); return; } if (res && res.data && res.data.changed === false) return; gridWrite(function () { return res; }, { label: res && res.label }); },
+      done: function (res, how) {
+        if (res && res.error) { DESK.toast(res.error.message); return; } if (res && res.data && res.data.changed === false) return;
+        if (cur) cur.lastSave = null;
+        /* the Block grid has written the block already (it writes, then tells the page): a week still only proposed is
+           saved once, as this edit, so the edit has its Undo (saved first as "filled", the edit's own save found
+           nothing new and left none) */
+        if (cur && cur.kind === 'week' && cur.fresh) cur.fresh = false;
+        gridWrite(function () { return res; }, { label: res && res.label });
+        /* 22 Nov: a paste, a clear and a fill say what they did, with Undo, as the Week view does */
+        var d = (res && res.data) || {}, n = isNum(d.wrote) ? d.wrote : isNum(d.cleared) ? d.cleared : isNum(d.cells) ? d.cells : isNum(d.n) ? d.n : null, verb = how && how.toast ? { paste: 'Pasted', clear: 'Cleared', fill: 'Filled' }[how.kind] : null;
+        if (verb && n) { var tok = cur.lastSave, id = cur.id; DESK.toast(verb + ' ' + plural(n, 'cell') + '.', tok ? function () { var u = own(function () { return PL.undo(tok); }); if (cur && cur.id === id) { reloadBlock(); if (cur.grid) cur.grid.render(); paintWeekbar(); paintToolbar(); paintQueue(); } return u; } : null); }
+        paintWeekbar(); paintToolbar();
+      },
       toast: function (t) { DESK.toast(t); },
       undo: function () { storeWalk('undo'); if (cur.grid) cur.grid.render(); },
       redo: function () { storeWalk('redo'); if (cur.grid) cur.grid.render(); },
@@ -1649,7 +1796,9 @@
       sendWeek: function () { return cur.sendC; },
       onSend: function () { goPrimary(); },
       onLifter: function (step) { stepLifter(step); },
-      onWeekMenu: function (c, btn) { cur.c = c; weekMenu(btn); }
+      onWeekMenu: function (c, btn) { cur.c = c; weekMenu(btn); },
+      /* 22 Nov: the line's moves from a right click in the Block view, for the week the click was in */
+      onRowMenu: function (r, btn, c) { if (c != null && cur.b.weeks[c]) cur.c = c; rowMenu(r, btn); }
     });
     if (cur.grid.render) cur.grid.render();
     if (cur.grid.select) { var hand = initialHand(o); var r = hand ? rowIx(cur.b, hand.key) : 0; cur.grid.select(Math.max(0, r), cur.c); }
@@ -1680,6 +1829,7 @@
     var b = cur.b, res = applyOps(b, hold.act.ops);
     if (res && res.error) { DESK.toast(res.error.message || 'That did not apply.'); return; }
     cur.applied = hold;
+    var mb = $('[data-hd-main]'); if (mb) mb.remove();
     /* the cap goes into the week's draft as one write with its Undo (function-polish F4.3); the reply waits in the composer */
     var id = cur.id, n = (b.weeks[cur.c] || {}).n || cur.c + 1, sv = own(function () { return PL.programs.save(id, b.toJSON(), { label: hold.label }); });
     cur.fresh = false; cur.dirty = true;
@@ -2319,11 +2469,36 @@
     if (!cur || !cur.b) return;
     var b = cur.b, c = cur.c, w = b.weeks[c], n = w ? w.n || c + 1 : c + 1, lifted = w && w.state === 'lifted', first = cur.l.first;
     var wn = b.weekName(c);
-    var earlier = []; for (var k = c - 1; k >= 0; k--) { (function (k) { earlier.push({ id: 'fill-' + k, label: b.weekName(k) + ' as written', run: function () { gridApply(function (bb) { return bb.writeFrom(c, { from: k, same: true }); }, null, { say: wn + ' filled from ' + low1(b.weekName(k)) + ', as written.' }); } }); if (k === c - 1) earlier.push({ id: 'step-' + k, label: b.weekName(k) + ', one step on', run: function () { gridApply(function (bb) { return bb.writeFrom(c, { from: k }); }, null, { say: wn + ' filled from ' + low1(b.weekName(k)) + ', one step on.' }); } }); })(k); }
+    /* 22 Nov: a week copied "with the weekly step" says what stepped (a cold review: "the toast said done; week 6 read
+       the same as week 5"). The step is each line's own Each-week rule, and the coach's own kilos on a squat, bench or
+       deadlift line that has none (block.js stepCell). */
+    var stepSay = function (res, head) {
+      var d = (res && res.data) || {}, st0 = (d.stepped || []).filter(function (x) { return !x.line; });
+      if (!st0.length) return head + ' Nothing stepped: no line has a weekly step. Give one from its menu (Each week).';
+      return head + ' ' + K.list(st0.slice(0, 4).map(function (x) { return x.name + (x.kg != null ? ' ' + nf(x.kg) : ''); }), 4) + (st0.length > 4 ? ' and ' + (st0.length - 4) + ' more' : '') + ' stepped; ' + (d.same ? plural(d.same, 'line') + ' as written.' : 'nothing else changed.');
+    };
+    var copyOnto = function (from, to, same) {
+      var oo = { warn: true }, fromN = b.weekName(from), toN = b.weekName(to);
+      return gridApply(function (bb) { var res = bb.copyWeek(from, to, same ? { same: true } : {}); if (res && !res.error) oo.say = same ? toN + ' is ' + low1(fromN) + ', as written.' : stepSay(res, toN + ' is ' + low1(fromN) + ' with the weekly step.'); return res; }, null, oo);
+    };
+    var earlier = []; for (var k = c - 1; k >= 0; k--) { (function (k) { earlier.push({ id: 'fill-' + k, label: b.weekName(k) + ', as written', run: function () { copyOnto(k, c, true); } }); if (k === c - 1) earlier.push({ id: 'step-' + k, label: b.weekName(k) + ', with the weekly step', run: function () { copyOnto(k, c, false); } }); })(k); }
     var dk = (BL.DELOADS || []).map(function (d) { return { id: 'dl-' + d.id, label: d.label, run: function () { gridApply(function (bb) { return bb.deload(c, d.id); }, null, { say: wn + ' is a deload: ' + low1(d.label) + '.' }); } }; });
     if (w && w.deload) dk.push({ id: 'dl-back', label: 'Back to normal', run: function () { gridApply(function (bb) { return bb.undeload(c); }, null, { say: wn + ' back to normal.' }); } });
     var items = [];
     if (earlier.length) items.push({ id: 'fill', label: 'Fill from another week', disabled: lifted, subs: earlier });
+    /* 22 Nov (the owner: "duplicating entire training days or weeks"): this week onto any week not lifted, as written, or
+       one step on when that week is later; and a copy of it as the very next week */
+    if (fn(b, 'copyWeek')) {
+      var onto = [];
+      b.weeks.forEach(function (x, k) {
+        if (k === c || x.state === 'lifted') return;
+        onto.push({ id: 'cp-' + k, label: b.weekName(k) + ', as written', run: function () { copyOnto(c, k, true); } });
+        if (k > c) onto.push({ id: 'cps-' + k, label: b.weekName(k) + ', with the weekly step', run: function () { copyOnto(c, k, false); } });
+      });
+      if (onto.length) items.push({ id: 'copyto', label: 'Copy this week onto', subs: onto });
+      var nextW = b.weeks[c + 1], canDup = !nextW || nextW.state === 'next';
+      items.push({ id: 'dupw', label: 'Duplicate this week', disabled: !canDup, sub: canDup ? '' : 'The week after it is under way.', run: function () { var res = gridApply(function (bb) { return bb.duplicateWeek(c); }, null, { say: 'A copy of ' + low1(wn) + ' added after it.', warn: true }); if (res && !res.error) stepWeek(1); } });
+    }
     items.push({ id: 'deload', label: 'Make it a deload', disabled: lifted, subs: dk });
     var meets = ((cur.l && cur.l.meets) || []).filter(function (m) { return m.days > 0 && m.days <= 112; });
     meets.forEach(function (m) { items.push({ id: 'runin-' + m.id, label: 'Plan the run-in to ' + m.name + '…', run: function () { if (m.days <= 21) planTaper(m); else openRunin(cur.id, m.id); } }); });
@@ -2344,7 +2519,9 @@
     items.push({ sep: true });
     items.push({ id: 'clear', label: 'Clear the week', red: true, disabled: lifted, run: function () { gridApply(function (bb) { return bb.clearWeek(c); }, null, { say: wn + ' cleared.' }); } });
     if (c === b.weeks.length - 1 && w && w.state === 'next' && b.weeks.length > 1) items.push({ id: 'rm', label: 'Remove ' + low1(wn), red: true, run: function () { var res = gridApply(function (bb) { return bb.removeWeek(c); }, null, { say: wn + ' removed.' }); if (res && !res.error) stepWeek(-1); } });
-    menu(btn, items, { title: weekName(b, c), label: weekName(b, c) + ' moves' });
+    /* the week bar's own Copy button opens just the copies (the cold review: "everything useful is behind the dots") */
+    if (btn && btn.hasAttribute && btn.hasAttribute('data-wk-copy')) { var cp = (items.filter(function (x) { return x.id === 'copyto'; })[0] || {}).subs || []; var dup = items.filter(function (x) { return x.id === 'dupw'; })[0]; if (dup) cp = cp.concat([{ sep: true }, dup]); if (!cp.length) { DESK.toast('There is no other week to copy onto yet. Add one from the week menu.'); return; } menu(btn, cp, { title: 'Copy ' + low1(weekName(b, c)) + ' onto', label: 'Copy this week onto' }); return; }
+    menu(btn, items, { title: weekName(b, c), label: weekName(b, c) + ' menu' });
   }
   function planTaper(m) { var tp = null; try { tp = BL.taper(cur.b, m.date, { c: cur.c }); } catch (e) { tp = null; } if (!tp || !tp.block) { DESK.toast('The taper could not be planned.'); return; } cur.p = tp; cur.b = tp.block; cur.fresh = true; cur.sendC = tp.c != null ? tp.c : cur.c; paintAll({ focus: true }); }
   function sendAll(ns) {
@@ -2379,6 +2556,7 @@
     var wds = DAYS.map(function (nm, i) { return { id: 'wd-' + i, label: nm, run: function () { var x = K.add(st0, (i - dt(st0).getDay() + 7) % 7); gridApply(function (bb) { return bb.moveDay(c, day, x, { scope: 'on' }); }, null, { say: dn + ' on ' + nm + 's from ' + wn + '.' }); } }; });
     var items = [{ id: 'mvw', label: 'Move this week', subs: dates }, { id: 'mve', label: 'Move every week', subs: wds },
       { id: 'ren', label: 'Rename', run: function () { var bt = cellDay(day); if (bt) bt.click(); } },
+      { id: 'dupd', label: 'Duplicate the day', run: function () { var oo = {}; gridApply(function (bb) { if (!fn(bb, 'duplicateDay')) return { error: { message: 'This block cannot copy a day.' } }; var res = bb.duplicateDay(day); if (res && !res.error && res.data) { var di = bb.dateOf(c, res.data.day); oo.say = dn + ' duplicated as ' + low1(sentence(res.data.day)) + (di ? ', on ' + dShort(di) : '') + '. Move it from its menu.'; } return res; }, null, oo); } },
       { id: 'addx', label: 'Add an exercise', run: function () { if (cur.grid) { cur.grid.select('+' + day, 'ex'); cur.grid.focus(); } } }];
     others.forEach(function (o) { items.push({ id: 'merge-' + o.name, label: 'Merge with ' + sentence(o.name) + ' this week', run: function () { var lim = Kl(cur.id) && Kl(cur.id).intake ? Kl(cur.id).intake.sessionMinutes : null; gridApply(function (bb) { return bb.mergeDays(c, [day, o.name], { into: iso, minutes: lim || 60 }); }, null, { say: dn + ' and ' + low1(sentence(o.name)) + ' are one session this week.' }); } }); });
     others.forEach(function (o) { var oi = b.dateOf(c, o.name); if (!oi) return; items.push({ id: 'swap-' + o.name, label: 'Swap with ' + DAYS[dt(oi).getDay()], run: function () { gridApply(function (bb) { return bb.swapDays(c, day, o.name); }, null, { say: dn + ' and ' + low1(sentence(o.name)) + ' swapped dates this week.' }); } }); });
@@ -2387,7 +2565,22 @@
     items.push({ sep: true });
     var liftedAny = b.rows.some(function (row) { return row.day === day && b.weeks.some(function (x, k2) { return x.state === 'lifted' && row.cells[x.uid]; }); });
     items.push({ id: 'del', label: 'Delete the day', red: true, disabled: liftedAny, sub: liftedAny ? 'It has lifted sessions.' : '', run: function () { gridApply(function (bb) { return bb.removeDay(day); }, null, { say: dn + ' deleted.' }); } });
-    menu(btn, items, { title: sentence(day), label: sentence(day) + ' moves' });
+    menu(btn, items, { title: sentence(day), label: sentence(day) + ' menu' });
+  }
+  /* the picker from a line's moves (kit/r6/picker.js): the line becomes the exercise chosen. Weeks already lifted keep the
+     old one, and the words say so */
+  function changeExercisePop(row, btn) {
+    if (!W.PICK || !cur || !cur.b) return;
+    var key = row.key, old = row.name, c = cur.c, at = btn && btn.isConnected ? btn : ($('#wg') || document.body);
+    W.PICK.open(at, { value: old, block: cur.b, c: c, title: 'Change ' + low1(old), onPick: function (e) {
+      var oo = {};
+      gridApply(function (bb) {
+        var r = rowIx(bb, key); if (r < 0) return { error: { message: 'That line is gone.' } };
+        var res = bb.changeExercise(r, c, e.name, { lift: e.lift, variant: e.variant || undefined });
+        if (res && !res.error && res.data && res.data.changed !== false) { var nr = bb.rows[res.data.r] || bb.rows[rowIx(bb, key)], now = nr ? nr.name : e.name; oo.say = (res.data.from != null ? now + ' from week ' + ((bb.weeks[res.data.from] || {}).n || res.data.from + 1) + ' on. The weeks already lifted keep ' + low1(old) + '.' : old + ' is now ' + low1(now) + '.') + (res.data.cleared ? ' The kilos typed for ' + low1(old) + ' are cleared: give ' + low1(now) + ' its own.' : ''); }
+        return res;
+      }, 'Change ' + low1(old), oo);
+    } });
   }
   function cellDay(day) { return $$('#wg [data-day]').filter(function (x) { return x.getAttribute('data-day') === day; }).map(function (x) { return x.querySelector('[data-day-name]'); })[0] || null; }
   function rowMenu(r, btn) {
@@ -2404,16 +2597,31 @@
     var items = [];
     if (row.line === 0 && row.lift && !b.rows.some(function (x) { return x.day === row.day && x.ex === row.ex && x.line > 0; })) items.push({ id: 'bo', label: 'Add back-offs', run: function () { gridApply(function (bb) { var a = bb.addLine(rowIx(bb, row.key)); if (a && a.data) bb.set(a.data.r, c, '2x5 -10%'); return a; }, null, { say: 'Back-offs under ' + row.name.toLowerCase() + ': 2 × 5, 10% lighter.' }); } });
     items.push({ id: 'line', label: 'Add a line under it', run: function () { gridApply(function (bb) { return bb.addLine(rowIx(bb, row.key)); }); } });
+    /* 22 Nov (the owner: "I'm not able to edit the lift if it's already been entered"): every line's exercise can be
+       changed from its moves, in every view, and a line can be duplicated or sent to another day */
+    if (W.PICK && fn(b, 'changeExercise')) items.unshift({ id: 'chg', label: 'Change the exercise…', run: function () { changeExercisePop(row, btn); } });
+    if (fn(b, 'duplicateRow')) items.push({ id: 'dup', label: row.line ? 'Duplicate this line' : 'Duplicate', key: '⌘D', run: function () { gridApply(function (bb) { return bb.duplicateRow(rowIx(bb, row.key)); }, null, { say: nm + ' duplicated.' }); } });
+    items.push({ sep: true });
     items.push({ id: 'each', label: 'Each week', subs: progs });
     items.push({ id: 'swapw', label: 'Swap this week only…', run: function () { swapPop(row, c, 'week', btn); } });
     items.push({ id: 'swapf', label: 'Swap from this week on…', run: function () { swapPop(row, c, 'on', btn); } });
-    items.push({ id: 'up', label: 'Move up', run: function () { gridApply(function (bb) { return fn(bb, 'moveRow') ? bb.moveRow(rowIx(bb, row.key), 'up') : { error: { message: 'That line is first already.' } }; }, null, { say: nm + ' moved up.' }); } });
-    items.push({ id: 'down', label: 'Move down', run: function () { gridApply(function (bb) { return fn(bb, 'moveRow') ? bb.moveRow(rowIx(bb, row.key), 'down') : { error: { message: 'That line is last already.' } }; }, null, { say: nm + ' moved down.' }); } });
+    items.push({ sep: true });
+    items.push({ id: 'up', label: 'Move up', key: '⌥⇧↑', run: function () { gridApply(function (bb) { return fn(bb, 'moveRow') ? bb.moveRow(rowIx(bb, row.key), 'up') : { error: { message: 'That line is first already.' } }; }, null, { say: nm + ' moved up.' }); } });
+    items.push({ id: 'down', label: 'Move down', key: '⌥⇧↓', run: function () { gridApply(function (bb) { return fn(bb, 'moveRow') ? bb.moveRow(rowIx(bb, row.key), 'down') : { error: { message: 'That line is last already.' } }; }, null, { say: nm + ' moved down.' }); } });
+    if (fn(b, 'moveRowTo')) {
+      var elsewhere = (b.daysOf ? b.daysOf(c) : b.days).filter(function (d) { return d.name !== row.day && !d.off; }).map(function (d) {
+        return { id: 'to-' + d.name, label: sentence(d.name), run: function () {
+          var oo = {};
+          gridApply(function (bb) { var res = bb.moveRowTo(rowIx(bb, row.key), d.name, 1e9); if (res && !res.error && res.data) oo.say = res.data.split ? row.name + ' moves to ' + low1(sentence(d.name)) + ' from week ' + ((bb.weeks[res.data.from] || {}).n || res.data.from + 1) + ' on. The weeks already lifted stay on ' + low1(sentence(row.day)) + '.' : row.name + ' moved to ' + low1(sentence(d.name)) + '.'; return res; }, null, oo);
+        } };
+      });
+      if (elsewhere.length) items.push({ id: 'today', label: 'Move to another day', subs: elsewhere });
+    }
     items.push({ sep: true });
     items.push({ id: 'out', label: 'Take it out of ' + low1(b.weekName(c)), red: true, run: function () { gridApply(function (bb) { return bb.set(rowIx(bb, row.key), c, ''); }, null, { say: nm + ' out of ' + low1(b.weekName(c)) + '.' }); } });
     var lifted = b.weeks.some(function (w) { return w.state === 'lifted' && row.cells[w.uid]; });
     items.push({ id: 'del', label: 'Delete the line', red: true, disabled: lifted, sub: lifted ? 'Lifted already' : '', run: function () { gridApply(function (bb) { return bb.removeRow(rowIx(bb, row.key)); }, null, { say: nm + ' deleted.' }); } });
-    menu(btn, items, { title: row.name, label: row.name + ' moves' });
+    menu(btn, items, { title: row.name, label: row.name + ' menu' });
   }
   /* a swap (programs.md §5.8, §6.4): this week only (the line out of the week, the new one under it with its sets), or
      from this week on (the weeks before keep the old exercise). Around an injury (first-time-coach §7.3) the box offers
@@ -2468,13 +2676,14 @@
     var items = [{ id: 'ren', label: 'Rename the block', run: renameBlock },
       { id: 'next', label: 'Start the next block…', run: function () { openStart(cur.id, 'next'); } },
       { id: 'mains', label: 'Each week for the main lifts…', subs: mains },
-      { id: 'rules', label: 'Rules for ' + first + '…', run: function () { rulesPop(btn); } }];
+      { id: 'rules', label: 'Rules for ' + first + '…', run: function () { rulesPop(btn); } },
+      { id: 'keys', label: 'Keys', key: '?', run: function () { DESK.keys(); } }];
     if (PL.templates && fn(PL.templates, 'save')) items.push({ id: 'tpl', label: 'Save as a template…', run: function () { saveTemplatePop(btn); } });
     items.push({ id: 'imp', label: 'Import a sheet…', run: function () { importSheet(); } });
     items.push({ sep: true });
     items.push({ id: 'csv', label: 'Export the block as CSV', run: function () { exportCSV(false); } });
     items.push({ id: 'csv2', label: 'Export every set as CSV', run: function () { exportCSV(true); } });
-    menu(btn, items, { title: b.name, label: 'Program moves' });
+    menu(btn, items, { title: b.name, label: 'Program menu' });
   }
   function renameBlock() {
     var btn = $('[data-prog-menu]'), b = cur.b;
@@ -2625,7 +2834,48 @@
   var IMP = null;
   var KNOWN = /^(exercise|exercises|movement|lift|sets?|reps?|rpe|rir|%|rpe or %|weight|load|kg|tempo|notes?|day|session|week|daily volume|checkbox)$/i;
   var MAP_TO = [['effort', 'RPE or %'], ['note', 'Notes'], ['load', 'Load'], ['tempo', 'Tempo'], ['', 'Leave it out']];
+  /* 22 Nov (the owner: "it should automatically identify the program structure … let coaches correct column mappings
+     before they save"): the import is its own screen now (kit/r6/importer.js over kit/r6/import.js). It reads pasted cells,
+     .xlsx / .ods / .csv files and a Google Sheets link, shows the coach's sheet with what every column and row was read
+     as, and saves through importSave below: a template, or the lifter in hand's block from the week they are on. The older
+     screen under it stays for a browser the new one cannot load in. */
+  function importSave(r, to) {
+    var target = importTargets().filter(function (x) { return x.id === to; })[0];
+    if (to === 'tpl' && PL.templates && fn(PL.templates, 'save')) {
+      var j = r.block.toJSON(); j.name = r.name;
+      var res = own(function () { return PL.templates.save({ name: j.name, json: j }); });
+      if (res && res.error) return res.error.message;
+      DESK.sheet.close();
+      DESK.toast('Imported ' + plural(r.lines, 'line') + ' over ' + plural(r.weeks, 'week') + ' as the template ' + j.name + '.', res.meta && res.meta.undo ? function () { var u = PL.undo(res.meta.undo); st.tab = 'templates'; openTemplate(null); return u; } : null);
+      /* 22 Nov (a cold review: "gives a toast and opens nothing"): the new template opens, ready to use for a lifter */
+      var tid = res && res.data && (res.data.id || (res.data.template && res.data.template.id)) || (templates().filter(function (t) { return t.name === j.name; }).pop() || {}).id || null;
+      st.tab = 'templates'; openTemplate(tid);
+      return true;
+    }
+    if (target && target.lifter) {
+      var id = target.lifter, b = blockOf(id); if (!b) return 'That block cannot be read.';
+      var from = IMP.week || 1, out = b.importWeeks(from, [r.block], { label: 'Import ' + plural(r.lines, 'line') + ' from week ' + from });
+      if (out && out.error) return out.error.message;
+      var sv = own(function () { return PL.programs.save(id, b.toJSON(), { label: 'Import ' + plural(r.lines, 'line') }); });
+      if (sv && sv.error) return sv.error.message;
+      var sk = out && out.data && out.data.skipped && out.data.skipped.length ? ' ' + (out.data.skipped.length === 1 ? 'Week ' + out.data.skipped[0] + ' is lifted: left as it was.' : 'Weeks ' + K.list(out.data.skipped, 9) + ' are lifted: left as they were.') : '';
+      DESK.sheet.close();
+      DESK.toast('Imported ' + plural(r.lines, 'line') + ' into ' + Lf(id).first + '’s block from week ' + from + ', as your sheet has them. Not sent.' + sk, sv && sv.meta && sv.meta.undo ? function () { var u = PL.undo(sv.meta.undo); reopen(); return u; } : null);
+      st.tab = 'lifters'; openWeek(id, from);
+      return true;
+    }
+    return 'Open the lifter first, then import into their block. Or import it as a template.';
+  }
   function importSheet(seed) {
+    if (W.IMPORTER && W.IMPORT && !(seed && seed.length > 1)) {
+      IMP = { tabs: [], map: {}, to: null, week: null, lifter: null, reading: [], paste: '' };
+      var ui = W.IMPORTER.open({ note: importNote,
+        targets: function () { return importTargets().map(function (t) { return { id: t.id, label: t.id === 'tpl' ? 'A new template' : t.lifter ? Lf(t.lifter).first + '’s block, from week ' + IMP.week : 'A lifter’s block' }; }); },
+        save: importSave
+      });
+      if (seed && seed.length === 1 && ui && ui.setText) ui.setText(seed[0].text);
+      return;
+    }
     var saved = json(ls.get('powa-r6-import-map')) || {};
     IMP = { tabs: [], map: saved, to: null, week: null, lifter: null, reading: [], paste: '' };
     if (seed) seed.forEach(function (s) { addTab(s.name, s.text); });
@@ -2686,6 +2936,17 @@
       t.lines = res && res.ok ? res.read.lines : 0;
     });
     return { days: days, lines: lines, weeks: weeks, bad: bad };
+  }
+  /* what an import will do where it lands: a template is new; a lifter's weeks are replaced, and the foot says by how much */
+  function importNote(r, to) {
+    var target = importTargets().filter(function (x) { return x.id === to; })[0];
+    if (to === 'tpl') return 'Saved as a template of yours. Nothing reaches a lifter until you use it for one.';
+    if (!target || !target.lifter) return 'Pick the lifter first.';
+    var b = blockOf(target.lifter), from = IMP.week || 1, first = Lf(target.lifter).first; if (!b) return '';
+    var now = 0, lifted = 0, last = from + Math.max(1, r.weeks) - 1;
+    for (var n = from; n <= last; n++) { var c = weekIndex(b, n), w = b.weeks[c]; if (!w || (w.n || c + 1) !== n) continue; if (w.state === 'lifted') { lifted++; continue; } now += b.rows.filter(function (row) { return row.cells[w.uid]; }).length; }
+    var span0 = from === last ? 'week ' + from : 'weeks ' + from + ' to ' + last;
+    return { warn: now > 0, text: (now ? 'This replaces ' + span0 + ' of ' + first + '’s block: ' + plural(now, 'line') + ' there now, ' + plural(r.lines, 'line') + ' after.' : 'This writes ' + span0 + ' of ' + first + '’s block.') + (lifted ? ' Weeks already lifted stay as they were.' : '') + ' Nothing is sent, and Undo puts it back.' };
   }
   function importTargets() {
     var out = [];
@@ -2842,7 +3103,11 @@
 
   /* ================= keys, ⌘K, the gate's states ================= */
   function setKeys() {
-    DESK.keyMap([['⌘⇧↵', 'Send the week (the crimson)'], ['⌥↓ ⌥↑', 'Next lifter, previous lifter'], ['⌥→ ⌥←', 'Next week, previous week'], ['Tab, ⇧Tab', 'Next cell, previous cell'], ['Enter', 'Edit the cell; save and go down'], ['F2', 'Edit, keeping the text'], ['⌘D', 'Fill down'], ['⌘↵', 'Fill the selection with what you typed'], ['⌘C ⌘X ⌘V', 'Copy, cut, paste'], ['⌘Z, ⇧⌘Z', 'Undo, redo'], ['⌘G', 'The next line the desk flags'], ['⇧F10', 'The line’s moves'], ['Esc', 'Cancel the edit, then let go of a range']]);
+    /* 22 Nov (a cold review: the sheet listed the grid's keys in Simple, left Simple's own out, and ⌥⇧↓ meant two
+       things): one list per way of writing, and the keys the two share mean the same in both */
+    var both = [['⌘⇧↵', 'Send the week (the red button)'], ['⌥↓ ⌥↑', 'Next lifter, previous lifter'], ['⌥→ ⌥←', 'Next week, previous week'], ['⌥⇧↑ ⌥⇧↓', 'Move the line up or down'], ['⌘Z, ⇧⌘Z', 'Undo, redo']];
+    if (isSimple()) DESK.keyMap(both.concat([['Tab, ⇧Tab', 'Next field, the one before'], ['Enter', 'Save, and the same field one line down'], ['↑ ↓', 'One more or less on a number'], ['← →', 'The field beside it, from the end of the text'], ['⌘D', 'Duplicate the line'], ['Click a grip', 'Pick the lift; ⇧ click picks the run'], ['⌘C ⌘V', 'Copy the picked lifts; paste under the line in hand'], ['⌫', 'Delete the picked lifts'], ['Right-click', 'The line’s menu'], ['Esc', 'Put back what was there; let go of the picked lifts']]));
+    else DESK.keyMap(both.concat([['Tab, ⇧Tab', 'Next cell, previous cell'], ['Enter', 'Edit the cell; save and go down'], ['F2', 'Edit, keeping the text'], ['⇧Space', 'Take the whole line'], ['⌘D', 'Fill down'], ['⌘↵', 'Fill the selection with what you typed'], ['⌘C ⌘X ⌘V', 'Copy, cut, paste; whole lines cut are moved by the paste'], ['⌘G', 'The next line the desk flags'], ['⇧F10', 'The line’s menu'], ['Esc', 'Cancel the edit, then let go of a range']]));
   }
   function setActions() {
     var acts = [];
@@ -2865,6 +3130,7 @@
     if (cur && cur.grid && cur.grid.flush) cur.grid.flush();
     st.view = v; ls.set('powa-r6-prog-view', v);
     paintAll({ focus: false });
+    fadeIn($('#wg'));
   }
   DESK.listStepper = function (dir) { stepLifter(dir); return true; };
 
@@ -2883,18 +3149,23 @@
     if ((b = t.closest('[data-log-open]'))) { var rk = b.getAttribute('data-log-open'), ri = cur && cur.b ? rowIx(cur.b, rk) : -1; DESK.pop.close(); if (ri >= 0) logFor(ri, cur.c); return; }
     if ((b = t.closest('.ql [data-row]'))) { var id = b.getAttribute('data-row'); clickRow(id); return; }
     if ((b = t.closest('[data-import]'))) { importSheet(); return; }
-    if ((b = t.closest('[data-mode]'))) { setMode(b.getAttribute('data-mode')); return; }
-    if ((b = t.closest('[data-view]'))) { setView(b.getAttribute('data-view')); return; }
+    /* 22 Nov: only the toolbar's own buttons switch the view. It was any [data-mode], and the Week grid's root carries
+       data-mode="week", so every click on a cell in Advanced read as "Simple" and threw the coach out of the sheet */
+    if ((b = t.closest('.tb button[data-mode]'))) { setMode(b.getAttribute('data-mode')); return; }
+    if ((b = t.closest('.tb button[data-view]'))) { setView(b.getAttribute('data-view')); return; }
     if ((b = t.closest('[data-prog-menu]'))) { if (DESK.pop.justClosed(b)) return; progMenu(b); return; }
     if ((b = t.closest('[data-tpl-menu]'))) { if (DESK.pop.justClosed(b)) return; tplMenu(b); return; }
     if ((b = t.closest('[data-starter-menu]'))) { if (DESK.pop.justClosed(b)) return; starterMenu(b); return; }
     if ((b = t.closest('[data-preview]'))) { previewSheet(); return; }
-    if ((b = t.closest('[data-week-menu]'))) { if (DESK.pop.justClosed(b)) return; weekMenu(b); return; }
+    if ((b = t.closest('[data-week-menu], [data-wk-copy]'))) { if (DESK.pop.justClosed(b)) return; weekMenu(b); return; }
     if ((b = t.closest('[data-wk-step]'))) { stepWeek(+b.getAttribute('data-wk-step')); return; }
     if ((b = t.closest('[data-later]'))) { if (cur && cur.b) goWeek(weekIndex(cur.b, +b.getAttribute('data-later'))); return; }
     if ((b = t.closest('[data-changes]'))) { if (DESK.pop.justClosed(b)) return; changesPop(b); return; }
     if ((b = t.closest('[data-hold]'))) { var h0 = cur && cur.p && cur.p.held && cur.p.held[0]; if (h0 && cur.grid) { cur.grid.select(h0.key, 'load'); cur.grid.focus(); } return; }
-    if ((b = t.closest('[data-checks]'))) { if (cur.grid && cur.grid.nextCheck) { cur.grid.nextCheck(); cur.grid.focus(); } return; }
+    if ((b = t.closest('[data-checks]'))) { nextFlag(); return; }
+    if ((b = t.closest('[data-fix]'))) { if (cur && cur.b) refuseUnread(cur.b, cur.c); return; }
+    if ((b = t.closest('[data-wb-more]'))) { cur.wbOpen = !cur.wbOpen; paintWeekbar(); var mb2 = $('[data-wb-more]'); if (mb2) mb2.focus(); return; }
+    if ((b = t.closest('[data-wk-undo], [data-wk-redo]'))) { walkHistory(b.hasAttribute('data-wk-undo') ? 'undo' : 'redo'); return; }
     if ((b = t.closest('[data-max]'))) { if (DESK.pop.justClosed(b)) return; maxPop(b.getAttribute('data-max'), b); return; }
     if ((b = t.closest('[data-max-save]'))) { saveMax(b.getAttribute('data-max-save')); return; }
     if ((b = t.closest('[data-max-use]'))) { saveMax(b.getAttribute('data-max-use'), Number(b.getAttribute('data-kg'))); return; }
