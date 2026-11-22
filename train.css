@@ -163,3 +163,10 @@ html.native body.powa-app.rest-open .toast {
 }
 @keyframes toastRise { from { transform: translate(-50%, 12px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { html.native body.powa-app.rest-open .toast { animation: none; } }
+
+/* The NOW card's RPE scale read as disabled: every number in the faintest grey and the target a faint 12 x 3 tick
+   (22 Nov). The numbers are the second ink, the target's number full ink, and its tick full ink and a little wider,
+   so the coach's number is found at a glance. The knob, the fill and the half steps are as before. */
+#todayArea .tx-hero .tx-rpe .rpe-stop.is-whole { color: var(--text-2); }
+#todayArea .tx-hero .tx-rpe .rpe-stop.is-whole.is-target { color: var(--text); font-weight: 750; }
+#todayArea .tx-hero .tx-rpe .rpe-stop.is-target::after { width: 16px; margin-left: -8px; background: var(--text); }
