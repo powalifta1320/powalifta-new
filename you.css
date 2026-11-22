@@ -12,14 +12,17 @@
 
 /* ---- the head: photo, name and club, Edit ---- */
 html body.powa-app #youArea.you-flat .you-top { padding: 8px 0 0; background: transparent; border: 0; box-shadow: none; }
-html body.powa-app #youArea.you-flat .you-head { display: flex; align-items: center; gap: 16px; }
+/* top-aligned: the name block (name, two lines, the social row) is taller than the photo, so centring put the
+   name above the photo's top edge */
+html body.powa-app #youArea.you-flat .you-head { display: flex; align-items: flex-start; gap: 16px; }
 html body.powa-app #youArea.you-flat .you-av { flex: none; width: 64px; height: 64px; font-size: 22px; }
 html body.powa-app #youArea.you-flat .you-id { flex: 1 1 auto; min-width: 0; }
 html body.powa-app #youArea.you-flat .you-id h2 {
   margin: 0; font-family: var(--font-body); font-size: 22px; font-weight: 750; letter-spacing: -0.02em; line-height: 1.2;
   color: var(--text); overflow-wrap: break-word; text-wrap: balance;
 }
-html body.powa-app #youArea.you-flat .you-sub { margin-top: 2px; font-size: 15px; color: var(--text-2); }
+html body.powa-app #youArea.you-flat .you-sub { margin-top: 2px; font-size: 15px; line-height: 1.35; color: var(--text-2); overflow-wrap: break-word; }
+html body.powa-app #youArea.you-flat .you-sub + .you-sub { margin-top: 0; color: var(--text-3); }
 /* Instagram / TikTok: one row of round icon buttons (the handle stays as the accessible name), as before. */
 html body.powa-app #youArea.you-flat .social-chips { flex-wrap: nowrap; gap: 8px; margin: 8px 0 0; padding: 0; }
 html body.powa-app #youArea.you-flat .social-chips .ig-chip { position: relative; flex: none; width: 40px; height: 40px; min-width: 0; padding: 0; justify-content: center; border-radius: 999px; }

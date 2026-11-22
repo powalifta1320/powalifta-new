@@ -12876,7 +12876,9 @@ function renderYouHub(container, model) {
   head.appendChild(av);
   const id = el('div', { class: 'you-id' });
   id.appendChild(el('h2', {}, model.name || 'You'));
-  if (model.sub) id.appendChild(el('div', { class: 'you-sub' }, model.sub));
+  // flat: "83 kg class · Iron Temple Barbell" is two facts, so two lines (it wrapped mid-phrase beside Edit).
+  if (model.sub && flat) String(model.sub).split(' · ').filter(Boolean).forEach(p => id.appendChild(el('div', { class: 'you-sub' }, p)));
+  else if (model.sub) id.appendChild(el('div', { class: 'you-sub' }, model.sub));
   const igc = uiSocialChips(model);   // Instagram + TikTok, whichever they have
   if (igc) id.appendChild(igc);
   head.appendChild(id);

@@ -33,6 +33,7 @@
 <link rel="stylesheet" href="train.css"><!-- TRAIN v10: the session screen's own small system; replaces the Train rules in styles.css (last on purpose) -->
 <link rel="stylesheet" href="progress.css"><!-- PROGRESS v2: Overview in Train v10's system (sections, hairline ledgers, lifted before estimated) -->
 <link rel="stylesheet" href="you.css"><!-- YOU v2: no hero card, figures on one line, plain rows, real switches (#youArea.you-flat) -->
+<link rel="stylesheet" href="club.css"><!-- CLUB v2: off its cards, posts on hairlines, the board a ledger (#clubArea.club-flat) -->
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
 <script>/* Plausible counts a page by its path (utm_ tags kept): never its query or hash, which carry reset, sign-in and email tokens; an invite link counts as /j/ (sweep 2026-10-28 #13) */window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)};plausible('pageview',{u:location.origin+location.pathname.replace(/^\/j\/[^/]+/,'/j/')+(location.search.match(/[?&]utm_[a-z]+=[^&#]*/g)||[]).join('').replace(/^&/,'?')})</script><script defer data-domain="powalifta.com" src="https://plausible.io/js/script.manual.js"></script>
 <script defer src="error-log.js"></script>
@@ -143,8 +144,8 @@
     <!-- CLUB — non-coaching community: your club's board + this week (clubs.js) -->
     <section data-pane="club" id="pane-club" role="tabpanel" aria-labelledby="tab-club" tabindex="0" class="hidden">
       <div class="dash-header"><div><h2>Club</h2></div></div>
-      <div id="challengeArea"></div><!-- COACH CHALLENGES (challenges.js): above the club, never inside it -->
-      <div id="clubArea"></div>
+      <div id="challengeArea" class="club-flat"></div><!-- COACH CHALLENGES (challenges.js): above the club, never inside it -->
+      <div id="clubArea" class="club-flat"></div><!-- .club-flat: the lifter's Club off its cards (club.css, clubs.js flatOn) -->
     </section>
 
     <!-- YOU — profile, numbers, and everything that isn't training (app.js renderYouHub) -->
