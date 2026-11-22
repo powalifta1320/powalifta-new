@@ -12859,9 +12859,14 @@ const YOU_ROW_META = {
 function renderYouHub(container, model) {
   if (!container) return;
   container.innerHTML = '';
+  // model.flat (the lifter's You, 20 Nov: "way less AI generated"): no hero card. The head is a row (photo, name,
+  // Edit), the figures one line between hairlines, the lists plain rows with no icon tiles, and an On/Off row a
+  // real switch. you.css styles it under #youArea.you-flat. The coach's You (no flat) is unchanged.
+  const flat = !!model.flat;
+  container.classList.toggle('you-flat', flat);
   // Who you are, in the screen's hue: avatar, name, the three numbers that
   // matter, and the one thing worth doing from here.
-  const hero = el('div', { class: 'ui-hero you-hero' });
+  const hero = el('div', { class: flat ? 'you-top' : 'ui-hero you-hero' });
   const head = el('div', { class: 'you-head' });
   const av = el(model.onAvatar ? 'button' : 'div', { class: 'you-av' + (model.onAvatar ? ' is-tap' : '') });
   if (model.onAvatar) { av.setAttribute('type', 'button'); av.setAttribute('aria-label', 'Change profile photo'); av.addEventListener('click', model.onAvatar); }
@@ -12875,6 +12880,12 @@ function renderYouHub(container, model) {
   const igc = uiSocialChips(model);   // Instagram + TikTok, whichever they have
   if (igc) id.appendChild(igc);
   head.appendChild(id);
+  if (flat && model.edit) {   // flat: Edit sits in the head, as on any profile screen
+    const e = el('button', { class: 'you-edit', type: 'button' }, 'Edit');
+    e.setAttribute('aria-label', 'Edit profile');
+    e.addEventListener('click', model.edit);
+    head.appendChild(e);
+  }
   hero.appendChild(head);
   if (model.stats && model.stats.length) {
     const st = el('div', { class: 'rh-stats you-stats-v3' });
@@ -12886,7 +12897,7 @@ function renderYouHub(container, model) {
     });
     hero.appendChild(st);
   }
-  if (model.action || model.edit || model.primary) {
+  if (!flat && (model.action || model.edit || model.primary)) {
     const acts = el('div', { class: 'you-actions' });
     if (model.primary) {
       const pr = el('button', { class: 'ca-btn is-red you-primary', type: 'button', html: (model.primary.icon || '') + '<span>' + escHtml(model.primary.label) + '</span>' });
@@ -12917,7 +12928,7 @@ function renderYouHub(container, model) {
     rows.forEach(r => {
       const row = el('button', { class: 'you-row' + (r.tone ? ' tone-' + r.tone : ''), type: 'button' });
       if (r.id) row.id = r.id;
-      const meta = r.icon ? { tint: r.tint || 'gray', icon: () => r.icon } : YOU_ROW_META[r.label];
+      const meta = flat ? null : r.icon ? { tint: r.tint || 'gray', icon: () => r.icon } : YOU_ROW_META[r.label];   // flat: no icon tiles
       if (meta) row.appendChild(el('span', { class: 'yr-ic t-' + meta.tint, html: meta.icon() || '' }));
       if (r.sub) {
         const tx = el('span', { class: 'yr-label yr-two' });
@@ -12927,7 +12938,18 @@ function renderYouHub(container, model) {
       } else row.appendChild(el('span', { class: 'yr-label' }, r.label));
       const v = el('span', { class: 'yr-value' + (r.warn && !r.sub ? ' is-warn' : '') }, r.value == null ? '' : String(r.value));
       row.appendChild(v);
-      if (r.tone !== 'plain') row.insertAdjacentHTML('beforeend', _YOU_CHEV);
+      // flat: a row whose value is On / Off is a setting, so it is drawn as a switch (the row stays the button; its
+      // own handler still flips it and writes On / Off, and the switch follows the text, also when filled in late).
+      const isToggle = flat && /^(On|Off|…)$/.test(String(r.value == null ? '' : r.value));
+      if (isToggle) {
+        const sw = el('span', { class: 'yr-switch', 'aria-hidden': 'true' }, el('i'));
+        row.appendChild(sw);
+        row.classList.add('is-toggle');
+        row.setAttribute('role', 'switch');
+        const sync = () => { const t = v.textContent.trim(); const on = t === 'On'; sw.classList.toggle('on', on); sw.classList.toggle('is-wait', t !== 'On' && t !== 'Off'); row.setAttribute('aria-checked', on ? 'true' : 'false'); };
+        sync();
+        try { new MutationObserver(sync).observe(v, { childList: true, characterData: true, subtree: true }); } catch (e) {}
+      } else if (r.tone !== 'plain') row.insertAdjacentHTML('beforeend', _YOU_CHEV);
       row.addEventListener('click', () => r.onClick && r.onClick(row, v));
       list.appendChild(row);
     });
