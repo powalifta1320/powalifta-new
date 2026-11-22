@@ -839,6 +839,10 @@
     return seg;
   }
 
+  // The lifter's Club on the phone (athlete.html marks #clubArea with .club-flat, 22 Nov): no hero card, the name
+  // first, the board a ledger from rank 1 with no podium. club.css draws it; the coach's phone and laptop are as before.
+  function flatOn() { return !!(_container && _container.classList && _container.classList.contains('club-flat')); }
+
   function renderClub(root) {
     try { localStorage.removeItem('powa-club-code'); } catch (e) {}   // already in a club
     if (deskOn()) { renderClubDesk(root); return; }
@@ -846,20 +850,22 @@
     const { club, role, members } = _data;
     const staff = role === 'owner' || role === 'admin';
     const wk = mondayISO();
+    const flat = flatOn();
     root.innerHTML = '';
 
     // The club card: crest, name + a round Invite (share) button, what it's
     // about, this week in three numbers. The red action is the composer's +.
     const pulse = clubWeekPulse(members, wk);
-    const hero = el('div', { class: 'ui-hero club-hero' });
+    const hero = el('div', { class: flat ? 'club-top' : 'ui-hero club-hero' });
     const top = el('div', { class: 'club-hero-top' });
     top.appendChild(el('span', { class: 'club-crest', 'aria-hidden': 'true' }, initials(club.name || 'Club')));
     const idc = el('div', { class: 'club-hero-id' });
     // City only up here: the member count lives in the one line about the week below.
     const meta = el('div', { class: 'ui-hero-label' }, club.city || 'Club');
     if (club.visibility === 'private') meta.insertAdjacentHTML('beforeend', '<span class="club-priv">' + IC.lock + 'Private</span>');
-    idc.appendChild(meta);
-    idc.appendChild(el('h2', { class: 'club-hero-name' }, club.name));
+    // flat: the name, then where (a profile reads name first); the card keeps the city above
+    if (flat) { idc.appendChild(el('h2', { class: 'club-hero-name' }, club.name)); idc.appendChild(meta); }
+    else { idc.appendChild(meta); idc.appendChild(el('h2', { class: 'club-hero-name' }, club.name)); }
     top.appendChild(idc);
     const invite = el('button', { class: 'club-invite-icon', type: 'button', 'aria-label': 'Invite lifters to ' + club.name, html: IC.share });
     invite.addEventListener('click', () => openInviteSheet(club));
@@ -1284,7 +1290,7 @@
     if (_mode === 'week') { const ch = challengeCard(members, wk); if (ch) root.appendChild(ch); }
 
     const ranked = rankClubMembers(members, _mode, wk);
-    const pod = podium(ranked, _mode, wk);
+    const pod = flatOn() ? null : podium(ranked, _mode, wk);   // flat: one ledger from rank 1, no podium
     if (pod) root.appendChild(pod);
     const board = el('div', { class: 'club-board ui-list' });
     const onPodium = new Set(pod ? ranked.filter(m => m.rank != null).slice(0, 3).map(m => m.userId) : []);

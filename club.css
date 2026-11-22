@@ -1,0 +1,175 @@
+/* =====================================================================
+   CLUB v2 (22 Nov 2026). The lifter's Club in Train v10's system (train.css, progress.css, you.css): no cards.
+   The club is named first (crest, name, city, Invite), the coach's challenge and the training buddy are rows
+   on hairlines, the composer is a row whose + is the screen's one crimson, each post is a section on a hairline
+   with its lift line set as Train sets it (dot, name, weight × reps, RPE as text), and the board is one ledger
+   from rank 1 (no podium; clubs.js flatOn), first place in the club's gold.
+   Scoped to #clubArea.club-flat and #challengeArea.club-flat, which only athlete.html sets, so the coach's
+   phone and laptop Club are untouched. Every button, sheet and menu stays; only how they are drawn changes.
+     text    22 name · 19 section · 16 row · 15 body · 13 meta · 28 the lift's numbers
+     space   4 · 8 · 12 · 16 · 24 · 32
+   ===================================================================== */
+
+/* ---- who the club is: crest, name, city, Invite; a line about the week ---- */
+html body.powa-app #clubArea.club-flat .club-top { padding: 4px 0 0; }
+html body.powa-app #clubArea.club-flat .club-hero-top { display: flex; align-items: center; gap: 12px; }
+html body.powa-app #clubArea.club-flat .club-crest {
+  width: 48px; height: 48px; border-radius: 14px; transform: none; font-size: 17px;
+  background: color-mix(in srgb, var(--acc) 15%, transparent); color: var(--gold); box-shadow: none;   /* --gold: the legible gold in both themes (--acc stays bright in light) */
+}
+html body.powa-app #clubArea.club-flat .club-hero-id { flex: 1 1 auto; min-width: 0; }
+html body.powa-app #clubArea.club-flat .club-hero-name {
+  margin: 0; font-family: var(--font-body); font-stretch: normal; font-size: 22px; font-weight: 750; line-height: 1.2;
+  letter-spacing: -0.02em; text-transform: none; color: var(--text); overflow-wrap: break-word; text-wrap: balance;
+}
+html body.powa-app #clubArea.club-flat .club-top .ui-hero-label {
+  display: flex; align-items: center; gap: 8px; margin-top: 2px;
+  font-size: 15px; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--text-2);
+}
+html body.powa-app #clubArea.club-flat .club-invite-icon {
+  width: 44px; height: 44px; margin: 0; background: var(--fill-2); box-shadow: none; color: var(--text);
+  transition: background-color 0.15s linear;
+}
+html body.powa-app #clubArea.club-flat .club-invite-icon:active { transform: none; background: var(--fill-4); }
+html body.powa-app #clubArea.club-flat .club-desc { margin: 12px 0 0; font-size: 15px; line-height: 1.45; color: var(--text-2); max-width: 60ch; }
+html body.powa-app #clubArea.club-flat .club-stack { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+html body.powa-app #clubArea.club-flat .club-stack .cs-av { box-shadow: 0 0 0 2.5px var(--bg); }
+html body.powa-app #clubArea.club-flat .club-stack .cs-txt { font-size: 15px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+/* ---- the coach's challenge (challenges.js) and the training buddy: rows on hairlines ---- */
+html body.powa-app #challengeArea.club-flat .chl-lifter { margin: 0 0 20px; }
+html body.powa-app #challengeArea.club-flat .chl-card.chl-mine {
+  grid-template-columns: 24px minmax(0, 1fr) 18px; column-gap: 12px; min-height: 64px; padding: 12px 2px;
+  border: 0; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); border-radius: 0;
+  background: transparent; box-shadow: none; transition: background-color 0.15s linear;
+}
+html body.powa-app #challengeArea.club-flat .chl-mine:active { transform: none; background: var(--fill-1); }
+html body.powa-app #challengeArea.club-flat .chl-mine-ic { width: 24px; height: 24px; border-radius: 0; background: transparent; }
+html body.powa-app #challengeArea.club-flat .chl-mine-name { font-size: 16px; font-weight: 650; }
+html body.powa-app #clubArea.club-flat .club-buddy {
+  margin: 20px 0 0; padding: 12px 2px; min-height: 64px;
+  border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); border-radius: 0; background: transparent; box-shadow: none;
+}
+html body.powa-app #clubArea.club-flat .cbud-t b { font-size: 16px; }
+
+/* ---- Feed | Board ---- */
+html body.powa-app #clubArea.club-flat .club-view-seg { margin: 24px 0 4px; }
+
+/* ---- the composer: a row, its + the one crimson (no glow) ---- */
+html body.powa-app #clubArea.club-flat .club-compose {
+  min-height: 64px; margin: 0; padding: 12px 2px; gap: 12px;
+  border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; background: transparent; box-shadow: none;
+  color: var(--text-3); font-size: 16px; transition: background-color 0.15s linear;
+}
+html body.powa-app #clubArea.club-flat .club-compose:active { transform: none; background: var(--fill-1); }
+html body.powa-app #clubArea.club-flat .club-compose .cc-plus { box-shadow: none; }
+
+/* ---- posts: sections on hairlines ---- */
+html body.powa-app #clubArea.club-flat .club-feed { gap: 0; }
+html body.powa-app #clubArea.club-flat .cp-card,
+html body.powa-app #clubArea.club-flat .cp-card.is-pr {
+  padding: 16px 2px 16px; border: 0; border-bottom: 1px solid var(--hair); border-radius: 0;
+  background: transparent; box-shadow: none;
+}
+html body.powa-app #clubArea.club-flat .cp-card.is-pr .cp-who span { color: var(--text-3); }
+html body.powa-app #clubArea.club-flat .cp-who b { font-size: 16px; }
+html body.powa-app #clubArea.club-flat .cp-who b .cp-role {   /* Owner / Admin: a word beside the name, as on the board */
+  margin-left: 8px; padding: 0; border-radius: 0; background: transparent; box-shadow: none;
+  font-size: 13px; font-weight: 600; font-style: normal; letter-spacing: 0; text-transform: none; color: var(--text-3);
+}
+/* the lift line, as Train sets a set: no tinted plate under it */
+html body.powa-app #clubArea.club-flat .cp-lift,
+html body.powa-app #clubArea.club-flat .cp-card .cp-lift.has-bar {
+  margin-top: 12px; padding: 0; border-radius: 0; background: transparent; box-shadow: none;
+}
+html body.powa-app #clubArea.club-flat .cp-card .cp-lift.has-bar { padding-right: 96px; }
+html body.powa-app #clubArea.club-flat .cp-bar { right: 0; height: 52px; }
+html body.powa-app #clubArea.club-flat .cp-ex { gap: 8px; }
+html body.powa-app #clubArea.club-flat .cp-ex-name { font-size: 16px; font-weight: 650; }
+html body.powa-app #clubArea.club-flat .cp-nums { gap: 0 8px; margin-top: 4px; }
+html body.powa-app #clubArea.club-flat .cp-nums b { font-size: 28px; font-weight: 750; }
+html body.powa-app #clubArea.club-flat .cp-nums small { font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-3); }
+html body.powa-app #clubArea.club-flat .cp-nums i { font-size: 17px; color: var(--text-3); }
+/* RPE as words beside the set, not a chip */
+html body.powa-app #clubArea.club-flat .cp-rpe {
+  margin-left: 12px; align-self: baseline; padding: 0; border-radius: 0; background: transparent;
+  font-size: 15px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-3);
+}
+html body.powa-app #clubArea.club-flat .cp-rpe b { font-size: 17px; font-weight: 700; color: var(--text-2); }
+html body.powa-app #clubArea.club-flat .cp-e1 { margin-top: 4px; font-size: 13px; color: var(--text-3); }
+/* PR: the gold word and its trophy, no glowing pill */
+html body.powa-app #clubArea.club-flat .cp-pr {
+  padding: 0; background: transparent; box-shadow: none; color: var(--pr);
+  font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none;
+}
+html body.powa-app #clubArea.club-flat .cp-cap { margin: 12px 0 0; max-width: 60ch; }
+html body.powa-app #clubArea.club-flat .cp-reacts { margin-top: 12px; }
+
+/* ---- the board: one ledger from rank 1 ---- */
+html body.powa-app #clubArea.club-flat .club-rank-seg { margin-top: 12px; }
+html body.powa-app #clubArea.club-flat .club-board-note { margin: 8px 2px 12px; font-size: 13px; line-height: 1.45; color: var(--text-3); }
+html body.powa-app #clubArea.club-flat .club-ch,
+html body.powa-app #clubArea.club-flat .club-champ {
+  margin: 0 0 16px; padding: 12px 2px; border: 0; border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair);
+  border-radius: 0; background: transparent; box-shadow: none;
+}
+html body.powa-app #clubArea.club-flat .club-ch-ic { width: 24px; height: 24px; border: 0; border-radius: 0; background: transparent; box-shadow: none; color: var(--pr); }
+html body.powa-app #clubArea.club-flat .club-board {
+  border: 0; border-top: 1px solid var(--hair); border-radius: 0; background: transparent; box-shadow: none; overflow: visible;
+}
+/* after the challenge (or last season's champion) the board needs no second top line */
+html body.powa-app #clubArea.club-flat :is(.club-ch, .club-champ) + .club-board { border-top: 0; }
+html body.powa-app #clubArea.club-flat .club-board .club-row {
+  grid-template-columns: 28px 40px minmax(0, 1fr) auto; gap: 12px; min-height: 64px; padding: 12px 2px;
+  border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; background: transparent;
+  transition: background-color 0.15s linear;
+}
+html body.powa-app #clubArea.club-flat .club-board .club-row::after { content: none; }
+html body.powa-app #clubArea.club-flat .club-board .club-row:active { background: var(--fill-1); }
+html body.powa-app #clubArea.club-flat .club-board .club-row.is-me { background: var(--fill-1); }
+html body.powa-app #clubArea.club-flat .club-board .cr-av { box-shadow: none; }   /* your row says You; no ring on the face */
+html body.powa-app #clubArea.club-flat .cr-rank,
+html body.powa-app #clubArea.club-flat .cr-rank:is(.gold, .silver, .bronze) {
+  width: auto; height: auto; border-radius: 0; background: transparent; box-shadow: none;
+  font-family: var(--font-num); font-stretch: var(--num-stretch, 112%); font-size: 17px; font-weight: 700; color: var(--text-3);
+}
+html body.powa-app #clubArea.club-flat .club-row.medal .cr-rank { color: var(--text); }
+html body.powa-app #clubArea.club-flat .club-row.medal.gold .cr-rank,
+html body.powa-app #clubArea.club-flat .club-row.medal.gold .cr-val b { color: var(--gold); }
+html body.powa-app #clubArea.club-flat .cr-name { font-size: 16px; font-weight: 650; }
+/* You / Owner: words, not white tags in tracked capitals */
+html body.powa-app #clubArea.club-flat .cr-name em,
+html body.powa-app #clubArea.club-flat .cr-name em.cr-tag {
+  padding: 0; border-radius: 0; background: transparent; box-shadow: none;
+  font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-3);
+}
+html body.powa-app #clubArea.club-flat .cr-meta { font-size: 13px; }
+html body.powa-app #clubArea.club-flat .cr-val b { display: inline; font-size: 19px; font-weight: 700; }
+html body.powa-app #clubArea.club-flat .cr-val small { margin-left: 4px; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text-3); }
+/* club records: a ledger (lift and who | the number), lift in its own colour */
+html body.powa-app #clubArea.club-flat .club-records { display: block; border-top: 1px solid var(--hair); }
+html body.powa-app #clubArea.club-flat .crec {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "lbl val" "who val"; align-items: center;
+  column-gap: 12px; min-height: 64px; padding: 12px 2px; overflow: visible;
+  border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; background: transparent;
+}
+html body.powa-app #clubArea.club-flat .crec-lbl { grid-area: lbl; font-size: 16px; font-weight: 650; }
+html body.powa-app #clubArea.club-flat .crec-val { grid-area: val; margin: 0; font-size: 21px; font-weight: 700; text-align: right; }
+html body.powa-app #clubArea.club-flat .crec-who { grid-area: who; margin-top: 2px; }
+html body.powa-app #clubArea.club-flat .club-fine { font-size: 13px; line-height: 1.45; max-width: 60ch; }
+
+/* ---- the foot: the code, Manage / Leave / Report ---- */
+html body.powa-app #clubArea.club-flat .club-foot { margin: 24px 2px 8px; padding-top: 4px; border-top: 1px solid var(--hair); }
+html body.powa-app #clubArea.club-flat .club-code { font-size: 15px; letter-spacing: 0; }
+html body.powa-app #clubArea.club-flat .club-link { min-height: 44px; padding: 0 4px; font-size: 15px; }
+
+@media (hover: hover) {
+  html body.powa-app #clubArea.club-flat :is(.club-compose, .club-board .club-row):hover,
+  html body.powa-app #challengeArea.club-flat .chl-mine:hover { background: var(--fill-1); }
+}
+:is(html body.powa-app #clubArea.club-flat :is(.club-compose, .club-row, .club-invite-icon, .club-link),
+    html body.powa-app #challengeArea.club-flat .chl-mine):focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) {
+  html body.powa-app #clubArea.club-flat :is(.club-compose, .club-row, .club-invite-icon),
+  html body.powa-app #challengeArea.club-flat .chl-mine { transition: none; }
+}
