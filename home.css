@@ -31,7 +31,11 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);       /* state changes and presses: strong ease-out, no overshoot */
   --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);     /* things entering (the motion brief) */
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);   /* moving on screen */
-  --t-press: 140ms; --t-state: 220ms;
+  /* The shared interaction tokens (MOTION.md, 23 Nov): presses and hovers are frequent (short), windows are transitions. */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --dur-press: 110ms; --dur-hover: 120ms; --dur-fast: 150ms; --dur-pop: 180ms; --dur-pop-out: 110ms;
+  --dur-sheet: 260ms; --dur-sheet-out: 160ms; --dur-move: 220ms; --dur-moment: 700ms; --press-scale: 0.97;
+  --t-press: var(--dur-press); --t-state: 220ms;
   /* The floors and surfaces (the app's dark): the gym, the coach's graphite, a card raised on it, the dark desk's own
      ground (every window onto Sam's screen), the platform. */
   --floor: #0b0b0c; --desk: #141416; --raised: #1b1b1e; --screen: #0c0c0e; --black: #030304;
@@ -119,6 +123,13 @@ body.home::before, body.home::after { content: none; display: none; }   /* the a
 @media (hover: hover) and (pointer: fine) { .quiet:hover { text-decoration-color: currentColor; } }
 .cta { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s4); }
 .cta-note { font-size: 14px; font-weight: 550; color: var(--text-3); }
+/* the iPhone app under the way in (the owner, 23 Nov): a quiet outlined pill, the crimson stays Start free's; Android's month beside it */
+.get-app { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s3); margin-top: var(--s3); }
+.app-dl { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px 0 14px; border-radius: 999px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.24); color: var(--text); font-size: 15px; font-weight: 650; text-decoration: none; transition: background-color 120ms ease, transform 120ms ease; }
+.app-dl svg { flex: none; margin-top: -2px; }
+.app-dl:active { transform: scale(0.97); }
+@media (hover: hover) and (pointer: fine) { .app-dl:hover { background: rgba(255, 255, 255, 0.07); } }
+.app-soon { display: flex; flex-direction: column; gap: 2px; font-size: 14px; font-weight: 550; line-height: 1.35; color: var(--text-3); white-space: nowrap; }
 /* The three demos beside Start free: quiet words, never a second red. Each link is 44 px tall to the touch. */
 .demo-pick { display: inline-flex; align-items: center; flex-wrap: wrap; column-gap: 2px; font-size: 16px; font-weight: 600; }
 .demo-pick .dp-l { margin-right: 2px; color: var(--text-3); font-weight: 550; }
@@ -157,6 +168,12 @@ html.js .bar:not(.has-pill) .bar-pill { opacity: 0; transform: translateY(-4px);
    ACT ONE: the flow (the still, phones, tablets, short laptops). The stage (below) re-places it on laptops.
    ===================================================================== */
 .s-home .act { position: relative; z-index: 3; isolation: isolate; padding: 0; }
+/* 24 Nov (the owner: "some red gradient", then "in the bg so it isn't solid black"): the opening's whole background is a
+   dark crimson-black, deepest at the top behind the headline and the laptop, easing to the page's black as the act ends */
+.s-home .act::before { content: ''; position: absolute; z-index: -1; inset: 0; pointer-events: none;
+  background: radial-gradient(70% 55vh at 18% 0%, rgba(220, 38, 55, 0.26), transparent 75%), radial-gradient(55% 50vh at 80% 8%, rgba(220, 38, 55, 0.13), transparent 72%),
+    linear-gradient(180deg, rgba(220, 38, 55, 0.12) 0, rgba(220, 38, 55, 0.07) 70vh, rgba(220, 38, 55, 0.03) 140vh, transparent 100%); }
+@media (prefers-color-scheme: light) { html:not(.native) .s-home .act::before { background: radial-gradient(70% 55vh at 18% 0%, rgba(220, 38, 55, 0.14), transparent 75%), radial-gradient(55% 50vh at 80% 8%, rgba(220, 38, 55, 0.07), transparent 72%), linear-gradient(180deg, rgba(220, 38, 55, 0.07) 0, rgba(220, 38, 55, 0.04) 70vh, transparent 100%); } }
 .stage { position: relative; padding-top: calc(var(--fold) - var(--ph) * var(--pin) + var(--ph) + 44px); }
 .open-copy { position: absolute; left: calc(var(--fx) + var(--gut)); top: calc(64px + clamp(32px, 8vh, 96px)); width: min(var(--fw) * 0.37, 548px); z-index: 4; }
 .lede { margin-top: var(--s3); max-width: 25em; font-size: clamp(17px, 0.95rem + 0.3vw, 19px); line-height: 1.5; color: var(--text-2); text-wrap: pretty; }
@@ -267,17 +284,17 @@ html.m .hl { display: block; position: absolute; z-index: 2; left: calc(var(--x)
 .fw-live { display: none; position: absolute; inset: 0; overflow: hidden; background: var(--screen); }
 html.m .fw-a .fw-still { display: none; }
 html.m .fw-a .fw-live { display: block; }
-.fw-desk { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; transform: translate(calc(-240px * var(--fk, 1)), calc(-56px * var(--fk, 1))) scale(var(--fk, 1)); }
+.fw-desk { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; transform-origin: 0 0; transform: translate(calc(-68px * var(--fk, 1)), calc(-56px * var(--fk, 1))) scale(var(--fk, 1)); }
 .fw-desk picture:where(:not(.layer)), .fw-base { position: absolute; left: 0; top: 0; width: 1440px; height: 900px; max-width: none; }
 .fw-ov { opacity: 0; }   /* the Overview, over the list's screen: the script brings it in as the window moves on to Needs you */
 /* Needs you as a figure of its own (the still), the chain's numbers beside its rows (a margin keeps them clear of the
-   screen's own edge): the Overview's table from its title to under the sixth row, 780 x 440 desk px at up to 0.72
-   (phones: the lifter and why-now columns, 464 x 440). Every lifter the chain names is in view. */
+   screen's own edge): the Overview's table from its title to under the sixth row, 952 x 512 desk px at up to 0.72
+   (phones: the lifter and why-now columns, 632 x 512). Every lifter the chain names is in view. */
 .fw-port-list { width: min(46vw, 594px); max-width: 594px; aspect-ratio: auto; padding-left: 34px; overflow: visible; background: transparent; box-shadow: none; border-radius: 0; }
-.fw-port-list picture { display: block; overflow: hidden; aspect-ratio: 780 / 440; border-radius: 16px; background: var(--screen); box-shadow: var(--pane); }
+.fw-port-list picture { display: block; overflow: hidden; aspect-ratio: 952 / 512; border-radius: 16px; background: var(--screen); box-shadow: var(--pane); }
 .fw-port-list img { width: 100%; }
-/* The pins beside the table's rows: light discs with ink numbers, as the phone's (the rows' own geometry, out of 440). */
-.fpin { position: absolute; left: 0; top: calc(var(--y) / 440 * 100%); display: grid; place-items: center; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%; background: #f4f4f6; color: #0b0b0d; font: 800 12px/1 var(--font-num); }
+/* The pins beside the table's rows: light discs with ink numbers, as the phone's (the rows' own geometry, out of 512). */
+.fpin { position: absolute; left: 0; top: calc(var(--y) / 512 * 100%); display: grid; place-items: center; width: 22px; height: 22px; margin-top: -11px; border-radius: 50%; background: #f4f4f6; color: #0b0b0d; font: 800 12px/1 var(--font-num); }
 .fpin::before { content: attr(data-n); }
 .fw-b .cap { margin-top: 14px; padding-left: 34px; }
 .was { position: absolute; max-width: none; opacity: 0; pointer-events: none; }
@@ -369,18 +386,21 @@ html.m .tl-bub img { width: 100%; aspect-ratio: 393 / 852; }
 .next-head .lead { grid-column: 7 / span 6; max-width: 36em; }
 .wk { margin-top: var(--s4); width: min(100%, 880px); }
 /* A window onto Sam's Programs sheet on the new coach website, Marcus's week 3 (the crop is 844 x 590.8 desk px: the top
-   bar with its action, the week's bar, his message, the squat day and the bench day; the page's 10:7). 1cqw here is 8.44
+   bar with its action, the week's bar, his message, the squat day and the bench day; the page's 10:7). 1cqw here is 13.4
    desk px, so the page's own parts are drawn in the sheet's px (cap-week2.mjs, mkimg.py week2). */
 .wk-port { position: relative; overflow: hidden; border-radius: 18px; outline-offset: 4px; background: var(--screen); box-shadow: var(--pane); }
 .wk-in { position: relative; aspect-ratio: 800 / 560; container-type: inline-size; }
 .wk-in picture, .wk-in img { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* What week 2 lifted on his bench (152.5 x 3 @9.5 where Sam wrote 8), then week 3's load on the same line, his rule's 145. */
-.why { position: absolute; left: 22.275%; top: 87.745%; width: 13.389%; height: 4.875%; border-radius: calc(8 / 8.44 * 1cqw); box-shadow: 0 0 0 2px rgba(244, 244, 246, 0.85); opacity: 0; visibility: hidden; pointer-events: none; }
-.tap { position: absolute; left: 63.626%; top: 86.290%; width: 10.664%; height: 7.786%; border-radius: calc(8 / 8.44 * 1cqw); box-shadow: 0 0 0 2px rgba(244, 244, 246, 0.85); opacity: 0; pointer-events: none; }
+.why { position: absolute; left: 16.045%; top: 68.998%; width: 7.888%; height: 2.942%; border-radius: calc(8 / 13.4 * 1cqw); box-shadow: 0 0 0 2px rgba(244, 244, 246, 0.85); opacity: 0; visibility: hidden; pointer-events: none; }
+.tap { position: absolute; left: 42.313%; top: 68.550%; width: 6.716%; height: 3.838%; border-radius: calc(8 / 13.4 * 1cqw); box-shadow: 0 0 0 2px rgba(244, 244, 246, 0.85); opacity: 0; pointer-events: none; }
 /* The sheet's own action (the crimson primary in its top bar, left out of the picture), drawn by the page so one crimson
    per screen holds: Send 4 changes to Marcus, where the sheet has it, in its type (15 px, 600, a 36 px pill). */
-.pub { position: absolute; right: 1.896%; top: 1.693%; width: 25.261%; height: calc(36 / 8.44 * 1cqw); display: inline-flex; align-items: center; justify-content: center; padding: 0 calc(16 / 8.44 * 1cqw); border-radius: 999px;
-  color: #fff; font-size: calc(15 / 8.44 * 1cqw); font-weight: 600; white-space: nowrap; isolation: isolate; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45)); }
+.pub { position: absolute; right: 1.194%; top: 1.706%; width: 15.910%; height: calc(40 / 13.4 * 1cqw); display: inline-flex; align-items: center; justify-content: center; padding: 0 calc(16 / 13.4 * 1cqw); border-radius: 999px;
+  color: #fff; font-size: calc(15 / 13.4 * 1cqw); font-weight: 600; white-space: nowrap; isolation: isolate; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45)); }
+/* The coach website's dark look sits its toolbar's controls 8 px inside its glass window (26 Nov): in the dark pictures the
+   Send button and Lifters' counter are 8 px lower than in the light ones (top 1.706% here, 0.853% in light; 14 px, 6 px). */
+.fw-desk img.was-pos { top: 14px; }
 .pub::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: linear-gradient(180deg, var(--act-top), var(--act-bot)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2); }
 
 /* =====================================================================
@@ -522,8 +542,6 @@ html.m .tl-bub img { width: 100%; aspect-ratio: 393 / 852; }
 html.m .lf-still { display: none; }
 html.m .lf-base { display: block; }
 html.m .lf-l { display: block; position: absolute; z-index: 2; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); pointer-events: none; }
-.lf-plate { width: calc(128 * var(--u)); height: calc(128 * var(--u)); filter: drop-shadow(0 calc(18 * var(--u)) calc(30 * var(--u)) rgba(242, 194, 91, 0.25)); will-change: transform; }
-.lf-plate svg { width: 100%; height: 100%; }
 /* The number and the jump in the app's own type (styles.css .prm-num, .prm-delta). */
 .lf-n { font-family: var(--font-num); font-size: calc(88 * var(--u)); font-weight: 800; font-stretch: 104%; line-height: 1; letter-spacing: -0.04em; color: #f4f4f6; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .lf-d { padding: 0.3333em 0.8em; border-radius: 999px; background: rgba(52, 217, 130, 0.14); color: #34d982; font-family: var(--font-body); font-size: calc(15 * var(--u)); font-weight: 750; line-height: 1.6; letter-spacing: -0.005em; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -775,7 +793,7 @@ html.m .hphone { animation: easeUp 1200ms var(--ease-enter) 320ms both; }
   .fw-still { display: block; width: 756px; }
   .fw-still img { width: 756px; max-width: none; }
   .fw-port-list { width: 100%; height: auto; padding-left: 32px; }
-  .fw-port-list picture { aspect-ratio: 464 / 440; }
+  .fw-port-list picture { aspect-ratio: 632 / 512; }
   html.m .grp { width: var(--wp); }
   .chain { margin-top: var(--s3); }
   .chain li { column-gap: 12px; min-height: 44px; }
@@ -792,9 +810,9 @@ html.m .hphone { animation: easeUp 1200ms var(--ease-enter) 320ms both; }
      window has them (mkimg.py week2): 1cqw here is 6.08 desk px. The top bar is not in it, so no action is drawn. */
   .wk { width: auto; margin-inline: -16px; }
   .wk-port { border-radius: 0; }
-  .wk-in { aspect-ratio: 608 / 415; }
-  .why { left: 26.974%; top: 71.711%; width: 18.586%; height: 6.940%; border-radius: calc(8 / 6.08 * 1cqw); }
-  .tap { left: 84.375%; top: 69.639%; width: 14.803%; height: 11.084%; border-radius: calc(8 / 6.08 * 1cqw); }
+  .wk-in { aspect-ratio: 684.6 / 313; }
+  .why { left: 27.900%; top: 70.671%; width: 15.440%; height: 8.818%; border-radius: calc(8 / 6.846 * 1cqw); }
+  .tap { left: 79.316%; top: 69.329%; width: 13.146%; height: 11.502%; border-radius: calc(8 / 6.846 * 1cqw); }
   .pub { display: none; }
   .meet-lead { margin-top: 14px; margin-bottom: var(--s3); }
   .scene { grid-template-columns: minmax(0, 1fr); grid-template-areas: "mid" "phone" "board"; row-gap: 22px; }
@@ -940,6 +958,8 @@ body.home .foot { padding: 48px 0 32px; }
    loads there, and every rule is scoped to html:not(.native) besides.
    ===================================================================== */
 @media (prefers-color-scheme: light) {
+  html:not(.native) .pub { top: 0.853%; }
+  html:not(.native) .fw-desk img.was-pos { top: 6px; }
   :root:not(.native) {
     --sq: #0a86c9; --be: #6a4fe0; --dl: #a86f00; --c-gold: #8a5a00;   /* the app's light lift colours (liftColors); the desk's PR gold */
     --c-green: #0f7d47; --up: #0f7d47;
@@ -1034,6 +1054,8 @@ body.home .foot { padding: 48px 0 32px; }
 
   /* One crimson per screen: an action that steps back steps back to ink. */
   html:not(.native) .act-btn.is-quiet, html:not(.native) .pub.is-quiet { background: #0b0b0d; color: #f4f4f6; }
+  html:not(.native) .app-dl { box-shadow: inset 0 0 0 1px rgba(11, 11, 13, 0.22); }
+  @media (hover: hover) and (pointer: fine) { html:not(.native) .app-dl:hover { background: rgba(11, 11, 13, 0.05); } }
   html:not(.native) .pub.is-quiet { background: none; }
   html:not(.native) .pub.is-quiet::before { background: #0b0b0d; }
   html:not(.native) .log.is-quiet { background: #0b0b0d; color: #f4f4f6; box-shadow: 0 0 0 1px #0b0b0d, 0 1px 2px rgba(0, 0, 0, 0.3); }
@@ -1064,6 +1086,26 @@ body.home .foot { padding: 48px 0 32px; }
   html:not(.native) .bar .bar-pill:hover { filter: none; background-color: #2a2a30; }
   html:not(.native) body.home .modal-backdrop .sa-apple:hover { filter: brightness(1.25); }
 }
+
+/* ---------- How it answers (23 Nov; nothing here shows at rest)
+   A control that opens an account waits for the app (1.4 MB, fetched on intent): from the press it dims and says it is
+   working, so a slow line never looks like a dead click (index.html openModal sets aria-busy). */
+:is([data-intent], .act-btn, .bar-link, .bar-pill)[aria-busy="true"] { cursor: progress; opacity: 0.62; transition: opacity var(--dur-fast) var(--ease-out); animation: homeBusy 900ms ease-in-out 150ms infinite alternate; }
+@keyframes homeBusy { from { opacity: 0.62; } to { opacity: 0.38; } }   /* a slow line (about 5 s on 4G): it keeps saying so */
+/* Links press on the finger, not on release (the buttons already scale): a quick dim, back as it lifts. */
+.quiet:active, .demo-pick a:active { opacity: 0.6; transition: opacity 0s; }   /* the bar's and the footer's: site.css */
+/* Log set on Arjun's phone: the picture's button is 38 px tall; its tap area reaches 44 without changing the picture. */
+html.js .log-tap::after { content: ''; position: absolute; inset: -3px -2px; border-radius: inherit; }
+/* The account windows open from the middle as a transition (a 180 ms veil, the window 240 ms on the app's ease-out; no
+   ease-in) and close at once: the next thing the visitor does never waits on them. The dialog itself takes focus on a
+   touch screen (index.html) and draws no ring for it. */
+html:not(.native) body.home .modal-backdrop.open { animation: fadeIn var(--dur-pop) var(--ease-out); }
+html:not(.native) body.home .modal-backdrop.open .modal { animation: homeModalIn 240ms var(--ease-out); }
+@keyframes homeModalIn { from { opacity: 0; transform: translateY(12px) scale(0.985); } }
+body.home .modal[tabindex="-1"]:focus { outline: none; }
+/* The calculator, while a field can't make a max (empty, 0, reps under 1, RPE outside 5 to 10): the last answer waits, dimmed. */
+.mx .mx-n, .mx .mx-att, .mx .mx-bar { transition: opacity var(--dur-fast) var(--ease-out); }
+.mx.is-stale :is(.mx-n, .mx-att, .mx-bar) { opacity: 0.4; }
 
 /* ---------- Reduced motion: the designed still. No settle, no scroll play; every chapter at its last frame. */
 @media (prefers-reduced-motion: reduce) {

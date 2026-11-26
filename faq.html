@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- iPhone app: tag the document as native before first paint (same snippet as athlete.html). -->
 <script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}}catch(e){}})();</script>
-<title>FAQ | POWALIFTA</title>
+<title>Powerlifting Coaching App FAQ: RPE, e1RM, Pricing | POWALIFTA</title>
 <meta name="description" content="Common questions about POWALIFTA: what’s free, how RPE and the e1RM work, coaches and their lifters, the iPhone app and your data.">
 <meta property="og:title" content="POWALIFTA FAQ | How it works">
 <meta property="og:description" content="Common questions answered: what’s free, RPE and the e1RM, coaches and their lifters, the iPhone app and your data.">
@@ -16,6 +16,11 @@
   "@context": "https://schema.org",
   "@type": "FAQPage",
   "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Does it work with Apple Health?",
+      "acceptedAnswer": { "@type": "Answer", "text": "From December. The iPhone app reads sleep, resting heart rate and weigh-ins from Apple Health into each lifter’s readiness and writes sessions back as strength workouts; when a lifter shares it, their coach sees the same recovery. Nothing is read until the lifter switches it on." }
+    },
     {
       "@type": "Question",
       "name": "How is my e1RM calculated?",
@@ -110,7 +115,11 @@
     </div></details>
 
     <details class="q"><summary>Is there a mobile app?<i class="qi" aria-hidden="true"></i></summary><div class="qa">
-      <p>Yes, on iPhone: <a href="https://apps.apple.com/app/powalifta/id6788506689" target="_blank" rel="noopener">get POWALIFTA on the App Store</a>. On Android it runs in the phone’s browser: open the site in Chrome, tap ⋮ → Add to Home screen, and it opens like an app.</p>
+      <p>Yes, on iPhone: <a href="https://apps.apple.com/app/powalifta/id6788506689" target="_blank" rel="noopener">get POWALIFTA on the App Store</a>. On Android it runs in the phone’s browser: open the site in Chrome, tap ⋮ → Add to Home screen, and it opens like an app. The Android app comes in late December.</p>
+    </div></details>
+
+    <details class="q"><summary>Does it work with Apple Health?<i class="qi" aria-hidden="true"></i></summary><div class="qa">
+      <p>From December. The iPhone app reads sleep, resting heart rate and weigh-ins from Apple Health (smart scales included) into each lifter’s readiness, and writes their sessions back as strength workouts. When a coached lifter switches on sharing, their coach sees the same recovery on their roster, so a short night or a high resting heart rate shows up before the session does. Nothing is read until the lifter switches it on, and sleep and heart rate stay on the phone unless they share them.</p>
     </div></details>
 
     <details class="q"><summary>Is my data synced across devices?<i class="qi" aria-hidden="true"></i></summary><div class="qa">
@@ -164,7 +173,7 @@ document.querySelectorAll('details.q').forEach(d => {
   const body = d.querySelector('.qa');
   d.addEventListener('toggle', () => {
     if (!d.open || !body || !body.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    body.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
+    body.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });
   });
 });
 </script>

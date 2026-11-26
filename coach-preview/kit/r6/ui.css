@@ -67,7 +67,13 @@ body::before {
 /* the sidebar (20 Nov): folded to a rail of icons, each place in its own colour; it opens over the page while the
    pointer or the keyboard is in it, and a pin keeps it open (then the page makes room). The element is always the open
    width and is clipped to the rail, so opening moves no layout: only clip-path and opacity change. Every icon sits on
-   the rail's centre line; the words start on one line beside them. */
+   the rail's centre line; the words start on one line beside them.
+   23 Nov (the owner: it "doesn't always retract"): open is one class, .is-open, that desk.js sideBehaviour sets and
+   clears, never :hover or :focus-within, so a click inside, a finished navigation or a focus left behind can no longer
+   hold it open. desk.js opens it after the pointer has rested 70 ms (brushing past does nothing), or at once for the
+   keyboard; it closes the moment the pointer leaves and no key focus is in it. Open and close run on the drawer curve as
+   transitions, so a reversal mid-way carries on from where it is. .no-anim draws a state without moving (a page that
+   arrives with it open). */
 .side {
   --icon: 20px; --pad: 10px; --it-pad: calc((var(--rail-w) - var(--pad) * 2 - var(--icon)) / 2);
   --tile: calc(var(--rail-w) - var(--pad) * 2);
@@ -75,25 +81,25 @@ body::before {
   display: flex; flex-direction: column; padding: var(--sp-3) var(--pad);
   background: var(--side);
   clip-path: inset(0 calc(100% - var(--rail-w)) 0 0);
-  transition: clip-path var(--dur-exit-move) var(--ease-out) 60ms;
+  transition: clip-path var(--dur-sheet-out) var(--ease-drawer);
   view-transition-name: sidebar; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none;
 }
 .side::-webkit-scrollbar { display: none; }
 /* its right edge: one hairline that rides with the fold (a transform, never a width) */
 .side::after {
   content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 1px; background: var(--line); pointer-events: none;
-  transform: translateX(calc(var(--rail-w) - 1px)); transition: transform var(--dur-exit-move) var(--ease-out) 60ms;
+  transform: translateX(calc(var(--rail-w) - 1px)); transition: transform var(--dur-sheet-out) var(--ease-drawer);
 }
-.side:is(:hover, :focus-within, .is-open), .side-pinned .side {
-  clip-path: inset(0 -48px 0 0); transition-duration: var(--dur-move); transition-delay: 90ms;
-}
-.side:is(:hover, :focus-within, .is-open)::after, .side-pinned .side::after { transform: translateX(calc(var(--side-open) - 1px)); transition-duration: var(--dur-move); transition-delay: 90ms; }
+.side.is-open, .side-pinned .side { clip-path: inset(0 -48px 0 0); transition-duration: var(--dur-sheet); }
+.side.is-open::after, .side-pinned .side::after { transform: translateX(calc(var(--side-open) - 1px)); transition-duration: var(--dur-sheet); }
+.side.no-anim, .side.no-anim::after, .side.no-anim *, .side.no-anim *::before { transition: none !important; }
 /* open over the page it casts a drop to its right; pinned it is part of the layout and casts none */
-:root:not(.side-pinned) .side:is(:hover, :focus-within, .is-open) { box-shadow: var(--shadow-side); }
-/* what only the open sidebar shows: words, counts, the Views. They fade with the fold. */
-.side :is(.brand b, .find span, .find kbd, .it .l, .it .n, .side-h, .me .who, .pin) { opacity: 0; transition: opacity var(--dur-exit-snap) var(--ease-out); }
-.side:is(:hover, :focus-within, .is-open) :is(.brand b, .find span, .find kbd, .it .l, .it .n, .side-h, .me .who, .pin),
-.side-pinned .side :is(.brand b, .find span, .find kbd, .it .l, .it .n, .side-h, .me .who, .pin) { opacity: 1; transition: opacity var(--dur-move) var(--ease-out) 120ms; }
+:root:not(.side-pinned) .side.is-open { box-shadow: var(--shadow-side); }
+/* what only the open sidebar shows: words, counts, the Views. They go at once on the fold and come in just behind the
+   opening edge; the words never move or wrap (one line, the element never changes width). */
+.side :is(.brand b, .find span, .find kbd, .it .l, .it .n, .side-h, .me .who, .pin) { opacity: 0; transition: opacity var(--dur-pop-out) var(--ease-out); }
+.side.is-open :is(.brand b, .find span, .find kbd, .it .l, .it .n, .side-h, .me .who, .pin),
+.side-pinned .side :is(.brand b, .find span, .find kbd, .it .l, .it .n, .side-h, .me .who, .pin) { opacity: 1; transition: opacity var(--dur-pop) var(--ease-out) 50ms; }
 .side .top { display: flex; align-items: center; min-height: 40px; }
 .side .brand { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 40px; padding: 0 calc((var(--tile) - 26px) / 2); color: var(--ink); text-decoration: none; border-radius: var(--r-row); }
 .side .brand .mark { width: 26px; height: 26px; flex: none; }
@@ -110,12 +116,13 @@ body::before {
   border: 0; border-radius: var(--r-field); background: transparent; color: var(--ink-3); font: 500 var(--fs-sub)/1 var(--font); cursor: pointer;
   transition: background-color var(--dur-fast) var(--ease-out), transform var(--dur-press) var(--ease-out);
 }
-.side:is(:hover, :focus-within, .is-open) .find, .side-pinned .side .find { background: var(--fill); }
+.side.is-open .find, .side-pinned .side .find { background: var(--fill); }
 .side .find svg { width: var(--icon); height: var(--icon); flex: none; }
 .side .find kbd { margin-left: auto; font: 500 var(--fs-label)/1 var(--font); color: var(--ink-3); }
 .side nav { display: flex; flex-direction: column; gap: 2px; }
 /* the places come in three groups, set apart by space: the day's work, the people side, then the tool */
-.side nav + nav { margin-top: var(--sp-4); }
+/* 22 Nov (owner: "awkward gaps"): the places are one list, evenly spaced; the 16 px break after Meets read as a mistake */
+.side nav + nav { margin-top: 2px; }
 .side .it {
   position: relative; display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: 40px; padding: 0 var(--it-pad);
   border: 0; border-radius: var(--r-row); background: transparent; color: var(--ink-2); text-decoration: none; text-align: left; cursor: pointer;
@@ -127,9 +134,9 @@ body::before {
 .side .it::before {
   content: ''; position: absolute; inset: 0; z-index: -1; border-radius: var(--r-row); background: transparent;
   clip-path: inset(0 calc(100% - var(--tile)) 0 0 round var(--r-row));
-  transition: clip-path var(--dur-exit-move) var(--ease-out) 60ms, background-color var(--dur-fast) var(--ease-out);
+  transition: clip-path var(--dur-sheet-out) var(--ease-drawer), background-color var(--dur-hover) var(--ease-out);
 }
-.side:is(:hover, :focus-within, .is-open) .it::before, .side-pinned .side .it::before { clip-path: inset(0 0 0 0 round var(--r-row)); transition-duration: var(--dur-move), var(--dur-fast); transition-delay: 90ms, 0ms; }
+.side.is-open .it::before, .side-pinned .side .it::before { clip-path: inset(0 0 0 0 round var(--r-row)); transition-duration: var(--dur-sheet), var(--dur-hover); }
 .side .it svg { width: var(--icon); height: var(--icon); flex: none; color: var(--it-ink, var(--ink-3)); }
 .side .it .l { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .side .it .n { font: 600 var(--fs-label)/1 var(--font); color: var(--ink-2); font-variant-numeric: tabular-nums; padding-right: var(--sp-1); }
@@ -152,13 +159,16 @@ body::before {
   transition: opacity var(--dur-fast) var(--ease-out);
 }
 .side .it .pip:empty { display: none; }
-.side:is(:hover, :focus-within, .is-open) .it .pip, .side-pinned .side .it .pip { opacity: 0; }
+.side.is-open .it .pip, .side-pinned .side .it .pip { opacity: 0; }
 .side .side-h { margin: var(--sp-5) var(--it-pad) var(--sp-2); font: 600 var(--fs-label)/1 var(--font); color: var(--ink-3); letter-spacing: var(--ls-label); white-space: nowrap; }
 .side .spacer { flex: 1 1 var(--sp-4); }
 /* a View is words and a count (no icon): its words line up with the places' labels, and it is out of the tab order
    and out of sight while the sidebar is folded */
 .side nav[aria-labelledby='views-h'] .it { padding-left: calc(var(--it-pad) + var(--icon) + var(--sp-3)); min-height: 36px; }
-.side:not(:hover, :focus-within, .is-open) nav[aria-labelledby='views-h'], .side:not(:hover, :focus-within, .is-open) .side-h { visibility: hidden; }
+/* folded, the Views leave the tab order once their words have faded (visibility waits out the fade) */
+.side nav[aria-labelledby='views-h'], .side .side-h { transition: visibility 0s linear var(--dur-pop-out); }
+.side:not(.is-open) nav[aria-labelledby='views-h'], .side:not(.is-open) .side-h { visibility: hidden; }
+.side.is-open nav[aria-labelledby='views-h'], .side.is-open .side-h { transition-delay: 0s; }
 .side-pinned .side nav[aria-labelledby='views-h'], .side-pinned .side .side-h { visibility: visible; }
 /* the coach: a quiet mark on the rail, name and plan beside it when open. It opens the account menu (theme, keys). */
 .side .me {
@@ -177,7 +187,7 @@ body::before {
   .side .find:hover { background: var(--fill-2); }
 }
 .side .it:active, .side .find:active, .side .me:active, .side .pin:active { transform: scale(var(--press)); }
-@media (max-height: 700px) { .side .it { min-height: 36px; } .side nav + nav { margin-top: var(--sp-3); } .side .find { margin-bottom: var(--sp-2); } }
+@media (max-height: 700px) { .side .it { min-height: 36px; }   .side .find { margin-bottom: var(--sp-2); } }
 @media (prefers-reduced-motion: reduce) { .side, .side::after, .side .it::before, .side * { transition-duration: 1ms !important; transition-delay: 0ms !important; } }
 
 /* the toolbar: a solid band across the content's top in the floor's own colour, 56 px (--edge-h); a 16 px fade of the
@@ -220,6 +230,10 @@ body.is-fixed .tb { pointer-events: auto; }
 .cluster .sep { width: var(--sp-3); height: 1px; background: none; flex: none; }
 /* icon-only buttons on the band are quiet (a fill under the pointer); a labelled button keeps its kind */
 .tb .btn.icon:not([data-primary]) { background: transparent; box-shadow: none; }
+/* the toolbar's crimson is the tallest control on the page (40 px, one token): never smaller than a move under it
+   (a lifter's problem's move is 40); the band is 48 (--tb-h), so it still sits inside it */
+:root { --ctl-p: 40px; }
+.tb .btn[data-primary]:not(.icon) { --h: var(--ctl-p); }
 @media (hover: hover) and (pointer: fine) { .tb .btn.icon:not([data-primary]):hover { background: var(--fill); } }
 
 /* the page: content starts 32 px right of the sidebar and 12 px under the toolbar band; one flat floor */
@@ -278,6 +292,24 @@ body.is-fixed .tb { pointer-events: auto; }
 .btn:disabled, .btn[aria-disabled='true'] { background: var(--fill); box-shadow: none; color: var(--ink-4); cursor: default; text-decoration: none; }
 .btn[data-primary]:disabled, .btn[data-primary][aria-disabled='true'] { background: var(--fill); color: var(--ink-4); box-shadow: none; }
 .btn.is-busy { pointer-events: none; opacity: .7; }
+/* a key press shows on the key's way down, as a pointer's does (desk.js .is-pressed) */
+.btn.is-pressed:not(:disabled) { transform: scale(var(--press)); }
+/* the one crimson is a face on its own 1 px base (the drop already under it): under the pointer it sinks half way, and
+   pressed it sits flush, the base gone and the top in shade. At rest it is exactly as it was; never a colour or a size
+   change (23 Nov, the owner's "tactile button"). */
+.btn[data-primary] { transition: transform var(--dur-press) var(--ease-out), box-shadow var(--dur-press) var(--ease-out), background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), filter var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out); }
+.btn[data-primary]:not([data-under] *):not(:disabled):not([aria-disabled='true']):is(:active, .is-pressed) { transform: translateY(1px); box-shadow: var(--crimson-sunk); }
+@media (hover: hover) and (pointer: fine) {
+  .btn[data-primary]:not([data-under] *):not(:disabled):not([aria-disabled='true']):hover:not(:active, .is-pressed) { transform: translateY(.5px); box-shadow: var(--crimson-half); }
+}
+/* DESK.swap: the new words come in where the old ones were (desk.js animates them once, and the width) */
+.btn .sw-l { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.btn .sw-l svg { width: 16px; height: 16px; }
+/* DESK.hold: the fill runs left to right while held (linear: progress), drains back on a release; a click nudges it */
+.btn.is-hold { isolation: isolate; }
+.btn .hold-fill { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: currentColor; opacity: .18; pointer-events: none; clip-path: inset(0 100% 0 0); transition: clip-path var(--dur-sheet-out) var(--ease-out); }
+.btn.is-holding .hold-fill, .btn.is-held .hold-fill { clip-path: inset(0 0 0 0); transition: clip-path var(--hold-ms, 900ms) linear; }
+.btn.is-nudge .hold-fill { clip-path: inset(0 82% 0 0); transition-duration: 120ms; }
 @media (hover: hover) and (pointer: fine) {
   .btn:hover:not(:disabled) { background-color: var(--btn-2-hover); }
   .btn.quiet:hover:not(:disabled) { background-color: var(--fill); }
@@ -317,7 +349,7 @@ body.is-fixed .tb { pointer-events: auto; }
 .field svg { width: 17px; height: 17px; flex: none; }
 .field input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font: 400 var(--fs-sub)/1 var(--font); }
 .field input::placeholder, .input::placeholder, textarea::placeholder { color: var(--ink-3); opacity: 1; }
-.field:focus-within { box-shadow: 0 0 0 2px var(--focus); }
+.field:focus-within { box-shadow: 0 0 0 2px var(--focus); transition: none; }   /* the ring is there at once; it fades only going out */
 .input {
   height: var(--ctl-h); padding: 0 var(--sp-3); border: 0; border-radius: var(--r-field); background: var(--fill); box-shadow: var(--shadow-field);
   color: var(--ink); font: 500 var(--fs-sub)/1 var(--font); font-variant-numeric: tabular-nums; outline: 0;
@@ -584,10 +616,13 @@ textarea.input { height: auto; min-height: 76px; max-height: 40vh; padding: var(
   padding: var(--sp-5); border: 0; border-radius: var(--r-pop); background: var(--pop); color: var(--ink); box-shadow: var(--shadow-pop); z-index: var(--z-pop);
   transform-origin: var(--ox, 0) var(--oy, 0);
   opacity: 0; transform: scale(.97);
-  transition: opacity var(--dur-exit-snap) var(--ease-out), transform var(--dur-exit-snap) var(--ease-out), display var(--dur-exit-snap) allow-discrete, overlay var(--dur-exit-snap) allow-discrete;
+  transition: opacity var(--dur-pop-out) var(--ease-out), transform var(--dur-pop-out) var(--ease-out), display var(--dur-pop-out) allow-discrete, overlay var(--dur-pop-out) allow-discrete;
 }
-.pop:popover-open { opacity: 1; transform: none; transition-duration: var(--dur-snap); }
+.pop:popover-open { opacity: 1; transform: none; transition-duration: var(--dur-pop); }
 @starting-style { .pop:popover-open { opacity: 0; transform: scale(.97); } }
+/* opened from the keys: no entrance and no exit (a menu run from the keys is used too often to be watched) */
+.pop.is-key, .pop.is-key:popover-open { transition: none; }
+@starting-style { .pop.is-key:popover-open { opacity: 1; transform: none; } }
 .pop:popover-open:has(> .pop-b) { display: flex; flex-direction: column; }
 .pop > .pop-b {
   flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin: calc(var(--sp-3) * -1) 0; padding: var(--sp-3) 0;
@@ -637,6 +672,7 @@ textarea.input { height: auto; min-height: 76px; max-height: 40vh; padding: var(
    the destructive one (never a filled red), separators; ↑ ↓ Home End move between items */
 .mn { display: flex; flex-direction: column; gap: 2px; margin: calc(var(--sp-2) * -1) calc(var(--sp-3) * -1); }
 .mn-h { margin: var(--sp-1) var(--sp-3) var(--sp-2); color: var(--ink-2); font: 600 var(--fs-label)/var(--lh-label) var(--font); }
+.mn-g { display: contents; }   /* a group of items under its heading ({ head }): the heading labels it, the layout is the menu's */
 /* a note in a menu or picker sits at the inset of its heading and its items (the menu's negative margins would put a
    bare paragraph 12 px out of line) */
 .mn > .note { margin: var(--sp-2) var(--sp-3) var(--sp-1); text-wrap: pretty; }
@@ -991,6 +1027,29 @@ dialog.sheet:has(.finder-q) { --sheet-top: 96px; width: 640px; }
 .finder-r .fterm b { display: block; color: var(--ink); font: 600 var(--fs-sub)/var(--lh-sub) var(--font); }
 .finder-r .fterm p { margin: 2px 0 0; color: var(--ink); font: 400 var(--fs-sub)/var(--lh-sub) var(--font); text-wrap: pretty; }
 
+/* ================= press: every pressable answers on the way down (23 Nov) =================
+   An audit of every cursor:pointer selector in the kit and the pages found hover and focus on nearly all, and a pressed
+   state on few. One layer here gives each kind its press, in the same frame as the pointer goes down, with no transition
+   (a press is never watched): a row or a list item takes the pressed fill (unless the press is on a control inside it),
+   a small control dips to --press, words dim. `html` lifts these over a page's own :hover rule of the same weight. The
+   person rows in a popover (.pop .pick, Teams' .who-k) also get the hover fill they lacked, reaching 8 px past their
+   words so nothing at rest moves. */
+html :is(.lrow, .lr, .mr, .rw, .wr, .fold, .finder-r .fr, .pko, .csel, .row.swr, .blk tbody tr, .tv tbody tr):active:not(:has(:is(button, a, input, select, textarea, label, [role='button']):active)),
+html .tbl tr[data-row]:active:not(:has(:is(button, a, input):active)) td { background-color: var(--fill-2); transition-duration: 0s; }
+html :is(.tile, .maxb, .cellb, .fact, .lift3 > button):active:not(:has(:is(button, a):active)) { transform: scale(.985); }
+html :is(.pp .daysg button, .pp .chip, .pop .days button, .ll-v, .ll-fold, .nd-o button, .tml-sw, .wk-tab, button.ml-gh, .rv-l .rv-go, .ag .cell .pm, .wu .r .nmb, .bd .tbl td.lf .flb, .tb-title, .tbl th button, .rl .ed-n, .fx-opt):active:not(:disabled) { transform: scale(var(--press)); }
+html .ag .cell .pm:active:not(:disabled) { transform: scale(.94); }
+html :is(.link, .ln-n, .pop .tw, .mr .undo):active { opacity: .72; }
+html .tabs > [role='tab']:active { color: var(--ink); }
+.pop :is(.pick, .who-k) { position: relative; isolation: isolate; }
+.pop :is(.pick, .who-k)::before { content: ''; position: absolute; inset: 0 calc(var(--sp-2) * -1); z-index: -1; border-radius: var(--r-field); background: transparent; transition: background-color var(--dur-hover) var(--ease-out); pointer-events: none; }
+@media (hover: hover) and (pointer: fine) {
+  .pop :is(.pick, .who-k):hover::before { background: var(--hover); }
+  .pp :is(.daysg button, .chip):hover:not(:disabled):not([aria-pressed='true']) { background: var(--fill-2); }
+  .ll-fold:hover { background: var(--hover); }
+}
+.pop :is(.pick, .who-k):active::before { background: var(--fill-2); transition-duration: 0s; }
+
 /* ================= reduced motion: short fades, no movement ================= */
 @media (prefers-reduced-motion: reduce) {
   .btn, .seg > button, .vbtn, .side .it, .side .find, .side .me, .ch { transition: background-color 150ms linear, color 150ms linear, opacity 150ms linear; }
@@ -1001,6 +1060,7 @@ dialog.sheet:has(.finder-q) { --sheet-top: 96px; width: 640px; }
   dialog.sheet.is-instant, dialog.sheet.is-instant[open] { transition: none; }
   @starting-style { .insp, .pop:popover-open, .toast, dialog.sheet[open] { transform: none; } }
   .grid td.cell.flash { animation: none; }
+  .btn[data-primary]:is(:hover, :active, .is-pressed), .btn.is-pressed { transform: none !important; }
 }
 
 /* ================= colour on words and numbers (13 Nov evening) =================
@@ -1016,3 +1076,42 @@ dialog.sheet:has(.finder-q) { --sheet-top: 96px; width: 640px; }
 .liftc-v[data-lift] { color: var(--lc-ink); }
 /* the lift card's own name and number (the Sheet's maxes on top) wear the lift */
 .liftc .liftc-n { color: var(--lc-ink, var(--ink)); }
+
+/* ================= DESK.contact (23 Nov, contacts-clients worker; additions only) =================
+   The quick contact button (one way: that way; several: a menu; none: Add contact details…), its menu (each way with its
+   value under it and Copy beside it) and the editor sheet. The live button and menu looks: nothing new but the row
+   that holds a way and its Copy, and the details list on a lifter's page. Neutral line glyphs, never a platform's mark. */
+.ct-b { text-decoration: none; }
+.ct-b .ct-cv { width: 14px; height: 14px; margin-left: -2px; color: var(--ink-3); }
+.ct-b.icon svg { width: 18px; height: 18px; }
+.ct-b.is-none:not(.icon) { color: var(--ink-2); }
+.ct-m a.mi { text-decoration: none; }
+.ct-m .mi small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+/* a way and its Copy (and Instagram's Profile) on one line: the way is the wide target, the rest are words at its end */
+.ct-r { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; column-gap: 2px; }
+.ct-r > .mi { min-width: 0; }
+.ct-x { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 var(--sp-2); border: 0; border-radius: var(--sp-2); background: transparent; color: var(--ink-2); font: 600 var(--fs-cap)/1 var(--font); text-decoration: none; white-space: nowrap; cursor: pointer; transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+.ct-x:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.ct-x.is-swapped { color: var(--up); }
+.ct-x .sw-l { display: inline-flex; align-items: center; gap: 4px; }
+.ct-x svg { width: 14px; height: 14px; }
+@media (hover: hover) and (pointer: fine) { .ct-x:hover { background: var(--fill-2); color: var(--ink); } }
+.pop.ct-pop[data-layer='menu'] { max-width: min(320px, calc(100vw - 32px)); }
+/* the editor: labels above fields, "optional" in quiet ink, the honest line last, the keys said beside Save */
+.ct-sheet .ct-opt { margin-left: var(--sp-1); color: var(--ink-3); font-weight: 500; }
+.ct-sheet .fx-f .fx-err { margin-top: 0; }
+.ct-sheet .ct-limit { margin-top: var(--sp-5); color: var(--ink-3); }
+.ct-sheet .ct-k { margin-right: auto; color: var(--ink-3); font: 500 var(--fs-cap)/1 var(--font); }
+.ct-sheet .input[aria-invalid='true'] { box-shadow: inset 0 0 0 1px var(--warn); }
+/* the details on a lifter's page: label, the value (a link that opens the app), Copy */
+.ct-dl { display: grid; grid-template-columns: 112px minmax(0, 1fr); margin: 0; }
+.ct-di { display: contents; }
+.ct-dl dt, .ct-dl dd { display: flex; align-items: center; min-height: 44px; margin: 0; border-top: 1px solid var(--line); font: 400 var(--fs-sub)/var(--lh-sub) var(--font); }
+.ct-dl dt { color: var(--ink-2); }
+.ct-dl dd { gap: var(--sp-3); min-width: 0; color: var(--ink); }
+.ct-dl .ct-v { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; text-decoration: none; }
+.ct-dl a.ct-v { text-decoration: underline; text-decoration-color: var(--ink-4); text-underline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) { .ct-dl a.ct-v:hover { text-decoration-color: currentColor; } }
+.ct-dl dd .btn { margin-left: auto; }
+.ct-none { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin: 0; color: var(--ink-2); font: 400 var(--fs-sub)/var(--lh-sub) var(--font); }
+/* ================= end DESK.contact ================= */

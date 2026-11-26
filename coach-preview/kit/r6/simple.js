@@ -11,6 +11,8 @@
    change is one Undo step and Advanced shows it at once. SIMPLE.grid(host, opts) answers what the page asks of any grid:
    render, select, sel, focus, flush, day, destroy.
    opts: block() the page's block, c the week's index, lifter { first }, apply(fn(block), label, { say }),
+   undated (round 3: a program of nobody's has no dates and no last week: the day heads say only the sets, the Last week
+   column has no heading, the note column is "Note"),
    onRowMenu(r, btn), onDayMenu(day, btn), onSaveTemplate(btn), onAdvanced(), onUndo(), onRedo() (the page's own history,
    else the block's). */
 (function () {
@@ -91,7 +93,7 @@
         (label || ro ? '<span class="sv-c-grip"></span>' : '<button class="sv-grip sv-c-grip" type="button" tabindex="-1" data-sv-grip aria-label="' + esc('Drag ' + row.name + ' to move it') + '" title="Drag to move. ⌥⇧↑ and ⌥⇧↓ move it from the keys.">' + GRIP + '</button>') +
         name + fieldHtml(bb, r, FIELDS[0], label) + '<i class="sv-x" aria-hidden="true">×</i>' + fieldHtml(bb, r, FIELDS[1], label) + fieldHtml(bb, r, FIELDS[2], label) + fieldHtml(bb, r, FIELDS[3], label) +
         lastHtml(bb, r) + noteHtml(bb, r, label) +
-        '<button class="sv-more sv-c-more" type="button" data-sv-rowmenu data-more aria-haspopup="menu" aria-label="' + esc((label ? label + ' of ' : '') + row.name + ', menu') + '" title="Menu (right-click the line)">' + MORE + '</button></div>';
+        '<button class="sv-more sv-c-more" type="button" tabindex="-1" data-sv-rowmenu data-more data-f="' + esc(row.key + '|more') + '" aria-haspopup="menu" aria-label="' + esc((label ? label + ' of ' : '') + row.name + ', menu') + '" title="Menu (right-click the line, or \u21e7F10)">' + MORE + '</button></div>';
     }
     function exHtml(bb, r, subs) {
       var row = bb.rows[r], w = bb.weeks[ci];
@@ -104,26 +106,86 @@
       var orphans = rs.filter(function (r) { var x = bb.rows[r]; return x.line > 0 && !mains.some(function (m) { return bb.rows[m].ex === x.ex; }); });
       var sets = rs.reduce(function (a, r) { var t = bb.fieldText(r, ci, 'sets', { ascii: true }); return a + (isInt(t) ? +t : 0); }, 0);
       var w = bb.weeks[ci], begun = w && w.state === 'now' && w.started && w.started[d.name];
-      var head = '<div class="sv-dh" data-day="' + esc(d.name) + '"><h3><button type="button" data-day-name data-sv-rename title="Rename the day">' + esc(sentence(d.name)) + '</button></h3>' +
-        '<span class="sv-dd">' + esc([dLong(d.iso), d.off ? 'out this week' : rs.length ? K.plural(sets, 'set') : '', begun ? 'under way' : ''].filter(Boolean).join(', ')) + '</span>' +
-        '<button class="sv-more" type="button" data-sv-daymenu data-more aria-haspopup="menu" aria-label="' + esc(sentence(d.name) + ' menu') + '" title="Duplicate, move or remove the day">' + MORE + '</button></div>';
+      var head = '<div class="sv-dh" data-day="' + esc(d.name) + '"><h3><button type="button" data-day-name data-sv-rename data-f="' + esc('@' + d.name + '|name') + '" title="Rename the day">' + esc(sentence(d.name)) + '</button></h3>' +
+        '<span class="sv-dd">' + esc([o.undated ? '' : dLong(d.iso), d.off ? 'out this week' : rs.length ? K.plural(sets, 'set') : '', begun ? 'under way' : ''].filter(Boolean).join(', ')) + '</span>' +
+        '<button class="sv-more" type="button" data-sv-daymenu data-more data-f="' + esc('@' + d.name + '|menu') + '" aria-haspopup="menu" aria-label="' + esc(sentence(d.name) + ' menu') + '" title="Duplicate, move or remove the day">' + MORE + '</button></div>';
       var body;
       if (d.off) body = '<p class="sv-none">' + esc(sentence(d.name)) + ' is out of this week. <button class="sv-link" type="button" data-sv-restore="' + esc(d.name) + '">Put it back</button></p>';
       else {
         body = '<div class="sv-grid" data-day="' + esc(d.name) + '" role="group" aria-label="' + esc(sentence(d.name) + ' lifts') + '">' +
           mains.concat(orphans).map(function (r) { var x = bb.rows[r]; return exHtml(bb, r, x.line === 0 ? rs.filter(function (s) { return bb.rows[s].ex === x.ex && bb.rows[s].line > 0; }) : []); }).join('') +
           (lifted ? (rs.length ? '' : '<p class="sv-none">Nothing was written for this day.</p>') :
-            '<button class="sv-add" type="button" data-sv-add="' + esc(d.name) + '" data-f="' + esc('+' + d.name + '|add') + '" aria-haspopup="dialog">' + PLUS + '<span>' + (rs.length ? 'Add an exercise' : 'Add the first exercise') + '</span></button>') + '</div>';
+            qaHtml(d, rs.length)) + '</div>';
       }
       return '<section class="sv-day' + (d.off ? ' is-off' : '') + '" data-sv-day="' + esc(d.name) + '" aria-label="' + esc(sentence(d.name)) + '">' + head + body + '</section>';
+    }
+    /* 23 Nov, upgrade 2 (the owner: "type a line like 'squat 3x5 @8' to add it"): the day's last line is a field where a
+       whole line is typed the way coaches write it ("bench 4x6 80%", "rdl 3x8-10", "paused squat 3x4 @7 2s pause").
+       Beside it, as it is typed, what it read: the exercise matched (in its lift's colour), the sets, reps and RPE or %.
+       Enter adds it and leaves the field ready for the next line; what does not read is said there and kept, never
+       dropped. "Browse" beside it is the picker, as before, for looking through the library. */
+    function qaHtml(d, n) {
+      return '<div class="sv-qa" data-sv-qa-day="' + esc(d.name) + '"><span class="sv-qa-ic" aria-hidden="true">' + PLUS + '</span>' +
+        '<input class="sv-qin" type="text" autocomplete="off" spellcheck="false" data-sv-qa="' + esc(d.name) + '" data-f="' + esc('+' + d.name + '|qa') + '" placeholder="' + esc(n ? 'Add a line: squat 3x5 @8' : 'Add the first line: squat 3x5 @8') + '" aria-label="' + esc('Add a line to ' + sentence(d.name) + ': type the exercise, sets x reps and RPE or %') + '" aria-describedby="' + esc('sv-qs-' + qid(d.name)) + '">' +
+        '<span class="sv-qs" id="' + esc('sv-qs-' + qid(d.name)) + '" aria-live="polite"><span class="sv-qk">Enter adds it</span></span>' +
+        '<button class="sv-add" type="button" data-sv-add="' + esc(d.name) + '" data-f="' + esc('+' + d.name + '|add') + '" aria-haspopup="dialog" title="Look through the exercise library">' + '<span>Browse exercises</span></button></div>';
+    }
+    function qid(t) { return String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-'); }
+    /* a typed line → { name, lift, variant, known, rx, cell, ok, why } */
+    function readLine(t) {
+      var s0 = String(t || '').replace(/\s+/g, ' ').trim(); if (!s0) return null;
+      var s = s0.replace(/(\d+(?:\.\d+)?)\s*s(?:ec(?:onds?)?)?\s+pause[ds]?\b/i, 'paused $1s').replace(/\bpause[ds]?\s+(\d+(?:\.\d+)?)\s*s(?:ec(?:onds?)?)?\b/i, 'paused $1s');
+      var m = /(^|\s)(\d|@|[x×]\s*\d)/i.exec(s);
+      var name = (m ? s.slice(0, m.index) : s).trim(), rx = m ? s.slice(m.index).trim() : '';
+      var mp = /\s+paused$/i.exec(name); if (mp && /paused \d/.test(rx) === false && /^\d+(?:\.\d+)?\s*s$/i.test(rx)) { name = name.slice(0, mp.index); rx = 'paused ' + rx; }
+      if (!name) return { name: '', rx: rx, ok: false, why: 'Start with the exercise: “squat 3x5 @8”.' };
+      var hit = BL.libFind ? BL.libFind(name) : null, known = !!hit;
+      if (!hit && BL.libSearch) { var h0 = BL.libSearch(name, { block: b(), limit: 1 })[0], nq = name.toLowerCase(); if (h0 && (h0.name.toLowerCase().indexOf(nq) === 0 || h0.here)) { hit = h0; known = true; } }
+      var nm = hit ? hit.name : name.charAt(0).toUpperCase() + name.slice(1);
+      var lv = BL.readLiftName ? BL.readLiftName(nm) : { lift: hit ? hit.lift : null, variant: '' };
+      var lift = hit && hit.lift !== undefined ? (/^(squat|bench|deadlift)$/.test(hit.lift) ? hit.lift : null) : lv.lift;
+      var out = { name: nm, lift: lift || null, variant: lift ? lv.variant || '' : '', known: known, rx: rx, cell: null, ok: true, why: '' };
+      if (rx) { var pr = BL.parse(rx, {}); if (!pr || !pr.ok) { out.ok = false; out.why = (pr && pr.why) || 'That does not read as sets and reps.'; } else out.cell = pr.cell; }
+      return out;
+    }
+    function qaSay(inp) {
+      var s = inp.parentNode.querySelector('.sv-qs'); if (!s) return;
+      var x = readLine(inp.value);
+      inp.removeAttribute('aria-invalid');
+      if (!x) { s.innerHTML = '<span class="sv-qk">Enter adds it</span>'; return; }
+      if (!x.ok) { inp.setAttribute('aria-invalid', 'true'); s.innerHTML = '<span class="sv-qbad">' + esc(x.why) + '</span>'; return; }
+      var c = x.cell, bits = [];
+      if (c) { bits.push(c.n != null && c.r != null ? c.n + ' × ' + c.r + (c.rHi != null ? '–' + c.rHi : '') : c.r != null ? '× ' + c.r : ''); if (c.rpe != null) bits.push('@' + nf(c.rpe) + (c.rpeHi != null ? '–' + nf(c.rpeHi) : '')); if (c.pct != null) bits.push(nf(c.pct) + '%'); if (c.w != null) bits.push(nf(c.w) + ' kg'); if (c.pause) bits.push(nf(c.pause) + ' s pause'); if (c.tempo) bits.push('tempo ' + c.tempo); }
+      else bits.push(x.lift ? '3 × 5, to start' : '3 × 10, to start');
+      s.innerHTML = '<b' + (x.lift ? ' data-lift="' + esc(x.lift) + '"' : '') + '>' + esc(x.name) + '</b>' + (!x.known && x.variant && x.variant !== 'Competition' && x.name.toLowerCase().indexOf(x.variant.toLowerCase()) < 0 ? '<span class="sv-qv">' + esc(x.variant) + '</span>' : '') +
+        '<span class="sv-qn">' + esc(bits.filter(Boolean).join(' · ')) + '</span>' + (x.known ? '' : '<span class="sv-qv">new, ' + (x.lift ? 'counts as ' + x.lift : 'an accessory') + '</span>') + '<span class="sv-qk">Enter</span>';
+    }
+    function qaAdd(inp) {
+      var d = inp.getAttribute('data-sv-qa'), x = readLine(inp.value); if (!x) return false;
+      if (!x.ok) { qaSay(inp); inp.select(); return false; }
+      flush();
+      var name = x.name, text = x.cell ? BL.text(x.cell) : null;
+      var res = apply(function (bb) {
+        return bb.batch('Add ' + name + ' to ' + d, function () {
+          var r = -1, w = bb.weeks[ci];
+          bb.rows.forEach(function (y, i) { if (r < 0 && y.day === d && y.line === 0 && y.name.toLowerCase() === name.toLowerCase() && !y.cells[w.uid]) r = i; });
+          if (r < 0) { var a = bb.addExercise(d, name, x.lift ? { lift: x.lift, variant: x.variant || undefined } : { lift: null }); if (!a || a.error) return a; r = a.data.r; }
+          var lw = null; if (!text) for (var k = ci - 1; k >= 0 && !lw; k--) { var cx = bb.rows[r].cells[bb.weeks[k].uid]; if (cx && cx.n && cx.r) lw = cx.n + 'x' + cx.r; }
+          var st = bb.set(r, ci, text || lw || (bb.rows[r].lift ? '3x5' : '3x10')); if (st && st.error) return st;
+          return { data: { r: r } };
+        });
+      }, 'Add ' + name, name + ' added to ' + low1(sentence(d)) + '.');
+      if (!res || res.error) return false;
+      var again = byF('+' + d + '|qa'); if (again) { again.value = ''; again.focus({ preventScroll: true }); qaSay(again); var sc = scroller(host), rr = again.getBoundingClientRect(); if (sc && sc.getBoundingClientRect && rr.bottom > Math.min(innerHeight, (sc === document.scrollingElement ? innerHeight : sc.getBoundingClientRect().bottom)) - 56) again.scrollIntoView({ block: 'center' }); }
+      return true;
     }
     function html() {
       var bb = b(), w = bb.weeks[ci]; if (!w) return '<p class="sv-none">There is no week here.</p>';
       var days = bb.daysOf(ci), lifted = w.state === 'lifted';
-      var heads = '<div class="sv-cols" aria-hidden="true"><span></span><span>Exercise</span><span class="n">Sets</span><span></span><span class="n">Reps</span><span class="r" title="RPE, or a percent of the training max">RPE or %</span><span class="r">Load</span><span class="sv-c-last">Last week</span><span>Note for ' + esc(first) + '</span><span></span></div>';
+      var heads = '<div class="sv-cols" aria-hidden="true"><span></span><span>Exercise</span><span class="n">Sets</span><span></span><span class="n">Reps</span><span class="r" title="RPE, or a percent of the training max">RPE or %</span><span class="r">Load</span><span class="sv-c-last">' + (o.undated ? '' : 'Last week') + '</span><span>' + (o.undated ? 'Note' : 'Note for ' + esc(first)) + '</span><span></span></div>';
       var body = days.length ? days.map(function (d) { return dayHtml(bb, d, lifted); }).join('') : '<p class="sv-none">This block has no days yet. Add the first one.</p>';
       var addDay = lifted ? '' : '<button class="sv-addday" type="button" data-sv-addday data-f="day|+">' + PLUS + '<span>Add a day</span></button>';
-      var foot = '<div class="sv-foot">' + (o.onSaveTemplate ? '<button class="btn quiet sm" type="button" data-sv-tpl>Save this block as a template…</button>' : '') +
+      var foot = '<div class="sv-foot">' + (o.onSaveTemplate ? '<button class="btn quiet sm" type="button" data-sv-tpl>Save as one of your programs…</button>' : '') +
         (o.onAdvanced ? '<span class="sv-adv">Ranges, formulas, every week side by side: <button class="sv-link" type="button" data-sv-adv>open Advanced</button></span>' : '') + '</div>';
       /* the status bar: the load in hand explained, or the lifts picked and what to do with them */
       var bar = '<div class="sv-status" data-sv-bar><p class="sv-say" data-sv-status aria-live="polite">' + esc(lifted ? LIFTED : HINT) + '</p>' +
@@ -133,20 +195,39 @@
     }
 
     /* ---------- drawing, keeping the field in hand ---------- */
-    function hand() { var a = document.activeElement; if (!a || !host.contains(a) || !a.getAttribute('data-f')) return null; var s = null; try { s = [a.selectionStart, a.selectionEnd]; } catch (e) { /* a button */ } return { f: a.getAttribute('data-f'), sel: s, typed: a.matches('input') && a.value !== a.getAttribute('data-v') && a.hasAttribute('data-v') ? a.value : null }; }
+    function hand() { var a = document.activeElement; if (!a || !host.contains(a) || !a.getAttribute('data-f')) return null; var s = null; try { s = [a.selectionStart, a.selectionEnd]; } catch (e) { /* a button */ } return { f: a.getAttribute('data-f'), sel: s, typed: a.matches('.sv-qin') ? a.value || null : a.matches('input') && a.value !== a.getAttribute('data-v') && a.hasAttribute('data-v') ? a.value : null }; }
     function byF(f) { return [].slice.call(host.querySelectorAll('[data-f]')).filter(function (x) { return x.getAttribute('data-f') === f; })[0] || null; }
     function take(h) {
       if (!h) return;
       var el = byF(h.f) || (/\|[-+]$/.test(h.f) ? byF(h.f.replace(/\|[-+]$/, '')) : null); if (!el || el.disabled) return;
-      if (h.typed != null && el.matches('input')) el.value = h.typed;
+      if (h.typed != null && el.matches('input')) { el.value = h.typed; if (el.matches('.sv-qin')) qaSay(el); }
       el.focus({ preventScroll: true });
       if (h.sel && el.matches('input')) try { el.setSelectionRange(h.sel[0], h.sel[1]); } catch (e) { /* not a text field */ }
     }
+    /* 23 Nov: a lift added, removed or moved by the pointer (a menu, a drop, the picker clicked): the lifts around it
+       close the gap or make room in 180 ms instead of jumping, and a new one comes up from 0.45. From the keys nothing
+       moves (MOTION.md: no motion on a keyboard action), nor across weeks, nor with reduced motion. */
+    var byKey = false, noFlip = null;
+    function onKeyFlag() { byKey = true; }
+    function onPtrFlag() { byKey = false; }
+    function spots() { var m = {}; [].forEach.call(host.querySelectorAll('.sv-ex'), function (x) { m[x.getAttribute('data-ex')] = x.getBoundingClientRect().top; }); return m; }
+    function flip(was) {
+      var els = [].slice.call(host.querySelectorAll('.sv-ex')), moved = [], fresh = [], known = 0;
+      els.forEach(function (x) { var k = x.getAttribute('data-ex'); if (k === noFlip) return; if (was[k] == null) { fresh.push(x); return; } known++; var d = was[k] - x.getBoundingClientRect().top; if (Math.abs(d) >= 1) moved.push([x, d]); });
+      noFlip = null;
+      /* nothing to explain (a value typed), or too much (a day pasted, a week rebuilt): it just shows */
+      if (!known || moved.length > 16 || fresh.length > 3 || moved.some(function (m) { return Math.abs(m[1]) > 320; })) return;
+      moved.forEach(function (m) { if (m[0].animate) m[0].animate([{ transform: 'translate3d(0,' + Math.round(m[1]) + 'px,0)' }, { transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.23,1,.32,1)' }); });
+      if (moved.length) fresh.forEach(function (x) { if (x.animate) x.animate([{ opacity: 0.45 }, { opacity: 1 }], { duration: 150, easing: 'cubic-bezier(.23,1,.32,1)' }); });
+    }
     function render(x) {
       if (dead) return;
+      var sameWeek = !(x && x.c != null && x.c !== ci);
       if (x && x.c != null) ci = x.c;
+      var was = sameWeek && !byKey && !still() && host.querySelector('.sv-ex') ? spots() : null;
       var h = hand(), tail = host.querySelector('.wg-tail'), keepTail = tail ? [].slice.call(tail.childNodes) : [];
       host.innerHTML = html();
+      if (was) flip(was); else noFlip = null;
       var t2 = host.querySelector('.wg-tail'); if (t2) keepTail.forEach(function (n) { t2.appendChild(n); });
       fit();
       Object.keys(bads).forEach(function (f) { var el = byF(f); if (el && !el.disabled) markBad(el, bads[f].text, bads[f].why); else delete bads[f]; });
@@ -217,11 +298,11 @@
       var wrap = inp.closest('.sv-step'), dn = wrap && wrap.querySelector('[data-sv-step="-1"]'); if (dn) dn.disabled = v <= 1;
       later(inp, 380); return true;
     }
-    function changeName(btn) {
+    function changeName(btn, byKey) {
       var key = btn.closest('.sv-row').getAttribute('data-row'), r = rowIx(key), row = b().rows[r]; if (!row || !W.PICK) return;
       flush();
       var old = row.name;
-      W.PICK.open(btn, { value: old, block: b(), c: ci, title: 'Change ' + low1(old), onPick: function (e) {
+      W.PICK.open(btn, { value: old, block: b(), c: ci, title: 'Change ' + low1(old), instant: byKey, onPick: function (e) {
         var oo = {};
         var res = apply(function (bb) {
           var rr = ixIn(bb, key); if (rr < 0) return gone();
@@ -234,14 +315,14 @@
         var f2 = nr && (byF(nr.key + '|sets') || byF(nr.key + '|name')); if (f2 && !f2.disabled) f2.focus();
       }, onClose: function () { var again = byF(key + '|name'); if (again) again.focus({ preventScroll: true }); } });
     }
-    function addTo(d, btn) {
+    function addTo(d, btn, byKey) {
       if (!W.PICK) return;
       flush();
       /* room under the button for the picker (about 360 px): the card scrolls up to make it, so the picker hangs
          below and the day it adds to stays in view */
       var sc0 = scroller(host), need = btn.getBoundingClientRect().bottom + 372 - (W.innerHeight || 800);
       if (need > 0 && sc0 && sc0.scrollBy) sc0.scrollBy(0, need);
-      W.PICK.open(btn, { block: b(), c: ci, title: 'Add to ' + low1(sentence(d)), onPick: function (e) {
+      W.PICK.open(btn, { block: b(), c: ci, title: 'Add to ' + low1(sentence(d)), instant: byKey, onPick: function (e) {
         var name = e.name, made = null;
         var res = apply(function (bb) {
           return bb.batch('Add ' + name + ' to ' + d, function () {
@@ -393,10 +474,11 @@
     function moveTo(key, day, beforeKey, afterKey, from) {
       var bb = b(), r = rowIx(key), row = bb.rows[r]; if (!row) return null;
       var idx = blockIndex(bb, day, key, beforeKey, afterKey), was = row.day, same = was === day, name = row.name;
+      if (from) noFlip = key;
       var oo = {};
       var res = apply(function (x) {
         var rr = ixIn(x, key); if (rr < 0) return gone();
-        var r2 = x.moveRowTo(rr, day, idx);
+        var r2 = x.moveRowTo(rr, day, blockIndex(x, day, key, beforeKey, afterKey));   /* 24 Nov: the place is read on the block being changed (the view's copy can be a step behind after an undo) */
         if (!same && r2 && !r2.error && r2.data) oo.say = r2.data.split ? name + ' moves to ' + low1(sentence(day)) + ' from week ' + weekNo(x, r2.data.from) + ' on. The weeks already lifted stay on ' + low1(sentence(was)) + '.' : name + ' moved to ' + low1(sentence(day)) + '.';
         return r2;
       }, 'Move ' + low1(name), oo);
@@ -413,6 +495,8 @@
       var exEl = rowEl.closest('.sv-ex'); if (!exEl || exEl.querySelector('.sv-row.is-ro')) return;
       var key = exEl.getAttribute('data-ex'), gridEl = exEl.parentNode, exs = [].slice.call(gridEl.querySelectorAll('.sv-ex')), i = exs.indexOf(exEl), day = gridEl.getAttribute('data-day'), from = exEl.getBoundingClientRect();
       var k = function (x) { return x ? x.getAttribute('data-ex') : null; };
+      /* from the keys the line is simply in its new place, no slide (MOTION.md: no motion on a keyboard action) */
+      from = null;
       if (dir < 0 && i > 0) return moveTo(key, day, k(exs[i - 1]), null, from);
       if (dir > 0 && i < exs.length - 1) return moveTo(key, day, null, k(exs[i + 1]), from);
       var grids = [].slice.call(host.querySelectorAll('.sv-grid')), next = grids[grids.indexOf(gridEl) + dir]; if (!next) return;
@@ -462,9 +546,18 @@
       };
       var edge = function () {
         if (!drag || !drag.moved) return;
-        var sc = drag.sc, isDoc = sc === document.scrollingElement || sc === document.documentElement, rc = isDoc ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect(), pad = 56, v = 0;
+        var sc = drag.sc, isDoc = sc === document.scrollingElement || sc === document.documentElement, rc0 = isDoc ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect(), pad = 24, v = 0;
+        /* 24 Nov: the edges are those of what can be seen, inside the pinned heads and the status bar at the foot (it
+           scrolled while the pointer rested on a line just above that bar, so the line landed one place lower) */
+        var rc = { top: rc0.top, bottom: rc0.bottom };
+        [].forEach.call(host.querySelectorAll('.sv-cols, .wb, .sv-status'), function (el) { var r = el.getBoundingClientRect(); if (!r.height) return; if (el.classList.contains('sv-status')) { if (r.top > rc.top && r.top < rc.bottom) rc.bottom = Math.min(rc.bottom, r.top); } else if (r.bottom > rc.top && r.bottom < rc.bottom) rc.top = Math.max(rc.top, r.bottom); });
         if (drag.y < rc.top + pad) v = -Math.ceil((rc.top + pad - drag.y) / 5); else if (drag.y > rc.bottom - pad) v = Math.ceil((drag.y - (rc.bottom - pad)) / 5);
-        if (v) { sc.scrollBy(0, Math.max(-18, Math.min(18, v))); paintDrag(); }
+        /* it scrolls once the pointer has rested at an edge for 300 ms: passing near an edge, or dropping a line by it,
+           never moves the page under the pointer */
+        var now = performance.now();
+        if (!v) drag.edgeAt = 0; else if (!drag.edgeAt) drag.edgeAt = now;
+        if (v && now - drag.edgeAt >= 300) sc.scrollBy(0, Math.max(-18, Math.min(18, v)));
+        paintDrag();   /* every frame: the page can redraw under a still pointer (the field just left saves), and the rule follows it */
         drag.raf = requestAnimationFrame(edge);
       };
       var end = function (dropIt) {
@@ -476,7 +569,7 @@
         if (d.ghost) d.ghost.remove();
         if (d.mark) d.mark.remove();
         exEl.classList.remove('is-drag'); host.classList.remove('is-dragging');
-        if (dropIt && d.moved && d.drop) moveTo(d.key, d.drop.day, d.drop.before, d.drop.after, from);
+        if (dropIt && d.moved) { var dp = place(d.y) || d.drop; if (dp) moveTo(d.key, dp.day, dp.before, dp.after, from); }   /* read where it lands as it is let go */
         else if (dropIt && !d.moved) pick(d.key, mods.shift, mods.more);   /* a click on the grip picks the lift */
       };
       var onMove = function (e) {
@@ -508,6 +601,7 @@
     }
     function onClick(e) {
       var t = e.target, x;
+      if (firstClick) { var fc = firstClick; firstClick = null; if (t === fc && document.activeElement === fc && fc.selectionStart === fc.selectionEnd) { fc.select(); return; } }
       if ((x = t.closest('[data-sv-do]'))) { var what = x.getAttribute('data-sv-do'); if (what === 'copy') copyPicked(); else if (what === 'dup') dupPicked(); else if (what === 'del') delPicked(); else if (what === 'move') movePicked(x); else unpick(); return; }
       if (t.closest('[data-sv-keys]')) { if (W.DESK && W.DESK.keys) W.DESK.keys(); return; }
       if ((x = t.closest('[data-sv-addday]'))) { flush(); var res = apply(function (bb) { return bb.addDay(); }, null, 'Day added. Add its first exercise.'); if (res && res.data && res.data.day) { var sec = goDay(res.data.day, false), ad = sec && sec.querySelector('[data-sv-add]'); if (ad) ad.focus({ preventScroll: true }); } return; }
@@ -516,8 +610,8 @@
       if ((x = t.closest('[data-sv-daymenu]'))) { flush(); lastDay = x.closest('[data-sv-day]').getAttribute('data-sv-day'); if (o.onDayMenu) o.onDayMenu(lastDay, x); return; }
       if ((x = t.closest('[data-sv-rename]'))) { renameDay(x); return; }
       if ((x = t.closest('[data-sv-restore]'))) { var d = x.getAttribute('data-sv-restore'); apply(function (bb) { return bb.restoreDay(ci, d); }, null, sentence(d) + ' is back in the week.'); return; }
-      if ((x = t.closest('[data-sv-name]'))) { changeName(x); return; }
-      if ((x = t.closest('[data-sv-add]'))) { addTo(x.getAttribute('data-sv-add'), x); return; }
+      if ((x = t.closest('[data-sv-name]'))) { changeName(x, e.detail === 0); return; }   /* detail 0: Enter or Space, the keys: the picker is there at once */
+      if ((x = t.closest('[data-sv-add]'))) { addTo(x.getAttribute('data-sv-add'), x, e.detail === 0); return; }
       if ((x = t.closest('[data-sv-tpl]'))) { if (o.onSaveTemplate) o.onSaveTemplate(x); return; }
       if ((x = t.closest('[data-sv-adv]'))) { if (o.onAdvanced) o.onAdvanced(); return; }
     }
@@ -528,7 +622,9 @@
       var t = e.target;
       /* a number still counting its steps saves the moment the focus leaves it for another field */
       if (pendingEl && pendingEl !== t) flush();
-      if (t.matches('.sv-in') && !t.matches('.sv-note') && t.select) setTimeout(function () { if (document.activeElement === t) t.select(); }, 0);
+      /* the number in hand is taken whole, unless a key has already been typed into it (a fast hand: the select used to
+         land after the first digit and the second replaced it, "35" read as "5") */
+      if (t.matches('.sv-in') && !t.matches('.sv-note') && t.select) { var n0 = typedN; setTimeout(function () { if (document.activeElement === t && typedN === n0) t.select(); }, 0); }
       var sec = t.closest && t.closest('[data-sv-day]'); if (sec) lastDay = sec.getAttribute('data-sv-day');
       status(t);
     }
@@ -542,6 +638,12 @@
     function onKey(e) {
       var t = e.target, k = e.key, meta = e.metaKey || e.ctrlKey;
       if (drag || !t || !t.matches) return;
+      if (t.matches('.sv-qin')) {
+        if (k === 'Enter' && !meta) { e.preventDefault(); e.stopPropagation(); if (!t.value.trim()) { var gq = t.closest('[data-sv-day]'), secs = [].slice.call(host.querySelectorAll('[data-sv-day]')), nxs = secs[secs.indexOf(gq) + (e.shiftKey ? -1 : 1)], nq = nxs && nxs.querySelector('.sv-qin'); if (nq) { nq.focus(); nq.scrollIntoView({ block: 'nearest' }); } return; } qaAdd(t); return; }
+        if (k === 'Escape') { if (t.value) { e.preventDefault(); e.stopPropagation(); t.value = ''; qaSay(t); } return; }
+        if (k === 'ArrowUp' && !t.value) { var rows0 = [].slice.call(t.closest('.sv-grid').querySelectorAll('.sv-row')), lr = rows0[rows0.length - 1], lf = lr && lr.querySelector('.sv-in:not([disabled])'); if (lf) { e.preventDefault(); lf.focus(); } }
+        return;
+      }
       if (k === 'Escape' && picked.length) { unpick(); e.stopPropagation(); return; }
       if ((k === 'Backspace' || k === 'Delete') && picked.length && !t.matches('input, textarea')) { e.preventDefault(); e.stopPropagation(); delPicked(); return; }
       var isField = t.matches('[data-sv-field]'), typed = isField && pendingEl !== t && t.value !== (t.getAttribute('data-v') || '');
@@ -559,8 +661,17 @@
         if (res && res.data && res.data.r != null) { var nr = b().rows[res.data.r], f2 = nr && byF(nr.key + '|sets'); if (f2) f2.focus(); }
         return;
       }
+      /* ⇧F10 and the menu key open the line's menu from the keys (its … is off the Tab path, as in the Week grid) */
+      if (rowEl && ((k === 'F10' && e.shiftKey) || k === 'ContextMenu') && !meta && !e.altKey) {
+        var mr = rowIx(rowEl.getAttribute('data-row')), mb = rowEl.querySelector('[data-sv-rowmenu]');
+        if (mr >= 0 && mb && o.onRowMenu) { e.preventDefault(); e.stopPropagation(); flush(); o.onRowMenu(mr, mb); }
+        return;
+      }
       if (!isField) return;
-      if (k === 'Enter') { e.preventDefault(); if (commit(t, true) === false) { t.select(); return; } var again = byF(t.getAttribute('data-f')) || t, nx = sameCol(again, e.shiftKey ? -1 : 1); if (nx) nx.focus(); return; }
+      if (k === 'Enter') { e.preventDefault(); if (commit(t, true) === false) { t.select(); return; } var again = byF(t.getAttribute('data-f')) || t, nx = sameCol(again, e.shiftKey ? -1 : 1);
+        /* Enter on a day's last line goes on to that day's quick-add line (keep typing the week) */
+        var lastOfDay = !e.shiftKey && again.closest('.sv-grid') && (!nx || nx.closest('.sv-grid') !== again.closest('.sv-grid')); if (lastOfDay) { var qa = again.closest('.sv-grid').querySelector('.sv-qin'); if (qa) { qa.focus(); return; } }
+        if (nx) nx.focus(); return; }
       if (k === 'Escape') { if (pendingEl === t) { clearTimeout(pending); pending = null; pendingEl = null; } clearBad(t); if (t.value !== (t.getAttribute('data-v') || '')) { t.value = t.getAttribute('data-v') || ''; t.select(); e.stopPropagation(); } return; }
       if ((k === 'ArrowUp' || k === 'ArrowDown') && !e.altKey && !meta && !t.matches('.sv-note')) { if (stepField(t, k === 'ArrowUp' ? 1 : -1)) e.preventDefault(); return; }
       /* ← → at the edge of the text walk to the field beside it on the line */
@@ -570,7 +681,15 @@
         if (go && go.closest('.sv-row') === rowEl) { e.preventDefault(); go.focus(); }
       }
     }
-    function onPointerDown(e) { var g = e.target.closest && e.target.closest('[data-sv-grip]'); if (g && host.contains(g)) startDrag(e, g); }
+    /* the first click on a number takes the whole number, so what is typed replaces it (a coach clicks the 3 and types 5;
+       it used to land beside it as "35", Chrome's mouseup undoing the select on focus). A drag across the text keeps
+       its own selection; a second click places the caret. */
+    var firstClick = null, typedN = 0;
+    function onInput(e) { typedN++; if (e && e.target && e.target.matches && e.target.matches('.sv-qin')) qaSay(e.target); }
+    function onPointerDown(e) {
+      var t = e.target, g = t.closest && t.closest('[data-sv-grip]'); if (g && host.contains(g)) { startDrag(e, g); return; }
+      firstClick = t.matches && t.matches('.sv-in:not(.sv-note)') && document.activeElement !== t ? t : null;
+    }
     /* a right-click on a line opens its menu (it was only behind the three dots) */
     function onContext(e) {
       var rowEl = e.target.closest && e.target.closest('.sv-row'); if (!rowEl || !host.contains(rowEl) || e.target.matches('input:focus')) return;
@@ -579,6 +698,9 @@
     }
     host.addEventListener('click', onClick);
     host.addEventListener('change', onChange);
+    host.addEventListener('input', onInput);
+    host.addEventListener('keydown', onKeyFlag, true);
+    host.addEventListener('pointerdown', onPtrFlag, true);
     host.addEventListener('focusin', onFocusIn);
     host.addEventListener('focusout', onFocusOut);
     host.addEventListener('keydown', onKey);
@@ -608,7 +730,7 @@
         dead = true; clearTimeout(pending); pending = null; pendingEl = null;
         if (drag) { if (drag.ghost) drag.ghost.remove(); if (drag.mark) drag.mark.remove(); cancelAnimationFrame(drag.raf); drag = null; }
         if (ro) ro.disconnect();
-        host.removeEventListener('click', onClick); host.removeEventListener('change', onChange); host.removeEventListener('focusin', onFocusIn); host.removeEventListener('focusout', onFocusOut);
+        host.removeEventListener('click', onClick); host.removeEventListener('change', onChange); host.removeEventListener('input', onInput); host.removeEventListener('keydown', onKeyFlag, true); host.removeEventListener('pointerdown', onPtrFlag, true); host.removeEventListener('focusin', onFocusIn); host.removeEventListener('focusout', onFocusOut);
         host.removeEventListener('keydown', onKey); host.removeEventListener('pointerdown', onPointerDown);
         host.removeEventListener('copy', onCopy); host.removeEventListener('paste', onPaste); host.removeEventListener('contextmenu', onContext);
       }

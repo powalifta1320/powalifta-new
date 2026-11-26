@@ -63,7 +63,7 @@
   var light = !!(window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches), img = light ? '/site-img/home-light/' : '/site-img/home/';
   var tc = document.querySelector('meta[name="theme-color"]'); if (tc) tc.setAttribute('content', light ? '#f4f4f6' : '#0b0b0c');
   document.write('<link rel="preload" href="/fonts/archivo-tw.woff2" as="font" type="font/woff2" crossorigin>' +
-    '<link rel="preload" as="image" type="image/avif" imagesrcset="' + img + 'desk2-before-960.avif 960w, ' + img + 'desk2-before-1440.avif 1440w, ' + img + 'desk2-before-1920.avif 1920w" imagesizes="(min-width: 1100px) 49vw, 92vw" media="(min-width: 760px)" fetchpriority="high">' +
+    '<link rel="preload" as="image" type="image/avif" imagesrcset="' + img + 'desk4-before-960.avif 960w, ' + img + 'desk4-before-1440.avif 1440w, ' + img + 'desk4-before-1920.avif 1920w" imagesizes="(min-width: 1100px) 49vw, 92vw" media="(min-width: 760px)" fetchpriority="high">' +
     '<link rel="preload" as="image" type="image/avif" imagesrcset="' + img + 'lifter-train-590.avif 590w, ' + img + 'lifter-train-786.avif 786w, ' + img + 'lifter-train-1179.avif 1179w" imagesizes="(min-width: 1100px) 393px, (min-width: 760px) 340px, 78vw" fetchpriority="high">' +
     '<link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/home.css">' +
     '<script defer src="/home.js"><\/script>');
@@ -129,7 +129,7 @@
       "installUrl": "https://apps.apple.com/app/powalifta/id6788506689",
       "image": "https://www.powalifta.com/og-home.jpg",
       "screenshot": [
-        "https://www.powalifta.com/site-img/home/desk2-before-1920.webp",
+        "https://www.powalifta.com/site-img/home/desk4-before-1920.webp",
         "https://www.powalifta.com/site-img/home/lifter-train-1179.webp",
         "https://www.powalifta.com/site-img/home/thread2-1179.webp"
       ],
@@ -161,7 +161,7 @@
         { "@type": "Question", "name": "Does the app change programs on its own?", "acceptedAnswer": { "@type": "Answer", "text": "No. It suggests loads and drafts notes; nothing reaches a lifter until you publish or send it." } },
         { "@type": "Question", "name": "Can I write in percentages as well as RPE?", "acceptedAnswer": { "@type": "Answer", "text": "Yes: 3x5 @8, 75%, 2 RIR, ranges, tempo, pauses. Percentages load from each lifter’s max." } },
         { "@type": "Question", "name": "Who sees my lifters’ data?", "acceptedAnswer": { "@type": "Answer", "text": "Each lifter owns theirs; you see it while they’re on your roster. Anyone can export or delete it any time." } },
-        { "@type": "Question", "name": "Is it on iPhone, Android and the web?", "acceptedAnswer": { "@type": "Answer", "text": "One account on all three: the iPhone app, the full coach desk on a laptop, Android in the browser." } },
+        { "@type": "Question", "name": "Is it on iPhone, Android and the web?", "acceptedAnswer": { "@type": "Answer", "text": "One account on all three: the iPhone app, the full coach desk on a laptop, Android in the browser (its own app in late December). From December the iPhone app reads Apple Health: sleep, resting heart rate and weigh-ins feed each lifter’s readiness, and their coach sees it when the lifter shares it." } },
         { "@type": "Question", "name": "How does the app work out a max?", "acceptedAnswer": { "@type": "Answer", "text": "Each rep after the first, and each rep left in the tank (10 minus the RPE), counts 3.33% of a max." } }
       ]
     }
@@ -237,7 +237,7 @@
     </div>
 
     <div class="nw2-copy">
-      <h1 class="nw2-title" id="nwTitle">Every set, one tap.</h1>
+      <p class="nw2-title" id="nwTitle" role="heading" aria-level="1">Every set, one tap.</p>
       <p class="nw2-sub" id="nwSub">Your program says what's next. Log it with RPE and move on.</p>
     </div>
     <div class="nw2-dots" id="nwDots" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
@@ -297,6 +297,8 @@
         <span class="demo-pick" role="group" aria-label="Try the demo"><span class="dp-l">Try the demo:</span><a href="/coach-preview/desk/overview.html" aria-label="Try the demo as a coach">Coach</a><a href="/athlete.html?demo=1" aria-label="Try the demo as a lifter with a coach">Lifter</a><a href="/athlete.html?demo=1&amp;solo=1" aria-label="Try the demo as a lifter training on their own" title="A lifter training on their own">Solo</a></span>
       </div>
       <p class="cta-note">Free for lifters. Coach three lifters free.</p>
+      <!-- The iPhone app, beside the website's own way in (the owner, 23 Nov); Android is said plainly, with its month. -->
+      <p class="get-app"><a class="app-dl" href="https://apps.apple.com/app/powalifta/id6788506689" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M16.37 12.45c-.02-2.330 1.9-3.45 1.99-3.5-1.08-1.59-2.77-1.81-3.37-1.83-1.43-.15-2.8.84-3.53.84-.73 0-1.850-.82-3.04-.8-1.56.02-3 .91-3.81 2.31-1.62 2.82-.41 6.99 1.17 9.28.77 1.12 1.69 2.38 2.89 2.33 1.16-.05 1.6-.75 3-.75s1.8.75 3.03.73c1.25-.02 2.04-1.14 2.81-2.26.88-1.3 1.25-2.56 1.27-2.62-.03-.01-2.43-.93-2.41-3.730zM14.06 5.6c.64-.78 1.07-1.85.95-2.93-.92.04-2.04.61-2.7 1.39-.59.69-1.11 1.79-.97 2.85 1.03.08 2.07-.52 2.72-1.31z"/></svg>Download for iPhone</a><span class="app-soon"><span>Android: coming late December</span><span>Apple Health: December</span></span></p>
     </div>
 
     <!-- Sam's laptop: the real coach website, its Overview (what Try the demo: Coach opens), before Arjun's set: a device
@@ -310,15 +312,15 @@
           <div class="lt-base" aria-hidden="true"></div>
           <picture class="lt-screen" id="ltScreen">
             <source media="(max-width: 759px)" srcset="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7">
-            <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/desk2-before-960.avif 960w, /site-img/home-light/desk2-before-1440.avif 1440w, /site-img/home-light/desk2-before-1920.avif 1920w" sizes="(min-width: 1100px) 49vw, 92vw">
-            <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/desk2-before-960.webp 960w, /site-img/home-light/desk2-before-1440.webp 1440w, /site-img/home-light/desk2-before-1920.webp 1920w" sizes="(min-width: 1100px) 49vw, 92vw">
-            <source type="image/avif" srcset="/site-img/home/desk2-before-960.avif 960w, /site-img/home/desk2-before-1440.avif 1440w, /site-img/home/desk2-before-1920.avif 1920w" sizes="(min-width: 1100px) 49vw, 92vw">
-            <img src="/site-img/home/desk2-before-1440.webp" srcset="/site-img/home/desk2-before-960.webp 960w, /site-img/home/desk2-before-1440.webp 1440w, /site-img/home/desk2-before-1920.webp 1920w" sizes="(min-width: 1100px) 49vw, 92vw" width="1440" height="900" fetchpriority="high" loading="lazy" decoding="async"
+            <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/desk4-before-960.avif 960w, /site-img/home-light/desk4-before-1440.avif 1440w, /site-img/home-light/desk4-before-1920.avif 1920w" sizes="(min-width: 1100px) 49vw, 92vw">
+            <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/desk4-before-960.webp 960w, /site-img/home-light/desk4-before-1440.webp 1440w, /site-img/home-light/desk4-before-1920.webp 1920w" sizes="(min-width: 1100px) 49vw, 92vw">
+            <source type="image/avif" srcset="/site-img/home/desk4-before-960.avif 960w, /site-img/home/desk4-before-1440.avif 1440w, /site-img/home/desk4-before-1920.avif 1920w" sizes="(min-width: 1100px) 49vw, 92vw">
+            <img src="/site-img/home/desk4-before-1440.webp" srcset="/site-img/home/desk4-before-960.webp 960w, /site-img/home/desk4-before-1440.webp 1440w, /site-img/home/desk4-before-1920.webp 1920w" sizes="(min-width: 1100px) 49vw, 92vw" width="1440" height="900" fetchpriority="high" loading="lazy" decoding="async"
               alt="The coach website on Sam’s laptop, the Overview: Tuesday 10 November, 11 need you. Five charts for the whole roster: training, 7 of 52 sessions this week; strength, up 2.9% on average in 4 weeks; effort, 99% felt as written; health, 2 in pain; 6 meets in the next 8 weeks. Under them Needs you, a table of lifter, why now and next step: Priya Shah, pain on today’s check-in; Sarah Kim, low back 6 of 10 on deadlift; Mei Tanaka, left knee tight on squats; Tom Boyle, 0.3 kg over; Nina Petrova, can only train Thursday and Saturday; Elena Rossi, 1.4 kg over the 57 kg class; Marcus Doyle, bench felt 9.5, not 8. Beside it, Today and Messages.">
           </picture>
           <div class="lt-live" id="ltLive" aria-hidden="true">
-            <picture class="layer"><source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/desk2-now.webp"><img class="now" src="/site-img/home/desk2-now.webp" style="left:280em;top:166.4em;width:224em;height:220.2em" alt="" loading="lazy" decoding="async"></picture>
-            <svg class="ring" style="left:280em;top:166.4em;width:224em;height:220.2em" viewBox="0 0 224 220.2" preserveAspectRatio="none"><rect x="1" y="1" width="222" height="218.2" rx="14" ry="14" pathLength="100"/></svg>
+            <picture class="layer"><source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/desk4-now.webp"><img class="now" src="/site-img/home/desk4-now.webp" style="left:366.4em;top:166.4em;width:258.4em;height:216.2em" alt="" loading="lazy" decoding="async"></picture>
+            <svg class="ring" style="left:366.4em;top:166.4em;width:258.4em;height:216.2em" viewBox="0 0 258.4 216.2" preserveAspectRatio="none"><rect x="1" y="1" width="256.4" height="214.2" rx="14" ry="14" pathLength="100"/></svg>
           </div>
         </div>
       </div>
@@ -393,10 +395,10 @@
       <figure class="fw fw-a" id="fwA">
         <div class="fw-port">
           <picture class="fw-still">
-            <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/desk2-win-756.avif 756w, /site-img/home-light/desk2-win-1512.avif 1512w" sizes="(min-width: 760px) 756px, 92vw">
-            <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/desk2-win-756.webp 756w, /site-img/home-light/desk2-win-1512.webp 1512w" sizes="(min-width: 760px) 756px, 92vw">
-            <source type="image/avif" srcset="/site-img/home/desk2-win-756.avif 756w, /site-img/home/desk2-win-1512.avif 1512w" sizes="(min-width: 760px) 756px, 92vw">
-            <img src="/site-img/home/desk2-win-756.webp" srcset="/site-img/home/desk2-win-756.webp 756w, /site-img/home/desk2-win-1512.webp 1512w" sizes="(min-width: 760px) 756px, 92vw" width="756" height="576" loading="lazy" decoding="async"
+            <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/desk4-win-756.avif 756w, /site-img/home-light/desk4-win-1512.avif 1512w" sizes="(min-width: 760px) 756px, 92vw">
+            <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/desk4-win-756.webp 756w, /site-img/home-light/desk4-win-1512.webp 1512w" sizes="(min-width: 760px) 756px, 92vw">
+            <source type="image/avif" srcset="/site-img/home/desk4-win-756.avif 756w, /site-img/home/desk4-win-1512.avif 1512w" sizes="(min-width: 760px) 756px, 92vw">
+            <img src="/site-img/home/desk4-win-756.webp" srcset="/site-img/home/desk4-win-756.webp 756w, /site-img/home/desk4-win-1512.webp 1512w" sizes="(min-width: 760px) 756px, 92vw" width="756" height="576" loading="lazy" decoding="async"
               alt="The coach website on Sam’s laptop, Lifters, Trained since you looked: 9. One line a lifter, what was written, then what was lifted and how it felt: Elena Rossi, Monday Bench Day, 1 × 3 at RPE 8, 62.5 kg for 3, felt 8; Kofi Mensah, Squat Day, 150 kg for 3, felt 7; Arjun Mehta, Squat Day, written 1 × 5 at RPE 8, lifted 182.5 kg for 5, felt 8; Ines Duarte, Bench Day, 75 kg for 3, felt 8.5; Leo Grant; Dev Patel. Beside the list, Elena Rossi’s page, open: total estimated max 343.5 kg.">
           </picture>
           <!-- The live window: Sam's whole screen in desk px (Lifters, Trained since you looked, with Arjun's set in), held
@@ -407,33 +409,33 @@
           <div class="fw-live" id="fwLive" aria-hidden="true">
             <div class="fw-desk" id="fwDesk">
               <picture>
-                <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/desk2-live-1440.avif 1440w, /site-img/home-light/desk2-live-2880.avif 2880w" sizes="1440px">
-                <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/desk2-live-1440.webp 1440w, /site-img/home-light/desk2-live-2880.webp 2880w" sizes="1440px">
-                <source type="image/avif" srcset="/site-img/home/desk2-live-1440.avif 1440w, /site-img/home/desk2-live-2880.avif 2880w" sizes="1440px">
-                <img class="fw-base" src="/site-img/home/desk2-live-1440.webp" srcset="/site-img/home/desk2-live-1440.webp 1440w, /site-img/home/desk2-live-2880.webp 2880w" sizes="1440px" width="1440" height="900" alt="" loading="lazy" decoding="async">
+                <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/desk4-live-1440.avif 1440w, /site-img/home-light/desk4-live-2880.avif 2880w" sizes="1440px">
+                <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/desk4-live-1440.webp 1440w, /site-img/home-light/desk4-live-2880.webp 2880w" sizes="1440px">
+                <source type="image/avif" srcset="/site-img/home/desk4-live-1440.avif 1440w, /site-img/home/desk4-live-2880.avif 2880w" sizes="1440px">
+                <img class="fw-base" src="/site-img/home/desk4-live-1440.webp" srcset="/site-img/home/desk4-live-1440.webp 1440w, /site-img/home/desk4-live-2880.webp 2880w" sizes="1440px" width="1440" height="900" alt="" loading="lazy" decoding="async">
               </picture>
-              <picture class="layer"><source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/desk2-was-list.webp"><img class="was" src="/site-img/home/desk2-was-list.webp" style="left:244px;top:56px;width:356px;height:844px" alt="" loading="lazy" decoding="async"></picture>
-              <picture class="layer"><source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/desk2-was-pos.webp"><img class="was" src="/site-img/home/desk2-was-pos.webp" style="left:314px;top:8px;width:148px;height:40px" alt="" loading="lazy" decoding="async"></picture>
-              <svg class="ring" id="fwRing" style="left:264px;top:324.4px;width:315px;height:78.2px" viewBox="0 0 315 78.2" preserveAspectRatio="none"><rect x="1" y="1" width="313" height="76.2" rx="14" ry="14" pathLength="100"/></svg>
+              <picture class="layer"><source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/desk4-was-list.webp"><img class="was" src="/site-img/home/desk4-was-list.webp" style="left:72px;top:56px;width:396px;height:844px" alt="" loading="lazy" decoding="async"></picture>
+              <picture class="layer"><source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/desk4-was-pos.webp"><img class="was was-pos" src="/site-img/home/desk4-was-pos.webp" style="left:142px;width:156px;height:44px" alt="" loading="lazy" decoding="async"></picture>
+              <svg class="ring" id="fwRing" style="left:92px;top:294.4px;width:355px;height:63.2px" viewBox="0 0 355 63.2" preserveAspectRatio="none"><rect x="1" y="1" width="353" height="61.2" rx="14" ry="14" pathLength="100"/></svg>
               <picture class="fw-ov" id="fwOv">
-                <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/desk2-ov-1440.avif 1440w, /site-img/home-light/desk2-ov-2880.avif 2880w" sizes="1440px">
-                <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/desk2-ov-1440.webp 1440w, /site-img/home-light/desk2-ov-2880.webp 2880w" sizes="1440px">
-                <source type="image/avif" srcset="/site-img/home/desk2-ov-1440.avif 1440w, /site-img/home/desk2-ov-2880.avif 2880w" sizes="1440px">
-                <img class="fw-base" src="/site-img/home/desk2-ov-1440.webp" srcset="/site-img/home/desk2-ov-1440.webp 1440w, /site-img/home/desk2-ov-2880.webp 2880w" sizes="1440px" width="1440" height="900" alt="" loading="lazy" decoding="async">
+                <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/desk4-ov-1440.avif 1440w, /site-img/home-light/desk4-ov-2880.avif 2880w" sizes="1440px">
+                <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/desk4-ov-1440.webp 1440w, /site-img/home-light/desk4-ov-2880.webp 2880w" sizes="1440px">
+                <source type="image/avif" srcset="/site-img/home/desk4-ov-1440.avif 1440w, /site-img/home/desk4-ov-2880.avif 2880w" sizes="1440px">
+                <img class="fw-base" src="/site-img/home/desk4-ov-1440.webp" srcset="/site-img/home/desk4-ov-1440.webp 1440w, /site-img/home/desk4-ov-2880.webp 2880w" sizes="1440px" width="1440" height="900" alt="" loading="lazy" decoding="async">
               </picture>
               <!-- The order, on the real table (with motion): a ring and a number per row, in the Overview's desk px. -->
-              <span class="grp" data-mk="1" style="left:278px;top:530.5px;height:52px;--w:752px;--wp:444px"></span>
-              <span class="grp" data-mk="2" style="left:278px;top:582.5px;height:52px;--w:752px;--wp:444px"></span>
-              <span class="grp" data-mk="3" style="left:278px;top:634.5px;height:52px;--w:752px;--wp:444px"></span>
-              <span class="grp" data-mk="4" style="left:278px;top:686.5px;height:52px;--w:752px;--wp:444px"></span>
-              <span class="grp" data-mk="5" style="left:278px;top:738.5px;height:52px;--w:752px;--wp:444px"></span>
-              <span class="grp" data-mk="6" style="left:278px;top:790.5px;height:52px;--w:752px;--wp:444px"></span>
-              <span class="mk" data-mk="1" style="left:242px;top:545.5px"></span>
-              <span class="mk" data-mk="2" style="left:242px;top:597.5px"></span>
-              <span class="mk" data-mk="3" style="left:242px;top:649.5px"></span>
-              <span class="mk" data-mk="4" style="left:242px;top:701.5px"></span>
-              <span class="mk" data-mk="5" style="left:242px;top:753.5px"></span>
-              <span class="mk" data-mk="6" style="left:242px;top:805.5px"></span>
+              <span class="grp" data-mk="1" style="left:106px;top:443.6px;height:72px;--w:924px;--wp:612px"></span>
+              <span class="grp" data-mk="2" style="left:106px;top:515.6px;height:72px;--w:924px;--wp:612px"></span>
+              <span class="grp" data-mk="3" style="left:106px;top:587.6px;height:72px;--w:924px;--wp:612px"></span>
+              <span class="grp" data-mk="4" style="left:106px;top:659.6px;height:72px;--w:924px;--wp:612px"></span>
+              <span class="grp" data-mk="5" style="left:106px;top:731.6px;height:72px;--w:924px;--wp:612px"></span>
+              <span class="grp" data-mk="6" style="left:106px;top:803.6px;height:72px;--w:924px;--wp:612px"></span>
+              <span class="mk" data-mk="1" style="left:70px;top:468.6px"></span>
+              <span class="mk" data-mk="2" style="left:70px;top:540.6px"></span>
+              <span class="mk" data-mk="3" style="left:70px;top:612.6px"></span>
+              <span class="mk" data-mk="4" style="left:70px;top:684.6px"></span>
+              <span class="mk" data-mk="5" style="left:70px;top:756.6px"></span>
+              <span class="mk" data-mk="6" style="left:70px;top:828.6px"></span>
             </div>
           </div>
         </div>
@@ -456,17 +458,17 @@
       <figure class="fw fw-b">
         <div class="fw-port fw-port-list">
           <picture>
-            <source media="(max-width: 759px) and (prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/needs2-ph-330.avif 330w, /site-img/home-light/needs2-ph-660.avif 660w, /site-img/home-light/needs2-ph-912.avif 912w" sizes="92vw" width="330" height="313">
-            <source media="(max-width: 759px) and (prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/needs2-ph-330.webp 330w, /site-img/home-light/needs2-ph-660.webp 660w, /site-img/home-light/needs2-ph-912.webp 912w" sizes="92vw" width="330" height="313">
-            <source media="(max-width: 759px)" type="image/avif" srcset="/site-img/home/needs2-ph-330.avif 330w, /site-img/home/needs2-ph-660.avif 660w, /site-img/home/needs2-ph-912.avif 912w" sizes="92vw" width="330" height="313">
-            <source media="(max-width: 759px)" type="image/webp" srcset="/site-img/home/needs2-ph-330.webp 330w, /site-img/home/needs2-ph-660.webp 660w, /site-img/home/needs2-ph-912.webp 912w" sizes="92vw" width="330" height="313">
-            <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/needs2-560.avif 560w, /site-img/home-light/needs2-1120.avif 1120w, /site-img/home-light/needs2-1560.avif 1560w" sizes="(min-width: 1100px) min(46vw, 560px), (min-width: 760px) 560px, 92vw">
-            <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/needs2-560.webp 560w, /site-img/home-light/needs2-1120.webp 1120w, /site-img/home-light/needs2-1560.webp 1560w" sizes="(min-width: 1100px) min(46vw, 560px), (min-width: 760px) 560px, 92vw">
-            <source type="image/avif" srcset="/site-img/home/needs2-560.avif 560w, /site-img/home/needs2-1120.avif 1120w, /site-img/home/needs2-1560.avif 1560w" sizes="(min-width: 1100px) min(46vw, 560px), (min-width: 760px) 560px, 92vw">
-            <img src="/site-img/home/needs2-1120.webp" srcset="/site-img/home/needs2-560.webp 560w, /site-img/home/needs2-1120.webp 1120w, /site-img/home/needs2-1560.webp 1560w" sizes="(min-width: 1100px) min(46vw, 560px), (min-width: 760px) 560px, 92vw" width="560" height="316" loading="lazy" decoding="async"
+            <source media="(max-width: 759px) and (prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/needs4-ph-330.avif 330w, /site-img/home-light/needs4-ph-660.avif 660w, /site-img/home-light/needs4-ph-912.avif 912w" sizes="92vw" width="330" height="267">
+            <source media="(max-width: 759px) and (prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/needs4-ph-330.webp 330w, /site-img/home-light/needs4-ph-660.webp 660w, /site-img/home-light/needs4-ph-912.webp 912w" sizes="92vw" width="330" height="267">
+            <source media="(max-width: 759px)" type="image/avif" srcset="/site-img/home/needs4-ph-330.avif 330w, /site-img/home/needs4-ph-660.avif 660w, /site-img/home/needs4-ph-912.avif 912w" sizes="92vw" width="330" height="267">
+            <source media="(max-width: 759px)" type="image/webp" srcset="/site-img/home/needs4-ph-330.webp 330w, /site-img/home/needs4-ph-660.webp 660w, /site-img/home/needs4-ph-912.webp 912w" sizes="92vw" width="330" height="267">
+            <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/needs4-560.avif 560w, /site-img/home-light/needs4-1120.avif 1120w, /site-img/home-light/needs4-1560.avif 1560w" sizes="(min-width: 1100px) min(46vw, 560px), (min-width: 760px) 560px, 92vw">
+            <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/needs4-560.webp 560w, /site-img/home-light/needs4-1120.webp 1120w, /site-img/home-light/needs4-1560.webp 1560w" sizes="(min-width: 1100px) min(46vw, 560px), (min-width: 760px) 560px, 92vw">
+            <source type="image/avif" srcset="/site-img/home/needs4-560.avif 560w, /site-img/home/needs4-1120.avif 1120w, /site-img/home/needs4-1560.avif 1560w" sizes="(min-width: 1100px) min(46vw, 560px), (min-width: 760px) 560px, 92vw">
+            <img src="/site-img/home/needs4-1120.webp" srcset="/site-img/home/needs4-560.webp 560w, /site-img/home/needs4-1120.webp 1120w, /site-img/home/needs4-1560.webp 1560w" sizes="(min-width: 1100px) min(46vw, 560px), (min-width: 760px) 560px, 92vw" width="560" height="301" loading="lazy" decoding="async"
               alt="The coach website’s Overview, Needs you: 11, a table of lifter, why now and next step. Priya Shah, pain on today’s check-in, Autumn Open today: use Safe openers, ask Priya. Sarah Kim, low back 6 of 10 on deadlift, twice in 7 days: swap to block pulls at RPE 6. Mei Tanaka, left knee tight on squats, 2 days: cap squats at RPE 7. Tom Boyle, 0.3 kg over, asks if OK, Autumn Open today: reply to Tom. Nina Petrova, can only train Thursday and Saturday, double shifts: approve Thursday and Saturday. Elena Rossi, 1.4 kg over the 57 kg class, in 12 days: plan the cut.">
           </picture>
-          <span class="fpin" style="--y: 144" data-n="1" aria-hidden="true"></span><span class="fpin" style="--y: 196" data-n="2" aria-hidden="true"></span><span class="fpin" style="--y: 248" data-n="3" aria-hidden="true"></span><span class="fpin" style="--y: 300" data-n="4" aria-hidden="true"></span><span class="fpin" style="--y: 352" data-n="5" aria-hidden="true"></span><span class="fpin" style="--y: 404" data-n="6" aria-hidden="true"></span>
+          <span class="fpin" style="--y: 106" data-n="1" aria-hidden="true"></span><span class="fpin" style="--y: 178" data-n="2" aria-hidden="true"></span><span class="fpin" style="--y: 250" data-n="3" aria-hidden="true"></span><span class="fpin" style="--y: 322" data-n="4" aria-hidden="true"></span><span class="fpin" style="--y: 394" data-n="5" aria-hidden="true"></span><span class="fpin" style="--y: 466" data-n="6" aria-hidden="true"></span>
         </div>
       </figure>
     </div>
@@ -541,14 +543,14 @@
       <div class="wk-port" id="wkPort" tabindex="0" role="region" aria-label="Marcus’s week 3 in Sam’s Programs sheet">
         <div class="wk-in" id="wkIn">
           <picture>
-            <source media="(max-width: 759px) and (prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/week2-phone-590.avif 590w, /site-img/home-light/week2-phone-786.avif 786w, /site-img/home-light/week2-phone-1179.avif 1179w" sizes="100vw" width="590" height="403">
-            <source media="(max-width: 759px) and (prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/week2-phone-590.webp 590w, /site-img/home-light/week2-phone-786.webp 786w, /site-img/home-light/week2-phone-1179.webp 1179w" sizes="100vw" width="590" height="403">
-            <source media="(max-width: 759px)" type="image/avif" srcset="/site-img/home/week2-phone-590.avif 590w, /site-img/home/week2-phone-786.avif 786w, /site-img/home/week2-phone-1179.avif 1179w" sizes="100vw" width="590" height="403">
-            <source media="(max-width: 759px)" type="image/webp" srcset="/site-img/home/week2-phone-590.webp 590w, /site-img/home/week2-phone-786.webp 786w, /site-img/home/week2-phone-1179.webp 1179w" sizes="100vw" width="590" height="403">
-            <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/week2-800.avif 800w, /site-img/home-light/week2-1600.avif 1600w" sizes="(min-width: 1100px) 880px, (min-width: 760px) 92vw, 560px">
-            <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/week2-800.webp 800w, /site-img/home-light/week2-1600.webp 1600w" sizes="(min-width: 1100px) 880px, (min-width: 760px) 92vw, 560px">
-            <source type="image/avif" srcset="/site-img/home/week2-800.avif 800w, /site-img/home/week2-1600.avif 1600w" sizes="(min-width: 1100px) 880px, (min-width: 760px) 92vw, 560px">
-            <img src="/site-img/home/week2-800.webp" srcset="/site-img/home/week2-800.webp 800w, /site-img/home/week2-1600.webp 1600w" sizes="(min-width: 1100px) 880px, (min-width: 760px) 92vw, 560px" width="800" height="560" loading="lazy" decoding="async"
+            <source media="(max-width: 759px) and (prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/week4-phone-590.avif 590w, /site-img/home-light/week4-phone-786.avif 786w, /site-img/home-light/week4-phone-1179.avif 1179w" sizes="100vw" width="590" height="270">
+            <source media="(max-width: 759px) and (prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/week4-phone-590.webp 590w, /site-img/home-light/week4-phone-786.webp 786w, /site-img/home-light/week4-phone-1179.webp 1179w" sizes="100vw" width="590" height="270">
+            <source media="(max-width: 759px)" type="image/avif" srcset="/site-img/home/week4-phone-590.avif 590w, /site-img/home/week4-phone-786.avif 786w, /site-img/home/week4-phone-1179.avif 1179w" sizes="100vw" width="590" height="270">
+            <source media="(max-width: 759px)" type="image/webp" srcset="/site-img/home/week4-phone-590.webp 590w, /site-img/home/week4-phone-786.webp 786w, /site-img/home/week4-phone-1179.webp 1179w" sizes="100vw" width="590" height="270">
+            <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/week4-800.avif 800w, /site-img/home-light/week4-1600.avif 1600w" sizes="(min-width: 1100px) 880px, (min-width: 760px) 92vw, 560px">
+            <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/week4-800.webp 800w, /site-img/home-light/week4-1600.webp 1600w" sizes="(min-width: 1100px) 880px, (min-width: 760px) 92vw, 560px">
+            <source type="image/avif" srcset="/site-img/home/week4-800.avif 800w, /site-img/home/week4-1600.avif 1600w" sizes="(min-width: 1100px) 880px, (min-width: 760px) 92vw, 560px">
+            <img src="/site-img/home/week4-800.webp" srcset="/site-img/home/week4-800.webp 800w, /site-img/home/week4-1600.webp 1600w" sizes="(min-width: 1100px) 880px, (min-width: 760px) 92vw, 560px" width="800" height="560" loading="lazy" decoding="async"
               alt="Sam’s Programs sheet on his laptop, Marcus Doyle, week 3, Friday 13 to Wednesday 18 November: 4 changes to send. Bench, Sunday 15 November: 155 to 145. His message to Marcus with the change: that bench looked heavier than it should; next week’s top set is 145 × 3, back-offs 120. Each line shows what week 2 lifted beside week 3: squat 212.5 × 3 at RPE 8, now 215; bench 152.5 × 3 at RPE 9.5 where 8 was written, now 145; bench back-offs 125 × 5, now 120. The action reads Send 4 changes to Marcus.">
           </picture>
           <!-- Why (what week 2 lifted on his bench, @9.5 where Sam wrote 8), then where his rule's 145 is: two rings. -->
@@ -650,8 +652,8 @@
 
 <!-- =====================================================================================================
      FOR LIFTERS (dark, the lifter's side): Arjun's own app after that set, with his own numbers (Sam's desk shows the
-     same): the PR moment, then Progress. With motion the PR moment plays as the app plays it (the plate rolls in and
-     lands, the number counts up from his old best, the jump shows), then Progress draws its line up to the new total.
+     same): the PR moment, then Progress. With motion the PR moment plays as the app plays it (the number counts up
+     from his old best, the jump shows), then Progress draws its line up to the new total.
      ===================================================================================================== -->
 <section class="lifter t-dark" id="lifters" aria-labelledby="lifter-h">
   <div class="wrap lifter-in">
@@ -661,24 +663,23 @@
           <div class="ph">
             <div class="ph-scr">
               <picture class="lf-still">
-                <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/lifter-pr-640.avif 640w, /site-img/home-light/lifter-pr-960.avif 960w" sizes="(min-width: 1100px) 300px, (min-width: 760px) 36vw, 64vw">
-                <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/lifter-pr-640.webp 640w, /site-img/home-light/lifter-pr-960.webp 960w" sizes="(min-width: 1100px) 300px, (min-width: 760px) 36vw, 64vw">
-                <source type="image/avif" srcset="/site-img/home/lifter-pr-640.avif 640w, /site-img/home/lifter-pr-960.avif 960w" sizes="(min-width: 1100px) 300px, (min-width: 760px) 36vw, 64vw">
-                <img src="/site-img/home/lifter-pr-640.webp" srcset="/site-img/home/lifter-pr-640.webp 640w, /site-img/home/lifter-pr-960.webp 960w" sizes="(min-width: 1100px) 300px, (min-width: 760px) 36vw, 64vw" width="393" height="740" loading="lazy" decoding="async"
-                  alt="The lifter app on Arjun’s phone as he logs that set: a gold PR plate, New PR, 228 kg, up 5 kg, his squat’s estimated max, from 182.5 kg for 5 at RPE 8. Under it: Share to Story, Share with Iron Temple Barbell, Send to coach and Done.">
+                <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/lifter-pr2-640.avif 640w, /site-img/home-light/lifter-pr2-960.avif 960w" sizes="(min-width: 1100px) 300px, (min-width: 760px) 36vw, 64vw">
+                <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/lifter-pr2-640.webp 640w, /site-img/home-light/lifter-pr2-960.webp 960w" sizes="(min-width: 1100px) 300px, (min-width: 760px) 36vw, 64vw">
+                <source type="image/avif" srcset="/site-img/home/lifter-pr2-640.avif 640w, /site-img/home/lifter-pr2-960.avif 960w" sizes="(min-width: 1100px) 300px, (min-width: 760px) 36vw, 64vw">
+                <img src="/site-img/home/lifter-pr2-640.webp" srcset="/site-img/home/lifter-pr2-640.webp 640w, /site-img/home/lifter-pr2-960.webp 960w" sizes="(min-width: 1100px) 300px, (min-width: 760px) 36vw, 64vw" width="393" height="740" loading="lazy" decoding="async"
+                  alt="The lifter app on Arjun’s phone as he logs that set: New PR, 228 kg, up 5 kg, his squat’s estimated max, from 182.5 kg for 5 at RPE 8. Under it: Share to Story, Share with Iron Temple Barbell, Send to coach and Done.">
               </picture>
-              <!-- With motion: the same screen without the plate, the number and the jump, which arrive on top as the app's do (it says what the still says). -->
+              <!-- With motion: the same screen without the number and the jump, which arrive on top as the app's do (it says what the still says). -->
               <picture class="lf-base">
-                <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/lifter-pr-base-640.avif 640w, /site-img/home-light/lifter-pr-base-960.avif 960w" sizes="(min-width: 1100px) 300px, (min-width: 760px) 36vw, 64vw">
-                <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/lifter-pr-base-640.webp 640w, /site-img/home-light/lifter-pr-base-960.webp 960w" sizes="(min-width: 1100px) 300px, (min-width: 760px) 36vw, 64vw">
-                <source type="image/avif" srcset="/site-img/home/lifter-pr-base-640.avif 640w, /site-img/home/lifter-pr-base-960.avif 960w" sizes="(min-width: 1100px) 300px, (min-width: 760px) 36vw, 64vw">
-                <img src="/site-img/home/lifter-pr-base-640.webp" srcset="/site-img/home/lifter-pr-base-640.webp 640w, /site-img/home/lifter-pr-base-960.webp 960w" sizes="(min-width: 1100px) 300px, (min-width: 760px) 36vw, 64vw" width="393" height="740" loading="lazy" decoding="async"
-                  alt="The lifter app on Arjun’s phone as he logs that set: a gold PR plate, New PR, 228 kg, up 5 kg, his squat’s estimated max, from 182.5 kg for 5 at RPE 8. Under it: Share to Story, Share with Iron Temple Barbell, Send to coach and Done.">
+                <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/lifter-pr2-base-640.avif 640w, /site-img/home-light/lifter-pr2-base-960.avif 960w" sizes="(min-width: 1100px) 300px, (min-width: 760px) 36vw, 64vw">
+                <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/lifter-pr2-base-640.webp 640w, /site-img/home-light/lifter-pr2-base-960.webp 960w" sizes="(min-width: 1100px) 300px, (min-width: 760px) 36vw, 64vw">
+                <source type="image/avif" srcset="/site-img/home/lifter-pr2-base-640.avif 640w, /site-img/home/lifter-pr2-base-960.avif 960w" sizes="(min-width: 1100px) 300px, (min-width: 760px) 36vw, 64vw">
+                <img src="/site-img/home/lifter-pr2-base-640.webp" srcset="/site-img/home/lifter-pr2-base-640.webp 640w, /site-img/home/lifter-pr2-base-960.webp 960w" sizes="(min-width: 1100px) 300px, (min-width: 760px) 36vw, 64vw" width="393" height="740" loading="lazy" decoding="async"
+                  alt="The lifter app on Arjun’s phone as he logs that set: New PR, 228 kg, up 5 kg, his squat’s estimated max, from 182.5 kg for 5 at RPE 8. Under it: Share to Story, Share with Iron Temple Barbell, Send to coach and Done.">
               </picture>
-              <!-- The app's own PR plate (athlete.html showPRToast), the number and the jump, in the screen's points (cap-lifter.mjs). -->
-              <span class="lf-l lf-plate" style="--x: 132.8; --y: 122.4" aria-hidden="true"><svg viewBox="0 0 120 120"><defs><radialGradient id="lfGold" cx="38%" cy="32%" r="75%"><stop offset="0" stop-color="#ffe9a8"/><stop offset="0.55" stop-color="#f2c25b"/><stop offset="1" stop-color="#a87a24"/></radialGradient></defs><circle cx="60" cy="60" r="58" fill="url(#lfGold)"/><circle cx="60" cy="60" r="45" fill="none" stroke="rgba(60,40,0,0.22)" stroke-width="2"/><circle cx="60" cy="60" r="19" fill="#dcdfe5"/><circle cx="60" cy="60" r="19" fill="none" stroke="rgba(0,0,0,0.18)" stroke-width="1.5"/><circle cx="60" cy="60" r="8" fill="#0b0b0c"/><text x="60" y="33" text-anchor="middle" font-family="Archivo, sans-serif" font-size="13" font-weight="800" fill="rgba(60,40,0,0.5)">PR</text></svg></span>
-              <span class="lf-l lf-n" style="--x: 98; --y: 299.9" aria-hidden="true">228</span>
-              <span class="lf-l lf-d" style="--x: 164.8; --y: 400.1" aria-hidden="true">+5 kg</span>
+              <!-- The number and the jump, as the app counts them up (athlete.html showPRToast), in the screen's points (cap-lifter.mjs). -->
+              <span class="lf-l lf-n" style="--x: 98; --y: 221.6" aria-hidden="true">228</span>
+              <span class="lf-l lf-d" style="--x: 164.8; --y: 325.6" aria-hidden="true">+5 kg</span>
               <span class="sb" aria-hidden="true"><b data-t="10:42"></b><i class="sb-isl"></i><i class="sb-bat"></i></span>
             </div>
             <i class="ph-btn ph-btn-a" aria-hidden="true"></i><i class="ph-btn ph-btn-b" aria-hidden="true"></i><i class="ph-btn ph-btn-c" aria-hidden="true"></i><i class="ph-btn ph-btn-p" aria-hidden="true"></i>
@@ -764,14 +765,14 @@
       <figure class="cl">
         <div class="sheet-crop sheet-desk">
           <picture>
-            <source media="(max-width: 759px) and (prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/clients2-ph-251.avif 251w, /site-img/home-light/clients2-ph-502.avif 502w" sizes="251px" width="251" height="328">
-            <source media="(max-width: 759px) and (prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/clients2-ph-251.webp 251w, /site-img/home-light/clients2-ph-502.webp 502w" sizes="251px" width="251" height="328">
-            <source media="(max-width: 759px)" type="image/avif" srcset="/site-img/home/clients2-ph-251.avif 251w, /site-img/home/clients2-ph-502.avif 502w" sizes="251px" width="251" height="328">
-            <source media="(max-width: 759px)" type="image/webp" srcset="/site-img/home/clients2-ph-251.webp 251w, /site-img/home/clients2-ph-502.webp 502w" sizes="251px" width="251" height="328">
-            <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/clients2-992.avif 992w, /site-img/home-light/clients2-1984.avif 1984w" sizes="(min-width: 1240px) 860px, 92vw">
-            <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/clients2-992.webp 992w, /site-img/home-light/clients2-1984.webp 1984w" sizes="(min-width: 1240px) 860px, 92vw">
-            <source type="image/avif" srcset="/site-img/home/clients2-992.avif 992w, /site-img/home/clients2-1984.avif 1984w" sizes="(min-width: 1240px) 860px, 92vw">
-            <img src="/site-img/home/clients2-992.webp" srcset="/site-img/home/clients2-992.webp 992w, /site-img/home/clients2-1984.webp 1984w" sizes="(min-width: 1240px) 860px, 92vw" width="992" height="333" loading="lazy" decoding="async"
+            <source media="(max-width: 759px) and (prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/clients5-ph-251.avif 251w, /site-img/home-light/clients5-ph-502.avif 502w" sizes="251px" width="251" height="298">
+            <source media="(max-width: 759px) and (prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/clients5-ph-251.webp 251w, /site-img/home-light/clients5-ph-502.webp 502w" sizes="251px" width="251" height="298">
+            <source media="(max-width: 759px)" type="image/avif" srcset="/site-img/home/clients5-ph-251.avif 251w, /site-img/home/clients5-ph-502.avif 502w" sizes="251px" width="251" height="298">
+            <source media="(max-width: 759px)" type="image/webp" srcset="/site-img/home/clients5-ph-251.webp 251w, /site-img/home/clients5-ph-502.webp 502w" sizes="251px" width="251" height="298">
+            <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/clients5-992.avif 992w, /site-img/home-light/clients5-1984.avif 1984w" sizes="(min-width: 1240px) 860px, 92vw">
+            <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/clients5-992.webp 992w, /site-img/home-light/clients5-1984.webp 1984w" sizes="(min-width: 1240px) 860px, 92vw">
+            <source type="image/avif" srcset="/site-img/home/clients5-992.avif 992w, /site-img/home/clients5-1984.avif 1984w" sizes="(min-width: 1240px) 860px, 92vw">
+            <img src="/site-img/home/clients5-992.webp" srcset="/site-img/home/clients5-992.webp 992w, /site-img/home/clients5-1984.webp 1984w" sizes="(min-width: 1240px) 860px, 92vw" width="992" height="325" loading="lazy" decoding="async"
               alt="Clients on the coach website. To do: 9. Tomas Novak, $150, 12 days late, with Remind and Mark paid; Tom Boyle, $220, 5 days late, lifts today; Jonas Berg wants to join. November: $980 of $3,480 in, $370 late, $2,130 to come; it includes Tomas’s late October $150 and two payments from Ines.">
           </picture>
         </div>
@@ -863,7 +864,7 @@
     </div>
     <div class="qs">
       <details class="q"><summary>Who sees my lifters’ data?<i class="qi" aria-hidden="true"></i></summary><div class="qa"><p>Each lifter owns theirs; you see it while they’re on your roster. Anyone can export or delete it any&nbsp;time.</p></div></details>
-      <details class="q"><summary>Is it on iPhone, Android and the web?<i class="qi" aria-hidden="true"></i></summary><div class="qa"><p>One account on all three: the iPhone app, the full coach desk on a laptop, Android in the&nbsp;browser.</p></div></details>
+      <details class="q"><summary>Is it on iPhone, Android and the web?<i class="qi" aria-hidden="true"></i></summary><div class="qa"><p>One account on all three: the iPhone app, the full coach desk on a laptop, Android in the browser (its own app in late December). From December the iPhone app reads Apple Health: sleep, resting heart rate and weigh-ins feed each lifter’s readiness, and their coach sees it when the lifter shares&nbsp;it.</p></div></details>
       <!-- The live site's max calculator, its ids unchanged (#e1rm opens this question: home.js). -->
       <details class="q" id="e1rm"><summary>How does the app work out a max?<i class="qi" aria-hidden="true"></i></summary><div class="qa">
         <p>Each rep after the first, and each rep left in the tank (10 minus the RPE), counts 3.33% of a max. Try a&nbsp;set:</p>
@@ -944,9 +945,9 @@
 
 <!-- LOGIN MODAL -->
 <div class="modal-backdrop" id="loginModal">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="loginTitle" tabindex="-1">
     <button class="modal-close" aria-label="Close" onclick="closeModal('loginModal')">&times;</button>
-    <h3>Log in</h3>
+    <h3 id="loginTitle">Log in</h3>
     <!-- Said once, above the form: back from the confirmation email's link, or a log-in Auth refused because the
          address isn't confirmed yet (then with "Send it again"). Filled by showLoginNote(). -->
     <div id="loginNote" class="dim text-sm mb-16" role="status" hidden>
@@ -984,9 +985,9 @@
 
 <!-- FORGOT PASSWORD MODAL -->
 <div class="modal-backdrop" id="forgotModal">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="forgotTitle" tabindex="-1">
     <button class="modal-close" aria-label="Close" onclick="closeModal('forgotModal')">&times;</button>
-    <h3>Reset your password</h3>
+    <h3 id="forgotTitle">Reset your password</h3>
     <p class="dim text-sm mb-16">We'll email you a reset link.</p>
     <div class="form-group">
       <label for="forgotEmail">Email</label>
@@ -999,7 +1000,7 @@
 
 <!-- SIGNUP MODAL -->
 <div class="modal-backdrop" id="signupModal">
-  <div class="modal">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="signupTitle" tabindex="-1">
     <button class="modal-close" aria-label="Close" onclick="closeModal('signupModal')">&times;</button>
     <!-- After an email sign-up that needs confirming (Supabase "Confirm email" on): what to do next, in place of the form. -->
     <div id="signupSent" hidden>
@@ -1282,12 +1283,90 @@ function homeBoot() {
 function openModal(id) {
   const t = window.__powaIntent;
   if (t && !document.documentElement.classList.contains('app-ready')) t.setAttribute('aria-busy', 'true');
+  // Who opened it, so focus can go back there when it closes (a modal opened from another keeps the first opener).
+  const a = document.activeElement;
+  if (!(a && a.closest && a.closest('.modal-backdrop'))) _modalOpener = (a && a !== document.body) ? a : (t || null);
   PowaApp.ready(() => {
     if (t) t.removeAttribute('aria-busy');
-    document.getElementById(id).classList.add('open'); attachPwdToggles();
+    const m = document.getElementById(id);
+    m.classList.add('open'); attachPwdToggles();
+    _modalFocusIn(m);
   });
 }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+// The account modals' keyboard and focus (2026-11-23): focus goes in when one opens (the first field with a mouse or a
+// keyboard; the dialog itself on a touch screen, so the keyboard doesn't jump up over Apple and Google), stays inside
+// while it is open (Tab wraps), Enter in a field presses the modal's action, and when it closes however it closes
+// (×, Esc, the backdrop, a link to the next one, a sign-in) focus returns to what opened it. Nothing here changes
+// what the forms do.
+var _modalOpener = null;   // var, not let: a #login in the address opens a modal before this line has run
+var _ACCOUNT_MODALS = ['loginModal', 'forgotModal', 'signupModal'];
+var _FOCUSABLE = 'a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]):not([tabindex="-1"]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+function _modalFocusables(m) { return [...m.querySelectorAll(_FOCUSABLE)].filter(e => e.offsetParent !== null || e === document.activeElement); }
+function _modalFocusIn(m) {
+  const box = m.querySelector('.modal');
+  const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+  // An empty email first (log in, reset), the name on sign-up; one already filled moves on to the next empty field.
+  const fields = [...m.querySelectorAll('input[type="email"], input[type="text"], input[type="password"]')].filter(e => e.offsetParent !== null);
+  const first = fields.find(e => !e.value) || fields[0];
+  const target = (!coarse && first) || box;
+  try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
+}
+(function () {
+  _ACCOUNT_MODALS.forEach(id => {
+    const m = document.getElementById(id);
+    if (!m || !window.MutationObserver) return;
+    let was = m.classList.contains('open');
+    new MutationObserver(() => {
+      const is = m.classList.contains('open');
+      if (was && !is) {
+        _modalVV(null);
+        // Closed: back to the opener, unless focus has already gone somewhere else on purpose (the next modal).
+        const a = document.activeElement;
+        const lost = !a || a === document.body || m.contains(a);
+        if (lost && !document.querySelector('.modal-backdrop.open') && _modalOpener && _modalOpener.isConnected) {
+          try { _modalOpener.focus({ preventScroll: true }); } catch (e) {}
+        }
+      }
+      if (!was && is) _modalVV(m);
+      was = is;
+    }).observe(m, { attributes: true, attributeFilter: ['class'] });
+    m.addEventListener('keydown', e => {
+      if (!m.classList.contains('open')) return;
+      if (e.key === 'Tab') {
+        const f = _modalFocusables(m);
+        if (!f.length) return;
+        const i = f.indexOf(document.activeElement);
+        if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && (i === f.length - 1 || i < 0)) { e.preventDefault(); f[0].focus(); }
+      } else if (e.key === 'Enter' && !e.isComposing && e.target.matches('input[type="email"], input[type="text"], input[type="password"]')) {
+        const go = m.querySelector('.modal > .btn-primary');
+        if (go && !go.disabled) { e.preventDefault(); go.click(); }
+      }
+    });
+  });
+  // A phone's keyboard: the open modal fits the part of the screen the keyboard leaves (the visual viewport), so the
+  // field being typed in is never under it; the field in focus is brought into the modal's view.
+  let vvFor = null;
+  function fit() {
+    const vv = window.visualViewport, m = vvFor;
+    if (!vv || !m) return;
+    const kb = window.innerHeight - vv.height > 120;
+    m.style.top = kb ? vv.offsetTop + 'px' : '';
+    m.style.height = kb ? vv.height + 'px' : '';
+    m.style.bottom = kb ? 'auto' : '';
+    const a = document.activeElement;
+    if (kb && a && m.contains(a) && a.matches('input, textarea')) a.scrollIntoView({ block: 'nearest' });
+  }
+  window.__modalFit = function (m) {
+    if (vvFor && vvFor !== m) { vvFor.style.top = vvFor.style.height = vvFor.style.bottom = ''; }
+    vvFor = m;
+    if (m) fit();
+  };
+  if (window.visualViewport) { visualViewport.addEventListener('resize', fit); visualViewport.addEventListener('scroll', fit); }
+})();
+function _modalVV(m) { if (window.__modalFit) window.__modalFit(m); }
 function openLoginModal() { openModal('loginModal'); }
 // The log-in's note (#loginNote): text, plus "Open the app" (signed up in the iPhone app) or "Send the link again".
 function showLoginNote(text, o) {
@@ -1336,9 +1415,19 @@ function openForgotModal() {
 }
 window.openForgotModal = openForgotModal;
 
+// A required field left empty: focus goes to it (and it is marked for a screen reader) beside the message saying what to
+// add; typing in it clears the mark. The checks themselves are unchanged.
+function _fieldNeeded(id) {
+  const f = document.getElementById(id);
+  if (!f) return;
+  f.setAttribute('aria-invalid', 'true');
+  f.addEventListener(f.type === 'checkbox' ? 'change' : 'input', () => f.removeAttribute('aria-invalid'), { once: true });
+  try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); }
+  if (f.scrollIntoView) f.scrollIntoView({ block: 'nearest' });
+}
 async function doForgotPassword() {
   const email = document.getElementById('forgotEmail').value.trim().toLowerCase();
-  if (!email) return toast('Enter your email');
+  if (!email) { _fieldNeeded('forgotEmail'); return toast('Enter your email'); }
   const btn = document.getElementById('forgotBtn');
   if (btn) { btn.disabled = true; btn.textContent = 'Sending…'; }
   try {
@@ -1382,7 +1471,7 @@ async function doLogin() {
   const type = document.getElementById('loginType').value;
   const email = document.getElementById('loginEmail').value.trim().toLowerCase();
   const pwd = document.getElementById('loginPwd').value;
-  if (!email || !pwd) return toast('Email and password required');
+  if (!email || !pwd) { _fieldNeeded(!email ? 'loginEmail' : 'loginPwd'); return toast('Email and password required'); }
   if (btn) { btn.disabled = true; btn.textContent = 'Signing in…'; }
   try {
     await DB.signIn(email, pwd);
@@ -1420,9 +1509,9 @@ async function doSignup() {
   const pwd = document.getElementById('signupPwd').value;
   const bio = document.getElementById('signupBio').value.trim();
   const code = document.getElementById('signupCode').value.trim().toUpperCase();
-  if (!name || !email || !pwd) return toast('Name, email, password required');
-  if (pwdProblem(pwd)) return toast(pwdProblem(pwd));
-  if (!document.getElementById('signupAge').checked) return toast('Please confirm you\'re 16 or older.');
+  if (!name || !email || !pwd) { _fieldNeeded(!name ? 'signupName' : !email ? 'signupEmail' : 'signupPwd'); return toast('Name, email, password required'); }
+  if (pwdProblem(pwd)) { _fieldNeeded('signupPwd'); return toast(pwdProblem(pwd)); }
+  if (!document.getElementById('signupAge').checked) { _fieldNeeded('signupAge'); return toast('Please confirm you\'re 16 or older.'); }
   if (!checkUserText([name], { name: true })) return;          // the content filter: no slurs as a name
   const bioOk = type === 'coach' ? checkUserText([bio]) : [''];
   if (!bioOk) return;
@@ -1481,7 +1570,7 @@ function sendWelcomeEmail(email, name, type) {
     const wEl = $('calcW'), rEl = $('calcR'), rpeEl = $('calcRpe');
     if (!wEl) return;
     let unit = 'kg';
-    let shown = 0, animFrom = 0, animTo = 0, animStart = 0, bad = false;
+    let shown = 0, animFrom = 0, animTo = 0, animStart = 0, animId = 0;
     const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     function e1rm(w, r, rpe) {
@@ -1494,15 +1583,24 @@ function sendWelcomeEmail(email, name, type) {
     const round = (x, s) => Math.round(x / s) * s;
     const show = (v) => { $('calcOut').textContent = round(v, 0.5).toLocaleString(); };
 
+    // A unit switch rolls the number to its new value (160 ms, one loop at a time); typing shows the new max in the
+    // same frame, since a count on every keystroke would show a number that isn't the answer yet.
     function animate(ts) {
-      if (bad) return;   // a bad input cleared the max: no count-up over it
       if (!animStart) animStart = ts;
-      const t = Math.min((ts - animStart) / 350, 1);
+      const t = Math.min((ts - animStart) / 160, 1);
       const ease = 1 - Math.pow(1 - t, 3);
       shown = animFrom + (animTo - animFrom) * ease;
       show(shown);
-      if (t < 1) requestAnimationFrame(animate);
+      animId = t < 1 ? requestAnimationFrame(animate) : 0;
     }
+    function setShown(v, roll) {
+      if (animId) { cancelAnimationFrame(animId); animId = 0; }
+      if (!roll || still) { shown = v; show(v); return; }
+      animFrom = shown; animTo = v; animStart = 0; animId = requestAnimationFrame(animate);
+    }
+    // A field that can't make a max yet (empty, 0, reps or RPE out of range): the last answer stays, dimmed, until it can.
+    const mxBox = wEl.closest('.mx');
+    function stale(on) { if (mxBox) mxBox.classList.toggle('is-stale', on); }
 
     // The plates a side for that max, the heaviest first (kg: a 20 kg bar and 2.5 kg collars; lb: a 45 lb bar).
     const KG = { sizes: [25, 20, 15, 10, 5, 2.5, 1.25], bar: 20, collar: 2.5 };
@@ -1522,24 +1620,12 @@ function sendWelcomeEmail(email, name, type) {
         : '';
     }
 
-    // A bad input clears the max (and its attempts, plates and Share) and says what to fix on the plates' line.
-    function clearOut(msg) {
-      bad = true;
-      $('calcOut').textContent = '–';
-      $('calcAttempts').innerHTML = '';
-      $('calcBar').textContent = msg;
-      $('calcShare').style.visibility = 'hidden';
-    }
-
-    function recalc() {
+    function recalc(roll) {
       const w = parseFloat(wEl.value), r = parseInt(rEl.value, 10), rpe = parseFloat(rpeEl.value);
-      if (!(w > 0)) return clearOut('Enter the weight you lifted, above 0.');
-      if (!(r >= 1)) return clearOut('Enter at least 1 rep.');
-      if (!(rpe >= 5 && rpe <= 10)) return clearOut('RPE goes from 5 to 10.');
-      bad = false; $('calcShare').style.visibility = '';
+      if (!(w > 0) || !r || !rpe || r < 1 || rpe < 5 || rpe > 10) { stale(true); return; }
+      stale(false);
       const max = e1rm(w, Math.min(r, 12), rpe);
-      if (still) { shown = max; show(max); }
-      else { animFrom = shown; animTo = max; animStart = 0; requestAnimationFrame(animate); }
+      setShown(max, roll === true);
       renderBar(max);
       const step = unit === 'kg' ? 2.5 : 5;
       const att = [['Opener', 0.91], ['Second', 0.96], ['Third', 1.01]];
@@ -1557,11 +1643,11 @@ function sendWelcomeEmail(email, name, type) {
       $('calcOutUnit').textContent = u;
       $('calcKg').classList.toggle('active', u === 'kg'); $('calcKg').setAttribute('aria-pressed', u === 'kg' ? 'true' : 'false');
       $('calcLb').classList.toggle('active', u === 'lb'); $('calcLb').setAttribute('aria-pressed', u === 'lb' ? 'true' : 'false');
-      recalc();
+      recalc(true);
     }
     $('calcKg').addEventListener('click', () => setUnit('kg'));
     $('calcLb').addEventListener('click', () => setUnit('lb'));
-    [wEl, rEl, rpeEl].forEach(el => el.addEventListener('input', recalc));
+    [wEl, rEl, rpeEl].forEach(el => el.addEventListener('input', () => recalc()));
 
     // --- Share ---
     $('calcShare').addEventListener('click', async () => {

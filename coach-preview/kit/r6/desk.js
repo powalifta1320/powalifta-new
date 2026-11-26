@@ -163,7 +163,7 @@
   function lifterKnown(id) { if (!id) return false; try { var g = PL.lifters.get(id); return !!(g && g.data); } catch (e) { return false; } }
   function liftersHref() { var id = store.get('sessionStorage', LAST_KEY); return DESK.routes.lifters + (lifterKnown(id) ? '#id=' + encodeURIComponent(id) : ''); }
   function noteLastLifter() { if (HERE !== 'lifters') return; var id = DESK.url.get().id; if (lifterKnown(id)) store.set('sessionStorage', LAST_KEY, id); }
-  function sidebarHtml() {
+  function sidebarHtml(heldOpen) {
     var c = counts();
     var due = Object.prototype.hasOwnProperty.call(c, 'programsDue');
     /* a number in the sidebar is work waiting (weeks to send, replies, client tasks, meets coming), never a head count:
@@ -190,9 +190,9 @@
       return '<nav' + (i === 0 ? ' aria-label="Places"' : i === 1 ? ' aria-label="Lifters and clients"' : ' aria-label="Settings"') + '>' + g.map(function (k) { return it(byKey[k]); }).join('') + '</nav>';
     });
     var pinned = isPinned();
-    return '<aside class="side" data-crop="sidebar" aria-label="Coach desk">' +
+    return '<aside class="side' + (heldOpen ? ' is-open no-anim' : '') + '" data-crop="sidebar" aria-label="Coach desk">' +
       '<div class="top"><a class="brand" href="' + DESK.routes.overview + '" aria-label="POWALIFTA, the Overview">' + DESK.mark + '<b>POWALIFTA</b></a>' +
-      '<button class="pin" type="button" data-side-pin aria-pressed="' + pinned + '" aria-label="Keep the sidebar open" title="' + (pinned ? 'Fold the sidebar' : 'Keep the sidebar open') + '">' + DESK.ic('sidebar') + '</button></div>' +
+      '<button class="pin" type="button" data-side-pin aria-pressed="' + pinned + '" aria-label="Keep the sidebar open" aria-keyshortcuts="Meta+Backslash Control+Backslash" title="' + (pinned ? 'Fold the sidebar' : 'Keep the sidebar open') + ' (⌘\\)">' + DESK.ic('sidebar') + '</button></div>' +
       '<button class="find" type="button" data-find aria-keyshortcuts="Meta+K" aria-label="Find">' + DESK.ic('find', 2) + '<span>Find</span><kbd>⌘K</kbd></button>' +
       navs[0] + navs[1] +
       '<div class="side-h" id="views-h"' + (viewsShown(c) ? '' : ' hidden') + '>Lifters who</div><nav aria-labelledby="views-h"' + (viewsShown(c) ? '' : ' hidden') + '>' + VIEWS.map(view).join('') + '</nav>' +
@@ -207,7 +207,7 @@
   function setPinned(on) {
     store.set('localStorage', SIDE_KEY, on ? 'open' : 'fold');
     document.documentElement.classList.toggle('side-pinned', !!on);
-    var b = $('.side [data-side-pin]'); if (b) { b.setAttribute('aria-pressed', String(!!on)); b.title = on ? 'Fold the sidebar' : 'Keep the sidebar open'; }
+    var b = $('.side [data-side-pin]'); if (b) { b.setAttribute('aria-pressed', String(!!on)); b.title = (on ? 'Fold the sidebar' : 'Keep the sidebar open') + ' (⌘\\)'; }
     dispatchEvent(new Event('resize'));
   }
   if (isPinned()) document.documentElement.classList.add('side-pinned');
@@ -215,21 +215,117 @@
   /* going to another place from the open sidebar: the next page draws it open (no fold-then-open flicker) and lets it
      fold once the pointer has left it */
   var HOLD_KEY = 'powa-r6-side-hold';
-  function sideBehaviour() {
+  /* read once, before the sidebar is drawn: a page reached by a click in the open sidebar draws it open from its first
+     frame (sidebarHtml), so it never folds and opens again across the page change */
+  function sideHeld() {
+    var held = +store.get('sessionStorage', HOLD_KEY) || 0; store.set('sessionStorage', HOLD_KEY, null);
+    return !!held && Date.now() - held < 4000 && !isPinned();
+  }
+  /* 23 Nov: the sidebar's one state (.is-open) is this function's, never CSS :hover or :focus-within, so it always folds:
+     - the pointer opens it after resting 70 ms on it (passing over it on the way to the page does nothing) and folds it
+       the moment it leaves, unless a key focus is in it or a menu it opened (the account menu) is still up;
+     - the keyboard opens it at once (Tab into it, a :focus-visible focus) and folds it when the focus leaves;
+     - a mouse click inside leaves no hold behind: the clicked item's focus is not a key focus;
+     - Esc folds it (and it stays folded until the pointer leaves and comes back, or the focus leaves);
+     - ⌘\ (Ctrl+\ elsewhere) toggles the pin; pinned, the page makes room (tokens.css :root.side-pinned);
+     - a touch screen (no hover): a tap on the rail's free space opens it, a tap outside folds it; wide touch screens
+       start pinned (isPinned).
+     DESK.side.open() / .close() / .isOpen() for a page or a test; DESK.on('side', fn) hears it change. */
+  function sideBehaviour(heldOpen) {
     var side = $('.side'); if (!side) return;
+    var T = 0, over = false, quiet = false, INTENT = 70;
+    var isTouch = function (e) { return e && e.pointerType === 'touch'; };
+    /* the keyboard holds the sidebar open only when the coach Tabbed into it. A focus that lands there some other way (a
+       click on Find, then Esc handing the focus back to the Find button) must not: that was the owner's "doesn't always
+       retract" (lead, 23 Nov: Find, Esc, pointer away left it open) */
+    var byTab = false;
+    addEventListener('keydown', function (e) { if (e.key === 'Tab') byTab = true; }, true);
+    addEventListener('pointerdown', function () { byTab = false; }, true);
+    var keyFocusIn = function () { var a = document.activeElement; try { return !!(byTab && a && side.contains(a) && a.matches(':focus-visible')); } catch (x) { return false; } };
+    var menuFromSide = function () { var t = DESK.pop.isOpen() && DESK.pop.trigger(); return !!(t && side.contains(t)); };
+    var set = function (on) {
+      clearTimeout(T); T = 0;
+      if (side.classList.contains('is-open') === !!on) return;
+      side.classList.remove('no-anim');
+      side.classList.toggle('is-open', !!on);
+      emit('side', !!on);
+    };
+    var settle = function () { if (!over && !keyFocusIn() && !menuFromSide()) set(false); };
+    DESK.side.open = function () { quiet = false; set(true); };
+    DESK.side.close = function () { set(false); };
+    DESK.side.isOpen = function () { return side.classList.contains('is-open') || isPinned(); };
+    side.addEventListener('pointerenter', function (e) {
+      if (isTouch(e)) return;
+      over = true;
+      if (quiet || side.classList.contains('is-open')) return;
+      clearTimeout(T); T = setTimeout(function () { set(true); }, INTENT);
+    });
+    /* the pointer is over the sidebar's visible part (the rail, or the open width) */
+    var under = function (e) { var r = side.getBoundingClientRect(), w = side.classList.contains('is-open') || isPinned() ? r.width : px('--rail-w', 68); return e.clientX >= r.left && e.clientX < r.left + w && e.clientY >= r.top && e.clientY < r.bottom; };
+    /* a leave that the pointer did not make (a page arriving under a resting pointer, a layer drawn over the sidebar) is
+       checked against where the pointer is: still over it, the sidebar stays, and the next move that is really outside
+       folds it */
+    var watchOut = function () {
+      var w = function (e) { if (under(e)) return; removeEventListener('pointermove', w, true); over = false; settle(); };
+      addEventListener('pointermove', w, true);
+    };
+    side.addEventListener('pointerleave', function (e) {
+      if (isTouch(e)) return;
+      clearTimeout(T); T = 0;
+      if (under(e) && side.classList.contains('is-open')) { watchOut(); return; }
+      over = false; quiet = false;
+      settle();
+    });
+    side.addEventListener('focusin', function (e) {
+      if (quiet) return;
+      var t = e.target; try { if (t && t.matches(':focus-visible')) set(true); } catch (x) { /* no :focus-visible: the pointer decides */ }
+    });
+    side.addEventListener('focusout', function () { setTimeout(function () { if (!side.contains(document.activeElement)) { quiet = false; settle(); } }, 0); });
+    DESK.on('pop:closed', function () { setTimeout(settle, 0); });
     side.addEventListener('click', function (e) {
       var pin = e.target.closest('[data-side-pin]');
       if (pin) { setPinned(!isPinned()); return; }
-      if (e.target.closest('a[href]') && !isPinned()) store.set('sessionStorage', HOLD_KEY, String(Date.now()));
+      /* a click (not a key, not a new tab) that leaves the page: the next page draws the sidebar open (sideHeld) */
+      var a = e.target.closest('a[href]');
+      if (a && !isPinned() && e.detail > 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+        var u = null; try { u = new URL(a.href, location.href); } catch (x) { /* a bad href: no hold */ }
+        if (u && u.pathname !== location.pathname) store.set('sessionStorage', HOLD_KEY, String(Date.now()));
+      }
     });
-    var held = +store.get('sessionStorage', HOLD_KEY) || 0; store.set('sessionStorage', HOLD_KEY, null);
-    if (held && Date.now() - held < 4000 && !isPinned()) {
-      side.classList.add('is-open');
-      var off = function (e) { if (e.type === 'mousemove' && side.contains(e.target)) return; side.classList.remove('is-open'); removeEventListener('mousemove', off, true); removeEventListener('keydown', off, true); };
-      addEventListener('mousemove', off, true); addEventListener('keydown', off, true);
+    /* touch: the rail's free space (not a place, not a button) opens it; a tap anywhere outside folds it */
+    side.addEventListener('pointerdown', function (e) {
+      if (!isTouch(e) || isPinned() || e.target.closest('a[href], button')) return;
+      set(!side.classList.contains('is-open'));
+    });
+    document.addEventListener('pointerdown', function (e) { if (isTouch(e) && !isPinned() && side.classList.contains('is-open') && !side.contains(e.target)) set(false); }, true);
+    /* Esc folds it before anything else closes (it is the topmost thing over the page); a focused View, which a folded
+       sidebar hides, hands its focus to the current place on the rail */
+    addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || isPinned() || !side.classList.contains('is-open')) return;
+      if ($('dialog[open]') || DESK.pop.isOpen()) return;
+      e.preventDefault(); e.stopPropagation();
+      quiet = true; set(false);
+      var a = document.activeElement;
+      if (a && side.contains(a) && a.closest('nav[aria-labelledby="views-h"]')) { var cur = $('.it[aria-current="page"]', side) || $('.it', side); if (cur) cur.focus(); }
+    }, true);
+    /* ⌘\ (Ctrl+\): pin or unpin, from anywhere */
+    addEventListener('keydown', function (e) {
+      if (e.key !== '\\' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+      e.preventDefault(); setPinned(!isPinned());
+      if (!isPinned()) settle();
+    }, true);
+    /* drawn open on arrival (a click in the sidebar brought us here): it stays while the pointer is on it and folds on the
+       first move elsewhere, or the first key */
+    if (heldOpen) {
+      requestAnimationFrame(function () { requestAnimationFrame(function () { side.classList.remove('no-anim'); }); });
+      var first = function (e) {
+        removeEventListener('pointermove', first, true); removeEventListener('keydown', first, true);
+        if (e.type === 'pointermove' && under(e)) { over = true; return; }
+        if (e.type === 'keydown' && keyFocusIn()) return;
+        settle();
+      };
+      addEventListener('pointermove', first, true); addEventListener('keydown', first, true);
     }
-    /* Escape folds it again when the keyboard is what opened it */
-    side.addEventListener('keydown', function (e) { if (e.key === 'Escape' && side.contains(document.activeElement) && !isPinned() && !$('[data-layer]')) document.activeElement.blur(); });
   }
   /* the coach line's plan and seats, from the store (an accepted application holds a seat) */
   function seatsLine() {
@@ -300,8 +396,9 @@
     o = o || {};
     var page = document.getElementById('page');
     if (o.fixed) document.body.classList.add('is-fixed');
-    document.body.insertAdjacentHTML('afterbegin', sidebarHtml());
-    sideBehaviour();
+    var heldOpen = sideHeld();
+    document.body.insertAdjacentHTML('afterbegin', sidebarHtml(heldOpen));
+    sideBehaviour(heldOpen);
     /* a view switch sits in the leading group, right after back and the arrows (function-polish PX4): what a page gives as
        mid goes there, before the collapsed title; the middle group stays empty. Arriving at the example desk from the
        fresh one, the Overview leads with a quiet way back (first-time-coach §2.1). */
@@ -461,12 +558,124 @@
     if (!u) { DESK.toast('Nothing to undo.'); return false; }
     runUndo(u); return true;
   };
+  /* ---------------- three button behaviours (23 Nov, the owner's three components, in the desk's own look) ----------------
+     DESK.swap(btn, words, { icon, revert }): the button's label changes in place to what just happened (Copy → Copied,
+     Export → Saved), a check before it, the width following the words on the drawer's ease (one button's width, 180 ms);
+     back to its own label after revert ms (1800 by default; false keeps it). Reduced motion: the words change, nothing
+     moves. Answers the button. */
+  DESK.swap = function (btn, words, o) {
+    o = o || {};
+    if (!btn || !btn.isConnected) return btn;
+    clearTimeout(btn._swapT);
+    if (btn._swapHome == null) btn._swapHome = btn.innerHTML;
+    var put = function (html, home) {
+      if (!btn.isConnected) return;
+      var from = btn.getBoundingClientRect().width;
+      btn.style.width = ''; btn.style.transition = '';
+      btn.innerHTML = home ? html : '<span class="sw-l">' + html + '</span>';
+      if (home) btn._swapHome = null;
+      if (reduced()) return;
+      var to = btn.getBoundingClientRect().width;
+      var lab = btn.querySelector(':scope > .sw-l') || btn;
+      lab.animate([{ opacity: 0.45, transform: 'translateY(3px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: 'cubic-bezier(.23, 1, .32, 1)' });
+      if (Math.abs(to - from) < 1) return;
+      btn.style.width = from + 'px'; void btn.offsetWidth;
+      btn.style.transition = 'width 180ms cubic-bezier(.32, .72, 0, 1), transform var(--dur-press) var(--ease-out), background-color var(--dur-fast) var(--ease-out)';
+      btn.style.width = to + 'px';
+      var end = function (e) { if (e && e.propertyName !== 'width') return; btn.removeEventListener('transitionend', end); btn.style.width = ''; btn.style.transition = ''; };
+      btn.addEventListener('transitionend', end); setTimeout(end, 260);
+    };
+    var ic = o.icon === false ? '' : DESK.ic(o.icon || 'check', 2.2);
+    put(ic + '<span>' + esc(words) + '</span>');
+    /* read out once (o.say, else the words), in a live region of its own: a button's new label is not announced */
+    var live = $('#desk-said'); if (!live) { live = document.createElement('span'); live.id = 'desk-said'; live.className = 'sr'; live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); document.body.appendChild(live); }
+    live.textContent = ''; setTimeout(function () { live.textContent = String(o.say || words); }, 30);
+    btn.classList.add('is-swapped');
+    if (o.revert !== false) {
+      var home = btn._swapHome;
+      btn._swapT = setTimeout(function () { btn.classList.remove('is-swapped'); put(home, true); }, typeof o.revert === 'number' ? o.revert : 1800);
+    }
+    return btn;
+  };
+  /* DESK.hold(btn, { ms, done, onConfirm }): hold to confirm, for a move that cannot be taken back (where an Undo exists,
+     the Undo is the better answer and no hold is used). The fill runs left to right while the pointer, Space or Enter is
+     held (ms, 900 by default, linear: it is progress); let go early and it drains back. A plain click never confirms: it
+     nudges the fill a little, which says "hold". At the end onConfirm() runs and, with done words, the label swaps to them.
+     Answers { cancel }. */
+  DESK.hold = function (btn, o) {
+    o = o || {};
+    if (!btn) return null;
+    var ms = o.ms || 900, T = 0, on = false, fired = false, nudgeT = 0;
+    btn.classList.add('is-hold'); btn.style.setProperty('--hold-ms', ms + 'ms');
+    if (!btn.querySelector(':scope > .hold-fill')) btn.insertAdjacentHTML('afterbegin', '<span class="hold-fill" aria-hidden="true"></span>');
+    if (!btn.title) btn.title = 'Press and hold';
+    btn.setAttribute('aria-description', 'Press and hold to confirm');
+    var start = function () {
+      if (on || btn.disabled || btn.getAttribute('aria-disabled') === 'true') return;
+      on = true; fired = false; clearTimeout(nudgeT); btn.classList.remove('is-nudge'); btn.classList.add('is-holding');
+      T = setTimeout(function () {
+        on = false; fired = true; btn.classList.remove('is-holding'); btn.classList.add('is-held');
+        if (typeof o.onConfirm === 'function') o.onConfirm();
+        if (o.done) DESK.swap(btn, o.done, { revert: false });
+      }, ms);
+    };
+    var stop = function () { if (!on) return; on = false; clearTimeout(T); btn.classList.remove('is-holding'); };
+    btn.addEventListener('pointerdown', function (e) { if (e.button !== 0) return; try { btn.setPointerCapture(e.pointerId); } catch (x) { /* no capture */ } start(); });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (t) { btn.addEventListener(t, stop); });
+    btn.addEventListener('keydown', function (e) { if ((e.key === ' ' || e.key === 'Enter') && !e.metaKey && !e.ctrlKey) { e.preventDefault(); if (!e.repeat) start(); } });
+    btn.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') stop(); });
+    btn.addEventListener('blur', stop);
+    /* the click a press ends with never confirms by itself; a short one (released before the end) says "hold" */
+    btn.addEventListener('click', function (e) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (fired) return;
+      btn.classList.add('is-nudge'); clearTimeout(nudgeT); nudgeT = setTimeout(function () { btn.classList.remove('is-nudge'); }, 220);
+    }, true);
+    return { cancel: function () { stop(); btn.classList.remove('is-held'); } };
+  };
+  /* DESK.done(el, { big }): a thing just finished, drawn once where it sits: its tick draws itself (stroke), its words
+     come up from 45 % (never from nothing), and with big (a meaningful moment: a first lifter in, a first week sent, the
+     day's list cleared) the row's own place light swells and settles behind it, 700 ms in all. Without big it is the
+     150 to 250 ms of a row changing state. Skippable: any key or press finishes it at once; reduced motion draws the end
+     state only. Answers nothing. */
+  DESK.done = function (el, o) {
+    o = o || {};
+    if (!el || !el.isConnected || reduced() || !el.animate) return;
+    var big = !!o.big, ease = 'cubic-bezier(.23, 1, .32, 1)', anims = [];
+    $$('svg path, svg polyline', el).slice(0, 4).forEach(function (p) {
+      p.setAttribute('pathLength', '1');
+      anims.push(p.animate([{ strokeDasharray: '1 1', strokeDashoffset: 1 }, { strokeDasharray: '1 1', strokeDashoffset: 0 }], { duration: big ? 420 : 220, delay: big ? 120 : 30, easing: ease, fill: 'backwards' }));
+    });
+    var words = $$('.dw, .done-tick span, .nm-done, [data-done-words]', el);
+    (words.length ? words : [el]).forEach(function (w) { anims.push(w.animate([{ opacity: 0.45, transform: 'translateY(4px)' }, { opacity: 1, transform: 'none' }], { duration: big ? 360 : 200, delay: big ? 160 : 0, easing: ease, fill: 'backwards' })); });
+    if (big) {
+      var rgb = (getComputedStyle(el).getPropertyValue('--place-rgb') || '').trim() || '128 128 128';
+      anims.push(el.animate([{ backgroundColor: 'rgb(' + rgb + ' / .18)' }, { backgroundColor: 'rgb(' + rgb + ' / .10)', offset: .35 }, { backgroundColor: 'rgb(' + rgb + ' / 0)' }], { duration: 700, easing: 'ease-out' }));
+    }
+    var skip = function () { anims.forEach(function (a) { try { a.finish(); } catch (e) { /* gone */ } }); off(); };
+    var off = function () { removeEventListener('keydown', skip, true); removeEventListener('pointerdown', skip, true); };
+    addEventListener('keydown', skip, true); addEventListener('pointerdown', skip, true);
+    setTimeout(off, 900);
+  };
+  /* a button pressed from the keys shows its press the moment the key goes down (a pointer gets :active by itself):
+     Space and Enter on a .btn wear .is-pressed until the key comes up */
+  addEventListener('keydown', function (e) {
+    if ((e.key !== ' ' && e.key !== 'Enter') || e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+    var b = e.target && e.target.closest && e.target.closest('.btn'); if (!b || b.disabled) return;
+    b.classList.add('is-pressed');
+    var up = function () { b.classList.remove('is-pressed'); removeEventListener('keyup', up, true); b.removeEventListener('blur', up); };
+    addEventListener('keyup', up, true); b.addEventListener('blur', up);
+    if (e.key === 'Enter') setTimeout(up, 140);   /* Enter acts on the way down: the press shows, then lets go */
+  }, true);
+
   /* coach.js C.run calls K.toast; store.js owns K.toast and hands every toast (with its Undo) to this hook */
   if (PL && PL.hooks) PL.hooks.toast = function (t) { DESK.toast(t.text, t.undo); };
   K.toast = function (text, undo) { return DESK.toast(text, undo); };   // the renderer behind the hook (no store: direct)
 
   /* ---------------- popovers: grow from their trigger, sit fully in the window, never carry the crimson ----------------
-     DESK.pop.open(trigger, html, { label, focus, layer, anchor, place, hold, onClick, onKey }). Handlers a page adds to the
+     DESK.pop.open(trigger, html, { label, focus, layer, anchor, place, hold, onClick, onKey }). focus: a selector or
+     true (the first control): the focus goes in, and back to the trigger when it closes. Opened from the keys it is there
+     at once, without the grow (.is-key). Handlers a page adds to the
      returned element (addEventListener or on*) last until the next open. The trigger keeps aria-expanded, .is-open,
      the focus return and the grow origin (--ox, --oy point at it). anchor: an element around the trigger (its row, its
      card) that the popover is placed against instead, so it never covers what it decides about. place: 'auto' (below the
@@ -477,7 +686,7 @@
      (right of the anchor, else left of it). Always in the window, under the toolbar's band, clear of the sidebar pane when
      the trigger is in the content and left of an open inspector when the trigger is. hold: the popover belongs to where
      the page was when it opened and closes once the page moves (ui.css .pop.is-held). */
-  var popEl = null, popTrig = null, popClosed = { at: 0, el: null }, popByCode = false, held = { io: null, pin: null }, popOwn = [];
+  var popEl = null, popTrig = null, popClosed = { at: 0, el: null }, popByCode = false, held = { io: null, pin: null }, popOwn = [], popBack = null;
   var px = function (name, d) { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || d; };
   function placePop(el, trigger, o) {
     var t = trigger.getBoundingClientRect(), a = o.anchor && o.anchor.isConnected ? o.anchor.getBoundingClientRect() : t;
@@ -553,6 +762,10 @@
           if (popTrig) { popTrig.classList.remove('is-open'); popTrig.setAttribute('aria-expanded', 'false'); }
           popClosed = byCode ? { at: 0, el: null } : { at: Date.now(), el: popTrig };
           unhold();
+          /* { focus }: the focus went in, so it comes back to the trigger, unless the coach has already put it somewhere
+             else (a click on another field) or the next popover is taking it */
+          var back = popBack; popBack = null;
+          if (back && back.isConnected) { var a = document.activeElement; if (!a || a === document.body || popEl.contains(a)) back.focus({ preventScroll: true }); }
         });
         popEl.addEventListener('toggle', function (e) { if (e.newState !== 'closed') return; popTrig = null; emit('pop:closed'); });
         /* one element serves every opening, so what a page hangs on it belongs to that opening only: listeners added after
@@ -573,6 +786,8 @@
       if (typeof o.onClick === 'function') popEl.onclick = o.onClick;
       if (typeof o.onKey === 'function') popEl.onkeydown = o.onKey;
       popEl.classList.remove('is-held', 'is-cut');
+      /* opened from the keys (many times a day): there at once, no entrance (ui.css .pop.is-key) */
+      popEl.classList.toggle('is-key', lastInput === 'key');
       /* one element serves every popover and menu: each open names its own layer, so a popover after a menu is a popover */
       popEl.setAttribute('data-layer', o.layer === 'menu' ? 'menu' : 'popover');
       popEl.innerHTML = html; popEl.setAttribute('aria-label', o.label || 'Details');
@@ -582,7 +797,12 @@
       placePop(popEl, trigger, o);
       popTrig = trigger; trigger.classList.add('is-open'); trigger.setAttribute('aria-expanded', 'true');
       if (o.hold) hold(popEl, trigger);
-      if (o.focus) { var f = popEl.querySelector(o.focus); if (f) setTimeout(function () { f.focus({ preventScroll: true }); if (f.select) f.select(); }, 30); }
+      /* focus: a selector, or true for the first control in it; either way the focus goes back to the trigger on close */
+      if (o.focus) {
+        var FOCUSABLE = 'input:not([type=hidden]):not(:disabled), textarea:not(:disabled), select:not(:disabled), button:not(:disabled), a[href], [tabindex]:not([tabindex="-1"])';
+        var f = o.focus === true ? popEl.querySelector(FOCUSABLE) : popEl.querySelector(o.focus);
+        if (f) { popBack = trigger; setTimeout(function () { if (!popEl.contains(f) || !popEl.matches(':popover-open')) return; f.focus({ preventScroll: true }); if (f.select && o.focus !== true) f.select(); }, 30); }
+      }
       return popEl;
     },
     close: function () { if (popEl && popEl.matches(':popover-open')) { popByCode = true; popEl.hidePopover(); } },
@@ -596,20 +816,25 @@
 
   /* ---------------- menus: a list of moves in the popover, grown from its trigger ----------------
      DESK.menu.open(trigger, items, { title, label, run, anchor, place, hold }); items = [{ id, label, sub, red, disabled,
-     checked, title } or { sep: true }]. Items are words (13 Nov: it.icon and it.lift are ignored); a check marks the
+     checked, title } or { sep: true } or { head: 'Show' } (a group's heading: words, skipped by the keys)]. Items are words (13 Nov: it.icon and it.lift are ignored); a check marks the
      chosen one; a disabled item's sub-line says why. The chosen item (or the first that can be picked) takes the focus;
      ↑ ↓ Home End move between items; Enter or Space picks (the item is a button); Esc closes it and the focus goes back to
      the trigger. run(id, item) is called once the menu has closed. A destructive move is red words, never a filled red; a
      menu never wears the crimson. */
   var menu = { run: null, items: [] };
   function menuHtml(title, items) {
+    /* a group heading ({ head: 'Show' }) names the items after it, up to the next heading or separator: a role=group the
+       heading labels (display: contents, so the menu's rhythm is unchanged); it is words, never an item, so the arrows,
+       Home, End and type-ahead (which walk .mi) pass it by */
+    var inGroup = false, gid = 0, close = function () { var c = inGroup ? '</div>' : ''; inGroup = false; return c; };
     return '<div class="mn" role="menu" data-desk-menu' + (title ? ' aria-label="' + esc(title) + '"' : '') + '>' + (title ? '<p class="mn-h" aria-hidden="true">' + esc(title) + '</p>' : '') + items.map(function (it, i) {
-      if (it.sep) return '<div class="mn-sep" role="separator"></div>';
+      if (it.head != null) { var id = 'mn-g' + (++gid), was = close(); inGroup = true; return was + '<div class="mn-g" role="group" aria-labelledby="' + id + '"><p class="mn-h" id="' + id + '">' + esc(it.head) + '</p>'; }
+      if (it.sep) return close() + '<div class="mn-sep" role="separator"></div>';
       var radio = it.checked != null;
       return '<button class="mi' + (it.red ? ' is-red' : '') + '" type="button" role="' + (radio ? 'menuitemradio' : 'menuitem') + '"' + (radio ? ' aria-checked="' + !!it.checked + '"' : '') +
         ' data-mi="' + i + '"' + (it.id != null ? ' data-mi-id="' + esc(it.id) + '"' : '') + (it.demo ? ' data-demo' : '') + (it.disabled ? ' disabled' : '') + (it.title ? ' title="' + esc(it.title) + '"' : '') + '>' +
         '<span class="mi-t">' + esc(it.label) + (it.sub ? '<small>' + esc(it.sub) + '</small>' : '') + '</span>' + (it.key ? '<kbd class="mi-k">' + esc(it.key) + '</kbd>' : '') + (radio ? DESK.ic('check', 2.4).replace('<svg', '<svg class="ck"') : '') + '</button>';
-    }).join('') + '</div>';
+    }).join('') + close() + '</div>';
   }
   DESK.menu = {
     open: function (trigger, items, o) {
@@ -1375,7 +1600,7 @@
   var keysOpen = function () { return DESK.sheet.isOpen() && sheetEl.getAttribute('aria-label') === 'Keys'; };
   DESK.keys = function () {
     var pageHasList = !!pageList() && !keyList.some(function (k) { return /⌥↓|^J\b|\bJ$/.test(k[0]); });
-    var desk = [['⌘K', 'Find a name, or ask a question'], ['⌘Z', 'Undo the last move'], ['⌘/ or ?', 'These keys'], ['Esc', keyEsc || 'Close the popover, the sheet, then the panel']]
+    var desk = [['⌘K', 'Find a name, or ask a question'], ['⌘Z', 'Undo the last move'], ['⌘/ or ?', 'These keys'], ['⌘\\', 'Keep the sidebar open, or fold it'], ['Esc', keyEsc || 'Close the popover, the sheet, then the panel']]
       .concat(pageHasList ? [['⌥↓ ⌥↑ or J K', 'Next or previous in the list']] : []);
     var all = desk.concat(keyList);
     var dl = function (l) { return '<dl>' + l.map(function (k) { return '<dt>' + esc(k[0]) + '</dt><dd>' + esc(k[1]) + '</dd>'; }).join('') + '</dl>'; };
@@ -1505,6 +1730,7 @@
     if (k === 'k') { e.preventDefault(); e.stopPropagation(); DESK.find(); }
     else if (k === '/') { e.preventDefault(); e.stopPropagation(); toggleKeys(); }
   }, true);
+  var ahead = '', aheadAt = 0;
   document.addEventListener('keydown', function (e) {
     var typing = typingIn(e.target);
     /* a DESK.menu's items: ↑ ↓ move between them, Home and End to its ends (a page's own menus keep their own keys) */
@@ -1514,6 +1740,15 @@
       var its = $$('.mi:not(:disabled):not([hidden])', mi.closest('.mn')), k = its.indexOf(mi);
       var nk = e.key === 'Home' ? its[0] : e.key === 'End' ? its[its.length - 1] : its[Math.max(0, Math.min(its.length - 1, k + (e.key === 'ArrowDown' ? 1 : -1)))];
       if (nk) nk.focus();
+      return;
+    }
+    /* type-ahead: letters typed within half a second find the next item that starts with them */
+    if (mi && e.key.length === 1 && /\S/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      var now = Date.now(); ahead = now - aheadAt < 500 ? ahead + e.key.toLowerCase() : e.key.toLowerCase(); aheadAt = now;
+      var list = $$('.mi:not(:disabled):not([hidden])', mi.closest('.mn')), at = list.indexOf(mi), lab = function (x) { var b = x.querySelector('.mi-t'); return ((b ? b.firstChild && b.firstChild.textContent : x.textContent) || '').trim().toLowerCase(); };
+      var from = ahead.length > 1 ? at : at + 1, hit = null;
+      for (var j = 0; j < list.length && !hit; j++) { var c = list[(from + j) % list.length]; if (lab(c).indexOf(ahead) === 0) hit = c; }
+      if (hit) { e.preventDefault(); hit.focus(); }
       return;
     }
     if (e.key === 'Escape') {
@@ -1544,4 +1779,195 @@
     var done = typeof DESK.listStepper === 'function' && DESK.listStepper(step) === true;
     if (done || DESK.listStep(step)) e.preventDefault();
   });
+
+  /* ================= DESK.contact (23 Nov, contacts-clients worker; additions only) =================
+     A lifter's other ways to be reached (PL.contacts: email, Instagram, iMessage, WhatsApp, any or none) as one quick
+     contact button, its menu and its editor. POWALIFTA keeps the details only: every link opens the other app, and what
+     is written there never comes back into a thread (the editor says so in one line).
+       DESK.contact.links(id)  [{ kind, label, href, value, raw, web, here, alt? }] in the coach's last-used order, then
+                               Email, Instagram, iMessage, WhatsApp. Email mailto:, Instagram https://ig.me/m/<handle> (a
+                               DM; alt: the profile https://instagram.com/<handle>), iMessage sms:<number> or
+                               imessage:<Apple ID email> (here: false off Apple devices: the value with Copy instead),
+                               WhatsApp https://wa.me/<digits>. Web links open in a new tab with rel="noopener".
+       DESK.contact.button(el, id, opts)  ONE button in el: exactly one way that opens here → that way, one click ("WhatsApp
+                               Tomas"); several → a menu: Message in POWALIFTA first (opts.inApp; off on Messages and where
+                               the page shows Message beside it), each way with Copy, Edit contact details… last; none →
+                               "Add contact details…" (opts.none: 'hide' draws nothing). opts.sm, opts.icon (icon only,
+                               32 px, the name in its label). It redraws itself when the store changes. Answers the button.
+       DESK.contact.menu(trigger, id, opts)  the menu by itself (a row's own trigger).
+       DESK.contact.edit(id, { from })  the sheet: four optional labelled fields, inline checks, Save (⌘↵ or Enter) and
+                               Cancel (Esc); focus goes in, and back to where it was (or the lifter's button) on close.
+       DESK.contact.details(id)  the details as a list (label, value, Copy), for a lifter's page.
+     Icons are plain line glyphs in the kit's hand, never the platforms' marks or colours: the label carries the name. */
+  XI.mail = '<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4.5 7.5 7.5 5.5 7.5-5.5"/>';
+  XI.at = '<circle cx="12" cy="12" r="3.4"/><path d="M15.4 12v1.3a2.5 2.5 0 0 0 5 0V12a8.4 8.4 0 1 0-3.3 6.7"/>';
+  XI.bubble = '<path d="M4.5 6.5a2.5 2.5 0 0 1 2.5-2.5h10a2.5 2.5 0 0 1 2.5 2.5v7a2.5 2.5 0 0 1-2.5 2.5h-6l-4.5 3.5V16a2.5 2.5 0 0 1-2-2.5z"/>';
+  XI.phone = '<path d="M8.2 4.5H6.3a1.8 1.8 0 0 0-1.8 2A13.5 13.5 0 0 0 17.5 19.5a1.8 1.8 0 0 0 2-1.8v-1.9a1 1 0 0 0-.7-1l-2.9-.9a1 1 0 0 0-1 .3l-1.3 1.4a10.5 10.5 0 0 1-5.2-5.2l1.4-1.3a1 1 0 0 0 .3-1l-.9-2.9a1 1 0 0 0-1-.7z"/>';
+  XI.contact = '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.3a3.4 3.4 0 0 1 6.4 0M14.5 10h3M14.5 13.5h3"/>';
+  (function () {
+    var C_ORDER = ['email', 'instagram', 'imessage', 'whatsapp'];
+    var C_LABEL = { email: 'Email', instagram: 'Instagram', imessage: 'iMessage', whatsapp: 'WhatsApp' };
+    var C_ICON = { email: 'mail', instagram: 'at', imessage: 'bubble', whatsapp: 'phone' };
+    var C_USED = 'powa-r6-contact-used';
+    var apple = function () { if (typeof DESK.contact._apple === 'boolean') return DESK.contact._apple; var n = navigator, ua = n.userAgent || '', pf = n.platform || ''; return /Mac|iPhone|iPad|iPod/.test(pf) || /Mac OS X|iPhone|iPad|iPod/.test(ua); };
+    var lifterOf = function (id) { return id && K.L ? K.L(id) : null; };
+    var firstOf = function (id) { var l = lifterOf(id); return l ? (l.first || String(l.name || '').split(' ')[0]) : ''; };
+    var dataOf = function (r) { return r && !r.error ? r.data : null; };
+    function rec(id) { return PL && PL.contacts ? dataOf(PL.contacts.get(id)) || {} : {}; }
+    function pretty(raw) {
+      var s = String(raw || '');
+      if (/@/.test(s)) return s;
+      var m = /^\+44(\d{4})(\d{6})$/.exec(s); if (m) return '+44 ' + m[1] + ' ' + m[2];
+      m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(s); if (m) return '+1 ' + m[1] + ' ' + m[2] + ' ' + m[3];
+      return s;
+    }
+    function used(id) { var o = json(store.get('localStorage', C_USED)) || {}; return Array.isArray(o[id]) ? o[id] : []; }
+    function markUsed(id, kind) { var o = json(store.get('localStorage', C_USED)) || {}, l = (Array.isArray(o[id]) ? o[id] : []).filter(function (k) { return k !== kind; }); l.unshift(kind); o[id] = l.slice(0, 4); store.set('localStorage', C_USED, JSON.stringify(o)); }
+    function links(id) {
+      var r = rec(id), u = used(id), out = [];
+      C_ORDER.forEach(function (k) {
+        var v = r[k]; if (!v) return;
+        if (k === 'email') out.push({ kind: k, label: C_LABEL[k], href: 'mailto:' + v, value: v, raw: v, web: false, here: true });
+        else if (k === 'instagram') out.push({ kind: k, label: C_LABEL[k], href: 'https://ig.me/m/' + encodeURIComponent(v), value: '@' + v, raw: v, web: true, here: true, alt: { label: 'Profile', href: 'https://instagram.com/' + encodeURIComponent(v) } });
+        else if (k === 'imessage') out.push({ kind: k, label: C_LABEL[k], href: (/@/.test(v) ? 'imessage:' : 'sms:') + v, value: pretty(v), raw: v, web: false, here: apple(), apple: true });
+        else out.push({ kind: k, label: C_LABEL[k], href: 'https://wa.me/' + String(v).replace(/\D/g, ''), value: pretty(v), raw: v, web: true, here: true });
+      });
+      return out.sort(function (a, b) { var ia = u.indexOf(a.kind), ib = u.indexOf(b.kind); ia = ia < 0 ? 9 + C_ORDER.indexOf(a.kind) : ia; ib = ib < 0 ? 9 + C_ORDER.indexOf(b.kind) : ib; return ia - ib; });
+    }
+    var tgt = function (w) { return w.web ? ' target="_blank" rel="noopener noreferrer"' : ''; };
+    var opensIn = function (w) { return w.kind === 'email' ? 'your mail app' : w.kind === 'imessage' ? 'Messages' : w.label; };
+    /* the button: one way, several, none */
+    var slots = [];
+    function paint(el) {
+      var id = el._ctId, o = el._ctOpts || {}, l = lifterOf(id);
+      if (!l) { el.innerHTML = ''; return null; }
+      var w = links(id), f = firstOf(id), sz = o.sm === false ? '' : ' sm', icon = !!o.icon, h;
+      var lab = function (text) { return icon ? '' : '<span>' + esc(text) + '</span>'; };
+      if (!w.length) {
+        if (o.none === 'hide') { el.innerHTML = ''; return null; }
+        h = '<button class="btn quiet' + sz + (icon ? ' icon' : '') + ' ct-b is-none" type="button" data-ct-edit="' + esc(id) + '" data-ct-for="' + esc(id) + '" aria-haspopup="dialog" aria-label="Add contact details for ' + esc(l.name) + '" title="Add ' + esc(f) + '’s email, Instagram, iMessage or WhatsApp">' + DESK.ic('contact') + lab('Add contact details…') + '</button>';
+      } else if (w.length === 1 && w[0].here) {
+        var one = w[0];
+        h = '<a class="btn quiet' + sz + (icon ? ' icon' : '') + ' ct-b" href="' + esc(one.href) + '"' + tgt(one) + ' data-ct-go="' + esc(one.kind) + '" data-ct-id="' + esc(id) + '" data-ct-for="' + esc(id) + '" aria-label="' + esc(one.label + ' ' + l.name + ', opens ' + opensIn(one)) + '" title="' + esc(one.label + ' ' + f + ': ' + one.value + '. Opens ' + opensIn(one) + '; nothing sent there shows in POWALIFTA.') + '">' + DESK.ic(C_ICON[one.kind]) + lab(one.label + ' ' + f) + '</a>';
+      } else {
+        h = '<button class="btn quiet' + sz + (icon ? ' icon' : '') + ' ct-b" type="button" data-ct-menu="' + esc(id) + '" data-ct-for="' + esc(id) + '" aria-haspopup="menu" aria-expanded="false" aria-label="Contact ' + esc(l.name) + ': ' + esc(w.map(function (x) { return x.label; }).join(', ')) + '" title="Contact ' + esc(f) + ' (' + esc(w.map(function (x) { return x.label; }).join(', ')) + ')">' + DESK.ic(w.length === 1 ? C_ICON[w[0].kind] : 'contact') + lab('Contact ' + f) + (icon ? '' : DESK.ic('down', 2).replace('<svg', '<svg class="ct-cv"')) + '</button>';
+      }
+      el.innerHTML = h;
+      return el.firstElementChild;
+    }
+    function button(el, id, opts) {
+      if (!el) return null;
+      el._ctId = id; el._ctOpts = opts || {};
+      if (slots.indexOf(el) < 0) slots.push(el);
+      return paint(el);
+    }
+    if (PL && fn(PL, 'on')) PL.on('change', function () {
+      slots = slots.filter(function (s) { return s.isConnected; });
+      slots.forEach(function (s) { var had = s.contains(document.activeElement), b = paint(s); if (had && b) b.focus({ preventScroll: true }); });
+    });
+    /* the menu: Message in POWALIFTA, each way (its value under it, Copy beside it), Edit contact details… */
+    function menu(trigger, id, opts) {
+      opts = opts || (trigger.closest('[data-ct-for]') && trigger.parentNode && trigger.parentNode._ctOpts) || {};
+      var l = lifterOf(id); if (!l) return null;
+      var w = links(id), f = firstOf(id), inApp = opts.inApp != null ? !!opts.inApp : HERE !== 'messages';
+      var row = function (x) {
+        var main = x.here
+          ? '<a class="mi" role="menuitem" href="' + esc(x.href) + '"' + tgt(x) + ' data-ct-go="' + esc(x.kind) + '" data-ct-id="' + esc(id) + '"><span class="mi-t">' + esc(x.label) + '<small>' + esc(x.value) + '</small></span></a>'
+          : '<button class="mi" type="button" role="menuitem" data-ct-copy="' + esc(x.raw) + '" data-ct-what="' + esc(f + '’s ' + x.label) + '"><span class="mi-t">' + esc(x.label) + '<small>' + esc(x.value) + ', opens on Apple devices</small></span></button>';
+        var alt = x.alt ? '<a class="ct-x" role="menuitem" href="' + esc(x.alt.href) + '" target="_blank" rel="noopener noreferrer" data-ct-go="' + esc(x.kind) + '" data-ct-id="' + esc(id) + '" aria-label="' + esc(f + '’s Instagram profile') + '">' + esc(x.alt.label) + '</a>' : '';
+        return '<div class="ct-r" role="none">' + main + alt + '<button class="ct-x" type="button" role="menuitem" data-ct-copy="' + esc(x.raw) + '" data-ct-what="' + esc(f + '’s ' + x.label) + '" aria-label="' + esc('Copy ' + f + '’s ' + x.label + ' ' + (x.kind === 'email' ? 'address' : x.kind === 'instagram' ? 'name' : 'number')) + '">Copy</button></div>';
+      };
+      var h = '<div class="mn ct-m" role="menu" aria-label="Contact ' + esc(l.name) + '" data-ct-menu-of="' + esc(id) + '"><p class="mn-h" aria-hidden="true">Contact ' + esc(f) + '</p>' +
+        (inApp ? '<a class="mi" role="menuitem" href="' + esc(DESK.href('messages', 'id=' + encodeURIComponent(id)) || 'messages.html#id=' + encodeURIComponent(id)) + '" data-ct-app><span class="mi-t">Message in POWALIFTA</span></a>' + (w.length ? '<div class="mn-sep" role="separator"></div>' : '') : '') +
+        w.map(row).join('') +
+        '<div class="mn-sep" role="separator"></div><button class="mi" type="button" role="menuitem" data-ct-edit="' + esc(id) + '"><span class="mi-t">' + (w.length ? 'Edit contact details…' : 'Add contact details…') + '</span></button></div>';
+      var tr = trigger.getBoundingClientRect(), place = tr.left + tr.width / 2 < document.documentElement.clientWidth / 2 ? 'below-start' : 'below-end';
+      var el = DESK.pop.open(trigger, h, { label: 'Contact ' + l.name, layer: 'menu', place: place, focus: '.ct-m .mi' });
+      el.classList.add('ct-pop');
+      return el;
+    }
+    /* the menu's keys: ↑ ↓ between ways, ← → along a way (the way, Profile, Copy), Home End */
+    document.addEventListener('keydown', function (e) {
+      var m = e.target && e.target.closest && e.target.closest('.ct-m'); if (!m || !/^(ArrowDown|ArrowUp|ArrowLeft|ArrowRight|Home|End)$/.test(e.key)) return;
+      var rows = $$('.ct-m > .mi, .ct-m > .ct-r', m), cur = e.target.closest('.ct-r') || e.target, i = rows.indexOf(cur);
+      var head = function (r) { return r.classList.contains('ct-r') ? r.firstElementChild : r; };
+      e.preventDefault();
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+        if (!cur.classList.contains('ct-r')) return;
+        var parts = $$(':scope > a, :scope > button', cur), j = parts.indexOf(e.target), nj = Math.max(0, Math.min(parts.length - 1, j + (e.key === 'ArrowRight' ? 1 : -1)));
+        parts[nj].focus(); return;
+      }
+      var n = e.key === 'Home' ? rows[0] : e.key === 'End' ? rows[rows.length - 1] : rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+      if (n) head(n).focus();
+    });
+    function copyText(text, btn, what) {
+      var done = function () { if (btn && btn.isConnected) DESK.swap(btn, 'Copied', { say: 'Copied ' + (what || '') + ': ' + text }); else DESK.toast('Copied ' + text + '.'); };
+      try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, done); else done(); } catch (e) { done(); }
+    }
+    /* the editor */
+    var F = [['email', 'Email', 'email', 'name@example.com', 'email'], ['instagram', 'Instagram', 'text', '@name or a link to their profile', 'off'], ['imessage', 'iMessage', 'text', 'Phone number or Apple ID email', 'off'], ['whatsapp', 'WhatsApp', 'tel', '+44 7700 900123', 'tel']];
+    function edit(id, o) {
+      o = o || {};
+      var l = lifterOf(id); if (!l || !PL.contacts) return null;
+      var back = document.activeElement, r = rec(id), f = firstOf(id);
+      var show = function (k, v) { return !v ? '' : k === 'instagram' ? '@' + v : pretty(v); };
+      if (DESK.pop.isOpen()) DESK.pop.close();
+      var h = '<div class="fx-s ct-ed" data-crop="contact"><div class="fx-sh"><h2 class="fx-st">' + esc(f) + '’s contact details</h2><p class="fx-who">Add any of them, or none. Each one becomes a way to reach ' + esc(f) + ' in one click.</p></div><div class="fx-sb">' +
+        F.map(function (x) { return '<div class="fx-f"><label class="fx-fl" for="ct-' + x[0] + '">' + x[1] + ' <span class="ct-opt">optional</span></label><input class="input" id="ct-' + x[0] + '" type="' + x[2] + '" data-ct-f="' + x[0] + '" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="' + (x[0] === 'whatsapp' ? 'tel' : x[0] === 'email' ? 'email' : 'text') + '" placeholder="' + esc(x[3]) + '" aria-describedby="ct-e-' + x[0] + '" value="' + esc(show(x[0], r[x[0]])) + '"><p class="fx-err" id="ct-e-' + x[0] + '" data-ct-err="' + x[0] + '" hidden></p></div>'; }).join('') +
+        '<p class="fx-note ct-limit">These open the other app. POWALIFTA does not send or read those messages, and they do not show in your thread with ' + esc(f) + '.</p></div>' +
+        '<div class="fx-sf"><span class="ct-k">⌘↵ saves</span><button type="button" class="btn quiet" data-close>Cancel</button><button type="button" class="btn" data-primary data-ct-save>Save</button></div></div>';
+      var d = DESK.sheet.open({ label: f + '’s contact details', cls: 'fx-sheet ct-sheet', html: h, onClose: function () {
+        d.removeAttribute('data-sheet');
+        setTimeout(function () {
+          var to = back && back.isConnected && back !== document.body ? back : document.querySelector('[data-ct-for="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]');
+          if (to) to.focus({ preventScroll: true });
+        }, 0);
+      } });
+      d.setAttribute('data-sheet', 'contact');
+      var box = $('.ct-ed', d);
+      var err = function (k, t) { var e = $('[data-ct-err="' + k + '"]', box), i = $('[data-ct-f="' + k + '"]', box); e.textContent = t || ''; e.hidden = !t; if (t) i.setAttribute('aria-invalid', 'true'); else i.removeAttribute('aria-invalid'); };
+      var tidy = function (i) { var k = i.getAttribute('data-ct-f'), res = PL.contacts.check(k, i.value); if (res.error) { err(k, res.error.message); return false; } err(k, ''); if (res.data !== '') i.value = show(k, res.data); return true; };
+      var save = function () {
+        var vals = {}; $$('[data-ct-f]', box).forEach(function (i) { vals[i.getAttribute('data-ct-f')] = i.value; });
+        var res = PL.contacts.set(id, vals);
+        if (res && res.error) {
+          F.forEach(function (x) { err(x[0], ''); });
+          (res.error.details || []).forEach(function (x) { err(x.field, x.message); });
+          var bad = $('[aria-invalid="true"]', box); if (bad) bad.focus();
+          return;
+        }
+        d.close();
+        var tok = res && res.meta && res.meta.undo;
+        if (res && res.meta && res.meta.label) DESK.toast(res.meta.label, tok ? function () { return PL.undo(tok); } : null);
+      };
+      box.addEventListener('focusout', function (e) { var i = e.target.closest && e.target.closest('[data-ct-f]'); if (i && d.open) tidy(i); });
+      box.addEventListener('input', function (e) { var i = e.target.closest && e.target.closest('[data-ct-f]'); if (i && i.getAttribute('aria-invalid')) err(i.getAttribute('data-ct-f'), ''); });
+      box.addEventListener('click', function (e) { if (e.target.closest('[data-ct-save]')) save(); });
+      d.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' && (e.metaKey || e.ctrlKey || (e.target.matches && e.target.matches('[data-ct-f]')))) { e.preventDefault(); save(); }
+      });
+      var first = o.field ? $('[data-ct-f="' + o.field + '"]', box) : $('[data-ct-f]', box);
+      if (first) setTimeout(function () { if (d.open) first.focus(); }, 0);
+      return d;
+    }
+    /* the details as a list, for the place on a lifter's page where a coach looks them up */
+    function details(id) {
+      var w = links(id).sort(function (a, b) { return C_ORDER.indexOf(a.kind) - C_ORDER.indexOf(b.kind); }), f = firstOf(id);
+      if (!w.length) return '<p class="ct-none">No contact details yet. <button class="btn sm quiet" type="button" data-ct-edit="' + esc(id) + '" aria-haspopup="dialog">Add contact details…</button></p>';
+      return '<dl class="ct-dl">' + w.map(function (x) {
+        return '<div class="ct-di"><dt>' + esc(x.label) + '</dt><dd>' + (x.here ? '<a class="ct-v" href="' + esc(x.href) + '"' + tgt(x) + ' data-ct-go="' + esc(x.kind) + '" data-ct-id="' + esc(id) + '" title="' + esc('Opens ' + opensIn(x)) + '">' + esc(x.value) + '</a>' : '<span class="ct-v" title="Opens on Apple devices">' + esc(x.value) + '</span>') +
+          '<button class="btn sm quiet" type="button" data-ct-copy="' + esc(x.raw) + '" data-ct-what="' + esc(f + '’s ' + x.label) + '" aria-label="' + esc('Copy ' + f + '’s ' + x.label) + '">Copy</button></dd></div>';
+      }).join('') + '</dl>';
+    }
+    document.addEventListener('click', function (e) {
+      var t = e.target, b;
+      if ((b = t.closest('[data-ct-go]'))) { markUsed(b.getAttribute('data-ct-id'), b.getAttribute('data-ct-go')); if (b.closest('.ct-m')) DESK.pop.close(); return; }
+      if ((b = t.closest('[data-ct-app]'))) { DESK.pop.close(); return; }
+      if ((b = t.closest('[data-ct-copy]'))) { e.preventDefault(); copyText(b.getAttribute('data-ct-copy'), b, b.getAttribute('data-ct-what')); return; }
+      if ((b = t.closest('[data-ct-edit]'))) { e.preventDefault(); var eid = b.getAttribute('data-ct-edit'); if (b.closest('.ct-m')) { var trg = DESK.pop.trigger(); DESK.pop.close(); if (trg) trg.focus({ preventScroll: true }); } edit(eid, {}); return; }
+      if ((b = t.closest('[data-ct-menu]'))) { e.preventDefault(); if (DESK.pop.justClosed(b)) return; menu(b, b.getAttribute('data-ct-menu'), b.parentNode && b.parentNode._ctOpts); return; }
+    });
+    DESK.contact = { links: links, button: button, menu: menu, edit: edit, details: details, pretty: pretty, icon: function (k) { return DESK.ic(C_ICON[k] || 'contact'); }, _apple: null };
+  })();
+  /* ================= end DESK.contact ================= */
 })();
