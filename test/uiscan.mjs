@@ -53,6 +53,14 @@ const CP_DAYS = (n) => "Store.update(s => { const w = s.programs.find(p => p.ath
 // inside a timer left its promise pending, and the scan sat on that screen for hours).
 const withLimit = (pr, ms, what) => Promise.race([pr, new Promise((_, rej) => setTimeout(() => rej(new Error(what + ' did not finish in ' + ms / 1000 + ' s')), ms))]);
 const screens = [];
+// HOME (lifter-home.js): the lifter's week, on a laptop only (the website at 1440 and 1100 wide; a day ahead and a rest day
+// selected; no program yet). The iPhone layout screens above never have it.
+for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
+  { name: 'a-home-web' + suf, page: A, mode: 'web', w: 1440, h: 900, theme },
+  { name: 'a-home-web-1100' + suf, page: A, mode: 'web', w: 1100, h: 800, theme, eval: "document.getElementById('lh-day-5').click()" },
+  { name: 'a-home-web-rest' + suf, page: A, mode: 'web', w: 1440, h: 900, theme, eval: "document.getElementById('lh-day-4').click()" },
+  { name: 'a-home-web-solo' + suf, page: SO, mode: 'web', w: 1440, h: 900, theme },
+  { name: 'a-home-web-noprog' + suf, page: SO, mode: 'web', w: 1440, h: 900, theme, eval: "Store.update((s) => { s.programs = []; }); LifterHome.render(); true" });
 // The demo's guided tour as a first visitor meets it (it opens about a second after load).
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'a-demo-tour' + suf, page: 'athlete.html?demo=1', theme, tour: true, eval: "new Promise(r => setTimeout(() => r(true), 1600))" },
