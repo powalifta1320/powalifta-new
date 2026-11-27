@@ -312,7 +312,24 @@ window.POWA_SUPPORT_KB = [
    "weigh in reminder"
   ],
   "a": "Reminders are only in the iPhone app. On the web, weigh in from the Morning weigh-in tile on Train each day; your trend and streak still build up.",
-  "app": "In the iPhone app the morning weigh-in reminder is on by default at 08:00 once you allow notifications. To change the time or switch it off, open the Weigh-in sheet (tap Morning weigh-in on Train before you have weighed in today, or Progress → Tools → Weigh-in) and use the \"Morning reminder\" row; until you allow notifications its switch shows off, and turning it on asks iOS. When the notification arrives, press and hold it, tap Log weight, type your weight and tap Save: the app opens and saves it as today's weigh-in."
+  "app": "In the iPhone app the morning weigh-in reminder is on by default at 07:00 once you allow notifications, and it skips a day you've already weighed in (or said you didn't). To change the time or switch it off, go to You → Notifications and use the \"Morning weigh-in\" row (the Weigh-in sheet's \"Morning reminder\" row is the same setting); until you allow notifications its switch shows off, and turning it on asks iOS. Tap the notification to open the morning check, or press and hold it, tap Log weight, type your weight and tap Save: the app opens and saves it as today's weigh-in."
+ },
+ {
+  "id": "morning-check",
+  "q": "What is the morning check that asks my weight and how I feel?",
+  "t": [
+   "morning check",
+   "what do you weigh today",
+   "didn't weigh in",
+   "didnt weigh in",
+   "skip weigh in",
+   "forgot to weigh in",
+   "how do you feel today popup",
+   "daily question",
+   "stop asking my weight"
+  ],
+  "a": "On your phone, the first time you open POWALIFTA each day it asks two quick things: what you weigh today, then how you feel (Fresh, Normal or Beat up; Beat up starts the day's loads 5% lighter). If your coach has questions waiting, or your weekly check-in is due, it offers those last, with Later to leave them. It asks once a day and never in the middle of a session; anything you've already answered that day (a weigh-in from the widget or Apple Health, say) is skipped. If you didn't weigh in, tap **Didn't weigh in today**: you can still log it later from the Morning weigh-in tile on Train or from Bodyweight. Close it without answering and it waits on Train instead of asking again. On a laptop the website doesn't show it.",
+  "app": "Each day, the first time you open the app, it asks what you weigh today, then how you feel (Fresh, Normal or Beat up; Beat up starts the day's loads 5% lighter). If your coach has questions waiting, or your weekly check-in is due, it offers those last, with Later to leave them. It asks once a day and never in the middle of a session; anything already answered that day (a weigh-in from the widget or Apple Health, say) is skipped. If you didn't weigh in, tap **Didn't weigh in today**: you can still log it later from the Morning weigh-in tile on Train or from Bodyweight. Close it without answering and it waits on Train instead of asking again. The morning reminder that brings you here is in You → Notifications → Morning weigh-in: switch it off or pick its time there."
  },
  {
   "id": "lock-screen-log-set",

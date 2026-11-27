@@ -82,6 +82,21 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'a-demo-tour' + suf, page: 'athlete.html?demo=1', theme, tour: true, eval: "new Promise(r => setTimeout(() => r(true), 1600))" },
   { name: 'c-demo-tour' + suf, page: 'coach.html?demo=1', theme, tour: true, eval: "new Promise(r => setTimeout(() => r(true), 1600))" });
+// THE MORNING CHECK (daily-check.js, 27 Nov): its sheet's steps and Train's strip while it isn't finished. Every other screen
+// sets powa-daily-quiet (the init below), so the sheet never lands on them; these take the flag off and open it.
+// DC_PREP: today's weigh-in gone (the demo has one), the day's state cleared.
+const DC_PREP = "localStorage.removeItem('powa-daily-quiet'); Object.keys(localStorage).filter(k => k.indexOf('powa-daily-') === 0).forEach(k => localStorage.removeItem(k)); ";
+const DC_NOBW = "Store.update(s => { s.bodyweight = s.bodyweight.filter(b => !(b.athleteId === user.id && b.date === todayISO())); }); ";
+const DC_OPEN = "renderToday(); PowaDaily.maybeOpen('boot')";
+for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
+  { name: 'a-daily-weigh' + suf, page: A, theme, eval: DC_PREP + DC_NOBW + DC_OPEN },
+  { name: 'a-daily-weigh-lb' + suf, page: A, theme, eval: "localStorage.setItem('powa-unit', 'lbs'); " + DC_PREP + DC_NOBW + DC_OPEN },
+  { name: 'a-daily-weigh-first' + suf, page: SO, theme, eval: DC_PREP + "Store.update(s => { s.bodyweight = s.bodyweight.filter(b => b.athleteId !== user.id); }); " + DC_OPEN },
+  { name: 'a-daily-feel' + suf, page: A, theme, eval: DC_PREP + DC_OPEN },
+  { name: 'a-daily-feel-solo' + suf, page: SO, theme, eval: DC_PREP + DC_OPEN },
+  { name: 'a-daily-extra' + suf, page: A, theme, eval: DC_PREP + "setReadiness(todayISO(), 'normal'); " + DC_OPEN },
+  { name: 'a-daily-strip-open' + suf, page: A, theme, eval: DC_PREP + DC_NOBW + "PowaDaily.markDay({ s: 1 }); renderToday(); true" },
+  { name: 'a-daily-strip-skipped' + suf, page: A, theme, eval: DC_PREP + DC_NOBW + "PowaDaily.markDay({ s: 1, w: 1 }); renderToday(); true" });
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
   for (const t of ['today', 'progress', 'club', 'coach', 'you', 'bodyweight', 'library', 'career']) screens.push({ name: 'a-' + t + suf, page: A, theme, eval: t === 'today' ? null : tab(t) });
   // You › Career with every fold open (the years' blocks, every PR), and the coach's read-only sheet.
@@ -675,6 +690,8 @@ for (const s of run) {
       // The demo's guided tour (demo-tour.js, 26 Nov) opens by itself on a first visit and sits over the screen:
       // marked as seen here, so each screen is scanned as itself. The tour's own screens set tour: true.
       if (!tour) ['desk', 'lifter', 'solo', 'coach'].forEach((k) => localStorage.setItem('powa-demo-tour-seen-' + k, '1'));
+      // The morning check (daily-check.js) opens by itself once a day on a phone: never on its own here ("a-daily-*" open it).
+      localStorage.setItem('powa-daily-quiet', '1');
     } catch (e) {}
     document.addEventListener('DOMContentLoaded', () => {
       const st = document.createElement('style');

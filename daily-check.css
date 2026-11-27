@@ -1,0 +1,55 @@
+/* THE MORNING CHECK (daily-check.js): the sheet's steps and the Settings row. The app's own sheet,
+   field and button look; one crimson action per step (Save, Answer); the count and the second
+   choice stay quiet. Entrances come from the sheet itself (never from below opacity 0.45). */
+.dc-sheet .dc-body { padding: 2px 0 4px; }   /* the sheet's own side padding, as the Weigh-in sheet */
+.dc-sheet .dc-count {
+  font-size: var(--fs-meta, 13px); font-weight: 600; color: var(--text-3);
+  font-variant-numeric: tabular-nums; margin: 4px 0 6px;
+}
+.dc-sheet .dc-h { margin: 0 0 6px; text-align: left; }
+.dc-sheet .dc-sub { margin: 0 0 16px; }
+
+/* The weight: one big number, the unit beside it, the decimal keypad. */
+.dc-sheet .dc-field {
+  position: relative; display: block;
+  margin: 0 0 14px; box-sizing: border-box;
+  border: 1px solid var(--line-2); border-radius: 16px; background: var(--bg-2);
+  cursor: text; text-transform: none; letter-spacing: 0;
+}
+.dc-sheet .dc-field:focus-within { border-color: var(--text-3); }
+/* The number sits in the middle of the field; the unit keeps to the right edge, so 83.1 and 183.2 both centre. */
+.dc-sheet input.dc-input {
+  display: block; width: 100%; height: 76px; padding: 0 64px; margin: 0; box-sizing: border-box;
+  border: 0 !important; background: none !important; box-shadow: none !important; outline: none;
+  color: var(--text); text-align: center;
+  font-family: var(--font-num); font-stretch: var(--num-stretch, 112%); font-weight: 750;
+  font-size: 44px; line-height: 76px; font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+}
+/* The last weigh-in is a hint, not a value: faint enough that it never reads as typed. */
+.dc-sheet input.dc-input::placeholder { color: var(--text-4); opacity: 0.55; }
+.dc-sheet .dc-unit { position: absolute; right: 20px; top: 50%; transform: translateY(-50%); font-size: 18px; font-weight: 650; color: var(--text-3); pointer-events: none; }
+
+/* The second choice: a quiet line under the action, centred, a full tap target. */
+.dc-sheet .dc-quiet { display: block; width: 100%; min-height: 44px; margin: 6px 0 0; text-align: center; color: var(--text-2); }
+
+/* How do you feel: three equal answers, none of them the crimson. */
+.dc-sheet .dc-feel { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.dc-sheet .dc-opt {
+  min-height: 56px; padding: 0 6px; border: 1px solid var(--line-2); border-radius: 14px;
+  background: var(--bg-2); color: var(--text); font: inherit; font-size: var(--fs-row, 16px); font-weight: 650;
+  cursor: pointer; -webkit-tap-highlight-color: transparent; position: relative;
+}
+.dc-sheet .dc-opt:active { background: var(--bg-3); }
+/* Apple Health's pick: a small dot, the lifter still chooses. */
+.dc-sheet .dc-opt.is-suggested::after {
+  content: ''; position: absolute; top: 8px; right: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--green, #34c759);
+}
+
+/* Settings → Notifications: the push rows' own look; the time sits under the row's line. */
+.dc-set { margin-top: 14px; }
+.dc-remind .dc-time { display: block; width: 132px; max-width: 100%; margin-top: 10px; box-sizing: border-box; }
+.dc-remind .dc-time[hidden] { display: none; }
+
+/* The dark glass app (lifter-glass.css) and the light theme read the same tokens; the field keeps its edge in light. */
+[data-theme="light"] .dc-sheet .dc-field,
+[data-theme="light"] .dc-sheet .dc-opt { background: var(--bg-1); }

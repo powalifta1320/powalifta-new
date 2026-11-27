@@ -319,6 +319,7 @@ async function _forgetPushOnThisDevice() {
       if (t && window.DB) { try { await DB.deletePushSubscription(t); } catch (e) {} }
       if (window.PowaNative) { PowaNative._subscribed = false; PowaNative._token = null; }
       try { sessionStorage.removeItem('powa-push-token'); } catch (e) {}
+      try { if (window.PowaDaily) await PowaDaily.cancelReminders(); } catch (e) {}   // the morning weigh-in reminders (daily-check.js)
     } else if ('serviceWorker' in navigator) {
       const reg = await navigator.serviceWorker.getRegistration();
       const sub = reg && reg.pushManager ? await reg.pushManager.getSubscription() : null;
@@ -16388,7 +16389,9 @@ function openNotificationsSheet() {
   uiSheet('Notifications', (sheet) => {
     const a = el('div', { class: 'set-sheet-box' });
     const b = el('div', { class: 'set-sheet-box' });
-    sheet.appendChild(a); sheet.appendChild(b);
+    sheet.appendChild(a);
+    if (window.PowaDaily) PowaDaily.settingsRow(sheet);   // the lifter's Morning weigh-in reminder, iPhone app only (daily-check.js)
+    sheet.appendChild(b);
     renderNotifPrefs(a); renderEmailPrefs(b);
   }, { cls: 'settings-sheet' });
 }

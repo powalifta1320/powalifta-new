@@ -226,6 +226,8 @@ const appSrc = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8') + '\n;\n' +
   (fs.existsSync(path.join(ROOT, 'lifter-program.js')) ? fs.readFileSync(path.join(ROOT, 'lifter-program.js'), 'utf8') : '') + '\n;\n' +
   // ALLOW NOTIFICATIONS: when to ask, what to say, what the device can do, the demo card (tests.html "allow notifications (notify.js)")
   (fs.existsSync(path.join(ROOT, 'notify.js')) ? fs.readFileSync(path.join(ROOT, 'notify.js'), 'utf8') : '') + '\n;\n' +
+  // MORNING CHECK: the next step, once a day, the 7 reminder mornings (tests.html "daily check (daily-check.js)")
+  (fs.existsSync(path.join(ROOT, 'daily-check.js')) ? fs.readFileSync(path.join(ROOT, 'daily-check.js'), 'utf8') : '') + '\n;\n' +
   // YOU AND THE FIRST RUN: Your plan's numbers and its status line (tests.html "you and the first run (coach-you.js)")
   (fs.existsSync(path.join(ROOT, 'coach-you.js')) ? fs.readFileSync(path.join(ROOT, 'coach-you.js'), 'utf8') : '') + '\n;\n' +
   // HOME SCREEN WIDGETS: the coach's block for the widgets (tests.html "Home Screen widgets")
