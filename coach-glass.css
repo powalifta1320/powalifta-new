@@ -1,0 +1,165 @@
+/* coach-glass.css: the coach's phone app in the lifter app's glass (the owner, 27 Nov: "the color gradients look pretty good
+   in the athlete app ... the coach dashboard ... we have not updated that, the color schemes and everything. I wanted to do
+   that while keeping everything still clean and simple").
+
+   A skin, nothing else: colours, backgrounds, borders, shadows and blur. No box moves or changes size (measured screen by
+   screen before and after), no word changes. The dark theme only, the phone only: every rule is under
+   html:not([data-theme="light"]):not(.desk), the same switch coach-app.css's own dark rules use, so it follows the theme
+   switch with no script and the laptop desk (html.desk) and the light theme are untouched.
+
+   The look is lifter-glass.css's: a room of the screen's own hue behind everything (Home, Lifters and a lifter ember, Programs
+   and Templates sky, Club gold, Messages green, You violet: body[data-accent], set by initScreenAccent from the tab), the
+   cards as frosted tiles with a fine light rim, the tab bar and the bars content passes under frosted, the crimson the one
+   lit action. Pain, the lift colours, status dots, coach branding and the plate families keep their own colours.
+   As on the lifter's phone, the tiles carry no blur (a tile over a smooth gradient needs none, and blur on every card costs a
+   phone its scroll); only the bars that content passes under are frosted. */
+
+@property --cg-a { syntax: '<color>'; inherits: true; initial-value: #ff7a32; }
+@property --cg-b { syntax: '<color>'; inherits: true; initial-value: #aa3c1e; }
+
+html:not([data-theme="light"]):not(.desk) { background: #08080b; }
+html:not([data-theme="light"]):not(.desk) body.powa-app {
+  --cg-a: #ff7a32; --cg-b: #aa3c1e;
+  transition: --cg-a 0.6s ease, --cg-b 0.6s ease;
+  background: #08080b;
+
+  /* what things are made of (the names styles.css and coach-app.css use, new values). The --bg-* stay solid: they stand in
+     wherever one flat colour is needed (a field, a sticky strip, a ring), tinted like the glass on this screen. */
+  --bg: #08080b;
+  --bg-1: color-mix(in srgb, var(--cg-a) 8%, #17171c);
+  --bg-2: color-mix(in srgb, var(--cg-a) 9%, #1f1f25);
+  --bg-3: color-mix(in srgb, var(--cg-a) 10%, #2a2a31);
+  --line: rgb(255 255 255 / .10);
+  --line-2: rgb(255 255 255 / .18);
+  /* words: each quieter step light enough for 4.5:1 on a tile where the room is brightest behind it */
+  --text: #f6f6f8; --text-2: #d6d6de; --text-3: #c0c0cb; --text-4: #b0b0bc;
+
+  /* coach-app.css's three heights, as glass: a card is a film of light over the room, an object (a lit card) a little
+     thicker, a raised control (the picked segment) a clear glass pill */
+  --ca-card: rgb(255 255 255 / .062);
+  --ca-edge: rgb(255 255 255 / .10);
+  --ca-hair: rgb(255 255 255 / .09);
+  --pl-lip: inset 0 1px 0 rgb(255 255 255 / .20), 0 20px 44px -26px rgb(0 0 0 / .85);
+  --pl-obj: rgb(255 255 255 / .075);
+  --pl-obj-edge: rgb(255 255 255 / .12);
+  --pl-obj-shade: inset 0 1px 0 rgb(255 255 255 / .24), inset 0 -1px 0 rgb(0 0 0 / .22), 0 20px 44px -26px rgb(0 0 0 / .85);
+  --pl-raise: rgb(255 255 255 / .15);
+  --pl-raise-shade: inset 0 1px 0 rgb(255 255 255 / .24), inset 0 0 0 1px rgb(255 255 255 / .06);
+  --pl-inset: rgb(255 255 255 / .06);
+  --pl-inset-2: rgb(255 255 255 / .10);
+  /* this skin's own: the tile's film, lit along its top edge */
+  --cg-film: linear-gradient(180deg, rgb(255 255 255 / .10) 0, rgb(255 255 255 / .062) 72px, rgb(255 255 255 / .052) 100%);
+}
+html:not([data-theme="light"]):not(.desk) body.powa-app[data-accent='fire']   { --cg-a: #ff7a32; --cg-b: #aa3c1e; }
+html:not([data-theme="light"]):not(.desk) body.powa-app[data-accent='cyan']   { --cg-a: #28b0ff; --cg-b: #1854c8; }
+html:not([data-theme="light"]):not(.desk) body.powa-app[data-accent='gold']   { --cg-a: #ffbe3c; --cg-b: #be6e14; }
+html:not([data-theme="light"]):not(.desk) body.powa-app[data-accent='green']  { --cg-a: #2ccd7d; --cg-b: #10786e; }
+html:not([data-theme="light"]):not(.desk) body.powa-app[data-accent='violet'] { --cg-a: #a07afa; --cg-b: #7c3cc8; }
+/* on the phone Club and Templates are reached from Home, so the app gives them Home's hue (body[data-accent] fire); their
+   room is their own destination's, as in the lifter app and on the laptop: Club gold, Templates the Programs sky (the room
+   only: --acc, and everything that reads it, stays as the app sets it) */
+html:not([data-theme="light"]):not(.desk) body.powa-app[data-screen='club'] { --cg-a: #ffbe3c; --cg-b: #be6e14; }
+html:not([data-theme="light"]):not(.desk) body.powa-app[data-screen='templates'] { --cg-a: #28b0ff; --cg-b: #1854c8; }
+/* a lifter training right now: their page wears the live green it already had */
+html:not([data-theme="light"]):not(.desk) body.powa-app[data-screen='lifter'][data-pf='live'] { --cg-a: #2ccd7d; --cg-b: #10786e; }
+
+/* the room: the app's ambient layer (fixed, behind the page, no room taken, no pointer), now the whole screen: a wide light
+   across the top in the hue, its deeper shade across the foot, on near-black (lifter-glass.css's phone room) */
+html:not([data-theme="light"]):not(.desk):not(#_) body.powa-app .dash-shell::before {
+  inset: 0; height: auto; opacity: 1;
+  background:
+    var(--cg-veil, linear-gradient(transparent, transparent)),
+    radial-gradient(135% 44% at 0% -6%, color-mix(in srgb, var(--cg-a) 50%, transparent) 0, color-mix(in srgb, var(--cg-a) 17%, transparent) 42%, transparent 74%),
+    radial-gradient(150% 38% at 100% 106%, color-mix(in srgb, var(--cg-b) 58%, transparent) 0, color-mix(in srgb, var(--cg-b) 19%, transparent) 44%, transparent 76%),
+    linear-gradient(170deg, color-mix(in srgb, var(--cg-b) 16%, #0b0b0e) 0%, #060608 100%);
+}
+/* in a phone's browser the status bar is a band of the page's near-black: the room rises out of it (not in the iPhone app) */
+html:not([data-theme="light"]):not(.desk):not(.native) body.powa-app,
+html.web-demo:not([data-theme="light"]):not(.desk) body.powa-app { --cg-veil: linear-gradient(180deg, #0b0b0c 0, rgb(11 11 12 / 0) 64px); }
+
+/* the whole-screen pages that cover the app (Meets and the meet-day board, the Monday review) stand in the same room */
+html:not([data-theme="light"]):not(.desk):not(#_) body.powa-app :is(.md-root, .wnd) {
+  background:
+    radial-gradient(135% 44% at 0% -6%, color-mix(in srgb, var(--cg-a) 50%, transparent) 0, color-mix(in srgb, var(--cg-a) 17%, transparent) 42%, transparent 74%),
+    radial-gradient(150% 38% at 100% 106%, color-mix(in srgb, var(--cg-b) 58%, transparent) 0, color-mix(in srgb, var(--cg-b) 19%, transparent) 44%, transparent 76%),
+    linear-gradient(170deg, color-mix(in srgb, var(--cg-b) 16%, #0b0b0e) 0%, #060608 100%);
+}
+html:not([data-theme="light"]):not(.desk) body.powa-app :is(.md-root, .md-sheet, .md-screen, .md-next-slab, .md-hook) {
+  --md-surface: rgb(255 255 255 / .062); --md-surface-2: rgb(255 255 255 / .10); --md-hair: rgb(255 255 255 / .09);
+}
+/* the review's cards sit side by side (moved by transform, never stacked): see-through onto the room; its foot is frosted */
+html:not([data-theme="light"]):not(.desk) body.powa-app .wnd-card { background: transparent; }
+html:not([data-theme="light"]):not(.desk) body.powa-app .wnd-acts {
+  background: rgb(12 12 16 / .66);
+  -webkit-backdrop-filter: blur(26px) saturate(160%); backdrop-filter: blur(26px) saturate(160%);
+}
+
+/* ================= tiles ================= */
+/* coach-app.css's cards (one recipe, coach-app.css "the three heights") and the shared ones: the film, a fine light rim */
+html:not([data-theme="light"]):not(.desk) body.powa-app :is(.ca-list, .ca-tile, .ca-empty, .cp-hero, .ca-lead, .ca-newl-row, .ui-list, .ui-card, .ui-stats, .card) {
+  background: var(--cg-film);
+}
+/* a ring that parts a dot or a face from the card under it: the card's flat colour (the film is see-through) */
+html:not([data-theme="light"]):not(.desk) body.powa-app :is(.ca-line-dot, .ca-line-sel) { box-shadow: 0 0 0 2.5px var(--bg-1); }
+html:not([data-theme="light"]):not(.desk) body.powa-app #clubArea .cs-av { box-shadow: 0 0 0 2px var(--bg-1); }
+/* the screen's hero (the shared .ui-hero): the same tile, lit in the screen's hue from its top right */
+html:not([data-theme="light"]):not(.desk) body.powa-app .ui-hero {
+  background:
+    radial-gradient(120% 130% at 100% 0%, color-mix(in srgb, var(--acc) 26%, transparent) 0%, transparent 56%),
+    radial-gradient(110% 120% at 0% 100%, color-mix(in srgb, var(--acc-2) 14%, transparent) 0%, transparent 62%),
+    var(--cg-film);
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .30), inset 0 0 0 1px color-mix(in srgb, var(--acc) 26%, rgb(255 255 255 / .09)), inset 0 -1px 0 rgb(0 0 0 / .25), 0 20px 44px -26px rgb(0 0 0 / .85);
+}
+
+/* ================= controls ================= */
+html:not([data-theme="light"]):not(.desk) body.powa-app .ui-btn-soft {
+  background: linear-gradient(180deg, rgb(255 255 255 / .15), rgb(255 255 255 / .08));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .24), inset 0 0 0 1px rgb(255 255 255 / .06);
+  border-color: transparent;
+}
+
+/* ================= bars ================= */
+/* the tab bar: content passes under it, so it is frosted and lets the room's hue through (geometry: styles.css) */
+html.native:not([data-theme="light"]):not(.desk) body.powa-app .bottom-tabs {
+  background: rgb(14 14 18 / .62);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), inset 0 0 0 1px rgb(255 255 255 / .07), 0 18px 40px -18px rgb(0 0 0 / .8);
+  border-color: transparent;
+}
+/* the tab badges' ring: the bar's own glass (it was a near-black ring) */
+html.native:not([data-theme="light"]):not(.desk) :is(.ca-tbadge, .ca-tbadge-nl) { box-shadow: 0 0 0 2px #1c1c22; }
+/* the message box at the foot of a thread and a thread's own head: frosted, the hue showing through */
+html:not([data-theme="light"]):not(.desk) body.powa-app .msg-composer {
+  background: rgb(14 14 18 / .66);
+  -webkit-backdrop-filter: blur(26px) saturate(160%); backdrop-filter: blur(26px) saturate(160%);
+}
+@media (max-width: 720px) {
+  html.native:not([data-theme="light"]):not(.desk) body.powa-app:has(section[data-pane="messages"]:not(.hidden) .msg-inbox.is-detail-open) .msg-inbox.is-detail-open .msg-inbox-detail-head {
+    background: rgb(12 12 16 / .66);
+    -webkit-backdrop-filter: blur(26px) saturate(160%); backdrop-filter: blur(26px) saturate(160%);
+  }
+}
+
+/* ================= sheets and pop-ups ================= */
+/* the thickest glass: the page dims behind, the pane keeps a breath of the screen's hue under a lit top edge, thick enough
+   that a line of small grey text reads over anything left showing */
+html:not([data-theme="light"]):not(.desk) body.powa-app :is(.ui-sheet-veil, .modal-backdrop) { background: rgb(4 4 7 / .56); }
+html:not([data-theme="light"]):not(.desk):not(#_) body.powa-app :is(.ui-sheet, .modal) {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / .08) 0, rgb(255 255 255 / .03) 96px, rgb(255 255 255 / .02) 100%),
+    color-mix(in srgb, var(--cg-a) 5%, rgb(17 17 22 / .95));
+  border-color: transparent;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .22), inset 0 0 0 1px rgb(255 255 255 / .09), 0 -20px 60px -24px rgb(0 0 0 / .75);
+}
+
+/* ================= without the glass: solid, the same places ================= */
+@media (prefers-reduced-transparency: reduce) {
+  html:not([data-theme="light"]):not(.desk) body.powa-app {
+    --ca-card: #17171c; --pl-obj: #19191e; --pl-raise: #2a2a31; --pl-inset: #1d1d22; --pl-inset-2: #232329;
+    --cg-film: linear-gradient(#17171c, #17171c);
+  }
+  html:not([data-theme="light"]):not(.desk) body.powa-app .ui-hero { background: var(--bg-1); }
+  html.native:not([data-theme="light"]):not(.desk) body.powa-app .bottom-tabs,
+  html:not([data-theme="light"]):not(.desk) body.powa-app .msg-composer { background: #0c0c0f; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  html:not([data-theme="light"]):not(.desk):not(#_) body.powa-app :is(.ui-sheet, .modal) { background: #131318; }
+}

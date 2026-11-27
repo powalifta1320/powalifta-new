@@ -170,6 +170,9 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
     { name: 'sh-report-sample' + suf, page: F, theme, eval: 'CoachReportUI.open({ example: true })' },
     { name: 'sh-notif-coach' + suf, page: C, theme, eval: 'openNotificationsSheet()' },
     { name: 'ob-welcome' + suf, page: 'index.html', theme },
+    // The welcome's second and third slides (27 Nov: each stands in its own room, Progress's sky and Club's gold).
+    { name: 'ob-welcome-2' + suf, page: 'index.html', theme, eval: "new Promise(r => { const d = document.getElementById('nwDeck'); d.scrollTo({ left: d.clientWidth, behavior: 'instant' }); setTimeout(() => r(true), 600); })" },
+    { name: 'ob-welcome-3' + suf, page: 'index.html', theme, eval: "new Promise(r => { const d = document.getElementById('nwDeck'); d.scrollTo({ left: d.clientWidth * 2, behavior: 'instant' }); setTimeout(() => r(true), 600); })" },
     { name: 'ob-signup' + suf, page: 'index.html', theme, eval: "obOpen('signup', { role: 'coach' })" },
     { name: 'ob-login' + suf, page: 'index.html', theme, eval: "obOpen('login')" },
     { name: 'ob-login-g' + suf, page: 'index.html', theme, eval: OB_GOOGLE + "obOpen('login')" },
