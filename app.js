@@ -10975,7 +10975,12 @@ function buildBottomTabs(primaryKeys) {
       if (!btn) { pill.style.opacity = '0'; return; }
       const w = Math.max(56, Math.min(72, btn.offsetWidth - 14));
       pill.style.width = w + 'px';
-      pill.style.transform = 'translateX(' + Math.round(btn.offsetLeft + (btn.offsetWidth - w) / 2) + 'px)';
+      // The pill sits on the tab's exact centre (27 Nov): offsetLeft / offsetWidth are whole px, and a tab is a
+      // fraction wide (69.4 at 393), so the pill sat up to 0.5 px off and 1 px lopsided between the bar's two ends.
+      // Measured from the bar's own padding edge, where the pill's left: 0 is.
+      const br = bar.getBoundingClientRect(), tr = btn.getBoundingClientRect();
+      const x = tr.width ? (tr.left + tr.width / 2) - (br.left + bar.clientLeft) - w / 2 : btn.offsetLeft + (btn.offsetWidth - w) / 2;
+      pill.style.transform = 'translateX(' + (Math.round(x * 100) / 100) + 'px)';
       pill.style.opacity = '1';
     };
     // Mirror active state from the source tabs (no new state — pure reflection).

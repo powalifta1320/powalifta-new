@@ -13510,19 +13510,25 @@ html:not(.desk) body.powa-app #powa-conn-banner.is-offline .pcb-dot { background
 @keyframes pcbPulseFeel { from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--text-2) 45%, transparent); } to { box-shadow: 0 0 0 7px transparent; } }
 @media (prefers-reduced-motion: reduce) { html:not(.desk) body.powa-app #powa-conn-banner .pcb-dot { animation: none !important; } }
 
-/* ---- THE TAB BAR'S SELECTED PILL, lifter and coach phones (27 Nov, the owner: "just misalignments"). The pill was a
-   57 x 52 shape with 26 px corners, so a stadium nearly as round as it was tall: its straight middle was 5 px wide, the
-   label ("Progress", "Messages", "Programs") ran out through its curved ends and sat on its lower edge, and the
-   Messages count sat over its top corner, clipped by it. The 52 px height also started 1 px below the tab it marks.
-   Now the pill is the tab's own column, as tall as the tab and level with it (6 px in from the bar's sides, 5 px from
-   its top and foot), with 16 px corners,
-   so the icon and its label sit centred inside with room to spare, with or without a count.
-   The shape is drawn by the pill's ::before, centred on the pill: app.js still sizes and glides the pill itself (its
-   inline width and transform), and its centre is always the tab's centre. Its width is the tab's: the bar is
-   min(100vw - 32, 560) wide, less a 1 px border and 6 px padding a side, shared by the tabs. ---- */
-html.native body.powa-app .bottom-tabs { --bt-n: 5; }
+/* ---- THE TAB BAR AND ITS SELECTED PILL, lifter and coach phones (27 Nov, the owner, twice: "just misalignments", then
+   on the first fix "fix misalignments evertywher pls" with the Train and You ends of the bar cropped).
+   Round one: the pill was a 57 x 52 stadium, so the label ("Progress", "Messages", "Programs") ran out through its
+   curved ends. It became the tab's own column with 16 px corners, which holds every label, but the bar was still a
+   capsule (32 px corners): on the first and last tab the pill's squarer corner reached into the bar's round end, 2.5 px
+   from its outline where its sides were 6 and 7 px away.
+   Round two, the rule: an inner shape's corner = the outer shape's corner less the gap between them. A pill that is
+   concentric with a capsule is itself a capsule, and at 12 px type "Messages" sits 1 px from a capsule's curved end
+   (measured), which is round one again. So the bar's corners come down to the pill's: 22 px outside, a 6 px gap on
+   all four sides (5 px inside the bar's 1 px edge), 16 px on the pill. The gap is the same along the top, the foot,
+   both ends and round every corner, on every tab, with 4, 5 or 6 tabs.
+   The shape is drawn by the pill's ::before, centred on the pill: app.js places the pill on the tab's exact centre
+   (to a hundredth of a px: whole px left it up to 0.5 px off, 1 px lopsided between the two ends at 393 wide).
+   Its width is the tab's: the bar is min(100vw - 32, 560) wide, less a 1 px border and 5 px padding a side, shared by
+   the tabs. The icon and its label sit centred in it (6 px above and below: the tab was 6 above, 5 below). ---- */
+html.native body.powa-app .bottom-tabs { --bt-n: 5; padding: 0 5px; border-radius: 22px; }
 html.native body.powa-app .bottom-tabs:has(> .bottom-tab:nth-of-type(4):last-child) { --bt-n: 4; }
 html.native body.powa-app .bottom-tabs:has(> .bottom-tab:nth-of-type(6)) { --bt-n: 6; }
+html.native body.powa-app .bottom-tab { padding: 6px 2px; }
 html.native body.powa-app .bottom-tabs .bt-pill {
   --btp-bg: rgba(255, 255, 255, 0.11); --btp-sh: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   top: 5px; height: 52px; border-radius: 16px; background: transparent; box-shadow: none;
@@ -13530,7 +13536,7 @@ html.native body.powa-app .bottom-tabs .bt-pill {
 html.native[data-theme="light"] body.powa-app .bottom-tabs .bt-pill { --btp-bg: rgba(15, 15, 25, 0.07); --btp-sh: none; }
 html.native body.powa-app .bottom-tabs .bt-pill::before {
   content: ''; position: absolute; top: 0; bottom: 0; left: 50%;
-  width: calc((min(100vw - 32px, 560px) - 14px) / var(--bt-n));
+  width: calc((min(100vw - 32px, 560px) - 12px) / var(--bt-n));
   transform: translateX(-50%); border-radius: inherit;
   background: var(--btp-bg); box-shadow: var(--btp-sh);
 }
@@ -13539,3 +13545,5 @@ html.native body.powa-app .bottom-tab .bt-label { letter-spacing: 0; white-space
 /* a narrower phone (375 wide and under): the column is 66 px, so the longest labels take 11 px type (iOS's own tab
    labels are 10 pt) and keep 6 px of pill either side instead of 2 */
 @media (max-width: 389px) { html.native body.powa-app .bottom-tab .bt-label { font-size: 11px; } }
+/* the 320 px phones (the first iPhone SE): the column is 55 px and "Messages" at 11 px filled it edge to edge; iOS's own 10 */
+@media (max-width: 339px) { html.native body.powa-app .bottom-tab .bt-label { font-size: 10px; } }
