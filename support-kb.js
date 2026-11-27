@@ -59,6 +59,25 @@ window.POWA_SUPPORT_KB = [
   "app": "Yes. Sign up as a lifter on your own (the coach code is optional) and log sets as you train; estimated maxes, goals and bodyweight tracking all work without a coach, and the fourth tab becomes Program so you can write your own program. To find a coach later, go to You → Find a coach, where you can type a code and tap Join or tap Request to join on any listed coach."
  },
  {
+  "id": "solo-program-builder-laptop",
+  "q": "How do I write my own program on a laptop? Can I save templates?",
+  "t": [
+   "build my own program",
+   "program builder",
+   "my own program",
+   "my own templates",
+   "save as template",
+   "simple and advanced",
+   "block sheet",
+   "week sheet",
+   "start a new block",
+   "edit my program on a computer",
+   "write my program"
+  ],
+  "a": "On a laptop (a wide window), Program builder is the full editor. Write your block in **Simple** (one day at a time, big fields) or in a spreadsheet: **Week sheet** for one week, **Block sheet** for every week side by side. Click an exercise's name to change it, type a line like squat 3x5 @8 to add one, and use a week's ⋯ to copy it, duplicate it, insert or add a week, or make it a deload. **Make week N from this** writes the next week from this one with the step you pick. Every change saves as you make it (⌘Z undoes it) and Train shows it straight away. Weeks you have lifted, and a day you have started, stay as you lifted them. Your block's ⋯ has **Save as a template**; **Library** (top left) shows your block, your templates and the starter programs, and **Start a block from this** on any of them starts your next block (your logged sets stay in your history and Progress). On a phone, and in a narrow window, Program builder is the phone builder.",
+  "app": "In the app, Program builder is the phone builder: tap a week, then an exercise to change its sets, reps, load and RPE, and ⋯ for weeks and days. On a laptop at powalifta.com, Program builder is the full editor: Simple or a spreadsheet (one week or the whole block), your own templates, a Library of starter programs, and Start your next block."
+ },
+ {
   "id": "join-coach-invite-code",
   "q": "How do I connect with my coach using an invite code?",
   "t": [
@@ -2149,14 +2168,15 @@ window.POWA_SUPPORT_KB = [
   "q": "What is Home on the website?",
   "t": [
    "home tab",
-   "this week",
-   "my week",
-   "week at a glance",
+   "home page",
    "where is home",
-   "laptop dashboard"
+   "laptop dashboard",
+   "log bodyweight on the website",
+   "message my coach from home",
+   "progress chart home"
   ],
-  "a": "On a laptop, the website opens on **Home**: your week from Monday to Sunday. Each day shows its session, whether it's done, today, still to come or missed, and its top set. Click a day (or use the arrow keys) to see that session as a table: what's planned, what you lifted last time, and what you logged. Beside it: your coach's latest note and anything waiting on you (a check-in, questions, unread messages), your estimated total and maxes, and your bodyweight or next meet. **Open today's session** takes you to Train. A session with no date yet sits on a day you usually train, and anything that doesn't fit is listed under the week. Home only shows things: nothing changes until you act on Train or another tab. On a phone and in the app, you land on Train as before.",
-  "app": "Home is on the website on a laptop: your week from Monday to Sunday, today's session as a table, your coach's latest note and your numbers. In the app you land on Train, as always."
+  "a": "On a laptop, the website opens on **Home**, made for what you do at a desk. **Progress** across the top: your estimated total, how it moved, each lift's estimated max, and one chart with a line per lift. Click a lift to see its line alone (click again for all three) and pick 8 weeks, 16 weeks or a year; **Open Progress** has the rest. **Log**: type your bodyweight and press Log (it saves like the weigh-in sheet), see your last weigh-in and 7-day average, do this week's check-in and answer your coach's questions (training alone, your goals and your meet are there instead). **Your coach**: their newest note or message, a box to write back, Messages and Send a form check. Training alone, that tile is your **program**: its weeks, the next session and Edit program. **This week**: your sessions with Done, Today, To come or Missed, Open session on today's, and Log a past session for one you lifted away from the app. On a phone and in the app, you land on Train as before.",
+  "app": "Home is on the website on a laptop: your progress chart, bodyweight and check-ins, your coach (with a reply box) and this week's sessions. In the app you land on Train, as always."
  }
 ];
 
