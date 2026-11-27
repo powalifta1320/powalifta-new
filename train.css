@@ -183,3 +183,53 @@ html.native body.powa-app.rest-open .toast {
 #todayArea .tx-hero .tx-rpe .rpe-stop.is-whole { color: var(--text-2); }
 #todayArea .tx-hero .tx-rpe .rpe-stop.is-whole.is-target { color: var(--text); font-weight: 750; }
 #todayArea .tx-hero .tx-rpe .rpe-stop.is-target::after { width: 16px; margin-left: -8px; background: var(--text); }
+
+/* =====================================================================
+   TRAIN, EVERY EDGE ON A LINE (27 Nov, the owner: "fix misalignments evertywher pls"). Phone and app only.
+   Measured at 393 wide before: the session list had eight left edges (the lift's dot centred on 22.5, the set numbers
+   on 30, the + on 26; the lift's name at 36, an accessory's at 18, the loads at 53.8, their sub-lines at 52, "Add set"
+   at 42), the RPE words ended on three different x, the cards under the set card held their icon 2.5 px inside
+   their buttons, and the coach's face sat 19 px from the tile's side but 17 from its top.
+   Now the list is two columns, for every exercise:
+     the marker column, 16 px wide on the screen's gutter (16 to 32, centred on 24): the lift's dot, the set numbers, the +
+     the text column, at 42: the exercise's name (with or without a dot), its meta, the coach's cue, the notes,
+     every load, every sub-line, "Add set".
+   ===================================================================== */
+@media (max-width: 900px) {
+  /* the head: the dot is 10 px (the set card's dot is 10) in a 16 px slot, the name 10 px after it */
+  #todayArea .tx-head { padding-left: 0; }
+  #todayArea .tx-title h3 { gap: 10px; }
+  #todayArea .tx-title h3 .tx-dot { width: 10px; height: 10px; margin: 0 3px; }
+  /* an exercise with no lift colour has no dot: its name starts where the others' names do */
+  #todayArea .tx-card:not(.lift-squat):not(.lift-bench):not(.lift-deadlift) .tx-title h3 { padding-left: 26px; }
+  #todayArea .tx-card .tx-meta,
+  #todayArea .tx-card:is(.lift-squat, .lift-bench, .lift-deadlift) .tx-meta { padding-left: 26px; }
+  #todayArea .tx-card :is(.tx-cue, .tx-adj, .tx-sf, .prog-hint) { margin-left: 26px; }
+  /* "Swapped · was …" under a swapped lift: in the text column too (it sat at 18), its Undo ending on the gutter */
+  #todayArea .tx-card .tx-swap { margin-left: 26px; margin-right: 0; }
+  /* the rows: the number in the marker column, the load and its sub-line in the text column */
+  #todayArea .tx-set { grid-template-columns: 16px minmax(0, 1fr) auto 44px; padding-left: 0; }
+  /* the tick ring sits 10 px inside the row on every side (it was 8 from the side, 10 from the top and foot), and the
+     ⋯ above it ends on the ring's edge */
+  #todayArea .tx-set { padding-right: 10px; }
+  #todayArea .tx-more { margin-right: -5px; }
+  /* "Add set": its + in the marker column, its words in the text column */
+  #todayArea .tx-add-set { padding: 0; gap: 10px; }
+  /* RPE: "@8.5" and "@8" were centred in boxes of their own widths, so they shared neither an edge nor a centre
+     (centres 298 and 302). One width: one centre line down the list. */
+  html body.powa-app #todayArea .tx-felt { min-width: 52px; }
+
+  /* the coach's note: the face 19 px from the side and 19 from the top (was 17) */
+  #todayArea .tn-group.tn-coach .today-note.tn-row { padding: 18px; }
+  /* the set card: Log set 19 px from the sides and 19 from the foot (was 17) */
+  body.powa-app #todayArea .today-hero.ui-hero { padding-bottom: 18px; }
+
+  /* the cards under the note (How do you feel, check-in, weigh-in...): the icon starts on the card's inner edge,
+     where its buttons and its text's left margin are (it was a 19 px drawing centred in a 24 px slot: 2.5 px in) */
+  html body.powa-app #todayArea .today-strip .tn-ic { width: 20px; justify-items: start; }
+  html body.powa-app #todayArea .today-strip .tn-ic svg { width: 20px; height: 20px; }
+
+  /* the rest bar is a capsule: its ring 6 px from the end as from the top and foot (was 7), its last button 8 px
+     from the other end as from the top and foot (was 7) */
+  html.native body.powa-app .rest-timer { padding: 0 7px 0 5px; }
+}

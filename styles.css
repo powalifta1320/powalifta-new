@@ -8842,6 +8842,10 @@ body.powa-app .yg-title {
 }
 body.powa-app .ui-label { margin: 30px 2px 12px; }
 body.powa-app .ui-label:first-child { margin-top: 2px; }
+/* Phone and app (27 Nov, the owner: "fix misalignments evertywher pls"): a section's label starts on the same edge as
+   the box under it and the screen's title above it (it sat 2 px inside both, on 133 screens). */
+@media (max-width: 900px) { body.powa-app .ui-label { margin-left: 0; margin-right: 0; } }
+html.native body.powa-app .ui-label { margin-left: 0; margin-right: 0; }
 body.powa-app .ui-label .ui-label-end { color: var(--acc); font-size: 15px; font-weight: 650; }
 body.powa-app .ui-label .ui-count { font-size: 13px; padding: 2px 8px; background: color-mix(in srgb, var(--acc) 18%, transparent); color: var(--acc); }
 body.powa-app .score-v2 .ui-label { margin-top: 22px; }
@@ -11106,6 +11110,9 @@ html.native body.powa-app .nav.is-docked {
 html.native[data-theme="light"] body.powa-app .nav:not(.is-docked) { background: transparent; }
 html.native[data-theme="light"] body.powa-app .nav.is-docked { background: rgba(255, 255, 255, 0.72); }
 html.native body.powa-app .nav .nav-inner { height: 44px; padding-top: 0; padding-bottom: 0; }
+/* The bar's row ends on the screen's own margin (27 Nov): the bell ended 18 px from the right where the title starts
+   16 from the left and every card ends 16 from the right, in both apps, on 133 screens. */
+html.native body.powa-app .nav .nav-inner { padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
 html.native body.powa-app .nav .nav-actions { pointer-events: auto; will-change: transform; }
 html.native body.powa-app .dash-main { padding-top: calc(env(safe-area-inset-top) + 44px); }
 /* Each page's header moves up into the bar's row, leaving room on the right for the icons. */
@@ -12212,7 +12219,9 @@ body.powa-app .tx-set.is-missed { opacity: 0.85; }
 .pr-moment .prm-num.is-long { font-size: min(88px, 19vw); }   /* "187.5", "1102.5" stay on screen */
 /* Loads line up like a table: the weight right-aligned in a fixed column, so "kg ×" and the reps
    sit in one column down the card (165 / 165 / 162.5). */
-body.powa-app .tx-set-load > b:first-child { display: inline-block; min-width: 4.6ch; text-align: right; }
+/* The column is exactly as wide as "000.0" (four digits, the point, less the -0.01em of tracking on each): it was
+   4.6ch, 2 px wider, so "182.5" started 2 px right of the sub-line under it (27 Nov, measured 53.8 vs 52). */
+body.powa-app .tx-set-load > b:first-child { display: inline-block; min-width: calc(4ch + 0.26em); text-align: right; }
 body.powa-app .tx-set-load > .tx-w-input { text-align: right; }
 
 /* ===== Design review fixes, round 1 (2026-10-22) ===== */
@@ -13037,7 +13046,7 @@ html.desk .cv-modal .cv-ev.k-meet .cv-ic { background: color-mix(in srgb, var(--
 .bwk-sheet .bwk-day:active { transform: scale(0.97); }
 .bwk-sheet .bwk-day:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 .bwk-sheet .bwk-plan { margin-top: 20px; }
-.bwk-sheet .bwk-pl { margin: 0 4px 8px; font-size: 15px; font-weight: 600; color: var(--text-2); }
+.bwk-sheet .bwk-pl { margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--text-2); }   /* on the list's own left edge (27 Nov: it sat 4 px inside it) */
 .bwk-sheet .bwk-rows { margin: 0; }
 .bwk-sheet .bwk-pr { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: baseline; gap: 12px; min-height: 52px; padding: 13px 16px; box-sizing: border-box; }
 .bwk-sheet .bwk-pr + .bwk-pr { box-shadow: inset 0 1px 0 var(--line); }
