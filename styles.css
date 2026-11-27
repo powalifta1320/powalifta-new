@@ -10506,7 +10506,7 @@ body.powa-app .club-podium .cpd-av { box-shadow: 0 0 0 3px var(--bg, #050506), 0
 .meet-date { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: var(--r-ctl); background: var(--fill-2); font-size: var(--fs-body, 15px); color: var(--text-2); }
 .meet-date input { border: 0 !important; background: none !important; box-shadow: none !important; color: var(--text); font: inherit; font-weight: 600; text-align: right; padding: 0; min-height: 0; }
 .meet-seg { width: 100%; }
-.meet-strat-sub { margin: 8px 4px 14px; font-size: var(--fs-meta, 13px); color: var(--text-3); }
+.meet-strat-sub { margin: 8px 0 14px; font-size: var(--fs-meta, 13px); color: var(--text-3); }   /* on the sheet's own left edge, with its title (27 Nov: 4 px inside it) */
 .meet-lift { --lc: var(--lift-acc); padding: 14px; margin-bottom: 10px; border-radius: var(--r-inner); background: color-mix(in srgb, var(--lc) 8%, var(--bg-2, #161619)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lc) 18%, transparent); }
 .meet-lift.lift-squat { --lc: var(--lift-squat, #38c6ff); } .meet-lift.lift-bench { --lc: var(--lift-bench, #a98bff); } .meet-lift.lift-deadlift { --lc: var(--lift-deadlift, #ffbf3c); }
 .ml-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -11373,7 +11373,7 @@ html.native[data-theme="light"] body.powa-app .bt-pill { background: rgba(15, 15
 .ui-sheet.ui-sheet-form.xd-sheet { height: calc(100dvh - env(safe-area-inset-top, 0px) - 10px); max-height: none; padding: 8px 16px calc(28px + env(safe-area-inset-bottom)); }
 body.xd-open .rest-timer { z-index: 150; }   /* a set logged in the detail still shows its rest */
 body.xd-open.rest-open .ui-sheet.ui-sheet-form.xd-sheet { padding-bottom: calc(118px + env(safe-area-inset-bottom)); }   /* the cues scroll clear of the dock */
-.xd-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 6px 2px 4px; }
+.xd-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 6px 0 4px; }   /* the tile and Done on the cards' own edges (27 Nov: 2 px inside them) */
 .xd-tile { width: 46px; height: 46px; font-size: 20px; }
 .xd-title h2 { margin: 0; font-family: var(--font-display); font-stretch: var(--display-stretch, 125%); font-weight: 800; font-size: 22px; line-height: 1.12; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .xd-meta { margin-top: 3px; font-size: 14px; color: var(--text-3); }
@@ -12802,7 +12802,7 @@ html:not(.desk) .ui-row:has(> .ui-dot.cut-dot:first-child) > .ui-row-end { order
 html:not(.desk) .aq-lift { background: color-mix(in srgb, var(--lc) 4%, var(--bg-2, #161619)); box-shadow: inset 0 0 0 1px var(--edge, rgba(255, 255, 255, 0.07)); }
 html:not(.desk) .meet-lift { background: color-mix(in srgb, var(--lc) 4%, var(--bg-2, #161619)); box-shadow: inset 0 0 0 1px var(--edge, rgba(255, 255, 255, 0.07)); }
 /* Meet day with no date yet: a line of help above the date row, not an empty gold box. */
-html:not(.desk) .meet-count:has(.mcd-empty) { padding: 0 2px 4px; background: none; }
+html:not(.desk) .meet-count:has(.mcd-empty) { padding: 0 0 4px; background: none; }   /* the line starts with the sheet's title (27 Nov: 2 px inside it) */
 
 /* Exercise detail: the sets are one list with inset hairlines, RPE in ink (colour lives on
    the RPE scale where it's picked, not as a ramp down every row). */
