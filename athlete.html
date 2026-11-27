@@ -6690,7 +6690,7 @@ function renderAthleteYou() {
     afterHero: buildYouBodyweight(),
     groups: [
       { title: 'Training', rows: [
-        { label: 'Lifter card', value: 'Share', onClick: () => openLifterCardView() },   // was the hero's second button
+        { label: 'Lifter card', value: 'Share', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.2a3.6 3.6 0 0 1 6.4 0M14.5 10h3.5M14.5 13.5h3.5"/></svg>', onClick: () => openLifterCardView() },   // was the hero's second button
         selfCoached ? null : { label: 'Full program', onClick: go('program') },
         { label: 'Career', value: careerRowValue(), onClick: go('career') },
         { label: 'Goals', onClick: () => openGoalsModal() },
@@ -8099,11 +8099,22 @@ function renderProgOverview(area, logs) {
     el('span', {}, 'This week'),
     el('b', {}, wkSessions + (wkSessions === 1 ? ' session' : ' sessions') + ' · ' + wkLogs.length + (wkLogs.length === 1 ? ' set' : ' sets') + ' · ' + tonTxt)));
 
-  // Tools: a plain list, a name and its live line (no icon tiles). Every entry stays here.
+  // Tools: each a name, its live line and its own icon. On a phone and in the app they are a two-column grid of tiles
+  // (27 Nov, the owner: "it just feels like a list"); on a laptop the same buttons stay a list and the icon is not
+  // shown (progress.css). Every entry stays here.
   area.appendChild(el('h2', { class: 'pg-h' }, 'Tools'));
   const tools = el('div', { class: 'pg-tools' });
-  const tool = (title, sub, onClick) => {
-    const b = el('button', { type: 'button', class: 'pg-tool' }, el('span', {}, el('b', {}, title), el('small', {}, sub)));
+  const TOOL_IC = {
+    meet: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5v1.5A3.5 3.5 0 0 0 8 11M17 6h2.5v1.5A3.5 3.5 0 0 1 16 11"/>',
+    plates: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.5"/>',
+    load: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+    weigh: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M7.5 10a6 6 0 0 1 9 0"/><path d="M12 10.5l1.6-2.4"/>',
+    share: '<path d="M12 15V3.5M8 7.5l4-4 4 4"/><path d="M8 11H6.5A1.5 1.5 0 0 0 5 12.5v6A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5v-6a1.5 1.5 0 0 0-1.5-1.5H16"/>',
+    import: '<path d="M12 3.5V15M8 11l4 4 4-4"/><path d="M4 15.5v2A2.5 2.5 0 0 0 6.5 20h11a2.5 2.5 0 0 0 2.5-2.5v-2"/>'
+  };
+  const tool = (title, sub, onClick, ic) => {
+    const b = el('button', { type: 'button', class: 'pg-tool' }, el('span', { class: 'pg-tool-tx' }, el('b', {}, title), el('small', {}, sub)));
+    if (ic) b.insertAdjacentHTML('afterbegin', '<span class="yr-ic tool-ic pg-tool-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + TOOL_IC[ic] + '</svg></span>');
     b.insertAdjacentHTML('beforeend', UI_CHEV);
     b.addEventListener('click', onClick);
     tools.appendChild(b);
@@ -8111,12 +8122,12 @@ function renderProgOverview(area, logs) {
   let md = null; try { md = localStorage.getItem('powa-meet-date'); } catch (e) {}
   const dd = md ? daysUntil(md) : null;
   const bwl = _bwSeries(); const lastBw = bwl[bwl.length - 1];
-  tool('Meet day', dd != null && dd >= 0 ? (dd === 0 ? 'It\'s meet day' : dd + (dd === 1 ? ' day out' : ' days out')) : 'Attempts and warm-ups', () => openMeetSheet());
-  tool('Plate math', 'What goes on the bar', () => openPlateSheet(0));
-  tool('Load finder', 'Weight for any reps and RPE', () => openLoadFinder());
-  tool('Weigh-in', lastBw ? formatWeight(lastBw.weight) + ' · ' + _relDay(lastBw.date) : 'Log your bodyweight', () => openWeighInSheet(() => { try { renderProgress(); } catch (e) {} }));
-  tool('Share my week', wkSessions + (wkSessions === 1 ? ' session' : ' sessions') + ' this week', () => shareWeekCard());
-  tool('Import history', 'From Strong, Hevy or a spreadsheet', () => (window.SwitchKit && SwitchKit.openMyImport ? SwitchKit.openMyImport() : openImportModal()));   // IMPORTS hook
+  tool('Meet day', dd != null && dd >= 0 ? (dd === 0 ? 'It\'s meet day' : dd + (dd === 1 ? ' day out' : ' days out')) : 'Attempts and warm-ups', () => openMeetSheet(), 'meet');
+  tool('Plate math', 'What goes on the bar', () => openPlateSheet(0), 'plates');
+  tool('Load finder', 'Weight for any reps and RPE', () => openLoadFinder(), 'load');
+  tool('Weigh-in', lastBw ? formatWeight(lastBw.weight) + ' · ' + _relDay(lastBw.date) : 'Log your bodyweight', () => openWeighInSheet(() => { try { renderProgress(); } catch (e) {} }), 'weigh');
+  tool('Share my week', wkSessions + (wkSessions === 1 ? ' session' : ' sessions') + ' this week', () => shareWeekCard(), 'share');
+  tool('Import history', 'From Strong, Hevy or a spreadsheet', () => (window.SwitchKit && SwitchKit.openMyImport ? SwitchKit.openMyImport() : openImportModal()), 'import');   // IMPORTS hook
   area.appendChild(tools);
 }
 

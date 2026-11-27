@@ -263,7 +263,42 @@ html.lg:not(.native) body.powa-app:has(> .demo-banner) .toast { bottom: 86px; }
 /* ================= a phone and the iPhone app ================= */
 /* the tab bar: content passes under it, so it is frosted (it already blurs: the tint lets the hue through) */
 html.lg body.powa-app .bottom-tabs { background: rgb(14 14 18 / .62); box-shadow: inset 0 1px 0 rgb(255 255 255 / .16), inset 0 0 0 1px rgb(255 255 255 / .07), 0 18px 40px -18px rgb(0 0 0 / .8); border-color: transparent; }
-/* (the phone's top bar stays as it is: clear, the screen's name showing through it) */
+/* (the phone's top bar stays as it is at the top of a screen: clear, the screen's name showing through it) */
+/* Scrolled, it docks (app.js foldingTitle adds .is-docked) and was a near-solid black strip ending on a hard edge (27 Nov,
+   the owner: "when I scroll down, the top part just becomes black... It should have like a glass or glossy UX"). Now it
+   is glass: the screen's own light and the content passing under it show through a blur, tinted just enough that the
+   small title, Ask and the bell read over anything (the chart, the crimson Log set, a light card), and its foot fades
+   out over 24 px instead of ending on a line. The glass is a layer behind the bar's row (::before), so the row itself
+   is never masked. The same in light, frosted white. Lifter screens only: this sheet is athlete.html's. */
+@media (max-width: 900px) {
+  html.native body.powa-app .nav.is-docked { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
+  html.native body.powa-app .nav::before {
+    content: ''; position: absolute; left: 0; right: 0; top: 0; bottom: -24px; z-index: -1; pointer-events: none;
+    background: linear-gradient(180deg, rgb(10 10 14 / .66) 0, rgb(10 10 14 / .5) calc(100% - 24px), rgb(10 10 14 / .22) 100%);
+    -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
+    -webkit-mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 30px), transparent 100%);
+    mask-image: linear-gradient(180deg, #000 0, #000 calc(100% - 30px), transparent 100%);
+    opacity: 0; transition: opacity 220ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  html.native body.powa-app .nav.is-docked::before { opacity: 1; }
+  /* dark glass: a breath of the screen's own hue in the tint, as on the tab bar's glass */
+  html.lg.native body.powa-app .nav::before {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--lg-b) 10%, rgb(9 9 12 / .64)) 0, color-mix(in srgb, var(--lg-b) 8%, rgb(9 9 12 / .48)) calc(100% - 24px), rgb(9 9 12 / .2) 100%);
+  }
+  html.native[data-theme='light'] body.powa-app .nav::before {
+    background: linear-gradient(180deg, rgb(250 250 252 / .8) 0, rgb(250 250 252 / .66) calc(100% - 24px), rgb(250 250 252 / .28) 100%);
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    html.native body.powa-app .nav::before { background: rgb(10 10 14 / .94); }
+    html.native[data-theme='light'] body.powa-app .nav::before { background: rgb(250 250 252 / .96); }
+  }
+  @media (prefers-reduced-transparency: reduce) {
+    html.native body.powa-app .nav.is-docked { background: transparent !important; }
+    html.native body.powa-app .nav::before { bottom: 0; background: #0c0c0f; -webkit-backdrop-filter: none; backdrop-filter: none; -webkit-mask-image: none; mask-image: none; }
+    html.native[data-theme='light'] body.powa-app .nav::before { background: #fafafc; }
+  }
+  @media (prefers-reduced-motion: reduce) { html.native body.powa-app .nav::before { transition: none; } }
+}
 /* the row of today's cards that scrolls sideways: its last card fades out into the room (it faded into a strip of the
    old flat black laid over the page) */
 html.lg body.powa-app .today-strip-wrap.has-more::after { display: none; }

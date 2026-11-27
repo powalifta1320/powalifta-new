@@ -101,3 +101,20 @@ html body.powa-app #youArea.you-flat .yr-switch.is-wait { opacity: 0.5; }
 @media (prefers-reduced-motion: reduce) {
   html body.powa-app #youArea.you-flat :is(.yr-switch, .yr-switch i, .you-row, .you-edit) { transition: none; }
 }
+
+/* ---- the row icons (27 Nov, the owner: the coach's You has "symbols beside everything... I want athlete account to
+   have that as well"): the coach's graphite chip (32 px, 10 px corners, an 18 px glyph at stroke 2, the neutral tint of
+   styles.css's You rule), on a phone and in the app. The hairlines start at the words, as on the coach's rows and in
+   iOS, so the chips stand in one column. The laptop's You stays as it shipped (no chips). ---- */
+html body.powa-app #youArea.you-flat .yr-ic { flex: none; width: 32px; height: 32px; border-radius: 10px; }
+html body.powa-app #youArea.you-flat .yr-ic svg { width: 18px; height: 18px; }
+@media (max-width: 900px) {
+  html body.powa-app #youArea.you-flat .you-row:has(> .yr-ic) { position: relative; border-bottom-color: transparent; }
+  html body.powa-app #youArea.you-flat .you-row:has(> .yr-ic)::after {
+    content: ''; position: absolute; left: 46px; right: 0; bottom: -1px; height: 1px; background: var(--hair); pointer-events: none;
+  }
+  html body.powa-app #youArea.you-flat .yg-list > .you-row:last-child::after { left: 0; }
+  /* the chevron's glyph sits 4 px inside its box: pulled out so its tip ends on the switches' edge */
+  html body.powa-app #youArea.you-flat .yr-chev { margin-right: -4px; }
+}
+@media (min-width: 901px) { html:not(.native) body.powa-app #youArea.you-flat .yr-ic { display: none; } }

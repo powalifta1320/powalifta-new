@@ -110,6 +110,30 @@
 #progressArea .pg-tool small { display: block; margin-top: 2px; font-size: 13px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 #progressArea .pg-tool svg { flex: none; width: 16px; height: 16px; color: var(--text-3); }
 
+#progressArea .pg-tool-ic { display: none; }
+
+/* ---- tools on a phone and in the app (27 Nov, the owner: "it just feels like a list... make it cleaner and easier to
+   understand from a simple glance"): a two-column grid of tiles, each with its own icon on the You rows' graphite
+   chip, the name and its one live line. An odd last tile runs the full width, so 5 or 7 tools still end square.
+   The laptop keeps the list above. ---- */
+@media (max-width: 900px) {
+  #progressArea .pg-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 12px; border-top: 0; }
+  #progressArea .pg-tool {
+    display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 12px;
+    min-height: 116px; padding: 16px; border: 1px solid var(--edge, var(--line)); border-radius: 20px; background: var(--bg-1);
+  }
+  html.lg #progressArea .pg-tool { background: var(--lg-film); border-color: transparent; box-shadow: var(--lg-rim), var(--drop); }
+  #progressArea .pg-tool:last-child:nth-child(odd) { grid-column: 1 / -1; min-height: 0; flex-direction: row; align-items: center; }
+  #progressArea .pg-tool > .pg-tool-ic { display: grid; width: 32px; height: 32px; border-radius: 10px; }
+  #progressArea .pg-tool > .pg-tool-ic svg { width: 18px; height: 18px; color: inherit; }
+  #progressArea .pg-tool > svg { display: none; }   /* the list's chevron: a tile is a button by its shape */
+  #progressArea .pg-tool-tx { display: block; min-width: 0; width: 100%; }
+  #progressArea .pg-tool b { font-size: 16px; line-height: 1.25; overflow-wrap: anywhere; }
+  #progressArea .pg-tool small { margin-top: 3px; line-height: 1.35; overflow-wrap: anywhere; text-wrap: pretty; }
+  #progressArea .pg-tool:active { background: var(--fill-1); }
+  html.lg #progressArea .pg-tool:active { background: linear-gradient(rgb(255 255 255 / .06), rgb(255 255 255 / .06)), var(--lg-film); }
+}
+
 @media (hover: hover) {
   #progressArea button.pg-lrow:hover, #progressArea .pg-tool:hover { background: var(--fill-1); }
 }
