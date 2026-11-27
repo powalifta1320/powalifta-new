@@ -670,6 +670,9 @@ function scan([isApp, t44, under]) {   // under: the colour behind a page scanne
   return out;
 }
 
+const AUDIT = process.env.UISCAN_AUDIT ? fs.readFileSync(process.env.UISCAN_AUDIT, 'utf8') : null;
+if (AUDIT) fs.mkdirSync(outDir + '/audit', { recursive: true });
+let auditLines = 0;
 const all = {};
 let total = 0, failed = 0;
 for (const s of run) {
@@ -728,6 +731,9 @@ for (const s of run) {
     issues.forEach(i => { counts[i.type] = (counts[i.type] || 0) + 1; });
     console.log(s.name.padEnd(28), issues.length ? JSON.stringify(counts) : 'clean');
     if (issues.length) await page.screenshot({ path: `${outDir}/${s.name}.png` });
+    // UISCAN_AUDIT=test/align-audit.js: also measure each screen's alignment (near-miss edges, off-centre icons, corners
+    // that are not concentric) and save what it finds as outDir/audit/<screen>.txt beside a picture of the screen.
+    if (AUDIT) { const found = await page.evaluate(AUDIT); fs.writeFileSync(`${outDir}/audit/${s.name}.txt`, String(found) + '\n'); await page.screenshot({ path: `${outDir}/audit/${s.name}.png` }); auditLines += String(found) === 'clean' ? 0 : String(found).split('\n').length; }
   } catch (e) {
     // A screen that throws was never scanned: it counts as a finding, so "0 findings" means every screen was looked at.
     console.log('FAILED', s.name, String(e).slice(0, 200));
@@ -739,4 +745,5 @@ for (const s of run) {
 fs.writeFileSync(outDir + '/issues.json', JSON.stringify(all, null, 1));
 console.log('\n' + run.length + ' screens, ' + total + ' findings' + (failed ? ' (' + failed + ' of them screens that failed to load)' : '') + '. '
   + liveRefused + ' calls to Supabase / Plausible refused on this machine. Details: ' + outDir + '/issues.json');
+if (AUDIT) console.log('Alignment audit: ' + auditLines + ' lines to read, one file per screen in ' + outDir + '/audit/');
 await browser.close();
