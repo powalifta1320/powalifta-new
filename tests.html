@@ -120,6 +120,7 @@
 <script src="desk-program.js"></script>
 <script src="lifter-program.js"></script><!-- PROGRAM BUILDER: the solo lifter's editor, its pure round trip (tests "lifter program") -->
 <script src="notify.js"></script>
+<script src="daily-check.js"></script><!-- MORNING CHECK: its pure core (tests "daily check") -->
 <script src="coach-you.js"></script>
 <script src="coach-widget.js"></script>
 <script src="feedback.js"></script>
@@ -10612,6 +10613,91 @@ test('demo card: Turn on and Not now write nothing and ask for nothing', () => {
     keys.forEach((k, i) => { try { if (kept[i] == null) localStorage.removeItem(k); else localStorage.setItem(k, kept[i]); } catch (e) {} });
   }
 });
+
+{
+group('daily check (daily-check.js)');
+// The morning check (27 Nov): weigh-in, then how you feel, then what the app already asks; once a day, never mid-session;
+// the 7 mornings the reminder is scheduled for. PowaDaily.core is pure: dates are local ISO days, times are ms.
+const C = PowaDaily.core;
+const T = '2026-11-27';
+const bw = (date, weight) => ({ date, weight: weight == null ? 82.4 : weight });
+const st = (o) => Object.assign({ today: T, weighIns: [bw('2026-11-26')], readiness: null, day: {}, extra: null }, o || {});
+test('nothing answered: the weigh-in first, then how you feel', () => {
+  eq(C.nextStep(st()), 'weigh');
+  eq(C.steps(st()).join(','), 'weigh,feel');
+  eq(C.steps(st({ extra: { kind: 'custom', n: 4 } })).join(','), 'weigh,feel,extra', 'the coach\'s questions come last');
+});
+test('weighed in today (typed, the widget, Apple Health): straight to how you feel', () => {
+  eq(C.nextStep(st({ weighIns: [bw('2026-11-26'), bw(T, 82.1)] })), 'feel');
+  eq(C.steps(st({ weighIns: [bw(T)] })).join(','), 'feel');
+  eq(C.nextStep(st({ weighIns: [bw(T, 0)] })), 'weigh', 'a zero is not a weigh-in');
+});
+test('"Didn\'t weigh in today" counts as answered for the day, with no bodyweight row', () => {
+  eq(C.nextStep(st({ day: { w: 1 } })), 'feel');
+  eq(C.steps(st({ day: { w: 1 }, readiness: 'normal' })).length, 0);
+});
+test('both answered: nothing left; the extra step only once', () => {
+  eq(C.nextStep(st({ weighIns: [bw(T)], readiness: 'fresh' })), null);
+  eq(C.nextStep(st({ weighIns: [bw(T)], readiness: 'fresh', extra: { kind: 'weekly' } })), 'extra');
+  eq(C.nextStep(st({ weighIns: [bw(T)], readiness: 'fresh', extra: { kind: 'weekly' }, day: { x: 1 } })), null, 'Later or Answer: not offered again today');
+});
+test('a new day at midnight asks again: yesterday\'s answers don\'t count', () => {
+  const next = '2026-11-28';
+  eq(C.nextStep({ today: next, weighIns: [bw(T)], readiness: null, day: {}, extra: null }), 'weigh');
+  // the day state is per date: yesterday's skip and "shown" are in yesterday's entry, today's is empty
+  const kept = C.prune({ [T]: { s: 1, w: 1 } }, next);
+  eq(!!kept[next], false); eq(kept[T].w, 1);
+  eq(C.shouldOpen({ phone: true, day: kept[next] || {}, busy: false, next: 'weigh' }), true);
+});
+test('it never opens twice in a day, never on a laptop, never mid-session', () => {
+  eq(C.shouldOpen({ phone: true, day: {}, busy: false, next: 'weigh' }), true);
+  eq(C.shouldOpen({ phone: true, day: { s: 1 }, busy: false, next: 'weigh' }), false, 'shown (and closed) today');
+  eq(C.shouldOpen({ phone: true, day: { s: 1 }, busy: false, next: 'weigh', fromTap: true }), true, 'the reminder tapped');
+  eq(C.shouldOpen({ phone: false, day: {}, busy: false, next: 'weigh' }), false, 'the laptop website');
+  eq(C.shouldOpen({ phone: true, day: {}, busy: true, next: 'weigh' }), false);
+  eq(C.shouldOpen({ phone: true, day: {}, busy: false, next: null }), false, 'all answered');
+  eq(C.shouldOpen({ phone: true, day: {}, busy: false, next: 'weigh', quiet: true }), false, 'the scanners');
+});
+test('a session in progress: a set logged today, the rest timer, Lift mode, meet mode', () => {
+  eq(C.sessionBusy({}), false);
+  eq(C.sessionBusy({ loggedToday: true }), true);
+  eq(C.sessionBusy({ resting: true }), true);
+  eq(C.sessionBusy({ liftMode: true }), true);
+  eq(C.sessionBusy({ meetMode: true }), true);
+});
+test('keeps at most 60 days, none ahead of today, nothing malformed', () => {
+  const days = {};
+  for (let i = 0; i < 90; i++) days[C.addDays(T, -i)] = { s: 1 };
+  days['2026-12-01'] = { s: 1 }; days['junk'] = { s: 1 };
+  const kept = C.prune(days, T);
+  eq(Object.keys(kept).length, 60);
+  eq(Object.keys(kept).sort()[0], C.addDays(T, -59));
+  eq('2026-12-01' in kept, false); eq('junk' in kept, false);
+});
+test('lb: the core works on days and dates, never the unit (the sheet converts)', () => {
+  eq(C.nextStep(st({ weighIns: [bw(T, 81.6466)] })), 'feel', '180 lb saved as kg is today\'s weigh-in');
+});
+const local = (y, m, d, hh, mm) => new Date(y, m - 1, d, hh, mm, 0, 0).getTime();
+const days = (list) => list.map(t => { const d = new Date(t); return d.getDate() + ' ' + d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0'); }).join(', ');
+test('the 7 mornings: today included while its time is ahead and the weigh-in is open', () => {
+  const r = C.reminderTimes(local(2026, 11, 27, 6, 15), '07:00', false);
+  eq(r.length, 7);
+  eq(days(r), '27 7:00, 28 7:00, 29 7:00, 30 7:00, 1 7:00, 2 7:00, 3 7:00');
+});
+test('the 7 mornings: today skipped once answered or skipped', () => {
+  eq(days(C.reminderTimes(local(2026, 11, 27, 6, 15), '07:00', true)), '28 7:00, 29 7:00, 30 7:00, 1 7:00, 2 7:00, 3 7:00, 4 7:00');
+});
+test('the 7 mornings: today skipped once its time has passed', () => {
+  eq(days(C.reminderTimes(local(2026, 11, 27, 9, 0), '07:00', false)), '28 7:00, 29 7:00, 30 7:00, 1 7:00, 2 7:00, 3 7:00, 4 7:00');
+  eq(days(C.reminderTimes(local(2026, 11, 27, 7, 0), '07:00', false)).slice(0, 7), '28 7:00', 'at the minute itself: tomorrow');
+});
+test('the time setting: any HH:MM, a bad one falls back to 07:00', () => {
+  eq(days(C.reminderTimes(local(2026, 11, 27, 5, 0), '05:30', false)).slice(0, 7), '27 5:30');
+  eq(days(C.reminderTimes(local(2026, 11, 27, 5, 0), '25:99', false)).slice(0, 7), '27 7:00');
+  eq(days(C.reminderTimes(local(2026, 11, 27, 5, 0), null, false)).slice(0, 7), '27 7:00');
+  eq(C.IDS.length, 7); eq(new Set(C.IDS).size, 7);
+});
+}
 
 /* ===========================================================
    Sign-out wipe, the offline queue's owner, CSV cells (security sweep 2026-10-28 #4, #6, #7).

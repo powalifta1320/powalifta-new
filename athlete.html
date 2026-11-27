@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="ai-chat.css"><!-- AI assistant (ai-chat branch, localhost only) -->
 <link rel="stylesheet" href="challenges.css"><!-- COACH CHALLENGES: the coach's challenge at the top of Club (challenges.js) -->
 <link rel="stylesheet" href="notify.css"><!-- ALLOW NOTIFICATIONS: the card after a finished session (notify.js) -->
+<link rel="stylesheet" href="daily-check.css"><!-- MORNING CHECK: the once-a-day weigh-in + how you feel sheet (daily-check.js) -->
 <link rel="stylesheet" href="feedback.css"><!-- FEEDBACK: the idea / problem sheet (feedback.js) -->
 <link rel="stylesheet" href="solo-start.css"><!-- SOLO START: log without a program, the block preview, the exercise picker (solo-start.js) -->
 <link rel="stylesheet" href="train.css"><!-- TRAIN v10: the session screen's own small system; replaces the Train rules in styles.css (last on purpose) -->
@@ -357,6 +358,7 @@
 <script src="career.js"></script><!-- CAREER: the lifelong record (careerEvents) and its screen, You › Career -->
 <script src="busy-week.js"></script><!-- BUSY WEEKS: the days you can train this week, the plan, sent to your coach (BusyWeekUI: Train's row, the sheet, the picker's entry) -->
 <script src="notify.js"></script><!-- ALLOW NOTIFICATIONS: one calm ask after a finished session, with the reason that fits (PowaNotify.lifterCard) -->
+<script src="daily-check.js"></script><!-- MORNING CHECK: once a day on a phone, weigh-in then how you feel; the 7 morning reminders in the app (PowaDaily) -->
 <script src="feedback.js"></script><!-- FEEDBACK: an idea or a problem to the founder, from You › Help (PowaFeedback: the sheet, the rows, the details) -->
 <script src="solo-start.js"></script><!-- SOLO START: a training log with no program, the first-run checks, the block preview, the exercise picker (window.SoloStart) -->
 <script src="lifter-home.js"></script><!-- HOME: the lifter's desk on a laptop only (LifterHome: #tab-home, #pane-home); never on a phone or in the app -->
@@ -805,6 +807,19 @@ bootstrap('athlete', () => {
   }
   // A brand-new coached lifter: the intake once, so the coach can write the first block (intake.js).
   else if (window.IntakeUI) IntakeUI.maybeAutoOpen();
+  // MORNING CHECK (daily-check.js): once a day on a phone, the weigh-in then how you feel, through the same saves as Train.
+  if (window.PowaDaily) PowaDaily.start({
+    saveWeighIn: (kg) => saveBodyweightEntry(todayISO(), kg),
+    answerReadiness: (k) => {
+      setReadiness(todayISO(), k);
+      Object.keys(_readyLoad).forEach(x => delete _readyLoad[x]);
+      renderToday();
+      if (k === 'rough') {
+        if (user.coachId) toastAction('Today starts 5% lighter', 'Something hurt?', () => openPainSheet({ phase: 'warmup', where: 'Before training' }));
+        else toast('Today starts 5% lighter. The next set still follows how you feel');
+      }
+    }
+  });
 });
 
 // =========================================================
@@ -2677,6 +2692,7 @@ async function saveBodyweightEntry(date, kg) {
   });
   await persistBw(b);
   syncHomeWidget();
+  try { if (window.PowaDaily) PowaDaily.syncReminders(); } catch (e) {}   // today's weigh-in is in: no reminder for it (daily-check.js)
   return true;
 }
 // The weigh-in sheet: a big number you can type or nudge by 0.1, today's date.
@@ -2720,7 +2736,7 @@ function openWeighInSheet(onSaved) {
     // from this tap; a no flips it back and says where to change it.
     if (window.PowaNative && PowaNative.isNative && PowaNative.isNative() && PowaNative.scheduleWeightReminder) {
       const getOn = () => { try { return localStorage.getItem('powa-weigh-remind') !== '0'; } catch (e) { return true; } };
-      const getTime = () => { try { return localStorage.getItem('powa-weigh-time') || '08:00'; } catch (e) { return '08:00'; } };
+      const getTime = () => { try { return localStorage.getItem('powa-weigh-time') || '07:00'; } catch (e) { return '07:00'; } };   // daily-check.js's default
       const remRow = el('div', { class: 'ui-row bw-remind' });
       const remMain = el('span', { class: 'ui-row-main' });
       remMain.appendChild(el('span', { class: 'ui-row-title' }, 'Morning reminder'));
@@ -2730,7 +2746,7 @@ function openWeighInSheet(onSaved) {
       time.addEventListener('change', () => {
         // The demo is a preview (the iPhone app's welcome links to it): nothing is stored, nothing scheduled.
         if (window._demoMode) { toast('Preview only in demo mode.'); return; }
-        try { localStorage.setItem('powa-weigh-time', time.value || '08:00'); } catch (e) {}
+        try { localStorage.setItem('powa-weigh-time', time.value || '07:00'); } catch (e) {}
         PowaNative.scheduleWeightReminder();
       });
       remRow.appendChild(time);
@@ -4319,7 +4335,8 @@ function renderToday() {
     else if (ready === 'rough') dayRows.push(readinessDoneRow(sessionDate));
   }
   if (sessionDate === todayISO()) { const ci = customCheckinRow(); if (ci) dayRows.push(ci); const ik = window.IntakeUI && IntakeUI.row(); if (ik) dayRows.push(ik); const bw = window.BusyWeekUI && BusyWeekUI.row(); if (bw) dayRows.push(bw); }
-  if (sessionDate === todayISO()) dayRows.push(weighInRow());
+  // The morning check not finished (daily-check.js, phone only): the weigh-in tile leads, then "How do you feel today?".
+  if (sessionDate === todayISO()) { const wr = weighInRow(); if (window.PowaDaily && PowaDaily.weighOpen() && !cur.day.exercises.some(e => e.sets.some(st => st.completed && String(st.completedAt || '').slice(0, 10) === sessionDate))) dayRows.unshift(wr); else dayRows.push(wr); }
   dayRows.push(weekGoalRow());
   if (!submitted && user.coachId) {
     const c = el('div', { class: 'today-note tn-row tn-checkin' });
