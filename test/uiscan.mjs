@@ -99,6 +99,11 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'a-daily-strip-skipped' + suf, page: A, theme, eval: DC_PREP + DC_NOBW + "PowaDaily.markDay({ s: 1, w: 1 }); renderToday(); true" });
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
   for (const t of ['today', 'progress', 'club', 'coach', 'you', 'bodyweight', 'library', 'career']) screens.push({ name: 'a-' + t + suf, page: A, theme, eval: t === 'today' ? null : tab(t) });
+  // Progress › Tools as tiles (27 Nov), and the top bar docked as glass over a scrolled Progress and Train (the scan's
+  // sweep ends back at the top, so these scroll again after it: s.at).
+  screens.push({ name: 'a-tools' + suf, page: A, theme, eval: tab('progress'), at: '.pg-tools' },
+    { name: 'a-progress-docked' + suf, page: A, theme, eval: tab('progress'), at: 380 },
+    { name: 'a-today-docked' + suf, page: A, theme, at: 300 });
   // You › Career with every fold open (the years' blocks, every PR), and the coach's read-only sheet.
   screens.push({ name: 'a-career-open' + suf, page: A, theme, eval: tab('career') + ";document.querySelectorAll('.cv-more').forEach(b => b.click())" },
     { name: 'sh-career' + suf, page: C, theme, eval: "Career.openSheet('demo-a1')" });
@@ -712,6 +717,7 @@ for (const s of run) {
     if (s.eval) { await withLimit(page.evaluate(s.eval), 20000, "the screen's set-up"); await page.waitForTimeout(1200); }
     await page.evaluate(async () => { const m = document.querySelector('.dash-main'); const sc = document.scrollingElement; for (let y = 0; y < 9000; y += 500) { sc.scrollTo(0, y); if (m) m.scrollTo(0, y); await new Promise(r => setTimeout(r, 40)); } sc.scrollTo(0, 0); if (m) m.scrollTo(0, 0); });
     await page.waitForTimeout(500);
+    if (s.at != null) { await page.evaluate((at) => { const m = document.querySelector('.dash-main'); const sc = document.scrollingElement; const e = typeof at === 'string' ? document.querySelector(at) : null; const y = e ? e.getBoundingClientRect().top - 160 : at; if (sc) sc.scrollTo(0, y); if (m) m.scrollTo(0, y); window.dispatchEvent(new Event('scroll')); }, s.at); await page.waitForTimeout(500); }
     const issues = await page.evaluate(scan, [app, s.t44 || null]);
     /* a screen with the lifter's program editor in a frame: the frame's own page is scanned too (its findings marked) */
     if (s.frame) { const fr = page.frames().find((f) => /programs\.html/.test(f.url())); if (!fr) issues.push({ type: 'failed', detail: 'the program editor frame is not there' }); else { const under = await page.evaluate(() => { const pr = (v) => { const m = /rgba?\(([^)]+)\)/.exec(v || ''); if (!m) return null; const a = m[1].split(',').map(Number); return { r: a[0], g: a[1], b: a[2], a: a.length > 3 ? a[3] : 1 }; }; for (let n = document.querySelector('.lp-frame'); n && n.nodeType === 1; n = n.parentElement) { const c = pr(getComputedStyle(n).backgroundColor); if (c && c.a > 0.9) return c; } return pr(getComputedStyle(document.body).backgroundColor); }); (await fr.evaluate(scan, [false, null, under])).forEach((x) => { x.el = 'frame: ' + x.el; issues.push(x); }); } }

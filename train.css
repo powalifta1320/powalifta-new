@@ -58,6 +58,10 @@
   border-bottom: 1px solid var(--hair, rgba(255, 255, 255, 0.08));
 }
 #todayArea .tx-set::before { content: none; }
+/* Phone and app (27 Nov sweep): the tick ran to the row's very edge, so on the next set's tinted row the ring touched
+   the tint's right side (0 px), and it stood 9 px outside the ⋯ above it. 8 px in: the ring, the RPE and the ⋯ end on
+   one edge, and the ring has room inside the tint. */
+@media (max-width: 900px) { #todayArea .tx-set { padding-right: 8px; } }
 /* The next set: the whole row lightly in the lift's colour (22 Nov: was a 3 px bar on the left edge, a side stripe). */
 #todayArea .tx-set.is-next { background: color-mix(in srgb, var(--lc) 9%, transparent); box-shadow: none; }
 #todayArea .tx-set.is-next::before { content: none; }
@@ -101,6 +105,15 @@ html body.powa-app #todayArea .tx-felt:active { background: var(--fill-1, rgba(2
 /* The coach's note for the session: their words under the NOW card, no box around them. */
 #todayArea .tn-group.tn-coach { margin-top: 20px; background: transparent; border: 0; box-shadow: none; overflow: visible; }
 #todayArea .tn-group.tn-coach .today-note.tn-row { padding: 0 2px; background: transparent; }
+/* On a phone and in the app (27 Nov, the owner: "a big misalignment"): the loose row sat 2 px inside the screen's edge
+   with the card's lit top line drawn over it as a hairline, while the set card above and the cards below are tiles
+   with an 18 px inset. The note is one of them now: the same tile (the glass one in dark), the same edges, the same
+   18 px inset, 12 px from the set card above and from the cards under it, and no hairline. */
+@media (max-width: 900px) {
+  #todayArea .tn-group.tn-coach { margin-top: 0; margin-bottom: 12px; background: var(--bg-1); border: 1px solid var(--edge, var(--line)); overflow: hidden; }
+  html.lg #todayArea .tn-group.tn-coach { background: var(--lg-film); border-color: transparent; box-shadow: var(--lg-rim), var(--drop); }
+  #todayArea .tn-group.tn-coach .today-note.tn-row { padding: 16px 18px; border-radius: 0; box-shadow: none; }
+}
 
 /* ---- the NOW card's RPE slot: one place, one height (20 Nov, the owner: "the primary action should not shift
    around"). Before a set it is that set's; right after a set logged without a pick it asks about that set. Only

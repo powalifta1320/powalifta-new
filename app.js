@@ -12941,7 +12941,9 @@ function renderYouHub(container, model) {
     rows.forEach(r => {
       const row = el('button', { class: 'you-row' + (r.tone ? ' tone-' + r.tone : ''), type: 'button' });
       if (r.id) row.id = r.id;
-      const meta = flat ? null : r.icon ? { tint: r.tint || 'gray', icon: () => r.icon } : YOU_ROW_META[r.label];   // flat: no icon tiles
+      // flat (the lifter's You) has its icon tiles again since 27 Nov (the owner: "athlete account doesn't have that, so I
+      // want athlete account to have that as well"): the coach's graphite chip, phone and app only (you.css).
+      const meta = r.icon ? { tint: r.tint || 'gray', icon: () => r.icon } : YOU_ROW_META[r.label];
       if (meta) row.appendChild(el('span', { class: 'yr-ic t-' + meta.tint, html: meta.icon() || '' }));
       if (r.sub) {
         const tx = el('span', { class: 'yr-label yr-two' });
