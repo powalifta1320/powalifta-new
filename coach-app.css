@@ -462,6 +462,8 @@ html:not(.desk) .ca-eff[data-pick] .ca-ekey:not([aria-pressed="true"]) .ca-ekey-
 /* 6. PRs: the count, and every face that set one in a gold ring with how many. */
 html:not(.desk) .ca-pr { flex-direction: row; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; }
 html:not(.desk) .ca-stats.is-pr { flex: none; }
+/* the count starts on the card's title line: the press pill keeps its 6 px of room to the left (sweep, 27 Nov: the 6 sat 6 px in from "PRs") */
+html:not(.desk) .ca-pr:not(.is-none) .ca-stats.is-pr { margin-left: -6px; }
 html:not(.desk) .ca-stats.is-pr .ca-stat { align-items: center; gap: 6px; min-height: 64px; padding: 0 8px 0 6px; border-radius: 14px; }
 html:not(.desk) .ca-stats.is-pr .ca-stat b { font-family: var(--font-num); font-stretch: 112%; font-size: 32px; font-weight: 800; line-height: 1; letter-spacing: -0.032em; color: var(--text); font-variant-numeric: lining-nums proportional-nums; }
 html:not(.desk) .ca-stats.is-pr .ca-stat > span { align-self: center; margin-top: 4px; font-size: 17px; font-weight: 650; color: var(--text); }
@@ -1290,7 +1292,7 @@ html:not(.desk) .cp-pager::-webkit-scrollbar { display: none; }
 html:not(.desk) .cp-pager.is-live { transition: height var(--pl-d-state) var(--pl-spring); }
 html:not(.desk) .cp-page { flex: 0 0 100%; box-sizing: border-box; padding: 8px 16px 12px; scroll-snap-align: start; scroll-snap-stop: always; }
 html:not(.desk) .cp-dayhead { display: flex; align-items: flex-start; gap: 8px; padding: 0 0 12px; }
-html:not(.desk) .cp-dayid { flex: 1; min-width: 0; padding: 0 2px; }
+html:not(.desk) .cp-dayid { flex: 1; min-width: 0; padding: 0 4px; }   /* the day's name on the section titles' 4 px inset (sweep, 27 Nov: it sat at 2) */
 html:not(.desk) body.powa-app .cp-dayname { margin: 0; font-family: var(--font-body); font-stretch: 100%; font-size: 20px; font-weight: 700; letter-spacing: -0.016em; line-height: 1.25; color: var(--text); text-transform: none; overflow-wrap: anywhere; }
 html:not(.desk) .cp-daymeta { margin: 2px 0 0; font-size: 15px; line-height: 1.35; color: var(--text-3); }
 html:not(.desk) .cp-daymore { margin: -8px -4px 0 0; }
@@ -2068,7 +2070,7 @@ html:not(.desk) body.powa-app:is([data-screen="club"], [data-screen="challenges"
 
 /* -- the club card */
 html:not(.desk) body.powa-app #clubArea .club-hero {
-  padding: 20px; border-radius: 20px; border: 1px solid color-mix(in srgb, #f2c25b 22%, var(--ca-edge)); box-shadow: var(--pl-lip);
+  padding: 20px 16px; border-radius: 20px; border: 1px solid color-mix(in srgb, #f2c25b 22%, var(--ca-edge)); box-shadow: var(--pl-lip);   /* 16 at the sides like the cards under it (sweep, 27 Nov: the crest sat 4 px right of their faces) */
   background: radial-gradient(130% 110% at 0% 0%, color-mix(in srgb, #f2c25b 10%, transparent) 0%, transparent 58%), var(--ca-card);
 }
 html[data-theme="light"]:not(.desk) body.powa-app #clubArea .club-hero { background: radial-gradient(130% 110% at 0% 0%, color-mix(in srgb, #f2c25b 8%, transparent) 0%, transparent 58%), var(--ca-card); border-color: color-mix(in srgb, #c9961c 26%, var(--ca-edge)); }
