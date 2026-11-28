@@ -9877,7 +9877,7 @@ html.native body.powa-app :is(#coachArea .coach-thread, .msg-inbox-detail) .msg-
 html.native body.powa-app :is(#coachArea .coach-thread, .msg-inbox-detail) .msg-composer .btn { border-radius: 20px; }
 html.native body.powa-app .msg-inbox { height: auto; }
 html.native body.powa-app .msg-inbox-detail .msg-list { max-height: none; min-height: 0; overflow: visible; padding-bottom: 150px; }
-html.native body.powa-app #coachArea .coach-thread .msg-list { padding-bottom: 150px; }
+html.native body.powa-app #coachArea .coach-thread .msg-list { padding-bottom: 150px; padding-left: 0; padding-right: 0; }   /* 27 Nov: the bubbles sat at 18 / 375, the coach card and the switch above at 16 / 377 */
 
 /* ============================================================
    UI v5 · REFINED                                   (2026-10-16)
@@ -12944,7 +12944,7 @@ body.powa-app .cv-stats .rh-stat b { font-size: 22px; font-weight: 700; white-sp
 body.powa-app .cv-stats .rh-stat b small { margin-left: 3px; font-size: 13px; font-weight: 600; color: var(--text-3); }
 body.powa-app .cv-stats .rh-stat span { font-size: 13px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 
-.cv-yh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 32px 2px 12px; }
+.cv-yh { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 32px 0 12px; }   /* 27 Nov: was 32px 2px (the year at 18, its list at 16) */
 body.powa-app .cv-yt { margin: 0; font-family: var(--font-num); font-stretch: var(--num-stretch, 104%); font-size: 22px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; color: var(--text); font-variant-numeric: tabular-nums; }
 .cv-ys { font-size: 13px; color: var(--text-3); font-variant-numeric: tabular-nums; text-align: right; }
 

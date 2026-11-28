@@ -12,3 +12,13 @@
   html:not(.native) .dash-main:has(#pane-program.lp-on:not(.hidden)) { overflow: hidden; padding-top: 12px; padding-bottom: 0; padding-right: 12px; padding-left: 12px; }
   html:not(.native) .dash-main:has(#pane-program.lp-on:not(.hidden)) > * { max-width: none; }
 }
+
+/* ---- alignment pass (27 Nov, measured at 393, the solo lifter's Program in the app layout) ----
+   The block's head card kept 18 px padding where the day cards under it keep 16 + their 1 px edge: its name and
+   meta started at 35, the day titles, dots and tiles at 33. Now 16: all at 33.
+   The rest day's dashed box sits 9 px inside its day card (r20) with r8 corners: 7.8 px round the corner against 9
+   on the sides. r11 makes it concentric (20 - 9). */
+@media (max-width: 900px) {
+  html:not(.desk) body.powa-app .pb-head.ui-hero { padding: 16px; }
+  html:not(.desk) .pb-day-body > .pb-rest { border-radius: 11px; }
+}

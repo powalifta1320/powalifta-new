@@ -118,3 +118,16 @@ html body.powa-app #youArea.you-flat .yr-ic svg { width: 18px; height: 18px; }
   html body.powa-app #youArea.you-flat .yr-chev { margin-right: -4px; }
 }
 @media (min-width: 901px) { html:not(.native) body.powa-app #youArea.you-flat .yr-ic { display: none; } }
+
+/* ---- one gutter (27 Nov, alignment pass, measured at 393): the group names, the three figures, the rows and the
+   Bodyweight head sat 2 px inside the 16 px gutter (18) where the head, the chart and the button start at 16; the
+   chevron's ink ended at 373.7 where the switches end at 375. Now everything starts at 16 and the chevron's ink and
+   the switches end on 377. ---- */
+@media (max-width: 900px) {
+  html body.powa-app #youArea.you-flat .yg-title { margin-left: 0; margin-right: 0; }
+  html body.powa-app #youArea.you-flat .you-row { padding-left: 0; padding-right: 0; }
+  html body.powa-app #youArea.you-flat .you-stats-v3 { padding-left: 0; padding-right: 0; }
+  html body.powa-app #youArea.you-flat .you-bw > .ui-label { margin-left: 0; margin-right: 0; }
+  html body.powa-app #youArea.you-flat .you-row:has(> .yr-ic)::after { left: 44px; }
+  html body.powa-app #youArea.you-flat .yr-chev { margin-right: -5.3px; }
+}
