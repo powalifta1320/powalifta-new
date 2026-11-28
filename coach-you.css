@@ -36,7 +36,7 @@ html:not(.desk) body.powa-app #youArea.cy-you .you-sub { margin-top: 6px; font-s
 html:not(.desk) body.powa-app #youArea.cy-you .you-hero .social-chips { justify-content: center; margin-top: 12px; }
 html:not(.desk) body.powa-app #youArea.cy-you .you-hero .social-chips .ig-chip { width: 44px; height: 44px; }   /* a 44 pt target each */
 /* the actions: a brand-new coach's invite (the one red, full width), then Edit profile, the quiet one */
-html:not(.desk) body.powa-app #youArea.cy-you .you-actions { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; margin-top: 20px; }
+html:not(.desk) body.powa-app #youArea.cy-you .you-actions { display: flex; flex-direction: column; align-items: center; gap: 12px; width: calc(100% + 16px); margin: 20px -8px 0; }   /* align 27 Nov: out of the hero's 8 px text inset, so the full-width invite runs 16..377 like the cards (was 24..369) */
 html:not(.desk) body.powa-app #youArea.cy-you .you-primary { width: 100%; }
 html:not(.desk) body.powa-app #youArea.cy-you .you-action {
   position: relative; display: inline-flex; align-items: center; justify-content: center; width: auto; min-width: 156px; min-height: 44px; margin: 0; padding: 0 22px;
@@ -82,14 +82,16 @@ html:not(.desk) .cy-plan-foot.is-warn::before { content: ''; flex: none; width: 
 /* the groups: the coach scale's section title, one inset grouped list each */
 html:not(.desk) body.powa-app #youArea.cy-you .you-group { margin: 0; }
 html:not(.desk) body.powa-app #youArea.cy-you .you-group .yg-title {
-  margin: 32px 4px 12px; font-family: var(--font-body); font-stretch: 100%; font-size: 20px; font-weight: 700; letter-spacing: -0.016em; line-height: 1.2;
+  margin: 32px 0 12px; font-family: var(--font-body); font-stretch: 100%; font-size: 20px;   /* align 27 Nov: on the cards' 16 px edge (was 20) */
+  font-weight: 700; letter-spacing: -0.016em; line-height: 1.2;
   text-transform: none; color: var(--text);
 }
 html:not(.desk) body.powa-app #youArea.cy-you .you-group.no-title { margin-top: 32px; }
 html:not(.desk) body.powa-app #youArea.cy-you .yg-list { background: var(--ca-card); border: 1px solid var(--ca-edge); border-radius: 20px; box-shadow: var(--pl-lip); }
 /* a row: its glyph on a graphite chip, its name, the one value worth going there for, the chevron */
 html:not(.desk) body.powa-app #youArea.cy-you .you-row {
-  position: relative; display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 10px 14px 10px 16px; border: 0;
+  position: relative; display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 10px 16px; border: 0;   /* align 27 Nov: right 14 -> 16, as the left */
+ 
   font-size: 17px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.25; color: var(--text); background: none;
   transition: background-color 140ms ease-out;
 }
@@ -131,7 +133,8 @@ html:not(.desk) .cy-fr-cap { margin: 12px 0 0; font-size: 13px; line-height: 1.4
 html:not(.desk) .cy-fr-rows { margin-top: 20px; }
 /* Messages: the sample thread under the card, its own Sample chip on the coach scale */
 html:not(.desk) .fr-msgs .cy-fr-wrap { max-width: none; }
-html:not(.desk) .cy-fr-sample .fr-thread { background: var(--ca-card); border-color: var(--ca-edge); box-shadow: var(--pl-lip); border-radius: 20px; }
+html:not(.desk) .cy-fr-sample .fr-thread { padding: 16px;   /* align 27 Nov: 16 on every side like the coach's other cards (was 14 / 14 / 16) */
+  background: var(--ca-card); border-color: var(--ca-edge); box-shadow: var(--pl-lip); border-radius: 20px; }
 html:not(.desk) .cy-fr-sample .fr-chip { padding: 4px 10px; background: var(--pl-inset); color: var(--text-3); font-size: 13px; font-weight: 600; letter-spacing: 0; }
 /* Programs: the card in the Programs light (coach-app.css section[data-pane="program"] .cp-hero), its quiet row */
 html:not(.desk) .cp-empty.cy-fr-wrap .cp-hero.cy-fr { padding: 20px; }

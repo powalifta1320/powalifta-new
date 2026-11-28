@@ -1835,9 +1835,10 @@ html.desk .prg-root.is-desk :is(.prg-list, .prg-pvl, .prg-empty) {
 .prg-root.is-phone { padding: 0 0 28px; }
 .prg-root.is-phone .prg-ph { padding-bottom: 8px; }
 .prg-root.is-phone .cl-sub { font-size: 15px; }
-.prg-root.is-phone .prg-h2, .prg-root.is-phone .prg-h { margin: 24px 4px 8px; font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
+.prg-root.is-phone .prg-h2, .prg-root.is-phone .prg-h { margin: 24px 0 8px;   /* align 27 Nov: 20 -> 16, the cards' edge */
+  font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
 .prg-root.is-phone .prg-list { background: var(--bg-1); border: 1px solid var(--line); border-radius: var(--cl-r, 20px); box-shadow: var(--ch-lit); overflow: hidden; }
-.prg-root.is-phone .prg-rule { grid-template-columns: 22px minmax(0, 1fr) 44px; column-gap: 8px; padding: 8px 4px 8px 14px; }
+.prg-root.is-phone .prg-rule { grid-template-columns: 22px minmax(0, 1fr) 44px; column-gap: 8px; padding: 8px 4px 8px 16px; }   /* align 27 Nov: the number column from 33 like every list's left (was 31) */
 .prg-root.is-phone .prg-rule + .prg-rule::before { content: ''; position: absolute; top: 0; left: 44px; right: 0; height: 1px; background: var(--line); }
 .prg-root.is-phone .prg-num { align-self: start; padding-top: 12px; font-size: 15px; }
 .prg-root.is-phone .prg-sent { font-size: 16px; line-height: 44px; }
@@ -1866,15 +1867,16 @@ html.desk .prg-root.is-desk :is(.prg-list, .prg-pvl, .prg-empty) {
 .prg-root.is-phone .prg-opt .ui-row-sub { font-size: 15px; line-height: 1.35; white-space: normal; }
 .prg-root.is-phone .prg-ck { flex: none; display: inline-grid; place-items: center; width: 24px; height: 24px; color: var(--acc, var(--text)); }
 .prg-root.is-phone .prg-ck svg { width: 20px; height: 20px; }
-.prg-root.is-phone .prg-fb .prg-note, .prg-root.is-phone .prg-pv .prg-note { margin: 10px 4px 0; font-size: 15px; line-height: 1.45; }
-.prg-root.is-phone .prg-pv > .prg-note:first-of-type:not(:last-child) { margin: 0 4px 10px; }
+.prg-root.is-phone .prg-fb .prg-note, .prg-root.is-phone .prg-pv .prg-note { margin: 10px 0 0; font-size: 15px; line-height: 1.45; }
+.prg-root.is-phone .prg-pv > .prg-note:first-of-type:not(:last-child) { margin: 0 0 10px; }
 .prg-root.is-phone .prg-pvl { margin: 0; }
-.prg-root.is-phone .prg-pvr { min-height: 50px; padding: 12px 12px 12px 16px; font-size: 16px; line-height: 1.3; }
+.prg-root.is-phone .prg-pvr { min-height: 50px; padding: 12px 16px;   /* align 27 Nov: the chevrons end on 360 with the rest of the cards' right edges (were 364) */
+  font-size: 16px; line-height: 1.3; }
 .prg-root.is-phone .prg-pvt { white-space: normal; }
 .prg-root.is-phone .prg-pvd { font-size: 15px; }
 .prg-root.is-phone .prg-pvgo { flex: none; display: inline-grid; color: var(--text-3); }
 .prg-root.is-phone .prg-pvgo svg { width: 16px; height: 16px; }
-.prg-root.is-phone .prg-more-n { margin: 10px 4px 0; font-size: 15px; }
+.prg-root.is-phone .prg-more-n { margin: 10px 0 0; font-size: 15px; }
 /* the sheet for another amount */
 .prg-sheet .prg-sheet-row { display: flex; align-items: center; gap: 10px; margin: 8px 0 4px; }
 .prg-sheet .prg-sheet-in { flex: 1; min-width: 0; height: 52px; font-size: 22px !important; font-variant-numeric: tabular-nums; }
@@ -2638,3 +2640,31 @@ html.desk .cl-lbar-v.is-up { color: var(--cl-up); } html.desk .cl-lbar-v.is-down
 html.desk .cl-sn-d:not(.is-none) { color: var(--cl-meet); }
 html.desk .cl-sn-now { background: color-mix(in srgb, var(--dh-light, #ffa64d) 55%, transparent); }
 html.desk .cl-sn-ax span.is-now { color: var(--dh-ink, #ffcb94); }
+
+/* =================================================================== ALIGNMENT, coach phone (27 Nov 2026)
+   Messages, Programs, You and the screens under them: loose words and rows on the cards' 16 px edge, the inner content
+   of a card on one left and one right edge. Measured at 393 (and 375, 430, light) before and after. */
+/* Clients: "1 owes you", "Everyone" and the note under the list were 4 px in (20); the rows keep their 4 px press
+   shape by reaching 4 px out, so their faces and words start on 16 and their dates end on 377 (were 20 / 373). */
+html:not(.desk) body.powa-app .cs-page.is-phone .ca-h { margin-left: 0; margin-right: 0; }
+html:not(.desk) body.powa-app .cs-page.is-phone :is(.cs-orows, .cs-list.is-phone) { margin-left: -4px; margin-right: -4px; }
+html:not(.desk) body.powa-app .cs-page.is-phone .cs-foot { margin-left: 0; margin-right: 0; }
+/* Your coaching week: its section titles were 4 px in (20 where the cards start at 16) */
+html:not(.desk) .cap-root.is-phone .cap-gh { padding-left: 0; padding-right: 0; }
+/* Challenges: the card's title, meta, rows, See the board and their hairline each sat 4 or 8 px inside the card's
+   padding (37 / 352..356 where the card's inner edges are 33 / 360): all on 33 and 360 now. The row hairline starts
+   where the names start (it began under the avatar's right edge). Past challenges sat at 20: now 16. */
+html:not(.desk) body.powa-app #challengesArea :is(.chl-top, .chl-meta, .chl-all, .chl-past-btn) { padding-left: 0; padding-right: 0; }
+html:not(.desk) body.powa-app #challengesArea .chl-row { padding-left: 0; padding-right: 0; }
+html:not(.desk) body.powa-app #challengesArea .chl-row + .chl-row::before { left: 84px; right: 0; }
+/* Your coaching week: Change minutes ended 4 px inside the cards' edge (373), the Save time rows' chevrons 4 px past
+   the content edge (364 where the minutes above end at 360): both on the edges now. */
+html:not(.desk) .cap-root.is-phone .cap-edit { margin-right: -4px; }
+html:not(.desk) .cap-root.is-phone .cap-srow { padding-right: 16px; }
+/* A thread (pushed in from Messages, or the sheet from a lifter's page): the bubbles sat 2 px inside the list's own
+   edges (the shared list's 6px 2px padding), so in the sheet they missed the title and the reply bar by 2 px each side */
+html:not(.desk) body.powa-app :is(#messageModal, .msg-inbox-detail) .msg-list { padding-left: 0; padding-right: 0; }
+/* The pushed thread's reply bar: its 44 pt buttons sit 8 px in on every side (7 padding + the 1 px edge), so the bar's
+   corner is 22 + 8 = 30 to be concentric (it was 26: the corner ran 2 px tighter than the sides). styles.css's rule
+   carries #coachArea in its :is(), hence the id here. */
+html.native:not(.desk) body.powa-app #messagesArea .msg-inbox-detail .msg-composer { border-radius: 30px; }

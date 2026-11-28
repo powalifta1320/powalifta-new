@@ -119,7 +119,8 @@ html[data-theme="light"] .chl-metric.on { background: #fff; box-shadow: inset 0 
 .chl-when-seg button { min-height: 40px; }
 .chl-dates, .chl-fields { margin-top: 12px; }
 .chl-fields { margin-top: 20px; }
-.chl-sum { min-height: 18px; margin: 14px 4px 12px; font-size: 13px; line-height: 18px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.chl-sum { min-height: 18px; margin: 14px 0 12px;   /* align 27 Nov: on the chips' left edge (was 4 px in); the coach's New challenge sheet only */
+  font-size: 13px; line-height: 18px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .chl-sum.is-warn { color: var(--chl-warn); }
 
 @keyframes chlRise { from { opacity: 0.45; transform: translateY(6px); } to { opacity: 1; transform: none; } }
