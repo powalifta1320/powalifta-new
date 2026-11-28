@@ -1217,7 +1217,7 @@ html:not(.desk) body.powa-app .md-sheet :is(.md-fin-who small, .md-fin-tot small
 
 /* sheets: find anything, check-ins */
 html:not(.desk) .ca-search.is-sheet { margin: 6px 0 4px; }
-html:not(.desk) .ca-search-sheet .ca-h3 { margin: 22px 4px 10px; font-size: 20px; }
+html:not(.desk) .ca-search-sheet .ca-h3 { margin: 22px 0 10px; font-size: 20px; }   /* 27 Nov: on its list's edge (it sat 4 px inside it) */
 html:not(.desk) .ca-search-sheet .ca-tic { width: 32px; height: 32px; }
 html:not(.desk) .ca-search-sheet { min-height: min(78vh, 640px); }
 html:not(.desk) .ca-sheet-btn { margin-top: 16px; }
@@ -1261,7 +1261,7 @@ html:not(.desk) .cp-ibtn:active { transform: scale(0.9); background-color: var(-
 
 /* ONE NAVIGATION: the week a stepper, the days under it as segments that fit the phone */
 html:not(.desk) .cp-nav { display: flex; flex-direction: column; gap: 10px; }
-html:not(.desk) .cp-wkstep { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; column-gap: 8px; min-height: 44px; }
+html:not(.desk) .cp-wkstep { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; column-gap: 8px; min-height: 44px; margin-left: -4px; margin-right: -4px; }   /* -4: each button is a 36 px disc in a 44 px tap box, so the discs started at 20 and ended at 373 where the line above and the day switch below are on 16 / 377 (27 Nov) */
 html:not(.desk) .cp-wkbtn { position: relative; display: grid; place-items: center; box-sizing: border-box; width: 44px; height: 44px; padding: 0; border: 4px solid transparent; border-radius: 50%; background: var(--pl-inset-2); background-clip: padding-box; color: var(--text); cursor: pointer; transition: transform var(--pl-d-press) var(--pl-spring), opacity 160ms ease-out; }
 html:not(.desk) .cp-wkbtn svg { width: 18px; height: 18px; }
 html:not(.desk) .cp-wkbtn:disabled { opacity: 0.3; cursor: default; }
@@ -2189,7 +2189,7 @@ html:not(.desk) body.powa-app #clubArea .crec-val small { font-size: 13px; }
 html:not(.desk) body.powa-app #clubArea .crec-who { font-size: 13px; }
 
 /* -- the foot: the club's code, Manage, Leave, Report as 44 pt words */
-html:not(.desk) body.powa-app #clubArea .club-foot { align-items: center; margin-top: 24px; padding: 0 4px; gap: 4px 16px; }
+html:not(.desk) body.powa-app #clubArea .club-foot { align-items: center; margin-top: 24px; padding: 0; gap: 4px 16px; }   /* 27 Nov: the club's code starts on the gutter (it sat 4 px inside the foot, itself 2 px in) */
 html:not(.desk) body.powa-app #clubArea .club-code { font-family: var(--font-num); font-size: 13px; font-weight: 600; color: var(--text-3); letter-spacing: 0.02em; }
 html:not(.desk) body.powa-app #clubArea .club-link { min-height: 44px; padding: 0 2px; font-size: 15px; font-weight: 600; color: var(--text-2); }
 

@@ -133,6 +133,9 @@ html:not([data-theme="light"]):not(.desk) body.powa-app .msg-composer {
   background: rgb(14 14 18 / .66);
   -webkit-backdrop-filter: blur(26px) saturate(160%); backdrop-filter: blur(26px) saturate(160%);
 }
+/* in a sheet (Message a lifter, from Home) the box sits on the sheet's own glass: the frosted bar showed there as a
+   dark square-cornered strip behind the round buttons (27 Nov) */
+html:not([data-theme="light"]):not(.desk) body.powa-app :is(.modal, .ui-sheet) .msg-composer { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
 @media (max-width: 720px) {
   html.native:not([data-theme="light"]):not(.desk) body.powa-app:has(section[data-pane="messages"]:not(.hidden) .msg-inbox.is-detail-open) .msg-inbox.is-detail-open .msg-inbox-detail-head {
     background: rgb(12 12 16 / .66);

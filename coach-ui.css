@@ -592,7 +592,7 @@ html[data-theme="light"] .cl-today::before { opacity: 0.6; }
 .pp-pick-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 10px; }
 .pp-pick-hint { font-size: 13px; color: var(--text-3); }
 .pp-pick-thumb { order: 3; width: 104px; height: 72px; flex: none; object-fit: cover; object-position: left top; border-radius: 10px; box-shadow: 0 0 0 1px var(--line); }
-.imp-or { margin: 16px 4px 4px; font-size: 13px; font-weight: 600; color: var(--text-3); }
+.imp-or { margin: 16px 0 4px; font-size: 13px; font-weight: 600; color: var(--text-3); }   /* 27 Nov: on the edge of the line under it (was 4 px in; the desk has its own rule below) */
 html.desk body.powa-app .imp-or { margin: var(--s-4) 0 var(--s-1); font-size: var(--fs-2); }
 html.desk body.powa-app .pp-pick { padding: var(--s-4); border-radius: var(--r-2); background: var(--dk-fill); }
 html.desk body.powa-app .pp-pick-t { font-size: var(--fs-4); }
@@ -1012,7 +1012,7 @@ html:not(.desk) .cs-sc-k { font-size: 13px; font-weight: 600; color: var(--text-
 html:not(.desk) .cs-sc-v { display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 700; letter-spacing: -0.016em; line-height: 1.2; color: var(--text); }
 html:not(.desk) .cs-sc-s { font-size: 15px; line-height: 1.35; color: var(--text-2); font-variant-numeric: tabular-nums; text-wrap: pretty; }
 html:not(.desk) .cs-scard .ca-btn { margin-top: 12px; }
-html:not(.desk) body.powa-app .cs-sheet.is-phone .ui-label { margin: 24px 4px 8px; font-size: 20px; font-weight: 700; }
+html:not(.desk) body.powa-app .cs-sheet.is-phone .ui-label { margin: 24px 0 8px; font-size: 20px; font-weight: 700; }   /* 27 Nov: on the edge of the box under it (was 4 px in) */
 html:not(.desk) body.powa-app .cs-sheet.is-phone .ui-row-title { font-size: 17px; }
 html:not(.desk) body.powa-app .cs-sheet.is-phone :is(.ui-row-end, .ui-row-sub) { font-variant-numeric: tabular-nums; }
 html:not(.desk) body.powa-app .cs-sheet.is-phone .cs-del { position: relative; width: 36px; height: 36px; margin-right: -6px; border-radius: 50%; color: var(--text-3); }
@@ -1629,7 +1629,7 @@ html:not(.desk) .cs-ph .cl-h1 { font-size: 32px; line-height: 1.08; text-wrap: b
 /* Lifter progress: the head to head's labels in sentence case, like every label in the app (they were
    11 px tracked capitals). */
 html:not(.desk) section[data-pane="progress"] .cmp-k { font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; }
-html:not(.desk) section[data-pane="progress"] #progressArea .ui-label { margin-top: 24px; margin-left: 4px; margin-right: 4px; }   /* section titles on the 4 px inset (sweep, 27 Nov: they sat at 2) */
+html:not(.desk) section[data-pane="progress"] #progressArea .ui-label { margin-top: 24px; margin-left: 0; margin-right: 0; }   /* section titles on the boxes' own edge (27 Nov, the second pass: 4 px in was the coach app's old inset, now 0 everywhere) */
 html:not(.desk) section[data-pane="progress"] #progressArea > .ui-label:first-child { margin-top: 4px; }
 
 
@@ -2190,7 +2190,7 @@ button.mr-row:active { background: var(--ch-fill-2); }
 .ui-sheet.mr-sheet { --mr-surface: var(--bg-1); }
 .mr-phone .mr-body { gap: 28px; padding: 6px 0 0; }
 .mr-phone .mr-big b { font-size: 44px; }
-.mr-phone .mr-h { padding: 0 4px; font-size: 20px; line-height: 1.2; }
+.mr-phone .mr-h { padding: 0; font-size: 20px; line-height: 1.2; }   /* 27 Nov: on its list's edge (was 4 px in) */
 .mr-phone .mr-h span { font-size: 15px; }
 .mr-phone .mr-row { min-height: 64px; padding: 11px 14px; }
 .mr-phone .mr-av.ui-av { width: 40px; height: 40px; font-size: 15px; }   /* the initials on the phone's scale (15), not a fifth size */
