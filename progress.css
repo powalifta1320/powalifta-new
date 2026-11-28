@@ -145,4 +145,7 @@
 @media (max-width: 900px) {
   #progressArea .pg-head, #progressArea .pg-key, #progressArea .pg-lrow, #progressArea .pg-week { padding-left: 0; padding-right: 0; }
   #progressArea .pg-ov .pg-h, #progressArea .pg-note { margin-left: 0; margin-right: 0; }
+  /* "Stronger than 47%…": the arrow's ink ends on the gutter, as You's arrows do (it is 4 px of ink centred in a
+     16 px box: it ended at 371 where the row ends at 377) */
+  #progressArea .pg-pct svg { margin-right: -6px; }
 }
