@@ -127,7 +127,7 @@ html:not(.desk) .cy-fr .ca-btn svg { width: 20px; height: 20px; }
 html:not(.desk) .cy-fr-sample { margin-top: 32px; }
 html:not(.desk) .cy-fr-h { margin-bottom: 12px; }
 html:not(.desk) .cy-fr-sample .fr-sample { gap: 0; }
-html:not(.desk) .cy-fr-cap { margin: 12px 4px 0; font-size: 13px; line-height: 1.4; color: var(--text-3); text-wrap: pretty; }
+html:not(.desk) .cy-fr-cap { margin: 12px 0 0; font-size: 13px; line-height: 1.4; color: var(--text-3); text-wrap: pretty; }
 html:not(.desk) .cy-fr-rows { margin-top: 20px; }
 /* Messages: the sample thread under the card, its own Sample chip on the coach scale */
 html:not(.desk) .fr-msgs .cy-fr-wrap { max-width: none; }
