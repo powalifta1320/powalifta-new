@@ -201,7 +201,7 @@ html.native #nativeWelcome::before { display: none; }
   content: ''; position: absolute; left: -20%; right: -20%; top: -30%; height: 60%; pointer-events: none;
   background: radial-gradient(closest-side, rgba(255, 59, 74, 0.22), rgba(255, 59, 74, 0) 75%);
 }
-.ob-bar { position: relative; z-index: 1; flex: none; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 12px; padding: calc(env(safe-area-inset-top) + 8px) 14px 8px; }
+.ob-bar { position: relative; z-index: 1; flex: none; display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 12px; padding: calc(env(safe-area-inset-top) + 8px) 22px 8px; }   /* 22: the back button's disc starts on the same edge as the title, the fields and Continue under it (27 Nov: it started at 14, 8 px left of them) */
 .ob-back { width: 44px; height: 44px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(255, 255, 255, 0.08); color: #f4f4f6; cursor: pointer; transition: transform 0.12s ease, background-color 0.15s ease; }
 .ob-back:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.14); }
 .ob-back svg { width: 22px; height: 22px; }
