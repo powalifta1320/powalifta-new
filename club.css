@@ -185,6 +185,6 @@ html body.powa-app #clubArea.club-flat .club-link { min-height: 44px; padding: 0
   html body.powa-app #clubArea.club-flat .club-stack .cs-avs { padding-left: 9px; }
   /* what ends a row ends on the gutter: the challenge's arrow (its ink ended at 370.3) and each post's ⋯ (369.6) sat
      7 px inside the right edge the share button, Nudge and + end on (377). Now their ink ends there too. */
-  html body.powa-app #challengeArea.club-flat .chl-card.chl-mine > svg:last-child { margin-right: -6.5px; }
+  html body.powa-app #challengeArea.club-flat .chl-card.chl-mine > svg:last-child { transform: translateX(6.7px); }   /* the row is a grid: a margin does not move the arrow in its cell */
   html body.powa-app #clubArea.club-flat .cp-more { margin-right: -11.4px; }
 }

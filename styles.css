@@ -7265,6 +7265,9 @@ body.powa-app .sidebar-tab[data-parent] { display: none; }   /* sub-screens live
   color: var(--text-2); font: inherit; font-size: 0.92rem; font-weight: 600; cursor: pointer;
 }
 .pane-back svg { width: 20px; height: 20px; }
+/* Phone and app (27 Nov): the back arrow's ink starts on the gutter, with the title under it (the arrow is 5 px of ink
+   centred in a 20 px box, so it began at 23.5 where the title begins at 16). */
+@media (max-width: 900px) { body.powa-app .pane-back svg { margin-left: -7.5px; } }
 @media (hover: hover) { .pane-back:hover { color: var(--text); } }
 
 /* Header */
@@ -8381,6 +8384,9 @@ body.powa-app .prog-subtab.active::after { display: none; }
 .prog-legend span { display: inline-flex; align-items: center; gap: 7px; }
 .prog-legend i { width: 8px; height: 8px; border-radius: 50%; }
 body.powa-app .prog-chart .chart-wrap { margin: 0 -6px; }
+/* Phone and app (27 Nov): the -6 px each side was meant to widen the chart, but with its width fixed at 100% it only
+   slid it 6 px left (29 to 361 inside a card whose content runs 35 to 367). Now it is 12 px wider, as meant. */
+@media (max-width: 900px) { body.powa-app .prog-chart .chart-wrap { width: calc(100% + 12px); } }
 
 /* Athlete Coach tab v2 */
 .coach-head { display: flex; align-items: center; gap: 14px; margin: 4px 0 14px; }
