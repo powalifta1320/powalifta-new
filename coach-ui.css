@@ -1559,7 +1559,7 @@ html.native:not(.desk) body.powa-app :is(.sig-bell, #btn-invite):active { transf
 
 /* Pending invites: the same section title as the groups; the code in the body face, not wide display caps. */
 html.native:not(.desk) section[data-pane="athletes"] #invitesWrap { margin-top: 4px; }
-html.native:not(.desk) section[data-pane="athletes"] #invitesWrap > .ui-label { margin: 0 0 8px; padding: 0 4px; font-size: 20px; }
+html.native:not(.desk) section[data-pane="athletes"] #invitesWrap > .ui-label { margin: 0 0 8px; padding: 0; font-size: 20px; }
 html.native:not(.desk) #invitesList .ui-row-title { font-family: var(--font-body); font-stretch: 100%; font-size: 16px; font-weight: 600; letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
 
 /* --- 4. Lifters and 5. a lifter: the phone draws them in coach-app.js / coach-app.css since 28 Oct. What stays

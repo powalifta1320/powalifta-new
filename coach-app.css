@@ -128,12 +128,12 @@ html:not(.desk) .ca-root { display: flex; flex-direction: column; min-width: 0; 
 html:not(.desk) .ca-root button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
 html:not(.desk) .ca-root :focus-visible { outline: 2px solid color-mix(in srgb, var(--acc) 70%, #fff); outline-offset: 2px; }
 html:not(.desk) .ca-sec { display: flex; flex-direction: column; margin-top: 32px; min-width: 0; }
-html:not(.desk) .ca-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 4px 12px; min-height: 28px; }
+html:not(.desk) .ca-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; min-height: 28px; }   /* on the 16 px gutter (align pass, 27 Nov: the titles sat at 20, their See all ended 20 from the edge) */
 html:not(.desk) .ca-h h2 { margin: 0; font-family: var(--font-body); font-stretch: 100%; font-size: 20px; font-weight: 700; letter-spacing: -0.016em; line-height: 1.2; color: var(--text); }
 html:not(.desk) .ca-h-end { position: relative; min-height: 44px; margin: -8px -4px; border: 0; background: none; padding: 0 4px; color: var(--text) !important; font-size: 15px !important; font-weight: 600; cursor: pointer; transition: opacity 140ms ease-out; }
 html:not(.desk) .ca-h-end::after { content: ''; position: absolute; inset: 0 -8px; }
 html:not(.desk) .ca-h-end:active { opacity: 0.6; }
-html:not(.desk) .ca-h3 { margin: 28px 4px 12px; font-family: var(--font-body); font-stretch: 100%; font-size: 20px; font-weight: 700; letter-spacing: -0.016em; color: var(--text); }
+html:not(.desk) .ca-h3 { margin: 28px 0 12px; font-family: var(--font-body); font-stretch: 100%; font-size: 20px; font-weight: 700; letter-spacing: -0.016em; color: var(--text); }
 html:not(.desk) .ca-h3:first-child { margin-top: 4px; }
 /* a toast's action (Undo): 44 pt to the touch inside its 52 pt toast, the 34 pt pill drawn as it was */
 html:not(.desk) body.powa-app .toast.toast-act .ta-btn { position: relative; }
@@ -251,7 +251,7 @@ html:not(.desk) .ca-home { padding-top: 4px; }
 html:not(.desk) .ca-hero { padding: 18px 20px 0; }
 /* Home's summary lies on the ground, under the screen's light: the answer in type, not another box, so the
    job below is the one thing lifted off it. (The first run's welcome and the skeleton keep their card.) */
-html:not(.desk) .ca-home > .ca-hero:not(.ca-welcome) { padding: 2px 4px 0; background: none; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
+html:not(.desk) .ca-home > .ca-hero:not(.ca-welcome) { padding: 2px 0 0; background: none; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
 html:not(.desk) .ca-home > .ca-hero:not(.ca-welcome) + .ca-sec.is-deck { margin-top: 20px; }
 html:not(.desk) .ca-hero-hi { margin: 0; font-size: 15px; font-weight: 600; color: var(--ca-tint); }
 html:not(.desk) .ca-hero-head { display: flex; align-items: baseline; gap: 12px; margin-top: 10px; min-height: 58px; }
@@ -292,11 +292,11 @@ html:not(.desk) .ca-focal-n { font-size: 15px; font-weight: 600; color: var(--te
 html:not(.desk) .ca-focal-d { font-size: 15px; line-height: 1.35; color: var(--text-2); text-wrap: pretty; }
 html:not(.desk) .ca-focal .ca-btn { position: relative; z-index: 1; }
 html:not(.desk) .ca-focal + .ca-plain { margin-top: 12px; }
-html:not(.desk) .ca-plain { position: relative; display: flex; flex-direction: column; }
+html:not(.desk) .ca-plain { position: relative; display: flex; flex-direction: column; margin: 0 -4px; }   /* rows reach 4 px past the gutter so their press fill has room; their content sits on it (align pass, 27 Nov: avatars, See all and the pills sat 4 px inside, at 20) */
 html:not(.desk) .ca-plain::before { content: ''; position: absolute; top: 0; left: 4px; right: 4px; height: 1px; background: var(--ca-hair); }
 html:not(.desk) .ca-focal + .ca-plain::before { display: none; }
 html:not(.desk) .ca-plain .ca-jrow { padding-left: 4px; padding-right: 4px; border-radius: 14px; }
-html:not(.desk) .ca-plain .ca-jrow + .ca-jrow::before { left: 60px; right: 4px; }
+html:not(.desk) .ca-plain .ca-jrow + .ca-jrow::before { left: 56px; right: 4px; }   /* starts under the name (it started 4 px past it) */
 html:not(.desk) .ca-plain .ca-more { padding: 0 4px; border-radius: 14px; }
 html:not(.desk) .ca-plain .ca-jrow + .ca-more::before { left: 4px; right: 4px; }
 
@@ -333,8 +333,8 @@ html:not(.desk) .ca-more:active { background: var(--ca-press); }
 
 /* Your lifters: every face on the rack, each in its lip, past the edge */
 html:not(.desk) .ca-faces {
-  display: flex; gap: 6px; margin: 0 -16px; padding: 2px 12px 4px; overflow-x: auto; overscroll-behavior-x: contain;
-  scroll-padding: 0 12px; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  display: flex; gap: 6px; margin: 0 -16px; padding: 2px 10px 4px; overflow-x: auto; overscroll-behavior-x: contain;
+  scroll-padding: 0 10px;   /* the first ring on the 16 px gutter (align pass, 27 Nov: 18) */ scrollbar-width: none; -webkit-overflow-scrolling: touch;
 }
 html:not(.desk) .ca-faces::-webkit-scrollbar { display: none; }
 html:not(.desk) .ca-fb { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 76px; padding: 4px 0 6px; border: 0; border-radius: 16px; background: none; cursor: pointer; transition: transform var(--pl-d-press) var(--pl-spring), background-color 140ms ease-out; }
@@ -540,8 +540,8 @@ html:not(.desk) .ca-gm { position: relative; display: block; height: 100%; }
 html:not(.desk) .ca-gm-track { position: absolute; left: 0; right: 0; top: 11px; height: 4px; border-radius: 2px; background: var(--pl-viz-track); }
 html:not(.desk) .ca-gm-tick { position: absolute; top: 0; left: calc(var(--x) * 100%); width: 1px; height: 4px; background: color-mix(in srgb, var(--text) 18%, transparent); }
 html:not(.desk) .ca-gm-tick.is-major { background: color-mix(in srgb, var(--text) 34%, transparent); }
-html:not(.desk) .ca-gm-mark { position: absolute; top: 50%; left: clamp(5px, calc(var(--x) * 100%), calc(100% - 5px)); width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 2px; background: var(--pl-viz-gold); box-shadow: 0 0 0 2px var(--ca-card); transform: rotate(45deg); }
-html:not(.desk) .ca-gm-mark.is-next { z-index: 1; left: clamp(7px, calc(var(--x) * 100%), calc(100% - 7px)); width: 13px; height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 3px; }
+html:not(.desk) .ca-gm-mark { position: absolute; top: 50%; left: clamp(6.4px, calc(var(--x) * 100%), calc(100% - 6.4px)); width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 2px; background: var(--pl-viz-gold); box-shadow: 0 0 0 2px var(--ca-card); transform: rotate(45deg); }
+html:not(.desk) .ca-gm-mark.is-next { z-index: 1; left: clamp(9.2px, calc(var(--x) * 100%), calc(100% - 9.2px)); width: 13px;   /* clamped by half the turned square's diagonal, so a mark at Now starts on the track's edge (align pass, 27 Nov: 1.4 px outside it) */ height: 13px; margin: -6.5px 0 0 -6.5px; border-radius: 3px; }
 html[data-theme="light"]:not(.desk) .ca-gm-mark { background: var(--pl-viz-gold-ring); }
 html:not(.desk) .ca-gm-x { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; line-height: 13px; color: var(--text-3); }
 @media (max-width: 389px) {
@@ -583,7 +583,7 @@ html:not(.desk) .ca-sheet-sub { margin: 0 4px 14px; font-size: 15px; line-height
 /* who needs you: its head ("4 need you", the unread beside it) on the ground, the one job lifted under it */
 html:not(.desk) .ca-need { margin-top: 24px; }
 html:not(.desk) .ca-home.is-short .ca-need { margin-top: 20px; }
-html:not(.desk) .ca-need > .ca-hero { padding: 0 4px; margin: 0 0 10px; background: none; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
+html:not(.desk) .ca-need > .ca-hero { padding: 0; margin: 0 0 10px; background: none; border: 0; box-shadow: none; border-radius: 0; overflow: visible; }
 html:not(.desk) .ca-need .ca-hero-head { align-items: center; gap: 8px; margin: 0; min-height: 44px; }
 html:not(.desk) .ca-need .ca-big { font-size: 28px; line-height: 1; letter-spacing: -0.03em; }
 html:not(.desk) .ca-need .ca-big-w { font-size: 20px; font-weight: 700; letter-spacing: -0.016em; }
@@ -627,7 +627,7 @@ html:not(.desk) body.powa-app .md-root :is(.md-pl-over, .md-cls-line.is-over)::b
 html:not(.desk) .ca-tiles { display: flex; flex-direction: column; overflow: hidden; border-radius: 20px; background: var(--ca-card); border: 1px solid var(--ca-edge); box-shadow: var(--pl-lip); }
 html:not(.desk) .ca-tiles > .ca-tile {
   position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-rows: auto auto; column-gap: 14px; row-gap: 1px; align-items: center;
-  min-width: 0; min-height: 60px; padding: 10px 14px 10px 16px; border: 0; border-radius: 0; background: none; box-shadow: none; text-align: left; cursor: pointer;
+  min-width: 0; min-height: 60px; padding: 10px 16px; border: 0; border-radius: 0;   /* right = left (align pass, 27 Nov: the chevrons ended 15 from the card's edge, the glyphs began 17) */ background: none; box-shadow: none; text-align: left; cursor: pointer;
   transition: background-color 140ms ease-out;
 }
 html:not(.desk) .ca-tiles > .ca-tile + .ca-tile::before { content: ''; position: absolute; top: 0; left: 62px; right: 0; height: 1px; background: var(--ca-hair); }
@@ -644,7 +644,7 @@ html:not(.desk) .ca-tiles > .ca-tile > svg { grid-column: 4; grid-row: 1 / span 
 
 /* the report: one row on the card the Coaching list sits on (6 Nov: it was a grey borderless inset, the only one of
    its kind on Home; in light a grey card under white ones), so the two read as one material */
-html:not(.desk) .ca-rowcard { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; margin-top: 32px; padding: 12px 14px 12px 16px; border: 1px solid var(--ca-edge); background: var(--ca-card); box-shadow: var(--pl-lip); text-align: left; cursor: pointer; transition: transform var(--pl-d-press) var(--pl-spring), background-color 140ms ease-out; }
+html:not(.desk) .ca-rowcard { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; margin-top: 32px; padding: 12px 16px; border: 1px solid var(--ca-edge); background: var(--ca-card); box-shadow: var(--pl-lip); text-align: left; cursor: pointer; transition: transform var(--pl-d-press) var(--pl-spring), background-color 140ms ease-out; }
 html:not(.desk) .ca-rowcard.is-top { margin-top: 12px; }
 html:not(.desk) .ca-rowcard:active { transform: scale(0.985); background: color-mix(in srgb, var(--text) 5%, var(--ca-card)); transition-duration: 90ms; transition-timing-function: ease-out; }
 html:not(.desk) .ca-rowcard > svg { flex: none; width: 18px; height: 18px; color: var(--text-3); }
@@ -744,7 +744,7 @@ html:not(.desk) .ca-chip:active { transform: scale(0.96); transition-duration: 9
 html:not(.desk) .ca-chip:disabled { opacity: 0.45; cursor: default; }
 html:not(.desk) .ca-row { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 78px; padding: 12px 16px 12px 14px; border: 0; background: none; text-align: left; cursor: pointer; transition: background-color 140ms ease-out; }
 html:not(.desk) .ca-row + .ca-row::before { content: ''; position: absolute; top: 0; left: 78px; right: 0; height: 1px; background: var(--ca-hair); }
-html:not(.desk) .ca-plain .ca-row { padding-left: 2px; padding-right: 4px; border-radius: 16px; }
+html:not(.desk) .ca-plain .ca-row { padding-left: 4px; padding-right: 4px; border-radius: 16px; }   /* the ring on the gutter (align pass, 27 Nov: 18) */
 html:not(.desk) .ca-plain .ca-row + .ca-row::before { left: 66px; right: 4px; }
 html:not(.desk) .ca-plain.ca-rows::before { display: none; }
 html:not(.desk) .ca-row:active { background: var(--ca-press); }
@@ -761,12 +761,12 @@ html:not(.desk) .ca-row-end small { font-size: 13px; font-weight: 600; color: va
 html:not(.desk) .ca-row-end.t-down::before { content: ''; align-self: center; width: 0; height: 0; margin-right: 3px; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 6px solid var(--ca-warn); }
 html:not(.desk) .ca-row-end.t-none b { color: var(--text-3); font-weight: 600; }
 html:not(.desk) .ca-row > svg { flex: none; width: 18px; height: 18px; color: var(--text-3); margin-left: -2px; }
-html:not(.desk) .ca-none { margin: 12px 4px; font-size: 15px; color: var(--text-3); }
+html:not(.desk) .ca-none { margin: 12px 0; font-size: 15px; color: var(--text-3); }
 /* what the list is and what its end number means */
-html:not(.desk) .ca-rows-cap { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 4px 2px; font-size: 13px; font-weight: 600; color: var(--text-3); }
+html:not(.desk) .ca-rows-cap { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 4px 0 2px; font-size: 13px; font-weight: 600; color: var(--text-3); }
 /* pending invites (coach.html #invitesWrap) after the hub: a section's gap and the one title size */
 html:not(.desk) body.powa-app section[data-pane="athletes"] #invitesWrap { margin-top: 32px; }
-html:not(.desk) body.powa-app section[data-pane="athletes"] #invitesWrap > .ui-label { margin: 0 4px 12px; padding: 0; font-size: 20px; font-weight: 700; }
+html:not(.desk) body.powa-app section[data-pane="athletes"] #invitesWrap > .ui-label { margin: 0 0 12px; padding: 0; font-size: 20px; font-weight: 700; }
 /* the header's quiet + in light: the grey circle of Home's search beside it (it was white on white, a bare glyph) */
 html[data-theme="light"]:not(.desk) body.powa-app #btn-invite.is-quiet { background: rgba(15, 15, 25, 0.07); }
 
@@ -807,7 +807,7 @@ html:not(.desk) body.powa-app #invitesList .inv-row-p .ui-icon-btn:active { back
    and Accept in graphite. No glow, no red. */
 html:not(.desk) .jr-sec { margin: 0 0 24px; }
 html:not(.desk) .jr-list { display: flex; flex-direction: column; }
-html:not(.desk) .jr-row { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 12px; row-gap: 6px; align-items: start; padding: 14px 12px 10px 14px; }
+html:not(.desk) .jr-row { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); column-gap: 12px; row-gap: 6px; align-items: start; padding: 14px 14px 10px; }   /* right = left (align pass, 27 Nov: 12 against 14; the chevron and Accept ended 14 and 15 from the card's edge, the avatar began 15) */
 html:not(.desk) .jr-row + .jr-row::before { content: ''; position: absolute; top: 0; left: 70px; right: 0; height: 1px; background: var(--ca-hair); }
 html:not(.desk) body.powa-app .jr-av { grid-column: 1; grid-row: 1 / span 2; width: 44px; height: 44px; font-size: 15px; font-weight: 800; }
 html:not(.desk) .jr-tx { grid-column: 2; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 1px; }
@@ -825,7 +825,7 @@ html:not(.desk) button.jr-row.nl-lead { width: 100%; grid-template-columns: 44px
 html:not(.desk) button.jr-row.nl-lead:active { opacity: 0.6; }
 html:not(.desk) .nl-lead .jr-tx span { -webkit-line-clamp: 3; line-clamp: 3; }
 html:not(.desk) .nl-src { font-size: 13px; line-height: 1.35; color: var(--text-3); }
-html:not(.desk) .nl-chev { grid-column: 3; grid-row: 1 / span 2; align-self: center; display: grid; place-items: center; width: 20px; height: 20px; color: var(--text-3); }
+html:not(.desk) .nl-chev { grid-column: 3; grid-row: 1 / span 2; align-self: center; justify-self: end; display: grid; place-items: center; width: 18px; height: 20px; color: var(--text-3); }
 html:not(.desk) .nl-chev svg { width: 18px; height: 18px; }
 @media (prefers-reduced-motion: reduce) { html:not(.desk) button.jr-row.nl-lead { transition: none; } }
 
@@ -879,12 +879,12 @@ html:not(.desk) .ca-act {
   border: 0; border-radius: 16px; background: var(--pl-inset); cursor: pointer; transition: transform var(--pl-d-press) var(--pl-spring), background-color 140ms ease-out;
 }
 html:not(.desk) .ca-act svg { width: 22px; height: 22px; color: var(--text); }
-html:not(.desk) .ca-act span { font-size: 13px; font-weight: 600; color: var(--text-2); }
+html:not(.desk) .ca-act span { font-size: 13px; font-weight: 600; line-height: 13px; color: var(--text-2); }   /* the line box = the words' own box, so glyph + word sit centred in the tile (align pass, 27 Nov: 8.1 above, 11.9 below) */
 html:not(.desk) .ca-act:active { transform: scale(0.95); background: var(--pl-inset-2); transition-duration: 90ms; transition-timing-function: ease-out; }
-html:not(.desk) .ca-act-n { position: absolute; top: 8px; left: calc(50% + 7px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #34e08c; color: #04140c; font: 700 11px/18px var(--font-num, inherit); font-variant-numeric: tabular-nums; text-align: center; }
+html:not(.desk) .ca-act-n { position: absolute; top: 12px; left: calc(50% + 7px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #34e08c; color: #04140c; font: 700 11px/18px var(--font-num, inherit); font-variant-numeric: tabular-nums; text-align: center; }
 html[data-theme="light"]:not(.desk) .ca-act-n { background: #0c7a45; color: #fff; }
 /* the flag: on the ground, its family on the glyph's chip, the screen's red under it */
-html:not(.desk) .ca-flag { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; row-gap: 16px; align-items: start; margin-top: 28px; padding: 0 4px; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0; }
+html:not(.desk) .ca-flag { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 16px; row-gap: 16px; align-items: start; margin-top: 28px; padding: 0; background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0; }
 html:not(.desk) .ca-flag-ic { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; color: var(--pf); background: color-mix(in srgb, var(--pf) 15%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pf) 22%, transparent); }
 html:not(.desk) .ca-flag-ic svg { width: 26px; height: 26px; }
 html:not(.desk) .ca-flag-tx { display: flex; flex-direction: column; gap: 3px; min-width: 0; min-height: 56px; justify-content: center; padding-top: 1px; }
@@ -1764,7 +1764,7 @@ html:not(.desk) .ca-sk-stats { display: grid; grid-template-columns: repeat(3, m
 html:not(.desk) .ca-sk-stats > span { display: flex; flex-direction: column; gap: 8px; padding: 14px 20px 18px; }
 html:not(.desk) .ca-sk-num { width: 44%; height: 20px; border-radius: 6px; }
 html:not(.desk) .ca-sk-cap { width: 64%; height: 11px; border-radius: 6px; }
-html:not(.desk) .ca-sk-focal { display: flex; align-items: center; gap: 16px; margin-top: 16px; padding: 4px; }
+html:not(.desk) .ca-sk-focal { display: flex; align-items: center; gap: 16px; margin-top: 16px; padding: 4px 0; }
 html:not(.desk) .ca-sk-av { width: 40px; height: 40px; border-radius: 50%; }
 html:not(.desk) .ca-sk-av.is-56 { width: 56px; height: 56px; }
 html:not(.desk) .ca-sk-av.is-96 { width: 96px; height: 96px; }
@@ -1772,12 +1772,12 @@ html:not(.desk) .ca-sk-tx { flex: 1; min-width: 0; display: flex; flex-direction
 html:not(.desk) .ca-sk-t { height: 18px; border-radius: 7px; }
 html:not(.desk) .ca-sk-btn { height: 52px; margin-top: 16px; border-radius: 999px; }
 html:not(.desk) .ca-sk-rows { margin-top: 20px; }
-html:not(.desk) .ca-sk-row { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 0 4px; border-top: 1px solid var(--ca-hair); }
+html:not(.desk) .ca-sk-row { display: flex; align-items: center; gap: 12px; min-height: 68px; padding: 0; border-top: 1px solid var(--ca-hair); }
 html:not(.desk) .ca-sk-rows.is-list .ca-sk-row { min-height: 78px; border-top: 0; }
 html:not(.desk) .ca-sk-rows.is-list .ca-sk-av { width: 52px; height: 52px; }
 html:not(.desk) .ca-sk-pill { width: 84px; height: 36px; border-radius: 999px; }
 html:not(.desk) .ca-sk-end { width: 48px; height: 17px; border-radius: 6px; }
-html:not(.desk) .ca-sk-faces { display: flex; gap: 12px; margin-top: 40px; padding: 0 4px; overflow: hidden; }
+html:not(.desk) .ca-sk-faces { display: flex; gap: 12px; margin-top: 40px; padding: 0; overflow: hidden; }
 html:not(.desk) .ca-sk-wk { display: grid; grid-template-columns: 120px minmax(0, 1fr); align-items: center; column-gap: 16px; margin-top: 40px; padding: 16px; border-radius: 20px; background: var(--ca-card); border: 1px solid var(--ca-edge); }
 html:not(.desk) .ca-sk-wk .ca-sk-tx { gap: 10px; }
 html:not(.desk) .ca-sk-face { width: 64px; height: 64px; border-radius: 50%; }
@@ -1808,7 +1808,7 @@ html:not(.desk) .ca-sk-duo:first-child { margin-top: 4px; }
 html:not(.desk) .ca-sk-t2 { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 20px; background: var(--ca-card); border: 1px solid var(--ca-edge); }
 html:not(.desk) .ca-sk-num2 { height: 30px; border-radius: 8px; }
 html:not(.desk) .ca-sk-spark { height: 40px; border-radius: 10px; }
-html:not(.desk) .ca-sk-need { margin-top: 24px; padding: 0 4px; }
+html:not(.desk) .ca-sk-need { margin-top: 24px; padding: 0; }
 html:not(.desk) .ca-stat b .ca-sk-stat { display: inline-block; vertical-align: -3px; width: 26px; height: 22px; border-radius: 7px; }
 @media (prefers-reduced-motion: reduce) { html:not(.desk) .ca-sk::after { animation: none; display: none; } }
 /* couldn't load: the screen's one card, calm, with Try again */
@@ -2540,7 +2540,7 @@ html:not(.desk) .wnd-who .ui-av.wnd-av { flex: none; width: 56px; height: 56px; 
 html:not(.desk) .wnd-whot { min-width: 0; }
 html:not(.desk) .wnd-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; font-family: var(--font-body); font-stretch: 100%; font-size: 28px; font-weight: 800; letter-spacing: -0.024em; line-height: 1.1; color: var(--text); overflow-wrap: anywhere; text-wrap: balance; }
 html:not(.desk) .wnd-meta { margin: 4px 0 0; font-size: 15px; line-height: 1.35; color: var(--text-2); overflow-wrap: anywhere; }
-html:not(.desk) .wnd-h { margin: 28px 4px 12px; font-family: var(--font-body); font-stretch: 100%; font-size: 20px; font-weight: 700; letter-spacing: -0.016em; line-height: 1.2; color: var(--text); }
+html:not(.desk) .wnd-h { margin: 28px 0 12px; font-family: var(--font-body); font-stretch: 100%; font-size: 20px; font-weight: 700; letter-spacing: -0.016em; line-height: 1.2; color: var(--text); }
 /* their week: one card on the surface */
 html:not(.desk) .wnd-wcard { padding: 4px 16px; background: var(--ca-card); border: 1px solid var(--ca-edge); border-radius: 20px; box-shadow: var(--pl-lip); }
 html:not(.desk) .wnd-sess { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; box-shadow: inset 0 1px 0 var(--ca-hair); }
@@ -2584,16 +2584,16 @@ html:not(.desk) body.powa-app textarea.wnd-ta {
 }
 html:not(.desk) body.powa-app textarea.wnd-ta:focus { outline: none; border: 0; background: var(--pl-inset-2); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 22%, transparent); }
 html:not(.desk) body.powa-app textarea.wnd-ta[readonly] { color: var(--text-2); }
-html:not(.desk) .wnd-foot { margin: 8px 4px 0; font-size: 13px; line-height: 1.35; color: var(--text-3); }
+html:not(.desk) .wnd-foot { margin: 8px 0 0; font-size: 13px; line-height: 1.35; color: var(--text-3); }
 /* the card's foot: Skip quiet, Send the crimson; once sent, the word Sent and Next */
 html:not(.desk) .wnd-acts { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px max(12px, env(safe-area-inset-bottom, 0px)); background: var(--bg); box-shadow: inset 0 1px 0 var(--ca-hair); }
 html:not(.desk) .wnd.is-kb .wnd-acts { padding-bottom: 8px; }
 html:not(.desk) .wnd-acts .ca-btn { flex: 1 1 0; width: auto; min-width: 0; }
 html:not(.desk) .wnd-acts .ca-btn.wnd-skip { flex: none; min-width: 76px; padding: 0 16px; }
 html:not(.desk) .wnd-send span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-html:not(.desk) .wnd-err { flex: 1 0 100%; margin: 0 4px 4px; font-size: 15px; line-height: 1.35; color: var(--text); }
+html:not(.desk) .wnd-err { flex: 1 0 100%; margin: 0 0 4px; font-size: 15px; line-height: 1.35; color: var(--text); }
 html:not(.desk) .wnd-err::before { content: ''; display: inline-block; width: 9px; height: 8px; margin-right: 8px; background: var(--ca-warn); clip-path: polygon(50% 0, 100% 100%, 0 100%); vertical-align: 1px; }
-html:not(.desk) .wnd-sent { flex: 1 1 auto; display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0 0 0 4px; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+html:not(.desk) .wnd-sent { flex: 1 1 auto; display: flex; align-items: center; gap: 8px; min-width: 0; margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
 html:not(.desk) .wnd-sent svg { flex: none; width: 20px; height: 20px; color: var(--pl-viz-done); }
 html:not(.desk) .wnd-sent span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html:not(.desk) .wnd-acts.is-sent .ca-btn { flex: 0 0 auto; min-width: 128px; }
@@ -2706,3 +2706,21 @@ html:not([data-theme="light"]):not(.desk) body.powa-app[data-accent="fire"] .das
    the quiet line under it */
 html:not(.desk) .cp-tpl-implist { margin-top: 16px; }
 html:not(.desk) .cp-tpl-hint.cp-tpl-hint-or { margin: 10px 4px 0; }
+
+/* ---------------------------------------------------------------- align pass, 27 Nov 2026 (coach Home, Lifters, a lifter)
+   Capacity's section titles sat 4 px in from the 16 px gutter (20) and "Change minutes" ended 8 px short of the
+   cards' right edge (369 against 377). coach-ui.css draws them for the laptop too, so the phone's numbers live here. */
+html:not(.desk) .cap-root.is-phone .cap-gh { padding: 0; }
+html:not(.desk) .cap-root.is-phone .cap-edit { margin-right: -4px; }
+html:not(.desk) .cap-root.is-phone .cap-was { margin-left: 0; margin-right: 0; }
+html:not(.desk) .cap-root.is-phone .cap-plan { padding: 0; }
+/* a lifter's Progress: the four tiles' glyph chip in the corner, 17 from the side and 17 from the top (it was 15 from the top) */
+html:not(.desk) .ca-charts .cl-tile.is-compact { padding-top: 16px; }
+/* the form-check review's bar: the close glyph starts on the 16 px gutter and Send ends on it, like the video and
+   the tools under them (the X began at 20, Send ended 12 from the edge) */
+html:not(.desk) body.powa-app .vr .vr-head { padding-left: 4px; padding-right: 16px; }
+/* weekly notes with nobody to write to: the empty count line held 17 px under the title, so "Weekly notes" sat 9 px
+   above the centre of Close beside it (77.9 against 87); an empty count takes no room */
+html:not(.desk) .wnd-count:empty { display: none; }
+/* Meets (meet day's list screen): the close glyph on the 16 px gutter over the title (the X began at 28, "Meets" at 16) */
+html:not(.desk) .md-meets-root .md-x { margin-left: -12px; }
