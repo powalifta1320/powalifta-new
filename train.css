@@ -229,6 +229,22 @@ html.native body.powa-app.rest-open .toast {
   html body.powa-app #todayArea .today-strip .tn-ic { width: 20px; justify-items: start; }
   html body.powa-app #todayArea .today-strip .tn-ic svg { width: 20px; height: 20px; }
 
+  /* the cards in that row share one height (the tallest sets it). A shorter card's last control sat where its text
+     ended, 19 to 57 px above the card's foot but 15 from its side: the voice note's player and the open weigh-in's
+     − / + are pinned to the foot, 15 px from it as from the side. */
+  html body.powa-app #todayArea .today-strip .tn-voice .tn-body { align-self: stretch; }
+  html body.powa-app #todayArea .today-strip .tn-voice .vn-player { margin-top: auto; }
+  html body.powa-app #todayArea .today-strip .today-note.tx-weigh.is-quick { align-content: space-between; }
+
+  /* an exercise's head: its count and ⋯ sit on the NAME's line in every card. With a line under the name (Paused Squat
+     "Squat variation", Leg Press "Legs") they were centred on the two lines together, 11 to 12 px below the name,
+     so from card to card the count jumped between "level with the name" and "between the lines"; and a two-line
+     name sat 9 px higher in its head than a one-line name. Now every name starts 10.6 px into its head (the middle
+     of a 44 px line), the count and ⋯ are centred on that same line, and a second line hangs below. */
+  #todayArea .tx-head { align-items: flex-start; }
+  #todayArea .tx-head > .tx-title { padding-top: 10.6px; }
+  #todayArea .tx-head > .tx-count { height: 44px; }
+
   /* the rest bar is a capsule: its ring 6 px from the end as from the top and foot (was 7), its last button 8 px
      from the other end as from the top and foot (was 7) */
   html.native body.powa-app .rest-timer { padding: 0 7px 0 5px; }

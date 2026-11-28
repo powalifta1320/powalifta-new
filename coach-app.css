@@ -2724,3 +2724,11 @@ html:not(.desk) body.powa-app .vr .vr-head { padding-left: 4px; padding-right: 1
 html:not(.desk) .wnd-count:empty { display: none; }
 /* Meets (meet day's list screen): the close glyph on the 16 px gutter over the title (the X began at 28, "Meets" at 16) */
 html:not(.desk) .md-meets-root .md-x { margin-left: -12px; }
+/* A lifter's Progress, the three lift tiles (27 Nov): "Deadlift" and its PR badge did not fit a third of a phone, so the
+   badge ended 8.5 px past the tile's content edge, 3.5 px from the tile's rim at its round corner (14.5 px past at 375).
+   The name is set at the tab labels' width (84%), the badge's side padding is 5 (was 7), the head's gaps 5 (were 6) and
+   the tile's side padding 11 (was 12): the badge ends inside the tile's padding at 375, 393 and 430. */
+html:not(.desk) body.powa-app .cl-pg-phone .cl-lifts .cl-lift { padding-left: 11px; padding-right: 11px; }
+html:not(.desk) body.powa-app .cl-pg-phone .cl-lifts .cl-lift .cl-lh { font-stretch: 84%; gap: 5px; }
+html:not(.desk) body.powa-app .cl-pg-phone .cl-lifts .cl-lift .cl-pr-b { padding: 0 5px; }
+@media (max-width: 389px) { html:not(.desk) body.powa-app .cl-pg-phone .cl-lifts .cl-lift .cl-lh { font-stretch: 75%; } }   /* a 375 px phone: the tile is 6 px narrower */

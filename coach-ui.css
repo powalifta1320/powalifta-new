@@ -1533,7 +1533,7 @@ html.native:not(.desk) body.powa-app .dash-main > section[data-pane] > .pane-bac
   font-size: 17px; font-weight: 600; letter-spacing: -0.01em; color: var(--text-2);
   transition: color 150ms ease-out, transform 140ms ease-out;
 }
-html.native:not(.desk) body.powa-app .dash-main > section[data-pane] > .pane-back:first-child svg { width: 22px; height: 22px; }
+html.native:not(.desk) body.powa-app .dash-main > section[data-pane] > .pane-back:first-child svg { width: 22px; height: 22px; margin-left: -2.25px; }   /* its ink starts on the 16 px gutter with the title under it (27 Nov: it began at 18.25; styles.css's -7.5 is for the lifter's in-page back link) */
 html.native:not(.desk) body.powa-app .pane-back:active, html.native:not(.desk) .cl-navback:active { color: var(--text); transform: scale(0.97); }
 html.native:not(.desk) .cl-navback { display: none; }
 html.native:not(.desk) body.powa-app:has(.nav.is-docked):has(.dash-main > section[data-pane]:not(.hidden) > .pane-back) .cl-navback {
