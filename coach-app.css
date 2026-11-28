@@ -666,7 +666,8 @@ html:not(.desk) .ca-lrow.is-static:active { background: none; }
 html:not(.desk) .ca-chip-sample { padding: 4px 10px; border-radius: 999px; background: var(--pl-inset); font-size: 13px; font-weight: 600; color: var(--text-3); }
 
 /* rows with an icon chip (a lifter's links, the first run's steps) */
-html:not(.desk) .ca-lrow { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 14px 10px 16px; border: 0; background: none; text-align: left; cursor: pointer; transition: background-color 140ms ease-out; }
+html:not(.desk) .ca-lrow { position: relative; display: flex; align-items: center; gap: 14px; width: 100%; min-height: 60px; padding: 10px 16px;   /* align 27 Nov: right 14 -> 16, as the left */
+  border: 0; background: none; text-align: left; cursor: pointer; transition: background-color 140ms ease-out; }
 html:not(.desk) .ca-lrow + .ca-lrow::before { content: ''; position: absolute; top: 0; left: 62px; right: 0; height: 1px; background: var(--ca-hair); }
 html:not(.desk) .ca-lrow:active { background: var(--ca-press); }
 html:not(.desk) .ca-lrow:active::before, html:not(.desk) .ca-lrow:active + .ca-lrow::before { opacity: 0; }
@@ -1232,7 +1233,8 @@ html:not(.desk) section[data-pane="program"] > .dash-header > div:first-child { 
 html:not(.desk) body.powa-app .cp-title { position: relative; display: inline-flex; flex-direction: row; align-items: center; gap: 6px; max-width: 100%; min-height: 44px; margin: -5px 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; letter-spacing: inherit; line-height: inherit; cursor: pointer; transition: opacity 140ms ease-out; }
 html:not(.desk) body.powa-app .cp-title::after { content: ''; position: absolute; inset: 0 -8px; }
 html:not(.desk) body.powa-app .cp-title span { min-width: 0; font: inherit; letter-spacing: inherit; white-space: nowrap; }
-html:not(.desk) body.powa-app .cp-title svg { flex: none; width: 22px; height: 22px; margin-top: 5px; color: var(--text-3); }
+html:not(.desk) body.powa-app .cp-title svg { flex: none; width: 22px; height: 22px; margin-top: 0;   /* align 27 Nov: centred on the name (was 2.8 px low) */
+  color: var(--text-3); }
 html:not(.desk) .cp-title:active { opacity: 0.6; }
 html:not(.desk) .cp { padding-top: 0; padding-bottom: 8px; }
 /* the quiet line under the name (Train's date line, on the coach's scale), and the block's ⋯ at the top right */
@@ -1249,7 +1251,8 @@ html:not(.desk) body.powa-app :is(.nav-ai, .ca-hbtn)::after { inset: 0; }
 
 /* every set of the block logged: Start the next block is the screen's red (Add exercise steps down to quiet) */
 html:not(.desk) .cp-done { margin: 0 0 20px; padding: 16px; border: 1px solid var(--ca-edge); border-radius: 20px; background: var(--ca-card); box-shadow: var(--pl-lip); }
-html:not(.desk) .cp-done-t { margin: 0 2px 12px; font-size: 15px; line-height: 1.4; color: var(--text-2); }
+html:not(.desk) .cp-done-t { margin: 0 0 12px;   /* align 27 Nov: on the button's left edge (was 2 px in) */
+  font-size: 15px; line-height: 1.4; color: var(--text-2); }
 
 /* round buttons (a day's ⋯, the editor's ⋯): a 36 pt disc in a 44 pt target */
 html:not(.desk) .cp-ibtn { position: relative; flex: none; display: inline-grid; place-items: center; box-sizing: border-box; width: 44px; height: 44px; padding: 0; border: 4px solid transparent; border-radius: 50%; background: var(--pl-inset); background-clip: padding-box; color: var(--text-2); cursor: pointer; transition: transform var(--pl-d-press) var(--pl-spring), background-color 150ms ease-out; }
@@ -1292,7 +1295,7 @@ html:not(.desk) .cp-pager::-webkit-scrollbar { display: none; }
 html:not(.desk) .cp-pager.is-live { transition: height var(--pl-d-state) var(--pl-spring); }
 html:not(.desk) .cp-page { flex: 0 0 100%; box-sizing: border-box; padding: 8px 16px 12px; scroll-snap-align: start; scroll-snap-stop: always; }
 html:not(.desk) .cp-dayhead { display: flex; align-items: flex-start; gap: 8px; padding: 0 0 12px; }
-html:not(.desk) .cp-dayid { flex: 1; min-width: 0; padding: 0 4px; }   /* the day's name on the section titles' 4 px inset (sweep, 27 Nov: it sat at 2) */
+html:not(.desk) .cp-dayid { flex: 1; min-width: 0; padding: 0; }   /* align 27 Nov: the day's name on the cards' 16 px edge (was 20; section titles moved to 16) */
 html:not(.desk) body.powa-app .cp-dayname { margin: 0; font-family: var(--font-body); font-stretch: 100%; font-size: 20px; font-weight: 700; letter-spacing: -0.016em; line-height: 1.25; color: var(--text); text-transform: none; overflow-wrap: anywhere; }
 html:not(.desk) .cp-daymeta { margin: 2px 0 0; font-size: 15px; line-height: 1.35; color: var(--text-3); }
 html:not(.desk) .cp-daymore { margin: -8px -4px 0 0; }
@@ -1387,7 +1390,8 @@ html:not(.desk) .cp-ed-last { margin: 10px 0 0; font-size: 13px; color: var(--te
 html:not(.desk) .cp-ed-note { margin: 10px 0 0; font-size: 13px; line-height: 1.4; color: var(--text-3); }
 html:not(.desk) .cp-toggles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
 @media (prefers-reduced-motion: reduce) { html:not(.desk) .cp-blkmore svg { transition: none; } }
-html:not(.desk) .cp-tg-l { display: block; margin: 0 2px 6px; font-size: 13px; font-weight: 600; color: var(--text-3); }
+html:not(.desk) .cp-tg-l { display: block; margin: 0 0 6px;   /* align 27 Nov: on its control's left edge (was 2 px in) */
+  font-size: 13px; font-weight: 600; color: var(--text-3); }
 html:not(.desk) .cp-seg { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; padding: 2px; border-radius: 12px; background: var(--seg-track); }
 html:not(.desk) .cp-seg button { min-height: 36px; padding: 0 6px; border: 0; border-radius: 10px; background: none; color: var(--text-2) !important; font-size: 15px !important; font-weight: 600; white-space: nowrap; cursor: pointer; transition: background-color 200ms ease-out, color 200ms ease-out, box-shadow 200ms ease-out; }
 html:not(.desk) .cp-seg button.on { background: var(--seg-key); color: var(--seg-key-ink) !important; box-shadow: var(--seg-key-shade); }
@@ -1404,7 +1408,7 @@ html:not(.desk) .cp-blk-t { font-family: var(--font-num); font-size: 15px; font-
    opens under it: its load and effort switches, its set fields, Remove these sets */
 html:not(.desk) .cp-blk.has-more { padding-bottom: 2px; }
 html:not(.desk) .cp-blkmore {
-  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; margin-top: 10px; padding: 0 2px;
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; margin-top: 10px; padding: 0;   /* align 27 Nov: More and its chevron on the block's edges (were 2 px in) */
   border: 0; border-top: 1px solid var(--ca-hair); border-radius: 0; background: none; color: var(--text-2) !important; font: inherit; font-size: 15px !important; font-weight: 600; text-align: left; cursor: pointer;
   -webkit-tap-highlight-color: transparent; transition: opacity 140ms ease-out;
 }
@@ -1453,9 +1457,11 @@ html:not(.desk) .cp-calc { font-size: 13px; color: var(--text-3); text-align: ce
 html:not(.desk) .cp-ed-add { margin-top: 16px; }
 html:not(.desk) .cp-ed-notel { display: block; margin-top: 20px; }
 html:not(.desk) .cp-ed-notel, html:not(.desk) .cp-ed-notel > span { text-transform: none; letter-spacing: 0; }
-html:not(.desk) .cp-ed-notel > span { display: block; margin: 0 2px 6px; font-size: 13px; font-weight: 600; color: var(--text-3); }
+html:not(.desk) .cp-ed-notel > span { display: block; margin: 0 0 6px;   /* align 27 Nov: on the field's left edge (was 2 px in) */
+  font-size: 13px; font-weight: 600; color: var(--text-3); }
 html:not(.desk) body.powa-app .cp-ed-ta { width: 100%; min-height: 72px; padding: 12px 14px; border: 0 !important; border-radius: 12px; background: var(--pl-inset) !important; color: var(--text); font-size: 17px; line-height: 1.4; resize: vertical; }
-html:not(.desk) .cp-ed-saved { margin: 14px 2px 0; font-size: 13px; color: var(--text-3); }
+html:not(.desk) .cp-ed-saved { margin: 14px 0 0;   /* align 27 Nov: on the sheet's left edge (was 2 px in) */
+  font-size: 13px; color: var(--text-3); }
 /* Their e1RM's load for these reps at this effort: a quiet line under the steppers, one tap to use it */
 html:not(.desk) .cp-hint:empty { display: none; }
 html:not(.desk) .cp-hint { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; min-height: 36px; }
@@ -1477,7 +1483,7 @@ html:not(.desk) .cp-pick-draft + .cp-pick-on { margin-left: 8px; }
    sheet's own colour around it hides the rows going by), the groups have titles, the sheet keeps its height */
 html:not(.desk) .cp-picker.is-many { min-height: min(78vh, 640px); }
 html:not(.desk) .cp-pick-search { position: sticky; top: 0; z-index: 2; margin: 2px 0 4px; background-color: var(--bg-1); background-image: linear-gradient(var(--pl-inset), var(--pl-inset)); box-shadow: 0 -10px 0 var(--bg-1), 0 8px 0 var(--bg-1); }
-html:not(.desk) .cp-pick-h { margin: 18px 4px 8px; }
+html:not(.desk) .cp-pick-h { margin: 18px 0 8px; }   /* align 27 Nov: on the list's left edge (was 4 px in) */
 html:not(.desk) .cp-pick-list > .ui-list:first-child { margin-top: 12px; }   /* clear of the search's 8 px mask */
 html:not(.desk) .cp-pick-sub { display: flex; align-items: flex-start; gap: 7px; }
 html:not(.desk) .cp-pick-sub .ca-dot { margin-top: calc((1.4em - 8px) / 2); }
@@ -1555,7 +1561,7 @@ html:not(.desk) body.powa-app section[data-pane="templates"] .ui-empty :is(.btn,
 /* Templates: one grouped list (the newest first). A row: its glyph, its name, its line, and Apply; the rest of
    the row opens it. Under the list, the quiet way to bring one in. */
 html:not(.desk) .cp-tpls { padding-bottom: 32px; }
-html:not(.desk) .cp-tpl { position: relative; display: flex; align-items: center; gap: 8px; padding-right: 14px; }
+html:not(.desk) .cp-tpl { position: relative; display: flex; align-items: center; gap: 8px; padding-right: 16px; }   /* align 27 Nov: Apply 14 -> 16 from the card's edge, as the words on the left */
 html:not(.desk) .cp-tpl + .cp-tpl::before { content: ''; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--ca-hair); }
 html:not(.desk) .cp-tpl-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 12px 0 12px 16px; border: 0; background: none; text-align: left; cursor: pointer; transition: opacity 140ms ease-out; }
 html:not(.desk) .cp-tpl-main:active { opacity: 0.6; }
@@ -1854,7 +1860,7 @@ html:not(.desk) body.powa-app :is(#messagesArea, #clubArea, #challengesArea) .bt
 
 /* -- the answer, on the ground (coach.html renderMessages, app.js msgInboxHead) */
 html:not(.desk) .msg-root { padding-top: 4px; }
-html:not(.desk) .msg-sum { padding: 2px 4px 0; margin: 0 0 20px; }
+html:not(.desk) .msg-sum { padding: 2px 0 0; margin: 0 0 20px; }   /* align 27 Nov: 20 -> 16, on the title's and the list's edge */
 html:not(.desk) .msg-sum-head { display: flex; align-items: baseline; gap: 10px; min-height: 44px; }
 html:not(.desk) .msg-sum-n { font-family: var(--font-num); font-stretch: 112%; font-size: 44px; font-weight: 800; line-height: 1; letter-spacing: -0.04em; color: var(--text); font-variant-numeric: lining-nums tabular-nums; }
 html:not(.desk) .msg-sum-w { font-size: 22px; font-weight: 700; letter-spacing: -0.018em; line-height: 1.2; color: var(--text); }
@@ -1866,7 +1872,8 @@ html:not(.desk) .msg-sum-sub { margin: 6px 0 0; font-size: 15px; line-height: 1.
 /* -- the list: one card, rows as in Lifters (face 44, name 17, their words 15, when 13) */
 html:not(.desk) body.powa-app #messagesArea .msg-inbox-list { padding: 0; background: var(--ca-card); border: 1px solid var(--ca-edge); border-radius: 20px; box-shadow: var(--pl-lip); }
 html:not(.desk) body.powa-app #messagesArea .msg-inbox-row {
-  position: relative; display: flex; align-items: flex-start; gap: 12px; min-height: 76px; padding: 12px 14px 12px 16px;
+  position: relative; display: flex; align-items: flex-start; gap: 12px; min-height: 76px; padding: 12px 16px;   /* align 27 Nov: right 14 -> 16, as the left */
+ 
   border: 0; border-radius: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background-color 140ms ease-out;
 }
 html:not(.desk) body.powa-app #messagesArea .msg-inbox-row + .msg-inbox-row::before { content: ''; position: absolute; top: 0; left: 72px; right: 0; height: 1px; background: var(--ca-hair); }
@@ -1892,7 +1899,8 @@ html:not(.desk) body.powa-app #messagesArea .msg-inbox-badge {
 }
 html[data-theme="light"]:not(.desk) body.powa-app #messagesArea .msg-inbox-badge { background: #0c7a45; color: #fff; }
 /* a voice note's preview: the app's label with a small play glyph in the Messages green (Home's .ca-vplay) */
-html:not(.desk) .msg-vplay { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 6px; border-radius: 50%; vertical-align: -2px; color: var(--ca-msg); background: color-mix(in srgb, var(--ca-msg) 16%, transparent); }
+html:not(.desk) .msg-vplay { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 6px; border-radius: 50%; vertical-align: 1px; color: var(--ca-msg);   /* align 27 Nov: centred on the line (was 3 px low) */
+  background: color-mix(in srgb, var(--ca-msg) 16%, transparent); }
 html:not(.desk) .msg-vplay svg { width: 8px; height: 8px; margin-left: 1px; fill: currentColor; }
 /* the first visit's shape while the one read is out */
 html:not(.desk) .msg-skel .msg-sk-head { display: flex; flex-direction: column; gap: 10px; padding: 6px 4px 24px; }
@@ -1910,7 +1918,8 @@ html:not(.desk) .msg-skel .ca-sk-av.is-44 { flex: none; width: 44px; height: 44p
 @media (max-width: 720px) {
   html.native:not(.desk) body.powa-app:has(section[data-pane="messages"]:not(.hidden) .msg-inbox.is-detail-open) .msg-inbox.is-detail-open .msg-inbox-detail-head {
     display: flex; align-items: center; gap: 10px; min-height: calc(env(safe-area-inset-top, 0px) + 56px);
-    padding: calc(env(safe-area-inset-top, 0px) + 6px) 16px 8px 8px; background: rgba(6, 6, 8, 0.86);
+    padding: calc(env(safe-area-inset-top, 0px) + 6px) 16px 8px 16px; background: rgba(6, 6, 8, 0.86);   /* align 27 Nov: Back's disc on the 16 gutter (was 8) */
+ 
   }
   html.native[data-theme="light"]:not(.desk) body.powa-app:has(section[data-pane="messages"]:not(.hidden) .msg-inbox.is-detail-open) .msg-inbox.is-detail-open .msg-inbox-detail-head { background: rgba(255, 255, 255, 0.9); }
   html.native:not(.desk) body.powa-app .msg-inbox.is-detail-open .msg-inbox-detail { padding-top: 72px; }
@@ -1988,11 +1997,11 @@ html:not(.desk) body.powa-app .msg-card .mc-best-lift .lift-dot.lift-deadlift { 
 /* a voice note: their play in the Messages green, yours on your tint; the speed a 44 pt target */
 html:not(.desk) body.powa-app .msg-row.theirs .vn-play { background: var(--ca-msg); color: #04140c; }
 html[data-theme="light"]:not(.desk) body.powa-app .msg-row.theirs .vn-play { background: #0c7a45; color: #fff; }
-html:not(.desk) body.powa-app .msg-bubble.is-voice { min-width: 248px; padding: 8px 12px 8px 8px; }
+html:not(.desk) body.powa-app .msg-bubble.is-voice { min-width: 248px; padding: 8px 12px 8px 10px; }   /* align 27 Nov: play 10 from the bubble's side as from its top (was 8 / 10) */
 html:not(.desk) body.powa-app .vn-time { font-size: 13px; font-weight: 600; opacity: 1; }
 html:not(.desk) body.powa-app .vn-speed { position: relative; height: 32px; font-size: 13px; }
 html:not(.desk) body.powa-app .vn-speed::after { content: ''; position: absolute; inset: -6px -2px; }
-html:not(.desk) body.powa-app .msg-bubble.is-voice .msg-meta { padding-left: 6px; }
+html:not(.desk) body.powa-app .msg-bubble.is-voice .msg-meta { padding-left: 4px; }   /* the time stays on the other bubbles' text edge (14 in) */
 
 /* reactions: the pill on a bubble's shoulder and the picker, on the app's raised material */
 html:not(.desk) body.powa-app .msg-react { height: 28px; padding: 0 8px; background: var(--pl-raise); color: var(--text-2); box-shadow: 0 0 0 2.5px var(--bg), 0 4px 10px -4px rgba(0, 0, 0, 0.7); animation: none; }
@@ -2078,7 +2087,8 @@ html:not(.desk) body.powa-app #clubArea .club-hero::before, html:not(.desk) body
 html:not(.desk) body.powa-app #clubArea .club-crest { width: 56px; height: 56px; border-radius: 16px; background: color-mix(in srgb, var(--ca-gold) 15%, transparent); color: var(--ca-gold); font-family: var(--font-body); font-stretch: 100%; font-size: 20px; font-weight: 800; box-shadow: none; }
 html:not(.desk) body.powa-app #clubArea .club-hero .ui-hero-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
 html:not(.desk) body.powa-app #clubArea .club-hero-name { font-family: var(--font-body); font-stretch: 100%; font-size: 22px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
-html:not(.desk) body.powa-app #clubArea .club-invite-icon { position: relative; width: 36px; height: 36px; background: var(--pl-inset-2); color: var(--text-2); box-shadow: none; transition: transform var(--pl-d-press) var(--pl-spring), background-color 150ms ease-out; }
+html:not(.desk) body.powa-app #clubArea .club-invite-icon { position: relative; width: 36px; height: 36px; margin: -3px 0 0;   /* align 27 Nov: the disc 17 from the card's top and its side (was 17 / 13, 4 px past the content edge) */
+  background: var(--pl-inset-2); color: var(--text-2); box-shadow: none; transition: transform var(--pl-d-press) var(--pl-spring), background-color 150ms ease-out; }
 html:not(.desk) body.powa-app #clubArea .club-invite-icon::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
 html:not(.desk) body.powa-app #clubArea .club-invite-icon svg { width: 18px; height: 18px; }
 html:not(.desk) body.powa-app #clubArea .club-invite-icon:active { transform: scale(0.92); transition-duration: 90ms; }
@@ -2090,7 +2100,8 @@ html:not(.desk) body.powa-app #clubArea .cs-txt { order: -1; flex: 1 0 100%; fon
 html:not(.desk) body.powa-app #clubArea :is(.club-spot) { border-radius: 20px; }
 
 /* -- a training buddy, a request: one row on a surface, its answer a graphite pill */
-html:not(.desk) body.powa-app #clubArea :is(.club-buddy, .club-req-row) { margin-top: 12px; padding: 12px 14px 12px 16px; gap: 12px; background: var(--ca-card); border: 1px solid var(--ca-edge); border-radius: 20px; box-shadow: var(--pl-lip); }
+html:not(.desk) body.powa-app #clubArea :is(.club-buddy, .club-req-row) { margin-top: 12px; padding: 12px 16px;   /* align 27 Nov: right 14 -> 16, as the left */
+  gap: 12px; background: var(--ca-card); border: 1px solid var(--ca-edge); border-radius: 20px; box-shadow: var(--pl-lip); }
 html:not(.desk) body.powa-app #clubArea .cbud-av { width: 40px; height: 40px; font-size: 15px; font-weight: 800; }
 html:not(.desk) body.powa-app #clubArea .cbud-t b { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 html:not(.desk) body.powa-app #clubArea .cbud-t span { font-size: 13px; color: var(--text-3); }
@@ -2106,7 +2117,8 @@ html:not(.desk) body.powa-app #clubArea .ui-seg.club-rank-seg { margin-top: 16px
 html:not(.desk) body.powa-app #clubArea .ui-seg.club-rank-seg button { font-size: 13px; }
 
 /* -- the composer: you, Share a lift, and the screen's one red + */
-html:not(.desk) body.powa-app #clubArea .club-compose { margin-top: 16px; min-height: 68px; padding: 12px 12px 12px 16px; gap: 12px; background: var(--ca-card); border: 1px solid var(--ca-edge); border-radius: 20px; box-shadow: var(--pl-lip); }
+html:not(.desk) body.powa-app #clubArea .club-compose { margin-top: 16px; min-height: 68px; padding: 12px 16px;   /* align 27 Nov: the + 16 from the right edge, as the face from the left (was 12) */
+  gap: 12px; background: var(--ca-card); border: 1px solid var(--ca-edge); border-radius: 20px; box-shadow: var(--pl-lip); }
 html:not(.desk) body.powa-app #clubArea .club-compose .cp-av { width: 40px; height: 40px; font-size: 15px; font-weight: 800; }
 html:not(.desk) body.powa-app #clubArea .club-compose .cc-text { font-size: 17px; font-weight: 500; color: var(--text-3); }
 html:not(.desk) body.powa-app #clubArea .club-compose .cc-plus { width: 44px; height: 44px; background: var(--pl-red); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), inset 0 -1px 0 rgba(0, 0, 0, 0.18); }
@@ -2705,4 +2717,4 @@ html:not([data-theme="light"]):not(.desk) body.powa-app[data-accent="fire"] .das
 /* Templates: Bring a program in is a row in its own card under the list (a tile, its words, a chevron), the other way in
    the quiet line under it */
 html:not(.desk) .cp-tpl-implist { margin-top: 16px; }
-html:not(.desk) .cp-tpl-hint.cp-tpl-hint-or { margin: 10px 4px 0; }
+html:not(.desk) .cp-tpl-hint.cp-tpl-hint-or { margin: 10px 0 0; }   /* align 27 Nov: 20 -> 16, the cards' edge */

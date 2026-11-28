@@ -726,7 +726,7 @@ html.native:not(.desk) .ai-send { width: 40px; height: 40px; border-radius: 50%;
 /* the sheet: a plain one, like the laptop's. Your question is a quiet bubble; a number in an answer is ink. */
 html:not(.desk) body.powa-app .ai-panel :is(.ai-head-mark, .ai-msg-av) { display: none; }
 @media (max-width: 480px) { html:not(.desk) body.powa-app .ai-panel { border-radius: 22px 22px 0 0; } }
-html:not(.desk) body.powa-app .ai-panel .ai-head { gap: 10px; padding: 16px 12px 12px 20px; }
+html:not(.desk) body.powa-app .ai-panel .ai-head { gap: 10px; padding: 16px 16px 12px; }   /* align 27 Nov: title 21 -> 17 and Close ending at 376, on the body's edges (was 380) */
 html:not(.desk) body.powa-app .ai-panel .ai-head-title { font-family: var(--font-body); font-stretch: 100%; font-size: 22px; font-weight: 800; letter-spacing: -0.01em; line-height: 1.2; text-transform: none; }
 html:not(.desk) body.powa-app .ai-panel .ai-head-sub { margin-top: 2px; font-size: 15px; line-height: 1.35; color: var(--text-3); }
 html:not(.desk) body.powa-app .ai-panel .ai-mode-pill { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--ask-inset-2); color: var(--text-2); font-size: 13px; font-weight: 600; }
