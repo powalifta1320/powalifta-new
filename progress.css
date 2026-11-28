@@ -138,3 +138,11 @@
   #progressArea button.pg-lrow:hover, #progressArea .pg-tool:hover { background: var(--fill-1); }
 }
 :is(#progressArea button.pg-lrow, #progressArea .pg-tool, #progressArea .pg-pct):focus-visible { outline: 2px solid var(--text); outline-offset: -2px; }
+
+/* ---- one gutter (27 Nov, alignment pass, measured at 393): the head (Total, its meta, Stronger than, Estimated now),
+   the section heads, the ledger rows, the note and This week sat 2 px inside the gutter (18 / 375) where the
+   sub-tabs, the chips and the tool tiles start at 16 and end at 377. Now all on 16 / 377. ---- */
+@media (max-width: 900px) {
+  #progressArea .pg-head, #progressArea .pg-key, #progressArea .pg-lrow, #progressArea .pg-week { padding-left: 0; padding-right: 0; }
+  #progressArea .pg-ov .pg-h, #progressArea .pg-note { margin-left: 0; margin-right: 0; }
+}

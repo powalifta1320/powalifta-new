@@ -173,3 +173,14 @@ html body.powa-app #clubArea.club-flat .club-link { min-height: 44px; padding: 0
   html body.powa-app #clubArea.club-flat :is(.club-compose, .club-row, .club-invite-icon),
   html body.powa-app #challengeArea.club-flat .chl-mine { transition: none; }
 }
+
+/* ---- one gutter (27 Nov, alignment pass, measured at 393): the challenge row, the buddy row, the composer, every
+   post, the board's rows and note, the records and the foot sat 2 px inside the gutter (icons and faces at 18,
+   numbers ending at 375) where the crest, the description and the Feed | Board switch start at 16 and end at 377;
+   the stacked faces started at 15 (the stack's 8 px pad against each face's -9 px). Now all on 16 / 377. ---- */
+@media (max-width: 900px) {
+  html body.powa-app #challengeArea.club-flat .chl-card.chl-mine,
+  html body.powa-app #clubArea.club-flat :is(.club-buddy, .club-compose, .cp-card, .cp-card.is-pr, .club-ch, .club-champ, .club-board .club-row, .crec) { padding-left: 0; padding-right: 0; }
+  html body.powa-app #clubArea.club-flat :is(.club-board-note, .club-foot) { margin-left: 0; margin-right: 0; }
+  html body.powa-app #clubArea.club-flat .club-stack .cs-avs { padding-left: 9px; }
+}

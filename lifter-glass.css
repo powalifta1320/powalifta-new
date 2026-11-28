@@ -320,3 +320,19 @@ html.lg body.powa-app .today-strip-wrap.has-more:not(.at-end) > .today-strip {
   html.lg:not(#_) body.powa-app :is(.ui-sheet, .modal) { background: #131318; }
   html.lg body.powa-app :is(.ui-sheet-veil, .modal-backdrop) { -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+/* ---- alignment pass (27 Nov, measured at 393 in the app layout): inside the lifter's sheets, words above or under a
+   box start on the box's edge. These notes and labels kept 4 px side margins (text at 21, ending at 372) where the
+   sheet's title, fields, lists and switches start at 17 and end at 376; the meet sheet's empty countdown kept 2 px
+   (19). Notifications, Profile, Meet day, Which days, Feedback, Plates and the challenge board. This file loads on
+   athlete.html only, so the coach's sheets are untouched. ---- */
+@media (max-width: 900px) {
+  body.powa-app .settings-sheet .set-sheet-box > :is(p.dim, p.text-sm:first-child, .dim.text-sm:first-child, p.text-xs, p[style*="opacity"]),
+  body.powa-app .ui-sheet .ui-sheet-note,
+  body.powa-app .meet-sheet .meet-strat-sub,
+  body.powa-app .bwk-sheet .bwk-pl,
+  body.powa-app .fb-sheet :is(.fb-label, .fb-meta),
+  body.powa-app .gp-sheet .pm-note.gp-preview,
+  body.powa-app .chl-sheet .chl-note { margin-left: 0; margin-right: 0; }
+  html:not(.desk) body.powa-app .meet-sheet .meet-count:has(.mcd-empty) { padding-left: 0; padding-right: 0; }
+}
