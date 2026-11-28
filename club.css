@@ -187,4 +187,8 @@ html body.powa-app #clubArea.club-flat .club-link { min-height: 44px; padding: 0
      7 px inside the right edge the share button, Nudge and + end on (377). Now their ink ends there too. */
   html body.powa-app #challengeArea.club-flat .chl-card.chl-mine > svg:last-child { transform: translateX(6.7px); }   /* the row is a grid: a margin does not move the arrow in its cell */
   html body.powa-app #clubArea.club-flat .cp-more { margin-right: -11.4px; }
+  /* and what starts a row starts on it: the challenge's trophy is a bare 20 px drawing, and it sat centred in a 24 px
+     slot (at 18). The slot is the drawing's own width now, the words 12 px after it as before. */
+  html body.powa-app #challengeArea.club-flat .chl-card.chl-mine { grid-template-columns: 20px minmax(0, 1fr) 18px; }
+  html body.powa-app #challengeArea.club-flat .chl-mine-ic { width: 20px; }
 }

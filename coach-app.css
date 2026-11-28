@@ -2189,7 +2189,7 @@ html:not(.desk) body.powa-app #clubArea .crec-val small { font-size: 13px; }
 html:not(.desk) body.powa-app #clubArea .crec-who { font-size: 13px; }
 
 /* -- the foot: the club's code, Manage, Leave, Report as 44 pt words */
-html:not(.desk) body.powa-app #clubArea .club-foot { align-items: center; margin-top: 24px; padding: 0; gap: 4px 16px; }   /* 27 Nov: the club's code starts on the gutter (it sat 4 px inside the foot, itself 2 px in) */
+html:not(.desk) body.powa-app #clubArea .club-foot { align-items: center; margin-top: 24px; margin-left: 0; margin-right: 0; padding: 0; gap: 4px 16px; }   /* 27 Nov: the club's code starts on the gutter (it sat 4 px inside the foot, itself 2 px in) */
 html:not(.desk) body.powa-app #clubArea .club-code { font-family: var(--font-num); font-size: 13px; font-weight: 600; color: var(--text-3); letter-spacing: 0.02em; }
 html:not(.desk) body.powa-app #clubArea .club-link { min-height: 44px; padding: 0 2px; font-size: 15px; font-weight: 600; color: var(--text-2); }
 
