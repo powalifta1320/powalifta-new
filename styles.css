@@ -10470,6 +10470,9 @@ body.powa-app .club-podium .cpd-av { box-shadow: 0 0 0 3px var(--bg, #050506), 0
    iOS grouped rows with switches instead of a web form with checkboxes. */
 .settings-sheet .set-sheet-box > p.text-sm:first-child, .settings-sheet .set-sheet-box > .dim.text-sm:first-child { margin: 18px 4px 6px; font-size: var(--fs-meta, 13px); font-weight: 600; color: var(--text-3); text-transform: none; letter-spacing: 0; }
 .settings-sheet .set-sheet-box > p.text-xs { margin: 0 4px 10px; font-size: var(--fs-meta, 13px); line-height: 1.45; color: var(--text-3); }
+/* Phone and app (27 Nov): a settings sheet's group names and notes start on the same edge as its switches and fields
+   (they sat 4 px inside it: 21 against 17), in the coach's sheets as in the lifter's. */
+html:not(.desk) .settings-sheet .set-sheet-box > :is(p.text-sm:first-child, .dim.text-sm:first-child, p.text-xs, p.dim) { margin-left: 0; margin-right: 0; }
 .settings-sheet .email-pref-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0; padding: 13px 14px; background: var(--bg-2, #161619); border: 0; border-radius: 0; }
 .settings-sheet .email-pref-row:first-of-type { border-radius: var(--r-inner) var(--r-inner) 0 0; }
 .settings-sheet .email-pref-row:last-of-type { border-radius: 0 0 var(--r-inner) var(--r-inner); }
