@@ -125,6 +125,47 @@ function firstSessionToReview(athleteId, today) {
   return { date, sets: _logsOf(athleteId).length };
 }
 window.firstSessionToReview = firstSessionToReview;
+// The sessions a coach can comment on, newest first (audit 8 Dec: a reply box hung only off a lifter's note, and most
+// sessions have none, so a coach had nowhere to say anything about them). Every date with logged sets, plus any date
+// with a note of theirs; a date's note when there is one, else a stand-in { id: 'sess-…', note: '' } that the reply
+// card saves as a new row (DB.upsertCoachComment inserts one). dayId: the program day trained that date, when known.
+function coachSessionCards(athleteId, opts) {
+  const limit = (opts && opts.limit) || 8;
+  const s = Store.get();
+  const notes = _ofAthlete(s.sessionNotes, athleteId);
+  const byDate = new Map();
+  notes.forEach(n => {
+    const d = String(n.date || '').slice(0, 10);
+    const has = n.note && String(n.note).trim();
+    if (!byDate.has(d) || has) byDate.set(d, n);
+  });
+  const dates = new Set();
+  logDateSet(athleteId).forEach(d => dates.add(String(d).slice(0, 10)));
+  notes.forEach(n => { if (n.note && String(n.note).trim()) dates.add(String(n.date || '').slice(0, 10)); });
+  const prog = (s.programs || []).find(p => p.athleteId === athleteId);
+  const dayOn = (d) => {
+    for (const w of ((prog && prog.weeks) || [])) for (const day of (w.days || [])) {
+      if ((day.exercises || []).some(e => (e.sets || []).some(x => x.completed && String(x.completedAt || '').slice(0, 10) === d))) return day.id;
+    }
+    return null;
+  };
+  return [...dates].filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort().reverse().slice(0, limit)
+    .map(d => byDate.get(d) || { id: 'sess-' + athleteId + '-' + d, athleteId, date: d, weekId: null, dayId: dayOn(d), note: '', coachComment: null });
+}
+window.coachSessionCards = coachSessionCards;
+// Tell the lifter the coach said something on a session (the reply used to be silent, though the notification
+// switch promises "Get a ping when your coach replies"). Fire and forget, never in the demo. → true when sent.
+function pushLifterCoachComment(coach, athleteId, date, comment) {
+  try {
+    if (window._demoMode || !coach || !athleteId || !comment) return false;
+    if (typeof DB === 'undefined' || !DB || typeof DB.sendPush !== 'function') return false;
+    const who = String(coach.name || '').trim().split(/\s+/)[0] || 'Your coach';
+    const body = String(comment).replace(/\s+/g, ' ').trim();
+    Promise.resolve(DB.sendPush({ toUserId: athleteId, title: who + ' commented on your session', body: body.length > 140 ? body.slice(0, 139) + '…' : body,
+      url: '/athlete.html', tag: 'powa-cc-' + athleteId + '-' + String(date || '').slice(0, 10), category: 'messages' })).catch(() => {});
+    return true;
+  } catch (e) { return false; }
+}
 // Every other per-lifter list the desk reads (check-in answers, check-ins, notes, pain, health,
 // food, weigh-ins, meets), grouped the same way: rebuilt when the list, its length or the Store
 // version moves. Rows are read live, never copied, so a field changed in place still shows.
@@ -4055,7 +4096,8 @@ async function persistDeleteLog(id) {
 }
 async function persistAddInvite(inv)      { if (window._demoMode) return; try { await DB.addInvite(inv); } catch (e) { console.error('addInvite', e); toast('Could not save invite'); } }
 async function persistDeleteInvite(code)  { if (window._demoMode) return; try { await DB.deleteInvite(code); } catch (e) { console.error('deleteInvite', e); } }
-async function persistAddNote(n)          { if (window._demoMode) return; try { await DB.addNote(n); } catch (e) { console.error('addNote', e); } }
+// → true when the note reached the server; false when it waits in the outbox (it used to be dropped, 8 Dec).
+async function persistAddNote(n)          { if (window._demoMode) return true; try { await DB.addNote(n); return true; } catch (e) { console.error('addNote', e); _enqueueOutbox('note', n, 'note:' + n.id); return false; } }
 async function persistGoals(g)            { if (window._demoMode) return; try { await DB.upsertGoals(g); } catch (e) { console.error('goals', e); _enqueueOutbox('goals', g, 'goals:' + (g.athleteId || g.id || 'me')); if (!(await _askCodeIfRefused(e))) toast('No connection: saved on this device, will sync'); } }
 async function persistBw(b)               { try { if (window.PowaHealthJS) PowaHealthJS.weightSaved(b); } catch (e) {}   // Apple Health (on the phone, when on)
                                            if (window._demoMode) return; try { await DB.upsertBw(b); } catch (e) { console.error('bw', e); _enqueueOutbox('bw', b, 'bw:' + (b.athleteId || '') + ':' + (b.date || '')); if (!(await _askCodeIfRefused(e))) toast('No connection: saved on this device, will sync'); } }
@@ -4272,6 +4314,9 @@ const _OUTBOX_DISPATCH = {
   deleteRest: (p) => DB.deleteRest(p.athleteId, p.date),
   deleteLog:  (p) => DB.deleteLog(p.id),   // a set deleted while its own send was landing (flushPendingLogs)
   updateLog:  (p) => DB.updateLog(p.id, p),   // a set rated after it was logged (persistUpdateLog)
+  // a session note for the coach (persistAddNote, 8 Dec: a failed one was lost while the screen said "saved"). An
+  // insert that landed but whose answer never came back meets its own id on the retry: that is a success.
+  note:       (p) => DB.addNote(p).catch(e => { if (e && (e.code === '23505' || /duplicate key/i.test(e.message || ''))) return; throw e; }),
 };
 function _readOutbox()  { try { return JSON.parse(localStorage.getItem(_OUTBOX_KEY) || '[]'); } catch (e) { return []; } }
 function _writeOutbox(q){ try { localStorage.setItem(_OUTBOX_KEY, JSON.stringify(q)); } catch (e) {} }
@@ -4414,6 +4459,7 @@ function stuckChangeText(e, unit) {
     case 'deleteRest': return 'Rest day removed' + on;
     case 'deleteLog': return 'A set you undid (still on your account until this syncs)';
     case 'updateLog': return 'How hard a set was' + (Number(p.rpe) > 0 ? ': RPE ' + p.rpe : '');
+    case 'note': return 'Your note for your coach' + on;
     default: return 'A change';
   }
 }

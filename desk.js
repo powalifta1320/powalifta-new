@@ -3159,6 +3159,8 @@ function dkWsWeek(r) {
     // Their note on the session, where it was written.
     var nt = date ? notes.find(function (n) { return String(n.date).slice(0, 10) === date; }) : null;
     if (nt) { sec._noteDates[String(nt.date).slice(0, 10)] = 1; card.appendChild(dkSessNote(a, nt)); }
+    // A trained session without a note of theirs: a Comment of yours all the same (audit 8 Dec: only notes had a box).
+    else if (date && typeof logDateSet === 'function' && logDateSet(a.id).has(date)) card.appendChild(dkSessNote(a, { athleteId: a.id, date: date, note: '', coachComment: null }));
     list.appendChild(card);
   });
   if (!N && typeof dsBlockEnd === 'function') {
@@ -3183,16 +3185,18 @@ function dkWsWeek(r) {
 }
 // Their note on a session, answered in place.
 function dkSessNote(a, n) {
-  var box = el('div', { class: 'dk-sess-note' + (n.coachComment ? '' : ' is-waiting') });
+  var said = !!(n.note && String(n.note).trim());   // their words, or a session they left none on (8 Dec)
+  var box = el('div', { class: 'dk-sess-note' + (n.coachComment || !said ? '' : ' is-waiting') });
   box.insertAdjacentHTML('beforeend', DK_IC.messages);
   var t = el('div', { class: 'dk-sess-note-t' });
-  t.appendChild(el('p', {}, '“' + n.note + '”'));
+  if (said) t.appendChild(el('p', {}, '“' + n.note + '”'));
+  else if (!n.coachComment) t.appendChild(el('p', { class: 'dk-dim' }, 'No note from them'));
   if (n.coachComment) t.appendChild(el('p', { class: 'dk-sess-reply' }, n.coachComment));
   box.appendChild(t);
   if (!n.coachComment) {
-    var ans = dkBtn('Answer', { cls: 'dk-btn-sm', onClick: function () {
+    var ans = dkBtn(said ? 'Answer' : 'Comment', { cls: 'dk-btn-sm', onClick: function () {
       ans.remove();
-      var ta = el('textarea', { class: 'dk-ta dk-tn-ta', rows: '2', maxlength: '2000', 'aria-label': 'Your answer to their note' });
+      var ta = el('textarea', { class: 'dk-ta dk-tn-ta', rows: '2', maxlength: '2000', 'aria-label': said ? 'Your answer to their note' : 'Your comment on this session' });
       var send = dkBtn('Send', { cls: 'dk-btn-sm' });
       var go = function () {
         var body = ta.value.trim();
@@ -3688,9 +3692,12 @@ async function dkAnswerNote(athleteId, date, comment) {
   var me = _dkCoachMeId();
   try {
     if (!window._demoMode) await DB.upsertCoachComment({ athleteId: athleteId, date: date, coachId: me, comment: comment });
+    if (typeof pushLifterCoachComment === 'function') pushLifterCoachComment({ name: (getCurrentUser() || {}).name }, athleteId, date, comment);   // they hear (8 Dec)
     Store.update(function (st) {
       var t = (st.sessionNotes || []).find(function (nn) { return nn.athleteId === athleteId && nn.date === date; });
       if (t) { t.coachComment = comment; t.coachCommentAt = new Date().toISOString(); t.coachId = me; }
+      // a session they left no note on: the comment is a row of its own, as the server keeps it (upsertCoachComment)
+      else (st.sessionNotes = st.sessionNotes || []).push({ id: uid('note'), athleteId: athleteId, date: date, weekId: null, dayId: null, note: '', coachComment: comment, coachCommentAt: new Date().toISOString(), coachId: me });
     });
     toast(window._demoMode ? 'Answered in the demo. Nothing leaves this page.' : 'Answer sent');
     return true;

@@ -5453,10 +5453,12 @@ function renderProgressForAthlete() {
     });
   }
 
-  // Session notes: the athlete's words, then your reply (or a Reply button).
-  const notes = (s.sessionNotes || []).filter(n => n.athleteId === aid).sort((a, b) => b.date.localeCompare(a.date));
+  // Sessions: every logged session, with the athlete's words when they left some, then your reply (or a Reply
+  // button). A session without a note gets a Reply too (audit 8 Dec: only notes had one). See coachSessionCards.
+  const notes = typeof coachSessionCards === 'function' ? coachSessionCards(aid, { limit: 8 })
+    : (s.sessionNotes || []).filter(n => n.athleteId === aid).sort((a, b) => b.date.localeCompare(a.date));
   if (notes.length) {
-    area.appendChild(uiLabel('Session notes', { count: notes.length }));
+    area.appendChild(uiLabel('Sessions', { count: notes.length }));
     const days = ((s.programs.find(p => p.athleteId === aid) || {}).weeks || []).flatMap(w => w.days);
     notes.slice(0, 8).forEach(n => area.appendChild(_feedbackCard(aid, n, days)));
   }
@@ -5492,6 +5494,13 @@ function _feedbackCard(aid, n, days) {
     const t = el('div', { class: 'note-text' });
     t.textContent = n.note; // athlete-authored: text only
     card.appendChild(t);
+  } else {
+    // A session they left no words on (8 Dec): what they did, in one line, so the card isn't just a date.
+    const done = (typeof rosterLogsFor === 'function' ? rosterLogsFor(aid) : []).filter(l => String(l.date).slice(0, 10) === String(n.date).slice(0, 10));
+    if (done.length) {
+      const lifts = [...new Set(done.map(l => (l.exerciseName || l.lift || '').toString().toLowerCase()).filter(Boolean))].slice(0, 3);
+      card.appendChild(el('div', { class: 'note-text dim' }, done.length + (done.length === 1 ? ' set' : ' sets') + (lifts.length ? ' · ' + lifts.join(', ') : '')));
+    }
   }
   const reply = el('div', { class: 'fb-reply' });
   card.appendChild(reply);
@@ -5501,7 +5510,7 @@ function _feedbackCard(aid, n, days) {
     const cur = (Store.get().sessionNotes || []).find(x => x.athleteId === aid && x.date === n.date);
     const text = cur && cur.coachComment ? cur.coachComment : '';
     if (!text) {
-      const b = el('button', { class: 'ui-btn-soft fb-reply-btn', type: 'button' }, 'Reply');
+      const b = el('button', { class: 'ui-btn-soft fb-reply-btn', type: 'button' }, n.note ? 'Reply' : 'Comment');
       b.addEventListener('click', edit);
       reply.appendChild(b);
       return;
@@ -5521,7 +5530,7 @@ function _feedbackCard(aid, n, days) {
     reply.innerHTML = '';
     const cur = (Store.get().sessionNotes || []).find(x => x.athleteId === aid && x.date === n.date);
     const box = el('div', { class: 'fb-edit' });
-    const ta = el('textarea', { class: 'fb-input', id: 'coachFb_' + aid + '_' + n.date, placeholder: 'Reply to this session', rows: '3' });
+    const ta = el('textarea', { class: 'fb-input', id: 'coachFb_' + aid + '_' + n.date, placeholder: n.note ? 'Reply to their note' : 'Say something about this session', rows: '3' });
     ta.value = cur && cur.coachComment ? cur.coachComment : '';
     box.appendChild(ta);
     const meta = el('span', { class: 'fb-meta' });
@@ -5556,6 +5565,7 @@ async function saveCoachFeedback(athleteId, date, textareaEl, metaEl) {
   if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
   try {
     if (!window._demoMode) await DB.upsertCoachComment({ athleteId, date, coachId: user.id, comment });
+    if (typeof pushLifterCoachComment === 'function') pushLifterCoachComment(user, athleteId, date, comment);   // they hear (8 Dec)
     // Update local Store so re-renders show fresh value without a full reload
     const s = Store.get();
     let n = (s.sessionNotes || []).find(nn => nn.athleteId === athleteId && nn.date === date);

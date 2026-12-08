@@ -7508,8 +7508,9 @@ async function saveSessionNote() {
   if (text) {
     const n = { id: uid('note'), athleteId: user.id, weekId: ctx.weekId, dayId: ctx.dayId, note: text, date: ctx.date || todayISO() };
     Store.update(s => { s.sessionNotes.push(n); });
-    await persistAddNote(n);
-    toast('Note saved for coach');
+    // Said only when it's true: a note that didn't reach the server waits on this phone and goes when it can (8 Dec).
+    const sent = await persistAddNote(n);
+    toast(sent === false ? 'Saved on this phone. It goes to your coach when you\'re back online.' : 'Note saved for coach');
   }
   document.getElementById('noteText').value = '';
   closeModal('noteModal');

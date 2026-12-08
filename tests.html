@@ -12436,6 +12436,62 @@ group('the first session (audit 8 Dec)');
   } finally { window.DB = realDB; window._demoMode = realDemo; resetState(); }
 })();
 
+/* ===========================================================
+   A comment on any session, notes kept, the lifter told (audit 8 Dec 2026)
+   =========================================================== */
+group('the coach\'s comment on a session (audit 8 Dec)');
+(() => {
+  const T0 = todayISO();
+  const ago = (n) => _addDaysISO(T0, -n);
+  const L = (id, date) => ({ id, athleteId: 'a1', lift: 'bench', variant: 'Competition', weight: 80, reps: 5, rpe: 8, e1rm: 93, e1rmComp: 93, date });
+  test('coachSessionCards: every logged date, newest first, their note when there is one, a stand-in when not', () => {
+    resetState();
+    seed({ athletes: [{ id: 'a1', name: 'Ana Ruiz', coachId: 'c1' }],
+      workoutLogs: [L('l1', ago(5)), L('l2', ago(5)), L('l3', ago(2)), L('l4', ago(0))],
+      sessionNotes: [{ id: 'n1', athleteId: 'a1', date: ago(2), note: 'Elbow felt off', coachComment: null },
+                     { id: 'n2', athleteId: 'a1', date: ago(9), note: 'Rest day thoughts', coachComment: null }],
+      programs: [{ id: 'p1', athleteId: 'a1', weeks: [{ id: 'w1', days: [{ id: 'd9', name: 'Bench Day', exercises: [{ id: 'e1', lift: 'bench', sets: [{ completed: true, completedAt: ago(0) + 'T10:00:00Z' }] }] }] }] }] });
+    const c = coachSessionCards('a1');
+    eq(c.map(x => x.date).join(), [ago(0), ago(2), ago(5), ago(9)].join(), 'logged dates and the note-only date, newest first');
+    eq(c[0].note, ''); eq(c[0].id, 'sess-a1-' + ago(0)); eq(c[0].dayId, 'd9', 'the program day trained that date');
+    eq(c[1].id, 'n1', 'their note for that date');
+    eq(c[2].dayId, null, 'no program day found: none');
+    eq(coachSessionCards('a1', { limit: 2 }).length, 2);
+    eq(coachSessionCards('nobody').length, 0);
+  });
+  test('coachSessionCards: a coach comment row on a note-less date stands for that date', () => {
+    resetState();
+    seed({ athletes: [{ id: 'a1', name: 'Ana', coachId: 'c1' }], workoutLogs: [L('l1', ago(1))],
+      sessionNotes: [{ id: 'cc', athleteId: 'a1', date: ago(1), note: '', coachComment: 'Solid' }] });
+    const c = coachSessionCards('a1');
+    eq(c.length, 1); eq(c[0].id, 'cc'); eq(c[0].coachComment, 'Solid');
+  });
+  const realDB = typeof DB === 'undefined' ? undefined : DB, realDemo = window._demoMode, realUser = window._user;
+  try {
+    const sent = [];
+    window.DB = { sendPush: (o) => { sent.push(o); return Promise.resolve({ ok: true }); } };
+    window._demoMode = false;
+    test('the lifter is told when the coach comments: messages, their own tag, a short body', () => {
+      eq(pushLifterCoachComment({ name: 'Sam Coach' }, 'a1', ago(1), 'Great bar speed. Add 2.5 next week.'), true);
+      eq(sent.length, 1);
+      eq(sent[0].toUserId, 'a1'); eq(sent[0].category, 'messages'); eq(sent[0].tag, 'powa-cc-a1-' + ago(1));
+      eq(sent[0].title, 'Sam commented on your session'); eq(sent[0].body, 'Great bar speed. Add 2.5 next week.');
+      pushLifterCoachComment({ name: '' }, 'a1', ago(1), 'x'.repeat(200));
+      eq(sent[1].title, 'Your coach commented on your session'); eq(sent[1].body.length, 140);
+      window._demoMode = true;
+      eq(pushLifterCoachComment({ name: 'Sam' }, 'a1', ago(1), 'hi'), false, 'never in the demo');
+      window._demoMode = false;
+      eq(pushLifterCoachComment({ name: 'Sam' }, 'a1', ago(1), ''), false, 'nothing to say');
+      eq(sent.length, 2);
+    });
+    // The failed save itself is async, so it is checked in test/journey.browser.mjs; here, what the queue knows.
+    test('a session note is a kind the outbox can send, and says what it is when stuck', () => {
+      eq(typeof _OUTBOX_DISPATCH.note, 'function');
+      eq(stuckChangeText({ kind: 'note', key: 'note:n1', payload: { id: 'n1', date: ago(0), note: 'Knee ok' } }, 'kg'), 'Your note for your coach, ' + ago(0));
+    });
+  } finally { window.DB = realDB; window._demoMode = realDemo; window._user = realUser; resetState(); }
+})();
+
 function render() {
   const sum = document.getElementById('summary');
   const total = T.pass + T.fail + T.skip;

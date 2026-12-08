@@ -135,6 +135,98 @@ async function open(url, o = {}) {
   await t.close();
 }
 
+/* ---------- Fix 3: a comment on any session (phone and laptop), notes kept, the lifter told ---------- */
+{
+  // The coach's phone: a lifter who trained without leaving a note still gets a Comment box on that session.
+  const t = await open('coach.html?demo=1');
+  const r = await t.page.evaluate(async () => {
+    const c = getCurrentUser().id, d = todayISO();
+    Store.update(s => {
+      s.athletes.push({ id: 'new-2', name: 'Ola Brandt', coachId: c, createdAt: Date.now() - 86400000 * 2 });
+      s.workoutLogs.push({ id: 'ob-1', athleteId: 'new-2', lift: 'bench', variant: 'Competition', weight: 60, reps: 5, rpe: 7, e1rm: 70, e1rmComp: 70, date: d });
+    });
+    const sent = [], saved = [];
+    window._demoMode = false;   // the real save path, with the server and the push stubbed
+    DB.upsertCoachComment = async (o) => { saved.push(o); return 'row-1'; };
+    DB.sendPush = async (o) => { sent.push(o); return { ok: true }; };
+    CoachApp.openLifterOn('new-2', 'notes');
+    await new Promise(res => setTimeout(res, 900));
+    const btn = [...document.querySelectorAll('.fb-reply-btn')].find(b => /Comment/.test(b.textContent));
+    if (!btn) return { btn: false, text: (document.querySelector('[data-pane="lifter"]') || document.body).innerText.slice(0, 200) };
+    btn.click();
+    await new Promise(res => setTimeout(res, 150));
+    const ta = document.querySelector('textarea.fb-input');
+    ta.value = 'Good first day. Keep the bar path tight.';
+    ta.parentNode.querySelector('button').click();
+    await new Promise(res => setTimeout(res, 600));
+    const row = Store.get().sessionNotes.find(n => n.athleteId === 'new-2' && n.date === d);
+    window._demoMode = true;
+    return { btn: true, placeholder: ta.placeholder, saved, sent, row: row ? { note: row.note, cc: row.coachComment } : null, first: firstSessionToReview('new-2') };
+  });
+  ok(r.btn, 'the phone: a session with no note has a Comment button', r.text);
+  if (r.btn) {
+    ok(r.placeholder === 'Say something about this session', 'the box asks for a comment, not a reply', r.placeholder);
+    ok(r.saved.length === 1 && r.saved[0].athleteId === 'new-2' && r.saved[0].comment === 'Good first day. Keep the bar path tight.', 'saved with the server call that makes a row');
+    ok(r.sent.length === 1 && r.sent[0].toUserId === 'new-2' && r.sent[0].category === 'messages', 'the lifter is pinged', JSON.stringify(r.sent[0] || {}));
+    ok(r.row && r.row.note === '' && r.row.cc === 'Good first day. Keep the bar path tight.', 'the comment is in the coach\'s data');
+    ok(r.first === null, 'and the first-session job is done');
+  }
+  ok(t.errors.length === 0, 'no script errors on the coach\'s phone', t.errors[0]);
+  await t.close();
+
+  // The lifter sees it on Train for that date.
+  const l = await open('athlete.html?demo=1');
+  const seen = await l.page.evaluate(async () => {
+    const d = todayISO(), me = getCurrentUser().id;
+    // the demo's own note for today goes first, so the comment shown can only be this one
+    Store.update(s => { s.sessionNotes = s.sessionNotes.filter(n => !(n.athleteId === me && n.date === d)); s.sessionNotes.push({ id: 'cc-1', athleteId: me, date: d, note: '', coachComment: 'Lovely session. Same again Thursday.' }); });
+    renderToday();
+    await new Promise(res => setTimeout(res, 500));
+    return document.querySelector('[data-pane="today"]').innerText.includes('Lovely session. Same again Thursday.');
+  });
+  ok(seen, 'the lifter: the coach\'s comment shows on Train for that date');
+  // A note that fails to save waits in the outbox and the screen says so; a retry that meets its own id counts.
+  const q = await l.page.evaluate(async () => {
+    const realAdd = DB.addNote;
+    window._demoMode = false;
+    localStorage.removeItem('powa-outbox');
+    DB.addNote = () => Promise.reject(new Error('Failed to fetch'));
+    const n = { id: 'note-x', athleteId: getCurrentUser().id, date: todayISO(), note: 'Knee ok' };
+    const first = await persistAddNote(n);
+    const box = JSON.parse(localStorage.getItem('powa-outbox') || '[]');
+    DB.addNote = () => Promise.reject(Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' }));
+    let dupOk = true; try { await _OUTBOX_DISPATCH.note(n); } catch (e) { dupOk = false; }
+    DB.addNote = () => Promise.resolve();
+    const second = await persistAddNote(Object.assign({}, n, { id: 'note-y' }));
+    DB.addNote = realAdd; window._demoMode = true; localStorage.removeItem('powa-outbox');
+    return { first, kinds: box.map(e => e.kind + ':' + e.key), dupOk, second };
+  });
+  ok(q.first === false && q.kinds.join() === 'note:note:note-x', 'a note that fails waits in the outbox', JSON.stringify(q.kinds));
+  ok(q.dupOk, 'a retry that meets its own id is a success');
+  ok(q.second === true, 'a note that saves says so');
+  ok(l.errors.length === 0, 'no script errors on the lifter\'s app', l.errors[0]);
+  await l.close();
+
+  // The laptop: the week view offers Comment on a trained session that has no note.
+  const k = await open('coach.html?demo=1', { phone: false });
+  const dk = await k.page.evaluate(async () => {
+    // Arjun's week as the laptop draws it (dkWorkspace): his trained days, with every note of his on them taken away.
+    const id = 'demo-a1', r = dkRow(id);
+    if (!r) return { none: true };
+    const prog = Store.get().programs.find(p => p.athleteId === id);
+    const trained = [];
+    (prog.weeks || []).forEach(w => (w.days || []).forEach(d => { const x = dkSessDate(d); if (x) trained.push(x); }));
+    Store.update(s => { s.sessionNotes = s.sessionNotes.filter(n => n.athleteId !== id); trained.forEach((x, i) => s.workoutLogs.push({ id: 'dk-' + i, athleteId: id, lift: 'squat', variant: 'Competition', weight: 100, reps: 3, rpe: 8, e1rm: 110, e1rmComp: 110, date: x })); });
+    const ws = dkWorkspace(dkRow(id) || r, { mode: 'page' });
+    document.body.appendChild(ws);
+    const notes = [...ws.querySelectorAll('.dk-sess-note')];
+    return { trained: trained.length, cards: notes.length, btns: notes.map(n => (n.querySelector('.dk-btn') || {}).textContent || ''), words: notes.map(n => n.innerText.slice(0, 40)) };
+  });
+  ok(!dk.none && dk.cards > 0 && dk.btns.every(b => b.trim() === 'Comment'), 'the laptop: each trained session with no note has a Comment button', JSON.stringify(dk).slice(0, 200));
+  ok(k.errors.length === 0, 'no script errors on the laptop', k.errors[0]);
+  await k.close();
+}
+
 await browser.close();
 if (server) server.kill();
 console.log(fails ? `\n${fails} failed` : '\nall passed');

@@ -1728,12 +1728,14 @@
     if (!host || !hasDom || typeof el !== 'function') return;
     var a = r.athlete, s = store(), u = me() || {};
     host.innerHTML = '';
-    var notes = (s.sessionNotes || []).filter(function (n) { return n.athleteId === a.id && n.note && String(n.note).trim(); }).sort(function (x, y) { return String(y.date).localeCompare(String(x.date)); });
+    // Every logged session, with their note when there is one: a session without a note gets a Reply too (8 Dec).
+    var notes = typeof coachSessionCards === 'function' ? coachSessionCards(a.id, { limit: 8 })
+      : (s.sessionNotes || []).filter(function (n) { return n.athleteId === a.id && n.note && String(n.note).trim(); }).sort(function (x, y) { return String(y.date).localeCompare(String(x.date)); });
     var days = (((s.programs || []).find(function (p) { return p.athleteId === a.id; }) || {}).weeks || []).reduce(function (all, w) { return all.concat(w.days || []); }, []);
     var any = false;
     if (notes.length && typeof _feedbackCard === 'function') {
       any = true;
-      host.appendChild(el('h3', { class: 'ca-h3' }, 'Session notes'));
+      host.appendChild(el('h3', { class: 'ca-h3' }, 'Sessions'));
       var box = el('div', { class: 'ca-notes' });
       notes.slice(0, 8).forEach(function (n) { box.appendChild(_feedbackCard(a.id, n, days)); });
       host.appendChild(box);
