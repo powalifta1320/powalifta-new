@@ -166,6 +166,34 @@ function pushLifterCoachComment(coach, athleteId, date, comment) {
     return true;
   } catch (e) { return false; }
 }
+// The coach's word a lifter should still find on Train (staging run, 8 Dec: after the session Train moves on to the
+// next one, and the comment was only drawn inside the commented day). The newest comment on one of their sessions
+// from the last `maxDays` days, written on or after the last day they trained: it stays on Train until they train
+// on a later day, then lives in the Coach tab and the bell. Dates are the lifter's local ones. → the note, or null.
+function coachWordSince(notes, logs, athleteId, today, maxDays) {
+  if (!athleteId || !today) return null;
+  const days = maxDays == null ? 7 : maxDays;
+  const day = (x) => String(x || '').slice(0, 10);
+  let last = '';
+  (logs || []).forEach(l => { if (l && l.athleteId === athleteId) { const d = day(l.date); if (d <= today && d > last) last = d; } });
+  const from = _addDaysISO(today, -days);
+  // Newest first: the day it was written, then the time (a row without one comes after one with it), then the session.
+  const newer = (a, b) => a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] > b[2];
+  let best = null, bestKey = null;
+  (notes || []).forEach(n => {
+    if (!n || n.athleteId !== athleteId || !String(n.coachComment || '').trim()) return;
+    const sd = day(n.date);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(sd) || sd > today || sd < from) return;
+    const at = n.coachCommentAt ? new Date(n.coachCommentAt) : null;
+    const ok = !!(at && !isNaN(at));
+    const said = ok ? isoLocal(at) : sd;   // the day the coach wrote it
+    if (last && said < last) return;       // they have trained since
+    const key = [said, ok ? at.toISOString() : '', sd];
+    if (!best || newer(key, bestKey)) { best = n; bestKey = key; }
+  });
+  return best;
+}
+window.coachWordSince = coachWordSince;
 // Every other per-lifter list the desk reads (check-in answers, check-ins, notes, pain, health,
 // food, weigh-ins, meets), grouped the same way: rebuilt when the list, its length or the Store
 // version moves. Rows are read live, never copied, so a field changed in place still shows.

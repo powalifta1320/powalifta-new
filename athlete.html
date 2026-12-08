@@ -4139,6 +4139,36 @@ function addExerciseToToday() {
 }
 window.addExerciseToToday = addExerciseToToday;
 
+// The coach's comment on a session, as Train shows it: their face, their name and every word (a long one folds; a
+// tap opens it). opts.ofDate: the comment is on another day's session than the one on screen, so the card says which.
+function coachNoteCard(note, opts) {
+  opts = opts || {};
+  const coach = (Store.get().coaches || []).find(c => c.id === user.coachId);
+  const coachName = coach ? coach.name : 'Your coach';
+  const n = el('button', { class: 'today-note tn-row tn-note', type: 'button', 'aria-expanded': 'false' });
+  const av = el('span', { class: 'ui-av tn-av', 'data-name': coachName }, initials(coachName));
+  if (coach && coach.avatarUrl) av.innerHTML = '<img src="' + escHtml(coach.avatarUrl) + '" alt="">';
+  n.appendChild(av);
+  const when = opts.ofDate ? ' · ' + sessionDayWord(note.date) : '';
+  n.insertAdjacentHTML('beforeend', '<span class="tn-body"><span class="tn-title">' + escHtml(coachName + when) + '</span><span class="tn-text">' + escHtml(note.coachComment) + '</span></span>');
+  n.addEventListener('click', () => { const o = n.classList.toggle('open'); n.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+  return el('div', { class: 'tn-group tn-coach' }, n);
+}
+// "today's session", "yesterday's session", "Tuesday's session".
+function sessionDayWord(iso) {
+  const d = String(iso || '').slice(0, 10), t = todayISO();
+  if (d === t) return 'today’s session';
+  if (d === _addDaysISO(t, -1)) return 'yesterday’s session';
+  return new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long' }) + '’s session';
+}
+// Train between sessions (ready to train, a rest day): the coach's last word since the lifter last trained, so a
+// comment written after the session is still in front of them when they open the app (app.js coachWordSince).
+function coachWordAlone(area, date) {
+  if (!user.coachId || date !== todayISO()) return;
+  const n = coachWordSince(Store.get().sessionNotes, (Store.get().workoutLogs || []).filter(l => l.athleteId === user.id), user.id, date);
+  if (n) area.appendChild(coachNoteCard(n, { ofDate: true }));
+}
+
 function renderToday() {
   refreshRestBtn();
   syncHomeWidget();   // the Home Screen widget shows the same session (native, debounced)
@@ -4169,6 +4199,7 @@ function renderToday() {
   if (isRestDay(user.id, date)) {
     renderTodayHeader(null, date, 'Rest day');
     _ciAlone();
+    coachWordAlone(area, date);
     const r = getRestDay(user.id, date);
     const card = el('div', { class: 'rest-day-card' });
     card.appendChild(el('h3', {}, 'Recovery counts'));
@@ -4230,6 +4261,7 @@ function renderToday() {
     }
     renderTodayHeader(cur, date, date === todayISO() ? 'Ready to train?' : 'Nothing logged');
     _ciAlone();
+    coachWordAlone(area, date);   // a comment written after the last session stays in view until the next one
     const e = el('div', { class: 'empty today-start' });
     const next = findNextIncompleteDay(date);
     // A session planned for a later day this week (a busy week's plan, or a pin) comes before the next
@@ -4346,19 +4378,9 @@ function renderToday() {
   const weekStart = mondayOf(sessionDate);
   const submitted = (Store.get().checkins || []).some(c => c.athleteId === user.id && c.weekStart === weekStart);
   const dayRows = [];
-  if (noteForToday) {
-    const coach = (Store.get().coaches || []).find(c => c.id === user.coachId);
-    const coachName = coach ? coach.name : 'Your coach';
-    const n = el('button', { class: 'today-note tn-row tn-note', type: 'button', 'aria-expanded': 'false' });
-    const av = el('span', { class: 'ui-av tn-av', 'data-name': coachName }, initials(coachName));
-    if (coach && coach.avatarUrl) av.innerHTML = '<img src="' + escHtml(coach.avatarUrl) + '" alt="">';
-    n.appendChild(av);
-    n.insertAdjacentHTML('beforeend', '<span class="tn-body"><span class="tn-title">' + escHtml(coachName) + '</span><span class="tn-text">' + escHtml(noteForToday.coachComment) + '</span></span>');
-    n.addEventListener('click', () => { const o = n.classList.toggle('open'); n.setAttribute('aria-expanded', o ? 'true' : 'false'); });
-    // The coach's words for this session get their own full-width card under the set card, every
-    // word on show (a 300px swipe tile cut them off at "Film the trip…"); only a very long note folds.
-    area.appendChild(el('div', { class: 'tn-group tn-coach' }, n));
-  }
+  // The coach's words for this session get their own full-width card under the set card, every
+  // word on show (a 300px swipe tile cut them off at "Film the trip…"); only a very long note folds.
+  if (noteForToday) area.appendChild(coachNoteCard(noteForToday));
   // The coach's latest voice note, playable right here (brief 4.4) until it's been heard.
   if (sessionDate === todayISO()) { const vr = coachVoiceRow(); if (vr) dayRows.push(vr); }
   // Readiness: before today's first set, one tap. A beat-up day keeps a small row.
@@ -4462,6 +4484,13 @@ window.addEventListener('powa:program-merged', () => {
 // why, until the next repaint.
 window.addEventListener('powa:live', (e) => {
   const d = (e && e.detail) || {};
+  // The coach commented (or this lifter's note came back from another device): Train draws the card, the bell counts it.
+  if ((d.items || []).some(it => it && it.kind === 'note')) {
+    const pane = document.getElementById('pane-today');
+    const typing = document.activeElement && pane && pane.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+    if (pane && !pane.classList.contains('hidden') && !typing && !document.querySelector('.modal-backdrop.open')) { try { renderToday(); } catch (x) {} }
+    try { if (typeof refreshSignalBadge === 'function') refreshSignalBadge(); } catch (x) {}
+  }
   const cur = getCurrentDay();
   if (!cur || !(d.days || []).includes(String(cur.week.id) + '|' + String(cur.day.id))) return;
   const area = document.getElementById('todayArea');

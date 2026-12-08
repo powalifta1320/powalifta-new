@@ -5114,6 +5114,9 @@ function _liveOpenOne(name) {
     const UI = ['INSERT', 'UPDATE'];
     if (name === 'prog') {
       on('programs', UI, (spec.role === 'coach' ? 'coach_id=eq.' : 'athlete_id=eq.') + spec.uid, 'program', _liveProgramRow);
+      // A lifter hears their coach's comment on a session as it is written (8 Dec: only a push or the next open
+      // told them). Their own rows only; RLS gives them nothing else anyway.
+      if (spec.role !== 'coach') on('session_notes', UI, 'athlete_id=eq.' + spec.uid, 'note', mapDbNote);
     } else {
       on('form_checks', UI, 'coach_id=eq.' + spec.uid, 'formcheck', mapDbFormCheck);
       on('checkin_answers', UI, 'coach_id=eq.' + spec.uid, 'answer', mapDbCheckinAnswer);

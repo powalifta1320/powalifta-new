@@ -185,6 +185,26 @@ async function open(url, o = {}) {
     return document.querySelector('[data-pane="today"]').innerText.includes('Lovely session. Same again Thursday.');
   });
   ok(seen, 'the lifter: the coach\'s comment shows on Train for that date');
+  // Between sessions (Ready to train, a rest day): the comment written since the last session, with its day.
+  const between = await l.page.evaluate(() => {
+    const me = getCurrentUser().id, d = todayISO(), y = _addDaysISO(d, -1);
+    // Trained yesterday, nothing since; the coach answered yesterday evening (every other note of theirs taken away).
+    Store.update(s => {
+      s.workoutLogs = s.workoutLogs.filter(x => !(x.athleteId === me && x.date >= y));
+      s.workoutLogs.push({ id: 'yw-1', athleteId: me, lift: 'squat', variant: 'Competition', weight: 100, reps: 5, rpe: 7, e1rm: 130, e1rmComp: 130, date: y });
+      s.sessionNotes = s.sessionNotes.filter(n => n.athleteId !== me);
+      s.sessionNotes.push({ id: 'yw-n', athleteId: me, date: y, note: '', coachComment: 'Strong yesterday. Rest well.', coachCommentAt: new Date(y + 'T20:00:00').toISOString() });
+    });
+    const box = document.createElement('div');
+    coachWordAlone(box, d);
+    const shown = box.innerText.replace(/\s+/g, ' ');
+    Store.update(s => { s.workoutLogs.push({ id: 'yw-2', athleteId: me, lift: 'bench', variant: 'Competition', weight: 60, reps: 5, rpe: 7, e1rm: 78, e1rmComp: 78, date: d }); });
+    const after = document.createElement('div');
+    coachWordAlone(after, d);
+    return { shown, after: after.innerText };
+  });
+  ok(/yesterday’s session/.test(between.shown) && between.shown.includes('Strong yesterday. Rest well.'), 'between sessions: the comment since the last session, with its day', between.shown.slice(0, 80));
+  ok(between.after === '', 'once they train again it leaves Train', between.after.slice(0, 60));
   // A note that fails to save waits in the outbox and the screen says so; a retry that meets its own id counts.
   const q = await l.page.evaluate(async () => {
     const realAdd = DB.addNote;

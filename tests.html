@@ -12497,6 +12497,58 @@ group('the coach\'s comment on a session (audit 8 Dec)');
   } finally { window.DB = realDB; window._demoMode = realDemo; window._user = realUser; resetState(); }
 })();
 
+/* ===========================================================
+   The coach's comment reaches Train (staging run, 8 Dec 2026): after the session Train shows the next one, so the
+   comment written since then has to be found there, and the lifter's app hears it as it is written.
+   =========================================================== */
+group('the coach\'s word on Train after the session (8 Dec)');
+(() => {
+  const T0 = todayISO();
+  const ago = (n) => _addDaysISO(T0, -n);
+  const L = (date, who) => ({ id: 'l-' + date + (who || ''), athleteId: who || 'me', lift: 'squat', weight: 100, reps: 5, rpe: 7, date });
+  const at = (iso, h) => new Date(iso + 'T' + String(h).padStart(2, '0') + ':00:00').toISOString();   // a local time on that day
+  const N = (id, date, comment, writtenOn, who) => ({ id, athleteId: who || 'me', date, note: '', coachComment: comment, coachCommentAt: writtenOn ? at(writtenOn, 20) : null });
+  test('a comment written the evening of the last session: on Train', () => {
+    const n = coachWordSince([N('n1', T0, 'Good first day', T0)], [L(T0)], 'me', T0);
+    eq(n && n.id, 'n1');
+  });
+  test('trained again on a later day: off Train (it stays in the Coach tab and the bell)', () => {
+    eq(coachWordSince([N('n1', ago(2), 'Good', ago(2))], [L(ago(2)), L(T0)], 'me', T0), null);
+    eq(coachWordSince([N('n1', ago(2), 'Good', ago(2))], [L(ago(2)), L(ago(1))], 'me', T0), null, 'yesterday counts too');
+  });
+  test('the coach answered an older session after a newer one: still news, so on Train', () => {
+    const n = coachWordSince([N('old', ago(3), 'Monday looked heavy', ago(0))], [L(ago(3)), L(ago(1))], 'me', T0);
+    eq(n && n.id, 'old');
+  });
+  test('the newest comment wins; other lifters, empty comments and old ones never show', () => {
+    const notes = [N('a', ago(2), 'First', ago(1)), N('b', ago(1), 'Second', ago(1)), N('x', ago(1), 'Not yours', ago(0), 'other'),
+      N('e', ago(0), '   ', ago(0)), N('old', ago(9), 'Long ago', ago(9))];
+    eq((coachWordSince(notes, [L(ago(2)), L(ago(1))], 'me', T0) || {}).id, 'b');
+    eq(coachWordSince([N('old', ago(9), 'Long ago', ago(9))], [L(ago(9))], 'me', T0), null, 'over a week: off Train');
+    eq(coachWordSince([N('f', _addDaysISO(T0, 1), 'Tomorrow?', T0)], [], 'me', T0), null, 'a future date: never');
+    eq(coachWordSince([], [L(T0)], 'me', T0), null);
+    eq((coachWordSince([N('nt', T0, 'No time', null), N('t', ago(1), 'Timed', T0)], [L(ago(1)), L(T0)], 'me', T0) || {}).id, 't',
+      'the same day: one with a time beats one without');
+    eq(coachWordSince(notes, [], '', T0), null, 'no lifter');
+  });
+  test('a comment row with no time: its session date stands in', () => {
+    eq((coachWordSince([N('n', ago(1), 'Nice', null)], [L(ago(1))], 'me', T0) || {}).id, 'n');
+    eq(coachWordSince([N('n', ago(1), 'Nice', null)], [L(ago(1)), L(T0)], 'me', T0), null);
+  });
+  test('live: a lifter\'s own session note (the coach\'s comment) goes into the Store and says "note"; anyone else\'s is dropped', () => {
+    resetState();
+    seed({ sessionNotes: [] });
+    const row = { id: 'sn1', athleteId: 'me', date: T0, note: '', coachComment: 'Good first day', coachCommentAt: new Date().toISOString() };
+    const res = liveApplyBatch(Store.get(), [{ kind: 'note', row }, { kind: 'note', row: Object.assign({}, row, { id: 'sn2', athleteId: 'someone' }) }], { role: 'athlete', me: 'me' });
+    eq(res.detail && res.detail.kind, 'note');
+    eq(Store.get().sessionNotes.map(n => n.id).join(), 'sn1');
+    const again = liveApplyBatch(Store.get(), [{ kind: 'note', row: Object.assign({}, row, { coachComment: 'Edited' }) }], { role: 'athlete', me: 'me' });
+    eq(again.detail && again.detail.kind, 'note', 'an edit replaces it');
+    eq(Store.get().sessionNotes.length, 1); eq(Store.get().sessionNotes[0].coachComment, 'Edited');
+    resetState();
+  });
+})();
+
 function render() {
   const sum = document.getElementById('summary');
   const total = T.pass + T.fail + T.skip;
