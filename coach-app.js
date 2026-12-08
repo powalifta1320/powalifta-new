@@ -326,6 +326,7 @@
       case 'readiness': return poss(f) + ' readiness is low';
       case 'quiet': return f + ' has been quiet' + (st.ago != null ? ' for ' + plural(st.ago, 'day') : '');
       case 'never': return f + ' hasn\u2019t logged a set yet';
+      case 'first': return f + ' logged their first session';
       case 'missed': return f + ' missed a session';
       case 'noprogram': return f + ' has no block yet';
       case 'blockend': return poss(f) + ' block ends this week';
@@ -372,7 +373,7 @@
       return [ago, body].filter(Boolean).join(' \u00b7 ');
     }
     if (it.type === 'busy') return String((it.info && it.info.line) || jt.detail || '').replace(/ · /g, ', ');
-    if (it.type === 'overshoot' || it.type === 'weight' || it.type === 'quiet' || it.type === 'never' || it.type === 'noprogram' || it.type === 'readiness') return jt.detail || '';
+    if (it.type === 'overshoot' || it.type === 'weight' || it.type === 'quiet' || it.type === 'never' || it.type === 'first' || it.type === 'noprogram' || it.type === 'readiness') return jt.detail || '';
     return jt.detail || (jt.title !== caFocalTitle(it) ? jt.title || '' : '');
   }
   // The roster's next meet, one entry per meet: { days, name, who: [first names] } or null.
@@ -2100,6 +2101,20 @@
   function paintHomeIfShown() { if (!isDeskNow() && shown('home')) renderHome(); else paintBadges(); }
   // Weekly notes' count moved (weekly-note.js: a note sent from the laptop or another phone): Home redraws it.
   if (hasDom) window.addEventListener('powa:weekly-notes', function () { if (!isDeskNow() && shown('home') && !document.querySelector('.wnd')) renderHome(); });
+  // LIVE (app.js liveFlush, one event per burst): a lifter's set landed, a program or a check-in changed. The laptop
+  // repainted (desk.js), the phone didn't, so Home said "No one has trained yet today" until the app was reopened
+  // (audit 8 Dec). Home, the open lifter and the Lifters list redraw in place, never under the coach's fingers:
+  // not while a sheet is open or a field has the focus (a reply being written), and not during a pull.
+  function liveRepaint() {
+    if (isDeskNow()) return;
+    var a = document.activeElement;
+    if (document.querySelector('.ui-sheet-veil, .wnd') || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || (a && a.isContentEditable)) { paintBadges(); return; }
+    if (shown('home')) renderHome();
+    else if (shown('lifter') && P.host && P.id) renderLifter(P.host, P.id);
+    else if (shown('athletes') && typeof renderRoster === 'function' && !document.querySelector('.ptr-on, .is-pulling')) renderRoster();
+    else paintBadges();
+  }
+  if (hasDom) window.addEventListener('powa:live', function () { liveRepaint(); });
   if (hasDom) {
     window.addEventListener('popstate', function () {
       if (!shown('lifter') || !P.host) return;
@@ -2131,6 +2146,8 @@
     lifterView: function () { return P.view; },
     // A view of the lifter whose page is open (the Everything sheet's Progress): true when it pushed it.
     showView: function (id, v) { if (P.id === id && VIEWS[v] && P.host && shown('lifter')) { pushView(v); return true; } return false; },
+    // Open a lifter straight on one view (the first-session job's Review: 'notes').
+    openLifterOn: function (id, v) { P.pending = VIEWS[v] ? v : null; P.id = id; if (CL() && CL().open) CL().open(id); },
     enterLifter: function () { P.direct = !!(P.pending && VIEWS[P.pending]); P.view = P.direct ? P.pending : 'card'; P.pending = null; },
     skeletonHtml: skeletonHtml, gate: gate, bootFailed: bootFailed, bootState: bootState,
     ringSvg: caRingSvg, week: caWeek, avHtml: avHtml, faceHtml: faceHtml, ic: ic,

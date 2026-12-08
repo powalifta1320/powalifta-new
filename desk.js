@@ -1432,7 +1432,7 @@ function _dkAgoTime(iso) {
 function dkReplyPrompt(r) {
   var t = r.reasons[0] ? r.reasons[0].type : (r.wins.length ? 'win' : '');
   return ({ pain: 'Ask how the pain is.', overshoot: 'Ask how the heavy set felt.', drift: 'Ask how the week is feeling.',
-    quiet: 'Check in: nothing logged lately.', never: 'Help them log their first session.', meet: 'Talk through meet week.',
+    quiet: 'Check in: nothing logged lately.', never: 'Help them log their first session.', first: 'Say something about their first session.', meet: 'Talk through meet week.',
     weight: 'Check in on the cut.', offpace: 'Check in on the cut.', note: 'Answer their note.', checkin: 'Ask about their check-in.',
     blockdone: 'Tell them what comes next.', blockend: 'Tell them what comes next.', noprogram: 'Tell them their program is coming.',
     readiness: 'Ask how they slept.', win: 'Say well done.' })[t] || 'Start the thread.';
@@ -2786,7 +2786,7 @@ function dkWsNeeds(r, lane) {
     else if (x.type === 'pain' && x.painReport && typeof openPainResolveSheet === 'function') go = dkBtn('Resolve', { cls: 'dk-btn-sm', onClick: function () { openPainResolveSheet(x.painReport, dkWsRepaint); } });
     else if (x.type === 'pain') go = dkBtn('Ask', { cls: 'dk-btn-sm', onClick: function () { dkOpenCard('thread'); } });
     else if (/^(noprogram|blockdone|blockend|stalling)$/.test(x.type)) go = dkBtn('Program', { cls: 'dk-btn-sm', onClick: function () { openAthleteProgram(r.athlete.id); } });
-    else if (/^(overshoot|drift)$/.test(x.type)) go = dkBtn('See the week', { cls: 'dk-btn-sm', onClick: function () { var w = _dkVis('.dk-ws[data-aid="' + CSS.escape(r.athlete.id) + '"] .dk-wk'); if (w) w.scrollIntoView({ block: 'start', behavior: _dkReduced() ? 'auto' : 'smooth' }); } });
+    else if (/^(overshoot|drift|first)$/.test(x.type)) go = dkBtn('See the week', { cls: 'dk-btn-sm', onClick: function () { var w = _dkVis('.dk-ws[data-aid="' + CSS.escape(r.athlete.id) + '"] .dk-wk'); if (w) w.scrollIntoView({ block: 'start', behavior: _dkReduced() ? 'auto' : 'smooth' }); } });
     if (go) row.appendChild(go);
     box.appendChild(row);
   });

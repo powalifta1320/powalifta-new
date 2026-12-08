@@ -82,6 +82,59 @@ async function open(url, o = {}) {
   await u.close();
 }
 
+/* ---------- Fix 2: the coach's phone hears of a session without a reload; a first session is a job ---------- */
+{
+  const t = await open('coach.html?demo=1');
+  const line = () => t.page.evaluate(() => { const h = document.querySelector('#homeArea'); return h ? h.innerText.replace(/\s+/g, ' ') : ''; });
+  // Nobody trained today yet (the demo's sets for today taken out), Home drawn again.
+  await t.page.evaluate(() => {
+    const d = todayISO();
+    Store.update(s => { s.workoutLogs = s.workoutLogs.filter(l => l.date !== d); });
+    CoachApp.renderHome();
+  });
+  await t.page.waitForTimeout(400);
+  const before = await line();
+  const wk = (txt) => { const m = /This week (\d+) of (\d+)/.exec(txt); return m ? Number(m[1]) : null; };
+  ok(wk(before) != null, 'Home before: this week\'s count', before.slice(0, 60));
+  // A lifter's set lands (what the live flush does: the Store, then one powa:live).
+  await t.page.evaluate(() => {
+    const a = Store.get().athletes.find(x => x.coachId === getCurrentUser().id);
+    Store.update(s => { s.workoutLogs.push({ id: 'live-1', athleteId: a.id, lift: 'squat', variant: 'Competition', weight: 150, reps: 3, rpe: 8, e1rm: 165, e1rmComp: 165, date: todayISO() }); });
+    window._liveWho = a.name.split(' ')[0];
+    window.dispatchEvent(new CustomEvent('powa:live', { detail: { kind: 'logs', athleteId: a.id, landed: [a.id] } }));
+  });
+  await t.page.waitForTimeout(1500);
+  const after = await line(), who = await t.page.evaluate(() => window._liveWho);
+  ok(wk(after) === wk(before) + 1, 'Home after ' + who + '\'s set, no reload: this week\'s count went up by one', wk(before) + ' then ' + wk(after));
+  // A brand-new lifter's one session: a job on Home and an item in the bell.
+  await t.page.evaluate(() => {
+    const c = getCurrentUser().id;
+    Store.update(s => {
+      s.athletes.push({ id: 'new-1', name: 'Nora Vale', coachId: c, createdAt: Date.now() - 86400000 * 3 });
+      [1, 2, 3].forEach(i => s.workoutLogs.push({ id: 'nv-' + i, athleteId: 'new-1', lift: 'squat', variant: 'Competition', weight: 80, reps: 5, rpe: 7, e1rm: 92, e1rmComp: 92, date: todayISO() }));
+    });
+    window.dispatchEvent(new CustomEvent('powa:live', { detail: { kind: 'logs', athleteId: 'new-1', landed: ['new-1'] } }));
+  });
+  await t.page.waitForTimeout(1500);
+  const job = await t.page.evaluate(() => {
+    const jobs = CoachLifters.clJobs(CoachLifters.model().rows).filter(j => j.r && j.r.athlete && j.r.athlete.id === 'new-1').map(j => j.type);
+    return { jobs, bell: computeSignals().filter(x => /^cfirst-new-1-/.test(x.id)).map(x => x.title), home: document.querySelector('#homeArea').innerText.includes('Nora') };
+  });
+  ok(job.jobs.includes('first'), 'Nora\'s first session is a job', job.jobs.join(','));
+  ok(job.bell[0] === 'Nora Vale logged their first session', 'and in the bell', job.bell[0]);
+  ok(job.home, 'Home shows Nora without a reload');
+  // Nothing redraws under a reply being written.
+  const kept = await t.page.evaluate(() => {
+    const ta = document.createElement('textarea'); ta.id = 'typing'; document.body.appendChild(ta); ta.focus();
+    const host = document.querySelector('#homeArea'); const marker = document.createElement('i'); marker.id = 'still-here'; host.appendChild(marker);
+    window.dispatchEvent(new CustomEvent('powa:live', { detail: { kind: 'logs' } }));
+    return new Promise(r => setTimeout(() => r(!!document.getElementById('still-here')), 600));
+  });
+  ok(kept, 'no redraw while the coach is typing');
+  ok(t.errors.length === 0, 'no script errors on the coach\'s phone', t.errors[0]);
+  await t.close();
+}
+
 await browser.close();
 if (server) server.kill();
 console.log(fails ? `\n${fails} failed` : '\nall passed');

@@ -2074,6 +2074,7 @@ function setSessionSkipped(on) {
   renderToday();
   if (on) {
     const date = getSessionDate();
+    if (typeof pushCoachSessionDone === 'function') pushCoachSessionDone(user, { date, day: cur.day.name });   // the coach hears (8 Dec)
     const noted = (Store.get().sessionNotes || []).some(n => n.athleteId === user.id && n.dayId === cur.day.id && n.date === date);
     if (!noted) { window._pendingNoteCtx = { weekId: cur.week.id, dayId: cur.day.id, date }; setTimeout(() => openModal('noteModal'), 260); }
   }
@@ -4612,6 +4613,7 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
       const _all = fresh.day.exercises.flatMap(e => e.sets);
       const allDone = _all.length > 0 && _all.every(s => !setOpen(s)) && _all.some(s => s.completed);
       if (allDone) {
+        if (typeof pushCoachSessionDone === 'function') pushCoachSessionDone(user, { date: sessionDate, day: fresh.day.name });   // the coach hears (8 Dec)
         const s = Store.get();
         const already = s.sessionNotes.find(n => n.athleteId === user.id && n.dayId === fresh.day.id && n.date === sessionDate);
         if (!already) {

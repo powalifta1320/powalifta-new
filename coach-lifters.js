@@ -88,11 +88,11 @@
     return { n: n, k: Math.min(n, t), trained: t, text: t + ' of ' + n + ' sessions in the last 7 days' };
   }
 
-  var KIND = { message: 'answer', note: 'answer', formcheck: 'answer', pain: 'check', checkin: 'check', nocheckin: 'check', readiness: 'check', overshoot: 'check', drift: 'check',
+  var KIND = { first: 'answer', message: 'answer', note: 'answer', formcheck: 'answer', pain: 'check', checkin: 'check', nocheckin: 'check', readiness: 'check', overshoot: 'check', drift: 'check',
     quiet: 'check', never: 'check', missed: 'check', stalling: 'check', meet: 'meet', weight: 'meet', offpace: 'meet', blockend: 'write', blockdone: 'write', noprogram: 'write', unpub: 'write' };
   // The order of every list (the owner's call, 29 Oct: pain first, everywhere): a pain comes first, whatever else is
   // going on, a meet today next; after that how soon (clTier) decides and the kind breaks ties, in this order.
-  var ORDER = ['pain', 'meetday', 'busy', 'weight', 'meet', 'overshoot', 'message', 'formcheck', 'drift', 'note', 'checkin', 'nocheckin', 'readiness', 'offpace',
+  var ORDER = ['pain', 'meetday', 'busy', 'weight', 'meet', 'overshoot', 'first', 'message', 'formcheck', 'drift', 'note', 'checkin', 'nocheckin', 'readiness', 'offpace',
     'unpub', 'blockdone', 'blockend', 'quiet', 'missed', 'never', 'noprogram', 'stalling', 'write'];
   function waitHours(x) { var m = /(\d+)\s*(h|d)\b/.exec((x && x.text) || ''); if (!m) return 0; return Number(m[1]) * (m[2] === 'd' ? 24 : 1); }
   // How soon: 0 today, 1 this week's health and deadlines, 2 the program and replies, 3 planning and
@@ -112,6 +112,7 @@
       case 'weight': return d != null && d <= 2 ? 0 : d != null && d <= 14 ? 1 : 3;
       case 'meet': return d != null && d <= 1 ? 0 : 2;
       case 'overshoot': return x.tone === 'alert' ? 1 : 2;
+      case 'first': return 1;   // their first session: the moment a new lifter learns whether anyone is watching (8 Dec)
       case 'message': return waitHours(x) >= 24 ? 1 : 2;
       case 'checkin': return x.tone === 'warn' ? 1 : 2;
       case 'formcheck': case 'drift': case 'note': case 'readiness': case 'offpace': return 2;
@@ -384,6 +385,7 @@
       case 'readiness': return { icon: 'heart', tone: 'warn', title: 'Readiness low', detail: st.readiness && st.readiness.text ? st.readiness.text : (x.detail || '') };
       case 'quiet': return { icon: 'clock', tone: 'quiet', title: st.ago != null ? plural(st.ago, 'day') + ' since a session' : 'Quiet', detail: st.lastDate ? 'Last trained ' + dateShort(st.lastDate) : '' };
       case 'never': return { icon: 'clock', tone: 'quiet', title: 'No sets logged yet', detail: prog ? clip(prog.name, 40) : '' };
+      case 'first': return { icon: 'msg', tone: 'msg', title: 'First session' + (x.sets ? ' \u00b7 ' + plural(x.sets, 'set') : ''), detail: x.date ? whenText(x.date) : (x.detail || '') };
       case 'missed': return { icon: 'clock', tone: 'quiet', title: String(x.text || 'Missed a session').replace(/ this week$/, ''), detail: 'This week' };
       case 'noprogram': {
         // Their intake (intake.js) is what the first block is written from: say when it came in.
@@ -832,6 +834,8 @@
     if (it.type === 'write') { var a = it.r.athlete; return { k: 'open', ic: 'pen', label: 'Write week ' + (it.week || ''), run: function () { if (typeof openAthleteProgram === 'function') openAthleteProgram(a.id); } }; }
     if (it.type === 'unpub') { var au = it.r.athlete, ux = it.reason || {}; return { k: 'apply', ic: 'check', label: 'Publish week ' + (ux.number || ''), run: function () { if (window.DeskProgram && DeskProgram.publishWeek) DeskProgram.publishWeek(au.id, ux.idx); } }; }
     // A busy week: Approve puts the plan in their program (busy-week.js BusyWeek.approve).
+    // Their first session (8 Dec): open the lifter on their sessions, where the comment box is.
+    if (it.type === 'first') { var af = it.r.athlete; return { k: 'open', ic: 'pen', label: 'Review the session', run: function () { if (window.CoachApp && CoachApp.openLifterOn) CoachApp.openLifterOn(af.id, 'notes'); else open(af.id); } }; }
     if (it.type === 'busy') { var rq = it.info && it.info.req; return { k: 'apply', ic: 'check', label: 'Approve', run: function () { if (window.BusyWeek && rq) BusyWeek.approve(rq); } }; }
     if (h && h.fixFor) return h.fixFor(it.r, it.reason);
     return { k: 'msg', ic: 'msg', label: 'Message ' + first(it.r.athlete.name), text: '' };

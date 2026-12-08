@@ -108,6 +108,23 @@ function _lmemoGet(athleteId, key, fn) {
 // The days this lifter trained (a Set of their log dates; shared, read it only).
 function logDateSet(athleteId) { return _lmemoGet(athleteId, 'dates', () => new Set(_logsOf(athleteId).map(l => l.date))); }
 window.logDateSet = logDateSet;
+// A lifter's FIRST session, waiting on the coach (audit 8 Dec 2026): every set so far is on one date, inside the last
+// 7 days, and the coach hasn't said anything on that date yet (a session note's coach comment). The first logged set
+// used to only take away "No sets yet"; nothing told the coach it happened. Read by deskReasons (a job) and the bell.
+// → { date, sets } or null.
+function firstSessionToReview(athleteId, today) {
+  const dates = logDateSet(athleteId);
+  if (dates.size !== 1) return null;
+  const date = String(dates.values().next().value || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const t = today || todayISO();
+  const ago = Math.round((Date.parse(t + 'T12:00:00Z') - Date.parse(date + 'T12:00:00Z')) / 86400000);
+  if (!(ago >= 0 && ago <= 7)) return null;
+  const said = _ofAthlete(Store.get().sessionNotes, athleteId).some(n => String(n.date || '').slice(0, 10) === date && n.coachComment && String(n.coachComment).trim());
+  if (said) return null;
+  return { date, sets: _logsOf(athleteId).length };
+}
+window.firstSessionToReview = firstSessionToReview;
 // Every other per-lifter list the desk reads (check-in answers, check-ins, notes, pain, health,
 // food, weigh-ins, meets), grouped the same way: rebuilt when the list, its length or the Store
 // version moves. Rows are read live, never copied, so a field changed in place still shows.
@@ -11370,7 +11387,9 @@ window.siteProgramsReady = siteProgramsReady;
 // read-state is kept per-user in localStorage. Read-only → demo-safe.
 const _SIG_BELL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>';
 const _SIG_ICON = {
-  reply:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
+  // a session done (a first session waiting on the coach, 8 Dec): a tick in a ring, good news, not the alert triangle
+  session: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12 2.5 2.5 4.5-5"/></svg>',
+  reply:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
   checkin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',
   alert:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>'
 };
@@ -11415,6 +11434,11 @@ function computeSignals() {
     (s.checkins || []).forEach(c => {
       if (!roster.has(c.athleteId)) return;
       out.push({ id: 'cci-' + c.id, type: 'checkin', title: nameOf(c.athleteId) + ' submitted a check-in', body: 'Feeling ' + c.feel + '/10 · sleep ' + c.sleep + '/10 · calm ' + c.stress + '/10', ts: c.createdAt || c.weekStart, tab: 'athletes' });
+    });
+    // A lifter's first session, until the coach says something on it (audit 8 Dec: nothing announced it).
+    (s.athletes || []).filter(a => a.coachId === u.id).forEach(a => {
+      const fs = typeof firstSessionToReview === 'function' ? firstSessionToReview(a.id) : null;
+      if (fs) out.push({ id: 'cfirst-' + a.id + '-' + fs.date, type: 'session', title: a.name + ' logged their first session', body: fs.sets + (fs.sets === 1 ? ' set' : ' sets') + ' on ' + fmtDateShort(fs.date) + '. Have a look and say something.', ts: fs.date, tab: 'athletes' });
     });
     (s.athletes || []).filter(a => a.coachId === u.id).forEach(a => {
       const logs = _logsOf(a.id);
@@ -13530,6 +13554,38 @@ function pushCoachPR(me, log, opts) {
     return true;
   } catch (e) { return false; }
 }
+// What the coach reads when a session is finished (pure): the first one says so. → { title, body }.
+function sessionDonePushText(o) {
+  o = o || {};
+  const name = String(o.name || '').trim().split(/\s+/)[0] || 'Your lifter';
+  const n = Math.max(0, Number(o.sets) || 0);
+  const sets = n + (n === 1 ? ' set' : ' sets') + ' logged';
+  if (o.first) return { title: name + ' finished their first session', body: (o.day ? o.day + ' · ' : '') + sets + '. Have a look and say something.' };
+  return { title: name + ' finished ' + (o.day || 'a session'), body: sets };
+}
+// Tell the coach a session is finished (audit 8 Dec: nothing did; the first session of a new lifter went unseen).
+// The same rules as the PR push: fire and forget, not in the demo, not without a coach, once per session date
+// (localStorage 'powa-done-pushed-<uid>' holds the last date). → true when a push went out.
+function pushCoachSessionDone(me, o) {
+  o = o || {};
+  try {
+    if (window._demoMode || !me || !me.id || !me.coachId) return false;
+    if (typeof DB === 'undefined' || !DB || typeof DB.sendPush !== 'function') return false;
+    const date = String(o.date || todayISO()).slice(0, 10);
+    const key = 'powa-done-pushed-' + me.id;
+    let last = null;
+    try { last = localStorage.getItem(key); } catch (e) {}
+    if (last === date) return false;
+    const logs = _logsOf(me.id);
+    const sets = logs.filter(l => String(l.date).slice(0, 10) === date).length;
+    if (!sets) return false;   // a session finished with nothing logged: nothing to see
+    const first = !logs.some(l => String(l.date).slice(0, 10) !== date);
+    const text = sessionDonePushText({ name: me.name, day: o.day, sets, first });
+    Promise.resolve(DB.sendPush(Object.assign({ toUserId: me.coachId, url: '/coach.html', tag: 'powa-done-' + me.id + '-' + date, category: 'alerts' }, text))).catch(() => {});
+    try { localStorage.setItem(key, date); } catch (e) {}
+    return true;
+  } catch (e) { return false; }
+}
 // Tell the coach a form check just landed (after DB.uploadFormCheck saved it). Only to the lifter's
 // own coach, never in the demo; fire and forget like the PR push.
 function pushCoachFormCheck(me, fc) {
@@ -13797,6 +13853,9 @@ function deskReasons(athleteId, opts) {
     // The note itself shows once, under "Their latest note"; here, how long it has waited.
     add('note', 4, (waiting.length > 1 ? waiting.length + ' notes' : 'Note') + ' waiting' + (d ? ' ' + d + 'd' : ''), 'info', 'Waiting on your answer since ' + fmtDateShort(waiting[0].date));
   }
+  // 4 · their first session, until the coach says something on it (firstSessionToReview)
+  const fs = firstSessionToReview(athleteId, t);
+  if (fs) add('first', 4, 'First session', 'info', fs.sets + (fs.sets === 1 ? ' set' : ' sets') + ' on ' + fmtDateShort(fs.date), { date: fs.date, sets: fs.sets });
   const th = (opts.threads || {})[athleteId];
   if (th && th.lastSenderId === athleteId && th.lastAt && now - Date.parse(th.lastAt) >= 12 * 3600000) {
     const h = Math.floor((now - Date.parse(th.lastAt)) / 3600000);
