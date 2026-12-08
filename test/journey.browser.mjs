@@ -227,6 +227,28 @@ async function open(url, o = {}) {
   await k.close();
 }
 
+/* ---------- Also found: the app left open overnight moves Train to today ---------- */
+{
+  const t = await open('athlete.html?demo=1');
+  const r = await t.page.evaluate(() => {
+    const sd = document.getElementById('sessionDate'), today = todayISO(), y = _addDaysISO(today, -1), y2 = _addDaysISO(today, -2);
+    const out = {};
+    const as = (base, val) => { window._sessionDayBase = base; sd.value = val; };
+    as(y, y); out.short = rollSessionDayIfStale({ away: 30 * 60 * 1000 }) === false && sd.value === y;   // a late session over midnight
+    as(y, y); out.rolled = rollSessionDayIfStale({ away: 8 * 3600 * 1000 }) === true && sd.value === today && window._sessionDayBase === today;
+    as(y, y2); out.picked = rollSessionDayIfStale({ away: 8 * 3600 * 1000 }) === false && sd.value === y2;   // a date the lifter chose
+    as(today, today); out.same = rollSessionDayIfStale({ away: 8 * 3600 * 1000 }) === false;
+    as(today, today);
+    return out;
+  });
+  ok(r.rolled, 'back after a night away: Train moves to today');
+  ok(r.short, 'back after 30 minutes over midnight: the session keeps its date');
+  ok(r.picked, 'a date the lifter picked is left alone');
+  ok(r.same, 'the same day: nothing moves');
+  ok(t.errors.length === 0, 'no script errors on Train', t.errors[0]);
+  await t.close();
+}
+
 await browser.close();
 if (server) server.kill();
 console.log(fails ? `\n${fails} failed` : '\nall passed');

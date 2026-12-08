@@ -751,11 +751,24 @@ bootstrap('athlete', () => {
   });
   document.getElementById('dateToday').addEventListener('click', () => {
     document.getElementById('sessionDate').value = todayISO();
+    window._sessionDayBase = todayISO();
     // If a day has already been trained today, jump to it. Otherwise jump to
     // the next incomplete day (so the user lands on what they should train).
     const jumped = autoSelectDayForDate(todayISO());
     if (!jumped) autoSelectFirstIncompleteDay();
     renderToday();
+  });
+  // A NEW DAY while the app sat in the background (audit 8 Dec). The date above is set once when the page loads, so
+  // an iPhone app left open overnight logged the morning's sets on yesterday's date. Back after 90 minutes or more on
+  // a later calendar day, with the date still the one the page started on (not one the lifter picked), Train moves
+  // to today. A short break across midnight (a late session) keeps its date.
+  window._sessionDayBase = todayISO();
+  let _trainHiddenAt = document.hidden ? Date.now() : 0;
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { _trainHiddenAt = Date.now(); return; }
+    const away = _trainHiddenAt ? Date.now() - _trainHiddenAt : 0;
+    _trainHiddenAt = 0;
+    rollSessionDayIfStale({ away });
   });
   document.getElementById('pinDayDate').addEventListener('click', pinDayToDate);
   document.getElementById('unpinDayDate').addEventListener('click', unpinDay);
@@ -1284,6 +1297,26 @@ function getCurrentDay() {
     return { week: w0, day: d0 };
   }
   return null;
+}
+
+// Train moves to today when the app comes back on a later day (see the visibilitychange above). opts.away: how long it
+// was hidden (ms); opts.today: today's date (tests). A function declaration: Train's first render runs before it.
+// → true when it moved.
+function rollSessionDayIfStale(opts) {
+  opts = opts || {};
+  const today = opts.today || todayISO();
+  const base = window._sessionDayBase;
+  const sd = document.getElementById('sessionDate');
+  if (!sd || !base || today === base) return false;
+  if (!((opts.away || 0) >= 90 * 60 * 1000)) return false;   // a late session over midnight keeps its date
+  if (sd.value && sd.value !== base) return false;          // a date the lifter picked stays
+  sd.value = today;
+  window._sessionDayBase = today;
+  const jumped = autoSelectDayForDate(today);
+  if (!jumped) autoSelectFirstIncompleteDay();
+  try { refreshPinButtons(); } catch (e) {}
+  renderToday();
+  return true;
 }
 
 function getSessionDate() {

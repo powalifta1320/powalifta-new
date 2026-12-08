@@ -257,7 +257,7 @@
       var s = api.add(h('div', { class: 'ob-step' }));
       s.appendChild(h('h2', { text: 'How will you use POWALIFTA?' }));
       var who = prefill.provider === 'apple' ? 'Apple' : prefill.provider === 'google' ? 'Google' : '';
-      s.appendChild(h('p', { class: 'ob-lead', text: (who ? 'Signed in with ' + who + (prefill.email ? ' as ' + prefill.email : '') + '. ' : '') + 'Pick one. You can change it later.' }));
+      s.appendChild(h('p', { class: 'ob-lead', text: (who ? 'Signed in with ' + who + (prefill.email ? ' as ' + prefill.email : '') + '. ' : '') + 'Pick the one that fits you. It sets up the account.' }));
       var codeWrap;
       s.appendChild(roleCards(st, function () { codeWrap.style.display = st.role === 'athlete' ? '' : 'none'; err.textContent = ''; }));
       var name = h('input', { class: 'ob-input', type: 'text', autocomplete: 'name', autocapitalize: 'words', enterkeyhint: 'done', placeholder: 'Full name', 'aria-label': 'Full name' });
@@ -317,7 +317,7 @@
     // Step 1 — who are you
     var s1 = api.add(h('div', { class: 'ob-step' }));
     s1.appendChild(h('h2', { text: 'How will you use POWALIFTA?' }));
-    s1.appendChild(h('p', { class: 'ob-lead', text: 'Pick one. You can change it later.' }));
+    s1.appendChild(h('p', { class: 'ob-lead', text: 'Pick the one that fits you. It sets up the account.' }));
     var choices = roleCards(st, function () {
       codeWrap.style.display = st.role === 'athlete' ? '' : 'none';
       lead2.textContent = nameLead(st.role);
