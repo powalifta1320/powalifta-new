@@ -10280,6 +10280,12 @@ async function renderFindCoach(area) {
   codeForm.appendChild(codeInput);
   codeForm.appendChild(el('button', { class: 'btn btn-primary join-code-btn', type: 'button', onclick: () => joinCoach() }, 'Join'));
   codeCard.appendChild(codeForm);
+  // A code from sign-up that didn't link (db.js finishSignup keeps it): filled in, with the reason, so one tap retries.
+  const waiting = typeof DB.joinPending === 'function' ? DB.joinPending() : null;
+  if (waiting) {
+    codeInput.value = waiting.code;
+    codeCard.appendChild(el('p', { class: 'join-code-why', role: 'status', style: 'flex-basis:100%; margin:0; color: var(--warn, #f2c25b);' }, waiting.text));
+  }
   area.appendChild(codeCard);
 
   // --- Directory
@@ -10366,10 +10372,12 @@ async function joinCoach(codeArg) {
     const coachId = await DB.claimInviteCode(code);
     user.coachId = coachId;
     window._user = user;
+    if (typeof DB.clearJoinPending === 'function') DB.clearJoinPending();
     toast('Joined coach!');
     setTimeout(() => location.reload(), 600);
   } catch (e) {
-    toast(e.message || 'Invalid or used code');
+    // In words: a used code, a coach's full plan, too many tries or no connection (it showed the database's own text).
+    toast(typeof DB.claimProblemText === 'function' ? DB.claimProblemText(e) : (e.message || 'Invalid or used code'));
   }
 }
 

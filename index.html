@@ -1489,7 +1489,9 @@ async function doLogin() {
     const profile = await DB.getProfile(session.user.id);
     // The Lifter / Coach switch is a hint: the account knows what it is, so go to its dashboard.
     try { localStorage.setItem('powa-last-role', profile.user_type); } catch (e) {}
-    location.replace(profile.user_type === 'coach' ? 'coach.html' : profile.user_type === 'admin' ? 'admin.html' : 'athlete.html');
+    // A lifter whose sign-up code didn't link (finishSignup at this first log-in) goes to the Coach tab, where it waits.
+    const joinWaits = profile.user_type === 'athlete' && !profile.coach_id && typeof DB.joinPending === 'function' && !!DB.joinPending();
+    location.replace(profile.user_type === 'coach' ? 'coach.html' : profile.user_type === 'admin' ? 'admin.html' : joinWaits ? 'athlete.html?tab=coach' : 'athlete.html');
   } catch (e) {
     // Not confirmed yet (Supabase "Confirm email" on): say so where they're looking, with "Send the link again".
     if (typeof authEmailUnconfirmed === 'function' && authEmailUnconfirmed(e)) showLoginNote(authErrorText(e), { resend: true });
@@ -1526,10 +1528,11 @@ async function doSignup() {
   try {
     // The invite code (a coached lifter's) and the welcome email ride with the account (db.js powaSignupMeta): now
     // when Auth signs them straight in, else at their first log-in after confirming the email.
+    let acct = null;
     if (type === 'coach') {
       await DB.signUpCoach(name, email, pwd, bioOk[0], consent);
     } else if (type === 'athlete') {
-      await DB.signUpAthlete(name, email, pwd, code, consent);
+      acct = await DB.signUpAthlete(name, email, pwd, code, consent);
     } else {
       // Solo — same as athlete but no code claimed
       await DB.signUpAthlete(name, email, pwd, '', consent);
@@ -1545,8 +1548,11 @@ async function doSignup() {
       if (btn) { btn.disabled = false; btn.textContent = 'Create account'; }
       return;
     }
+    // A coached lifter lands on Train only when the code linked them; otherwise on the Coach tab, which holds the code
+    // and says why it didn't link (db.js finishSignup keeps it). Before 8 Dec a failed code was dropped silently.
+    const joined = !!(acct && acct.claim && acct.claim.claimed);
     location.href = type === 'coach' ? 'coach.html'
-      : (type === 'athlete' && !code) ? 'athlete.html?tab=coach'
+      : (type === 'athlete' && !joined) ? 'athlete.html?tab=coach'
       : 'athlete.html';
   } catch (e) {
     toast(typeof authErrorText === 'function' ? authErrorText(e, 'Signup failed') : (e.message || 'Signup failed'));

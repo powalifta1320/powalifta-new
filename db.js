@@ -124,6 +124,41 @@ function powaSignupOwed(user) {
   if (!welcome && !invite) return null;
   return { welcome, invite, name: String(m.name || '') };
 }
+// An invite code that didn't link at sign-up (8 Dec 2026). claim_invite returns null for a wrong, used or own code
+// (a raise would undo its rate limit); the plan-limit trigger and the rate limit raise; anything else is the network.
+// Before this the failure was a console line, the code was erased and the lifter landed on a solo dashboard with
+// nobody told. Now the code is kept on this device and the Coach tab opens with it filled in and the reason said.
+// → 'used' | 'full' | 'rate' | 'offline'
+function powaClaimReason(error) {
+  if (!error) return 'used';
+  const m = String((error && (error.message || error.code)) || error);
+  if (/ATHLETE_LIMIT_REACHED|plan limit/i.test(m)) return 'full';
+  if (/too many tries/i.test(m)) return 'rate';
+  if (/invalid or already-used|not signed in|enter a code/i.test(m)) return 'used';
+  return 'offline';
+}
+// What the lifter reads under the code on the Coach tab.
+function powaClaimText(reason) {
+  if (reason === 'full') return 'Your coach\'s plan is full right now. Ask them to make room, then tap Join.';
+  if (reason === 'rate') return 'Too many tries. Wait a few minutes, then tap Join.';
+  if (reason === 'offline') return 'We couldn\'t reach your coach just now. Tap Join to try again.';
+  return 'That code didn\'t work: it may have been used already. Ask your coach for a new link, or check the code.';
+}
+const POWA_JOIN_KEY = 'powa-join-pending';
+const POWA_JOIN_DAYS = 14;
+function powaKeepJoinCode(code, reason) {
+  try { localStorage.setItem(POWA_JOIN_KEY, JSON.stringify({ code: String(code || '').toUpperCase(), reason: reason || 'used', at: Date.now() })); } catch (e) {}
+}
+// The kept code, or null (none, malformed, or older than two weeks).
+function powaJoinPending(now) {
+  try {
+    const v = JSON.parse(localStorage.getItem(POWA_JOIN_KEY) || 'null');
+    if (!v || !/^[A-Z0-9]{6}$/.test(String(v.code || ''))) return null;
+    if (!(Number(v.at) > 0) || (now || Date.now()) - Number(v.at) > POWA_JOIN_DAYS * 86400000) { powaClearJoinPending(); return null; }
+    return { code: v.code, reason: v.reason || 'used', text: powaClaimText(v.reason) };
+  } catch (e) { return null; }
+}
+function powaClearJoinPending() { try { localStorage.removeItem(POWA_JOIN_KEY); } catch (e) {} }
 
 if (!window.supabase || !window.supabase.createClient) {
   console.error('Supabase JS not loaded. Make sure <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script> is included BEFORE db.js');
@@ -1349,7 +1384,7 @@ const DB = {
   async signIn(email, password) {
     const { data, error } = await sb.auth.signInWithPassword({ email, password });
     if (error) throw error;
-    try { if (data && data.user) await this.finishSignup(data.user); } catch (e) { console.warn('finish sign-up', e && e.message); }
+    try { if (data && data.user) data.claim = await this.finishSignup(data.user); } catch (e) { console.warn('finish sign-up', e && e.message); }
     return data;
   },
   // The confirmation email again ("Send it again" on the check-your-email step and on a log-in Auth refused
@@ -1377,25 +1412,35 @@ const DB = {
   // signUpAthlete / signUpCoach (powaSignupMeta), so it survives the email-confirmation round trip on any device.
   // Claims the invite code, sends the welcome, then clears both so neither happens twice. A user without them
   // (every account made before this, Apple / Google) costs nothing: no request at all.
-  // → { invite, claimed } (claimed: the coach id claim_invite returned, or null).
+  // A code that didn't link is kept on this device (powaKeepJoinCode), never retried by itself at a later log-in
+  // (that could switch coach without asking): the Coach tab offers it with the reason, and Join retries it.
+  // → { invite, claimed, claimError } (claimed: the coach id claim_invite returned, or null; claimError: why not).
   async finishSignup(user) {
     const owed = powaSignupOwed(user);
-    if (!owed) return { invite: null, claimed: null };
-    let claimed = null;
+    if (!owed) return { invite: null, claimed: null, claimError: null };
+    let claimed = null, claimError = null;
     if (owed.invite) {
       try {
         const { data, error } = await sb.rpc('claim_invite', { invite_code: owed.invite });
-        if (error) console.warn('Could not claim the invite code:', error.message);
-        else claimed = data || null;
-      } catch (e) { console.warn('Could not claim the invite code:', e && e.message); }
+        if (error) { console.warn('Could not claim the invite code:', error.message); claimError = powaClaimReason(error); }
+        else if (data) claimed = data;
+        else claimError = 'used';
+      } catch (e) { console.warn('Could not claim the invite code:', e && e.message); claimError = powaClaimReason(e); }
+      if (claimError) powaKeepJoinCode(owed.invite, claimError);
+      else powaClearJoinPending();
     }
     try {
       const { error } = await sb.auth.updateUser({ data: { powa_welcome: null, powa_invite: null } });
       if (error) console.warn('sign-up markers', error.message);
     } catch (e) { console.warn('sign-up markers', e && e.message); }
     if (owed.welcome && user.email) this.sendWelcome(user.email, owed.name, owed.welcome);
-    return { invite: owed.invite, claimed };
+    return { invite: owed.invite, claimed, claimError };
   },
+  // The invite code a sign-up couldn't link (above), for the Coach tab: { code, reason, text } or null.
+  joinPending() { return powaJoinPending(); },
+  clearJoinPending() { powaClearJoinPending(); },
+  // Why a Join didn't work, in words (the same reasons as at sign-up).
+  claimProblemText(e) { return powaClaimText(powaClaimReason(e)); },
   async signUp(email, password) {
     const { data, error } = await sb.auth.signUp({ email, password });
     if (error) throw error;
@@ -1544,7 +1589,7 @@ const DB = {
     });
     if (error) throw error;
     if (!data.user) throw new Error('Signup did not return a user.');
-    if (data.session) { try { await this.finishSignup(data.user); } catch (e) { console.warn('finish sign-up', e && e.message); } }
+    if (data.session) { try { data.user.claim = await this.finishSignup(data.user); } catch (e) { console.warn('finish sign-up', e && e.message); } }
     data.user.needsConfirm = !data.session;
     return data.user;
   },

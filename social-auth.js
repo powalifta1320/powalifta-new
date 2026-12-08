@@ -507,7 +507,11 @@
     var linked = false;
     if (userType === 'athlete' && choice.role === 'athlete' && choice.code) {
       try { await DB.claimInviteCode(choice.code); linked = true; }
-      catch (e) { say('That invite code didn\'t work. You can connect to your coach from the Coach tab.'); }
+      catch (e) {
+        // Kept for the Coach tab, which opens next with the code filled in and the reason (db.js powaKeepJoinCode).
+        try { if (typeof powaKeepJoinCode === 'function') powaKeepJoinCode(choice.code, powaClaimReason(e)); } catch (x) {}
+        say('That invite code didn\'t work. You can connect to your coach from the Coach tab.');
+      }
     }
     // The role, and the 16+ confirmation when it was given now, in the account's own
     // metadata: where the email sign-up keeps them.

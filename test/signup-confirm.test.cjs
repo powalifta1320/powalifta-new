@@ -48,7 +48,12 @@ function load(href, auth) {
       },
       async resend(o) { calls.push(['resend', o]); return { error: null }; }
     },
-    async rpc(name, args) { calls.push(['rpc', name, args]); return { data: auth.claimTo === undefined ? 'coach-1' : auth.claimTo, error: null }; },
+    async rpc(name, args) {
+      calls.push(['rpc', name, args]);
+      if (auth.claimThrows) throw auth.claimThrows;
+      if (auth.claimError) return { data: null, error: auth.claimError };
+      return { data: auth.claimTo === undefined ? 'coach-1' : auth.claimTo, error: null };
+    },
     from() { return {}; }
   };
   const location = { href: u.href, origin: u.origin, protocol: u.protocol, pathname: u.pathname, search: u.search, hash: u.hash, replace() {} };
@@ -63,8 +68,8 @@ function load(href, auth) {
   };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(SRC + '\n;globalThis.__H = { DB, powaSignupRedirect, powaSignupMeta, powaSignupOwed };', sandbox, { filename: 'db.js' });
-  return Object.assign({ calls, meta: () => meta }, sandbox.__H);
+  vm.runInContext(SRC + '\n;globalThis.__H = { DB, powaSignupRedirect, powaSignupMeta, powaSignupOwed, powaClaimReason, powaClaimText, powaJoinPending };', sandbox, { filename: 'db.js' });
+  return Object.assign({ calls, meta: () => meta, local: sandbox.localStorage }, sandbox.__H);
 }
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const named = (calls, n) => calls.filter((c) => c[0] === n);
@@ -183,6 +188,66 @@ const named = (calls, n) => calls.filter((c) => c[0] === n);
   await t.DB.resendConfirmation('ana@example.com');
   const rs = named(t.calls, 'resend')[0][1];
   assert.deepStrictEqual([rs.type, rs.email, rs.options.emailRedirectTo], ['signup', 'ana@example.com', 'https://www.powalifta.com/index.html?from=app']);
+
+  // ---- A code that doesn't link (8 Dec 2026): before, a console line, the code erased and a solo dashboard.
+  // Why, in words (pure).
+  const R = load('https://www.powalifta.com/');
+  assert.strictEqual(R.powaClaimReason(null), 'used', 'claim_invite returned null: wrong, used or own code');
+  assert.strictEqual(R.powaClaimReason({ message: 'ATHLETE_LIMIT_REACHED: this coach is at their plan limit (3 athletes). Upgrade to add more.' }), 'full');
+  assert.strictEqual(R.powaClaimReason({ message: 'Too many tries. Wait a bit and try again' }), 'rate');
+  assert.strictEqual(R.powaClaimReason(new Error('Invalid or already-used code')), 'used', 'DB.claimInviteCode\'s own error');
+  assert.strictEqual(R.powaClaimReason(new TypeError('Failed to fetch')), 'offline');
+  ['used', 'full', 'rate', 'offline'].forEach((k) => assert.ok(R.powaClaimText(k).length > 20, k + ' has words'));
+  assert.notStrictEqual(R.powaClaimText('full'), R.powaClaimText('used'));
+
+  // A used code, signed straight in: no coach, the code kept on the device with its reason, the markers still cleared
+  // (so a later log-in never links by itself), and the caller told.
+  t = load('https://www.powalifta.com/index.html', { confirm: false, claimTo: null });
+  user = await t.DB.signUpAthlete('Ida', 'ida@example.com', 'longpassword', 'USED12', {});
+  await tick(); await tick();
+  assert.strictEqual(named(t.calls, 'rpc').length, 1);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(user.claim)), { invite: 'USED12', claimed: null, claimError: 'used' });
+  let kept = t.DB.joinPending();
+  assert.strictEqual(kept.code, 'USED12');
+  assert.strictEqual(kept.reason, 'used');
+  assert.ok(/new link/.test(kept.text));
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(named(t.calls, 'updateUser')[0][1].data)), { powa_welcome: null, powa_invite: null }, 'markers cleared: no silent retry later');
+  await t.DB.signIn('ida@example.com', 'longpassword');
+  await tick(); await tick();
+  assert.strictEqual(named(t.calls, 'rpc').length, 1, 'the next log-in does not try the code again by itself');
+  assert.strictEqual(t.DB.joinPending().code, 'USED12', 'still waiting on the Coach tab');
+  t.DB.clearJoinPending();
+  assert.strictEqual(t.DB.joinPending(), null);
+
+  // The coach's plan is full (the trigger raises through claim_invite).
+  t = load('https://www.powalifta.com/index.html', { confirm: false, claimError: { message: 'ATHLETE_LIMIT_REACHED: this coach is at their plan limit (3 athletes). Upgrade to add more.' } });
+  user = await t.DB.signUpAthlete('Jo', 'jo@example.com', 'longpassword', 'FULL34', {});
+  assert.strictEqual(user.claim.claimError, 'full');
+  assert.strictEqual(t.DB.joinPending().reason, 'full');
+  assert.ok(/plan is full/.test(t.DB.joinPending().text));
+
+  // No connection at the first log-in after confirming: the log-in still succeeds, the code waits.
+  t = load('https://www.powalifta.com/index.html', { confirm: true, claimThrows: new TypeError('Failed to fetch') });
+  await t.DB.signUpAthlete('Max', 'max@example.com', 'longpassword', 'NET567', {});
+  const li = await t.DB.signIn('max@example.com', 'longpassword');
+  assert.strictEqual(li.claim.claimError, 'offline');
+  assert.strictEqual(t.DB.joinPending().code, 'NET567');
+
+  // A code that links clears anything waiting, and says so.
+  t = load('https://www.powalifta.com/index.html', { confirm: false });
+  t.local.setItem('powa-join-pending', JSON.stringify({ code: 'OLD999', reason: 'used', at: Date.now() }));
+  user = await t.DB.signUpAthlete('Ola', 'ola@example.com', 'longpassword', 'GOOD12', {});
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(user.claim)), { invite: 'GOOD12', claimed: 'coach-1', claimError: null });
+  assert.strictEqual(t.DB.joinPending(), null);
+
+  // A kept code goes stale after two weeks; a malformed one is ignored.
+  t = load('https://www.powalifta.com/index.html', {});
+  t.local.setItem('powa-join-pending', JSON.stringify({ code: 'ABC123', reason: 'used', at: Date.now() - 15 * 86400000 }));
+  assert.strictEqual(t.DB.joinPending(), null);
+  t.local.setItem('powa-join-pending', JSON.stringify({ code: '<x>', reason: 'used', at: Date.now() }));
+  assert.strictEqual(t.DB.joinPending(), null);
+  // Why a Join on the Coach tab didn't work, in words.
+  assert.ok(/plan is full/.test(t.DB.claimProblemText({ message: 'ATHLETE_LIMIT_REACHED: x' })));
 
   console.log('signup-confirm: all passed');
 })().catch((e) => { console.error(e); process.exit(1); });

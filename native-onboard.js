@@ -465,16 +465,19 @@
       try {
         // The coach code and the welcome email ride with the account (db.js powaSignupMeta): handled now when Auth
         // signs them straight in, else at the first log-in after they confirm the email.
+        var acct = null;
         if (st.role === 'coach') await DB.signUpCoach(nm, em, pw, '', consent);
-        else await DB.signUpAthlete(nm, em, pw, st.role === 'athlete' ? cd : '', consent);
+        else acct = await DB.signUpAthlete(nm, em, pw, st.role === 'athlete' ? cd : '', consent);
         // This phone's choices keep through a confirmation round trip too.
         try { localStorage.setItem('powa-last-role', st.role === 'coach' ? 'coach' : 'athlete'); } catch (e) {}
         try { if (st.unit === 'lbs' || st.unit === 'kg') localStorage.setItem('powa-unit', st.unit); } catch (e) {}
         var session = await DB.getSession();
         haptic('success');
         if (!session) { showConfirm(api, em, !!(st.role === 'athlete' && cd)); busy(create, false); return; }
+        // Train only when the code linked them; else the Coach tab, which holds the code and says why (8 Dec).
+        var joined = !!(acct && acct.claim && acct.claim.claimed);
         location.href = st.role === 'coach' ? 'coach.html'
-          : (st.role === 'athlete' && !cd) ? 'athlete.html?tab=coach'
+          : (st.role === 'athlete' && !joined) ? 'athlete.html?tab=coach'
           : 'athlete.html';
       } catch (e) {
         haptic('error');
@@ -578,7 +581,9 @@
         var profile = await DB.getProfile(session.user.id);
         try { localStorage.setItem('powa-last-role', profile.user_type); } catch (e) {}
         haptic('success');
-        location.href = profile.user_type === 'coach' ? 'coach.html' : (profile.user_type === 'admin' ? 'admin.html' : 'athlete.html');
+        // A lifter whose sign-up code didn't link (db.js finishSignup at this first log-in) opens on the Coach tab, where it waits.
+        var joinWaits = profile.user_type === 'athlete' && !profile.coach_id && typeof DB.joinPending === 'function' && !!DB.joinPending();
+        location.href = profile.user_type === 'coach' ? 'coach.html' : (profile.user_type === 'admin' ? 'admin.html' : joinWaits ? 'athlete.html?tab=coach' : 'athlete.html');
       } catch (e) {
         haptic('error');
         var m = (e && e.message) || '';
