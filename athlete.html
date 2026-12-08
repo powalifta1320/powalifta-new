@@ -5282,7 +5282,7 @@ function openYearWrapped(year) {
   const top = lifts.slice().sort((a, b) => y.best[b] - y.best[a])[0];
   const total = currentTotal(user.id), bwNow = latestBodyweight(user.id);
   const slides = [
-    { tint: '#c9ced6', kicker: 'Your ' + year + ' in lifting' + so, big: String(y.sessions), unit: y.sessions === 1 ? 'session' : 'sessions', line: y.sets.toLocaleString() + ' sets logged' },
+    { tint: '#c9ced6', kicker: 'Your ' + year + ' in lifting' + so, big: String(y.sessions), unit: y.sessions === 1 ? 'session' : 'sessions', line: y.sets.toLocaleString() + (y.sets === 1 ? ' set' : ' sets') + ' logged' },
     { tint: '#38c6ff', kicker: 'You moved', big: ton.big, unit: ton.unit, line: 'That\'s about ' + tonnageComparison(y.tonnageKg) },
     { tint: '#f2c25b', glow: '#9a9aa6', kicker: 'Personal records', big: String(y.prs), unit: y.prs === 1 ? 'PR' : 'PRs',
       line: y.jump ? LIFT_LABELS[y.jump.lift] + ' went from ' + Math.round(kgToDisplay(y.jump.fromKg)) + ' to ' + Math.round(kgToDisplay(y.jump.toKg)) + ' ' + u : 'Every PR starts with showing up' },
@@ -5290,7 +5290,7 @@ function openYearWrapped(year) {
       line: lifts.filter(l => l !== top).map(l => LIFT_LABELS[l] + ' ' + Math.round(kgToDisplay(y.best[l]))).join(' · ') || 'Best estimated max, competition equivalent', bar: y.best[top] } : null,
     { tint: '#34d982', kicker: y.topDay ? y.topDay + ' were your day' : 'Your habits', big: String(y.longestStreakWeeks), unit: y.longestStreakWeeks === 1 ? 'week streak' : 'weeks in a row',
       line: (y.topMonth ? 'Busiest month: ' + y.topMonth : '') + (y.bw ? ' · bodyweight ' + (y.bw.endKg - y.bw.startKg >= 0 ? '+' : '−') + kgToDisplay(Math.abs(y.bw.endKg - y.bw.startKg)).toFixed(1) + ' ' + u : '') },
-    { tint: '#a98bff', kicker: year + ', lifted.', big: total > 0 ? String(Math.round(kgToDisplay(total))) : String(y.sessions), unit: total > 0 ? u + ' total' : 'sessions',
+    { tint: '#a98bff', kicker: year + ', lifted.', big: total > 0 ? String(Math.round(kgToDisplay(total))) : String(y.sessions), unit: total > 0 ? u + ' total' : y.sessions === 1 ? 'session' : 'sessions',
       line: (total > 0 && bwNow ? 'DOTS ' + dotsScore(total, bwNow, getSexPref()).toFixed(1) + ' · ' : '') + 'See you on the platform', last: true }
   ].filter(Boolean);
   playWrap(slides, { label: 'Your year in lifting', period: String(year), file: 'powalifta-' + year + '.png', text: 'My ' + year + ' in lifting · powalifta.com' });

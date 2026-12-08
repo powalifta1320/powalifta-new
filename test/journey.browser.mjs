@@ -249,6 +249,55 @@ async function open(url, o = {}) {
   await t.close();
 }
 
+/* ---------- Seen on the simulator (8 Dec evening): the year story after one session, and the coach's comment box ---------- */
+{
+  const t = await open('athlete.html?demo=1');
+  // One session this year: the story says "1 set" and "1 session", and its X closes it.
+  const r = await t.page.evaluate(async () => {
+    const me = getCurrentUser().id, d = todayISO();
+    Store.update(s => { s.workoutLogs = [{ id: 'one-1', athleteId: me, lift: 'squat', variant: 'Competition', weight: 100, reps: 3, rpe: 8, e1rm: 110, e1rmComp: 110, date: d }]; });
+    window.currentTotal = () => 0;   // no total yet (one squat): the last story counts sessions instead
+    openYearWrapped(new Date().getFullYear());
+    await new Promise(res => setTimeout(res, 700));
+    const texts = () => ({ unit: (document.querySelector('.wrap-unit') || {}).textContent, line: (document.querySelector('.wrap-line') || {}).textContent });
+    const first = texts();
+    const x = document.querySelector('.wrap-x').getBoundingClientRect();
+    return { first, xc: [x.left + x.width / 2, x.top + x.height / 2], n: document.querySelectorAll('.wrap-bars i').length };
+  });
+  ok(r.first.line === '1 set logged' && r.first.unit === 'session', 'one session: "1 set logged", "session"', JSON.stringify(r.first));
+  for (let k = 1; k < r.n; k++) { await t.page.mouse.click(300, 600); await t.page.waitForTimeout(250); }
+  const last = await t.page.evaluate(() => ({ unit: (document.querySelector('.wrap-unit') || {}).textContent, done: !!document.querySelector('.wrap-acts') && /Done/.test(document.querySelector('.wrap-acts').textContent) }));
+  ok(last.done && last.unit === 'session', 'the last story with no total yet: "1 session", not "1 sessions"', JSON.stringify(last));
+  await t.page.mouse.click(r.xc[0], r.xc[1]);
+  await t.page.waitForTimeout(250);
+  ok(!(await t.page.$('.wrap-mode')), 'a tap on the X closes the story (the card was drawn over it)');
+  ok(t.errors.length === 0, 'no script errors in the story', t.errors[0]);
+  await t.close();
+
+  // The coach's comment box in focus: its border and ring, not a second outline 2 px out.
+  const c = await open('coach.html?demo=1');
+  const f = await c.page.evaluate(async () => {
+    const me = getCurrentUser().id, d = todayISO();
+    Store.update(s => {
+      s.athletes.push({ id: 'new-3', name: 'Ida Holm', coachId: me, createdAt: Date.now() - 86400000 });
+      s.workoutLogs.push({ id: 'ih-1', athleteId: 'new-3', lift: 'squat', variant: 'Competition', weight: 80, reps: 5, rpe: 7, e1rm: 92, e1rmComp: 92, date: d });
+    });
+    CoachApp.openLifterOn('new-3', 'notes');
+    await new Promise(res => setTimeout(res, 900));
+    const btn = [...document.querySelectorAll('.fb-reply-btn')].find(b => /Comment/.test(b.textContent));
+    if (!btn) return null;
+    btn.click();
+    await new Promise(res => setTimeout(res, 200));
+    const ta = document.querySelector('textarea.fb-input');
+    ta.focus();
+    const cs = getComputedStyle(ta);
+    return { focused: document.activeElement === ta, outline: cs.outlineStyle, ring: cs.boxShadow };
+  });
+  ok(f && f.focused && f.outline === 'none' && /0px 0px 0px 3px/.test(f.ring), 'the comment box in focus: one border and its ring, no outline', JSON.stringify(f));
+  ok(c.errors.length === 0, 'no script errors on the coach\'s phone', c.errors[0]);
+  await c.close();
+}
+
 await browser.close();
 if (server) server.kill();
 console.log(fails ? `\n${fails} failed` : '\nall passed');
