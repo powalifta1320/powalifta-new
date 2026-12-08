@@ -330,6 +330,11 @@ group('signals · athlete');
     const r = sig.find(x => x.id === 'areply-n2');
     assert(r && /Coach Bob/.test(r.title), 'reply missing or unnamed: ' + JSON.stringify(r));
   });
+  test('a comment on a session with no note says "commented on your session", not "replied to your note"', () => {
+    eq(sig.find(x => x.id === 'areply-n2').title, 'Coach Bob commented on your session');
+    Store.update(s => { s.sessionNotes.push({ id: 'n3', athleteId: 'ath1', note: 'Felt heavy', coachComment: 'Sleep more', date: '2026-06-02' }); });
+    eq(computeSignals().find(x => x.id === 'areply-n3').title, 'Coach Bob replied to your note');
+  });
   test('weekly check-in due when none submitted', () => assert(sig.some(x => x.type === 'checkin' && x.id.indexOf('aci-due-') === 0)));
   resetState();
 })();

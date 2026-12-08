@@ -11498,7 +11498,9 @@ function computeSignals() {
     const coachName = (coach && coach.name) || 'Your coach';
     (s.sessionNotes || []).forEach(n => {
       if (n.athleteId !== u.id || !n.coachComment) return;
-      out.push({ id: 'areply-' + n.id, type: 'reply', title: coachName + ' replied to your note', body: n.coachComment, ts: n.coachCommentAt || n.date, tab: 'coach' });
+      // A coach can comment on a session the lifter left no note on (audit 8 Dec): then there is no note to reply to.
+      const hadNote = !!(n.note && String(n.note).trim());
+      out.push({ id: 'areply-' + n.id, type: 'reply', title: coachName + (hadNote ? ' replied to your note' : ' commented on your session'), body: n.coachComment, ts: n.coachCommentAt || n.date, tab: 'coach' });
     });
     const ws = _sigWeekStartISO();
     const submitted = (s.checkins || []).some(c => c.athleteId === u.id && c.weekStart >= ws);
