@@ -10767,6 +10767,9 @@ html.native .nav-mini-title.on { opacity: 1; transform: translate(-50%, 0); }
 /* Plate moment (2026-10-17): "your first 3-plate squat". The loaded bar is the
    medal; plates-per-side pips on Progress → PRs. Reuses the PR card. */
 body.powa-app .plate-moment .pr-card { padding-top: 22px; }
+/* The milestone cards have buttons and close on a tap beside them (athlete.html _milestoneLeave): their overlay takes
+   taps, where the PR toast's lets them through (8 Dec: a tap meant to close it went to Train under it instead). */
+.pr-toast.plate-moment { pointer-events: auto; }
 .plate-moment .pm-bar { display: flex; justify-content: center; height: 104px; margin: 0 auto 10px; filter: drop-shadow(0 12px 22px rgba(0, 0, 0, 0.6)); }
 .plate-moment .pm-bar svg { height: 100%; width: auto; animation: pmBar var(--t-enter) var(--ease-out-quint) both; }
 @keyframes pmBar { from { transform: translateX(-26px); opacity: 0.4; } }

@@ -4656,7 +4656,10 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
     // Smart rest (app.js smartRestSeconds): the set's reps + actual RPE decide the
     // length, a coach's per-exercise rest (restSec) wins, Short/Standard/Long scales
     // it, and the lifter can switch the auto-start off in You → Rest timer.
-    if (getRestAuto() && !(opts && opts.noRest)) {
+    // The set that finishes the session has nothing to rest for: no timer, and one still running from the set before
+    // stops (it kept counting under "Session done", and on the iPhone its Live Activity stayed up; staging run 8 Dec).
+    if (sessionDoneNow) { if (typeof stopRestTimer === 'function') stopRestTimer(); }
+    else if (getRestAuto() && !(opts && opts.noRest)) {
       // A low morning against the lifter's own usual (Watch data): a longer default between top
       // sets, with the reason on the timer. Never the load; a coach's written rest and the
       // lifter's own switch (Rest and sets) both win.
@@ -4814,6 +4817,11 @@ function _milestoneLeave(overlay, card) {
   const onKey = (e) => { if (e.key === 'Escape') leave(); };
   document.addEventListener('keydown', onKey);
   timer = setTimeout(leave, 9000);
+  // A tap beside the card closes it (styles.css lets the overlay take taps: it used to pass them through to Train,
+  // so the card sat over the next set for 9 s; staging run 8 Dec). Not in its first 400 ms, which is where the Log
+  // set tap's late click from iOS lands, as every sheet does.
+  const born = Date.now();
+  overlay.addEventListener('click', (e) => { if (e.target === overlay && Date.now() - born > 400) leave(); });
   card.addEventListener('pointerdown', () => clearTimeout(timer), { once: true });
   return leave;
 }
@@ -4838,7 +4846,6 @@ function showPlateMoment(lift, n, log, isPR) {
   if (user.coachId) acts.appendChild(el('button', { class: 'ui-text-btn pr-coach', type: 'button', onclick: (e) => { e.stopPropagation(); leave(); sendLogToCoach(log); } }, 'Send to coach'));
   card.appendChild(acts);
   overlay.appendChild(card);
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) leave(); });
   document.body.appendChild(overlay);
   try {
     if (window.PowaNative && PowaNative.isNative && PowaNative.isNative()) PowaNative.notify('SUCCESS');
@@ -4881,7 +4888,6 @@ function showBwMoment(m, log, isPR) {
   if (user.coachId) acts.appendChild(el('button', { class: 'ui-text-btn pr-coach', type: 'button', onclick: (e) => { e.stopPropagation(); leave(); sendLogToCoach(log); } }, 'Send to coach'));
   card.appendChild(acts);
   overlay.appendChild(card);
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) leave(); });
   document.body.appendChild(overlay);
   try {
     if (window.PowaNative && PowaNative.isNative && PowaNative.isNative()) PowaNative.notify('SUCCESS');

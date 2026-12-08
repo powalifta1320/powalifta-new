@@ -318,6 +318,44 @@ async function open(url, o = {}) {
   await c.close();
 }
 
+/* ---------- Seen on the staging journey (8 Dec night): the milestone card over the next set, the rest after the last set ---------- */
+{
+  const t = await open('athlete.html?demo=1');
+  // The milestone card: a tap beside it closes it (it sat over the next set for 9 s), but not the Log set tap's late click.
+  await t.page.evaluate(() => showPlateMoment('squat', 1, { weight: 100, reps: 5, rpe: 7, date: todayISO() }, false));
+  await t.page.touchscreen.tap(30, 150);
+  await t.page.waitForTimeout(250);
+  const early = await t.page.evaluate(() => !!document.querySelector('.pr-toast.plate-moment:not(.is-leaving)'));
+  await t.page.waitForTimeout(300);
+  await t.page.touchscreen.tap(30, 150);
+  await t.page.waitForTimeout(400);
+  const gone = await t.page.evaluate(() => !document.querySelector('.pr-toast.plate-moment'));
+  ok(early, 'the milestone card stays through a tap in its first moment (the late click of Log set)');
+  ok(gone, 'a tap beside the milestone card closes it');
+  // The rest timer: the set that finishes the session starts none, and stops one still running.
+  const r = await t.page.evaluate(async () => {
+    const shown = () => { const w = document.getElementById('restTimerEl'); return !!(w && !w.classList.contains('hidden')); };
+    const cur = getCurrentDay();
+    const open = [];
+    cur.day.exercises.forEach(ex => ex.sets.forEach((s, i) => { if (setOpen(s)) open.push([ex.id, i]); }));
+    if (open.length < 2) return { skip: 'fewer than two open sets in the demo day' };
+    // Every open set but the last two logged quietly, then the second-to-last with Log set: a rest starts.
+    for (const [id, i] of open.slice(0, -2)) await toggleSet(id, i, true, { rpe: 8, noRest: true });
+    await toggleSet(open[open.length - 2][0], open[open.length - 2][1], true, { rpe: 8 });
+    const restMid = shown();
+    await toggleSet(open[open.length - 1][0], open[open.length - 1][1], true, { rpe: 8 });
+    await new Promise(res => setTimeout(res, 400));
+    return { restMid, restAfter: shown(), running: !!window.restInterval };
+  });
+  if (r.skip) ok(true, 'rest after the last set: skipped (' + r.skip + ')');
+  else {
+    ok(r.restMid, 'a set with more to come starts the rest timer');
+    ok(!r.restAfter, 'the set that finishes the session leaves no rest timer running', JSON.stringify(r));
+  }
+  ok(t.errors.length === 0, 'no script errors on Train', t.errors[0]);
+  await t.close();
+}
+
 await browser.close();
 if (server) server.kill();
 console.log(fails ? `\n${fails} failed` : '\nall passed');
