@@ -6617,6 +6617,17 @@ test('Notes and history: one timeline, newest first; a week’s PRs one line; Re
   eq(DD.timelineChips(T).map(c => (c.key || 'all') + ' ' + c.n).join(','), 'all 12,notes 3,messages 4,videos 1,prs 2,blocks 2');
   eq(DD.timelineChips([]).length, 1, 'nothing yet: All alone');
 });
+test('Notes and history: a session waiting on you is there to answer on the session (QA 8 Dec: the laptop only had a message)', () => {
+  const T = DD.timeline({ athleteId: 'a', coachId: 'me', today: DDT, since: '2026-10-10',
+    sessionNotes: [{ id: 's1', athleteId: 'a', date: DDY, note: 'Knee felt off' }, { id: 's2', athleteId: 'a', date: '2026-10-20', note: '', coachComment: 'Strong day' }, { id: 's3', athleteId: 'a', date: '2026-10-21', note: '  ' }],
+    review: [{ date: DDT, sets: 4, first: true }, { date: DDY, sets: 3 }, { date: '2099-01-01', sets: 2 }, { date: 'nope' }] });
+  eq(T.map(x => x.title + (x.open ? ' (open)' : '') + (x.nonote ? ' [no note]' : '')).join(' | '),
+    'First session · 4 sets (open) [no note] | Session note (open) | Session [no note]',
+    'their first session to comment on; a note not repeated by the review; your comment on a note-less session kept as history; an empty note, a future date and a bad date left out');
+  eq(T[0].date, DDT); eq(T[1].date, DDY, 'every session carries its date (the answer saves on it)');
+  eq(T[2].reply, 'Strong day'); eq(T[2].open, false);
+  eq(DD.timelineChips(T).map(c => (c.key || 'all') + ' ' + c.n).join(','), 'all 3,notes 3', 'all under Notes');
+});
 test('the Lifters list: a range picked between the last pick and this one, in the list’s order', () => {
   const order = ['a', 'b', 'c', 'd', 'e'];
   eq(DD.pickRange(order, 'b', 'd').join(''), 'bcd'); eq(DD.pickRange(order, 'e', 'c').join(''), 'cde', 'either way');

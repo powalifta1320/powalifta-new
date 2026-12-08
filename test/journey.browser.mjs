@@ -356,6 +356,123 @@ async function open(url, o = {}) {
   await t.close();
 }
 
+{
+  // The laptop, the way a coach goes (staging QA, 8 Dec): Today's "Review the session" only opened the lifter's page at
+  // its top, and the one control on a session note was Reply, which sent a message the lifter never saw on Train.
+  const k = await open('coach.html?demo=1&fresh=1', { phone: false });
+  const d = await k.page.evaluate(() => {
+    const me = getCurrentUser().id, t = todayISO();
+    Store.update(s => {
+      s.athletes.push({ id: 'qa-l1', name: 'Lena Park', coachId: me, createdAt: Date.now() - 86400000 });
+      for (let i = 0; i < 4; i++) s.workoutLogs.push({ id: 'lp-' + i, athleteId: 'qa-l1', lift: i < 2 ? 'squat' : 'bench', variant: 'Competition', weight: i < 2 ? 100 : 60, reps: 5, rpe: 7, e1rm: 130, e1rmComp: 130, date: t });
+    });
+    if (typeof dkRowsFresh === 'function') dkRowsFresh();
+    deskGo('today');
+    return t;
+  });
+  await k.page.waitForTimeout(900);
+  const rv = k.page.locator('button:visible', { hasText: /^\s*Review the session\s*$/ }).first();
+  ok(await rv.count() > 0, 'the laptop: Today has "Review the session" for Lena\'s first session');
+  await rv.click();
+  await k.page.waitForTimeout(1500);
+  const a = await k.page.evaluate((t) => {
+    const li = [...document.querySelectorAll('[data-dd-sess="' + t + '"]')].find(x => x.offsetParent);
+    const ta = li && li.querySelector('.dd-ans-t'), rc = li && li.getBoundingClientRect();
+    return { li: !!li, title: li ? li.querySelector('.dd-tl-b b').textContent : '', box: !!ta, focused: !!ta && document.activeElement === ta, label: ta ? ta.getAttribute('aria-label') : '',
+      inView: !!rc && rc.top >= 0 && rc.bottom <= innerHeight, lane: location.hash };
+  }, d);
+  ok(a.li && /First session · 4 sets/.test(a.title), 'it opens Lena\'s page on that session', JSON.stringify(a));
+  ok(a.inView && a.box && a.focused && a.label === 'Your comment on this session', 'the session is in view, its comment box open and in focus', JSON.stringify(a));
+  await k.page.keyboard.type('Good first day. Same again Thursday.');
+  // The real save path for the Send (the server and the push stubbed), then the demo again.
+  await k.page.evaluate(() => {
+    window._qa = { saved: [], sent: [], msgs: [] };
+    window._demoMode = false;
+    DB.upsertCoachComment = async (o) => { _qa.saved.push(o); return 'row-1'; };
+    DB.sendPush = async (o) => { _qa.sent.push(o); return { ok: true }; };
+    DB.sendMessage = async (o) => { _qa.msgs.push(o); return o; };
+  });
+  await k.page.locator('.dd-ans button[type="submit"]').first().click();
+  await k.page.waitForTimeout(900);
+  const s1 = await k.page.evaluate((t) => {
+    window._demoMode = true;
+    const n = Store.get().sessionNotes.find(x => x.athleteId === 'qa-l1' && String(x.date).slice(0, 10) === t);
+    const li = [...document.querySelectorAll('[data-dd-sess="' + t + '"]')].find(x => x.offsetParent);
+    return { cc: n && n.coachComment, note: n && n.note, msgs: (Store.get().messages || []).filter(m => m.athleteId === 'qa-l1').length + _qa.msgs.length, shown: li ? li.innerText.replace(/\s+/g, ' ') : '', first: firstSessionToReview('qa-l1'),
+      saved: _qa.saved.map(o => o.athleteId + ' ' + o.date + ' ' + o.comment), sent: _qa.sent.map(o => o.toUserId + ' ' + o.category + ' ' + o.title) };
+  }, d);
+  ok(s1.cc === 'Good first day. Same again Thursday.' && s1.note === '' && s1.msgs === 0, 'Send saves it as the session\'s comment, not a message', JSON.stringify(s1));
+  ok(s1.saved.length === 1 && s1.saved[0] === 'qa-l1 ' + d + ' Good first day. Same again Thursday.', 'through the server call that writes the session\'s comment', JSON.stringify(s1.saved));
+  ok(s1.sent.length === 1 && /^qa-l1 messages /.test(s1.sent[0]), 'and the lifter is pinged once', JSON.stringify(s1.sent));
+  ok(/You: Good first day/.test(s1.shown) && !/Comment/.test(s1.shown) && s1.first === null, 'the session shows your words, and the first-session job is done', s1.shown.slice(0, 120));
+  const side = await k.page.evaluate(() => { const row = document.querySelector('.cl-desk .cl-row[data-id="qa-l1"]'); return { row: row ? row.innerText.replace(/\s+/g, ' ') : '', scrolled: (document.querySelector('.cl-page') || {}).scrollTop || 0 }; });
+  ok(side.row && !/First session/.test(side.row) && side.scrolled > 0, 'the list says it at once (no more "First session"), and the page keeps its place', JSON.stringify(side));
+
+  // A later session with a note of theirs: the job answers it on the session too ("Answer Lena", not "Reply to Lena").
+  const y = await k.page.evaluate(() => {
+    const y = _addDaysISO(todayISO(), -1);
+    Store.update(s => {
+      s.workoutLogs.push({ id: 'lp-y', athleteId: 'qa-l1', lift: 'deadlift', variant: 'Competition', weight: 140, reps: 5, rpe: 8, e1rm: 170, e1rmComp: 170, date: y });
+      s.sessionNotes.push({ id: 'lp-n', athleteId: 'qa-l1', date: y, note: 'Knee felt off on the last set.', coachComment: null });
+    });
+    if (typeof dkRowsFresh === 'function') dkRowsFresh();
+    deskGo('today');
+    return y;
+  });
+  await k.page.waitForTimeout(900);
+  // Today's job lists put it under Answer, its button one word (coach-lifters.js shortLabel): Answer, where it said Reply.
+  const ans = k.page.locator('.cl-jr.k-answer:visible', { hasText: 'Knee felt off' }).locator('button', { hasText: /^\s*Answer( Lena)?\s*$/ }).first();
+  ok(await ans.count() > 0, 'Lena\'s note is a job whose button says Answer (it said Reply and sent a message)');
+  await ans.click();
+  await k.page.waitForTimeout(1500);
+  const b = await k.page.evaluate((y) => {
+    const li = [...document.querySelectorAll('[data-dd-sess="' + y + '"]')].find(x => x.offsetParent);
+    const ta = li && li.querySelector('.dd-ans-t');
+    return { shown: li ? li.innerText.replace(/\s+/g, ' ') : '', focused: !!ta && document.activeElement === ta, label: ta ? ta.getAttribute('aria-label') : '' };
+  }, y);
+  ok(/Knee felt off/.test(b.shown) && b.focused && b.label === 'Your answer to their note', 'it opens that note with its answer box in focus', JSON.stringify(b).slice(0, 160));
+  ok(!/Send Answer/.test(b.shown), 'while the box is open its Answer button is gone (Cancel brings it back)', b.shown.slice(-40));
+  await k.page.keyboard.type('Drop 10 kg next time and tell me how it feels.');
+  await k.page.keyboard.press(process.platform === 'darwin' ? 'Meta+Enter' : 'Control+Enter');
+  await k.page.waitForTimeout(900);
+  const s2 = await k.page.evaluate((y) => { const n = Store.get().sessionNotes.find(x => x.id === 'lp-n'); return { cc: n.coachComment, note: n.note, msgs: (Store.get().messages || []).filter(m => m.athleteId === 'qa-l1').length }; }, y);
+  ok(s2.cc === 'Drop 10 kg next time and tell me how it feels.' && s2.note === 'Knee felt off on the last set.' && s2.msgs === 0, '⌘Enter saves the answer on their note\'s row, not as a message', JSON.stringify(s2));
+  const left = await k.page.evaluate(() => !![...document.querySelectorAll('[data-dd-answer]')].find(x => x.offsetParent));
+  ok(!left, 'nothing left waiting: no Answer or Comment button on the page');
+  ok(k.errors.length === 0, 'no script errors on the laptop', k.errors[0]);
+  await k.close();
+
+  // The coach's phone: the same note's job says Answer and opens the lifter's sessions, where the note has its Reply box.
+  const ph = await open('coach.html?demo=1&fresh=1');
+  await ph.page.evaluate(() => {
+    const me = getCurrentUser().id, t = todayISO(), y = _addDaysISO(t, -1);
+    Store.update(s => {
+      s.athletes.push({ id: 'qa-l2', name: 'Mia Stone', coachId: me, createdAt: Date.now() - 86400000 * 3 });
+      s.workoutLogs.push({ id: 'ms-1', athleteId: 'qa-l2', lift: 'squat', variant: 'Competition', weight: 90, reps: 5, rpe: 7, e1rm: 110, e1rmComp: 110, date: _addDaysISO(t, -2) });
+      s.sessionNotes.push({ id: 'ms-c', athleteId: 'qa-l2', date: _addDaysISO(t, -2), note: '', coachComment: 'Nice start', coachId: me });
+      s.workoutLogs.push({ id: 'ms-2', athleteId: 'qa-l2', lift: 'bench', variant: 'Competition', weight: 50, reps: 5, rpe: 8, e1rm: 62, e1rmComp: 62, date: y });
+      s.sessionNotes.push({ id: 'ms-n', athleteId: 'qa-l2', date: y, note: 'Shoulder pinched on bench.', coachComment: null });
+    });
+  });
+  await ph.page.evaluate(() => { if (window.CoachApp && CoachApp.refresh) CoachApp.refresh(); else if (typeof deskGo === 'function') deskGo('today'); });
+  await ph.page.waitForTimeout(900);
+  const pb = ph.page.locator('button:visible', { hasText: /^\s*Answer( Mia)?\s*$/ }).first();
+  const hasPb = await pb.count() > 0;
+  ok(hasPb, 'the phone: Mia\'s note is a job whose button says Answer');
+  if (hasPb) {
+    await pb.tap();
+    await ph.page.waitForTimeout(1200);
+    const pv = await ph.page.evaluate(() => {
+      const pane = [...document.querySelectorAll('[data-pane]')].find(x => x.offsetParent);
+      const text = pane ? pane.innerText.replace(/\s+/g, ' ') : '';
+      return { pane: pane && pane.dataset.pane, hash: location.hash, note: /Shoulder pinched on bench/.test(text), replies: [...document.querySelectorAll('.fb-reply-btn')].filter(b => b.offsetParent && /Reply/.test(b.textContent)).length };
+    });
+    ok(pv.pane === 'lifter' && pv.hash === '#lifter=qa-l2' && pv.note && pv.replies === 1, 'it opens Mia\'s sessions on that note, with its Reply box (not a message thread)', JSON.stringify(pv));
+  }
+  ok(ph.errors.length === 0, 'no script errors on the coach\'s phone', ph.errors[0]);
+  await ph.close();
+}
+
 await browser.close();
 if (server) server.kill();
 console.log(fails ? `\n${fails} failed` : '\nall passed');

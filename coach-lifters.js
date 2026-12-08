@@ -828,14 +828,37 @@
     if (window.MeetDay && MeetDay.openMeetsScreen) { MeetDay.openMeetsScreen(); return; }
     if (typeof openMeetsScreen === 'function') openMeetsScreen();
   }
+  // The oldest session note of theirs you haven't answered (as app.js's 'note' reason counts them). → 'YYYY-MM-DD' | null
+  function waitingNoteDate(aid) {
+    var s = window.Store && Store.get ? Store.get() : {};
+    var ds = (s.sessionNotes || []).filter(function (n) { return n && n.athleteId === aid && String(n.note || '').trim() && !String(n.coachComment || '').trim(); })
+      .map(function (n) { return String(n.date || '').slice(0, 10); }).filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d); }).sort();
+    return ds[0] || null;
+  }
   function fixForJob(it) {
     var h = home();
     if (it.type === 'meetday') return { k: 'open', ic: 'trophy', label: 'Open meet day', run: openMeetDay };
     if (it.type === 'write') { var a = it.r.athlete; return { k: 'open', ic: 'pen', label: 'Write week ' + (it.week || ''), run: function () { if (typeof openAthleteProgram === 'function') openAthleteProgram(a.id); } }; }
     if (it.type === 'unpub') { var au = it.r.athlete, ux = it.reason || {}; return { k: 'apply', ic: 'check', label: 'Publish week ' + (ux.number || ''), run: function () { if (window.DeskProgram && DeskProgram.publishWeek) DeskProgram.publishWeek(au.id, ux.idx); } }; }
     // A busy week: Approve puts the plan in their program (busy-week.js BusyWeek.approve).
-    // Their first session (8 Dec): open the lifter on their sessions, where the comment box is.
-    if (it.type === 'first') { var af = it.r.athlete; return { k: 'open', ic: 'pen', label: 'Review the session', run: function () { if (window.CoachApp && CoachApp.openLifterOn) CoachApp.openLifterOn(af.id, 'notes'); else open(af.id); } }; }
+    // Their first session (8 Dec): open the lifter on their sessions, where the comment box is. The laptop has no
+    // sessions view (the phone's 'notes' only opened the page's top, QA 8 Dec): the session in Notes and history, its box open.
+    if (it.type === 'first') {
+      var af = it.r.athlete, fdate = (it.reason && it.reason.date) || ((typeof firstSessionToReview === 'function' && firstSessionToReview(af.id)) || {}).date;
+      return { k: 'open', ic: 'pen', label: 'Review the session', run: function () {
+        if (document.documentElement.classList.contains('desk') && window.DeskDay && DeskDay.reviewSession && fdate) { DeskDay.reviewSession(af.id, fdate); return; }
+        if (window.CoachApp && CoachApp.openLifterOn) CoachApp.openLifterOn(af.id, 'notes'); else open(af.id);
+      } };
+    }
+    // A session note waiting on you: answered on the session, where they read it on Train (QA 8 Dec: "Reply to …" sent
+    // a message, so the note stayed "Not answered" and Train never showed the answer). The oldest waiting one first.
+    if (it.type === 'note') {
+      var an = it.r.athlete, nd = waitingNoteDate(an.id);
+      if (nd) return { k: 'open', ic: 'msg', label: 'Answer ' + first(an.name), run: function () {
+        if (document.documentElement.classList.contains('desk') && window.DeskDay && DeskDay.reviewSession) { DeskDay.reviewSession(an.id, nd); return; }
+        if (window.CoachApp && CoachApp.openLifterOn) CoachApp.openLifterOn(an.id, 'notes'); else open(an.id);
+      } };
+    }
     if (it.type === 'busy') { var rq = it.info && it.info.req; return { k: 'apply', ic: 'check', label: 'Approve', run: function () { if (window.BusyWeek && rq) BusyWeek.approve(rq); } }; }
     if (h && h.fixFor) return h.fixFor(it.r, it.reason);
     return { k: 'msg', ic: 'msg', label: 'Message ' + first(it.r.athlete.name), text: '' };
@@ -1035,6 +1058,8 @@
     if (/^Approve/.test(l)) return 'Approve';
     if (f && f.k === 'apply') return f.rule ? 'Apply rule' : 'Apply';   // the coach's own progression rule wrote it
     if (/^Reply/.test(l)) return 'Reply';
+    if (/^Answer/.test(l)) return 'Answer';   // a session note, answered on the session (QA 8 Dec)
+    if (/^Review the session/.test(l)) return 'Review';
     if (/^Check in/.test(l)) return 'Check in';
     if (/nudge/i.test(l)) return 'Nudge';
     if (/^Message/.test(l)) return 'Message';
@@ -1639,6 +1664,19 @@
     return '<button type="button" class="cl-newl" data-newl aria-label="' + esc(what + ': ' + names.join(', ') + '. Read them') + '">' +
       '<span class="cl-stack">' + faces + '</span><span class="cl-newl-t"><b>' + esc(what) + '</b><span> · ' + esc(namesList(names.map(first), 3)) + '</span></span>' + ic('chev', 2.2) + '</button>';
   }
+  // The list side only, after a word on the lifter's page (an answer saved on a session, QA 8 Dec): its rows, tabs and
+  // counts and the rail's numbers redraw from fresh rows; the page, and where the coach is on it, stay.
+  function repaintSide() {
+    var wrap = document.querySelector('#rosterArea .cl-desk'); if (!wrap) return;
+    if (typeof dkRowsFresh === 'function') dkRowsFresh();
+    var M = model(); wrap._clM = M;
+    var head = wrap.querySelector('.cl-side > .cl-head'), groups = wrap.querySelector('.cl-groups'), vs = wrap.querySelector('.cl-vslot');
+    if (head && !(document.activeElement && head.contains(document.activeElement))) head.outerHTML = deskHeadHtml(M);
+    if (vs) vs.innerHTML = viewPicHtml(M);
+    if (groups) groups.innerHTML = deskGroupsHtml(M);
+    paint(wrap);
+    if (typeof dkPaintRail === 'function') dkPaintRail();
+  }
   function renderDesk(area) {
     var M = model();
     var old = area.querySelector('.cl-desk'); if (old) old.remove();
@@ -2056,7 +2094,7 @@
     try { var R = rowsNow(true), dm = doneMap(R.q); return clJobs(R.rows, { today: todayIso(), done: dm, toWrite: toWriteOf(R.rows, dm), busy: busyOf(R.rows), formChecksApart: isDeskNow() }).filter(function (it) { return !it.done; }).length; } catch (e) { return null; }
   }
 
-  window.CoachLifters = { model: model, renderToday: renderToday, renderDesk: renderDesk, renderPhone: renderPhone, renderPane: renderPane, open: open, select: select, refresh: refresh, offDesk: offDesk, openCount: openCount,
+  window.CoachLifters = { model: model, renderToday: renderToday, renderDesk: renderDesk, repaintSide: repaintSide, renderPhone: renderPhone, renderPane: renderPane, open: open, select: select, refresh: refresh, offDesk: offDesk, openCount: openCount,
     teamTilesHtml: teamTilesHtml, paint: paint,
     // for the iPhone app's screens (coach-app.js): a job's fix and running it, a message, a lifter's data and charts
     fixForJob: fixForJob, shortLabel: shortLabel, runFix: run, message: message, clLifter: clLifter, chartsHtml: chartsHtml, rowOf: rowOf, selected: function () { return S.sel; },

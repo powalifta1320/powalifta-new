@@ -466,10 +466,24 @@
       if (!n || n.athleteId !== id || (o.coachId && n.coachId && n.coachId !== o.coachId)) return;
       push({ key: 'n' + n.id, kind: 'note', at: String(n.createdAt || n.updatedAt || ''), title: 'Your note', body: String(n.body || '').trim(), ref: n.id });
     });
+    // A session: their note (Answer), or your comment on one they left no note on. o.review: [{ date, sets, first }],
+    // sessions with neither that wait on you (their first one, or the one "Review the session" opened): Comment.
+    // Both save as the session's comment (desk.js dkAnswerNote): the lifter sees it on Train and in the bell (QA 8 Dec:
+    // the laptop's only answer was a message, so it never reached the session).
+    var sess = {};
     (o.sessionNotes || []).forEach(function (n) {
-      if (!n || n.athleteId !== id || !String(n.note || '').trim()) return;
-      push({ key: 's' + n.id, kind: 'session', at: d10(n.date) + 'T12:00:00', title: 'Session note', body: String(n.note).trim(), ref: n.id, open: !n.coachComment,
-        reply: n.coachComment ? String(n.coachComment) : '' });
+      if (!n || n.athleteId !== id) return;
+      var said = String(n.note || '').trim(), cc = String(n.coachComment || '').trim(), sd = d10(n.date);
+      if (!said && !cc) return;
+      sess[sd] = 1;
+      push({ key: 's' + n.id, kind: 'session', at: sd + 'T12:00:00', date: sd, title: said ? 'Session note' : 'Session', body: said, nonote: !said, ref: n.id, open: !cc,
+        reply: cc });
+    });
+    (o.review || []).forEach(function (v) {
+      var sd = v && d10(v.date);
+      if (!isIso(sd) || sess[sd] || (o.today && sd > o.today)) return;
+      sess[sd] = 1;
+      push({ key: 'sr' + sd, kind: 'session', at: sd + 'T12:00:00', date: sd, title: (v.first ? 'First session' : 'Session') + (v.sets ? ' · ' + plural(v.sets, 'set') : ''), body: '', nonote: true, open: true, reply: '' });
     });
     (o.messages || []).forEach(function (m) {
       if (!m || m.athleteId !== id || (m.meta && m.meta.type === 'set')) return;
@@ -783,13 +797,16 @@
   var TL_IC = { note: 'lock', session: 'note', message: 'msg', mine: 'msg', formcheck: 'video', pr: 'pr', block: 'blocks' };
   function tlItemHtml(x) {
     var act = '';
-    if ((x.kind === 'message' || x.kind === 'session') && x.open) act = '<button type="button" class="cl-sbtn dd-tl-act" data-reply>Reply</button>';
+    // A session's answer is the session's comment (data-dd-answer: a box right here), a message's is a message (Reply).
+    if (x.kind === 'session' && x.open) act = '<button type="button" class="cl-sbtn dd-tl-act" data-dd-answer="' + esc(x.date) + '">' + (x.nonote ? 'Comment' : 'Answer') + '</button>';
+    else if (x.kind === 'message' && x.open) act = '<button type="button" class="cl-sbtn dd-tl-act" data-reply>Reply</button>';
     else if (x.kind === 'formcheck') act = '<button type="button" class="cl-sbtn dd-tl-act" data-dd-fc="' + esc(x.ref) + '">' + (x.open ? 'Review' : 'Open') + '</button>';
     var body = x.body ? (x.kind === 'message' || x.kind === 'session' || x.kind === 'formcheck') && !x.voice ? '“' + clip(x.body, 220) + '”' : clip(x.body, 220) : '';
+    var none = x.kind === 'session' && x.nonote ? '<span class="dd-tl-t dd-tl-none">No note from them</span>' : '';
     var reply = x.reply ? '<span class="dd-tl-reply">You: ' + esc(clip(x.reply, 140)) + '</span>' : '';
-    return '<li class="dd-tl-it k-' + x.kind + (x.lift ? ' ' + LCLS[x.lift] : '') + (x.open ? ' is-open' : '') + '"><span class="dd-tl-d">' + esc(whenText(x.day)) + '</span>' +
+    return '<li class="dd-tl-it k-' + x.kind + (x.lift ? ' ' + LCLS[x.lift] : '') + (x.open ? ' is-open' : '') + '"' + (x.kind === 'session' && x.date ? ' data-dd-sess="' + esc(x.date) + '"' : '') + '><span class="dd-tl-d">' + esc(whenText(x.day)) + '</span>' +
       '<span class="dd-tl-ic" aria-hidden="true">' + ic(TL_IC[x.kind] || 'note') + '</span>' +
-      '<span class="dd-tl-b"><b>' + esc(x.title) + (x.open ? '<em>' + (x.kind === 'formcheck' ? 'Waiting on you' : x.kind === 'message' ? 'Waiting on a reply' : 'Not answered') + '</em>' : '') + '</b>' + (body ? '<span class="dd-tl-t">' + esc(body) + '</span>' : '') + reply + '</span>' + act + '</li>';
+      '<span class="dd-tl-b"><b>' + esc(x.title) + (x.open ? '<em>' + (x.kind === 'formcheck' || x.nonote ? 'Waiting on you' : x.kind === 'message' ? 'Waiting on a reply' : 'Not answered') + '</em>' : '') + '</b>' + (body ? '<span class="dd-tl-t">' + esc(body) + '</span>' : none) + reply + '</span>' + act + '</li>';
   }
   function timelineHtml(items, o) {
     o = o || {};
@@ -808,7 +825,7 @@
   }
 
   /* ---------- the lifter's page: the data, the blocks, kept per lifter while the page is open ---------- */
-  var P = { tl: {}, tlAll: {} };
+  var P = { tl: {}, tlAll: {}, review: {} };   // review: athleteId → the session date "Review the session" opened
   function weekModel(r) {
     var prog = r.status && r.status.program;
     if (!prog || !(prog.weeks || []).length || !window.DeskProgram || !DeskProgram.model || !DeskProgram.envFor) return null;
@@ -862,8 +879,13 @@
     // The block started on its first date (its own, or a pin's), or the first set lifted in it if that came sooner.
     var start = prog && typeof programStartsOn === 'function' ? programStartsOn(prog, t) : null;
     if (prog && typeof programLoggedSets === 'function') programLoggedSets(prog).forEach(function (x) { if (isIso(x.date) && (!start || x.date < start)) start = x.date; });
+    // Sessions that wait on a word from you: their first one (app.js firstSessionToReview), and the one asked for.
+    var review = [], fs = typeof firstSessionToReview === 'function' ? firstSessionToReview(aid, t) : null;
+    if (fs) review.push({ date: fs.date, sets: fs.sets, first: true });
+    var asked = P.review[aid];
+    if (asked && !(fs && fs.date === asked)) review.push({ date: asked, sets: logs.filter(function (l) { return l && d10(l.date) === asked; }).length });
     return timeline({ athleteId: aid, coachId: coachId(), today: t, since: since, notes: s.coachNotes || [], sessionNotes: s.sessionNotes || [], messages: s.messages || [],
-      formChecks: formChecks(), prs: Object.keys(byDay).map(function (k) { return byDay[k]; }), blocks: s.programBlocks || [], program: prog, programStart: start });
+      formChecks: formChecks(), prs: Object.keys(byDay).map(function (k) { return byDay[k]; }), blocks: s.programBlocks || [], program: prog, programStart: start, review: review });
   }
   // The blocks for a lifter's page on the desk, in order (the Meet view's page puts the meet plan first itself).
   function lifterBlocks(r, o) {
@@ -926,6 +948,60 @@
     if (repaint) repaint();
     toastSay(window._demoMode ? 'Note kept on this page. The demo saves nothing.' : 'Note saved. Only you see it.');
   }
+  // A session's answer, under it in Notes and history (QA 8 Dec): the box opens in place, Send saves it as the session's
+  // comment through desk.js dkAnswerNote (the database, the lifter's push, the Store), the page repaints with "You: …".
+  function openAnswer(btn) {
+    var li = btn && btn.closest('.dd-tl-it'), date = btn && btn.getAttribute('data-dd-answer');
+    if (!li || !isIso(date)) return;
+    var b = li.querySelector('.dd-tl-b'), had = li.querySelector('.dd-ans');
+    if (had) { var t0 = had.querySelector('textarea'); if (t0) t0.focus(); return; }
+    var nonote = btn.textContent.trim() === 'Comment';
+    var f = document.createElement('form');
+    f.className = 'dd-ans'; f.setAttribute('data-dd-ans', date);
+    f.innerHTML = '<textarea class="dd-ans-t" rows="2" maxlength="2000" aria-label="' + (nonote ? 'Your comment on this session' : 'Your answer to their note') + '" placeholder="' +
+      (nonote ? 'A word on the session. They see it on Train.' : 'Your answer. They see it on Train, under their note.') + '"></textarea>' +
+      '<span class="dd-ans-b"><button type="button" class="cl-sbtn dd-ans-x" data-dd-ans-x>Cancel</button><button type="submit" class="cl-sbtn dd-ans-send">Send</button></span>';
+    b.appendChild(f);
+    btn.hidden = true;
+    var ta = f.querySelector('textarea');
+    ta.focus();
+  }
+  function closeAnswer(f) {
+    if (!f) return;
+    var li = f.closest('.dd-tl-it'), btn = li && li.querySelector('[data-dd-answer]');
+    f.remove();
+    if (btn) { btn.hidden = false; btn.focus(); }
+  }
+  async function sendAnswer(f, r, repaint) {
+    var ta = f.querySelector('textarea'), btn = f.querySelector('button[type="submit"]'), date = f.getAttribute('data-dd-ans');
+    var body = ta ? ta.value.trim() : '';
+    if (!body) { if (ta) ta.focus(); return; }
+    if (!btn || btn.getAttribute('aria-busy') === 'true') return;
+    btn.setAttribute('aria-busy', 'true'); btn.disabled = true;
+    var ok = typeof dkAnswerNote === 'function' ? await dkAnswerNote(r.athlete.id, date, body) : false;
+    btn.removeAttribute('aria-busy'); btn.disabled = false;
+    if (!ok) return;   // dkAnswerNote said why; the words stay in the box
+    if (P.review[r.athlete.id] === date) delete P.review[r.athlete.id];
+    if (repaint) repaint('history');
+    if (window.CoachLifters && CoachLifters.repaintSide) CoachLifters.repaintSide();   // its job is done: the list and counts say so
+  }
+  // "Review the session" on the laptop (Today's job, the lifter's page): the lifter's page, the session in view and its box
+  // open. The phone has its own sessions view (coach-app.js); here it had nowhere to go (QA 8 Dec).
+  function reviewSession(aid, date) {
+    if (!aid) return;
+    if (isIso(date)) P.review[aid] = date;
+    P.tl[aid] = 'notes'; P.tlAll[aid] = true;   // the Notes view, every one: an older session is never cut off at eight
+    openLifter(aid);
+    var t0 = Date.now(), calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    (function seek() {
+      var li = Array.prototype.filter.call(document.querySelectorAll('[data-dd-sess="' + date + '"]'), function (x) { return x.offsetParent; })[0];
+      if (!li) { if (Date.now() - t0 < 3000) setTimeout(seek, 120); return; }
+      li.scrollIntoView({ block: 'center', behavior: calm ? 'auto' : 'smooth' });
+      var b = li.querySelector('[data-dd-answer]');
+      if (b && !b.hidden) b.click();
+      else { var ta = li.querySelector('.dd-ans-t'); if (ta) ta.focus({ preventScroll: true }); }
+    })();
+  }
   // One delegated click for every block above. host: the element the blocks sit in (Today's host, the lifter's page).
   // ctx: { today: true } | { page: true, r, repaint() }. → true when the click was ours.
   function onClick(e, host, ctx) {
@@ -972,9 +1048,13 @@
       return true;
     }
     if ((b = t.closest('[data-dd-fc]'))) { e.preventDefault(); if (typeof openFormCheckReview === 'function') openFormCheckReview(b.getAttribute('data-dd-fc')); return true; }
+    if ((b = t.closest('[data-dd-answer]'))) { e.preventDefault(); openAnswer(b); return true; }
+    if ((b = t.closest('[data-dd-ans-x]'))) { e.preventDefault(); closeAnswer(b.closest('form')); return true; }
     return false;
   }
   function onSubmit(e, host, ctx) {
+    var fa = e.target && e.target.closest ? e.target.closest('[data-dd-ans]') : null;
+    if (fa && ctx && ctx.r) { e.preventDefault(); sendAnswer(fa, ctx.r, function () { if (ctx.repaint) ctx.repaint('history'); }); return true; }
     var f = e.target && e.target.closest ? e.target.closest('[data-dd-add]') : null;
     if (!f || !ctx || !ctx.r) return false;
     e.preventDefault();
@@ -992,13 +1072,17 @@
   function onKeydown(e) {
     var ta = e.target;
     if (ta && ta.classList && ta.classList.contains('dd-add-t') && e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); var f = ta.closest('form'); if (f && f.requestSubmit) f.requestSubmit(); }
+    if (ta && ta.classList && ta.classList.contains('dd-ans-t')) {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); var fa = ta.closest('form'); if (fa && fa.requestSubmit) fa.requestSubmit(); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeAnswer(ta.closest('form')); }
+    }
   }
 
   window.DeskDay = {
     // Today
     todayData: todayData, trainingTodayHtml: trainingTodayHtml, agendaHtml: agendaHtml, winsHtml: winsHtml, checkinsCardHtml: checkinsCardHtml, formChecksBit: formChecksBit,
     // a lifter's page
-    lifterBlocks: lifterBlocks, weekModel: weekModel, meetModel: meetModel, timelineModel: timelineModel,
+    lifterBlocks: lifterBlocks, weekModel: weekModel, meetModel: meetModel, timelineModel: timelineModel, reviewSession: reviewSession,
     // wiring
     onClick: onClick, onSubmit: onSubmit, onInput: onInput, onKeydown: onKeydown, sent: function () { return SENT; },
     // pure, for tests

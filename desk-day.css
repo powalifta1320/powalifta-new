@@ -303,6 +303,17 @@ html.desk .dd-tl-t { font-size: 15px; line-height: 21px; color: var(--text-2); o
 html.desk .dd-tl-it.k-mine .dd-tl-t { color: var(--text-3); }
 html.desk .dd-tl-reply { font-size: 13px; line-height: 18px; color: var(--text-3); overflow-wrap: anywhere; max-width: 72ch; }
 html.desk .dd-tl-act { margin-top: 2px; }
+/* A session's answer, in place under it (desk-day.js openAnswer, QA 8 Dec): their words above, yours here, Send saves it
+   on the session (Train and the bell show it). */
+html.desk .dd-tl-none { color: var(--text-3); }
+html.desk .dd-tl-act[hidden] { display: none; }   /* .cl-sbtn's inline-flex would keep it on screen while its box is open */
+html.desk .dd-ans { display: grid; gap: 8px; margin-top: 8px; max-width: 72ch; }
+html.desk .dd-ans-t { width: 100%; min-height: 64px; max-height: 220px; margin: 0; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: var(--r-2, 10px); background: var(--dk-fill); color: var(--text); font: 400 15px/20px var(--font-body); resize: vertical; box-shadow: none; }
+html.desk .dd-ans-t::placeholder { color: var(--text-3); opacity: 1; }
+html.desk .dd-ans-t:focus-visible { outline: none; border-color: var(--text-3); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 8%, transparent); }
+html.desk .dd-ans-b { display: flex; justify-content: flex-end; gap: 8px; }
+html.desk :is(.cl-root, .cs-page) .dd-ans-x { background: none; box-shadow: none; color: var(--text-2); }
+html.desk .dd-ans-send[aria-busy="true"] { opacity: 0.6; cursor: progress; }
 html.desk .dd-tl-none { margin: 4px 0 0; line-height: 20px; white-space: normal; }
 html.desk .dd-tl-more { align-self: flex-start; margin: -4px 0 0 -8px; }
 
