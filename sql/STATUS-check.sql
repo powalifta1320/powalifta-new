@@ -244,6 +244,11 @@ with checks(n, migration, applied) as (values
   (66, 'migration-avatars-limits-2026-11-17.sql  (the public avatars bucket takes only jpeg, png and webp pictures up to 2 MB; security audit 16 Nov, M5)',
         exists (select 1 from storage.buckets where id = 'avatars' and file_size_limit = 2097152
                  and allowed_mime_types @> array['image/jpeg', 'image/png', 'image/webp']
-                 and allowed_mime_types <@ array['image/jpeg', 'image/png', 'image/webp']))
+                 and allowed_mime_types <@ array['image/jpeg', 'image/png', 'image/webp'])),
+  (67, 'migration-leaderboard-truth-2026-12-09.sql  (the public DOTS board takes only what the lifter''s own log backs up: name from the profile, latest weigh-in, total no higher than the best logged competition lifts, DOTS worked out by the database; audit 9 Dec TRUTH-03)',
+        exists (select 1 from pg_trigger where tgname = 'trg_guard_leaderboard_entry')
+        and exists (select 1 from pg_trigger where tgname = 'trg_sync_leaderboard_name')
+        and to_regprocedure('public.powa_board_total(uuid)') is not null
+        and to_regprocedure('public.powa_dots(numeric, numeric, text)') is not null)
 )
 select n, migration, applied from checks order by n;
