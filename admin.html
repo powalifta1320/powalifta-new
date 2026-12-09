@@ -21,6 +21,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="train-like.css">
 <style>
 .admin-banner {
   background: linear-gradient(135deg, rgba(255,181,71,0.12), rgba(255,181,71,0.04));
@@ -124,6 +125,7 @@
     <button class="sidebar-tab" data-tab="logs" id="tab-logs"></button>
     <button class="sidebar-tab" data-tab="invites" id="tab-invites"></button>
     <button class="sidebar-tab" data-tab="marketplace" id="tab-marketplace"></button>
+    <button class="sidebar-tab" data-tab="lifters" id="tab-lifters"></button>
     <button class="sidebar-tab" data-tab="payouts" id="tab-payouts"></button>
     <button class="sidebar-tab" data-tab="clubs" id="tab-clubs"></button>
     <button class="sidebar-tab" data-tab="reports" id="tab-reports"></button>
@@ -179,6 +181,11 @@
     <section data-pane="marketplace" class="hidden">
       <div class="dash-header"><div><h2>Marketplace review</h2><p class="dim text-sm">Approve / reject coach submissions. Once you approve, you set the Lemon Squeezy product info so the buy button works.</p></div></div>
       <div id="marketplaceArea"></div>
+    </section>
+
+    <section data-pane="lifters" class="hidden">
+      <div class="dash-header"><div><h2>Lifters</h2></div></div>
+      <div id="liftersArea"></div>
     </section>
 
     <section data-pane="payouts" class="hidden">
@@ -315,6 +322,8 @@
 <script src="db.js"></script>
 <script src="app.js"></script>
 <script src="feedback.js"></script>
+<script src="train-like.js"></script><!-- TRAIN LIKE: the lifter photo / silhouette and the sale split (window.TrainLike) -->
+<script src="admin-train-like.js"></script><!-- TRAIN LIKE: Lifters, New / Edit listing, the lifters in Payouts (window.AdminTL) -->
 <script>
 let user;
 let cache = { profiles: [], invites: [], programs: [], logs: [], bw: [], goals: [] };
@@ -342,6 +351,7 @@ bootstrap('coach', async () => {
   setLbl('tab-logs', ICONS.bar, 'Workout logs');
   setLbl('tab-invites', ICONS.copy, 'Invites');
   setLbl('tab-marketplace', ICONS.bar, 'Marketplace');
+  setLbl('tab-lifters', ICONS.user, 'Lifters');
   setLbl('tab-payouts', ICONS.trophy, 'Payouts');
   setLbl('tab-clubs', ICONS.athletes, 'Clubs');
   setLbl('tab-reports', ICONS.note, 'Club reports');
@@ -363,6 +373,7 @@ bootstrap('coach', async () => {
       if (t === 'invites') renderInvites();
       if (t === 'overview') renderOverview();
       if (t === 'marketplace') renderAdminMarketplace();
+      if (t === 'lifters') AdminTL.renderLifters();
       if (t === 'payouts') renderAdminPayouts();
       if (t === 'errors') loadClientErrors();
       if (t === 'clubs') loadClubsAdmin();
@@ -396,7 +407,8 @@ bootstrap('coach', async () => {
       DB.listAllBw(),
       DB.listAllGoals(),
       DB.listAllMarketplaceProgramsAdmin().catch(() => []),
-      DB.listAllSalesAdmin().catch(() => [])
+      DB.listAllSalesAdmin().catch(() => []),
+      AdminTL.load().catch(() => [])   // the featured lifters: names on listings and in Payouts
     ]);
     cache = { profiles, invites, programs, logs, bw, goals, marketplace: mp, sales };
     renderOverview();
@@ -1512,6 +1524,7 @@ function renderAdminMarketplace() {
   const area = document.getElementById('marketplaceArea');
   area.innerHTML = '';
   const mp = cache.marketplace || [];
+  AdminTL.marketHead(area);   // New listing (Train like), or what it still needs
   if (mp.loadError) {
     area.appendChild(el('div', { class: 'empty' }, el('h3', {}, 'Couldn\'t load submissions'), el('p', {}, mp.loadError)));
     return;
@@ -1542,7 +1555,7 @@ function renderAdminMarketplace() {
     const head = el('div', { class: 'flex-between mb-8', style: 'gap: 12px; flex-wrap: wrap;' });
     head.appendChild(el('div', {},
       el('h3', { style: 'margin: 0 0 4px; font-size: 1.25rem;' }, p.title),
-      el('div', { class: 'faded text-xs' }, 'by ' + (coach ? coach.name + ' · ' + coach.email : 'unknown coach') + ' · submitted ' + fmtDate(p.createdAt ? p.createdAt.slice(0, 10) : ''))
+      el('div', { class: 'faded text-xs' }, (AdminTL.byLine(p) || ('by ' + (coach ? coach.name + ' · ' + coach.email : 'unknown coach'))) + ' · ' + (p.seller === 'platform' ? 'made ' : 'submitted ') + fmtDate(p.createdAt ? p.createdAt.slice(0, 10) : ''))
     ));
     head.appendChild(el('span', { class: 'badge ' + badge.cls }, badge.text));
     card.appendChild(head);
@@ -1581,6 +1594,8 @@ function renderAdminMarketplace() {
       const prev = el('button', { class: 'btn btn-ghost', onclick: () => previewPayload(p) }, 'Preview payload');
       actions.appendChild(prev);
     }
+    // Edit any listing: its words, price, program, checkout; a Train like listing also its lifter and share.
+    actions.appendChild(el('button', { class: 'btn btn-ghost', onclick: () => AdminTL.openListing(p) }, 'Edit'));
     card.appendChild(actions);
 
     area.appendChild(card);
@@ -1687,7 +1702,9 @@ function openApproveModal(p) {
     const coach = (cache.profiles || []).find(prof => prof.id === p.coachId);
     hint.innerHTML = '<strong>Coach price:</strong> ' + fmtPrice(p.priceCents) +
       ' &nbsp;·&nbsp; <strong>Category:</strong> ' + (ADMIN_TIER_LABEL[p.tier] || 'Program') +
-      ' &nbsp;·&nbsp; <strong>Coach payout (80%):</strong> ' + fmtPrice(Math.round(p.priceCents * 0.8)) +
+      (p.seller === 'platform'
+        ? ' &nbsp;·&nbsp; <strong>Lifter share (' + (p.lifterSharePct != null ? escHtml(String(p.lifterSharePct)) + '%' : 'not set') + '):</strong> ' + (p.lifterSharePct != null ? fmtPrice(Math.round(p.priceCents * p.lifterSharePct / 100)) : 'set it with Edit first')
+        : ' &nbsp;·&nbsp; <strong>Coach payout (80%):</strong> ' + fmtPrice(Math.round(p.priceCents * 0.8))) +
       (coach ? ' &nbsp;·&nbsp; <strong>By:</strong> ' + escHtml(coach.name) : '') +
       '<br><span class="faded text-xs">Create the LS product priced at ' + fmtPrice(p.priceCents) + ' to match.</span>';
   }
@@ -1768,7 +1785,7 @@ async function confirmDeliver() {
     cache.marketplace = await DB.listAllMarketplaceProgramsAdmin();
     cache.sales = await DB.listAllSalesAdmin();
     closeModal('deliverModal');
-    toast('Sale recorded. Tell the buyer to refresh their dashboard and click "Claim my program".');
+    toast('Sale recorded. The program is in the buyer\'s My programs when they next open the app.');
     renderAdminMarketplace();
   } catch (e) {
     console.error('manual deliver failed', e);
@@ -1823,16 +1840,18 @@ function renderAdminPayouts() {
 
   // Group sales by coach
   const byCoach = new Map();
+  // A Train like sale is owed to its featured lifter (lifterPayoutCents), not to the admin account it sits under.
   liveSales.forEach(s => {
-    if (!byCoach.has(s.coachId)) byCoach.set(s.coachId, { pending: [], paid: [] });
-    const slot = byCoach.get(s.coachId);
+    const key = AdminTL.payeeKey(s);
+    if (!byCoach.has(key)) byCoach.set(key, { pending: [], paid: [] });
+    const slot = byCoach.get(key);
     if (s.payoutStatus === 'pending') slot.pending.push(s);
     else slot.paid.push(s);
   });
 
   // Top stats
-  const totalPending = liveSales.filter(s => s.payoutStatus === 'pending').reduce((sum, s) => sum + s.coachPayoutCents, 0);
-  const totalPaid    = liveSales.filter(s => s.payoutStatus === 'paid').reduce((sum, s) => sum + s.coachPayoutCents, 0);
+  const totalPending = liveSales.filter(s => s.payoutStatus === 'pending').reduce((sum, s) => sum + AdminTL.owed(s), 0);
+  const totalPaid    = liveSales.filter(s => s.payoutStatus === 'paid').reduce((sum, s) => sum + AdminTL.owed(s), 0);
   const totalPlatform = liveSales.reduce((sum, s) => sum + s.platformFeeCents, 0);
 
   const tiles = el('div', { class: 'stat-grid' });
@@ -1850,26 +1869,27 @@ function renderAdminPayouts() {
   area.appendChild(tiles);
 
   // Per-coach payout queues
-  area.appendChild(el('h3', { style: 'margin: 28px 0 14px; font-size: 1.3rem;' }, 'Pending payouts by coach'));
+  area.appendChild(el('h3', { style: 'margin: 28px 0 14px; font-size: 1.3rem;' }, 'Pending payouts'));
 
   let renderedAny = false;
   byCoach.forEach((slot, coachId) => {
     if (!slot.pending.length) return;
     renderedAny = true;
     const coach = (cache.profiles || []).find(p => p.id === coachId);
-    const owed = slot.pending.reduce((sum, s) => sum + s.coachPayoutCents, 0);
+    const payee = AdminTL.payeeName(coachId);   // "Owed to <lifter>" for Train like sales
+    const owed = slot.pending.reduce((sum, s) => sum + AdminTL.owed(s), 0);
     const card = el('div', { style: 'background: var(--bg-1); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 22px; margin-bottom: 14px;' });
 
     const head = el('div', { class: 'flex-between mb-8', style: 'gap: 12px; flex-wrap: wrap;' });
     head.appendChild(el('div', {},
-      el('div', { class: 'fw-700', style: 'font-size: 1.1rem;' }, coach ? coach.name : '(unknown)'),
-      el('div', { class: 'faded text-xs' }, coach ? coach.email : '')
+      el('div', { class: 'fw-700', style: 'font-size: 1.1rem;' }, payee ? payee.name : coach ? coach.name : '(unknown)'),
+      el('div', { class: 'faded text-xs' }, payee ? payee.sub : coach ? coach.email : '')
     ));
     head.appendChild(el('div', { class: 'mono fw-700', style: 'color: var(--green); font-size: 1.4rem;' }, '+$' + (owed / 100).toFixed(2)));
     card.appendChild(head);
 
     // Sales list with checkboxes
-    const listId = 'payoutList-' + coachId;
+    const listId = 'payoutList-' + String(coachId).replace(/[^a-zA-Z0-9-]/g, '-');
     const list = el('div', { id: listId, style: 'margin-top: 12px;' });
     slot.pending.forEach(s => {
       const program = (cache.marketplace || []).find(mp => mp.id === s.marketplaceProgramId);
@@ -1880,7 +1900,7 @@ function renderAdminPayouts() {
         el('div', { class: 'fw-700 text-sm' }, program ? program.title : '(program deleted)'),
         el('div', { class: 'faded text-xs' }, fmtDate(s.createdAt ? s.createdAt.slice(0, 10) : '') + ' · order ' + (s.lsOrderId || '–'))
       ));
-      row.appendChild(el('div', { class: 'mono fw-700' }, '$' + (s.coachPayoutCents / 100).toFixed(2)));
+      row.appendChild(el('div', { class: 'mono fw-700' }, '$' + (AdminTL.owed(s) / 100).toFixed(2)));
       list.appendChild(row);
     });
     card.appendChild(list);
@@ -1895,7 +1915,7 @@ function renderAdminPayouts() {
     const markPaid = el('button', { class: 'btn btn-sm btn-primary', onclick: async () => {
       const ids = Array.from(document.querySelectorAll('#' + listId + ' .payout-cb:checked')).map(c => c.dataset.saleId);
       if (!ids.length) return toast('Select at least one sale to mark paid.');
-      if (!confirm('Mark ' + ids.length + ' sale(s) as paid? Use this only after you\'ve actually sent the coach money.')) return;
+      if (!confirm('Mark ' + ids.length + ' sale(s) as paid? Use this only after you\'ve actually sent ' + (payee ? 'the lifter' : 'the coach') + ' the money.')) return;
       try {
         await DB.markPayoutsPaid(ids);
         cache.sales = await DB.listAllSalesAdmin();

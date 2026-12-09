@@ -219,6 +219,89 @@ for (const theme of ['dark', 'light']) {
   await ctx.close();
 }
 
+// ---------------------------------------------------------------- the admin's forms (admin-train-like.js), stubbed DB
+// admin.html needs a signed-in admin; here its two Train like scripts run on a bare page with the database calls
+// replaced by recorders, so the forms, their checks and what they send are tested without any database.
+{
+  const { p, ctx } = await page({ label: 'admin' });
+  await p.goto(BASE + '/404.html', { waitUntil: 'load' });
+  await p.setContent('<!doctype html><html data-theme="dark"><head><base href="' + BASE + '/"><link rel="stylesheet" href="styles.css"><link rel="stylesheet" href="train-like.css"></head>' +
+    '<body class="powa-app" style="padding:24px"><div id="liftersArea"></div><div id="marketplaceArea"></div>' +
+    '<script src="supabase.js"></script><script src="db.js"></script><script src="app.js"></script><script src="train-like.js"></script><script src="admin-train-like.js"></script></body></html>', { waitUntil: 'load' });
+  await p.waitForFunction(() => window.AdminTL && window.DB);
+  await p.evaluate(() => {
+    window.CALLS = [];
+    window.cache = { marketplace: [], profiles: [] };
+    window.renderAdminMarketplace = () => {};
+    window.toast = (m) => window.CALLS.push(['toast', String(m)]);
+    const lifters = [{ id: 'L1', slug: 'mara-quill', name: 'Mara Quill', headline: 'Demo lifter, made up', bests: { unit: 'kg' }, agreementOnFile: true, agreementDate: '2026-12-01', sharePct: 25, isPublished: true }];
+    DB.adminListFeaturedLifters = async () => ({ rows: lifters });
+    DB.adminSaveFeaturedLifter = async (l) => { window.CALLS.push(['saveLifter', JSON.parse(JSON.stringify(l))]); return l.id || 'L-new'; };
+    DB.uploadLifterPhoto = async () => 'L-new/photo.jpg';
+    DB.listTemplates = async () => [{ id: 't1', name: 'Peaking block', payload: { weeks: [{ number: 1, days: [{ name: 'Day 1', exercises: [] }] }, { number: 2, days: [] }] } }];
+    DB.adminCreateListing = async (m) => { window.CALLS.push(['create', JSON.parse(JSON.stringify(m))]); return 'mp-new'; };
+    DB.adminUpdateListing = async (id, m) => { window.CALLS.push(['update', id, JSON.parse(JSON.stringify(m))]); };
+    DB.listAllMarketplaceProgramsAdmin = async () => [];
+  });
+  await p.evaluate(() => AdminTL.renderLifters());
+  await p.waitForSelector('#liftersArea .tl-adm-row');
+  await shot(p, 'admin-lifters-1440-dark');
+  // add a lifter: publishing without the agreement is refused in the form
+  await p.click('#tlAddLifter');
+  await p.waitForSelector('#tlAdmModal #tlSaveLifter');
+  const f = await p.evaluate(() => {
+    const m = document.getElementById('tlAdmModal');
+    const ins = m.querySelectorAll('input[type=text]');
+    ins[0].value = 'Juno Barbell'; ins[0].dispatchEvent(new Event('input'));
+    const boxes = m.querySelectorAll('input[type=checkbox]');
+    boxes[1].checked = true; boxes[1].dispatchEvent(new Event('change'));   // "Show on the website" without the agreement
+    return { slug: ins[1].value, pubAfter: boxes[1].checked, said: window.CALLS.filter(c => c[0] === 'toast').map(c => c[1]) };
+  });
+  ok('admin: the slug follows the name', f.slug === 'juno-barbell', f.slug);
+  ok('admin: a lifter cannot go on the website without the agreement', f.pubAfter === false && f.said.some(s => /agreement/.test(s)), JSON.stringify(f));
+  await shot(p, 'admin-lifter-form-1440-dark');
+  await p.evaluate(() => { const m = document.getElementById('tlAdmModal'); const b = m.querySelectorAll('input[type=checkbox]'); b[0].checked = true; b[0].dispatchEvent(new Event('change')); b[1].checked = true; b[1].dispatchEvent(new Event('change')); m.querySelector('input[type=number][max="100"]').value = '30'; });
+  await p.click('#tlSaveLifter');
+  await p.waitForFunction(() => window.CALLS.some(c => c[0] === 'saveLifter'));
+  const saved = await p.evaluate(() => window.CALLS.find(c => c[0] === 'saveLifter')[1]);
+  ok('admin: the lifter is saved with the agreement, the share and on the website', saved.name === 'Juno Barbell' && saved.slug === 'juno-barbell' && saved.agreementOnFile === true && saved.isPublished === true && saved.sharePct === 30, JSON.stringify(saved));
+  // a new listing from a template: no share, no save; the share pre-fills from the lifter
+  await p.evaluate(() => { window.CALLS.length = 0; AdminTL.openListing(null); });
+  await p.waitForSelector('#tlAdmModal #tlSaveListing');
+  await p.evaluate(() => {
+    const m = document.getElementById('tlAdmModal'), sel = m.querySelectorAll('select');
+    sel[0].value = 'L1'; sel[0].dispatchEvent(new Event('change'));
+  });
+  const pre = await p.evaluate(() => document.querySelector('#tlAdmModal input[type=number][max="100"]').value);
+  ok('admin: the lifter\'s usual share pre-fills the listing', pre === '25', pre);
+  await p.evaluate(() => {
+    const m = document.getElementById('tlAdmModal');
+    const share = m.querySelector('input[type=number][max="100"]'); share.value = ''; share.dispatchEvent(new Event('input'));
+    const txt = m.querySelectorAll('input[type=text]'); txt[0].value = 'Train like Juno';
+    m.querySelector('input[type=number][step="0.01"]').value = '49'; m.querySelector('input[type=number][step="0.01"]').dispatchEvent(new Event('input'));
+  });
+  await p.click('#tlSaveListing');
+  await settle(p, 200);
+  const noShare = await p.evaluate(() => ({ made: window.CALLS.some(c => c[0] === 'create'), said: window.CALLS.filter(c => c[0] === 'toast').map(c => c[1]).pop() }));
+  ok('admin: no share typed, no listing (no default assumed)', !noShare.made && /share/.test(noShare.said || ''), JSON.stringify(noShare));
+  await p.evaluate(() => { const s = document.querySelector('#tlAdmModal input[type=number][max="100"]'); s.value = '20'; s.dispatchEvent(new Event('input')); });
+  const split = await p.evaluate(() => [...document.querySelectorAll('#tlAdmModal .dim.text-sm')].map(n => n.textContent).find(t => /Each sale/.test(t)));
+  ok('admin: the split is shown before saving', /\$9\.80 to Mara Quill, \$39\.20 to POWALIFTA/.test(split || ''), split);
+  await shot(p, 'admin-new-listing-1440-dark');
+  await p.click('#tlSaveListing');
+  await p.waitForFunction(() => window.CALLS.some(c => c[0] === 'create'));
+  const made = await p.evaluate(() => window.CALLS.find(c => c[0] === 'create')[1]);
+  ok('admin: the listing goes to the database with the lifter, the share, the template\'s program and the price', made.featuredLifterId === 'L1' && made.lifterSharePct === 20 && made.programPayload.weeks.length === 2 && made.weekCount === 2 && made.priceCents === 4900 && made.status === 'pending_review', JSON.stringify(made).slice(0, 300));
+  // edit keeps the program unless a new source is picked
+  await p.evaluate(() => { window.CALLS.length = 0; AdminTL.openListing({ id: 'mp9', seller: 'platform', featuredLifterId: 'L1', lifterSharePct: 20, title: 'Old', description: '', tier: 'block', priceCents: 4900, weekCount: 2, status: 'published', lsTestMode: false, lsPriceCents: 4900 }); });
+  await p.waitForSelector('#tlAdmModal #tlSaveListing');
+  await p.click('#tlSaveListing');
+  await p.waitForFunction(() => window.CALLS.some(c => c[0] === 'update'));
+  const upd = await p.evaluate(() => window.CALLS.find(c => c[0] === 'update'));
+  ok('admin: editing keeps the program and the checkout as they were', upd[1] === 'mp9' && !('programPayload' in upd[2]) && upd[2].check.testMode === false && upd[2].check.priceCents === 4900 && upd[2].status === 'published', JSON.stringify(upd).slice(0, 300));
+  await ctx.close();
+}
+
 ok('no page errors', errs.length === 0, errs.join(' | '));
 await b.close();
 console.log('train-like browser: ' + pass + ' passed, ' + fail + ' failed');

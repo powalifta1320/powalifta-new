@@ -116,7 +116,7 @@
   // ---------------------------------------------------------------- money (the webhook's rule, for the admin)
   // A coach's listing: coach 80, POWALIFTA 20. A platform listing: the lifter's share is the listing's own
   // lifterSharePct (typed by the admin, no default), the rest POWALIFTA; no coach is paid. null = no valid share.
-  // Same rule as supabase/functions/ls-marketplace-webhook saleSplit (tests.html checks both agree).
+  // Same rule as supabase/functions/ls-marketplace-webhook saleSplit (test/train-like.test.mjs checks both agree).
   TL.saleSplit = function (totalCents, listing) {
     const total = Math.max(0, Math.round(Number(totalCents) || 0));
     if (listing && listing.seller === 'platform') {
