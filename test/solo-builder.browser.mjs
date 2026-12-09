@@ -248,6 +248,23 @@ const tapRow = async (page, title) => page.locator('.aex-list .ui-row').filter({
   await page.waitForTimeout(80);
   const took = await page.evaluate(() => window.__tapAt);
   ok('a real tap well inside the old 400 ms is taken', took != null && took < 400 && await page.evaluate(() => sbProg().weeks[_selfBuilderActiveWeek].days.length) === days0 + 1, 'taken ' + took + ' ms after the sheet opened');
+  // the brief's 50 ms: a press on the sheet then its click, 50 ms after it opened (pointer events as a finger sends them)
+  await page.keyboard.press('Escape'); await page.waitForTimeout(300);
+  const at50 = await page.evaluate(() => new Promise((res) => {
+    const n0 = sbProg().weeks[_selfBuilderActiveWeek].days.length;
+    document.querySelector('#fullProgram .pb-week-head .ui-icon-btn').click();
+    const sh = document.querySelector('.ui-sheet-veil:not(.leaving) .ui-sheet');
+    const btn = [...sh.querySelectorAll('button')].find((x) => /Add day/.test(x.textContent));
+    setTimeout(() => {
+      const r = btn.getBoundingClientRect(), o = { bubbles: true, cancelable: true, clientX: r.left + 10, clientY: r.top + 10, pointerType: 'touch', isPrimary: true };
+      btn.dispatchEvent(new PointerEvent('pointerdown', o));
+      btn.dispatchEvent(new PointerEvent('pointerup', o));
+      const ms = Date.now() - sh._presentAt;
+      btn.click();
+      setTimeout(() => res({ ms, added: sbProg().weeks[_selfBuilderActiveWeek].days.length === n0 + 1 }), 30);
+    }, 50);
+  }));
+  ok('a tap with its own press 50 ms after the sheet opened is taken', at50.added, at50.ms + ' ms');
   ok('no page errors', !errs.length, errs.join(' | '));
   await ctx.close();
 }
