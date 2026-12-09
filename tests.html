@@ -5993,6 +5993,9 @@ test('weigh-in date: tomorrow is refused, today and the past are fine', () => {
     assert(/can't be kept as a past block yet/.test(programSlotTakenText({ athleteId: 'ath-lou' }, { needsArchive: true })), 'needs_archive says why');
     assert(/^This lifter /.test(programSlotTakenText({ athleteId: 'nobody' }, {})), 'no name: "This lifter"');
     assert(!/Saved/.test(programSlotTakenText({ athleteId: 'ath-lou' }, {})), 'never says Saved');
+    const u0 = window._user; window._user = { id: 'ath-lou', userType: 'athlete' };
+    assert(/^This program wasn't saved: your account already has one/.test(programSlotTakenText({ athleteId: 'ath-lou' }, {})), 'the lifter\'s own save: said to them, not as "this lifter"');
+    window._user = u0;
     Store.set(keep);
   }
   // WALK2-F2: an edited logged set sends its weight and reps with the RPE and the estimates.

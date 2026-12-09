@@ -3470,6 +3470,9 @@ function programSaveState(programId) {
 window.programSaveState = programSaveState;
 // What a coach is told when their lifter's one program slot is held by the lifter's own program. Pure: tested.
 function programSlotTakenText(prog, e) {
+  // The lifter's own save meeting a program saved elsewhere (another device, or their coach's): not "this lifter".
+  const me = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+  if (me && prog && prog.athleteId === me.id) return 'This program wasn\'t saved: your account already has one (from another device or your coach). Reload to see it.';
   const a = ((typeof Store !== 'undefined' && Store.get().athletes) || []).find(x => x && prog && x.id === prog.athleteId);
   const name = a && a.name ? String(a.name).trim().split(/\s+/)[0] : 'This lifter';
   if (e && e.needsArchive) return name + ' has training logged in a program of their own, and it can\'t be kept as a past block yet, so yours wasn\'t saved. Nothing reached ' + name + '.';
