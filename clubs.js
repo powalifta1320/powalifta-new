@@ -1008,7 +1008,7 @@
       const x = memberImprovePct(m, wk);
       return x == null ? { num: '–', unit: '' } : { num: (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(1) + '%', unit: '' };
     }
-    return { num: fmtNum(clubDots(m)), unit: 'DOTS' };
+    return { num: fmtNum(clubHasTotal(m) ? m.dots : null), unit: 'DOTS' };
   }
   function boardMeta(m, mode, wk) {
     if (mode === 'week') {
