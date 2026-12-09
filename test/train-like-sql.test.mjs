@@ -92,7 +92,7 @@ ok(await statusRow(db, 100) === false, 'it does not need row 100');
 
 // Lifters: only an admin writes; the admin's write asks for nothing back (the app's way)
 const INS = `insert into public.featured_lifters (id, slug, name, headline, bio, best_squat, best_total, agreement_on_file, agreement_date, agreement_note, share_pct, is_published)
-  values ('${L1}', 'mara-quill', 'Mara Quill', 'Demo lifter · 76 kg', 'Made up for the test.', 210, 560, false, null, null, 30, true)`;
+  values ('${L1}', 'mara-quill', 'Mara Quill', 'Demo lifter · 76 kg', 'Made up for the test.', 210, 560, true, '2026-12-01', 'Signed PDF in the drive', 30, true)`;
 let x = await as(db, COACH, INS);
 ok(x.err && /row-level security/.test(x.err), 'a coach cannot add a lifter: ' + JSON.stringify(x));
 x = await as(db, null, INS);
@@ -119,7 +119,9 @@ for (const who of [null, BUYER, COACH]) {
   ok(a.err, (who || 'anon') + ' cannot call admin_featured_lifters: ' + JSON.stringify(a));
 }
 x = await as(db, ADMIN, `select slug, agreement_on_file, share_pct from public.admin_featured_lifters()`);
-ok(!x.err && x.rows.length === 1 && x.rows[0].agreement_on_file === false && Number(x.rows[0].share_pct) === 30, 'the admin reads the private columns: ' + JSON.stringify(x));
+ok(!x.err && x.rows.length === 1 && x.rows[0].agreement_on_file === true && Number(x.rows[0].share_pct) === 30, 'the admin reads the private columns: ' + JSON.stringify(x));
+x = await as(db, ADMIN, `insert into public.featured_lifters (slug, name, is_published, agreement_on_file) values ('no-deal', 'No Deal', true, false)`);
+ok(x.err && /featured_lifters_published_needs_agreement/.test(x.err), 'a lifter goes on the website only with their agreement on file: ' + JSON.stringify(x));
 await as(db, ADMIN, `insert into public.featured_lifters (slug, name, is_published) values ('hidden-one', 'Hidden One', false)`);
 x = await as(db, null, `select slug from public.featured_lifters`);
 ok(!x.err && x.rows.length === 1, 'an unpublished lifter is not public: ' + JSON.stringify(x));
@@ -141,9 +143,6 @@ const PL = '00000aaa-0000-4000-8000-000000000002';
 x = await as(db, ADMIN, `insert into public.marketplace_programs (id, coach_id, title, price_cents, seller, featured_lifter_id, status)
   values ('${PL}', '${ADMIN}', 'Train like Mara', 4900, 'platform', '${L1}', 'pending_review')`);
 ok(!x.err, 'the admin makes a platform listing (in review): ' + JSON.stringify(x));
-x = await as(db, ADMIN, `update public.marketplace_programs set status = 'published' where id = '${PL}'`);
-ok(x.err && /agreement/.test(x.err), 'no agreement, no sale: ' + JSON.stringify(x));
-await as(db, ADMIN, `update public.featured_lifters set agreement_on_file = true, agreement_date = '2026-12-01', agreement_note = 'Signed PDF in the drive' where id = '${L1}'`);
 x = await as(db, ADMIN, `update public.marketplace_programs set status = 'published' where id = '${PL}'`);
 ok(x.err && /share/.test(x.err), 'no share, no sale: ' + JSON.stringify(x));
 x = await as(db, ADMIN, `update public.marketplace_programs set status = 'published', lifter_share_pct = 20 where id = '${PL}'`);
@@ -168,17 +167,22 @@ ok(!x.err && x.rows.length === 1 && Number(x.rows[0].lifter_share_pct) === 20, '
 x = await as(db, COACH, `select * from public.admin_listing_shares()`);
 ok(x.err && /Admins only/.test(x.err), 'a coach cannot: ' + JSON.stringify(x));
 
-// Taking the agreement off (or the lifter off the site) takes the listing off sale
-await as(db, ADMIN, `update public.featured_lifters set agreement_on_file = false where id = '${L1}'`);
-let st = (await db.query(`select status from public.marketplace_programs where id = '${PL}'`)).rows[0].status;
-ok(st === 'unpublished', 'agreement off: the listing is off sale (' + st + ')');
-await as(db, ADMIN, `update public.featured_lifters set agreement_on_file = true where id = '${L1}'`);
-await as(db, ADMIN, `update public.marketplace_programs set status = 'published' where id = '${PL}'`);
+// The agreement tick can't come off a lifter on the website; taking the lifter off (or both) takes the listing off sale
+x = await as(db, ADMIN, `update public.featured_lifters set agreement_on_file = false where id = '${L1}'`);
+ok(x.err && /needs_agreement/.test(x.err), 'the agreement cannot come off while the lifter is on the website: ' + JSON.stringify(x));
 await as(db, ADMIN, `update public.featured_lifters set is_published = false where id = '${L1}'`);
-st = (await db.query(`select status from public.marketplace_programs where id = '${PL}'`)).rows[0].status;
+let st = (await db.query(`select status from public.marketplace_programs where id = '${PL}'`)).rows[0].status;
 ok(st === 'unpublished', 'lifter unpublished: the listing is off sale (' + st + ')');
 x = await as(db, ADMIN, `update public.marketplace_programs set status = 'published' where id = '${PL}'`);
 ok(x.err && /Publish the lifter/.test(x.err), 'and cannot go back on sale while the lifter is off: ' + JSON.stringify(x));
+await as(db, ADMIN, `update public.featured_lifters set agreement_on_file = false where id = '${L1}'`);
+x = await as(db, ADMIN, `update public.marketplace_programs set status = 'published' where id = '${PL}'`);
+ok(x.err && /agreement/.test(x.err), 'no agreement, no sale: ' + JSON.stringify(x));
+await as(db, ADMIN, `update public.featured_lifters set agreement_on_file = true, is_published = true where id = '${L1}'`);
+await as(db, ADMIN, `update public.marketplace_programs set status = 'published' where id = '${PL}'`);
+await as(db, ADMIN, `update public.featured_lifters set agreement_on_file = false, is_published = false where id = '${L1}'`);
+st = (await db.query(`select status from public.marketplace_programs where id = '${PL}'`)).rows[0].status;
+ok(st === 'unpublished', 'agreement and lifter off together: the listing is off sale (' + st + ')');
 x = await as(db, ADMIN, `delete from public.featured_lifters where id = '${L1}'`);
 ok(x.err && /foreign key|violates/.test(x.err), 'a lifter with listings cannot be deleted: ' + JSON.stringify(x));
 

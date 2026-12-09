@@ -5,7 +5,7 @@
 -- The owner sells programs written by well-known lifters and coaches himself, through POWALIFTA's own checkout,
 -- and pays each lifter their share by hand. What this file adds:
 --   1. featured_lifters: the people these programs are sold under (name, photo, one-line headline, bio, bests, a
---      social link). Public reads see published rows and PUBLIC columns only: the agreement record
+--      social link). A lifter is published only with agreement_on_file. Public reads see published rows and PUBLIC columns only: the agreement record
 --      (agreement_on_file, agreement_date, agreement_note) and the default share (share_pct) are never granted to
 --      anon or authenticated; the admin reads them through admin_featured_lifters(). Only an admin writes.
 --   2. A public Storage bucket `lifter-photos` (pictures only, 2 MB, like `avatars`): anyone reads, only an admin
@@ -54,6 +54,15 @@ create table if not exists public.featured_lifters (
   updated_at        timestamptz not null default now()
 );
 create index if not exists featured_lifters_published_idx on public.featured_lifters (is_published);
+-- A lifter's page shows their name and photo, so it goes up only with their agreement on file (and comes down
+-- before the agreement tick can come off).
+do $$
+begin
+  if not exists (select 1 from pg_constraint where conname = 'featured_lifters_published_needs_agreement') then
+    alter table public.featured_lifters add constraint featured_lifters_published_needs_agreement
+      check (not is_published or agreement_on_file);
+  end if;
+end $$;
 
 alter table public.featured_lifters enable row level security;
 

@@ -350,6 +350,7 @@ with checks(n, migration, applied) as (values
           and column_name in ('seller', 'featured_lifter_id', 'lifter_payout_cents')) = 3
         and exists (select 1 from pg_trigger where tgname = 'mp_guard_platform_listing_trig')
         and exists (select 1 from pg_trigger where tgname = 'featured_lifter_offsale_trig')
+        and exists (select 1 from pg_constraint where conname = 'featured_lifters_published_needs_agreement')
         and (select count(*) from information_schema.column_privileges where table_schema = 'public' and table_name = 'marketplace_programs'
           and column_name in ('seller', 'featured_lifter_id') and grantee in ('anon', 'authenticated') and privilege_type = 'SELECT') = 4
         and not exists (select 1 from information_schema.column_privileges where table_schema = 'public'
