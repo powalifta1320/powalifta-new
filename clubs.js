@@ -95,7 +95,7 @@
     const bw = typeof latestBodyweight === 'function' ? latestBodyweight(u.id) : null;
     const best = (lift) => { try { return bestE1RM(u.id, lift) || 0; } catch (e) { return 0; } };
     const sq = best('squat'), bn = best('bench'), dl = best('deadlift');
-    const total = sq + bn + dl;
+    const total = (sq > 0 && bn > 0 && dl > 0) ? sq + bn + dl : 0;   // a total is all three lifts (as currentTotal)
     const dots = (bw && total > 0) ? dotsScore(total, bw, sex) : 0;
     const wk = mondayISO();
     const all = ((Store.get().workoutLogs) || []).filter(l => l.athleteId === u.id);
@@ -228,6 +228,14 @@
     return (Date.parse(wk) - Date.parse(m.weekStart)) <= 14 * 86400000 ? Number(m.improvePct) : null;
   }
 
+  // A shared row counts a total (and DOTS) only with all three lifts in it, as currentTotal does (WALK-01): an older
+  // app, or a row from before this rule, can carry a squat + bench "total". Pure: tests.html.
+  function clubHasTotal(m) {
+    return !!m && m.squatKg > 0 && m.benchKg > 0 && m.deadliftKg > 0 && m.totalKg > 0;
+  }
+  const clubDots = (m) => (clubHasTotal(m) ? Number(m.dots) || 0 : 0);
+  const clubTotal = (m) => (clubHasTotal(m) ? Number(m.totalKg) : 0);
+
   // Rank members for a board. Standard competition ranking — ties share a rank,
   // the next one skips. Members with nothing to rank sit at the bottom, unranked.
   // The weekly boards never break a tie on strength (that's the whole point).
@@ -237,10 +245,10 @@
     const val = mode === 'week' ? (m) => memberWeekPoints(m, wk)
       : mode === 'season' ? (m) => memberSeasonPoints(m, sid)
       : mode === 'improved' ? (m) => memberImprovePct(m, wk)
-      : (m) => m.dots || 0;
+      : (m) => clubDots(m);
     const ranked = mode === 'improved' ? (v) => v != null : (v) => v > 0;
     const key = (m) => { const v = val(m); return ranked(v) ? v : -Infinity; };
-    const tie = mode === 'dots' ? (a, b) => (b.totalKg || 0) - (a.totalKg || 0)
+    const tie = mode === 'dots' ? (a, b) => clubTotal(b) - clubTotal(a)
       : mode === 'week' ? (a, b) => (b.weekStart === wk ? b.weekSessions || 0 : 0) - (a.weekStart === wk ? a.weekSessions || 0 : 0)
       : () => 0;
     const sorted = (members || []).slice().sort((a, b) => (key(b) - key(a)) || tie(a, b) ||
@@ -1000,7 +1008,7 @@
       const x = memberImprovePct(m, wk);
       return x == null ? { num: '–', unit: '' } : { num: (x > 0 ? '+' : x < 0 ? '−' : '') + Math.abs(x).toFixed(1) + '%', unit: '' };
     }
-    return { num: fmtNum(m.dots), unit: 'DOTS' };
+    return { num: fmtNum(clubDots(m)), unit: 'DOTS' };
   }
   function boardMeta(m, mode, wk) {
     if (mode === 'week') {
@@ -1015,7 +1023,7 @@
     const cls = m.bodyweightKg ? weightClassFor(m.bodyweightKg, m.sex) : null;
     const who = [m.sex === 'female' ? 'F' : (m.sex === 'male' ? 'M' : null), cls];
     if (mode === 'improved') return memberImprovePct(m, wk) == null ? 'Needs a few weeks of lifts' : (who.filter(Boolean).join(' · ') || 'Lifter');
-    return who.concat([m.totalKg ? formatWeight(m.totalKg, 0) + ' total' : null]).filter(Boolean).join(' · ') || 'No numbers yet';
+    return who.concat([clubTotal(m) ? formatWeight(clubTotal(m), 0) + ' total' : null]).filter(Boolean).join(' · ') || 'No numbers yet';
   }
   const BOARD_NOTE = {
     week: 'Points this week: 10 a session, 1 a hard set, 15 a PR. Resets Monday.',
@@ -1050,7 +1058,8 @@
     const recs = [['squat', 'squatKg', 'Squat'], ['bench', 'benchKg', 'Bench'], ['deadlift', 'deadliftKg', 'Deadlift'], ['total', 'totalKg', 'Total']];
     const row = el('div', { class: 'club-records' });
     recs.forEach(([k, f, label]) => {
-      const best = (members || []).filter(m => (m[f] || 0) > 0).sort((a, b) => b[f] - a[f])[0];
+      const v = (m) => (f === 'totalKg' ? clubTotal(m) : (m[f] || 0));
+      const best = (members || []).filter(m => v(m) > 0).sort((a, b) => v(b) - v(a))[0];
       if (!best) return;
       const c = el('div', { class: 'crec lift-' + k });
       c.appendChild(el('span', { class: 'crec-lbl' }, label));
@@ -1352,7 +1361,7 @@
       head.appendChild(id);
       sheet.appendChild(head);
       const lifts = el('div', { class: 'lc-lifts' });
-      [['squat', m.squatKg, 'Squat'], ['bench', m.benchKg, 'Bench'], ['deadlift', m.deadliftKg, 'Deadlift'], ['total', m.totalKg, 'Total']].forEach(([k, v, label]) => {
+      [['squat', m.squatKg, 'Squat'], ['bench', m.benchKg, 'Bench'], ['deadlift', m.deadliftKg, 'Deadlift'], ['total', clubTotal(m), 'Total']].forEach(([k, v, label]) => {
         const c = el('div', { class: 'lc-lift lift-' + k });
         c.appendChild(el('span', { class: 'lc-l' }, label));
         c.appendChild(el('b', { html: v ? Math.round(kgToDisplay(v)).toLocaleString() + '<small>' + unitLabel() + '</small>' : '–' }));
@@ -1363,7 +1372,7 @@
       sheet.appendChild(uiStats([
         { value: memberWeekPoints(m, wk), label: 'Points this week' },
         { value: imp, label: 'Improved', tone: /^\+/.test(imp) ? 'ok' : null },
-        { value: m.dots ? fmtNum(m.dots) : '–', label: 'DOTS' }
+        { value: clubDots(m) ? fmtNum(clubDots(m)) : '–', label: 'DOTS' }
       ]));
       const socials = typeof uiSocialChips === 'function' ? uiSocialChips(m, { big: true })
         : (m.instagram ? uiInstagramChip(m.instagram, { big: true }) : null);
@@ -2132,6 +2141,7 @@
 
   window.renderClubTab = renderClubTab;
   window.rankClubMembers = rankClubMembers;   // pure — unit-tested in tests.html
+  window.clubHasTotal = clubHasTotal;         // pure — unit-tested in tests.html
   window.weekChallenge = weekChallenge;       // pure — unit-tested in tests.html
   window.clubWeekPulse = clubWeekPulse;       // pure — unit-tested in tests.html
   window.shareableSets = shareableSets;       // pure — unit-tested in tests.html

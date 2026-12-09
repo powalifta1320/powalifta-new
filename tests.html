@@ -595,10 +595,10 @@ test('rows html: highlightUserId flags the caller, top 3 get medals', () => {
 group('clubs');
 test('club board: DOTS desc, ties share a rank, total breaks the order', () => {
   const r = rankClubMembers([
-    { userId: 'a', displayName: 'A', dots: 400, totalKg: 600 },
-    { userId: 'b', displayName: 'B', dots: 450, totalKg: 500 },
-    { userId: 'c', displayName: 'C', dots: 400, totalKg: 650 },
-    { userId: 'd', displayName: 'D', dots: 380, totalKg: 700 }
+    { userId: 'a', displayName: 'A', dots: 400, totalKg: 600, squatKg: 1, benchKg: 1, deadliftKg: 1 },
+    { userId: 'b', displayName: 'B', dots: 450, totalKg: 500, squatKg: 1, benchKg: 1, deadliftKg: 1 },
+    { userId: 'c', displayName: 'C', dots: 400, totalKg: 650, squatKg: 1, benchKg: 1, deadliftKg: 1 },
+    { userId: 'd', displayName: 'D', dots: 380, totalKg: 700, squatKg: 1, benchKg: 1, deadliftKg: 1 }
   ], 'dots');
   eq(r.map(m => m.userId).join(','), 'b,c,a,d');
   eq(r.map(m => m.rank).join(','), '1,2,2,4');
@@ -606,7 +606,7 @@ test('club board: DOTS desc, ties share a rank, total breaks the order', () => {
 test('club board: members with no numbers sit at the bottom, unranked', () => {
   const r = rankClubMembers([
     { userId: 'x', displayName: 'Zed', dots: null },
-    { userId: 'y', displayName: 'Amy', dots: 300 }
+    { userId: 'y', displayName: 'Amy', dots: 300, totalKg: 450, squatKg: 160, benchKg: 90, deadliftKg: 200 }
   ], 'dots');
   eq(r.map(m => m.userId).join(','), 'y,x');
   eq(r[1].rank, null);
@@ -678,6 +678,16 @@ test('club seasons: 8-week calendar, season board ranks season points, champion 
   eq(seasonChampion([{ userId: 'z', seasonId: 6, seasonPoints: 10 }], 6), null);
   const L = (date, lift, rpe, e1) => ({ date, lift, weight: 100, reps: 5, rpe, e1rmComp: e1 });
   eq(clubSeasonScore([L('2026-10-12', 'squat', 8, 150), L('2026-10-20', 'squat', 8, 155)], '2026-10-12', '2026-10-19'), (10 + 1) + (10 + 1 + 15));
+});
+test('club board: no total, no DOTS and no Strongest rank without all three lifts (WALK-01)', () => {
+  const S = (id, sq, bn, dl, tot, dots) => ({ userId: id, displayName: id, squatKg: sq, benchKg: bn, deadliftKg: dl, totalKg: tot, dots });
+  eq(clubHasTotal(S('a', 125, 69.2, null, 194.2, 160)), false);   // the walk's row: squat + bench sent as a "total"
+  eq(clubHasTotal(S('b', 200, 130, 250, 580, 400)), true);
+  eq(clubHasTotal(S('c', 200, 130, 0, 330, 220)), false);
+  eq(clubHasTotal(null), false);
+  const r = rankClubMembers([S('Ann', 125, 69.2, null, 194.2, 500), S('Bo', 200, 130, 250, 580, 400)], 'dots');
+  eq(r.map(m => m.userId).join(','), 'Bo,Ann');
+  eq(r.map(m => m.rank).join(','), '1,');   // the two-lift row sits at the bottom, unranked
 });
 test('club board: never mutates its input', () => {
   const input = [{ userId: 'a', displayName: 'A', dots: 1 }, { userId: 'b', displayName: 'B', dots: 2 }];

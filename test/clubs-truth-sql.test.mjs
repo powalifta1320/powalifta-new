@@ -91,4 +91,14 @@ const bigSess = await as(db, U.A, POST, [CLUB, U.A, 'session', null, null, null,
 ok(bigSess.err && /post_unbacked/.test(bigSess.err), 'a session bigger than any logged day: refused');
 const note = await as(db, U.B, POST, [CLUB, U.B, 'note', 'squat', 600, 3, 6, 700, 20, 10000, 'hello']);
 ok(!note.err && note.rows[0].weight_kg === null && note.rows[0].e1rm_kg === null && note.rows[0].sets_count === null, 'a note carries no numbers');
+
+// ---- 5. WALK-01: squat and bench logged, no deadlift: no total and no DOTS (a total is all three lifts)
+for (const l of [{ lift: 'squat', w: 120, r: 5, rpe: 8 }, { lift: 'bench', w: 80, r: 5, rpe: 8 }])
+  await as(db, U.B, `insert into public.workout_logs (athlete_id, lift, weight, reps, rpe, date) values ($1, $2, $3, $4, $5, '2026-12-08')`, [U.B, l.lift, l.w, l.r, l.rpe]);
+await as(db, U.B, `insert into public.bodyweight (athlete_id, date, weight) values ($1, '2026-12-08', 90)`, [U.B]);
+const bsq = r1(calcE1RM(120, 5, 8)), bbn = r1(calcE1RM(80, 5, 8));
+const two = await as(db, U.B, SET, [U.B, bsq, bbn, null, r1(bsq + bbn), r1(dotsScore(bsq + bbn, 90)), 90, WK, 1, 1000, 27, 2, 2, 7, 27]);
+const t2 = two.rows && two.rows[0];
+ok(t2 && Number(t2.squat_kg) === bsq && Number(t2.bench_kg) === bbn && t2.total_kg === null && Number(t2.dots) === 0,
+  'two lifts only (an old app sending a two-lift "total"): squat and bench stay, no total, DOTS 0: ' + (two.err || JSON.stringify(t2 && [t2.squat_kg, t2.bench_kg, t2.total_kg, t2.dots])));
 done();

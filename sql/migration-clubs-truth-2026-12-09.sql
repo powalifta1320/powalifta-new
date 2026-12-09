@@ -9,7 +9,8 @@
 --
 -- club_members (the boards): every number is held to what the log shows, never raised.
 --   squat_kg / bench_kg / deadlift_kg  at most the best estimate of that lift (variations scaled, as the app does)
---   total_kg                           at most those three added up;  dots: worked out here (latest weigh-in, sex)
+--   total_kg                           at most those three added up, and none until all three are there (WALK-01);
+--                                      dots: worked out here (latest weigh-in, sex), 0 without a total
 --   bodyweight_kg                      the latest weigh-in
 --   week_sessions / week_tonnage_kg / week_hard_sets (RPE 7+)   at most the log's count for that week
 --   week_prs                           at most the main lifts trained that week
@@ -117,6 +118,10 @@ begin
   if new.deadlift_kg > v_dl + 0.5 then new.deadlift_kg := round(v_dl, 1); end if;
   cap_ := coalesce(new.squat_kg, 0) + coalesce(new.bench_kg, 0) + coalesce(new.deadlift_kg, 0);
   if new.total_kg > least(v_sq + v_bn + v_dl, cap_) + 0.5 then new.total_kg := round(least(v_sq + v_bn + v_dl, cap_), 1); end if;
+  -- A total is all three lifts (app.js currentTotal): with one of them missing there is no total, so no DOTS either.
+  if not (coalesce(new.squat_kg, 0) > 0 and coalesce(new.bench_kg, 0) > 0 and coalesce(new.deadlift_kg, 0) > 0) then
+    new.total_kg := null;
+  end if;
 
   select b.weight into v_bw from public.bodyweight b
    where b.athlete_id = new.user_id and b.weight > 0 order by b.date desc, b.weight desc limit 1;
