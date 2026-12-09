@@ -41,24 +41,24 @@
       first: 'overview.html',
       cta: { label: 'Start yours free', href: SIGNUP_COACH },
       steps: [
-        { page: 'overview.html', title: 'This is a coach’s desk',
+        { page: 'overview.html', title: 'This is a preview of the coach desk',
           body: 'Sam coaches 20 powerlifters. Everything here is example data, so click anything: nothing is saved. This tour takes about a minute.' },
         { page: 'overview.html', target: '.sec.need', title: 'Who needs you today, worst first',
-          body: 'Pain comes first, then missed sessions, meets and messages. Every row has its fix ready: one click shows the change and the message to the lifter.' },
+          body: 'Pain comes first, then missed sessions, meets and messages. In this preview every row has a fix ready: one click shows the change and the message to the lifter.' },
         { page: 'overview.html', target: '#charts', title: 'Your whole roster, this week',
           body: 'Health from their check-ins, sessions done, strength over four weeks, how hard training felt and the meets ahead. Click any of them for the names behind the number.' },
         { page: 'lifters.html', hash: 'id=demo-d2', target: '.card.tot', title: 'Every lifter, one page',
           body: 'Their estimated max is worked out from every set they log, with RPE, so you see strength move without testing a max. What they need, their meets and your notes sit on the same page.' },
         { page: 'programs.html', hash: 'id=demo-d2', target: ['.sv-day', '.card.wk'], title: 'Write next week in minutes',
-          body: 'Sets, reps, RPE or %, and load, with last week beside every line. Switch to Week sheet or Block sheet for a spreadsheet view, or bring in the spreadsheet you already use.' },
+          body: 'Sets, reps, RPE or %, and load, with last week beside every line. Here you can switch to Week sheet or Block sheet for a spreadsheet view, or bring in a spreadsheet.' },
         { page: 'messages.html', target: '#cmpw', title: 'Messages with the numbers beside them',
-          body: 'Check-ins and logged sets land in each lifter’s thread. A suggested reply comes with the change it would make to their training: use it, edit it, or write your own.' },
+          body: 'Check-ins and logged sets land in each lifter’s thread. In this preview a suggested reply comes with the change it would make to their training: use it, edit it, or write your own.' },
         { page: 'meets.html', target: '.ov', title: 'Meet day, handled',
           body: 'Weigh-in times, openers and bodyweight against the class for everyone competing, and every meet in the next eight weeks on one line.' },
         { page: 'clients.html', target: '.card.mo', title: 'Who has paid, who is late',
           body: 'Packages, payments and reminders for your coaching business. Lifters pay you directly; POWALIFTA keeps the record.' },
-        { page: 'overview.html', title: 'That’s the desk',
-          body: 'Your lifters log their sets on their phones, free for them, and it all lands here. Coach your first three lifters free.' }
+        { page: 'overview.html', title: 'That’s the preview',
+          body: 'Your lifters log their sets on their phones, free for them. Coach your first three lifters free. A new account opens the coach desk as it is today, which does not have every tool shown here.' }
       ]
     },
     lifter: {
