@@ -199,6 +199,17 @@ group('unit conversion');
     test('lbs mode: 225 lb entry ≈ 102.06 kg', () => close(displayToKg(225), 102.058, 0.01));
     test('lbs round-trip kg→display→kg is lossless', () => close(displayToKg(kgToDisplay(142.5, 6)), 142.5, 0.001));
     test('empty string passes through unchanged', () => eq(displayToKg(''), ''));
+    // LIFTER-01: a pound plan read in kilos (and the reverse) shows a load you can put on the bar.
+    setUnit('kg');
+    test('kg mode: a pound weight never shows a long tail (81.6466266 → 81.65)', () => eq(kgToDisplay(81.6466266), 81.65));
+    test('kg mode: 175 lb (79.379 kg) loads as 80 kg', () => eq(loadToDisplay(175 * KG_PER_LB), 80));
+    test('kg mode: 77.111 kg loads as 77.5 kg', () => eq(loadToDisplay(77.111), 77.5));
+    test('kg mode: a clean kg load stays as written (101, 102.5, 100.25)', () => eq([loadToDisplay(101), loadToDisplay(102.5), loadToDisplay(100.25)].join(), '101,102.5,100.25'));
+    setUnit('lbs');
+    test('lbs mode: 100 kg loads as 220 lb, not 220.5', () => eq(loadToDisplay(100), 220));
+    test('lbs mode: a pound plan stays as written (175 lb)', () => eq(loadToDisplay(175 * KG_PER_LB), 175));
+    test('an explicit unit beats the device unit', () => eq(Math.round(loadKg(77.111, 'kg') * 100) / 100, 77.5));
+    test('no load stays no load', () => eq(loadKg(0), 0));
   } finally {
     // Restore so the harness never clobbers the real app's unit preference.
     try { if (saved == null) localStorage.removeItem(UNIT_KEY); else localStorage.setItem(UNIT_KEY, saved); } catch {}

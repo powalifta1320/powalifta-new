@@ -61,7 +61,10 @@
   /* the app keeps kilos; an lb lifter's editor works in pounds: converted on the way in and on the way out (only what is
      written goes out, so an untouched set keeps its kilos to the last digit) */
   var KG_LB = 0.45359237;
-  function inUnit(kg, lb) { var v = num(kg); if (v == null || !lb) return v; return Math.round(v / KG_LB * 10) / 10; }   /* as the app shows it (kgToDisplay: one decimal) */
+  function inUnit(kg, lb) { var v = num(kg); if (v == null) return v; if (!lb) return Math.round(v * 100) / 100; return Math.round(v / KG_LB * 10) / 10; }   /* as the app shows it (kgToDisplay: one decimal in pounds, two in kilos) */
+  /* a load still to lift, as the app shows it: one you can put on the bar (app.js loadKg: a pound plan read in kilos is
+     77.5, never 77.111). Display only: an untouched set keeps its kilos. */
+  function planUnit(kg, lb) { var v = num(kg); if (v != null && v > 0 && W && typeof W.loadKg === 'function') v = W.loadKg(v, lb ? 'lbs' : 'kg'); return inUnit(v, lb); }
   function toKg(v, lb) { v = num(v); if (v == null || !lb) return v; return Math.round(v * KG_LB * 10000) / 10000; }
 
   function isLogged(s) { return !!(s && (s.completed || s.skipped || s.missed || s.completedAt)); }
@@ -101,12 +104,12 @@
   }
   /* one app set in the kit's set shape (kit/data.js): what it says and, when logged, what was done */
   function kitSet(s, lb) {
-    var rr = repsOf(s), o = { w: inUnit(s.weight, lb) || 0, r: rr.r, rpe: num(s.rpe), done: s.completed ? 1 : 0, felt: num(s.actualRpe), on: s.completed ? d10(s.completedAt) : null };
+    var rr = repsOf(s), wIn = isLogged(s) ? inUnit : planUnit, o = { w: wIn(s.weight, lb) || 0, r: rr.r, rpe: num(s.rpe), done: s.completed ? 1 : 0, felt: num(s.actualRpe), on: s.completed ? d10(s.completedAt) : null };
     if (rr.rHi != null) o.rHi = rr.rHi;
     if (num(s.rpeHi) != null) o.rpeHi = num(s.rpeHi);
     if (num(s.pct) != null) o.pct = num(s.pct);
     if (num(s.pctHi) != null) o.pctHi = num(s.pctHi);
-    if (num(s.weightHi) != null && num(s.weightHi) > 0) o.wHi = inUnit(s.weightHi, lb);
+    if (num(s.weightHi) != null && num(s.weightHi) > 0) o.wHi = wIn(s.weightHi, lb);
     if (s.tempo) o.tempo = String(s.tempo);
     if (num(s.pause) > 0) o.pause = num(s.pause);
     if (s.rir === true || s.rir === 1) o.rir = true;

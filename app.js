@@ -2282,7 +2282,8 @@ function kgToDisplay(kg, decimals) {
   const n = Number(kg);
   if (!isFinite(n)) return null;
   const u = getUnit();
-  if (u === 'kg') return decimals != null ? Number(n.toFixed(decimals)) : n;
+  // (kg with no `decimals`: two places at most, so a pound weight read in kg never shows 81.6466266.)
+  if (u === 'kg') return Number(n.toFixed(decimals != null ? decimals : 2));
   const lbs = n / KG_PER_LB;
   return Number(lbs.toFixed(decimals != null ? decimals : 1));
 }
@@ -2300,6 +2301,22 @@ function formatWeight(kg, decimals) {
   if (v == null) return '–';
   return v + ' ' + unitLabel();
 }
+// A planned load the lifter can put on the bar, in kg (LIFTER-01). A weight that is already a clean number in
+// the lifter's unit (101 kg, 175 lb) stays as written; one that isn't (a pound plan read in kg: 77.111, a kg plan
+// read in pounds: 220.46) comes to the gym's smallest jump (gymPlates), so Train, Lift mode and the log agree.
+function loadKg(kg, unit) {
+  const n = Number(kg);
+  if (!(n > 0)) return n;
+  const lbs = (unit || getUnit()) === 'lbs', d = lbs ? n / KG_PER_LB : n, fine = lbs ? 0.5 : 0.25;
+  if (Math.abs(d / fine - Math.round(d / fine)) < 0.02) return n;
+  const ps = gymPlates(lbs ? 'lbs' : 'kg'), step = 2 * ps[ps.length - 1];
+  const r = Math.round(d / step) * step;
+  return lbs ? r * KG_PER_LB : r;
+}
+// The same load as a number in the lifter's unit ("77.5", "220").
+function loadToDisplay(kg) { return kgToDisplay(loadKg(kg)); }
+window.loadKg = loadKg;
+window.loadToDisplay = loadToDisplay;
 window.getUnit = getUnit;
 window.kgToDisplay = kgToDisplay;
 window.displayToKg = displayToKg;

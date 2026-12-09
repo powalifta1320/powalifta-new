@@ -1625,7 +1625,7 @@ function formatSetsSummary(sets, isCardio) {
     }
     // Unfilled weights (fresh marketplace programs) read as "4 × 5 reps" instead of "0kg × 5"
     const pctTxt = g.pct != null ? _num(g.pct) + (Number(g.pctHi) > Number(g.pct) ? '–' + _num(g.pctHi) : '') + '%' : '';
-    const wPart = g.weight > 0 ? kgToDisplay(g.weight) + (Number(g.weightHi) > Number(g.weight) ? '–' + kgToDisplay(g.weightHi) : '') + unitLabel() + (pctTxt ? ' (' + pctTxt + ')' : '') + ' × ' + g.reps : (pctTxt ? pctTxt + ' × ' + g.reps : g.reps + ' reps');
+    const wPart = g.weight > 0 ? loadToDisplay(g.weight) + (Number(g.weightHi) > Number(g.weight) ? '–' + loadToDisplay(g.weightHi) : '') + unitLabel() + (pctTxt ? ' (' + pctTxt + ')' : '') + ' × ' + g.reps : (pctTxt ? pctTxt + ' × ' + g.reps : g.reps + ' reps');
     return (g.count > 1 ? g.count + ' × ' : '') + wPart + rpePart;
   }).join('   ·   ');
 }
@@ -1907,7 +1907,7 @@ function buildTodayHero(cur) {
   const s = next.set;
   // Smart next set: the load today says, not just the one on the plan.
   const smart = isCardio ? null : smartFor(next.ex, next.si);
-  const wKg = smart ? smart.kg : Number(s.weight) || 0;
+  const wKg = smart ? smart.kg : loadKg(Number(s.weight) || 0);   // a load you can put on the bar (LIFTER-01)
   const load = el('div', { class: 'tx-load' });
   const presc = el('div', { class: 'tdh-presc' });
   if (isCardio) {
@@ -2631,7 +2631,7 @@ function weighInRow() {
   const signed = (kg) => (kg > 0 ? '+' : '−') + Math.abs(kgToDisplay(kg)).toFixed(1) + ' ' + unitLabel();
   if (todays) {
     const d = prev ? todays.weight - prev.weight : null;
-    body.appendChild(el('span', { class: 'tn-title' }, 'Weighed in · ' + formatWeight(todays.weight)));
+    body.appendChild(el('span', { class: 'tn-title' }, 'Weighed in · ' + formatWeight(todays.weight, 1)));
     const dTxt = d == null ? 'Your first weigh-in' : Math.abs(d) < 0.05 ? 'Same as ' + _relDay(prev.date)
       : signed(d) + ' since ' + _relDay(prev.date);
     const parts = [];
@@ -2669,7 +2669,7 @@ function weighInRow() {
     applyLocalCut();
     const ml = meetWeighOf(user.id, today, getUnit() === 'lbs' ? 'lbs' : 'kg');
     tb.appendChild(ml ? meetLineEl(ml, 'tn-text tx-meet') : el('span', { class: 'tn-text tn-one' }, habit.streak >= 2 ? 'Keep your ' + habit.streak + '-day run going'
-      : prev ? 'Last ' + formatWeight(prev.weight) + ' · ' + _relDay(prev.date) : 'Start your bodyweight trend'));
+      : prev ? 'Last ' + formatWeight(prev.weight, 1) + ' · ' + _relDay(prev.date) : 'Start your bodyweight trend'));
     top.appendChild(tb);
     top.addEventListener('click', () => openWeighInSheet(() => renderToday()));
     quick.appendChild(top);
@@ -3058,7 +3058,8 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
     const isNext = nextKey === ex.id + '_' + si;
     const justDone = set.completed && window._txJustLogged === ex.id + '_' + si;
     const smart = isCardio ? null : smartFor(ex, si);
-    const shownKg = smart ? smart.kg : Number(set.weight) || 0;
+    // A set still to do shows a load you can put on the bar in your unit (LIFTER-01: never 77.111 kg).
+    const shownKg = smart ? smart.kg : set.completed ? Number(set.weight) || 0 : loadKg(Number(set.weight) || 0);
     const row = el('div', { class: 'tx-set' + (set.completed ? ' is-done' : '') + (set.skipped && !set.completed ? ' is-skipped' : '') + (set.missed ? ' is-missed' : '') + (set.attempt ? ' is-attempt' : '') + (set.extra ? ' is-extra' : '') + (isNext ? ' is-next' : '') + (justDone ? ' just-done' : '') + (smart ? ' is-smart' : ''), id: 'set_' + ex.id + '_' + si });
     row.appendChild(el('span', { class: 'tx-n', html: set.attempt ? ICONS.trophy : String(si + 1) }));
 
@@ -3421,7 +3422,7 @@ function openExerciseDetail(exId) {
       const list = el('div', { class: 'xd-sets' });
       ex.sets.forEach((set, si) => {
         const sm = set.completed ? null : smartFor(ex, si);
-        const kg = sm ? sm.kg : Number(set.weight) || 0;
+        const kg = sm ? sm.kg : set.completed ? Number(set.weight) || 0 : loadKg(Number(set.weight) || 0);
         const felt = set.completed ? loggedRpeOf(set) : feltRpeFor(ex, si);
         const row = el('button', { type: 'button', class: 'xd-set' + (set.completed ? ' is-done' : ''),
           'aria-label': 'Set ' + (si + 1) + ': ' + setLine(kg, set.reps, felt) + (set.completed ? ', done' : '') });
@@ -4533,6 +4534,7 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
       const wIn = document.getElementById('wt_' + exerciseId + '_' + setIndex);
       const display = Number(wIn?.value);
       if (display > 0) set.weight = displayToKg(display);
+      else if (Number(set.weight) > 0) set.weight = loadKg(Number(set.weight));   // no box (Lift mode): the load it showed
       // Your own program: the reps typed on the row are the set's (a change not yet saved by its box counts too).
       const rIn = selfCoached ? document.getElementById('rp_' + exerciseId + '_' + setIndex) : null;
       const rv = Math.round(Number(rIn?.value));
@@ -4576,6 +4578,14 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
       if (wOv > 0 && Math.abs(wOv - (Number(sset.weight) || 0)) > 0.01) {
         if (!('plannedWeight' in sset)) sset.plannedWeight = Number(sset.weight) || 0;
         sset.weight = wOv;
+      }
+      // The plan's load as the lifter saw it (loadKg: 77.111 kg read as 77.5): the log is what went on the bar.
+      if (!(wOv > 0) && !writes && Number(sset.weight) > 0) {
+        const onBar = loadKg(Number(sset.weight));
+        if (Math.abs(onBar - Number(sset.weight)) > 0.001) {
+          if (!('plannedWeight' in sset)) sset.plannedWeight = Number(sset.weight) || 0;
+          sset.weight = onBar;
+        }
       }
       if (rOv > 0 && rOv !== Number(sset.reps)) {
         if (!('plannedReps' in sset)) sset.plannedReps = Number(sset.reps) || 0;
@@ -4878,7 +4888,7 @@ function showBwMoment(m, log, isPR) {
   card.appendChild(el('div', { class: 'pr-tag' }, isPR ? 'Bodyweight milestone · new PR' : 'Bodyweight milestone'));
   card.appendChild(el('div', { class: 'pm-title' }, 'Your first ' + m.title.charAt(0).toLowerCase() + m.title.slice(1)));
   const bw = latestBodyweight(user.id);
-  card.appendChild(el('div', { class: 'pr-sub' }, formatWeight(log.weight) + ' × ' + log.reps + (log.rpe ? ' @ RPE ' + log.rpe : '') + (bw ? ' · you weigh ' + formatWeight(bw) : '')));
+  card.appendChild(el('div', { class: 'pr-sub' }, formatWeight(log.weight) + ' × ' + log.reps + (log.rpe ? ' @ RPE ' + log.rpe : '') + (bw ? ' · you weigh ' + formatWeight(bw, 1) : '')));
   // (No confetti, 23 Nov: the bar loading to the weight is the celebration.)
   const leave = _milestoneLeave(overlay, card);
   const inClub = !!(window.PowaClubs && PowaClubs.cachedName && PowaClubs.cachedName());
@@ -4904,7 +4914,7 @@ async function shareBwCard(m, log) {
     bigUnit: 'BODYWEIGHT',
     sub: LIFT_LABELS[m.lift] + ' · ' + formatWeight(log.weight) + ' × ' + log.reps,
     lines: [
-      { l: 'Bodyweight', r: bw ? formatWeight(bw) : '–' },
+      { l: 'Bodyweight', r: bw ? formatWeight(bw, 1) : '–' },
       { l: 'RPE', r: log.rpe ? String(log.rpe) : '–' },
       { l: 'Date', r: fmtDate(log.date) }
     ]
@@ -5014,7 +5024,7 @@ function renderMeetPlan() {
   const bw = latestBodyweight(user.id);
   let totalLine = 'Projected total (all thirds): ' + kgToDisplay(plan.total) + ' ' + unitLabel();
   area.appendChild(el('p', { class: 'mt-16', style: 'font-weight: 700;' }, totalLine));
-  if (bw) area.appendChild(el('p', { class: 'dim text-sm' }, 'At ' + kgToDisplay(bw) + ' ' + unitLabel() + ' bodyweight: check your DOTS with the calculator on the home page.'));
+  if (bw) area.appendChild(el('p', { class: 'dim text-sm' }, 'At ' + kgToDisplay(bw, 1) + ' ' + unitLabel() + ' bodyweight: check your DOTS with the calculator on the home page.'));
 }
 // Countdown chip + training-phase cue. Date persists client-side (localStorage),
 // so it's demo-safe and needs no DB/migration. daysUntil() lives in app.js.
@@ -5621,7 +5631,7 @@ function openLiftMode() {
     ex.sets.forEach((x, k) => dots.appendChild(el('i', { class: x.completed ? 'is-done' : k === si ? 'is-now' : '' })));
     stage.appendChild(dots);
     const sm = isCardio ? null : smartFor(ex, si);
-    const kg = sm ? sm.kg : Number(set.weight) || 0;
+    const kg = sm ? sm.kg : loadKg(Number(set.weight) || 0);   // a load you can put on the bar (LIFTER-01)
     const num = el('button', { class: 'lm-num', type: 'button', 'aria-label': isCardio ? set.weight + ' minutes' : (kg > 0 ? formatWeight(kg) + ' for ' + set.reps + '. Plates' : 'Enter the weight') });
     if (isCardio) num.innerHTML = '<b>' + escHtml(String(set.weight)) + '</b><small>min</small>';
     else num.innerHTML = (kg > 0 ? '<b>' + kgToDisplay(kg) + '</b><small>' + unitLabel() + '</small>' : '<b class="dim">–</b>') + '<i>× ' + escHtml(String(set.reps)) + '</i>';
@@ -5646,7 +5656,7 @@ function openLiftMode() {
     // What follows this set, so the next load is already in your head.
     const after = (() => {
       const nx = ex.sets[si + 1];
-      if (nx) return 'Then · ' + (Number(nx.weight) > 0 ? formatWeight(nx.weight) + ' × ' : '') + nx.reps + (nx.rpe ? ' @ ' + nx.rpe : '');
+      if (nx) return 'Then · ' + (Number(nx.weight) > 0 ? formatWeight(loadKg(nx.weight)) + ' × ' : '') + nx.reps + (nx.rpe ? ' @ ' + nx.rpe : '');
       const exs = n.cur.day.exercises, i = exs.indexOf(ex);
       const ne = exs.slice(i + 1).find(e => e.sets.some(setOpen));
       return ne ? 'Then · ' + exTitleOf(ne) : 'Then · session done';
@@ -5678,7 +5688,7 @@ function openLiftMode() {
     ring.appendChild(num);
     stage.appendChild(ring);
     const sm = n.ex.lift === 'cardio' ? null : smartFor(n.ex, n.si);
-    const kg = sm ? sm.kg : Number(n.set.weight) || 0;
+    const kg = sm ? sm.kg : loadKg(Number(n.set.weight) || 0);
     stage.appendChild(el('div', { class: 'lm-next' }, 'Next · ' + shortExTitle(n.ex) + ' · ' + (kg > 0 ? formatWeight(kg) + ' × ' : '') + n.set.reps + (n.set.rpe ? ' @ ' + n.set.rpe : '')));
     const acts = el('div', { class: 'lm-rest-acts' });
     [['−15', () => restAdjust(-15)], ['+30', () => restAdjust(30)], [restPausedMs != null ? 'Go' : 'Pause', () => restTogglePause()], ['Skip', () => stopRestTimer()]].forEach(([t, fn]) => {
@@ -6599,7 +6609,7 @@ function openLifterCardView() {
       tile.setAttribute('aria-label', LIFT_LABELS[tile.getAttribute('data-lift')] + ' ' + tile.querySelector('b').textContent + ' e1RM, stronger than ' + x.pct + '% of ' + r.cls + ' ' + r.group);
     });
   });
-  card.appendChild(el('div', { class: 'lc-foot' }, el('span', {}, (sex === 'female' ? "Women's" : "Men's") + (bw ? ' · ' + formatWeight(bw) + ' bodyweight' : '')), el('span', {}, 'powalifta.com')));
+  card.appendChild(el('div', { class: 'lc-foot' }, el('span', {}, (sex === 'female' ? "Women's" : "Men's") + (bw ? ' · ' + formatWeight(bw, 1) + ' bodyweight' : '')), el('span', {}, 'powalifta.com')));
   tilt.appendChild(card);
   stage.appendChild(tilt);
   const hint = el('p', { class: 'lc-hint' }, reduce ? '' : 'Drag the card to tilt it');
@@ -6682,7 +6692,7 @@ async function shareStrengthCard() {
     lines
   });
   await shareCardFromCanvas(canvas, 'powalifta-dots.png',
-    (dots ? dots.toFixed(1) + ' DOTS' : 'My strength score') + ' at ' + kgToDisplay(bw) + ' ' + unitLabel() + ' · tracked on powalifta.com');
+    (dots ? dots.toFixed(1) + ' DOTS' : 'My strength score') + ' at ' + kgToDisplay(bw, 1) + ' ' + unitLabel() + ' · tracked on powalifta.com');
 }
 window.shareStrengthCard = shareStrengthCard;
 
@@ -7209,7 +7219,7 @@ function restLogQueue() {
       if (rpe == null || ex.lift === 'cardio' || (!(kg > 0) && MAIN_LIFTS.includes(ex.lift))) return out;   // stop at the first set that needs the app
       // Short enough for one Lock Screen line: "Squat 165 × 5" (the comp lift goes by its plain name).
       const name = MAIN_LIFTS.includes(ex.lift) && (!ex.variant || ex.variant === 'Competition') ? LIFT_LABELS[ex.lift] : shortExTitle(ex);
-      out.push({ key: ex.id + '|' + si, label: name + ' ' + (kg > 0 ? kgToDisplay(kg) + ' × ' + set.reps : set.reps + ' reps') });
+      out.push({ key: ex.id + '|' + si, label: name + ' ' + (kg > 0 ? loadToDisplay(kg) + ' × ' + set.reps : set.reps + ' reps') });
       if (out.length >= 6) return out;
     }
   }
@@ -8213,7 +8223,7 @@ function renderProgOverview(area, logs) {
   tool('Meet day', dd != null && dd >= 0 ? (dd === 0 ? 'It\'s meet day' : dd + (dd === 1 ? ' day out' : ' days out')) : 'Attempts and warm-ups', () => openMeetSheet(), 'meet');
   tool('Plate math', 'What goes on the bar', () => openPlateSheet(0), 'plates');
   tool('Load finder', 'Weight for any reps and RPE', () => openLoadFinder(), 'load');
-  tool('Weigh-in', lastBw ? formatWeight(lastBw.weight) + ' · ' + _relDay(lastBw.date) : 'Log your bodyweight', () => openWeighInSheet(() => { try { renderProgress(); } catch (e) {} }), 'weigh');
+  tool('Weigh-in', lastBw ? formatWeight(lastBw.weight, 1) + ' · ' + _relDay(lastBw.date) : 'Log your bodyweight', () => openWeighInSheet(() => { try { renderProgress(); } catch (e) {} }), 'weigh');
   tool('Share my week', wkSessions + (wkSessions === 1 ? ' session' : ' sessions') + ' this week', () => shareWeekCard(), 'share');
   tool('Import history', 'From Strong, Hevy or a spreadsheet', () => (window.SwitchKit && SwitchKit.openMyImport ? SwitchKit.openMyImport() : openImportModal()), 'import');   // IMPORTS hook
   area.appendChild(tools);
@@ -8825,7 +8835,7 @@ async function exportProgramAsImage(weekNumber) {
             html += '<div style="font-size: 13px; color: #ffb547; margin-bottom: 6px; padding: 6px 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,181,71,0.55); border-radius: 6px;"><strong>Coach:</strong> ' + escHtml(ex.note) + '</div>';
           }
           ex.sets.forEach((set, si) => {
-            const w = (set.weight != null && set.weight !== '' && set.weight !== 0) ? (kgToDisplay(set.weight) + ' ' + unitLabel()) : '–';
+            const w = (set.weight != null && set.weight !== '' && set.weight !== 0) ? (loadToDisplay(set.weight) + ' ' + unitLabel()) : '–';
             const reps = (set.reps != null && set.reps !== '') ? escHtml(String(set.reps)) : '–';
             const rpe = (set.rpe != null && set.rpe !== '') ? '@ RPE ' + escHtml(String(set.rpe)) : '';
             html += '<div style="font-family:var(--font-num); font-size: 13px; color: #b8b8c0; padding: 3px 0;">';
@@ -9596,7 +9606,7 @@ function buildSbExercise(prog, wi, day, di, ex, ei) {
       grpVolume.appendChild(repsWrap);
       grpLoad.appendChild(el('span', { class: 'uniform-at' }, '@'));
       const wWrap = el('div', { class: 'uniform-cell' });
-      wWrap.appendChild(el('input', { type: 'number', step: '0.5', inputmode: 'decimal', 'aria-label': 'Load in ' + u, value: blk.weight ? kgToDisplay(blk.weight) : '', placeholder: u, oninput: e => sbBlockField(prog.id, wi, di, ei, blk.startIdx, blk.count, 'weight', e.target.value === '' ? 0 : displayToKg(Number(e.target.value))) }));
+      wWrap.appendChild(el('input', { type: 'number', step: '0.5', inputmode: 'decimal', 'aria-label': 'Load in ' + u, value: blk.weight ? loadToDisplay(blk.weight) : '', placeholder: u, oninput: e => sbBlockField(prog.id, wi, di, ei, blk.startIdx, blk.count, 'weight', e.target.value === '' ? 0 : displayToKg(Number(e.target.value))) }));
       wWrap.appendChild(el('span', { class: 'uniform-lbl' }, u));
       grpLoad.appendChild(wWrap);
       grpLoad.appendChild(el('span', { class: 'uniform-at' }, '@'));
