@@ -1827,7 +1827,7 @@ function dkPaintRmeta() {
   var trained = rows.filter(function (r) { return r.status.sessions.done > 0; }).length;
   var live = rows.filter(function (r) { return r.live; }).length;
   var u = _dkUser();
-  var pend = u ? (Store.get().invites || []).filter(function (i) { return i.coachId === u.id && !i.used; }).length : 0;
+  var pend = u ? (Store.get().invites || []).filter(function (i) { return i.coachId === u.id && inviteHoldsSeat(i); }).length : 0;
   m.innerHTML = '';
   m.appendChild(el('span', { class: 'dk-rmeta-t' }, (lim >= 9999 ? rows.length + ' lifters' : rows.length + ' of ' + lim) + ' · ' + trained + ' trained this week'));
   if (live) m.appendChild(el('span', { class: 'dk-rmeta-live' }, live + ' training now'));
@@ -2662,7 +2662,7 @@ function dkRenderMeets() {
 // ---------- Settings › Invite athletes: the links still out, copy or revoke ----------
 function dkSetAthletes(p, redraw) {
   var u = _dkUser() || {};
-  var inv = (Store.get().invites || []).filter(function (i) { return i.coachId === u.id && !i.used; });
+  var inv = (Store.get().invites || []).filter(function (i) { return i.coachId === u.id && inviteHoldsSeat(i); });
   p.appendChild(el('p', { class: 'dk-set-lead' }, 'One link per athlete. They get the app and land on your roster with every set they log. An unused link holds a seat.'));
   p.appendChild(dkSetGroup([
     dkSetRow('Invite links', inv.length ? inv.length + ' waiting to be used' : 'None out', dkBtn('Invite', { cls: 'dk-btn-sm', icon: DK_IC.plus, onClick: function () { openInviteModal(); } })),
@@ -6057,7 +6057,7 @@ function dkSetState() {
   return deskSettingsLines({
     questions: (s.checkinQuestions || []).filter(function (q) { return q.coachId === me; }),
     rules: rules, brand: { name: u.brandName, color: u.brandColor, logo: u.brandLogoUrl }, pro: (TIER_RANK[getCurrentTier()] || 0) >= TIER_RANK.pro,
-    invites: (s.invites || []).filter(function (i) { return i.coachId === me && !i.used; }).length,
+    invites: (s.invites || []).filter(function (i) { return i.coachId === me && inviteHoldsSeat(i); }).length,
     report: report, mfa: window._demoMode ? false : (typeof _dk.mfaOn === 'boolean' ? _dk.mfaOn : null),
     theme: document.documentElement.getAttribute('data-theme'), unit: getUnit(), compact: document.documentElement.getAttribute('data-density') === 'compact',
     listings: mine.length, live: mine.filter(function (x) { return x.status === 'published'; }).length,

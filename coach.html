@@ -1581,7 +1581,7 @@ function coachSetupSteps() {
   const s = Store.get();
   const tplN = (s.programTemplates || []).filter(t => t.coachId === user.id).length;
   const hasProgram = tplN > 0 || (s.programs || []).some(p => p.coachId === user.id);
-  const pending = (s.invites || []).filter(i => i.coachId === user.id && !i.used).length;
+  const pending = (s.invites || []).filter(i => i.coachId === user.id && inviteHoldsSeat(i)).length;
   const invited = pending > 0 || getAthleteCount(user.id) > 0;
   const profiled = !!(user.avatarUrl || String(user.bio || '').trim());
   const goTemplates = () => { const t = document.querySelector('[data-tab="templates"]'); if (t) t.click(); };
@@ -2261,7 +2261,7 @@ function appendRosterExtras(area) {
 function _paintRosterInvites() {
   const overview = getRosterOverview(user.id);
   // Pending invites (static card below): code, who it's for, revoke.
-  const inv = Store.get().invites.filter(i => i.coachId === user.id && !i.used);
+  const inv = Store.get().invites.filter(i => i.coachId === user.id && inviteHoldsSeat(i));
   const ic = document.getElementById('invitesList');
   ic.innerHTML = '';
   const invWrap = document.getElementById('invitesWrap');
