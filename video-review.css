@@ -156,7 +156,7 @@ html.vr-open, html.vr-open body { overflow: hidden; }
 
 /* ---------- panel */
 .vr-ask-who { font-size: 13px; font-weight: 600; color: var(--text-3); }
-.vr-ask-q { margin: 4px 0 0; font-size: 15px; line-height: 1.45; color: var(--text-2); }
+.vr-ask-q { margin: 4px 0 0; font-size: 15px; line-height: 1.45; color: var(--text-2); text-indent: -0.39em; }   /* LOOK-36: the opening quote hangs, the words start under "Arjun asked" */
 .vr-ask-q::before { content: '“'; } .vr-ask-q::after { content: '”'; }
 .vr .vr-sec-h { text-transform: none; letter-spacing: normal; }
 .vr-sec-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--text); }

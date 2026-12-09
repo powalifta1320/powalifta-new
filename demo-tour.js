@@ -130,7 +130,7 @@
     '.dtour button,.dtour a.dtour-btn{-webkit-appearance:none;appearance:none;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 16px;border:0;border-radius:999px;' +
       'font-family:inherit;font-size:15px;font-weight:650;line-height:1;text-decoration:none;cursor:pointer;white-space:nowrap;transition:transform 100ms cubic-bezier(.23,1,.32,1),background-color 150ms ease,filter 150ms ease}' +
     '.dtour button:active,.dtour a.dtour-btn:active{transform:scale(.97)}' +
-    '.dtour .dtour-skip{padding:0 6px;min-width:44px;background:none;color:#b4b4c0;font-weight:600}' +
+    '.dtour .dtour-skip{padding:0 6px 0 0;min-width:44px;justify-content:flex-start;background:none;color:#b4b4c0;font-weight:600}'   /* LOOK-36: Skip\'s word on the card\'s text edge, its 44 px target kept */ +
     '.dtour .dtour-back{background:rgb(255 255 255 / .10);color:#f4f4f6;box-shadow:inset 0 0 0 1px rgb(255 255 255 / .12)}' +
     '.dtour .dtour-next{background:#f4f4f6;color:#0b0b0d}' +
     '.dtour a.dtour-go{background:linear-gradient(180deg,#dc2637,#c41a2c);color:#fff;box-shadow:inset 0 1px 0 rgb(255 255 255 / .22),0 1px 2px rgb(0 0 0 / .3)}' +
