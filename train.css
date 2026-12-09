@@ -260,3 +260,15 @@ html.native body.powa-app.rest-open .toast {
 html body.powa-app #todayArea > .today-wrap:not(:first-child) { margin-top: 12px; }
 html body.powa-app #todayArea .rest-day-card .rd-next { margin-top: 12px; }
 html body.powa-app #todayArea .today-start .block-review { margin: 12px 0 16px; text-align: left; }
+
+/* WIDE-L23 (Aesthetic-usability): the title's chevron rides with the last word, on its line (renderTodayHeader puts it
+   there). As the h2's flex sibling it hung at the far right of an empty half line when the title took two lines
+   ("Ready / to train?"). */
+.today-head .th-day > .th-chev[hidden] { display: none; }
+.today-head .th-last { white-space: nowrap; }
+.today-head .th-chev-in { display: inline-block; width: 18px; height: 18px; margin: 0 0 0 8px; vertical-align: middle; position: relative; top: var(--th-chev-dy, -0.08em); color: var(--text-3); }
+
+/* WIDE-L23 (Fitts): the rest bar's −15, +30 and Skip are 40 tall as drawn; a clear 2 px above and below makes them 44 to
+   the touch without moving a pixel. */
+html.native body.powa-app .rest-timer :is(.rt-chip, .rt-skip) { position: relative; }
+html.native body.powa-app .rest-timer :is(.rt-chip, .rt-skip)::after { content: ''; position: absolute; inset: -2px 0; }

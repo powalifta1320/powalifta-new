@@ -365,6 +365,21 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
   await p.context().close();
 }
 
+// ---------- 11. measured steps: the title's chevron rides with the last word; Finish session in the title sheet ----------
+{
+  const p = await page('athlete.html?demo=1');
+  for (const t of ['Squat Day', 'Ready to train?']) {
+    const m = await p.evaluate((t) => { renderTodayHeader(null, todayISO(), t); const h = document.getElementById('todayTitle'); const r = document.createRange(); r.selectNodeContents(h); const rs = [...r.getClientRects()]; const last = rs[rs.length - 1]; const c = document.querySelector('.th-chev-in').getBoundingClientRect(); return { gap: Math.round(c.left - last.right), dy: Math.abs((c.top + c.height / 2) - (last.top + last.height / 2)) }; }, t);
+    ok('L23: "' + t + '": the chevron 8 px after the last word, centred on its line', m.gap >= 6 && m.gap <= 10 && m.dy <= 1, JSON.stringify(m));
+  }
+  await p.evaluate(() => renderToday());
+  await tap(p, '[data-pane=today] .tdh-log', /Log set/, 600);
+  await p.evaluate(() => openSessionPicker());
+  await p.waitForTimeout(700);
+  ok('L20: Finish session is in the session sheet', await p.locator('.ui-sheet-veil .ui-row', { hasText: 'Finish session' }).count() === 1);
+  await p.context().close();
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 await b.close();
 process.exit(fail ? 1 : 0);

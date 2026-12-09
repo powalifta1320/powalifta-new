@@ -1176,6 +1176,12 @@ function openSessionPicker() {
     }
     // Rest, another date, the whole block.
     const other = [];
+    // WIDE-L20 (Fitts): stopping early is in this sheet too (it was only a text link 1,945 px down the page).
+    if (curBound && cur) {
+      const all = (cur.day.exercises || []).flatMap(e => e.sets || []);
+      if (all.some(st => st.completed) && all.some(setOpen)) other.push(uiRow({ lead: el('span', { class: 'sp-ic is-rest', html: ICONS.check }), title: 'Finish session',
+        sub: all.filter(setOpen).length + ' sets left are skipped, never logged', onClick: () => { close(); setTimeout(confirmFinishSession, 260); } }));
+    }
     const resting = isRestDay(user.id, date);
     other.push(uiRow({ lead: el('span', { class: 'sp-ic is-rest', html: _SP_IC.rest }), title: resting ? 'Train ' + (isToday ? 'today' : 'this day') + ' after all' : 'Rest ' + (isToday ? 'today' : 'this day'),
       sub: resting ? 'Takes the rest day off' : 'Your streak is safe', onClick: () => { close(); toggleRestDay(); } }));
@@ -1731,6 +1737,14 @@ function renderTodayHeader(cur, date, titleOverride) {
   eb.classList.toggle('is-past', !isToday);
   paintTrainSync();
   tt.textContent = titleOverride || (cur && cur.day && cur.day.name) || 'Train';
+  // WIDE-L23: the chevron rides with the last word (no wrap between them), so a two-line title never leaves it alone.
+  {
+    const words = tt.textContent, at = words.lastIndexOf(' ');
+    const sib = tt.parentNode && tt.parentNode.querySelector(':scope > .th-chev');
+    if (sib) sib.hidden = true;
+    tt.innerHTML = escHtml(words.slice(0, at + 1)) + '<span class="th-last">' + escHtml(words.slice(at + 1)) +
+      '<svg class="th-chev th-chev-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>';
+  }
   // No program → no day to pick and no session options: hide the ▾ and the ⋯.
   const headEl = tt.closest('.today-head');
   if (headEl) headEl.classList.toggle('no-prog', !getProgram());
@@ -5692,7 +5706,12 @@ function openMeetSheet() {
     dateRow.appendChild(el('span', {}, 'Meet date'));
     const di = el('input', { type: 'date', 'aria-label': 'Meet date' });
     try { di.value = localStorage.getItem('powa-meet-date') || ''; } catch (e) {}
+    // WIDE-L11 (partly): no date on this phone yet, so the meet saved to the account (the coach's plan, or one the
+    // lifter added) fills it, the same meet Train counts down to; its name is said under the date.
+    const acct = !di.value && typeof lifterCalendarMeet === 'function' ? lifterCalendarMeet() : null;
+    if (acct && acct.date) { di.value = String(acct.date).slice(0, 10); try { localStorage.setItem('powa-meet-date', di.value); } catch (e) {} }
     dateRow.appendChild(di);
+    if (acct && acct.name) dateRow.appendChild(el('small', { class: 'meet-acct' }, acct.name));
     head.appendChild(count);
     head.appendChild(dateRow);
     sheet.appendChild(head);

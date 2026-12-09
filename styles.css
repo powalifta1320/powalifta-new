@@ -11031,7 +11031,7 @@ html.club-tv-open .ai-launcher, html.meet-mode-open .ai-launcher { display: none
 .wrap-line { margin-top: 18px; max-width: 30ch; font-size: 17px; line-height: 1.4; color: rgba(244, 244, 246, 0.78); text-wrap: balance; }
 .wrap-acts { display: flex; gap: 10px; justify-content: center; }
 .wrap-acts .btn { min-width: 140px; }
-.today-wrap { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 12px; padding: 12px 14px; border: 0; border-radius: var(--u-r, 20px); background: color-mix(in srgb, var(--pr, #f2c25b) 9%, var(--bg-1)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pr, #f2c25b) 24%, transparent); color: var(--text); text-align: left; transition: transform var(--t-press) var(--ease-out-quint); }
+.today-wrap { display: flex; align-items: center; gap: 12px; width: 100%; margin: 0 0 12px; padding: 12px 14px 12px 12px;   /* WIDE-L23: the icon 12 from the side, top and foot (14/12/12) */ border: 0; border-radius: var(--u-r, 20px); background: color-mix(in srgb, var(--pr, #f2c25b) 9%, var(--bg-1)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pr, #f2c25b) 24%, transparent); color: var(--text); text-align: left; transition: transform var(--t-press) var(--ease-out-quint); }
 .today-wrap:active { transform: scale(0.98); }
 .tw-ic { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--pr, #f2c25b) 18%, transparent); color: var(--pr, #f2c25b); }
 .tw-ic svg { width: 18px; height: 18px; }
@@ -11608,7 +11608,7 @@ body.powa-app .xd-cues .exlib-block { margin-bottom: 16px; }
 .ld-d { font-family: var(--slab-num); font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .ld-d.is-ok { color: var(--ok, #34d982); }
 .ld-d.is-ok svg { width: 18px; height: 18px; vertical-align: -3px; }
-.ld-note { margin: 10px 4px 0; font-size: 13px; line-height: 1.45; color: var(--text-3); }
+.ld-note { margin: 10px 0 0;   /* WIDE-L23: on the 16 px column (it started at 20) */ font-size: 13px; line-height: 1.45; color: var(--text-3); }
 
 /* 14. Lift mode (athlete.html openLiftMode): the session as a player for the gym floor,
    in the slab language. */
