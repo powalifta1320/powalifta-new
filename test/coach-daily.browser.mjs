@@ -11,6 +11,7 @@
 //   7. the small doors: the template picker opens on the lifter (C09), the goal box starts from the maxes (C10), a new
 //      block has the intake's days (C11), the exercise box suggests and reads shorthand (C12), Meets' buttons show and the
 //      season line acts (C13).
+//   8. ⌘A then Progress, "each row its own way", steps the whole block (WIDE-C14).
 //   Later sections are added below with the audit ids they prove.
 // Needs a static server on the repo root and playwright-core with a Chromium (test/README.md):
 //   python3 -m http.server 4750 --bind 127.0.0.1 &
@@ -257,6 +258,21 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   await p.click('.dk-season-act'); await p.waitForTimeout(600);
   ok('C13 the action opens the plan back from the meet', await p.evaluate(() => !!document.querySelector('.dk-veil, .ui-sheet-veil, [role=dialog]')));
   ok('C13 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+// ---------- 8. WIDE-C14: one move progresses the whole block, each row its own way ----------
+{
+  const p = await page('coach.html?demo=1#programs');
+  await click(p, 'button.po-card', 'Arjun Mehta', 500);
+  await p.click('table.bg-t td.bg-c'); await p.keyboard.press('Meta+a'); await p.waitForTimeout(200);
+  const before = await p.evaluate(() => JSON.stringify(Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks.slice(1).map(w => w.days.map(d => d.exercises.map(e => e.sets.map(x => x.weight + '@' + x.rpe + '%' + x.pct))))));
+  await click(p, '.bg-bar button', 'Progress', 300);
+  await click(p, '.dk-menu-item', 'each row its own way', 500);
+  const after = await p.evaluate(() => JSON.stringify(Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks.slice(1).map(w => w.days.map(d => d.exercises.map(e => e.sets.map(x => x.weight + '@' + x.rpe + '%' + x.pct))))));
+  const msg = await p.evaluate(() => document.body.innerText.split('\n').find(l => /^Progress: /.test(l)) || '');
+  ok('C14 one move steps every row of the block, each by its kind', after !== before && /^Progress: \d+ cells/.test(msg), msg);
+  ok('C14 no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();
 }
 

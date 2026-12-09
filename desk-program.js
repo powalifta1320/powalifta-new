@@ -2599,7 +2599,7 @@
     };
     btn('Fill right', mac() ? '⌘R' : 'Ctrl R', 'The first week picked, copied into the rest (a single cell: every week after it)', function () { bgApply('same'); });
     btn('Progress', '', 'A step a week from the first week picked', function (b) {
-      dkPopMenu(b, bgSteps().map(function (k) { return { label: k[1], run: function () { bgApply(k[0]); } }; }));
+      dkPopMenu(b, [{ label: 'A step a week, each row its own way', hint: 'kg, else %, else RPE', run: function () { bgApply('each'); } }, '-'].concat(bgSteps().map(function (k) { return { label: k[1], run: function () { bgApply(k[0]); } }; })));
     }).classList.add('has-menu');
     btn('Deload', '', 'Each picked cell: about 60% of the sets, 10% lighter, 1.5 RPE easier', function () { bgApply('deload'); });
     btn('Clear', '⌫', 'Clear the picked cells (what was lifted stays)', function () { bgApply('clear'); });
@@ -2765,13 +2765,15 @@
       if (!src) continue;
       var b0 = gridReadCell(bgText(src), S.aid, row.lift, prog).sets;
       if (!b0 || !b0.length) continue;
-      if (kind !== 'same' && typeof _dkPbFits === 'function' && !_dkPbFits(b0, kind)) { skipped.push(row.title); continue; }
+      // 'each' (WIDE-C14): every picked row by its own kind: kilos where it has kilos, else its %, else its RPE.
+      var rk = kind === 'each' && typeof _dkPbFits === 'function' ? (_dkPbFits(b0, 'kg1') ? 'kg1' : _dkPbFits(b0, 'pct') ? 'pct' : _dkPbFits(b0, 'rpe') ? 'rpe' : null) : kind;
+      if (!rk || (rk !== 'same' && typeof _dkPbFits === 'function' && !_dkPbFits(b0, rk))) { skipped.push(row.title); continue; }
       var end = single ? prog.weeks.length - 1 : R.c1;
       for (var c2 = R.c0 + 1; c2 <= end; c2++) {
         var tx = bgExAt(prog, row, c2);
         if (tx && bgLocked(tx)) { kept++; continue; }
-        var next = kind === 'same' ? b0 : dkPbStep(b0, kind, c2 - R.c0, bgMaxOf(prog, row.lift));
-        if (kind !== 'same' && tx) { var cur = gridReadCell(bgText(tx), S.aid, row.lift, prog).sets; if (cur) next = stepInto(cur, next, kind); }
+        var next = rk === 'same' ? b0 : dkPbStep(b0, rk, c2 - R.c0, bgMaxOf(prog, row.lift));
+        if (rk !== 'same' && tx) { var cur = gridReadCell(bgText(tx), S.aid, row.lift, prog).sets; if (cur) next = stepInto(cur, next, rk); }
         var rd2 = gridReadCell(gridCellText({ sets: next }), S.aid, row.lift, prog);
         if (rd2.why) problems.push(row.title + ', week ' + wn(prog, c2) + ': ' + rd2.why); else cells.push({ r: r, c: c2, sets: rd2.sets });
       }
