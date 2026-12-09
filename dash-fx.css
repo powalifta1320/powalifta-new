@@ -212,7 +212,7 @@ input[type=date], select, textarea {
  * flags green in its header so past weeks skim at a glance. */
 #fullProgram .card { box-shadow: var(--shadow-sm); }
 #fullProgram .prog-set { transition: background-color 0.15s var(--ease-out-quart); }
-#fullProgram .prog-set:not(.done):hover { background: var(--bg-2); }
+@media (hover: hover) { #fullProgram .prog-set:not(.done):hover { background: var(--bg-2); } }
 #fullProgram .day-card:has(.prog-set):not(:has(.prog-set:not(.done))) .day-head {
   border-color: rgba(78, 216, 132, 0.4);
   background: linear-gradient(135deg, rgba(78, 216, 132, 0.10), var(--bg-2) 70%);
@@ -423,7 +423,7 @@ input[type=date], select, textarea {
   transition: color 0.18s var(--ease-out-quint), background-color 0.18s var(--ease-out-quint);
 }
 .sex-opt.active { background: var(--red); color: #fff; }
-.sex-opt:not(.active):hover { color: var(--text); }
+@media (hover: hover) { .sex-opt:not(.active):hover { color: var(--text); } }
 
 .dots-row { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
 .dots-hero { display: flex; flex-direction: column; align-items: flex-start; min-width: 124px; }
@@ -506,7 +506,7 @@ input[type=date], select, textarea {
   transition: background .18s var(--ease-out-quint, ease), transform .18s var(--ease-out-quint, ease);
 }
 .lb-row:last-child { border-bottom: 0; }
-.lb-row:hover { background: rgba(255,255,255,0.03); transform: translateX(2px); }
+@media (hover: hover) { .lb-row:hover { background: rgba(255,255,255,0.03); transform: translateX(2px); } }
 .lb-rank {
   font-size: 0.95rem;
   color: var(--text-3);
@@ -531,7 +531,7 @@ input[type=date], select, textarea {
 }
 @media (prefers-reduced-motion: reduce) {
   .lb-row { transition: none; }
-  .lb-row:hover { transform: none; }
+  @media (hover: hover) { .lb-row:hover { transform: none; } }
 }
 
 /* ============================================================

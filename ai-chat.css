@@ -38,10 +38,10 @@
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 18px 40px -22px rgba(0, 0, 0, 0.9);
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
 }
-.ai-launcher:hover {
+@media (hover: hover) { .ai-launcher:hover {
   transform: translateY(-1px);
   border-color: rgba(255, 255, 255, 0.2);
-}
+} }
 .ai-launcher svg { color: #ff5a4a; }
 [data-theme="light"] .ai-launcher { background: rgba(255, 255, 255, 0.9); border-color: rgba(15, 15, 25, 0.1); color: #16161a; box-shadow: 0 14px 30px -20px rgba(20, 20, 40, 0.45); }
 .ai-launcher:active { transform: translateY(0) scale(0.98); }
@@ -260,7 +260,7 @@ html.native .ai-launcher::after { display: none; }
   box-decoration-break: clone;
   transition: background-color 0.15s ease;
 }
-.ai-bubble .ai-who:hover { background: rgba(127, 127, 127, 0.24); background: color-mix(in srgb, var(--text, #fff) 15%, transparent); }
+@media (hover: hover) { .ai-bubble .ai-who:hover { background: rgba(127, 127, 127, 0.24); background: color-mix(in srgb, var(--text, #fff) 15%, transparent); } }
 .ai-bubble .ai-who:active { background: rgba(127, 127, 127, 0.3); background: color-mix(in srgb, var(--text, #fff) 20%, transparent); }
 .ai-bubble .ai-who:focus-visible { outline: 2px solid var(--red, #ff2d3f); outline-offset: 1px; }
 .ai-bubble ul.ai-wholist { list-style: none; padding-left: 0; margin: 0.35em -8px 0.2em; }
@@ -285,7 +285,7 @@ html.native .ai-launcher::after { display: none; }
   color: var(--text-3, #8a8a93);
   transform: translateY(-50%) rotate(45deg);
 }
-.ai-bubble li.ai-li-who:hover { background: rgba(127, 127, 127, 0.08); background: color-mix(in srgb, var(--text, #fff) 5%, transparent); }
+@media (hover: hover) { .ai-bubble li.ai-li-who:hover { background: rgba(127, 127, 127, 0.08); background: color-mix(in srgb, var(--text, #fff) 5%, transparent); } }
 .ai-bubble li.ai-li-who:active { background: rgba(127, 127, 127, 0.13); background: color-mix(in srgb, var(--text, #fff) 8%, transparent); }
 .ai-bubble li.ai-li-who .ai-who { display: block; width: 100%; text-align: left; padding: 0; margin: 0; background: none; border-radius: 0; }
 .ai-bubble .ai-li-sub {
@@ -427,7 +427,7 @@ html.native .ai-launcher::after { display: none; }
   cursor: pointer;
   transition: transform 0.16s ease, opacity 0.16s ease;
 }
-.ai-prog-apply:hover { transform: translateY(-1px); }
+@media (hover: hover) { .ai-prog-apply:hover { transform: translateY(-1px); } }
 .ai-prog-apply:active { transform: scale(0.98); }
 .ai-prog-apply:disabled { cursor: default; transform: none; }
 .ai-prog-apply.done {
@@ -756,7 +756,7 @@ html:not(.desk) body.powa-app .ai-panel :is(.ai-prog-meta, .ai-prog-sub) { font-
 html:not(.desk) body.powa-app .ai-panel :is(.ai-prog-day-name, .ai-prog-day-set) { font-size: 15px; }
 html:not(.desk) body.powa-app .ai-panel .ai-prog-day { border-bottom-color: var(--ask-hair); }
 html:not(.desk) body.powa-app .ai-panel .ai-prog-apply { height: auto; min-height: 44px; border-radius: 999px; background: var(--ask-raise); box-shadow: var(--ask-raise-shade); color: var(--text); font-size: 17px; font-weight: 600; }
-html:not(.desk) body.powa-app .ai-panel .ai-prog-apply:hover { transform: none; }
+@media (hover: hover) { html:not(.desk) body.powa-app .ai-panel .ai-prog-apply:hover { transform: none; } }
 html:not(.desk) body.powa-app .ai-panel .ai-prog-apply.done { border: 0; background: color-mix(in srgb, var(--ask-live) 16%, transparent); box-shadow: none; color: var(--ask-live); }
 /* the composer: Messages' composer, the box an inset pill, Send the crimson only once there is something to send */
 html:not(.desk) body.powa-app .ai-panel .ai-foot { padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); border-top-color: var(--ask-hair); }

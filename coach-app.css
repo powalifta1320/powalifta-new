@@ -2351,7 +2351,7 @@ html:not(.desk) body.powa-app .tour-tip-actions { align-items: center; flex-wrap
 html:not(.desk) body.powa-app .tour-tip .tour-tip-actions .btn:not(.btn-primary), html:not(.desk) body.powa-app .tour-tip-actions .btn { height: 52px; min-height: 52px; padding: 0 12px; border: 0; border-radius: 999px; background: none; box-shadow: none; color: var(--text-2); font-size: 17px !important; font-weight: 600; }
 html:not(.desk) body.powa-app .tour-tip-actions .btn-ghost { margin-right: auto; padding-left: 4px; }
 html:not(.desk) body.powa-app .tour-tip-actions .btn.btn-primary { height: 52px; min-height: 52px; margin-left: 8px; padding: 0 28px; background: var(--pl-red); color: var(--pl-red-ink) !important; font-weight: 650; }
-html:not(.desk) body.powa-app .tour-tip-actions .btn:hover { transform: none; }
+@media (hover: hover) { html:not(.desk) body.powa-app .tour-tip-actions .btn:hover { transform: none; } }
 
 /* the attempt planner: the meet's name a sheet's title (22, 800), each attempt's field 44 pt, Save plan the
    crimson (52, 17), Scored as … 44 pt to the touch, the note field 17 */
