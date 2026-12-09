@@ -201,7 +201,7 @@
         ]
       } },
     { id: 'peak', name: 'Peak for a meet or test', levels: ['intermediate', 'advanced'], endsOnTest: true,
-      for: 'A meet or a max test 6 weeks away', how: 'Triples, doubles, then a heavy single. A lighter week, then openers and the day itself.',
+      for: 'A meet or a max test', how: 'Triples, doubles, then a heavy single. A lighter week, then openers and the day itself.',
       kinds: P_K,
       versions: {
         3: [

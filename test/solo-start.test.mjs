@@ -149,5 +149,25 @@ test('seedSets: the big three 3 × 5 @ 7, accessories 3 × 10 @ 8 (never a 5-rep
   assert.equal(a[1].weight, 60, 'each set is its own object');
 });
 
+// ---------- the shelf in the preview (program-shelf.js, 9 Dec 2026) ----------
+const Shelf = require('../program-shelf.js');
+test('the preview reads a shelf program: its days, its weeks, no session over 5 sets of one exercise, the lighter weeks lighter', () => {
+  Shelf.list().forEach(p => p.days.forEach(d => {
+    const prog = Shelf.build(p.id, { days: d, e1rms: { squat: 140, bench: 90, deadlift: 180 } });
+    const sum = S.previewSummary(prog);
+    assert.equal(sum.weeks, p.weeks, p.id);
+    assert.equal(sum.daysPerWeek, d, p.id + ' ' + d);
+    assert.ok(sum.maxLiftSets <= 4, p.id + ' ' + sum.maxLiftSets + ' sets of one exercise');
+    const out = S.weekOutline(prog);
+    prog.weeks.forEach((w, i) => { if (w.deload && i) ['squat', 'bench', 'deadlift'].forEach(l => { if (out[i].lifts[l] && out[i - 1].lifts[l]) assert.ok(out[i].lifts[l].kg < out[i - 1].lifts[l].kg, p.id + ' week ' + (i + 1) + ' ' + l); }); });
+  }));
+});
+test('a rep max typed at setup reads as the max the shelf loads from (repMaxToE1rm)', () => {
+  const e1 = S.repMaxToE1rm(130, 3);
+  const prog = Shelf.build('base', { days: 4, e1rms: { squat: e1, bench: 90, deadlift: 180 } });
+  assert.ok(prog.weeks[0].days[0].exercises[0].sets[0].weight <= e1);
+  assert.deepEqual(prog.blank, []);
+});
+
 console.log('solo-start: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

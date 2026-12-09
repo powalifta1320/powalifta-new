@@ -1,0 +1,171 @@
+// The program shelf in a real browser (program-shelf.js, athlete.html "THE SHELF"), on the solo demo (?demo=1&solo=1):
+//   1. first run: Train offers "Pick a program" → four programs → Strength base, 4 days, maxes typed → the preview
+//      (one crimson action) → Start → Train shows day 1 with the loads the RPE chart gives for those maxes;
+//   2. the block finished: "Pick my next block" → Build muscle, loads from the recent maxes (none asked) → the
+//      preview → Replace → the old block is in the history → Undo puts it all back.
+// Screenshots (SHOTS=dir) at 393x852 dark and light (the app layout) and 1440x900.
+// Needs a static server on the repo root and playwright-core with a Chromium (test/README.md):
+//   node <staging>/serve.mjs --root . --port 4670 &   (or python3 -m http.server 4670 --bind 127.0.0.1)
+//   BASE=http://127.0.0.1:4670 CHROME_PATH=… node test/solo-shelf.browser.mjs
+import { needChromium } from './need.mjs';
+import fs from 'node:fs';
+const chromium = await needChromium('solo-shelf');
+const BASE = (process.env.BASE || 'http://127.0.0.1:4670').replace(/\/$/, '');
+const SHOTS = process.env.SHOTS || '';
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) pass++; else fail++; console.log((cond ? 'ok   ' : 'FAIL ') + name + (extra != null && extra !== '' ? '  (' + extra + ')' : '')); };
+
+async function page(w, h, theme) {
+  const ctx = await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block', colorScheme: theme, deviceScaleFactor: 2 });
+  await ctx.route(/supabase\.co|plausible\.io/, (r) => r.abort('blockedbyclient'));
+  await ctx.addInitScript((t) => { try { localStorage.setItem('powa-theme', t); localStorage.setItem('powa-demo-tour-seen-solo', '1'); localStorage.setItem('powa-demo-tour-seen-lifter', '1'); localStorage.setItem('powa-unit', 'kg'); } catch (e) { /* none */ } }, theme);
+  const p = await ctx.newPage();
+  p.errs = [];
+  p.on('pageerror', (e) => p.errs.push(e.message.slice(0, 300)));
+  await p.goto(BASE + '/athlete.html?demo=1&solo=1', { waitUntil: 'load' });
+  await p.waitForSelector('#tab-today', { state: 'attached' });
+  await p.waitForTimeout(1200);
+  // A brand-new solo lifter: no program, no sets, no past blocks.
+  await p.evaluate(() => {
+    Store.update(s => {
+      s.programs = (s.programs || []).filter(x => x.athleteId !== user.id);
+      s.workoutLogs = (s.workoutLogs || []).filter(x => x.athleteId !== user.id);
+      s.programBlocks = (s.programBlocks || []).filter(x => x.athleteId !== user.id);
+    });
+    try { localStorage.removeItem('powa-typed-maxes:' + user.id); } catch (e) { /* none */ }
+    document.getElementById('tab-today').click();
+    renderToday();
+  });
+  await p.waitForTimeout(900);
+  // The morning check (daily-check.js) may open its sheet over Train: answered "Not now", as a lifter would.
+  for (let i = 0; i < 3; i++) {
+    const nn = p.locator('.ui-sheet-veil button', { hasText: 'Not now' });
+    if (await nn.count()) { await nn.first().click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(500); } else break;
+  }
+  return p;
+}
+const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: SHOTS + '/' + name + '.png' }); };
+const clickText = async (p, sel, text) => { const loc = p.locator(sel, { hasText: text }).first(); await loc.scrollIntoViewIfNeeded(); await loc.click(); await p.waitForTimeout(450); };
+
+// ---------- 1. first run, phone, dark ----------
+for (const theme of ['dark', 'light']) {
+  const p = await page(393, 852, theme);
+  ok(theme + ': app layout', await p.evaluate(() => document.documentElement.classList.contains('native')));
+  ok(theme + ': the choice offers Pick a program', await p.locator('.ss-choice .ui-row', { hasText: 'Pick a program' }).count() === 1);
+  await shot(p, 'phone-' + theme + '-1-choice');
+  await clickText(p, '.ss-choice .ui-row', 'Pick a program');
+  const rows = await p.locator('.setup-card .ui-row .ui-row-title').allTextContents();
+  ok(theme + ': the shelf lists four programs', rows.join('|') === 'First 8 weeks|Strength base|Build muscle|Peak for a meet or test', rows.join('|'));
+  await shot(p, 'phone-' + theme + '-2-shelf');
+  await clickText(p, '.setup-card .ui-row', 'Strength base');
+  ok(theme + ': days a week offered (3 or 4)', await p.locator('.setup-card [role=radiogroup][aria-label="Training days per week"] button').count() === 2);
+  ok(theme + ': all three maxes asked (none known)', await p.locator('#setup-squat, #setup-bench, #setup-deadlift').count() === 3);
+  // nothing typed: asked, not guessed
+  await clickText(p, '.setup-card .setup-go', 'See the program');
+  ok(theme + ': a missing max is asked for', await p.locator('.pv-sheet').count() === 0 && /Add your squat/.test(await p.locator('.toast').first().textContent().catch(() => '')));
+  await p.fill('#setup-squat', '140'); await p.fill('#setup-bench', '90'); await p.fill('#setup-deadlift', '180');
+  await shot(p, 'phone-' + theme + '-3-details');
+  await clickText(p, '.setup-card .setup-go', 'See the program');
+  await p.waitForSelector('.pv-sheet', { timeout: 4000 });
+  await p.waitForTimeout(500);
+  const crimson = await p.locator('.pv-sheet .btn-primary').count();
+  ok(theme + ': the preview has one crimson action', crimson === 1, crimson);
+  const sub = await p.locator('.pv-sheet .ui-sheet-sub').textContent();
+  ok(theme + ': the preview says where the loads come from', /4 days a week · 9 weeks/.test(sub) && /Squat 140 · Bench 90 · Deadlift 180/.test(sub), sub);
+  await shot(p, 'phone-' + theme + '-4-preview');
+  await clickText(p, '.pv-sheet .pv-go', 'Start this program');
+  await p.waitForTimeout(900);
+  ok(theme + ': Train offers day 1 next', /Next in your program\s*Squat/.test(await p.locator('#todayArea').innerText().catch(() => '')));
+  await shot(p, 'phone-' + theme + '-5a-next');
+  // (the dark run goes on to finish the block, so only the light run opens the session)
+  if (theme === 'light') { await clickText(p, '#todayArea button', 'Start session'); await p.waitForTimeout(900); }
+  const st = await p.evaluate(() => {
+    const prog = Store.get().programs.find(x => x.athleteId === user.id);
+    const d1 = prog.weeks[0].days[0];
+    return { shelf: prog.shelf, name: prog.name, maxes: prog.maxes, day: d1.name, first: d1.exercises[0].sets.map(s => s.weight + 'x' + s.reps + '@' + s.rpe).join(' '),
+      probs: PowaShelf.checkProgram(prog, { experience: 'beginner', e1rms: prog.maxes }).length, text: document.getElementById('todayArea') ? document.getElementById('todayArea').innerText : document.body.innerText };
+  });
+  ok(theme + ': Strength base installed with the typed maxes', st.shelf === 'base' && st.maxes && st.maxes.squat === 140 && st.maxes.deadlift === 180, JSON.stringify(st.maxes));
+  ok(theme + ': day 1 squat: 107.5 x 5 @ 7, then 3 x 102.5 x 5 @ 6', st.first === '107.5x5@7 102.5x5@6 102.5x5@6 102.5x5@6', st.first);
+  ok(theme + ': the installed program passes the checker', st.probs === 0, st.probs);
+  if (theme === 'light') {
+    ok(theme + ': Train shows day 1 and its load', /Squat/.test(st.text) && /107\.5[\s\u00a0]*kg[\s\u00a0]*×[\s\u00a0]*5/.test(st.text), st.text.slice(0, 160).replace(/\s+/g, ' '));
+    await shot(p, 'phone-' + theme + '-5b-session');
+  }
+  ok(theme + ': no page errors', p.errs.length === 0, p.errs.join(' | '));
+
+  if (theme === 'dark') {
+    // ---------- 2. the block finished: the next block from the shelf, recent maxes, history, Undo ----------
+    await p.evaluate(() => {
+      const d = (n) => { const x = new Date(); x.setDate(x.getDate() - n); return isoLocal(x); };
+      Store.update(s => {
+        const prog = s.programs.find(x => x.athleteId === user.id);
+        prog.weeks.forEach(w => w.days.forEach(day => day.exercises.forEach(e => e.sets.forEach(x => { x.completed = true; x.actualRpe = x.rpe; }))));
+        s.workoutLogs = (s.workoutLogs || []).concat([
+          { id: 'sh1', athleteId: user.id, lift: 'squat', variant: 'Competition', weight: 130, reps: 3, rpe: 8, date: d(3) },
+          { id: 'sh2', athleteId: user.id, lift: 'bench', variant: 'Competition', weight: 85, reps: 3, rpe: 8, date: d(4) },
+          { id: 'sh3', athleteId: user.id, lift: 'deadlift', variant: 'Competition', weight: 170, reps: 3, rpe: 8, date: d(5) }
+        ]);
+      });
+      renderToday();
+    });
+    await p.waitForTimeout(500);
+    const nb = p.locator('button', { hasText: 'Pick my next block' });
+    ok('block complete offers Pick my next block', await nb.count() === 1);
+    await nb.first().click();
+    await p.waitForSelector('.shelf-sheet', { timeout: 4000 });
+    await p.waitForTimeout(500);
+    await shot(p, 'phone-dark-6-next-block-shelf');
+    await clickText(p, '.shelf-sheet .ui-row', 'Build muscle');
+    ok('recent maxes known: none asked', await p.locator('.shelf-sheet input[type=number]').count() === 0);
+    const known = await p.locator('.shelf-sheet .shelf-known').textContent().catch(() => '');
+    ok('says the loads come from the recent maxes', /Loads from your recent maxes: Squat 150 · Bench 98 · Deadlift 196/.test(known), known);
+    await shot(p, 'phone-dark-7-next-block-details');
+    await clickText(p, '.shelf-sheet .setup-go', 'See the program');
+    await p.waitForSelector('.pv-sheet', { timeout: 4000 });
+    await p.waitForTimeout(500);
+    ok('the preview replaces, with one crimson action', await p.locator('.pv-sheet .btn-primary', { hasText: 'Replace my program' }).count() === 1 && await p.locator('.pv-sheet .btn-primary').count() === 1);
+    await shot(p, 'phone-dark-8-next-block-preview');
+    await clickText(p, '.pv-sheet .pv-go', 'Replace my program');
+    await p.waitForTimeout(900);
+    const after = await p.evaluate(() => ({ shelf: Store.get().programs.find(x => x.athleteId === user.id).shelf, blocks: (Store.get().programBlocks || []).filter(x => x.athleteId === user.id).map(x => x.name),
+      sq: Store.get().programs.find(x => x.athleteId === user.id).weeks[0].days[0].exercises[0].sets[0] }));
+    ok('Build muscle installed', after.shelf === 'volume', after.shelf);
+    ok('the old block is in the history', after.blocks.indexOf('Strength base') !== -1, after.blocks.join(','));
+    ok('loads from the recent max (squat 150: 4 x 8 @ 6.5 = 97.5)', after.sq.weight === 97.5 && after.sq.reps === 8, JSON.stringify(after.sq));
+    await shot(p, 'phone-dark-9-replaced');
+    const undo = p.locator('.toast .ta-btn', { hasText: 'Undo' });
+    ok('the toast offers Undo', await undo.count() === 1);
+    await undo.first().click();
+    await p.waitForTimeout(700);
+    const back = await p.evaluate(() => ({ shelf: Store.get().programs.find(x => x.athleteId === user.id).shelf, blocks: (Store.get().programBlocks || []).filter(x => x.athleteId === user.id).length }));
+    ok('Undo puts the old program back and drops the past block it made', back.shelf === 'base' && back.blocks === 0, JSON.stringify(back));
+    ok('no page errors (next block)', p.errs.length === 0, p.errs.join(' | '));
+  }
+  await p.context().close();
+}
+
+// ---------- 3. the lifter website at 1440 ----------
+{
+  const p = await page(1440, 900, 'dark');
+  await clickText(p, '.ss-choice .ui-row', 'Pick a program');
+  ok('laptop: the shelf shows', await p.locator('.setup-card .ui-row').count() === 4);
+  await shot(p, 'laptop-1-shelf');
+  await clickText(p, '.setup-card .ui-row', 'Peak for a meet or test');
+  await p.fill('#setup-squat', '140'); await p.fill('#setup-bench', '90');
+  await clickText(p, '.setup-card .shelf-dunno', 'I don\'t know them');
+  await shot(p, 'laptop-2-details');
+  await clickText(p, '.setup-card .setup-go', 'See the program');
+  await p.waitForSelector('.pv-sheet', { timeout: 4000 });
+  await p.waitForTimeout(500);
+  const sub = await p.locator('.pv-sheet .ui-sheet-sub').textContent();
+  ok('laptop: "I don\'t know" leaves the deadlift blank and says so', /No max for deadlift, so those loads are blank/.test(sub), sub);
+  await shot(p, 'laptop-3-preview');
+  ok('laptop: no page errors', p.errs.length === 0, p.errs.join(' | '));
+  await p.context().close();
+}
+await b.close();
+console.log('\nsolo-shelf: ' + pass + ' passed, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);

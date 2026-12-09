@@ -861,6 +861,14 @@
     try { program = window.generateProgram(opts); }
     catch (e) { return null; }
     if (!program || !program.weeks || !program.weeks.length) return null;
+    // Checked before it is offered (program-shelf.js, SHELF-04): a draft that fails is never shown, and with no
+    // checker on the page nothing is offered either.
+    var probs = typeof window.programProblems === 'function' ? window.programProblems(program, { e1rms: opts.e1rms || null }) : [{ code: 'no-checker' }];
+    if (probs.length) {
+      try { console.warn('assistant draft refused', probs); } catch (e) { /* no console */ }
+      return { program: null, target: null,
+        text: (window.NO_SENSIBLE_PROGRAM || "Couldn't build a sensible program from that. Pick one from the shelf or write your own.") };
+    }
     return { program: program, text: programSummary(program, opts, forName), target: target };
   }
 
@@ -877,7 +885,9 @@
       "Done: I drafted **" + esc(p.name) + "**" + (forName ? " for **" + esc(forName) + "**" : "") + ".",
       "",
       "• " + p.weeks.length + " week" + (p.weeks.length === 1 ? '' : 's') + " · " + dayCount + " day" + (dayCount === 1 ? '' : 's') + "/week",
-      "• RPE-waved mains + matched back-off and one accessory each",
+      "• A top set and lighter back-offs on the main lifts, effort climbing a step a week",
+      "• One or two accessories a day, never more of the day's own lift pattern",
+      p.weeks.some(function (w) { return w.deload; }) ? "• Every 4th week lighter: fewer sets at RPE 6" : null,
       (opts && opts.focus) ? "• Weighted toward **" + LABEL[opts.focus] + "**" : null,
       "• " + (hasWeights ? "Loads back-calculated from " + who + " current e1RMs" : "Pure RPE targets: dial in the loads to feel"),
       "",
@@ -1218,6 +1228,8 @@
 
   function init() {
     if (document.querySelector('.ai-launcher')) return;
+    // The program checker (program-shelf.js) on pages that don't load it, so a drafted block can be checked.
+    try { if (typeof window.ensureProgramShelf === 'function') window.ensureProgramShelf(); } catch (e) { /* drafts then say no */ }
 
     var launcher = h('button', { class: 'ai-launcher', 'aria-label': 'Open the AI assistant', type: 'button' });
     launcher.innerHTML = ICON.spark + '<span class="ai-launcher-label">Ask AI</span>';
@@ -1505,8 +1517,8 @@
         var prevQ = null;   // the coach's question before this one, in this thread
         for (var pi = thread.length - 2; pi >= 0; pi--) if (thread[pi].role === 'user') { prevQ = thread[pi].content; break; }
         var designed = designProgram(q, prevQ);
-        if (designed && designed.program) {
-          setTimeout(function () { answer(designed.text, designed.program, designed.target); }, 480);
+        if (designed && (designed.program || designed.text)) {
+          setTimeout(function () { answer(designed.text, designed.program || null, designed.target); }, 480);
           return;
         }
       }
