@@ -4554,10 +4554,11 @@ function dkBlockView(prog, aid) {
   dkBxFill(box);
   return box;
 }
-function dkBxProg(o) { return o.ro ? o.prog : dkProgOf(o.aid); }
+function dkBxProg(o) { if (!o) return null; return o.ro ? o.prog : dkProgOf(o.aid); }   // a box from before a repaint has no _o
 function dkBxFill(box) {
   if (box._fill) return box._fill(box);
   var o = box._o, prog = dkBxProg(o);
+  if (!o) return;
   box.innerHTML = '';
   if (!prog || !(prog.weeks || []).length) {
     box.appendChild(el('p', { class: 'dk-quiet-p' }, o.ro ? 'Nothing written in this block.' : 'No weeks yet.'));
@@ -5321,12 +5322,14 @@ function dkBxExMenu(box, aid, wi, di, ei, anchor) {
 // Reordered exercises glide to their new place (FLIP), keyed by exercise id.
 function _dkBxFlipBefore(box) {
   var m = {}, prog = dkBxProg(box._o);
+  if (!prog) return m;
   box.querySelectorAll('.dk-bx[data-cell]').forEach(function (n) { var c = n.dataset.cell.split('.'); var e = dkPbEx(prog, +c[0], +c[1], +c[2]); if (e) m[e.id] = n.getBoundingClientRect().top; });
   return m;
 }
 function _dkBxFlipAfter(box, before) {
   if (_dkReduced()) return;
   var prog = dkBxProg(box._o);
+  if (!prog) return;
   box.querySelectorAll('.dk-bx[data-cell]').forEach(function (n) {
     var c = n.dataset.cell.split('.'), e = dkPbEx(prog, +c[0], +c[1], +c[2]);
     var was = e ? before[e.id] : null;
