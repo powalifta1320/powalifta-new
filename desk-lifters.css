@@ -25,6 +25,10 @@ html.desk #rosterArea .cl-desk.lf {
   height: 100vh; min-width: 0;
 }
 @media (max-width: 1280px) { html.desk #rosterArea .cl-desk.lf { --lf-col: calc(var(--list-w) + 48px); } }
+/* A side card open (Messages, Private notes): the old desk folds its list to faces (desk.css --list-w: 76px); this list
+   has no folded form, so it keeps its width and the lifter's page gives up the room (9 Dec scan: names gone, rows overlapping). */
+html.desk.ctx-show.ctx-card #rosterArea .cl-desk.lf { --lf-col: calc(var(--list-w0, 328px) + 68px); }
+@media (max-width: 1280px) { html.desk.ctx-show.ctx-card #rosterArea .cl-desk.lf { --lf-col: calc(var(--list-w0, 312px) + 48px); } }
 html.desk[data-theme="light"] #rosterArea .cl-desk.lf { --lf-sel: rgb(var(--pl-lifters-rgb, 25 169 230) / .11); }
 /* lift colours: marks (--lc) and words (--lc-ink, darker in light so they pass 4.5:1) */
 html.desk .cl-desk.lf .l-sq { --lc: var(--dk-sq); --lc-ink: var(--dk-sq); }
@@ -444,6 +448,10 @@ html.desk .cl-desk.lf .lf-tb .dk-btn, html.desk .cl-desk.lf .lf-tb .lf-b { heigh
 html.desk .cl-desk.lf .lf-tb .lf-mode .dk-seg-btn { height: 34px; }
 @media (max-width: 1360px) { html.desk .cl-desk.lf .lf-ct { width: var(--head-ctl, 40px); } }
 @media (max-width: 1600px) { html.desk:not(.rail-min) .cl-desk.lf .lf-ct { width: var(--head-ctl, 40px); } }
+/* A side card open takes the toolbar's room too: Contact is its icon (its name stays in aria-label and the tooltip),
+   so it never runs into List | Table | Calendar (9 Dec scan, w-coach-lifters-card). */
+html.desk.ctx-show.ctx-card .cl-desk.lf .lf-ct { width: var(--head-ctl, 40px); padding: 0; }
+html.desk.ctx-show.ctx-card .cl-desk.lf .lf-ct > span, html.desk.ctx-show.ctx-card .cl-desk.lf .lf-ct svg:last-child { display: none; }
 /* Table spans the window under the head: on the title's left edge, its own line a section title, not a second page title */
 html.desk #rosterArea .cl-desk.lf .lf-table { padding-left: var(--gut, 32px); padding-top: 0; }
 html.desk .cl-desk.lf .lf-tv-t { margin: 0; font: 700 20px/1.2 var(--font-body); letter-spacing: -0.01em; color: var(--text); outline: 0; }
