@@ -441,6 +441,10 @@ function dkJoinWatch() {
   if (_dkJW.ch || window._demoMode || !u || !u.id) return;
   _dkJW.ch = 'off';
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') dkJoinCheck(false); });
+  // A lifter who LEAVES sends no event here (walk N5): their row no longer names this coach, and RLS stops the coach
+  // reading it, so realtime never delivers it. While the desk is on screen the roster is checked once a minute (one
+  // small read), and the check above drops them from the open lists.
+  setInterval(function () { if (document.visibilityState === 'visible') dkJoinCheck(false); }, 60000);
   try {
     if (!window.sb || typeof sb.channel !== 'function') return;
     _dkJW.ch = sb.channel('desk-join:' + u.id + ':' + Math.random().toString(36).slice(2, 8))

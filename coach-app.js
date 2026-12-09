@@ -2124,6 +2124,9 @@
     JW.ch = 'off';
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') joinCheck(false); });
     document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('#tab-home, #tab-athletes')) joinCheck(false); }, true);
+    // A lifter who LEAVES sends no event (walk N5: RLS hides their row from this coach once it stops naming them), so
+    // while the app is on screen the roster is also checked once a minute.
+    setInterval(function () { if (document.visibilityState === 'visible') joinCheck(false); }, 60000);
     try {
       if (!window.sb || typeof sb.channel !== 'function') return;
       JW.ch = sb.channel('roster-join:' + u.id + ':' + Math.random().toString(36).slice(2, 8))
