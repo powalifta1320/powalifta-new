@@ -43,17 +43,41 @@ const DASH_SHELL = [
   '/db.js',
   '/social-auth.js',   // Continue with Apple / Google (index.html's modals + the native sheets)
   '/styles.css',
+  '/supabase.js',      // the vendored client: without it a dashboard can't start offline (audit 9 Dec PROD-11)
+  '/error-log.js',
+  '/native-bridge.js',
 ];
+// Every other script and stylesheet a dashboard loads is read from the dashboard's own HTML when the shell is
+// cached (shellAssets), so a new file never has to be added here by hand (PROD-11: the lifter, train and progress
+// scripts were missing, and a first offline visit stopped at "Still trying to reach the server").
+const DASHBOARDS = ['/athlete.html', '/coach.html'];
 const isDashboard = (url) => { try { return /\/(athlete|coach|admin)\.html$/.test(new URL(url).pathname); } catch (e) { return false; } };
 
 // Best-effort: one missing file must not abort the rest. With `onlyMissing`, files already
 // cached are left alone (the network-first fetch below keeps those fresh).
 async function precacheShell(onlyMissing) {
   const cache = await caches.open(CACHE);
-  await Promise.allSettled(DASH_SHELL.map(async (url) => {
+  const add = (list) => Promise.allSettled(list.map(async (url) => {
     if (onlyMissing && await cache.match(url)) return;
     await cache.add(url);
   }));
+  await add(DASH_SHELL);
+  await add(await shellAssets(cache));
+}
+// The same-origin scripts and stylesheets the cached dashboards name (src="x.js", href="x.css"; no other sites).
+async function shellAssets(cache) {
+  const out = new Set();
+  for (const page of DASHBOARDS) {
+    try {
+      const res = await cache.match(page);
+      if (!res) continue;
+      const html = await res.text();
+      const re = /<(?:script|link)\b[^>]*?(?:src|href)="(?!https?:|\/\/|data:)\/?([A-Za-z0-9_.\/-]+\.(?:js|css))"/g;
+      let m;
+      while ((m = re.exec(html))) out.add('/' + m[1]);
+    } catch (e) { /* best effort */ }
+  }
+  return [...out];
 }
 
 self.addEventListener('install', event => {
@@ -102,9 +126,34 @@ self.addEventListener('fetch', event => {
   event.respondWith(networkFirst(event));
 });
 
+// A page opened from the cache after the slow-network wait runs its OLD HTML; its scripts and styles must be the
+// same old copies, or old HTML meets new app.js (audit 9 Dec PROD-12). Those pages' client ids, for a few minutes.
+const STALE_PAGES = new Map();   // clientId → time served
+const STALE_MS = 5 * 60 * 1000;
+// A dashboard page under any query (?tab=coach, ?demo=1) is the same HTML: offline, its copy without the query
+// stands in (PROD-10: offline, /athlete.html?tab=coach showed the website's homepage).
+async function cachedFor(req) {
+  const exact = await caches.match(req).catch(() => undefined);
+  if (exact || req.mode !== 'navigate') return exact;
+  return caches.match(req, { ignoreSearch: true }).catch(() => undefined);
+}
+const OFFLINE_PAGE = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+  '<title>Offline</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0b0c;color:#f4f4f6;font:16px/1.5 -apple-system,system-ui,sans-serif;text-align:center;padding:16px}' +
+  'a{color:#fff;background:#dc2637;padding:10px 16px;border-radius:8px;text-decoration:none;font-weight:700;display:inline-block;margin-top:12px}</style></head>' +
+  '<body><div><h1 style="font-size:22px;margin:0 0 8px">You’re offline</h1><p style="margin:0;color:#b8b8c0">This page opens once you’re back online.</p>' +
+  '<a href="/athlete.html">Open your training</a></div></body></html>';
+
 async function networkFirst(event) {
   const req = event.request;
-  const cached = await caches.match(req).catch(() => undefined);
+  const cached = await cachedFor(req);
+  const now = Date.now();
+  for (const [id, at] of STALE_PAGES) if (now - at > STALE_MS) STALE_PAGES.delete(id);
+  if (cached && req.mode !== 'navigate' && event.clientId && STALE_PAGES.has(event.clientId)) {
+    // Keep the old page whole; the network copy still refreshes the cache for the next visit.
+    event.waitUntil(fetch(req).then(fresh => (fresh && fresh.ok && fresh.type === 'basic')
+      ? caches.open(CACHE).then(c => c.put(req, fresh)) : null).catch(() => {}));
+    return cached;
+  }
   let stored = Promise.resolve();
   const net = fetch(req).then(fresh => {
     // Mirror good, cacheable responses. Opaque/error responses are left alone.
@@ -124,6 +173,7 @@ async function networkFirst(event) {
       const fresh = await Promise.race([net, slow]);
       if (fresh) return fresh;
     } catch (err) { /* offline: the copy below */ }
+    if (event.resultingClientId) STALE_PAGES.set(event.resultingClientId, Date.now());
     return cached;
   }
 
@@ -131,10 +181,15 @@ async function networkFirst(event) {
     return await net;
   } catch (err) {
     if (cached) return cached;
-    // Offline with nothing cached: for navigations, fall back to the app shell.
+    // Offline with nothing cached: the homepage only for the homepage itself; any other page says it's offline
+    // (PROD-10: /faq.html offline showed the homepage under the FAQ's address).
     if (req.mode === 'navigate') {
-      const shell = await caches.match('/index.html') || await caches.match('/');
-      if (shell) return shell;
+      const path = new URL(req.url).pathname;
+      if (path === '/' || path === '/index.html') {
+        const shell = await caches.match('/index.html') || await caches.match('/');
+        if (shell) return shell;
+      }
+      return new Response(OFFLINE_PAGE, { status: 503, statusText: 'Offline', headers: { 'Content-Type': 'text/html; charset=utf-8' } });
     }
     return new Response('You are offline.', {
       status: 503,
