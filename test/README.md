@@ -28,6 +28,7 @@ stub client, so nothing reaches Supabase.
 
 ```bash
 node test/url-session.test.cjs
+node test/home-e1rm.test.mjs   # the homepage max calculator matches the app's calcE1RM on every set
 ```
 
 ## Coach alerts and the Monday report (no dependencies)

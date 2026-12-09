@@ -867,14 +867,14 @@
       <details class="q"><summary>Is it on iPhone, Android and the web?<i class="qi" aria-hidden="true"></i></summary><div class="qa"><p>One account on all three: the iPhone app, the full coach desk on a laptop, Android in the browser (its own app in late December). From December the iPhone app reads Apple Health: sleep, resting heart rate and weigh-ins feed each lifter’s readiness, and their coach sees it when the lifter shares&nbsp;it.</p></div></details>
       <!-- The live site's max calculator, its ids unchanged (#e1rm opens this question: home.js). -->
       <details class="q" id="e1rm"><summary>How does the app work out a max?<i class="qi" aria-hidden="true"></i></summary><div class="qa">
-        <p>Each rep after the first, and each rep left in the tank (10 minus the RPE), counts 3.33% of a max. Try a&nbsp;set:</p>
+        <p>Each rep after the first, and each rep left in the tank (10 minus the RPE), counts 3.33% of a max. Reps past 10 count half, and no set reads more than 1.5 times the bar. Try a&nbsp;set:</p>
         <div class="mx">
           <div class="mx-in">
             <label class="mx-f" for="calcW"><span>Weight</span><input id="calcW" type="number" value="182.5" min="1" step="2.5" inputmode="decimal"></label>
             <span class="mx-x" aria-hidden="true">×</span>
-            <label class="mx-f" for="calcR"><span>Reps</span><input id="calcR" type="number" value="5" min="1" max="12" step="1" inputmode="numeric"></label>
+            <label class="mx-f" for="calcR"><span>Reps</span><input id="calcR" type="number" value="5" min="1" max="20" step="1" inputmode="numeric"></label>
             <span class="mx-x" aria-hidden="true">@</span>
-            <label class="mx-f" for="calcRpe"><span>RPE</span><input id="calcRpe" type="number" value="8" min="5" max="10" step="0.5" inputmode="decimal"></label>
+            <label class="mx-f" for="calcRpe"><span>RPE</span><input id="calcRpe" type="number" value="8" min="6" max="10" step="0.5" inputmode="decimal"></label>
             <div class="mx-unit" role="group" aria-label="Unit"><button type="button" id="calcKg" class="active" aria-pressed="true">kg</button><button type="button" id="calcLb" aria-pressed="false">lb</button></div>
           </div>
           <div class="mx-k">Estimated max (e1RM)</div>
@@ -1579,13 +1579,18 @@ function sendWelcomeEmail(email, name, type) {
     let shown = 0, animFrom = 0, animTo = 0, animStart = 0, animId = 0;
     const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+    // HOME-E1RM: a copy of the app's calcE1RM (20 Nov rules: RPE below 6 counts as 6, reps past 10 count half up to
+    // 12, no set reads more than 1.5x the bar). test/home-e1rm.test.mjs checks it against the app's on every set.
     function e1rm(w, r, rpe) {
       if (typeof calcE1RM === 'function') return calcE1RM(w, r, rpe);
-      const adj = (r - 1) + (10 - rpe);
+      if (!w || !r || !rpe) return 0;
+      const reps = r <= 10 ? r : Math.min(12, 10 + (r - 10) / 2);
+      const felt = Math.min(10, Math.max(6, Number(rpe)));
+      const adj = Math.min(10, (reps - 1) + (10 - felt));
       if (adj <= 0) return w;
-      const pct = 1 - adj * 0.0333;
-      return pct < 0.4 ? w / 0.4 : w / pct;
+      return w / (1 - adj * 0.0333);
     }
+    // /HOME-E1RM
     const round = (x, s) => Math.round(x / s) * s;
     const show = (v) => { $('calcOut').textContent = round(v, 0.5).toLocaleString(); };
 
@@ -1628,9 +1633,9 @@ function sendWelcomeEmail(email, name, type) {
 
     function recalc(roll) {
       const w = parseFloat(wEl.value), r = parseInt(rEl.value, 10), rpe = parseFloat(rpeEl.value);
-      if (!(w > 0) || !r || !rpe || r < 1 || rpe < 5 || rpe > 10) { stale(true); return; }
+      if (!(w > 0) || !r || !rpe || r < 1 || r > 20 || rpe < 6 || rpe > 10) { stale(true); return; }
       stale(false);
-      const max = e1rm(w, Math.min(r, 12), rpe);
+      const max = e1rm(w, r, rpe);
       setShown(max, roll === true);
       renderBar(max);
       const step = unit === 'kg' ? 2.5 : 5;
