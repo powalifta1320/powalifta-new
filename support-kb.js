@@ -116,7 +116,7 @@ window.POWA_SUPPORT_KB = [
    "remove my coach",
    "switch coach"
   ],
-  "a": "Open the Coach tab, tap the ⋯ button next to your coach's name and choose \"Leave <coach's first name>\", then confirm. You keep all your training data but lose the programs they assigned. Afterwards the tab becomes Find a coach, where you can enter a new code under \"Have an invite code?\" or tap \"Request to join\" on a listed coach and wait for them to accept."
+  "a": "Open the Coach tab, tap the ⋯ button next to your coach's name and choose \"Leave <coach's first name>\", then confirm. You keep all your training, and the program they wrote stays on Train as your own copy (you can change it or replace it); your coach stops seeing your training. Afterwards the tab becomes Find a coach, where you can enter a new code under \"Have an invite code?\" or tap \"Request to join\" on a listed coach and wait for them to accept."
  },
  {
   "id": "coach-invite-athlete",

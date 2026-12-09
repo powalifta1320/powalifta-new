@@ -10467,18 +10467,20 @@ async function leaveMyCoach(coachName) {
   if (!user.coachId) return;
   if (window._demoMode) { toast('Preview only in demo mode'); return; }
   const msg = 'Leave ' + coachName + '?\n\n' +
-              'You keep your training data. You lose programs they assigned. ' +
-              'You\'ll need a new invite code to rejoin a coach.';
+              'You keep your training, and the program they wrote stays as your own copy. ' +
+              'They stop seeing your training. You\'ll need a new invite code to rejoin a coach.';
   if (!confirm(msg)) return;
   try {
     await DB.updateProfile(user.id, { coach_id: null });
     user.coachId = null;
     window._user = user;
+    // As the server does (trg_programs_release_on_coach_change, TRUTH-13): their program becomes your own copy.
     Store.update(s => {
-      s.programs = (s.programs || []).filter(p => p.athleteId !== user.id);
+      (s.programs || []).forEach(p => { if (p.athleteId === user.id && p.coachId && p.coachId !== user.id) p.coachId = user.id; });
     });
     toast('You left ' + coachName);
     renderCoach();
+    if (typeof renderToday === 'function') renderToday();   // Train's coach card goes with them
   } catch (e) {
     console.error('leaveMyCoach failed', e);
     toast('Could not leave coach. Try again');
