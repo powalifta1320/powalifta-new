@@ -325,13 +325,16 @@ function mapJsClubStats(s) {
 // column of 'profiles' in the schema cache"), or null when it's some other error.
 function _missingCol(error, cols) {
   const msg = String((error && (error.message || error.details || error.hint)) || '');
-  return (cols || []).find(c => new RegExp("['\"\\s.]" + c + "['\"\\s]|column[^a-z]*" + c + "\\b", 'i').test(msg)) || null;
+  const col = (cols || []).find(c => new RegExp("['\"\\s.]" + c + "['\"\\s]|column[^a-z]*" + c + "\\b", 'i').test(msg)) || null;
+  if (col) _raWarn('missing column ' + col + ': ' + msg.slice(0, 160), null);   // TRUTH-28: a real gap now, said
+  return col;
 }
 // A friendly Error from a PostgREST/RPC failure. Before the migration runs the
 // tables/functions don't exist — say so plainly instead of leaking SQL.
 function _clubErr(error, notReadyMsg) {
   const m = String((error && (error.message || error.details)) || '');
   if (/does not exist|could not find the function|schema cache|PGRST20[0-9]|42P01|42883/i.test(m + ' ' + (error && error.code))) {
+    _raWarn('not ready: ' + m.slice(0, 160), null);   // TRUTH-28: reported, not only tolerated
     const e = new Error(notReadyMsg || 'Clubs aren\'t switched on yet.'); e.notReady = true; return e;
   }
   return new Error(m.replace(/^.*?:\s*/, '') || 'Something went wrong. Try again.');
@@ -791,7 +794,14 @@ function mapDbReaction(r) {
   return { messageId: r.message_id || null, postId: r.post_id || null, userId: r.user_id, reaction: r.reaction || null,
     coachId: r.coach_id || null, athleteId: r.athlete_id || null, clubId: r.club_id || null, updatedAt: r.updated_at };
 }
-const _isNotReady = (error) => /does not exist|could not find|schema cache|PGRST20[0-9]|42P01|42703|42883/i.test(String((error && (error.message || error.details)) || '') + ' ' + (error && error.code));
+// Every migration these fallbacks wait for is in production (audit 9 Dec, TRUTH-28): when one fires now it is a real
+// gap (a dropped column, a renamed function, a bug), so it is reported to client_errors as well as tolerated.
+const _isNotReady = (error) => {
+  const s = String((error && (error.message || error.details)) || '') + ' ' + (error && error.code);
+  const hit = /does not exist|could not find|schema cache|PGRST20[0-9]|42P01|42703|42883/i.test(s);
+  if (hit) _raWarn('not ready: ' + s.slice(0, 160), null);
+  return hit;
+};
 
 function mapDbFormCheck(r) {
   return {

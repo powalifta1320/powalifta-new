@@ -303,6 +303,15 @@ await t('admin and the public board read every row (TRUTH-29: they stopped at 50
   ok(lb.every((e, i) => i === 0 || lb[i - 1].dots >= e.dots), 'by DOTS, highest first');
   eq((await x.DB.listLeaderboard({ limit: 10 })).length, 10, 'a limit still limits');
 });
+await t('a tolerated schema error is reported, not only tolerated (TRUTH-28)', async () => {
+  const x = loadDb({});
+  const hit = vm.runInContext(`_isNotReady({ code: '42703', message: 'column workout_logs.gear does not exist' })`, x.sbx);
+  ok(hit === true && x.warns.some(w => /WARN not ready: column workout_logs\.gear does not exist/.test(w)), 'reported: ' + x.warns.join(' | '));
+  const col = vm.runInContext(`_missingCol({ message: "Could not find the 'tiktok' column of 'club_members' in the schema cache" }, ['tiktok'])`, x.sbx);
+  ok(col === 'tiktok' && x.warns.some(w => /WARN missing column tiktok/.test(w)), 'a missing column too');
+  const n = x.warns.length;
+  ok(vm.runInContext(`_isNotReady({ code: '23505', message: 'duplicate key' })`, x.sbx) === false && x.warns.length === n, 'any other error: not reported as not ready');
+});
 await t('workout logs: a lifter past 1,000 sets gets all of them, oldest first and as logged; the roster too', async () => {
   const r = rng(3), A = uuid(r), roster = [A];
   const logs = [];
