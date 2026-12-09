@@ -10205,6 +10205,8 @@ body.powa-app .tx-done-nw .tx-done-nw-go { width: 100%; margin-top: 8px; min-hei
 .nw-stepper { margin: 4px 0 12px; }
 .ui-label .tx-sets-done { cursor: default; font-variant-numeric: tabular-nums; }
 .hist-seg { margin: 0 0 12px; }
+.lg-goals .ui-row-end { white-space: nowrap; }   /* WIDE-L10: "15 kg to go" never leaves "kg" alone on a line */
+.goal-dir { margin-top: 12px; }
 .ss-info { margin-top: 8px; }
 .ss-info .ss-last { margin: 0; }
 

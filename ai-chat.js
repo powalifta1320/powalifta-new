@@ -111,7 +111,12 @@
   // A lifter with a coach: the coach writes the program, so the assistant never drafts one to replace it.
   function coached() { var u = me(); return ROLE !== 'coach' && !!(u && u.coachId); }
   var COACHED_PROGRAM_TEXT = "Your coach writes your program, so I won't draft one to replace it. I can explain any set in it, or you can ask your coach for changes on the **Coach** tab.";
-  function unit() { try { return localStorage.getItem('powa-units') === 'lb' ? 'lb' : 'kg'; } catch (e) { return 'kg'; } }
+  // The lifter's unit (lifter daily, item 8): the app's own setting ('powa-unit' = 'lbs', getUnit()). It read 'powa-units'
+  // = 'lb', which nothing writes, so a pounds lifter got every answer in kg.
+  function unit() {
+    try { if (typeof window.getUnit === 'function') return /^lb/.test(window.getUnit()) ? 'lb' : 'kg'; } catch (e) { /* none */ }
+    try { return /^lb/.test(localStorage.getItem('powa-unit') || '') ? 'lb' : 'kg'; } catch (e) { return 'kg'; }
+  }
   function isoDaysAgo(n) {
     var d = new Date(); d.setDate(d.getDate() - n);
     return window.isoLocal ? window.isoLocal(d) : d.toISOString().slice(0, 10);   // the lifter's local day, like todayISO()
@@ -235,7 +240,7 @@
       var out = "Your **" + LABEL[lift] + "** e1RM is [[" + fU(info.best) + "]] across " + info.count + " logged set" + (info.count === 1 ? '' : 's') + ".";
       if (info.lastSet) {
         var ls = info.lastSet;
-        out += "\n\nLast entry: `" + ls.weight + (unit() === 'lb' ? '' : 'kg') + " × " + ls.reps + " @ RPE " + (ls.rpe != null ? ls.rpe : '–') + "` on " + ls.date + ".";
+        out += "\n\nLast entry: `" + fU(ls.weight) + " × " + ls.reps + " @ RPE " + (ls.rpe != null ? ls.rpe : '–') + "` on " + ls.date + ".";
       }
       if (/(trend|progress|improv|going|moving)/.test(t)) {
         out += "\n\nOpen the **Progress** tab to see the full e1RM curve. It plots every session and flags PRs.";
@@ -708,7 +713,7 @@
   }
   function coachAskOpts() {
     var u = me();
-    return { coachId: u && u.id, formChecks: coachFormChecks(), unit: (typeof getUnit === 'function' ? getUnit() : unit()) === 'lb' ? 'lb' : 'kg' };
+    return { coachId: u && u.id, formChecks: coachFormChecks(), unit: unit() };
   }
   // The coach's lifters, for linkNames.
   function coachRoster() {

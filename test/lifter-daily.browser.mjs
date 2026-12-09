@@ -23,17 +23,17 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
 export async function page(url, o = {}) {
   const ctx = await b.newContext({ viewport: { width: o.w || 393, height: o.h || 852 }, serviceWorkers: 'block', deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA, colorScheme: o.theme || 'dark' });
   await ctx.route(/supabase\.co|plausible\.io|127\.0\.0\.1:54321|localhost:54321/, (r) => r.abort('blockedbyclient'));
-  await ctx.addInitScript(([theme]) => {
+  await ctx.addInitScript(([theme, unit]) => {
     const add = () => { if (!document.documentElement) return false; document.documentElement.classList.add('native', 'native-ios'); return true; };
     if (!add()) { const mo = new MutationObserver(() => { if (add()) mo.disconnect(); }); mo.observe(document, { childList: true }); }
     try {
-      localStorage.setItem('powa-consent', 'essential'); localStorage.setItem('powa-theme', theme); localStorage.setItem('powa-unit', 'kg');
+      localStorage.setItem('powa-consent', 'essential'); localStorage.setItem('powa-theme', theme); localStorage.setItem('powa-unit', unit);
       ['athlete', 'coach'].forEach(k => localStorage.setItem('powa-tour-' + k + '-done', '1'));
       ['desk', 'lifter', 'solo', 'coach'].forEach(k => localStorage.setItem('powa-demo-tour-seen-' + k, '1'));
       localStorage.setItem('powa-daily-quiet', '1'); sessionStorage.setItem('powa-demo-bar', 'hidden');
     } catch (e) { /* none */ }
     document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '*,*::before,*::after{transition:none!important;animation-duration:0s!important;animation-delay:0s!important}'; document.head.appendChild(st); });
-  }, [o.theme || 'dark']);
+  }, [o.theme || 'dark', o.unit || 'kg']);
   const p = await ctx.newPage();
   p.setDefaultTimeout(6000);
   p.errs = [];
@@ -300,6 +300,36 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
   const ov = await p.evaluate(() => { const t = document.querySelector('.toast'), b = document.querySelector('[data-pane=today] .tdh-log'); if (!t || !b) return 'none'; const a = t.getBoundingClientRect(), c = b.getBoundingClientRect(); return a.bottom <= c.top || a.top >= c.bottom ? 'clear' : 'over ' + Math.round(a.top) + '-' + Math.round(a.bottom) + ' on ' + Math.round(c.top) + '-' + Math.round(c.bottom); });
   ok('L17: at 375x667 the Logged toast is clear of Log set', ov === 'clear' || ov === 'none', ov);
   await shot(p, 'L17-375-toast');
+  await p.context().close();
+}
+
+// ---------- 9. goals on Progress with one measure; the week looked back (solo); Ask AI in the lifter's unit ----------
+{
+  const p = await page('athlete.html?demo=1&solo=1');
+  await p.evaluate(() => { Store.update(s => { s.goals = (s.goals || []).filter(g => g.athleteId !== user.id); s.goals.push({ id: user.id, athleteId: user.id, squat: 260, bench: null, deadlift: null, total: null, bodyweight: null, bwDirection: 'maintain' }); }); document.getElementById('tab-progress').click(); });
+  await p.waitForTimeout(900);
+  const pt = await p.locator('[data-pane=progress]').innerText();
+  ok('L10: goals on Progress\'s first view, with kg to go', /Goals/.test(pt) && /\d+ kg to go/.test(pt), (pt.match(/Goals[\s\S]{0,120}/) || [''])[0].replace(/\n/g, ' | '));
+  ok('L10: one measure per goal (est. now), no "best single" beside it', !/in reach: best single/.test(pt));
+  ok('item 8: last week looked back (solo)', /Last week/.test(pt), (pt.match(/Last week[\s\S]{0,120}/) || ['none'])[0].replace(/\n/g, ' | '));
+  const g = p.locator('[data-pane=progress] .lg-goals .ui-row').first();
+  await g.scrollIntoViewIfNeeded(); await shot(p, 'L10-goals');
+  await g.tap(); await p.waitForTimeout(800);
+  ok('L10: the goals editor is a sheet (not the old modal)', await p.locator('.ui-sheet-veil', { hasText: 'Your goals' }).count() === 1 && !(await p.evaluate(() => document.getElementById('goalsModal').classList.contains('open'))));
+  await shot(p, 'L10-goals-sheet');
+  ok('9 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+{
+  const p = await page('athlete.html?demo=1&solo=1', { unit: 'lbs' });
+  await p.evaluate(() => window.PowaAI && PowaAI.open('ask'));
+  await p.waitForTimeout(700);
+  const inp = p.locator('.ai-panel .ai-input');
+  if (await inp.count()) {
+    await inp.fill('What is my total?'); await p.locator('.ai-panel .ai-send').click(); await p.waitForTimeout(2500);
+    const ans = (await p.locator('.ai-panel').innerText()).replace(/\n+/g, ' | ');
+    ok('item 8: Ask AI answers a pounds lifter in lb', / lb\b/.test(ans) && !/\d kg\b/.test(ans.split('What is my total?')[1] || ''), (ans.split('What is my total?')[1] || ans).slice(0, 200));
+  } else ok('item 8: Ask AI panel found', false);
   await p.context().close();
 }
 

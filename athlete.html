@@ -8211,44 +8211,47 @@ async function saveSessionNote() {
 }
 
 // ===== GOALS =====
+// A sheet now (the third old-style modal: 36 pt buttons, 41 pt fields; WIDE-L10/L23): a box with − and + per goal,
+// in the lifter's unit, blank to skip; the bodyweight's direction as a segmented choice.
 function openGoalsModal() {
   const g = (Store.get().goals.find(x => x.athleteId === user.id)) || {};
-  // Show stored kg values converted to the user's display unit
-  document.getElementById('goalSq').value = g.squat ? kgToDisplay(g.squat) : '';
-  document.getElementById('goalBn').value = g.bench ? kgToDisplay(g.bench) : '';
-  document.getElementById('goalDl').value = g.deadlift ? kgToDisplay(g.deadlift) : '';
-  document.getElementById('goalTot').value = g.total ? kgToDisplay(g.total) : '';
-  document.getElementById('goalBw').value = g.bodyweight ? kgToDisplay(g.bodyweight) : '';
-  document.getElementById('goalBwDir').value = g.bwDirection || 'maintain';
-  // Localize the goal labels with the active unit
-  const gm = document.getElementById('goalsModal');
-  const u = unitLabel();
-  if (gm) {
-    const labels = gm.querySelectorAll('label');
-    labels.forEach(l => {
-      const t = l.textContent.replace(/\s*\((kg|lbs)\)\s*$/, '');
-      if (['Squat goal', 'Bench goal', 'Deadlift goal', 'Total goal', 'Bodyweight goal'].includes(t)) {
-        l.textContent = t + ' (' + u + ')';
-      }
+  const v = {};
+  const step = getUnit() === 'lbs' ? 5 : 2.5;
+  uiSheet('Your goals', (sheet, close) => {
+    sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, 'In ' + unitLabel() + '. Leave one empty to skip it.'));
+    [['squat', 'Squat'], ['bench', 'Bench'], ['deadlift', 'Deadlift'], ['total', 'Total'], ['bodyweight', 'Bodyweight']].forEach(([k, label]) => {
+      v[k] = g[k] ? Number(kgToDisplay(g[k], 1)) : '';
+      sheet.appendChild(uiLabel(label));
+      const st = uiStepper({ value: v[k] || 0, step: k === 'bodyweight' ? 0.5 : step, min: 0, max: 2000, input: true, suffix: unitLabel(), label: label + ' goal', cls: 'bw-stepper', onChange: (n) => { v[k] = n; } });
+      const inp = st.querySelector('input');
+      if (inp && !v[k]) inp.value = '';
+      sheet.appendChild(st);
     });
-  }
-  openModal('goalsModal');
+    let dir = g.bwDirection || 'maintain';
+    const seg = el('div', { class: 'ui-seg goal-dir', role: 'radiogroup', 'aria-label': 'Bodyweight direction' });
+    [['maintain', 'Hold'], ['cut', 'Cut'], ['gain', 'Gain']].forEach(([k, t]) => {
+      const b = el('button', { type: 'button', role: 'radio', class: k === dir ? 'on' : '', 'aria-checked': k === dir ? 'true' : 'false' }, t);
+      b.addEventListener('click', () => { dir = k; seg.querySelectorAll('button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on ? 'true' : 'false'); }); });
+      seg.appendChild(b);
+    });
+    sheet.appendChild(seg);
+    const save = el('button', { class: 'btn btn-primary btn-lg btn-block', type: 'button', style: 'margin-top:16px' }, 'Save goals');
+    save.addEventListener('click', () => { close(); saveGoals(v, dir); });
+    sheet.appendChild(save);
+  });
 }
 
-async function saveGoals() {
-  // Inputs are in display unit; convert back to kg before storing
-  const num = id => {
-    const v = document.getElementById(id).value;
-    return v ? displayToKg(Number(v)) : null;
-  };
+async function saveGoals(v, dir) {
+  if (!v) return;
+  const num = k => (Number(v[k]) > 0 ? displayToKg(Number(v[k])) : null);
   const patch = {
     athleteId: user.id,
-    squat: num('goalSq'),
-    bench: num('goalBn'),
-    deadlift: num('goalDl'),
-    total: num('goalTot'),
-    bodyweight: num('goalBw'),
-    bwDirection: document.getElementById('goalBwDir').value
+    squat: num('squat'),
+    bench: num('bench'),
+    deadlift: num('deadlift'),
+    total: num('total'),
+    bodyweight: num('bodyweight'),
+    bwDirection: dir || 'maintain'
   };
   Store.update(s => {
     let g = s.goals.find(x => x.athleteId === user.id);
@@ -8256,12 +8259,36 @@ async function saveGoals() {
     else s.goals.push({ id: user.id, ...patch });
   });
   await persistGoals(patch);
-  closeModal('goalsModal');
   toast('Goals saved');
   renderProgress();
   renderBodyweight();
 }
 
+function lifterGoalList(lastPt) {
+  const g = Store.get().goals.find(x => x.athleteId === user.id);
+  const u = unitLabel();
+  const rows = [];
+  if (g && window.LifterDaily) {
+    [['squat', 'Squat'], ['bench', 'Bench'], ['deadlift', 'Deadlift'], ['total', 'Total']].forEach(([k, label]) => {
+      const t = Number(g[k]);
+      if (!(t > 0)) return;
+      const now = k === 'total' ? (lastPt.total || 0) : (lastPt[k] || 0);
+      const lifted = k === 'total' ? ((bestSinglesTotal(user.id) || {}).kg || 0) : ((bestSingle(user.id, k) || {}).kg || 0);
+      const gap = LifterDaily.goalGap(t, now);
+      const done = lifted >= t;
+      const endTxt = done ? 'Lifted' : gap.reached ? 'In reach' : Math.round(kgToDisplay(gap.toGo)) + ' ' + u + ' to go';
+      const row = uiRow({ title: label, sub: 'Goal ' + exactW(t) + ' ' + u + ' · est. now ' + (now > 0 ? Math.round(kgToDisplay(now)) + ' ' + u : 'none yet'), subTone: done ? 'ok' : null,
+        endHtml: '<b>' + escHtml(endTxt) + '</b>', chevron: true, onClick: () => openGoalsModal() });
+      row.classList.add('lg-row');
+      row.querySelector('.ui-row-main').appendChild(el('span', { class: 'goal-bar' + (done ? ' done' : '') }, el('i', { style: 'width:' + Math.round((done ? 1 : gap.pct) * 100) + '%' })));
+      rows.push(row);
+    });
+  }
+  if (!rows.length) return uiList([uiRow({ title: 'No goals yet', sub: 'A target for each lift and your total', chevron: true, onClick: openGoalsModal })]);
+  const list = uiList(rows);
+  list.classList.add('goal-list', 'lg-goals');
+  return list;
+}
 function renderGoals(includeBw) {
   const g = Store.get().goals.find(x => x.athleteId === user.id);
   return uiGoalList(g, user.id, includeBw) ||
@@ -8836,6 +8863,23 @@ function renderProgOverview(area, logs) {
     el('span', {}, 'This week'),
     el('b', {}, wkSessions + (wkSessions === 1 ? ' session' : ' sessions') + ' · ' + wkLogs.length + (wkLogs.length === 1 ? ' set' : ' sets') + ' · ' + tonTxt)));
 
+  // The week looked back (training alone; a coached lifter's look-back is the check-in): last week's sessions, best
+  // sets and what moved, while this week is young (item 8).
+  if (!user.coachId && window.LifterDaily) {
+    const lb = LifterDaily.weekLookBack(logs, _addDaysISO(wk, -7), _addDaysISO);
+    if (lb.sessions) {
+      const bits = [lb.sessions + (lb.sessions === 1 ? ' session' : ' sessions')];
+      lb.best.forEach(bx => bits.push(LIFT_LABELS[bx.lift] + ' ' + exactW(bx.weight) + ' × ' + bx.reps));
+      const mv = lb.moved.filter(m => Math.abs(m.delta) >= 0.5).map(m => LIFT_LABELS[m.lift] + ' est. ' + (m.delta > 0 ? '+' : '−') + Math.round(kgToDisplay(Math.abs(m.delta))));
+      area.appendChild(el('div', { class: 'pg-week pg-lastweek' }, el('span', {}, 'Last week'), el('b', {}, bits.join(' · ') + (mv.length ? ' · ' + mv.join(', ') : ''))));
+    }
+  }
+  // WIDE-L10 (Goal-gradient, Miller): goals where progress is read first, one measure each (the estimate now, which
+  // says est.) and what is left: "15 kg to go". A goal reached on the bar says Lifted; past it on the estimate only,
+  // "In reach".
+  area.appendChild(el('h2', { class: 'pg-h' }, 'Goals'));
+  area.appendChild(lifterGoalList(lastPt));
+
   // Tools: each a name, its live line and its own icon. On a phone and in the app they are a two-column grid of tiles
   // (27 Nov, the owner: "it just feels like a list"); on a laptop the same buttons stay a list and the icon is not
   // shown (progress.css). Every entry stays here.
@@ -9041,11 +9085,6 @@ function renderProgHistory(area, logs) {
   renderCalendarHeatmap(calCard, { athleteId: user.id, weeks: 16 });
   calCard.addEventListener('click', (e) => { const c = e.target.closest && e.target.closest('.cal-cell[data-date]'); if (c && /\blvl-/.test(c.className)) openHistorySession(c.getAttribute('data-date')); });   // WIDE-L08: a day opens
 
-  area.appendChild(uiLabel('Goals', { action: { label: 'Edit', onClick: () => openGoalsModal() } }));
-  area.appendChild(renderGoals(false));
-
-  // Coach notes / journal feed.
-  renderNotesJournal(area);
 
   // WIDE-L08 (Jakob, Miller): past training as SESSIONS (a day you trained), newest first, a filter by lift, each one
   // opening its sets; WIDE-L09: a set with no RPE says so, with no estimate (it read "@ RPE 0 · 0 kg").
@@ -9078,7 +9117,7 @@ function renderProgHistory(area, logs) {
         const hurt = (Store.get().painReports || []).some(r => r.athleteId === user.id && String(r.day) === d);
         return uiRow({
           title: new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }),
-          sub: names.slice(0, 3).join(', ') + (names.length > 3 ? ' +' + (names.length - 3) : '') + ' · ' + ls.length + (ls.length === 1 ? ' set' : ' sets') + (hurt ? ' · something hurt' : ''),
+          sub: ls.length + (ls.length === 1 ? ' set' : ' sets') + ' · ' + names.slice(0, 2).join(', ') + (names.length > 2 ? ' +' + (names.length - 2) : '') + (hurt ? ' · something hurt' : ''),
           endHtml: topE > 0 ? '<b>' + Math.round(kgToDisplay(topE)) + '</b>' + unitLabel() : '',
           chevron: true,
           onClick: () => openHistorySession(d)
@@ -9092,6 +9131,8 @@ function renderProgHistory(area, logs) {
     more.addEventListener('click', () => add(20));
     add(10);
   }
+  // Coach notes / journal feed (under the sessions now: the sessions are what History is for).
+  renderNotesJournal(area);
 }
 function _histName(l) { return MAIN_LIFTS.includes(l.lift) ? ((l.variant && l.variant !== 'Competition' ? l.variant + ' ' : '') + LIFT_LABELS[l.lift]) : (l.exerciseName || LIFT_LABELS[l.lift] || 'Exercise'); }
 // One past session: its sets by exercise (tap one to fix or delete it), what hurt, the note.
