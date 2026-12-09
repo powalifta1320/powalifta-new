@@ -1,15 +1,21 @@
 // Supabase Edge Function: send-welcome
-// POST { email, name, type: 'athlete' | 'coach' }
-// Sends a branded welcome email via Resend's REST API.
-// Deploy: paste into a new Edge Function named "send-welcome" in Supabase dashboard,
-// then set the env var RESEND_API_KEY in the function's secrets.
-// Toggle "Verify JWT" OFF — this needs to be callable during signup before login.
+// POST { name, type: 'athlete' | 'coach' } with the new account's session token (Authorization: Bearer <token>).
+// Sends a branded welcome email via Resend's REST API, to the address ON THE ACCOUNT the token belongs to. Since
+// 9 Dec (audit PROD-15, security audit 16 Nov "Low 1") a body `email` is ignored and a call without a valid session
+// is refused (401): before, anyone could make it mail any address. The app sends it only once the account has a
+// session (db.js finishSignup; Apple / Google after their sign-in), always with the token.
+// Deploy: ./deploy.sh (Verify JWT stays OFF in deploy.sh: the gateway's check is not needed, this checks the token
+// itself with auth.getUser). Secrets: RESEND_API_KEY; SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are injected.
+// Tested under Node: test/send-welcome.test.mjs.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { clientIp, rateLimit, rateLimitResponse } from '../_shared/rate-limit.ts';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const FROM = 'POWALIFTA <noreply@powalifta.com>';
+// Replies to noreply@ bounced (powalifta.com has no MX record; audit TRUTH-07). They go to the contact address the
+// website publishes (terms.html, privacy.html, faq.html) unless REPLY_TO is set.
+export const REPLY_TO = Deno.env.get('REPLY_TO') || 'powalifta1320@gmail.com';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -40,7 +46,7 @@ function capKey(email: string): string {
   return l + '@' + (domain === 'googlemail.com' ? 'gmail.com' : domain);
 }
 
-function buildEmail(name: string, type: 'athlete' | 'coach'): { subject: string, html: string, text: string } {
+export function buildEmail(name: string, type: 'athlete' | 'coach'): { subject: string, html: string, text: string } {
   const firstName = cleanFirstName(name);
   const safeName = htmlEscape(firstName);
 
@@ -52,13 +58,13 @@ Welcome to POWALIFTA. You're set up as a coach, which means you can start buildi
 
 Your next steps:
 1. Open your dashboard → coach.html
-2. Generate an invite code (one per athlete)
-3. Send it to your first athlete — they sign up with that code
+2. Add a lifter: share your invite link or QR code
+3. They open it and sign up, and they're on your roster
 4. Build their first program: weeks, days, exercises, sets
 
 Free plan covers 3 athletes. When you grow past that, the upgrade screen will walk you through the paid plans ($24.99 / $49.99 / $99.99 a month).
 
-Questions? Just reply to this email.
+Questions? Reply to this email, or write to ${REPLY_TO}.
 
 — POWALIFTA
 https://powalifta.com`;
@@ -70,12 +76,12 @@ https://powalifta.com`;
   <p style="color: #b8b8c0; line-height: 1.6; margin: 0 0 22px;"><strong style="color:#f4f4f6;">Your next steps:</strong></p>
   <ol style="color: #b8b8c0; line-height: 1.7; padding-left: 20px; margin: 0 0 22px;">
     <li>Open your <a href="https://powalifta.com/coach.html" style="color:#ff2d3f; text-decoration: none;">coach dashboard</a></li>
-    <li>Generate an invite code (one per athlete)</li>
-    <li>Send it to your first athlete — they sign up with that code</li>
+    <li>Add a lifter: share your invite link or QR code</li>
+    <li>They open it and sign up, and they're on your roster</li>
     <li>Build their first program: weeks, days, exercises, sets</li>
   </ol>
   <p style="color: #82828c; font-size: 0.9rem; line-height: 1.6; margin: 0 0 14px;">Free plan covers 3 athletes. Paid plans ($24.99 / $49.99 / $99.99 a month) appear when you grow past that.</p>
-  <p style="color: #82828c; font-size: 0.85rem; line-height: 1.6; margin-top: 32px; padding-top: 22px; border-top: 1px solid #25252c;">Questions? Just reply to this email.<br>— POWALIFTA</p>
+  <p style="color: #82828c; font-size: 0.85rem; line-height: 1.6; margin-top: 32px; padding-top: 22px; border-top: 1px solid #25252c;">Questions? Reply to this email, or write to ${htmlEscape(REPLY_TO)}.<br>— POWALIFTA</p>
 </div></body></html>`;
     return { subject, html, text };
   }
@@ -86,18 +92,18 @@ https://powalifta.com`;
 
 Welcome to POWALIFTA. You're in.
 
-If your coach gave you an invite code, your program is already loaded. If you signed up without one, you can self-coach using the same tools.
+If your coach sent you an invite link, you're already on their roster. If you signed up without one, you can self-coach using the same tools.
 
 Start here:
 1. Open athlete.html — that's your dashboard
 2. Set your SBD goals (squat / bench / deadlift) so you can track progress
 3. Log your bodyweight
-4. When you train, open Today, mark sets complete, enter actual RPE
+4. When you train, open Train, log each set with how hard it felt (RPE 6 to 10)
 5. Watch your e1RM chart climb
 
 Tip: tap any weight in your session to see the plate breakdown.
 
-Questions? Just reply to this email.
+Questions? Reply to this email, or write to ${REPLY_TO}.
 
 — POWALIFTA
 https://powalifta.com`;
@@ -105,17 +111,17 @@ https://powalifta.com`;
 <div style="max-width: 540px; margin: 0 auto; padding: 32px 24px;">
   <div style="font-family: 'Anton', Impact, sans-serif; font-size: 1.8rem; letter-spacing: 0.02em; margin-bottom: 24px;">POWA<span style="color:#ff2d3f">LIFTA</span></div>
   <h1 style="font-size: 1.5rem; line-height: 1.25; margin: 0 0 18px;">Welcome, ${safeName}.</h1>
-  <p style="color: #b8b8c0; line-height: 1.6; margin: 0 0 22px;">You're in. If your coach gave you an invite code, your program is already loaded. Otherwise you can self-coach.</p>
+  <p style="color: #b8b8c0; line-height: 1.6; margin: 0 0 22px;">You're in. If your coach sent you an invite link, you're already on their roster. Otherwise you can self-coach.</p>
   <p style="color: #b8b8c0; line-height: 1.6; margin: 0 0 14px;"><strong style="color:#f4f4f6;">Start here:</strong></p>
   <ol style="color: #b8b8c0; line-height: 1.7; padding-left: 20px; margin: 0 0 22px;">
     <li>Open your <a href="https://powalifta.com/athlete.html" style="color:#ff2d3f; text-decoration: none;">athlete dashboard</a></li>
     <li>Set your SBD goals (squat / bench / deadlift)</li>
     <li>Log your bodyweight</li>
-    <li>When you train, mark sets complete + log actual RPE</li>
+    <li>When you train, log each set with how hard it felt (RPE 6 to 10)</li>
     <li>Watch your e1RM chart climb</li>
   </ol>
   <p style="color: #82828c; font-size: 0.9rem; line-height: 1.6; margin: 0;"><em>Tip:</em> tap any weight in your session to see the plate breakdown.</p>
-  <p style="color: #82828c; font-size: 0.85rem; line-height: 1.6; margin-top: 32px; padding-top: 22px; border-top: 1px solid #25252c;">Questions? Just reply to this email.<br>— POWALIFTA</p>
+  <p style="color: #82828c; font-size: 0.85rem; line-height: 1.6; margin-top: 32px; padding-top: 22px; border-top: 1px solid #25252c;">Questions? Reply to this email, or write to ${htmlEscape(REPLY_TO)}.<br>— POWALIFTA</p>
 </div></body></html>`;
   return { subject, html, text };
 }
@@ -141,21 +147,28 @@ Deno.serve(async (req) => {
   try { payload = await req.json(); }
   catch { return jsonResponse(400, { error: 'Invalid JSON' }); }
 
-  const email = String(payload?.email || '').trim().toLowerCase();
   const name = String(payload?.name || '').trim();
   const type = (payload?.type === 'coach') ? 'coach' : 'athlete';
-  if (!email || !email.includes('@')) return jsonResponse(400, { error: 'Invalid email' });
 
-  // Abuse guard. This is unauthenticated (signup fires it before login), so
-  // without a ceiling anyone could loop it to email-bomb a victim and burn
-  // Resend quota + domain reputation. Two limits, keyed by the service role
-  // (SUPABASE_* are auto-injected in every edge function): burst-per-IP and a
-  // strict per-recipient/day cap so one address can't be flooded. Fails open
-  // if the meter isn't deployed yet, so this never blocks a real signup.
+  // Who: the session's own account, never the body (PROD-15).
   const rlUrl = Deno.env.get('SUPABASE_URL');
   const rlKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
-  if (rlUrl && rlKey) {
-    const admin = createClient(rlUrl, rlKey);
+  if (!rlUrl || !rlKey) return jsonResponse(500, { error: 'Server not configured' });
+  const admin = createClient(rlUrl, rlKey);
+  const token = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '').trim();
+  if (!token) return jsonResponse(401, { error: 'Missing auth' });
+  let email = '';
+  try {
+    const { data, error } = await admin.auth.getUser(token);
+    if (error || !data?.user) return jsonResponse(401, { error: 'Invalid session' });
+    email = String(data.user.email || '').trim().toLowerCase();
+  } catch { return jsonResponse(401, { error: 'Invalid session' }); }
+  if (!email || !email.includes('@')) return jsonResponse(400, { error: 'The account has no email' });
+
+  // Abuse guard, kept with the token check: burst-per-IP and a strict per-recipient/day cap, so one account can't
+  // flood its own inbox or Resend's quota. Fails open if the meter isn't deployed yet, so this never blocks a real
+  // signup.
+  {
     const ipRl = await rateLimit(admin, {
       bucket: 'welcome-ip', identity: clientIp(req), limit: 20, windowSecs: 3600,
     });
@@ -181,7 +194,7 @@ Deno.serve(async (req) => {
         'Authorization': 'Bearer ' + apiKey,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ from: FROM, to: [email], subject, html, text })
+      body: JSON.stringify({ from: FROM, to: [email], reply_to: REPLY_TO, subject, html, text })
     });
     if (!res.ok) {
       const detail = await res.text();

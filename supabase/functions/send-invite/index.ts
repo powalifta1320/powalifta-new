@@ -20,6 +20,8 @@ import { owesSecondFactor, SECOND_FACTOR } from '../_shared/aal.ts';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const FROM = 'POWALIFTA <noreply@powalifta.com>';
+// Replies to noreply@ bounce (no MX record; audit TRUTH-07): they go to the contact address the website publishes.
+const REPLY_TO = Deno.env.get('REPLY_TO') || 'powalifta1320@gmail.com';
 const SITE = 'https://www.powalifta.com';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -171,7 +173,7 @@ Deno.serve(async (req) => {
         'Authorization': 'Bearer ' + apiKey,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ from: FROM, to: [athleteEmail], subject, html, text })
+      body: JSON.stringify({ from: FROM, to: [athleteEmail], reply_to: REPLY_TO, subject, html, text })
     });
     if (!res.ok) {
       const detail = await res.text();

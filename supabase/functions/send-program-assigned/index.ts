@@ -18,6 +18,8 @@ import { owesSecondFactor, SECOND_FACTOR } from '../_shared/aal.ts';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const FROM = 'POWALIFTA <noreply@powalifta.com>';
+// Replies to noreply@ bounce (no MX record; audit TRUTH-07): they go to the contact address the website publishes.
+const REPLY_TO = Deno.env.get('REPLY_TO') || 'powalifta1320@gmail.com';
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || '';
 const SERVICE_ROLE = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
 
@@ -61,7 +63,7 @@ ${week
 Open your dashboard to see this week:
 https://powalifta.com/athlete.html
 
-When you train: open Today's session, mark sets complete as you finish, log how the working sets actually felt on a 1–10 RPE scale. Your e1RM updates automatically.
+When you train: open Today's session, mark sets complete as you finish, log how each working set felt as an RPE from 6 to 10. Your e1RM updates automatically.
 
 — POWALIFTA`;
 
@@ -80,11 +82,11 @@ When you train: open Today's session, mark sets complete as you finish, log how 
   <ol style="color: #b8b8c0; line-height: 1.7; padding-left: 20px; margin: 0 0 22px;">
     <li>Open Today's session at the gym</li>
     <li>Tick each set as you finish</li>
-    <li>Log actual RPE 1–10 for working sets</li>
+    <li>Log how each working set felt (RPE 6 to 10)</li>
     <li>e1RM updates automatically</li>
   </ol>
   <p style="color: #82828c; font-size: 0.9rem; line-height: 1.6; margin: 0;"><em>Tip:</em> tap any weight in your session to see the plate breakdown.</p>
-  <p style="color: #82828c; font-size: 0.85rem; line-height: 1.6; margin-top: 32px; padding-top: 22px; border-top: 1px solid #25252c;">Questions? Reply to this email.<br>— POWALIFTA</p>
+  <p style="color: #82828c; font-size: 0.85rem; line-height: 1.6; margin-top: 32px; padding-top: 22px; border-top: 1px solid #25252c;">Questions? Reply to this email, or write to ${htmlEscape(REPLY_TO)}.<br>— POWALIFTA</p>
 </div></body></html>`;
 
   return { subject, html, text };
@@ -171,7 +173,7 @@ Deno.serve(async (req) => {
         'Authorization': 'Bearer ' + apiKey,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ from: FROM, to: [athleteEmail], subject, html, text })
+      body: JSON.stringify({ from: FROM, to: [athleteEmail], reply_to: REPLY_TO, subject, html, text })
     });
     if (!res.ok) {
       const detail = await res.text();
