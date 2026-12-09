@@ -486,3 +486,6 @@ html.desk:not([data-theme="light"]) #messagesArea > .dk-list {
   from { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
   to { background: linear-gradient(rgb(14 14 18 / .55), rgb(14 14 18 / .35)); -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%); }
 }
+/* "Message everyone" under the Messages title: a quiet button is a button with a hairline edge (the kit's 22 Nov rule),
+   never loose words under a headline */
+html.desk #messagesArea .dk-list-head .dk-title-row > .dk-btn.is-quiet { box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); }
