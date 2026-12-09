@@ -2748,6 +2748,9 @@ html:not(.desk) body.powa-app .cl-pg-phone .cl-lifts .cl-lift { padding-left: 11
 html:not(.desk) body.powa-app .cl-pg-phone .cl-lifts .cl-lift .cl-lh { font-stretch: 84%; gap: 5px; }
 html:not(.desk) body.powa-app .cl-pg-phone .cl-lifts .cl-lift .cl-pr-b { padding: 0 5px; }
 @media (max-width: 389px) { html:not(.desk) body.powa-app .cl-pg-phone .cl-lifts .cl-lift .cl-lh { font-stretch: 75%; } }   /* a 375 px phone: the tile is 6 px narrower */
+/* A lifter's Notes (LOOK-36, 9 Dec): the session-feedback cards (ui-card 18 px) began their words 19 px in, the check-in
+   answers' rows above them (ui-row 16 px) 17 px: one inset, the rows', for both. */
+html:not(.desk) body.powa-app .fb-card { padding-left: 16px; padding-right: 16px; }
 /* COACH-05 (9 Dec): a coach signed in on a phone BROWSER gets the website's layout, not the app's: coach.html's head
    adds html.native only inside the app (or html.native.web-demo for ?demo=1 at 700 px or less), and the app's bottom
    bar (buildBottomTabs) is built only under html.native. There styles.css (max-width 900) turns the sidebar into a
