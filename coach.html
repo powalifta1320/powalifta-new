@@ -4084,7 +4084,7 @@ function programMenuActions(prog, athleteId) {
   const _pbSets = prog.weeks.flatMap(w => w.days).flatMap(d => d.exercises).flatMap(e => e.sets);
   const blockOpen = _pbSets.length > 0 && _pbSets.some(s => !s.completed);
   return [
-    { label: 'Notify ' + ((athName || 'athlete').split(' ')[0]), icon: ICONS.chat, onClick: () => notifyAthleteAssigned() },
+    { label: 'Notify ' + ((athName || 'lifter').split(' ')[0]), icon: ICONS.chat, onClick: () => notifyAthleteAssigned() },
     blockOpen ? { label: 'Rebuild from goal…', icon: ICONS.program, onClick: () => openGoalModal(athleteId) } : null,
     { label: 'Add week', icon: ICONS.plus, onClick: () => addWeek() },
     { label: 'Save as template', icon: ICONS.copy, onClick: () => openSaveTemplate(prog) },
