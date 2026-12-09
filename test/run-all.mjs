@@ -58,12 +58,12 @@ for (const s of suites) {
     let out = '';
     const p = spawn(s.cmd, s.argv, { cwd: ROOT, env });
     p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; });
-    const kill = setTimeout(() => p.kill('SIGKILL'), 15 * 60 * 1000);
+    const kill = setTimeout(() => p.kill('SIGKILL'), (/uiscan/.test(s.name) ? 180 : 15) * 60 * 1000);   // the scanner takes over an hour
     p.on('close', (code) => { clearTimeout(kill); resolve({ code, out }); });
   });
   fs.writeFileSync(path.join(tmp, s.name + '.txt'), res.out);
   const notRunLine = (res.out.match(/^NOT RUN: .*$/m) || [''])[0];
-  const status = res.code === 0 ? (notRunLine ? 'NOT RUN (allowed)' : 'passed') : res.code === 3 && notRunLine ? 'NOT RUN' : 'FAILED (exit ' + res.code + ')';
+  const status = res.code === null ? 'FAILED (stopped after its time limit)' : res.code === 0 ? (notRunLine ? 'NOT RUN (allowed)' : 'passed') : res.code === 3 && notRunLine ? 'NOT RUN' : 'FAILED (exit ' + res.code + ')';
   const row = { suite: s.name, status, count: notRunLine ? notRunLine.slice(0, 160) : countOf(res.out), secs: Math.round((Date.now() - t0) / 1000) };
   rows.push(row);
   console.log(`${row.status.padEnd(18)} ${row.suite.padEnd(38)} ${String(row.secs).padStart(4)}s  ${row.count}`);
