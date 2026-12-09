@@ -5756,6 +5756,7 @@ function openMeetSheet() {
     di.addEventListener('change', () => {
       try { if (di.value) localStorage.setItem('powa-meet-date', di.value); else localStorage.removeItem('powa-meet-date'); } catch (e) {}
       paintCount();
+      _saveMeetDateToAccount(di.value);
     });
 
     const seg = el('div', { class: 'ui-seg meet-seg', role: 'radiogroup', 'aria-label': 'Strategy' });
@@ -5851,6 +5852,27 @@ function lifterCalendarMeet(dateIso) {
   return mine[0] || null;
 }
 window.lifterCalendarMeet = lifterCalendarMeet;
+// WIDE-L11: a date set in the Meet day sheet goes to the account as the lifter's planned meet (the meets row Train,
+// the laptop and the coach read), not to this phone only. A coach's plan stays the coach's: a coached lifter whose
+// coach planned the meet keeps the coach's date in the account (this phone shows theirs). A past or cleared date
+// stays on this phone. Demo: in memory only.
+let _meetDateTimer = null;
+function _saveMeetDateToAccount(date) {
+  clearTimeout(_meetDateTimer);
+  _meetDateTimer = setTimeout(async () => {
+    const d = date ? daysUntil(date) : null;
+    if (d == null || d < 0) return;
+    const plan = lifterCalendarMeet();
+    if (plan && plan.id && String(plan.date).slice(0, 10) === date) return;
+    if (plan && plan.id && user.coachId) return;
+    const meet = plan && plan.id ? Object.assign({}, plan, { date, status: 'planned' }) : { athleteId: user.id, name: 'Meet', date, status: 'planned' };
+    let saved = null;
+    if (window._demoMode || !window.DB || !DB.saveMeet) saved = Object.assign({}, meet, { id: meet.id || 'demo-pm-' + Date.now() });
+    else { try { saved = await DB.saveMeet(meet); } catch (e) { console.warn('meet date to account', e); toast('Meet date kept on this phone. Could not reach your account'); return; } }
+    if (!saved) return;
+    Store.update(x => { if (!x.meets) x.meets = []; const i = x.meets.findIndex(m => m.id === saved.id); if (i >= 0) x.meets[i] = saved; else x.meets.push(saved); });
+  }, 500);
+}
 
 // FIRST MEET (app.js generateMeetPrep): pick the date, get a plan that ends on
 // meet week — build, get strong, peak, openers — and meet mode takes over on
