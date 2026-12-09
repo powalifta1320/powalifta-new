@@ -126,6 +126,11 @@
   /* the detail ends where the toolbar's controls end (26 Nov polish: it reached 16 px past them) */
   .ld { min-width: 0; margin-left: calc(var(--list-w) + var(--sp-6)); margin-right: 0; padding-left: var(--sp-4); }
   body.no-list .ld, body.is-table .ld { margin-left: 0; padding-left: 0; margin-right: 0; }
+  /* under 1000 px the list lies over the lifter's page (LOOK-02, renderList) */
+  @media (max-width: 1000px) {
+    .ld { margin-left: 0; padding-left: 0; } .ll { box-shadow: var(--shadow-side); }
+    html.gd body[data-place='lifters'] .ll { background: rgb(12 12 16 / .94); -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2); }
+  }
   .ld > * + * { margin-top: var(--sp-6); }
   .pnl > * + * { margin-top: var(--sp-9); }
   .pnl > [data-crop=needs] + [data-crop=attempts], .pnl > .since1 + * { margin-top: var(--sp-7); }
@@ -713,10 +718,18 @@
       '<span class="nv' + (total ? dir : '') + '" data-fact="number" title="' + esc(num.title || '') + '">' + (num.text ? esc(num.text) : none) + '</span>' + rs + acts + '</div>';
   }
   function selRowId() { return S.f === 'since' ? S.sinceKey : S.id; }
+  /* 9 Dec (audit LOOK-02): under 1000 px the list and the lifter's page do not both fit (at 768 the list's numbers
+     printed over the page and the page ran 77 px off the window). There the lifter's page has the window, the toolbar's
+     list button lays the list over it, and a lifter picked from it closes it. Kept for this visit only: the coach's
+     stored choice (DESK.list) is the laptop's and is not changed by it */
+  var NARROW = window.matchMedia ? matchMedia('(max-width: 1000px)') : { matches: false }, narrowList = false;
+  function listOn() { return NARROW.matches ? narrowList : DESK.list.shown('lifters'); }
+  function setListOn(on) { if (NARROW.matches) narrowList = !!on; else DESK.list.set('lifters', on); }
+  if (NARROW.addEventListener) NARROW.addEventListener('change', function () { narrowList = false; if (typeof render === 'function') render({ keepSection: true }); });
   var M = null;
   function renderList() {
     var box = $('#list');
-    var shown = DESK.list.shown('lifters') && S.view !== 'table';
+    var shown = listOn() && S.view !== 'table';
     box.hidden = !shown; document.body.classList.toggle('no-list', !shown);
     box.classList.toggle('is-compact', compact);
     M = model();
@@ -803,8 +816,8 @@
   }
   function renderTb() {
     var l = S.id ? L(S.id) : null, m = M || model(), rows = stepRows(m), ids = rows.map(function (r) { return r.id; }), at = ids.indexOf(selRowId());
-    var listOn = DESK.list.shown('lifters');
-    var lead = '<button class="btn icon quiet" type="button" data-list-btn aria-pressed="' + !listOn + '" aria-label="' + (listOn ? 'Hide the list' : 'Show the list') + '" title="' + (listOn ? 'Hide the list' : 'Show the list') + '">' + ic('sidebar') + '</button>' +
+    var lon = listOn();
+    var lead = '<button class="btn icon quiet" type="button" data-list-btn aria-pressed="' + !lon + '" aria-label="' + (lon ? 'Hide the list' : 'Show the list') + '" title="' + (lon ? 'Hide the list' : 'Show the list') + '">' + ic('sidebar') + '</button>' +
       DESK.backHtml() +
       /* previous / next lifter, always here (Fitts: no trip back to the list), with their keys on the tooltips */
       (S.view === 'list' && l ? '<span class="pos"><button class="btn icon quiet" type="button" data-step="-1" aria-label="Go to the previous lifter" title="Previous lifter (K or ⌥↑)"' + (at <= 0 ? ' disabled' : '') + '>' + ic('back', 2) + '</button><span class="pos-n">' + (at >= 0 ? (at + 1) + ' of ' + ids.length : ids.length ? 'Not in this list of ' + ids.length : '') + '</span><button class="btn icon quiet" type="button" data-step="1" aria-label="Go to the next lifter" title="Next lifter (J or ⌥↓)"' + (!ids.length || at >= ids.length - 1 ? ' disabled' : '') + '>' + ic('chev', 2) + '</button></span>' : '') +
@@ -1778,7 +1791,7 @@
         S.lastClick = lid; S.id = lid;
         renderList(); renderDetail({ keepSection: true }); renderTb(); syncUrl(false); return;
       }
-      S.lastClick = lid; select(id, { focusRow: true, push: true }); return;
+      S.lastClick = lid; if (NARROW.matches && narrowList) { narrowList = false; select(id, { push: true }); return; } select(id, { focusRow: true, push: true }); return;
     }
     if ((b = t.closest('[data-view-btn]'))) { if (DESK.pop.justClosed(b)) return; viewMenu(b); return; }
     if ((b = t.closest('[data-sort-btn]'))) { if (DESK.pop.justClosed(b)) return; sortMenu(b); return; }
@@ -1788,7 +1801,7 @@
     if ((b = t.closest('[data-multi-clear]'))) { S.multi = []; renderList(); return; }
     if ((b = t.closest('[data-multi-msg]'))) { composer(b, S.multi.slice()); return; }
     if ((b = t.closest('[data-multi-weeks]'))) { backTo('Lifters'); DESK.go('programs', 'ids=' + S.multi.join(',') + '&from=lifters'); return; }
-    if ((b = t.closest('[data-list-btn]'))) { DESK.list.set('lifters', !DESK.list.shown('lifters')); render({ keepSection: true }); return; }
+    if ((b = t.closest('[data-list-btn]'))) { setListOn(!listOn()); render({ keepSection: true }); return; }
     if ((b = t.closest('[data-step]')) && b.closest('.tb')) { step(+b.getAttribute('data-step')); return; }
     if ((b = t.closest('.tb [data-view]'))) { if (b.hasAttribute('data-go-f')) { S.f = b.getAttribute('data-go-f'); S.q = ''; S.qRaw = null; S.sort = null; S.multi = []; M = model(); S.id = firstRow() || S.id; } S.view = b.getAttribute('data-view'); S.viewSet = true; if (S.view === 'table' && !S.tsort) S.tsort = null; syncUrl(true); render({ top: true }); return; }
     if ((b = t.closest('[data-crimson]'))) { runCrimson(b); return; }
@@ -2085,7 +2098,7 @@
     'next-dirty': function () { var w = dat(PL.lifters.week(S.id)), s = (w.sessions || []).filter(function (x) { return x.date === K.add(today(), 1); })[0], r = s && (w.rows || []).filter(function (x) { return x.session === s.idx && x.lift === 'deadlift' && x.line === 0; })[0]; if (r) { S.loads[S.id] = {}; S.loads[S.id][r.key] = 245; S.edit = null; renderDetail(); renderTb(); revealSec('#detail [data-crop=week]'); } },
     'walk-end': function () { settleAll(); S.f = 'all'; S.q = ''; S.qRaw = null; S.sort = null; visit.order = {}; visit.startDone = {}; visit.group = {}; M = model(); S.id = firstRow() || S.id; render({ top: true }); syncUrl(false); },
     'all-done': function () { return DESK.state('walk-end'); },
-    fold: function () { DESK.list.set('lifters', false); render({ keepY: true }); },
+    fold: function () { setListOn(false); render({ keepY: true }); },
     table: function () { S.view = 'table'; S.viewSet = true; S.tsort = { key: 'total', dir: -1 }; syncUrl(false); render({ top: true }); },
     compact: function () { compact = true; ss.set(KEY_DENSITY, 'compact', 'localStorage'); renderList(); },
     multi: function () { S.multi = ['demo-d9', 'demo-d1', 'demo-d5']; S.id = 'demo-d5'; renderList(); renderDetail({ top: true }); renderTb(); },

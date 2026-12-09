@@ -212,6 +212,17 @@ body::before {
 /* with the inspector open the trailing group moves left of it (desk.js keeps the middle group in the room left) */
 .has-insp .tb-trail { transform: translateX(calc(var(--gutter) - var(--inspector-w) - var(--sp-3))); }
 .has-insp.tb-crowded .tb-mid { opacity: 0; visibility: hidden; }
+/* 9 Dec (audit LOOK-02/03/06): under 1100 px the leading and trailing groups no longer split the band in halves: the
+   trailing group takes the room the leading one leaves, and its last (crimson) button ends its words in "…" (its full
+   words stay on its title) instead of running off the window */
+@media (max-width: 1100px) {
+  .tb { grid-template-columns: max-content minmax(0, 1fr) minmax(0, max-content); }
+  .tb-trail { min-width: 0; max-width: 100%; }
+  .tb-trail .cluster { min-width: 0; flex: 0 1 auto; }
+  body:not(.is-scrolled) .tb-title { display: none; }   /* the folded title takes no room until it shows */
+  .tb-trail .btn:last-child:not(.icon, .ct-b) { display: block; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; line-height: var(--h); }
+}
+@media (max-width: 1000px) { .tb .pos-n { display: none; } }   /* "1 of 20" gives way first; the arrows stay */
 body:not(.is-scrolled) .tb { pointer-events: none; }
 body:not(.is-scrolled) :is(.tb-lead, .tb-mid, .tb-trail) { pointer-events: auto; }
 body.is-fixed .tb { pointer-events: auto; }
