@@ -6554,6 +6554,17 @@ function dkSetHelp(p) {
     dkSetRow('Help and support', 'How things work, and a person when you need one', dkBtn('Open', { cls: 'dk-btn-sm is-quiet', onClick: function () { openAIAssistant('support'); } })),
     // The Feedback box (feedback.js) on a problem, with the technical details switched on.
     window.PowaFeedback ? dkSetRow('Report a problem', 'Something broken or confusing? It goes to the founder with the screen it happened on', dkBtn('Report', { cls: 'dk-btn-sm is-quiet', onClick: function (e) { PowaFeedback.open({ kind: 'problem', from: e && e.currentTarget }); } })) : null,
+    // The phone has the same row under You › Help (WALK-04); each opens in a new page.
+    dkSetRow('Privacy and terms', 'How your data is handled, and the rules of the service', (function () {
+      var acts = el('span', { class: 'dk-set-acts' });
+      [['Privacy', 'privacy.html'], ['Terms', 'terms.html']].forEach(function (d) {
+        acts.appendChild(dkBtn(d[0], { cls: 'dk-btn-sm is-quiet', onClick: function () {
+          var a = document.createElement('a'); a.setAttribute('href', d[1]);
+          if (typeof openDoc !== 'function' || openDoc(a)) window.open(d[1], '_blank', 'noopener');
+        } }));
+      });
+      return acts;
+    })()),
     dkSetRow('Log out', null, dkBtn('Log out', { cls: 'dk-btn-sm is-quiet', onClick: function () { logout(); } }))
   ]));
 }
