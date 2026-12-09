@@ -59,6 +59,24 @@ window.POWA_SUPPORT_KB = [
   "app": "Yes. Sign up as a lifter on your own (the coach code is optional) and log sets as you train; estimated maxes, goals and bodyweight tracking all work without a coach, and the fourth tab becomes Program so you can write your own program. To find a coach later, go to You → Find a coach, where you can type a code and tap Join or tap Request to join on any listed coach."
  },
  {
+  "id": "solo-program-shelf",
+  "q": "How do I get a program if I train on my own? Where do the weights come from?",
+  "t": [
+   "pick a program",
+   "build me a program",
+   "give me a program",
+   "next block",
+   "program for me",
+   "strength base",
+   "build muscle",
+   "first 8 weeks",
+   "peak for a meet",
+   "where do the weights come from",
+   "too many sets"
+  ],
+  "a": "On Train, tap **Pick a program** (or **Pick my next block** when a block ends, or Program, then build a block). There are four written programs: **First 8 weeks** (new to the barbell or to RPE, 3 days), **Strength base** (a year or more of lifting, 3 or 4 days, 9 weeks), **Build muscle** (3 or 4 days, 6 weeks) and **Peak for a meet or test** (3 or 4 days, 6 weeks, ends on the day). Each one is written out set by set with a lighter week every 4th to 6th week. The app only works out the weight on the bar, from your recent estimated max and the RPE written; if it doesn't know a lift it asks, and \"I don't know them\" leaves those loads blank so you work up to the RPE. You see the whole program before it starts, and Undo puts your old one back."
+ },
+ {
   "id": "solo-program-builder-laptop",
   "q": "How do I write my own program on a laptop? Can I save templates?",
   "t": [
