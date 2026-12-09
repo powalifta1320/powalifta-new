@@ -340,7 +340,11 @@ with checks(n, migration, applied) as (values
           and column_name in ('ls_test_mode', 'ls_price_cents')) = 2
         and exists (select 1 from pg_constraint where conname = 'marketplace_programs_ls_price_cents_check')
         and exists (select 1 from pg_trigger where tgname = 'mp_guard_checkout_check_trig')
-        and (select count(*) from information_schema.column_privileges where table_schema = 'public' and table_name = 'marketplace_programs'
-          and column_name in ('ls_test_mode', 'ls_price_cents') and grantee in ('anon', 'authenticated') and privilege_type = 'SELECT') = 4)
+        -- has_column_privilege, not information_schema.column_privileges: that view shows a role only its own grants, so the
+        -- read-only role this file is run as saw 0 of the 4 and the row read false on a database that had them (10 Dec)
+        and has_column_privilege('anon', 'public.marketplace_programs', 'ls_test_mode', 'select')
+        and has_column_privilege('anon', 'public.marketplace_programs', 'ls_price_cents', 'select')
+        and has_column_privilege('authenticated', 'public.marketplace_programs', 'ls_test_mode', 'select')
+        and has_column_privilege('authenticated', 'public.marketplace_programs', 'ls_price_cents', 'select'))
 )
 select n, migration, applied from checks order by n;
