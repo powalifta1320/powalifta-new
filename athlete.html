@@ -10234,7 +10234,7 @@ function renderSelfBuilder() {
   const _sbSets = prog.weeks.flatMap(w => w.days).flatMap(d => d.exercises).flatMap(e => e.sets);
   const blockOpen = _sbSets.length > 0 && _sbSets.some(setOpen);
   progMore.addEventListener('click', () => { const saved = !!sbProg(); uiActionSheet(prog.name || 'Program', [
-    blockOpen ? { label: 'Build a new block…', icon: ICONS.program, onClick: () => openSoloBlockSheet() } : null,
+    blockOpen ? { label: 'Pick my next block…', icon: ICONS.program, onClick: () => openSoloBlockSheet() } : null,
     { label: 'Add week', icon: ICONS.plus, onClick: () => sbAskNewWeek() },
     saved ? { label: 'Export as a CSV file', icon: ICONS.program, onClick: () => exportProgramCsv() } : null,
     saved ? { label: 'Delete program', icon: ICONS.trash, danger: true, onClick: () => confirmDeleteSoloProgram() } : null
@@ -10246,7 +10246,7 @@ function renderSelfBuilder() {
   metaLine.appendChild(el('span', { class: 'sb-save', role: 'status', 'aria-live': 'polite' }));
   head.appendChild(metaLine);
   if (!blockOpen) {
-    const buildBtn = el('button', { class: 'btn btn-primary ui-btn-wide pb-goal', type: 'button' }, _sbSets.length ? 'Build my next block' : 'Build a block for me');
+    const buildBtn = el('button', { class: 'btn btn-primary ui-btn-wide pb-goal', type: 'button' }, _sbSets.length ? 'Pick my next block' : 'Pick a program');   // the shelf sheet's words ("Pick your next block")
     buildBtn.addEventListener('click', () => openSoloBlockSheet());
     head.appendChild(buildBtn);
   }
@@ -10256,7 +10256,7 @@ function renderSelfBuilder() {
   if (!prog.weeks.length) {
     const e = el('div', { class: 'empty' });
     e.appendChild(el('h3', {}, 'No weeks yet'));
-    e.appendChild(el('p', {}, 'Build a block from your numbers, or add a week and write it yourself.'));
+    e.appendChild(el('p', {}, 'Pick a program, or add a week and write it yourself.'));
     const add = el('button', { class: 'btn ui-btn-soft mt-16', type: 'button', onclick: () => sbAddWeek(null, 'empty') });
     add.innerHTML = ICONS.plus + '<span>Add week</span>';
     e.appendChild(add);

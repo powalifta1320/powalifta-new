@@ -9303,6 +9303,8 @@ if (typeof window !== 'undefined') {
 // then it's 3 × 5 on three full-body days, the load climbing ~2% a week while
 // the target RPE walks 7 → 8. The smart next set does the fine-tuning: too
 // easy and the next set goes up, too hard and it comes down. Pure.
+// 9 Dec 2026: no longer offered to a lifter who trains alone (the program shelf, program-shelf.js, replaced it).
+// Still used by the coach desk's "First 8 weeks" starter (desk-program.js) and tested in tests.html.
 const STARTER_RATIO = { male: { squat: 0.8, bench: 0.6, deadlift: 1.0 }, female: { squat: 0.6, bench: 0.35, deadlift: 0.75 } };
 function starterE1rms(bodyweightKg, sex) {
   const fem = sex === 'female';
