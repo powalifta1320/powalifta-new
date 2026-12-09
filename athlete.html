@@ -9422,9 +9422,17 @@ function openMarketplaceDetail(programId) {
   } else if (!document.documentElement.classList.contains('native')) {
     // Apple 3.1.1: the native shell renders no price and no checkout path at all.
     // (The Marketplace tab is hidden there too — this is defence in depth.)
-    const buyBtn = el('button', { class: 'btn btn-primary btn-lg' }, 'Buy for $' + (p.priceCents / 100).toFixed(2));
-    buyBtn.addEventListener('click', () => buyMarketplaceProgram(p));
-    actions.appendChild(buyBtn);
+    // Buy shows only for a checkout the admin checked live at this price, as on marketplace.html (app.js
+    // marketCheckoutState; 9 Dec audit PAY-08). Until the check is read, nothing is offered.
+    p._checkout = null;
+    _mpLoadCheckoutCheck(p).then(check => {
+      const st = marketCheckoutState(p, check, location.hostname);
+      p._checkout = st;
+      if (!st.ok) { actions.appendChild(el('div', { class: 'dim' }, 'Not on sale right now. Check back soon.')); return; }
+      const buyBtn = el('button', { class: 'btn btn-primary btn-lg' }, 'Buy for $' + (p.priceCents / 100).toFixed(2) + (st.test ? ' (test checkout)' : ''));
+      buyBtn.addEventListener('click', () => buyMarketplaceProgram(p));
+      actions.appendChild(buyBtn);
+    });
   }
   body.appendChild(actions);
 
@@ -9438,6 +9446,8 @@ function buyMarketplaceProgram(p) {
   // path (deep link, stale DOM) — refuse rather than navigate to Lemon Squeezy.
   if (document.documentElement.classList.contains('native')) return;
   if (!p.lsCheckoutUrl) { toast('Checkout not configured'); return; }
+  // Never a checkout that wasn't checked (PAY-08; the button only shows when it was).
+  if (!p._checkout || !p._checkout.ok) { toast('This program can\'t be bought at the moment.'); return; }
   const url = new URL(p.lsCheckoutUrl);
   url.searchParams.set('checkout[email]', user.email);
   url.searchParams.set('checkout[custom][user_id]', user.id);
@@ -9446,6 +9456,18 @@ function buyMarketplaceProgram(p) {
   window.location.href = url.toString();
 }
 window.buyMarketplaceProgram = buyMarketplaceProgram;
+
+// What the admin recorded about a listing's checkout (sql/migration-marketplace-checkout-check-2026-12-09.sql), as
+// marketplace.html reads it: { testMode, priceCents }, or null before that file runs, in the demo, or when the read
+// fails (then marketCheckoutState doesn't sell it on powalifta.com).
+async function _mpLoadCheckoutCheck(p) {
+  try {
+    if (window._demoMode || typeof sb === 'undefined' || !sb || !p || !p.id) return null;
+    const { data, error } = await sb.from('marketplace_programs').select('ls_test_mode, ls_price_cents').eq('id', p.id).limit(1);
+    if (error || !data || !data[0]) return null;
+    return { testMode: data[0].ls_test_mode, priceCents: data[0].ls_price_cents };
+  } catch (e) { return null; }
+}
 
 // =========================================================
 // SELF-COACHED PROGRAM BUILDER
