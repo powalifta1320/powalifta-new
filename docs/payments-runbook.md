@@ -70,6 +70,11 @@ Tiers → athlete limits (source of truth `app.js` `TIER_LIMITS`, enforced serve
 4. **Marketplace** (only if selling programs at launch): each published listing needs its own
    single-payment product; point a second webhook at `.../functions/v1/ls-marketplace-webhook`
    with the **same** signing secret, events `order_created` + `order_refunded`.
+   On powalifta.com a listing shows **Buy program** only when the admin has recorded its checkout as
+   checked: `marketplace_programs.ls_test_mode = false` and `ls_price_cents` = what the LS checkout
+   charges, equal to `price_cents` (`sql/migration-marketplace-checkout-check-2026-12-09.sql`, app.js
+   `marketCheckoutState`; 9 Dec 2026 audit PAY-08). A test-mode link, a different price or an unchecked
+   listing reads "Not on sale right now". Local copies and staging may try a test checkout (labelled).
 5. **Test mode first:** flip the store to Test, use LS test cards, confirm a `subscription_created`
    lands and the coach's `subscription_tier` flips. Then go Live.
 6. **Going live:** copy the product to live mode in Lemon Squeezy, paste the three live
@@ -111,6 +116,23 @@ they fall back to resolving by that signed email. Practical consequences:
   paying to upgrade/entitle a different account), but it's a real support case: tell users to check out
   with the same email they signed up with. Consider locking/read-only-ing the email field at checkout
   in the LS product settings if the plan allows.
+- Since 9 Dec 2026 (audit PAY-09) the web plan picker tells the coach to keep their account email at
+  checkout, and the waiting screen's "Not through yet" tells one who changed it to contact support. To fix
+  one by hand: find the LS subscription by the email they paid with, then set the plan from admin.html.
+
+### In-app purchases: Apple charged but the plan isn't on (9 Dec 2026 audit PAY-03)
+The app never says the plan is on unless apple-iap wrote it. Otherwise the coach reads "Your purchase went
+through with Apple, but your plan isn't on yet. We'll keep trying...", the transaction stays on the phone
+(localStorage `powa-iap-pending`, up to 35 days) and is sent again at every launch and resume, and the app
+records `iap purchased, plan not on: <reason>` in `client_errors` with the server's answer. apple-iap logs
+`apple-iap: refused` with the reason (function logs last about a day). Common reasons: `sandbox_not_allowed`
+(a TestFlight / App Review purchase by an account not in `APPLE_SANDBOX_UIDS`), `invalid_transaction`
+(includes Apple's root certificate not fetched: set `APPLE_ROOT_CA_B64`), `ok_but_free` (the transaction is
+older than the last Apple or LS event on the profile).
+
+### Seats and invites
+An unused invite holds a seat for 60 days, on the server (`guard_invite_seats`) and on every screen
+(app.js `inviteHoldsSeat`); after that it no longer counts and no longer works.
 
 ### 2. Deploy the backend
 ```
