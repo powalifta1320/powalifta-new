@@ -2300,10 +2300,8 @@ function dkAssignTemplate(ids, anchor) {
   var tpls = (Store.get().programTemplates || []).filter(function (t) { return t.coachId === u.id; });
   if (!tpls.length) { toast('Save a program as a template first (Programs → Templates)'); return; }
   var open = function (tpl) {
-    openApplyTemplate(tpl);
-    document.querySelectorAll('#applyTplList .cohort-cb').forEach(function (cb) {
-      if (ids.indexOf(cb.value) >= 0 && !cb.checked) { cb.checked = true; cb.dispatchEvent(new Event('change')); }
-    });
+    openApplyTemplate(tpl, ids);   // ticked and listed first (WIDE-C09)
+    var l = document.getElementById('applyTplList'); if (l) l.scrollTop = 0;
   };
   if (tpls.length === 1) { open(tpls[0]); return; }
   dkPopMenu(anchor, tpls.map(function (t) { return { label: t.name || 'Template', run: function () { open(t); } }; }), { above: true });
@@ -2666,7 +2664,12 @@ function dkBuildMeetsPane() {
 function dkRenderMeets() {
   var host = document.getElementById('deskMeets');
   if (!host) return;
-  if (typeof window.renderMeetsScreen === 'function') { window.renderMeetsScreen(host); return; }   // MEET DAY: planner + board (meetday.js)
+  if (typeof window.renderMeetsScreen === 'function') {   // MEET DAY: planner + board (meetday.js)
+    _dk.seasonLines = [];
+    window.renderMeetsScreen(host);
+    dkMeetSeasonActs(host);
+    return;
+  }
   if (typeof dsRenderMeetsList === 'function') { dsRenderMeetsList(host); return; }   // desk-season.js: planned and done, by date
   if (!_dk.rows) dkRowsFresh();
   host.innerHTML = '';
@@ -4443,7 +4446,16 @@ function deskBuilderEmpty(area, athleteId) {
 }
 function dkBlankBlock(athleteId) {
   var me = _dkCoachMeId();
-  var prog = { id: uid('prog'), athleteId: athleteId, coachId: me, name: 'New block', startsOn: _monISO(todayISO()), weeks: [1, 2, 3, 4].map(function (n) { return newWeek(n, 3); }) };
+  // From their intake (WIDE-C11): the days a week they said (named by their weekdays when they gave them), and a block
+  // that runs to the meet they named when it is 4 to 16 weeks out (else 4 weeks). Nothing in the intake: 3 days, 4 weeks.
+  var ik = (Store.get().intakes || []).find(function (i) { return i.athleteId === athleteId && i.answers; });
+  var ans = ik ? ik.answers : {}, wd = Array.isArray(ans.days) ? ans.days.filter(Boolean) : [];
+  var dpw = Math.max(1, Math.min(7, Math.round(Number(ans.daysPerWeek)) || wd.length || 3));
+  var start = _monISO(todayISO()), meetD = ans.meet && _isoDay(ans.meet.date), nWeeks = 4;
+  if (meetD && meetD > start) { var wOut = Math.ceil((Date.parse(meetD) - Date.parse(start) + 86400000) / 6048e5); if (wOut >= 4 && wOut <= 16) nWeeks = wOut; }
+  var weeks = []; for (var n = 1; n <= nWeeks; n++) { var w = newWeek(n, dpw); if (wd.length === dpw) w.days.forEach(function (d, i) { d.name = String(wd[i]); }); weeks.push(w); }
+  var prog = { id: uid('prog'), athleteId: athleteId, coachId: me, name: 'New block', startsOn: start, weeks: weeks };
+  if (meetD && nWeeks > 4) prog.meetDate = meetD;
   Store.update(function (s) { s.programs = s.programs.filter(function (p) { return p.athleteId !== athleteId; }).concat([prog]); });
   if (!window._demoMode) DB.upsertProgram(prog).catch(function (e) { console.error(e); toast('Could not save the program'); });
   try { activeWeekIdx = 0; } catch (e) {}
@@ -4463,18 +4475,36 @@ function dkPbStarts(prog) {
 // The same sentence the roster calendar warns with (app.js calendarWarnings).
 function deskMeetSeason(aid, dateIso) {
   var prog = dkProgOf(aid);
-  if (!prog || !(prog.weeks || []).length) return 'No block written yet';
+  if (!prog || !(prog.weeks || []).length) { if (_dk.seasonLines) _dk.seasonLines.push(null); return 'No block written yet'; }
   var d = _isoDay(dateIso), starts = dkPbStarts(prog), last = starts[starts.length - 1];
-  if (!last || !d) return '';
+  if (!last || !d) { if (_dk.seasonLines) _dk.seasonLines.push(null); return ''; }
   var m = (Store.get().meets || []).find(function (x) { return x.athleteId === aid && _isoDay(x.date) === d; });
   var meet = (m && m.name) || 'the meet', name = prog.name || 'The block';
   var gap = Math.round((Date.parse(_monISO(d)) - Date.parse(last)) / 6048e5);
   var wk = function (n) { return n + (n === 1 ? ' week' : ' weeks'); };
+  // Kept in the order the rows are drawn, so the line can carry its own button (dkMeetSeasonActs, WIDE-C13).
+  if (_dk.seasonLines && gap !== 0) _dk.seasonLines.push({ aid: aid, date: d });
+  else if (_dk.seasonLines) _dk.seasonLines.push(null);
   if (gap < 0) return name + ' runs ' + wk(-gap) + ' past ' + meet;
   if (gap === 0) return name + ' ends on ' + meet + ' week';
   return name + ' ends ' + wk(gap) + ' before ' + meet;
 }
 window.deskMeetSeason = deskMeetSeason;
+// The season line's own action on Meets (WIDE-C13): a block that ends weeks before the meet, or runs past it, gets
+// "Plan the weeks to it" (desk-season.js dsPlanMeet: the block built back from the meet date, previewed before it is kept).
+function dkMeetSeasonActs(host) {
+  var lines = _dk.seasonLines || [];
+  _dk.seasonLines = null;
+  if (typeof dsPlanMeet !== 'function') return;
+  host.querySelectorAll('.md-meet-season').forEach(function (sp, i) {
+    var x = lines[i];
+    if (!x) return;
+    var b = el('button', { type: 'button', class: 'dk-link dk-season-act' }, 'Plan the weeks to it');
+    b.addEventListener('click', function (e) { e.stopPropagation(); dsPlanMeet(x.aid, { date: x.date }); });
+    sp.appendChild(document.createTextNode(' · '));
+    sp.appendChild(b);
+  });
+}
 // { now: the week they're in (-1 outside the block), sel: the week to open on }.
 function dkPbNow(prog, starts) {
   var n = (prog.weeks || []).length;

@@ -13097,6 +13097,19 @@ group('a one-click fix says what it changed (coach-lifters.js blockChanges, WIDE
   });
 })();
 
+group('coach shorthand for exercises (matchExercise, WIDE-C12)');
+(() => {
+  const M = (t) => { const m = matchExercise(t); return m.lift + '/' + (m.variant || '') + '/' + (m.exerciseName || ''); };
+  test('squ, ben, dea typed alone are the main lifts; bp is bench; sumo is a deadlift; ohp is an overhead press', () => {
+    eq(M('squ'), 'squat/Competition/'); eq(M('Ben'), 'bench/Competition/'); eq(M('dead'), 'deadlift/Competition/');
+    eq(M('bp'), 'bench/Competition/'); eq(M('paused bp'), 'bench/Paused/'); eq(M('sumo'), 'deadlift/Competition/');
+    eq(M('ohp'), 'push//Overhead press'); eq(M('close grip'), 'bench/Close Grip/');
+  });
+  test('names that only start the same stay what they were (squat jumps, bench dips, specialty bars)', () => {
+    eq(M('SSB squat'), 'legs//SSB squat'); eq(M('Lat pulldown'), 'pull//Lat pulldown'); eq(M('close grip row'), 'pull//close grip row');
+  });
+})();
+
 group('a template fitted to the lifter (coach-template-fit.js, WIDE-C01)');
 (() => {
   const TF = window.TemplateFit || globalThis.TemplateFit;

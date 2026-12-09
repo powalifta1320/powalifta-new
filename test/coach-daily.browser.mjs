@@ -8,6 +8,9 @@
 //   4. a new coach's first run: no promise to type a lifter in; step 3 opens a place to write the block now (WIDE-C05).
 //   5. the coach puts a planned day on a date of its week; Today's Still to come reads it (WIDE-C04).
 //   6. a one-click fix on Today says what it changed in the toast, with Undo (WIDE-C06).
+//   7. the small doors: the template picker opens on the lifter (C09), the goal box starts from the maxes (C10), a new
+//      block has the intake's days (C11), the exercise box suggests and reads shorthand (C12), Meets' buttons show and the
+//      season line acts (C13).
 //   Later sections are added below with the audit ids they prove.
 // Needs a static server on the repo root and playwright-core with a Chromium (test/README.md):
 //   python3 -m http.server 4750 --bind 127.0.0.1 &
@@ -214,6 +217,46 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   const t2 = await p.evaluate(() => (document.querySelector('.toast') || {}).innerText || '');
   ok('C06 Approve on a busy week says what moved, with Undo', /^Nina: /.test(t2) && /Undo/.test(t2), t2.replace(/\n/g, ' '));
   ok('C06 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+// ---------- 7. the small doors: WIDE-C09, C10, C11, C12, C13 ----------
+{
+  const p = await page('coach.html?demo=1#programs');
+  await click(p, 'button.po-card', 'Hannah Berg');
+  await click(p, 'button', 'Start from a template', 700);
+  const c09 = await p.evaluate(() => { const first = document.querySelector('#applyTplList .cohort-row'); return first ? first.innerText.replace(/\n/g, '/') + ' checked=' + first.querySelector('input').checked : ''; });
+  ok('C09 opened from Hannah: she is first in the list and ticked', /^Hannah Berg/.test(c09) && /checked=true/.test(c09), c09);
+  await shot(p, 'c09-after-apply-pick-1440');
+  await p.evaluate(() => closeModal('applyTplModal')); await p.waitForTimeout(200);
+  await click(p, 'button', 'Build from a goal', 700);
+  const c10 = await p.evaluate(() => ['squat', 'bench', 'deadlift'].map(l => (document.getElementById('goalNow-' + l) || {}).value).join(','));
+  ok('C10 Build from a goal starts from the maxes the header shows (91, 55, 114)', c10 === '91,55,114', c10);
+  await shot(p, 'c10-after-goal-1440');
+  await p.evaluate(() => { document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open')); });
+  await click(p, 'button', 'Write a block', 800);
+  const c11 = await p.evaluate(() => { const a = Store.get().athletes.find(x => /Hannah/.test(x.name)); const ik = (Store.get().intakes || []).find(i => i.athleteId === a.id); const pr = Store.get().programs.find(x => x.athleteId === a.id); return { days: pr.weeks[0].days.length, weeks: pr.weeks.length, want: ik && ik.answers && (ik.answers.daysPerWeek || (ik.answers.days || []).length) }; });
+  ok('C11 a new block has the intake\'s days a week', c11.want && c11.days === c11.want, JSON.stringify(c11));
+  // C12: the box suggests as you type, reads shorthand, and opens again for the next exercise
+  await p.click('.bg-addex-btn'); await p.waitForTimeout(200);
+  const opts = await p.evaluate(() => { const i = document.querySelector('.bg-addex-in'); const dl = i && document.getElementById(i.getAttribute('list')); return dl ? [...dl.options].map(o => o.value) : []; });
+  ok('C12 the exercise box has suggestions (the main lifts and accessories)', opts.includes('Squat') && opts.length > 20, opts.slice(0, 5).join(', '));
+  await p.keyboard.type('squ 3x5 @7'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  const c12 = await p.evaluate(() => { const a = Store.get().athletes.find(x => /Hannah/.test(x.name)); const pr = Store.get().programs.find(x => x.athleteId === a.id); const e = pr.weeks[0].days[0].exercises[0]; return e ? e.lift + '/' + e.exerciseName + ' open=' + !!document.querySelector('.bg-addex-in') : 'none'; });
+  ok('C12 "squ" is Squat, and the box is open for the next one', /^squat\/ open=true$/.test(c12), c12);
+  ok('C09-C12 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+{
+  const p = await page('coach.html?demo=1#meets');
+  await p.waitForTimeout(500);
+  const c13 = await p.evaluate(() => [...document.querySelectorAll('.md-meets .md-meet')].map(li => { const a = li.querySelector('.md-meet-acts'), c = li.querySelector('.md-meet-count'); return { op: a ? getComputedStyle(a).opacity : '0', right: c ? Math.round(c.getBoundingClientRect().right) : 0, act: !!li.querySelector('.dk-season-act') }; }));
+  ok('C13 every coming meet shows its buttons without hover', c13.length && c13.every(x => x.op === '1'), JSON.stringify(c13.map(x => x.op)));
+  ok('C13 the countdowns line up', new Set(c13.map(x => x.right)).size === 1, JSON.stringify(c13.map(x => x.right)));
+  ok('C13 a block that ends weeks before its meet has its own action', c13.some(x => x.act));
+  await p.click('.dk-season-act'); await p.waitForTimeout(600);
+  ok('C13 the action opens the plan back from the meet', await p.evaluate(() => !!document.querySelector('.dk-veil, .ui-sheet-veil, [role=dialog]')));
+  ok('C13 no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();
 }
 

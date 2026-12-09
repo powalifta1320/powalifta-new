@@ -9578,7 +9578,10 @@ function openGoalModal(athleteId) {
   ensureGoalModal();
   window._goalAthleteId = athleteId || null;
   GOAL_LIFTS.forEach(l => {
-    const best = athleteId && typeof trainingMaxE1RM === 'function' ? trainingMaxE1RM(athleteId, l) : 0;   // recent, not all-time
+    // Recent, not all-time; with nothing logged, the maxes the lifter's header shows (their program's, else the
+    // intake's: programMaxKg), so the box never asks for numbers the screen behind it already has (WIDE-C10).
+    const best = (athleteId && typeof trainingMaxE1RM === 'function' ? trainingMaxE1RM(athleteId, l) : 0)
+      || (athleteId && typeof programMaxKg === 'function' ? programMaxKg(typeof getProgramForAthlete === 'function' ? getProgramForAthlete(athleteId) : null, athleteId, l) : 0);
     const now = document.getElementById('goalNow-' + l);
     const tgt = document.getElementById('goalTgt-' + l);
     if (now) now.value = best ? Math.round(kgToDisplay(best) * 2) / 2 : '';
@@ -17498,7 +17501,11 @@ function _sheetCells(line, delim) {
 // rack pulls; trap bar) stays an accessory under its own name, so it never moves the competition e1RM.
 function matchExercise(name) {
   const n = String(name || '').replace(/\s+/g, ' ').trim();
-  const s = n.toLowerCase().replace(/[-_]+/g, ' ').replace(/\bpause\b/g, 'paused').replace(/\bcg\b/g, 'close grip');
+  let s = n.toLowerCase().replace(/[-_]+/g, ' ').replace(/\bpause\b/g, 'paused').replace(/\bcg\b/g, 'close grip');
+  // Coach shorthand (WIDE-C12): bp, ohp, sumo, and the start of a main lift typed alone (squ, ben, dea).
+  if (/\bohp\b/.test(s)) return { lift: 'push', variant: '', exerciseName: n.replace(/\bohp\b/i, 'Overhead press') };
+  s = s.replace(/\bbp\b/g, 'bench').replace(/^sumo$/, 'sumo deadlift').replace(/^(sq|squ|squa)$/, 'squat').replace(/^(ben|benc)$/, 'bench').replace(/^(dea|dead|deadl\w*)$/, 'deadlift');
+  if (/^close grip$/.test(s)) s = 'close grip bench';
   const variantOf = (lift) => Object.keys(VARIANTS[lift]).find(v => v !== 'Competition' && s.includes(v.toLowerCase())) || 'Competition';
   if (/\brdl\b|romanian/.test(s)) return { lift: 'deadlift', variant: 'RDL', exerciseName: '' };
   if (/front squat|hack squat|split squat|goblet|leg press|lunge|leg curl|leg extension|calf|hip thrust|glute|hamstring|\bquad/.test(s)) return { lift: 'legs', variant: '', exerciseName: n };

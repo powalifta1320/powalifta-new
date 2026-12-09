@@ -5037,14 +5037,17 @@ async function saveProgramAsTemplate(prog, name) {
 window.saveProgramAsTemplate = saveProgramAsTemplate;
 
 let _applyTplTarget = null;
-function openApplyTemplate(tpl) {
+// pick: the lifters it was opened for (a lifter's page, the roster's ticks): ticked and listed first, so the coach
+// sees who gets it without scrolling a list of everyone (WIDE-C09).
+function openApplyTemplate(tpl, pick) {
   _applyTplTarget = tpl;
+  pick = Array.isArray(pick) ? pick : [];
   document.getElementById('applyTplName').textContent = '“' + (tpl.name || 'this template') + '”';
   const list = document.getElementById('applyTplList');
   list.innerHTML = '';
   const allCb = document.getElementById('applyTplAll');
   allCb.checked = false;
-  const myAth = Store.get().athletes.filter(a => a.coachId === user.id);
+  const myAth = Store.get().athletes.filter(a => a.coachId === user.id).sort((a, b) => (pick.includes(b.id) ? 1 : 0) - (pick.includes(a.id) ? 1 : 0));
   if (!myAth.length) {
     allCb.disabled = true;
     list.appendChild(el('div', { class: 'cohort-empty' }, 'No lifters yet: invite one first, then assign templates in bulk.'));
@@ -5055,6 +5058,7 @@ function openApplyTemplate(tpl) {
       const hasProg = programs.some(p => p.athleteId === a.id);
       const row = el('label', { class: 'cohort-row' });
       const cb = el('input', { type: 'checkbox', class: 'cohort-cb', value: a.id });
+      if (pick.includes(a.id)) { cb.checked = true; row.classList.add('is-on'); }
       cb.addEventListener('change', () => { row.classList.toggle('is-on', cb.checked); updateApplyTplCount(); });
       row.appendChild(cb);
       row.appendChild(el('span', { class: 'cohort-name' }, a.name));

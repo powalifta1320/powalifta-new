@@ -2527,12 +2527,21 @@
     b.appendChild(E('span', {}, 'Exercise'));
     b.addEventListener('click', function () {
       if (!commitOpen()) return;
-      var inp = E('input', { type: 'text', class: 'bg-addex-in', placeholder: 'Paused bench 4x4 @7', 'aria-label': 'Exercise to add to ' + d.name + ', with its sets', autocomplete: 'off', spellcheck: 'false' });
+      var inp = E('input', { type: 'text', class: 'bg-addex-in', placeholder: 'Paused bench 4x4 @7', 'aria-label': 'Exercise to add to ' + d.name + ', with its sets', autocomplete: 'off', spellcheck: 'false', list: 'bgAddexList' });
+      // Suggestions as the coach types (WIDE-C12): this block's own exercises first, then the main lifts' variants and
+      // the accessories (pickerItems), from the browser's own list. The sets typed after the name stay as typed.
+      var dl = document.getElementById('bgAddexList');
+      if (!dl) { dl = E('datalist', { id: 'bgAddexList' }); document.body.appendChild(dl); }
+      var seenT = {}, opts = [];
+      (prog.weeks || []).forEach(function (w) { (w.days || []).forEach(function (dd) { (dd.exercises || []).forEach(function (e) { var t = titleOf(e); if (t && !seenT[t.toLowerCase()]) { seenT[t.toLowerCase()] = 1; opts.push(t); } }); }); });
+      pickerItems({}).forEach(function (x) { if (x.title && !seenT[x.title.toLowerCase()]) { seenT[x.title.toLowerCase()] = 1; opts.push(x.title); } });
+      dl.innerHTML = '';
+      opts.slice(0, 80).forEach(function (t) { dl.appendChild(E('option', { value: t })); });
       box.replaceChild(inp, b);
       inp.focus();
       var done = false;
       var close = function () { if (done) return; done = true; if (inp.isConnected) box.replaceChild(b, inp); };
-      inp._commit = function () {
+      inp._commit = function (how) {
         var v = inp.value.trim();
         if (!v) { close(); return true; }
         var typed = splitTyped(v), name = typed.name.replace(/\bpause\b/i, 'Paused').replace(/\bcg\b/i, 'Close Grip').replace(/\bclose-grip\b/i, 'Close Grip');
@@ -2561,12 +2570,14 @@
           if (nr) { S.bg.sel = { r: S.bg.flat.indexOf(nr), c: first, k: nr.key }; S.bg.anchor = S.bg.sel; }
           bgFocus();
           bgMsg(name + ' added to ' + plural(ops.length, 'week') + (sets.length ? '' : ': write its sets in each week') + '. ' + undoKey() + ' undoes it');
+          // The box opens again for the next exercise (Enter on an empty one, or Esc, closes it).
+          if (how === 'enter') setTimeout(function () { var nb = document.querySelector('.bg-addex-btn[data-k="bgadd|' + d.di + '"]'); if (nb && nb.isConnected) nb.click(); }, 0);
         }
         return true;
       };
       inp.addEventListener('keydown', function (e) {
         e.stopPropagation();
-        if (e.key === 'Enter') { e.preventDefault(); inp._commit(); }
+        if (e.key === 'Enter') { e.preventDefault(); inp._commit('enter'); }
         else if (e.key === 'Escape') { e.preventDefault(); close(); }
       });
       inp.addEventListener('blur', function () { if (!done && !inp.value.trim()) close(); });
