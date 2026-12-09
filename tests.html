@@ -12983,7 +12983,25 @@ group('lifter daily (lifter-daily.js)');
   test('next week: every rep at or under the target RPE -> one step up', () => {
     const c = LD.nextWeekCalls({ week: wk(1, [done(140, 5, 7.5), done(140, 5, 8)]), nextWeek: wk(2, [plan(142.5), plan(142.5)]), stepKg: 2.5 });
     eq(c.length, 1); eq(c[0].dir, 'up'); eq(c[0].fromKg, 142.5); eq(c[0].toKg, 145);
-    eq(c[0].reason, 'All 10 reps at or under RPE 8');
+    eq(c[0].reason, 'All 10 reps hit, rated RPE 7.5 to 8, at or under the 8 written');
+  });
+  test('WALK2-F5 next week: the reason is rated against written, each set against its own target', () => {
+    // all at target
+    const at = LD.nextWeekCalls({ week: wk(1, [done(140, 5, 8), done(140, 5, 8)]), nextWeek: wk(2, [plan(142.5)]), stepKg: 2.5 });
+    eq(at[0].dir, 'up'); eq(at[0].reason, 'All 10 reps hit, rated RPE 8, at or under the 8 written');
+    // walk 2: rated 6.5 and 7 against targets 6 to 7 (each at or under its own): up, and never "under RPE 6"
+    const mix = LD.nextWeekCalls({ week: wk(1, [done(90, 5, 6, { rpe: 6 }), done(90, 5, 6.5, { rpe: 7 }), done(90, 5, 7, { rpe: 7 })]), nextWeek: wk(2, [plan(92.5)]), stepKg: 2.5 });
+    eq(mix[0].dir, 'up'); eq(mix[0].reason, 'All 15 reps hit, rated RPE 6 to 7 against 6 to 7 written, each set at or under its own');
+    assert(!/at or under RPE 6\b/.test(mix[0].reason), 'not the lowest target as if it were every set\'s');
+    // half a point over one set's target: hold, and it names that set
+    const half = LD.nextWeekCalls({ week: wk(1, [done(140, 5, 8), done(140, 5, 8.5)]), nextWeek: wk(2, [plan(142.5)]) });
+    eq(half[0].dir, 'hold'); eq(half[0].reason, 'Set 2 felt RPE 8.5, planned 8');
+    // the target is each set's own: 8.5 is fine against a set written @9
+    const own = LD.nextWeekCalls({ week: wk(1, [done(140, 5, 7, { rpe: 7 }), done(140, 5, 8.5, { rpe: 9 })]), nextWeek: wk(2, [plan(142.5)]) });
+    eq(own[0].dir, 'up');
+    // unrated sets present: never counted as easy
+    const un = LD.nextWeekCalls({ week: wk(1, [done(140, 5, 7), done(140, 5, null)]), nextWeek: wk(2, [plan(142.5)]) });
+    eq(un[0].dir, 'hold'); eq(un[0].reason, 'A set has no RPE');
   });
   test('next week: over the target or reps missed -> hold; two weeks over -> one step down', () => {
     const over = wk(1, [done(140, 5, 9.5)]);

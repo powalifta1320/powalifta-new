@@ -108,7 +108,7 @@
     var sets = [];
     ((week && week.days) || []).forEach(function (d) { (d.exercises || []).forEach(function (e) { if (exKey(e) === key) (e.sets || []).forEach(function (s) { if (!s.extra && !s.attempt) sets.push(s); }); }); });
     if (!sets.length) return null;
-    var reps = 0, over = null, short = null, skipped = 0, unrated = 0, target = null;
+    var reps = 0, over = null, short = null, skipped = 0, unrated = 0, target = null, rLo = null, rHi = null, tLo = null, tHi = null;
     sets.forEach(function (s, i) {
       if (!s.completed) { skipped++; return; }
       reps += num(s.reps);
@@ -118,6 +118,8 @@
       if (t != null) target = target == null ? t : Math.min(target, t);
       if (r == null) { unrated++; return; }
       if (t != null && r > t + 0.25 && !over) over = { set: i + 1, rpe: r, target: t };
+      // WALK2-F5: what was rated and what was written, each as the range it spans (the reason says both).
+      if (t != null) { rLo = rLo == null ? r : Math.min(rLo, r); rHi = rHi == null ? r : Math.max(rHi, r); tLo = tLo == null ? t : Math.min(tLo, t); tHi = tHi == null ? t : Math.max(tHi, t); }
     });
     var top = sets.reduce(function (m, s) { return Math.max(m, planOf(s)); }, 0);
     if (skipped) return { kind: 'hold', why: skipped === 1 ? 'A set was skipped' : skipped + ' sets were skipped', top: top };
@@ -125,7 +127,11 @@
     if (over) return { kind: 'hold', why: 'Set ' + over.set + ' felt RPE ' + over.rpe + ', planned ' + over.target, top: top, over: true };
     if (unrated) return { kind: 'unrated', why: unrated === 1 ? 'A set has no RPE' : unrated + ' sets have no RPE', top: top };
     if (target == null) return { kind: 'unrated', why: 'No target RPE written', top: top };
-    return { kind: 'up', why: 'All ' + reps + ' reps at or under RPE ' + target, top: top };
+    // WALK2-F5: the true comparison. It said "at or under RPE 6" (the lowest target of the week) when sets were rated
+    // 6.5 and 7 against targets of 7: each set is held to its own written RPE, and the reason says so.
+    var span = function (lo, hi) { return lo === hi ? String(lo) : lo + ' to ' + hi; };
+    return { kind: 'up', why: 'All ' + reps + ' reps hit, rated RPE ' + span(rLo, rHi) + (tLo === tHi && rHi <= tHi
+      ? ', at or under the ' + tHi + ' written' : ' against ' + span(tLo, tHi) + ' written, each set at or under its own'), top: top };
   }
   function nextWeekCalls(o) {
     o = o || {};
