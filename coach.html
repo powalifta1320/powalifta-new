@@ -5166,7 +5166,19 @@ async function applyTemplateToLifters(tpl, ids, opts) {
   if (!tpl || !ids || !ids.length) return;
   if (!window.TemplateFit) return commitTemplateToLifters(tpl, ids.map(aid => buildProgramFromTemplate(tpl, aid)), opts);
   if (opts.beforeToast) { opts.beforeToast(); opts = Object.assign({}, opts, { beforeToast: null }); }   // the picker closes; the review takes over
+  await refreshIntakesFor(ids);
   openTemplateReview(tpl, ids, opts);
+}
+// WALK2-F9: the review works its maxes out the way Write a block does (programMaxKg: the block's own, their training,
+// their intake), but this page's copy of the intakes is the one it opened with: a lifter who joined or sent theirs
+// since read "No maxes yet" here while the block showed them. These lifters' intakes are read fresh first (2.5 s at
+// most; a read that fails keeps what this page has). The demo reads nothing.
+async function refreshIntakesFor(ids) {
+  if (window._demoMode || !ids || !ids.length || !window.DB || typeof DB.listIntakes !== 'function') return;
+  let rows = null;
+  try { rows = await Promise.race([DB.listIntakes(user.id, ids), new Promise(r => setTimeout(() => r(null), 2500))]); } catch (e) { rows = null; }
+  if (!Array.isArray(rows) || rows.readFailed) return;
+  Store.update(s => { s.intakes = (s.intakes || []).filter(i => !ids.includes(i.athleteId)).concat(rows.filter(i => i && ids.includes(i.athleteId))); });
 }
 function openTemplateReview(tpl, ids, opts) {
   const ref = TemplateFit.refMaxes(tpl);

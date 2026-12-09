@@ -323,6 +323,32 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   await p.context().close();
 }
 
+// ---------- WALK2-F9: the template review reads the lifter's intake as it is now, like Write a block ----------
+{
+  const p = await page('coach.html?demo=1#programs');
+  // This page's copy lost Hannah's intake (she sent it after the page opened); the server has it.
+  const r = await p.evaluate(async () => {
+    const a = Store.get().athletes.find(x => /Hannah/.test(x.name));
+    const ik = (Store.get().intakes || []).find(i => i.athleteId === a.id);
+    Store.update(s => { s.intakes = (s.intakes || []).filter(i => i.athleteId !== a.id); });
+    const stale = templateLifterMaxes(a.id);
+    const realList = DB.listIntakes;
+    DB.listIntakes = async (coachId, ids) => (ids.includes(a.id) && ik ? [ik] : []);
+    window._demoMode = false;
+    try { await refreshIntakesFor([a.id]); } finally { window._demoMode = true; DB.listIntakes = realList; }
+    return { had: !!ik, stale, fresh: templateLifterMaxes(a.id) };
+  });
+  ok('F9 Hannah has an intake with maxes in the demo', r.had && r.fresh.squat > 0, JSON.stringify(r));
+  ok('F9 a stale copy had none; read fresh, the review has her maxes', !(r.stale.squat > 0) && r.fresh.squat > 0 && r.fresh.bench > 0 && r.fresh.deadlift > 0, JSON.stringify(r));
+  await click(p, 'button.po-card', 'Hannah Berg');
+  await click(p, 'button', 'Start from a template');
+  await click(p, '#applyTplModal button', 'Apply template', 900);
+  const rev = await p.evaluate(() => (document.querySelector('.tf-modal') || {}).innerText || '');
+  ok('F9 the review names her maxes', /Hannah's maxes: Squat \d/.test(rev) && !/No maxes for Hannah/.test(rev), (rev.match(/Hannah's maxes[^\n]*/) || [''])[0]);
+  ok('F9 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
 await b.close();
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
