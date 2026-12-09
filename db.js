@@ -861,6 +861,9 @@ function mapDbReaction(r) {
 }
 // Every migration these fallbacks wait for is in production (audit 9 Dec, TRUTH-28): when one fires now it is a real
 // gap (a dropped column, a renamed function, a bug), so it is reported to client_errors as well as tolerated.
+// programs.athlete_id is unique: an insert for a lifter who already has a program (WALK2-F1).
+const _isSlotTaken = (error) => !!error && (String(error.code) === '23505' || /duplicate key/i.test(String(error.message || ''))) &&
+  /programs_athlete_id_key|athlete_id/i.test(String(error.message || '') + ' ' + String(error.details || ''));
 const _isNotReady = (error) => {
   const s = String((error && (error.message || error.details)) || '') + ' ' + (error && error.code);
   const hit = /does not exist|could not find|schema cache|PGRST20[0-9]|42P01|42703|42883/i.test(s);
@@ -2562,7 +2565,7 @@ const DB = {
     let base = prog._base || this.programBase(prog.id);
     let mine = { id: prog.id, athleteId: prog.athleteId, coachId: prog.coachId, name: prog.name, weeks: prog.weeks, maxes: prog.maxes, rev: prog.rev, setFields: prog.setFields,
       startsOn: prog.startsOn, meetDate: prog.meetDate };
-    let merged = false, rev, tries = 0, lastSent = sentJson;
+    let merged = false, rev, tries = 0, lastSent = sentJson, slotTried = false, tookSlot = null;
     for (;;) {
       if (++tries > 8) throw new Error('Could not save the program: it kept changing. Try again');
       const row = mapJsProgram(mine);
@@ -2592,6 +2595,27 @@ const DB = {
       if (insertRes.error && 'set_fields' in row && _missingCol(insertRes.error, ['set_fields'])) { _noSetFields = true; continue; }
       if (insertRes.error && !_noProgramRev && _missingCol(insertRes.error, ['rev'])) { _noProgramRev = true; continue; }
       if (insertRes.error && !_noProgramDates && _missingCol(insertRes.error, ['starts_on', 'meet_date'])) { _noProgramDates = true; continue; }
+      // WALK2-F1: the lifter's one program slot holds a program of their own (a training log, a shelf or bought
+      // program, a block kept from an old coach), which their coach can't see. The coach's program takes the slot:
+      // coach_take_program_slot keeps what was logged as the lifter's past block, then this insert goes again. Before
+      // migration-coach-takes-slot runs (or for anyone but the lifter's coach) the save is refused for good, as
+      // e.slotTaken: never queued as "no connection", never said as saved.
+      if (insertRes.error && _isSlotTaken(insertRes.error)) {
+        const uidNow = await this.getUserId();
+        let st = null, rpcErr = null;
+        if (!slotTried && uidNow && mine.coachId === uidNow && mine.athleteId !== uidNow) {
+          slotTried = true;
+          const t = await sb.rpc('coach_take_program_slot', { p_athlete: mine.athleteId });
+          rpcErr = t.error || null;
+          st = rpcErr ? null : ((Array.isArray(t.data) ? t.data[0] : t.data) || {});
+          if (st && (st.status === 'taken' || st.status === 'free')) { tookSlot = { blockId: st.block_id || null }; continue; }
+        }
+        const e = new Error('The lifter already has a program of their own');
+        e.slotTaken = true;
+        e.notReady = !!(rpcErr && _isNotReady(rpcErr));
+        e.needsArchive = !!(st && st.status === 'needs_archive');
+        throw e;
+      }
       if (insertRes.error) throw insertRes.error;
       if (!_noProgramRev) rev = typeof row.rev === 'number' ? row.rev : 0;
       break;
@@ -2606,8 +2630,10 @@ const DB = {
     if (merged) { if (mine.startsOn !== undefined) dates.startsOn = _isoOrNull(mine.startsOn); if (mine.meetDate !== undefined) dates.meetDate = _isoOrNull(mine.meetDate); }
     if (typeof programWriteLanded === 'function') programWriteLanded(prog, sentJson, written, rev, merged, dates);
     else if (typeof rev === 'number') prog.rev = rev;
-    return { rev, merged };
+    return { rev, merged, tookSlot };
   },
+  // WALK2-F1: a save refused because the lifter's one program slot is taken (programs.athlete_id is unique).
+  isSlotTaken(e) { return !!(e && (e.slotTaken || _isSlotTaken(e))); },
   async getProgramRow(id) {
     const { data, error } = await sb.from('programs').select('*').in('id', [id]).limit(1);
     if (error) throw error;
@@ -3671,6 +3697,15 @@ const DB = {
             if (again && again.action === 'same') { results.push(Object.assign({ athlete_id: x.athlete_id, status: 'same', program_id: fresh.id, rev: fresh.rev }, meta[x.athlete_id])); continue; }
             if (again) { next.push(again); continue; }
           }
+        }
+        // WALK2-F1: a first team program refused because the lifter's one slot holds their own program (their coach
+        // can't see it, so the plan said create): make room once (coach_take_program_slot keeps what they logged as a
+        // past block) and send that row again. Without the function it stays 'denied'.
+        if (x.status === 'denied' && row && row.action === 'create' && !(meta[x.athlete_id] && meta[x.athlete_id].slotTried) && round < 3) {
+          meta[x.athlete_id] = Object.assign({}, meta[x.athlete_id], { slotTried: true });
+          const t = await sb.rpc('coach_take_program_slot', { p_athlete: x.athlete_id });
+          const st = t.error ? null : ((Array.isArray(t.data) ? t.data[0] : t.data) || {});
+          if (st && (st.status === 'taken' || st.status === 'free')) { next.push(row); continue; }
         }
         const out = Object.assign({}, x, meta[x.athlete_id] || {});
         if ((x.status === 'updated' || x.status === 'created') && row) {

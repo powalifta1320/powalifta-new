@@ -4390,6 +4390,15 @@ function dkPaintPbHead() {
   var n = dkPbChanges(prog).length;
   slot.innerHTML = '';
   var first = slot.dataset.first;
+  // WALK2-F1: never "Saved" for a save the server didn't take (app.js programSaveState).
+  var ss = typeof programSaveState === 'function' ? programSaveState(prog.id) : null;
+  if (ss && (ss.state === 'refused' || ss.state === 'failed')) {
+    var bad = el('span', { class: 'dk-state', role: 'status' }, ss.state === 'refused' ? 'Not saved · ' + first + ' doesn\'t see it' : 'Not saved yet · it goes up when you\'re back online');
+    dkTip(bad, ss.why || 'No connection: kept on this computer and sent when it\'s back');
+    slot.appendChild(bad);
+    if (ss.state === 'refused') slot.appendChild(dkBtn('Save again', { cls: 'is-quiet', onClick: function () { persistProgram(prog.id); } }));
+    return;
+  }
   if (!n) {
     var st = el('span', { class: 'dk-state', role: 'status' }, 'Saved · ' + first + ' sees it');
     dkTip(st, 'Saved as you type. ' + first + ' already sees every edit; nothing new since the last heads-up.');
@@ -4406,6 +4415,7 @@ function dkPaintPbHead() {
   dkTip(b, 'Saved as you type: ' + first + ' already sees ' + (n === 1 ? 'it' : 'them') + '. Notify sends a heads-up about the ' + n + (n === 1 ? ' edit' : ' edits') + ' since the last one.');
   slot.appendChild(b);
 }
+if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('powa:program-save', function () { try { dkPaintPbHead(); } catch (e) {} });
 // Exercises edited since the last heads-up carry a small ink mark until it goes out.
 function dkPbMarkEdited() {
   var aid = dkPbAthleteId(), prog = dkProgOf(aid);
@@ -4457,7 +4467,7 @@ function dkBlankBlock(athleteId) {
   var prog = { id: uid('prog'), athleteId: athleteId, coachId: me, name: 'New block', startsOn: start, weeks: weeks };
   if (meetD && nWeeks > 4) prog.meetDate = meetD;
   Store.update(function (s) { s.programs = s.programs.filter(function (p) { return p.athleteId !== athleteId; }).concat([prog]); });
-  if (!window._demoMode) DB.upsertProgram(prog).catch(function (e) { console.error(e); toast('Could not save the program'); });
+  if (!window._demoMode) saveProgramNow(prog);   // WALK2-F1: the state line and the toast say what really happened
   try { activeWeekIdx = 0; } catch (e) {}
   _dk.pbWk = { prog: prog.id, wi: 0 };
   loadProgram();

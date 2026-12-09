@@ -3424,19 +3424,29 @@ function persistProgram(programId) { if (typeof window.deskOnPersist === 'functi
     keepWeeksDraftsTrailing(prog.weeks);   // drafts stay last, whichever path wrote the weeks (switch or not)
     _progSaving[programId] = (_progSaving[programId] || 0) + 1;   // the live merge reads this too
     _progSaveSay(programId, 'saving');
-    let ok = true;
+    let ok = true, refused = false;
     try { await DB.upsertProgram(prog); }
     catch (e) {
       ok = false;
       console.error('persistProgram', e);
+      // WALK2-F1: the lifter's one program slot holds their own program and the server can't make room yet. Retrying
+      // can't help, so it is not queued as "no connection": the coach is told what happened, and the save state says
+      // so (the desk's "Saved" line reads it). Their block stays on this screen; saving again retries.
+      if (DB.isSlotTaken && DB.isSlotTaken(e)) {
+        refused = true;
+        _progSaveWhy[programId] = programSlotTakenText(prog, e);
+        toast(_progSaveWhy[programId]);
+      } else {
       // The copy carries the version it was edited from, so the replay can merge instead of overwrite.
       _enqueueOutbox('program', Object.assign({}, prog, { _base: (DB.programBase && DB.programBase(prog.id)) || prog._base || null }), 'program:' + prog.id);
       _askCodeIfRefused(e).then((asked) => { if (!asked) toast('No connection: saved on this device, will sync'); });   // two-factor turned on elsewhere: the code instead
+      }
     } finally {
       if (!--_progSaving[programId]) delete _progSaving[programId];
     }
+    if (ok) delete _progSaveWhy[programId];
     if (_progSaveAgain[programId]) { delete _progSaveAgain[programId]; if (!_persistTimers['prog_' + programId]) run(); return; }
-    if (!_persistTimers['prog_' + programId]) _progSaveSay(programId, ok ? 'saved' : 'failed');
+    if (!_persistTimers['prog_' + programId]) _progSaveSay(programId, ok ? 'saved' : refused ? 'refused' : 'failed');
   };
   _persistTimers['prog_' + programId] = setTimeout(run, delay);
   _persistRuns['prog_' + programId] = run;
@@ -3444,10 +3454,53 @@ function persistProgram(programId) { if (typeof window.deskOnPersist === 'functi
 const _progSaving = {};
 const _progSaveAgain = {};
 const _persistRuns = {};
-// The save's state for a screen that shows it (the solo builder's "Saved" tick): waiting | saving | saved | failed.
+// The save's state for a screen that shows it (the solo builder's "Saved" tick): waiting | saving | saved | failed |
+// refused (WALK2-F1: the server turned it down for a reason a retry can't fix; programSaveState(id).why says it).
+const _progSaveState = {};
+const _progSaveWhy = {};
 function _progSaveSay(programId, state) {
-  try { window.dispatchEvent(new CustomEvent('powa:program-save', { detail: { id: programId, state } })); } catch (e) {}
+  _progSaveState[programId] = state;
+  try { window.dispatchEvent(new CustomEvent('powa:program-save', { detail: { id: programId, state, why: _progSaveWhy[programId] || '' } })); } catch (e) {}
 }
+// The last save's state for a program (none yet: null), and why it was refused.
+function programSaveState(programId) {
+  if (!_progSaveState[programId]) return null;
+  return { state: _progSaveState[programId], why: _progSaveWhy[programId] || '' };
+}
+window.programSaveState = programSaveState;
+// What a coach is told when their lifter's one program slot is held by the lifter's own program. Pure: tested.
+function programSlotTakenText(prog, e) {
+  const a = ((typeof Store !== 'undefined' && Store.get().athletes) || []).find(x => x && prog && x.id === prog.athleteId);
+  const name = a && a.name ? String(a.name).trim().split(/\s+/)[0] : 'This lifter';
+  if (e && e.needsArchive) return name + ' has training logged in a program of their own, and it can\'t be kept as a past block yet, so yours wasn\'t saved. Nothing reached ' + name + '.';
+  return name + ' already has a program of their own, so yours wasn\'t saved and ' + name + ' doesn\'t see it. Saving over it needs a database update that isn\'t on yet.';
+}
+// One program saved now (not after the typing pause), with the same truthful outcome as persistProgram: saved, queued
+// for when the connection is back, or refused with the reason (WALK2-F1: the coach paths said "Saved on this device"
+// without queueing it, or nothing at all). Resolves { ok, refused, tookSlot }.
+async function saveProgramNow(prog) {
+  if (window._demoMode || !prog || !prog.id) return { ok: true };
+  _progSaveSay(prog.id, 'saving');
+  try {
+    const r = await DB.upsertProgram(prog);
+    delete _progSaveWhy[prog.id];
+    _progSaveSay(prog.id, 'saved');
+    return { ok: true, tookSlot: !!(r && r.tookSlot) };
+  } catch (e) {
+    console.error('saveProgramNow', e);
+    if (DB.isSlotTaken && DB.isSlotTaken(e)) {
+      _progSaveWhy[prog.id] = programSlotTakenText(prog, e);
+      _progSaveSay(prog.id, 'refused');
+      toast(_progSaveWhy[prog.id]);
+      return { ok: false, refused: true };
+    }
+    _enqueueOutbox('program', Object.assign({}, prog, { _base: (DB.programBase && DB.programBase(prog.id)) || prog._base || null }), 'program:' + prog.id);
+    _progSaveSay(prog.id, 'failed');
+    _askCodeIfRefused(e).then((asked) => { if (!asked) toast('No connection: saved on this device, will sync'); });
+    return { ok: false };
+  }
+}
+window.saveProgramNow = saveProgramNow;
 // Send every waiting program save now (the app is being left: 9 Dec audit WIDE-B30).
 function flushProgramSaves() {
   Object.keys(_persistTimers).forEach(k => {
@@ -4553,7 +4606,7 @@ async function flushOutbox() {
   _flushingOutbox = true;
   const attempts = _readOutboxAttempts();
   const failed = [];
-  let synced = 0, dropped = 0;
+  let synced = 0, dropped = 0, refusedWhy = '';
   let codeOwed = null;   // asked once per flush, at the first refusal
   for (let i = 0; i < q.length; i++) {
     const e = q[i];
@@ -4571,6 +4624,15 @@ async function flushOutbox() {
       // Never thrown away (20 Nov): a pain report, a weigh-in, a set ticked on the program or an undo that is
       // dropped is a record that silently disagrees with what the lifter did. After _MAX_OUTBOX_ATTEMPTS it is
       // "stuck" (the Not synced yet sheet names it) and keeps being tried at every send; the count stops there.
+      // WALK2-F1: a refusal no retry can fix (the lifter's program slot is held by their own program) is stuck at
+      // once, with the reason, so the Not synced yet sheet says what failed and offers Try again / Remove.
+      if (e.kind === 'program' && DB.isSlotTaken && DB.isSlotTaken(err)) {
+        e.why = programSlotTakenText(e.payload, err);
+        if ((attempts[e.key] || 0) < _MAX_OUTBOX_ATTEMPTS) refusedWhy = e.why;
+        attempts[e.key] = _MAX_OUTBOX_ATTEMPTS;
+        failed.push(e);
+        continue;
+      }
       const n = (attempts[e.key] || 0) + 1;
       if (n === _MAX_OUTBOX_ATTEMPTS) { console.error('flushOutbox: ' + e.kind + ' still not synced after ' + n + ' tries', e.key, msg); dropped++; }
       attempts[e.key] = Math.min(n, _MAX_OUTBOX_ATTEMPTS);
@@ -4590,6 +4652,7 @@ async function flushOutbox() {
   if (synced > 0 && !keep.length && !_readPendingLogs().length) _markSyncDrained();
   if (synced > 0 && !failed.length) toast('Changes synced');
   if (dropped > 0) toast(dropped + (dropped === 1 ? ' change is' : ' changes are') + ' still on this phone, not synced yet. Keep the app open on wifi.');
+  else if (refusedWhy) toast(refusedWhy);
   _refreshConnBanner();
 }
 
@@ -4687,11 +4750,11 @@ function openUnsyncedSheet() {
       : logs.length ? (logs.length === 1 ? 'This set is' : 'These ' + logs.length + ' sets are')
       : (changes.length === 1 ? 'This change is' : 'These ' + changes.length + ' changes are');
     sheet.appendChild(el('p', { class: 'dim', style: 'margin:0 0 12px' },
-      what + ' saved on this phone only. The server has turned ' + (n === 1 ? 'it' : 'them') + ' down ' + _MAX_LOG_ATTEMPTS +
-      ' times. ' + (n === 1 ? 'It stays' : 'They stay') + ' here until ' + (n === 1 ? 'it syncs' : 'they sync') + ' or you remove ' + (n === 1 ? 'it' : 'them') + '.'));
+      what + ' saved on this phone only. The server has turned ' + (n === 1 ? 'it' : 'them') + ' down' +
+      (changes.some(c => c.why) ? ' (the reason is under each one). ' : ' ' + _MAX_LOG_ATTEMPTS + ' times. ') + (n === 1 ? 'It stays' : 'They stay') + ' here until ' + (n === 1 ? 'it syncs' : 'they sync') + ' or you remove ' + (n === 1 ? 'it' : 'them') + '.'));
     const day = (d) => { const x = new Date(String(d) + 'T12:00:00'); return isNaN(x) ? String(d || '') : x.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }); };
     sheet.appendChild(uiList(logs.map(l => uiRow({ title: stuckLogText(l, u).replace(/^[^,]*, /, ''), sub: day(l.date) }))
-      .concat(changes.map(c => uiRow({ title: stuckChangeText(c, u), sub: c.ts ? 'Made ' + new Date(c.ts).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : '' })))));
+      .concat(changes.map(c => uiRow({ title: stuckChangeText(c, u), sub: c.why ? String(c.why) : c.ts ? 'Made ' + new Date(c.ts).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : '' })))));
     const again = el('button', { type: 'button', class: 'btn btn-primary btn-block', style: 'margin-top:14px' }, 'Try again now');
     again.addEventListener('click', () => {
       const a = _readLogAttempts(); logs.forEach(l => { a[l.id] = 0; }); _writeLogAttempts(a);

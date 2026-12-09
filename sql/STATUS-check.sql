@@ -369,6 +369,11 @@ with checks(n, migration, applied) as (values
         and not has_column_privilege('anon', 'public.featured_lifters', 'share_pct', 'select')
         and not has_column_privilege('authenticated', 'public.featured_lifters', 'share_pct', 'select')
         and (to_regprocedure('public.powa_mfa_ok()') is null
-          or exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'featured_lifters' and policyname = 'powa_mfa_aal2')))
+          or exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'featured_lifters' and policyname = 'powa_mfa_aal2'))),
+  (102, 'migration-coach-takes-slot-2026-12-10.sql  (a coach can give a program to their lifter who has one of their own: it is kept as a past block first; WALK2-F1)',
+        to_regprocedure('public.coach_take_program_slot(uuid)') is not null
+        -- has_function_privilege (see row 100): any signed-in caller may run it (it checks the coach itself), anon never
+        and has_function_privilege('authenticated', 'public.coach_take_program_slot(uuid)', 'execute')
+        and not has_function_privilege('anon', 'public.coach_take_program_slot(uuid)', 'execute'))
 )
 select n, migration, applied from checks order by n;

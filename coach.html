@@ -3497,8 +3497,8 @@ async function importUseFor(athleteId, weeks, name, setFields, setCount) {
   if (setFields) prog.setFields = setFields;   // the sheet's tempo / pause / band columns and its own columns
   if (pctRes.noMax.length) setTimeout(() => toast('No max yet for ' + pctRes.noMax.map(l => LIFT_LABELS[l]).join(' and ') + ': those % sets have no load until they log one'), 1600);
   Store.update(st => { st.programs = st.programs.filter(p => p.athleteId !== athleteId); st.programs.push(prog); });
-  if (!window._demoMode) { try { await DB.upsertProgram(prog); } catch (e) { console.error(e); toast('Saved on this device: sync failed'); } }
-  toast('Program ready · ' + setCount + ' sets');
+  const saved = await saveProgramNow(prog);   // WALK2-F1: refused or queued, said as it is
+  if (saved.ok) toast('Program ready · ' + setCount + ' sets');
   activeWeekIdx = 0;
   loadProgram();
   return prog;
@@ -4349,7 +4349,7 @@ async function createProgramFor(athleteId) {
   const newId = uid('prog');
   const newProg = { id: newId, athleteId, coachId: user.id, name: 'New program', weeks: [newWeek(1, 3)] };
   Store.update(s => { s.programs.push(newProg); });
-  try { if (!window._demoMode) await DB.upsertProgram(newProg); } catch (e) { console.error(e); toast('Could not save program'); }
+  await saveProgramNow(newProg);   // WALK2-F1: refused or queued, said as it is
   activeWeekIdx = 0; loadProgram();
 }
 // opts.confirmed: the phone asked already, in the app's own sheet (coach-program.js deleteProgramSheet); opts.athleteId:
@@ -5275,13 +5275,23 @@ async function commitTemplateToLifters(tpl, built, opts) {
     built.forEach(p => s.programs.push(p));
   });
 
-  let failed = 0;
+  let failed = 0, refusedWhy = '';
+  const refusedIds = [];
   if (!window._demoMode) {
     for (const prog of built) {
       try { await DB.upsertProgram(prog); }
-      catch (e) { console.error('apply template →', prog.athleteId, e); failed++; }
+      catch (e) {
+        console.error('apply template →', prog.athleteId, e); failed++;
+        // WALK2-F1: their one program slot is held by their own program and the server can't make room yet. Nothing
+        // reached them, so the block doesn't stay on this screen as if it had.
+        if (DB.isSlotTaken && DB.isSlotTaken(e)) { refusedIds.push(prog.athleteId); refusedWhy = programSlotTakenText(prog, e); }
+      }
     }
   }
+  if (refusedIds.length) Store.update(s => {
+    s.programs = s.programs.filter(p => !(refusedIds.includes(p.athleteId) && built.some(b => b.id === p.id)));
+    ids.forEach((aid, i) => { if (refusedIds.includes(aid) && before[i]) s.programs.push(before[i]); });
+  });
   if (opts.beforeToast) opts.beforeToast();
   const undo = async () => {
     Store.update(s => {
@@ -5303,7 +5313,8 @@ async function commitTemplateToLifters(tpl, built, opts) {
     }
     toast('Put back as it was');
   };
-  if (failed) toast('Applied to ' + (built.length - failed) + ' of ' + built.length + ' – ' + failed + ' failed');
+  if (failed && refusedIds.length === built.length && built.length === 1) toast(refusedWhy);
+  else if (failed) toast('Applied to ' + (built.length - failed) + ' of ' + built.length + ' – ' + failed + ' failed' + (refusedWhy ? '. ' + refusedWhy : ''));
   else toastAction(built.length === 1 ? (tpl.name || 'Template') + ' sent' : ((tpl.name || 'Template') + ' sent to ' + built.length + ' ' + noun), 'Undo', undo, 7000);
 
   // Jump to the builder focused on the first athlete we just assigned.
@@ -5336,8 +5347,8 @@ window.__applyAIProgram = function (program, opts) {
         const prog = Object.assign({}, program, { id: existing ? existing.id : (program.id || uid('prog')), athleteId: a.id, coachId: user.id,
           weeks: weeksWithoutDrafts(JSON.parse(JSON.stringify(program.weeks))), maxes: existing ? existing.maxes || null : null });   // a copy never carries a draft flag
         Store.update(s => { s.programs = s.programs.filter(p => p.athleteId !== a.id); s.programs.push(prog); });
-        if (!window._demoMode) { try { await DB.upsertProgram(prog); } catch (e) { console.error(e); toast('Saved on this device: sync failed'); } }
-        toast('Program inserted for ' + firstOf(a));
+        const saved = await saveProgramNow(prog);   // WALK2-F1: refused or queued, said as it is
+        if (saved.ok) toast('Program inserted for ' + firstOf(a));
         document.querySelector('[data-tab="program"]').click();
         setTimeout(() => { document.getElementById('progAthlete').value = a.id; activeWeekIdx = 0; loadProgram(); }, 60);
         resolve({ ok: true, athleteId: a.id });

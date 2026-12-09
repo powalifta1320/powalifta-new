@@ -1198,12 +1198,47 @@
     b.addEventListener('click', function () { if (commitOpen() && typeof openMaxesSheet === 'function') openMaxesSheet(prog.id, aid); });
     return b;
   }
+  // WALK2-F1: "Saved · Lou sees it" only once the server took the save (app.js programSaveState). A save on its way
+  // says Saving; one queued offline says so; one the server refused says it wasn't saved, why, and Save again.
   function stateEl(prog, wi, a) {
     var draft = isDraft(prog.weeks[wi]);
-    var s = E('span', { class: 'dp-state' + (draft ? ' is-draft' : ''), role: 'status' }, E('i', { class: 'dp-sdot', 'aria-hidden': 'true' }), E('span', {}, draft ? 'Draft' : 'Saved', E('span', { class: 'dp-state-x' }, draft ? ' · only you see it' : ' · ' + first(a.name) + ' sees it')));
+    var ss = typeof programSaveState === 'function' ? programSaveState(prog.id) : null;
+    var st = ss ? ss.state : 'saved';
+    var s;
+    if (st === 'refused' || st === 'failed') {
+      var refused = st === 'refused';
+      s = E('span', { class: 'dp-state is-bad', role: 'status', 'data-prog': prog.id, 'data-wi': String(wi) }, E('i', { class: 'dp-sdot', 'aria-hidden': 'true' }),
+        E('span', {}, 'Not saved', E('span', { class: 'dp-state-x' }, refused ? ' · ' + first(a.name) + ' doesn\'t see it' : ' · it goes up when you\'re back online')));
+      tip(s, refused ? (ss.why || 'The server turned this save down') : 'No connection: kept on this computer and sent when it\'s back');
+      if (refused) {
+        var again = E('button', { type: 'button', class: 'dk-btn is-quiet dp-state-again' }, 'Save again');
+        again.addEventListener('click', function () { if (typeof persistProgram === 'function') persistProgram(prog.id); });
+        s.appendChild(again);
+      }
+      return s;
+    }
+    if (st === 'waiting' || st === 'saving') {
+      s = E('span', { class: 'dp-state', role: 'status', 'data-prog': prog.id, 'data-wi': String(wi) }, E('i', { class: 'dp-sdot', 'aria-hidden': 'true' }), E('span', {}, 'Saving…'));
+      return s;
+    }
+    s = E('span', { class: 'dp-state' + (draft ? ' is-draft' : ''), role: 'status', 'data-prog': prog.id, 'data-wi': String(wi) }, E('i', { class: 'dp-sdot', 'aria-hidden': 'true' }), E('span', {}, draft ? 'Draft' : 'Saved', E('span', { class: 'dp-state-x' }, draft ? ' · only you see it' : ' · ' + first(a.name) + ' sees it')));
     tip(s, draft ? 'Week ' + wn(prog, wi) + ' is your draft: ' + first(a.name) + ' sees it once you publish it' : 'Saved as you type: ' + first(a.name) + ' sees every change in the app');
     return s;
   }
+  // The state line follows each save as it lands (not only on the next paint).
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('powa:program-save', function (ev) {
+    var id = ev && ev.detail && ev.detail.id;
+    if (!id) return;
+    document.querySelectorAll('.dp-state[data-prog]').forEach(function (n) {
+      if (n.getAttribute('data-prog') !== String(id)) return;
+      var prog = (Store.get().programs || []).find(function (p) { return p.id === id; });
+      var a = prog && athleteOf(prog.athleteId);
+      if (!prog || !a) return;
+      var wi = Number(n.getAttribute('data-wi')) || 0;
+      if (!prog.weeks[wi]) wi = 0;
+      if (prog.weeks[wi]) n.replaceWith(stateEl(prog, wi, a));
+    });
+  });
   // Week | Block: the week day by day, or each lift across the block (V).
   function viewSeg() {
     var seg = E('div', { class: 'dk-seg dp-vseg', role: 'radiogroup', 'aria-label': 'View' });

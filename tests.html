@@ -5980,6 +5980,16 @@ test('weigh-in date: tomorrow is refused, today and the past are fine', () => {
   eq(stuckChangeText({ kind: 'pain', payload: { bodyPart: 'Low back', severity: 6, day: '2026-11-20' } }, 'kg'), 'Pain report: Low back 6/10, 2026-11-20');
   eq(stuckChangeText({ kind: 'deleteLog', payload: { id: 'x' } }, 'kg'), 'A set you undid (still on your account until this syncs)');
   eq(stuckChangeText({ kind: 'mystery' }, 'kg'), 'A change');
+  // WALK2-F1: what a coach is told when the lifter's one program slot holds their own program.
+  {
+    const keep = Store.get();
+    Store.set(Object.assign({}, keep, { athletes: [{ id: 'ath-lou', name: 'Lou Reyes' }] }));
+    eq(programSlotTakenText({ athleteId: 'ath-lou' }, {}), 'Lou already has a program of their own, so yours wasn\'t saved and Lou doesn\'t see it. Saving over it needs a database update that isn\'t on yet.');
+    assert(/can't be kept as a past block yet/.test(programSlotTakenText({ athleteId: 'ath-lou' }, { needsArchive: true })), 'needs_archive says why');
+    assert(/^This lifter /.test(programSlotTakenText({ athleteId: 'nobody' }, {})), 'no name: "This lifter"');
+    assert(!/Saved/.test(programSlotTakenText({ athleteId: 'ath-lou' }, {})), 'never says Saved');
+    Store.set(keep);
+  }
 
   // CURRENT STRENGTH (progCurrentAt / progCurrentWeeks): six weeks, can fall, a lift not trained lately keeps its value.
   {

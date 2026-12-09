@@ -1702,6 +1702,10 @@ html.desk body.powa-app input.dp-bname:focus { background: var(--bg) !important;
 .dp-state { display: inline-flex; align-items: center; gap: 7px; font: var(--fw-2) var(--fs-1)/1 var(--font-body); color: var(--text-2); white-space: nowrap; }
 .dp-sdot { width: 7px; height: 7px; border-radius: 50%; background: var(--dk-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dk-ok) 18%, transparent); }
 .dp-state.is-draft .dp-sdot { background: var(--text-3); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text-3) 18%, transparent); }
+/* WALK2-F1: a save the server turned down (or one waiting for the network) says so in the alert colour, with Save again */
+.dp-state.is-bad { color: var(--text-1); }
+.dp-state.is-bad .dp-sdot { background: var(--brand-red, #ff2d3f); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand-red, #ff2d3f) 18%, transparent); }
+.dp-state .dp-state-again { height: 26px; padding: 0 10px; margin-left: 4px; }
 .dp-vseg { border-radius: var(--r-2); padding: 2px; }
 .dp-vseg .dk-seg-btn { height: 26px; border-radius: calc(var(--r-2) - 2px); padding: 0 12px; color: var(--text-2); }
 
