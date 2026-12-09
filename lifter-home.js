@@ -728,7 +728,7 @@
       if (l.text) said.appendChild(el('p', { class: 'lh-note' }, l.text));
       if (l.voice) said.appendChild(el('div', { class: 'lh-voice' }, PowaVoice.player(l.voice.meta, { messageId: l.voice.id, compact: true })));
       said.appendChild(el('p', { class: 'lh-when' }, l.kind + (isIso(d10(l.at)) ? ', ' + dayText(d10(l.at)) : '')));
-    } else said.appendChild(el('p', { class: 'lh-quiet' }, 'Nothing from ' + first + ' yet. Say hello below.'));
+    } else said.appendChild(el('p', { class: 'lh-quiet' }, 'No messages yet. Say hi to ' + first + '.'));
     card.appendChild(said);
 
     var live = typeof msgThreadLive === 'function' ? msgThreadLive(c.id, u.id) : true;
