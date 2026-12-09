@@ -1266,7 +1266,12 @@
     var sub = panel.querySelector('.ai-head-sub');
     var backend = 'mock';   // 'live' | 'demo' | 'mock' — where answers come from
 
+    // TRUTH-25: a live failure is remembered for this tab (sessionStorage), so the label never says Live while
+    // the answers come from the device.
+    function liveFailed() { try { sessionStorage.setItem('powa-ai-down', String(Date.now())); } catch (e) {} }
+    function liveFailedLately() { try { var t = Number(sessionStorage.getItem('powa-ai-down')); return t > 0 && Date.now() - t < 15 * 60000; } catch (e) { return false; } }
     function setMode(mode) {
+      if (mode === 'mock' && backend === 'live') liveFailed();
       backend = mode;
       if (mode === 'live') {
         pill.className = 'ai-mode-pill live'; pill.textContent = 'Live';
@@ -1328,7 +1333,11 @@
       if (window._demoMode) { setMode('demo'); return; }
       if (!LIVE_BACKEND || !window.DB || typeof DB.getSession !== 'function') return;
       DB.getSession().then(function (s) {
-        if (s && s.access_token) { LIVE = true; setMode('live'); }
+        if (!(s && s.access_token)) return;
+        LIVE = true;
+        // The live assistant failed in this tab in the last 15 minutes: don't claim "Live AI" again on a reload,
+        // only to fall back on the first question (9 Dec audit TRUTH-25).
+        if (liveFailedLately()) { liveDown = true; setMode('mock'); } else setMode('live');
       }).catch(function () { /* stay mock */ });
     })();
 
@@ -1481,7 +1490,7 @@
         }
         liveReply(history.slice(), function (text) { answer(text); }, function (err, isRateLimit) {
           liveDown = true;
-          if (!isRateLimit) setMode('mock');
+          setMode('mock');
           answerLocal();
         }, supportPrompt(q));
         return;
@@ -1518,6 +1527,7 @@
             // Daily cap: stay on the model conceptually, just report it.
             answer(err + "\n\nIn the meantime I can still pull numbers from your data. Ask away.");
             liveDown = true;            // route the rest of this session to mock
+            setMode('mock');            // and say so (TRUTH-25: the label kept saying Live AI)
             return;
           }
           // Transient failure → drop to mock for the rest of the session.
