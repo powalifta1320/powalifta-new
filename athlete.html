@@ -9287,8 +9287,10 @@ function renderMarketplaceList() {
     const e = el('div', { class: 'empty' });
     const ic = el('div', { class: 'empty-icon' }); ic.innerHTML = ICONS.bar;
     e.appendChild(ic);
-    e.appendChild(el('h3', {}, 'No programs match your filters'));
-    e.appendChild(el('p', {}, 'Try a different category, or clear the search.'));
+    // LIFTER-16: blame the filters only when there are some.
+    const filtered = !!(cat || search);
+    e.appendChild(el('h3', {}, filtered ? 'No programs match your filters' : 'No programs here yet'));
+    e.appendChild(el('p', {}, filtered ? 'Try a different category, or clear the search.' : 'Coaches\' programs show up here once they are published. Check back soon.'));
     area.appendChild(e);
     return;
   }
