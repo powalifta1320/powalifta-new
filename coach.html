@@ -35,6 +35,7 @@
 <link rel="stylesheet" href="coach-ui.css"><!-- the coach side's new screens (coach-home.js): Home on the desk and the phone -->
 <link rel="stylesheet" href="desk-day.css"><!-- the coach's day on the laptop (desk-day.js): Training today, This week, Wins, Check-ins; a lifter's week, meet plan, readiness, history; html.desk only -->
 <link rel="stylesheet" href="desk-lifters.css"><!-- Lifters and a lifter's page on the laptop, as the website's coach desk draws them (coach-lifters.js); html.desk only -->
+<link rel="stylesheet" href="desk-programs.css"><!-- Programs on the laptop, as the website's coach desk draws it (desk-program.js): the head, "The block", the week and block sheets; html.desk only -->
 <link rel="stylesheet" href="challenges.css"><!-- COACH CHALLENGES: the challenge card, its board and New challenge (challenges.js) -->
 <link rel="stylesheet" href="coach-app.css"><!-- the iPhone app's coach screens (28 Oct): Home, Lifters, a lifter, Programs (coach-app.js, coach-program.js); never the laptop desk -->
 <link rel="stylesheet" href="notify.css"><!-- ALLOW NOTIFICATIONS: the card for coach Home (notify.js) -->
@@ -2312,6 +2313,7 @@ function _inviteSent(at) {
 }
 
 function openAthleteProgram(athleteId) {
+  if (window.DeskProgram && DeskProgram.forLifter) DeskProgram.forLifter(athleteId);   // the laptop: their block, not the Programs overview
   document.querySelector('[data-tab="program"]').click();
   setTimeout(() => { document.getElementById('progAthlete').value = athleteId; loadProgram(); }, 50);
 }

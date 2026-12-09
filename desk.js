@@ -4095,6 +4095,7 @@ function deskBuilderFrame() {
     sec.insertBefore(list, sec.firstChild);
   }
   dkPaintPbList();
+  if (dkWpOn() && DeskProgram.overview && DeskProgram.overview(sec)) { _dk.pbInfo = null; dkSyncCtx(); return true; }   // the overview (desk-program.js)
   if (_dk.pbMode === 'templates') { _dk.pbInfo = null; dkPaintTemplate(); return true; }
   var aid = dkPbAthleteId(), prog = aid ? dkProgOf(aid) : null;
   // The picked exercise survives a repaint of the same block (the inspector stays on it).
