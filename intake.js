@@ -126,7 +126,7 @@
             var b = a.best[L[0]] || (a.best[L[0]] = { kg: null, reps: 1, when: '' });
             var row = el('div', { class: 'ik-lift' });
             row.appendChild(el('span', { class: 'ik-ln' }, el('i', { class: 'ik-dot l-' + L[0], 'aria-hidden': 'true' }), L[1]));
-            var w = input({ type: 'text', inputmode: 'decimal', placeholder: lb() ? '315' : '140', 'aria-label': L[1] + ' weight in ' + unitTag() }, fromKg(b.kg), function (v) { b.kg = toKg(v); save(); });
+            var w = input({ type: 'text', inputmode: 'decimal', placeholder: (lb() ? { squat: '315', bench: '225', deadlift: '405' } : { squat: '140', bench: '100', deadlift: '180' })[L[0]] || '', 'aria-label': L[1] + ' weight in ' + unitTag() }, fromKg(b.kg), function (v) { b.kg = toKg(v); save(); });
             var r = input({ type: 'text', inputmode: 'numeric', placeholder: '1', 'aria-label': L[1] + ' reps', maxlength: '2' }, b.reps && b.kg ? b.reps : '', function (v) { b.reps = Math.max(1, parseInt(v, 10) || 1); save(); });
             row.appendChild(el('span', { class: 'ik-pair' }, w, el('span', { class: 'ik-u' }, unitTag()), el('span', { class: 'ik-x' }, '×'), r, el('span', { class: 'ik-u' }, 'reps')));
             body.appendChild(row);
@@ -167,7 +167,7 @@
           body.appendChild(chips(PARTS, function (v) { return a.injuries.parts.indexOf(v) >= 0; }, function (v) { var p = a.injuries.parts, i = p.indexOf(v); if (i >= 0) p.splice(i, 1); else p.push(v); save(); }, { multi: true }));
           body.appendChild(area({ placeholder: 'What happened, what still bothers it', 'aria-label': 'About the injury', maxlength: '400' }, a.injuries.note, function (v) { a.injuries.note = v; save(); }));
           body.appendChild(label('What do you want from the next few months?'));
-          body.appendChild(area({ placeholder: 'A 200 kg squat, my first meet, total 500…', 'aria-label': 'Goals', maxlength: '600' }, a.goals, function (v) { a.goals = v; save(); }));
+          body.appendChild(area({ placeholder: lb() ? 'A 405 lb squat, my first meet, total 1,100…' : 'A 200 kg squat, my first meet, total 500…', 'aria-label': 'Goals', maxlength: '600' }, a.goals, function (v) { a.goals = v; save(); }));
           body.appendChild(label('A meet in mind?', 'Optional'));
           var m = a.meet || { name: '', date: '', federation: '' };
           var nm = input({ type: 'text', placeholder: 'Meet name', 'aria-label': 'Meet name', maxlength: '80' }, m.name, function (v) { m.name = v; a.meet = m; save(); });
