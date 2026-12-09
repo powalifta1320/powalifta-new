@@ -126,6 +126,7 @@
 <script src="coach-widget.js"></script>
 <script src="feedback.js"></script>
 <script src="lifter-home.js"></script>
+<script src="lifter-daily.js"></script><!-- LIFTER DAILY: carry forward, the session's ending, next week from this one (tests "lifter daily") -->
 <script>
 /* ===========================================================
    Tiny zero-dependency test framework
@@ -12914,6 +12915,108 @@ group('the coach\'s word on Train after the session (8 Dec)');
     eq(again.detail && again.detail.kind, 'note', 'an edit replaces it');
     eq(Store.get().sessionNotes.length, 1); eq(Store.get().sessionNotes[0].coachComment, 'Edited');
     resetState();
+  });
+})();
+
+group('lifter daily (lifter-daily.js)');
+(() => {
+  const LD = window.LifterDaily || globalThis.LifterDaily;
+  const S = (w, r, extra) => Object.assign({ weight: w, reps: r, rpe: 8, completed: false }, extra || {});
+  test('WIDE-L01 carry: the set just logged today, then last time, then the suggestion', () => {
+    const sets = [S(100, 5, { completed: true, actualRpe: 8 }), S(0, 5), S(0, 5)];
+    const c = LD.carry(sets, 2, [], 0, { reps: true });
+    eq(c.kg, 100); eq(c.reps, 5); eq(c.from, 'set');
+    eq(LD.carry(sets, 1, [], 0).reps, null, 'a written program keeps its own reps');
+    const last = [{ weight: 90, reps: 5 }, { weight: 95, reps: 4 }];
+    eq(LD.carry([S(0, 5), S(0, 5), S(0, 5)], 1, last, 0).kg, 95, 'the same set last time');
+    eq(LD.carry([S(0, 5), S(0, 5), S(0, 5)], 2, last, 0).kg, 95, 'past last time\'s sets: its last one');
+    eq(LD.carry([S(0, 5)], 0, [], 82.5).from, 'suggest');
+    eq(LD.carry([S(0, 5)], 0, [], 0), null);
+    eq(LD.carry([S(60, 5, { completed: true }), S(0, 5, { completed: true }), S(0, 5)], 2, [], 0).kg, 60, 'a logged set with no load is passed over');
+  });
+  test('last session: the latest day before today, every set of it', () => {
+    const logs = [{ weight: 80, reps: 5, date: '2026-12-01' }, { weight: 85, reps: 5, date: '2026-12-04' }, { weight: 87.5, reps: 5, date: '2026-12-04' }, { weight: 100, reps: 5, date: '2026-12-09' }];
+    const l = LD.lastSession(logs, '2026-12-09');
+    eq(l.date, '2026-12-04'); eq(l.sets.length, 2);
+    eq(LD.lastSession([], '2026-12-09'), null);
+  });
+  test('Goal-gradient: week x of y for a program, none for a training log; sessions of the week', () => {
+    const w = (id, days) => ({ id, days });
+    const d = (id, done, name) => ({ id, name: name || 'Day', exercises: [{ sets: [{ completed: done }, { completed: done }] }] });
+    eq(JSON.stringify(LD.weekOf([w('a', [d(1)]), w('b', [d(2)]), w('c', [d(3)])], 'b')), JSON.stringify({ n: 2, of: 3 }));
+    eq(LD.weekOf([w('a', [{ id: 1, log: true, exercises: [] }])], 'a'), null, 'a training log has no "week 12 of 12"');
+    const s = LD.sessionOf(w('a', [d(1, true), d(2, false), { id: 3, name: 'Rest', exercises: [] }, d(4, true)]));
+    eq(s.n, 2); eq(s.of, 3); eq(s.last, false);
+    eq(LD.setsDone([{ sets: [{ completed: true }, {}] }, { sets: [{}] }]).n, 1);
+  });
+  test('WIDE-L02 session bests: a PR, up on last time, and no estimate from an unrated set', () => {
+    const before = [{ lift: 'squat', weight: 140, reps: 3, rpe: 8, e1rmComp: 160, date: '2026-12-01' }, { lift: 'squat', weight: 150, reps: 3, rpe: 9, e1rmComp: 170, date: '2026-11-20' }];
+    const today = [{ lift: 'squat', weight: 155, reps: 3, rpe: 8.5, e1rmComp: 175, date: '2026-12-09' }, { lift: 'bench', weight: 100, reps: 5, rpe: 0, e1rmComp: 0 }];
+    const b = LD.sessionBests(today, before);
+    eq(b.length, 2);
+    eq(b[0].pr, true); eq(b[0].vsLast, 15, 'against last time (160), not the best');
+    eq(b[1].e1, 0, 'unrated: no estimate'); eq(b[1].pr, false);
+    eq(LD.unratedSets([{ id: 'x', lift: 'bench', sets: [{ completed: true, actualRpe: null }, { completed: true, actualRpe: 8 }, {}] }, { id: 'c', lift: 'cardio', sets: [{ completed: true }] }]).length, 1);
+  });
+  const done = (w, r, rpe, extra) => Object.assign({ weight: w, reps: r, rpe: 8, completed: true, actualRpe: rpe }, extra || {});
+  const wk = (id, sets, name) => ({ id, days: [{ id: 'd' + id, name: name || 'Day 1', exercises: [{ id: 'e' + id, lift: 'squat', variant: 'Competition', sets }] }] });
+  const plan = (w) => ({ weight: w, reps: 5, rpe: 8, completed: false });
+  test('next week: every rep at or under the target RPE -> one step up', () => {
+    const c = LD.nextWeekCalls({ week: wk(1, [done(140, 5, 7.5), done(140, 5, 8)]), nextWeek: wk(2, [plan(142.5), plan(142.5)]), stepKg: 2.5 });
+    eq(c.length, 1); eq(c[0].dir, 'up'); eq(c[0].fromKg, 142.5); eq(c[0].toKg, 145);
+    eq(c[0].reason, 'All 10 reps at or under RPE 8');
+  });
+  test('next week: over the target or reps missed -> hold; two weeks over -> one step down', () => {
+    const over = wk(1, [done(140, 5, 9.5)]);
+    eq(LD.nextWeekCalls({ week: over, nextWeek: wk(2, [plan(142.5)]) })[0].dir, 'hold');
+    eq(LD.nextWeekCalls({ week: over, nextWeek: wk(2, [plan(142.5)]) })[0].reason, 'Set 1 felt RPE 9.5, planned 8');
+    const short = wk(1, [done(140, 4, 8, { plannedReps: 5 })]);
+    eq(LD.nextWeekCalls({ week: short, nextWeek: wk(2, [plan(142.5)]) })[0].reason, 'A rep short on set 1');
+    const c = LD.nextWeekCalls({ week: over, prevWeek: wk(0, [done(137.5, 5, 9)]), nextWeek: wk(2, [plan(142.5)]), stepKg: 2.5 });
+    eq(c[0].dir, 'down'); eq(c[0].toKg, 140);
+  });
+  test('next week: unrated sets are not easy ones; a lighter or deload week stays as written', () => {
+    eq(LD.nextWeekCalls({ week: wk(1, [done(140, 5, null)]), nextWeek: wk(2, [plan(142.5)]) })[0].dir, 'hold');
+    eq(LD.nextWeekCalls({ week: wk(1, [done(140, 5, 7)]), nextWeek: wk(2, [plan(120)]) }).length, 0, 'lighter: no call');
+    eq(LD.nextWeekCalls({ week: wk(1, [done(140, 5, 7)]), nextWeek: wk(2, [plan(142.5)], 'Deload') }).length, 0, 'deload: no call');
+    eq(LD.nextWeekCalls({ week: wk(1, [done(140, 5, 7)]), nextWeek: null }).length, 0);
+  });
+  test('next week: apply moves every loaded set of that lift; undo puts them back', () => {
+    const nx = wk(2, [plan(142.5), plan(130), { weight: 0, reps: 5 }]);
+    const calls = LD.nextWeekCalls({ week: wk(1, [done(140, 5, 7)]), nextWeek: nx, stepKg: 2.5 });
+    const u = LD.applyCalls(nx, calls);
+    eq(nx.days[0].exercises[0].sets.map(s => s.weight).join(), '145,132.5,0');
+    LD.undoCalls(nx, u);
+    eq(nx.days[0].exercises[0].sets.map(s => s.weight).join(), '142.5,130,0');
+  });
+  test('the progression hint reads sessions (top set a day), skips unrated sets', () => {
+    const L = (d, w, rpe) => ({ date: d, weight: w, reps: 5, rpe });
+    eq(LD.hintFrom([L('2026-12-01', 100, 6), L('2026-12-01', 90, 6), L('2026-12-01', 90, 6)], 100, 8), null, 'three sets on one day are one session');
+    eq((LD.hintFrom([L('2026-12-01', 100, 6), L('2026-12-04', 100, 7)], 100, 8) || {}).kind, 'easy');
+    eq(LD.hintFrom([L('2026-12-01', 100, 0), L('2026-12-04', 100, 0)], 100, 8), null, 'unrated is not easy');
+    eq((LD.hintFrom([L('2026-12-01', 100, 9), L('2026-12-04', 95, 9.5)], 100, 8) || {}).kind, 'hard');
+    eq(LD.hintFrom([L('2026-12-01', 100, 6), L('2026-12-04', 100, 6)], 100, ''), null, 'no target: no hint');
+  });
+  test('the progression hint in the shared library: "+5 lb" to a pounds lifter, never "+2.5kg"', () => {
+    resetState();
+    seed({ workoutLogs: [
+      { id: 'h1', athleteId: 'me', lift: 'squat', variant: 'Competition', weight: 100, reps: 5, rpe: 6, date: '2026-12-01' },
+      { id: 'h2', athleteId: 'me', lift: 'squat', variant: 'Competition', weight: 100, reps: 5, rpe: 6.5, date: '2026-12-04' }] });
+    const kg = getProgressionHint('me', 'squat', 'Competition', '', 100, 8);
+    assert(kg && /\+2\.5 kg/.test(kg.text) && /sessions/.test(kg.text), kg && kg.text);
+    const was = localStorage.getItem('powa-unit');
+    try { localStorage.setItem('powa-unit', 'lbs'); const lb = getProgressionHint('me', 'squat', 'Competition', '', 100, 8); assert(lb && !/kg/.test(lb.text) && /lb/.test(lb.text), lb && lb.text); }
+    finally { if (was == null) localStorage.removeItem('powa-unit'); else localStorage.setItem('powa-unit', was); }
+    resetState();
+  });
+  test('goals: one measure, kg to go', () => {
+    eq(JSON.stringify(LD.goalGap(200, 185)), JSON.stringify({ pct: 0.925, toGo: 15, reached: false }));
+    eq(LD.goalGap(200, 207).toGo, 0); eq(LD.goalGap(0, 100), null);
+  });
+  test('the week looked back: sessions, best sets, what moved', () => {
+    const L = (d, lift, w, rpe, e) => ({ date: d, lift, weight: w, reps: 3, rpe, e1rmComp: e });
+    const r = LD.weekLookBack([L('2026-12-07', 'squat', 150, 8, 170), L('2026-12-09', 'squat', 155, 8, 175), L('2026-12-09', 'bench', 100, 0, 0), L('2026-12-01', 'squat', 145, 8, 168)], '2026-12-07', _addDaysISO);
+    eq(r.sessions, 2); eq(r.sets, 3); eq(r.best[0].weight, 155); eq(r.moved[0].delta, 7);
   });
 })();
 

@@ -12184,6 +12184,8 @@ body.powa-app .tx-set { grid-template-columns: 26px minmax(0, 1fr) auto 38px; co
 }
 .tx-set .tx-w-input:focus { outline: none; box-shadow: inset 0 -2px 0 var(--lc); background: color-mix(in srgb, var(--lc) 8%, transparent) !important; }
 .tx-set .tx-w-input::placeholder { color: var(--text-3); font-weight: 600; }
+/* WIDE-L01 (Fitts): a typed box is never narrower than a thumb (it was 28.5 pt for "60"); the row's padding makes it 44 tall. */
+html:not(.desk) body.powa-app .tx-set .tx-w-input { min-width: 44px; }
 body.powa-app .tx-felt { min-width: 44px; height: 32px; padding: 0 10px; font-size: 14px; }
 body.powa-app .tx-felt.is-range { font-size: 13px; padding: 0 9px; }
 body.powa-app .tx-check { width: 36px; height: 36px; }

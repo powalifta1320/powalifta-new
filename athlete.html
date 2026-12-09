@@ -362,6 +362,7 @@
 <script src="feedback.js"></script><!-- FEEDBACK: an idea or a problem to the founder, from You › Help (PowaFeedback: the sheet, the rows, the details) -->
 <script src="solo-start.js"></script><!-- SOLO START: a training log with no program, the first-run checks, the block preview, the exercise picker (window.SoloStart) -->
 <script src="program-shelf.js"></script><!-- PROGRAM SHELF: the fixed programs a solo lifter starts from, and the checker every program passes (window.PowaShelf) -->
+<script src="lifter-daily.js"></script><!-- LIFTER DAILY: the day's pure rules: carry a set forward, the session's ending, next week from this one (window.LifterDaily) -->
 <script src="solo-builder.js"></script><!-- SOLO BUILDER: the phone builder's rules: set box limits, - / + steps, next week from this one (window.SoloBuilder) -->
 <script src="lifter-home.js"></script><!-- HOME: the lifter's desk on a laptop only (LifterHome: #tab-home, #pane-home); never on a phone or in the app -->
 <script src="lifter-side.js"></script><!-- THE SIDEBAR on a laptop: folds to a rail, opens under the pointer, the pin; Settings as a place (LifterSide); never on a phone or in the app -->
@@ -1830,7 +1831,9 @@ function heroLogNext(exId, si, rpe) {
   const prog = getProgram();
   if (prog && prog.coachId === user.id) {
     const w = document.getElementById('wt_' + exId + '_' + si);
-    if (w && !(Number(w.value) > 0)) { toast('Enter the weight for this set first'); focusSetRow(exId, si, 'wt'); return; }
+    const cx = (getCurrentDay() || { day: { exercises: [] } }).day.exercises.find(e => e.id === exId);
+    // WIDE-L01: an empty box with a load to carry logs that load (the one the card shows); only a box with nothing to go on asks.
+    if (w && !(Number(w.value) > 0) && !(cx && carryFor(cx, si)) && cx && MAIN_LIFTS.includes(cx.lift)) { toast('Enter the weight for this set first'); focusSetRow(exId, si, 'wt'); return; }
   }
   toggleSet(exId, si, true, { rpe });
 }
@@ -1945,7 +1948,8 @@ function buildTodayHero(cur) {
   const s = next.set;
   // Smart next set: the load today says, not just the one on the plan.
   const smart = isCardio ? null : smartFor(next.ex, next.si);
-  const wKg = smart ? smart.kg : loadKg(Number(s.weight) || 0);   // a load you can put on the bar (LIFTER-01)
+  let wKg = smart ? smart.kg : loadKg(Number(s.weight) || 0);   // a load you can put on the bar (LIFTER-01)
+  if (!(wKg > 0) && !isCardio && liftWritesLoad(next.ex, s)) { const c = carryFor(next.ex, next.si); if (c) wKg = c.kg; }   // WIDE-L01: what Log set will log
   const load = el('div', { class: 'tx-load' });
   const presc = el('div', { class: 'tdh-presc' });
   if (isCardio) {
@@ -3110,6 +3114,7 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
     const row = el('div', { class: 'tx-set' + (set.completed ? ' is-done' : '') + (set.skipped && !set.completed ? ' is-skipped' : '') + (set.missed ? ' is-missed' : '') + (set.attempt ? ' is-attempt' : '') + (set.extra ? ' is-extra' : '') + (isNext ? ' is-next' : '') + (justDone ? ' just-done' : '') + (smart ? ' is-smart' : ''), id: 'set_' + ex.id + '_' + si });
     row.appendChild(el('span', { class: 'tx-n', html: set.attempt ? ICONS.trophy : String(si + 1) }));
 
+    let sub0 = '';   // WIDE-L01: where a carried load came from
     const main = el('div', { class: 'tx-set-main' });
     const loadEl = el('div', { class: 'tx-set-load' });
     if (isCardio) {
@@ -3117,11 +3122,16 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
     } else if (!set.completed && liftWritesLoad(ex, set)) {
       // The lifter writes the load: self-coached (incl. marketplace plans), or a coach set
       // with no load. An empty box suggests one from the lifter's best e1RM.
-      const sug = shownKg > 0 ? 0 : _suggestedLoad(ex, set);
+      // WIDE-L01: an empty box starts from the last set, last time or the suggestion (carryFor), shown as its value so
+      // Log set takes it; typing replaces it (the box selects on focus).
+      const cf = shownKg > 0 ? null : carryFor(ex, si);
+      if (cf || set.seed) sub0 = carryWord(cf || { from: set.seed });
       const wInp = el('input', {
-        type: 'number', step: '0.5', min: '0', inputmode: 'decimal', class: 'tx-w-input', id: 'wt_' + ex.id + '_' + si, placeholder: sug > 0 ? String(kgToDisplay(sug)) : '–',
-        'aria-label': 'Set ' + (si + 1) + ' weight (' + unitLabel() + ')', value: (shownKg > 0 ? kgToDisplay(shownKg) : '')
+        type: 'number', step: '0.5', min: '0', inputmode: 'decimal', class: 'tx-w-input' + (cf ? ' is-carry' : ''), id: 'wt_' + ex.id + '_' + si, placeholder: '–',
+        'aria-label': 'Set ' + (si + 1) + ' weight (' + unitLabel() + ')' + (cf ? ', ' + carryWord(cf).toLowerCase() : ''), value: (shownKg > 0 ? kgToDisplay(shownKg) : cf ? kgToDisplay(cf.kg) : '')
       });
+      const selAll = (inp) => inp.addEventListener('focus', () => { setTimeout(() => { try { inp.select(); } catch (e) {} }, 0); });   // WIDE-L15: 5 then 5 is 5, not 55
+      selAll(wInp);
       // As wide as its number ("162.5" fits, "kg" sits right after it), growing as you type.
       const fitW = () => { const t = String(wInp.value || wInp.placeholder || '').length; wInp.style.width = Math.max(2.4, t + 0.6) + 'ch'; };
       fitW();
@@ -3136,7 +3146,7 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
           const wk = p.weeks.find(w => w.id === cur.week.id);
           const d = wk.days.find(dd => dd.id === cur.day.id);
           const e2 = d.exercises.find(e3 => e3.id === ex.id);
-          if (e2 && e2.sets[si]) _writeSetLoad(e2.sets[si], kg);
+          if (e2 && e2.sets[si]) { _writeSetLoad(e2.sets[si], kg); delete e2.sets[si].seed; }
         });
         persistProgram(prog.id);
       });
@@ -3146,7 +3156,8 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
       if ((prog || {}).coachId === user.id) {
         loadEl.insertAdjacentHTML('beforeend', '<small>' + unitLabel() + '</small><i>×</i>');
         rInp = el('input', { type: 'number', step: '1', min: '1', max: '100', inputmode: 'numeric', class: 'tx-w-input tx-r-input', id: 'rp_' + ex.id + '_' + si,
-          'aria-label': 'Set ' + (si + 1) + ' reps', value: String(set.reps || ''), placeholder: '–' });
+          'aria-label': 'Set ' + (si + 1) + ' reps', value: String((cf && cf.reps) || set.reps || ''), placeholder: '–' });
+        selAll(rInp);
         const fitR = () => { const t = String(rInp.value || rInp.placeholder || '').length; rInp.style.width = Math.max(2.2, t + 0.8) + 'ch'; };
         fitR();
         rInp.addEventListener('input', fitR);
@@ -3158,7 +3169,7 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
             const wk = p.weeks.find(w => w.id === cur.week.id);
             const d = wk.days.find(dd => dd.id === cur.day.id);
             const e2 = d.exercises.find(e3 => e3.id === ex.id);
-            if (e2 && e2.sets[si]) e2.sets[si].reps = n;
+            if (e2 && e2.sets[si]) { e2.sets[si].reps = n; delete e2.sets[si].seed; }
           });
           persistProgram(prog.id);
         });
@@ -3169,7 +3180,12 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
       // The box is 32 pt tall: its line answers a finger at 44 (styles.css "Train, 44 pt to the touch"), and a tap
       // anywhere on it ("kg × 5", or just above or below the box) puts the caret in the box.
       loadEl.classList.add('is-field');
-      loadEl.addEventListener('click', (e) => { if (e.target !== wInp && e.target !== rInp) wInp.focus(); });
+      loadEl.addEventListener('click', (e) => {
+        if (e.target === wInp || e.target === rInp) return;
+        // Just above or below the reps box is the reps box's (44 pt to the touch, WIDE-L01 Fitts).
+        if (rInp) { const r = rInp.getBoundingClientRect(); if (e.clientX >= r.left - 6 && e.clientX <= r.right + 6) { rInp.focus(); return; } }
+        wInp.focus();
+      });
     } else {
       loadEl.innerHTML = (shownKg > 0 ? '<b>' + kgToDisplay(shownKg) + '</b><small>' + unitLabel() + '</small>' : (set.pct != null ? '<b class="dim">' + escHtml(_num(set.pct) + '%') + '</b>' : '<b class="dim">–</b>')) +
         '<i>×</i><b>' + escHtml(String(set.reps)) + '</b>';
@@ -3194,6 +3210,7 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
     else if (Number(set.weightHi) > Number(planWeight(set)) && Number(planWeight(set)) > 0) sub = 'Up to ' + formatWeight(set.weightHi);
     else if (set.pct != null && shownKg > 0) sub = _num(set.pct) + '% of your max';
     else if (set.extra) sub = 'Extra set';
+    if (!sub && sub0) sub = sub0;
     // The RPE chip beside the load already shows the target, so no "Target RPE" line.
     if (sub) main.appendChild(el('div', { class: 'tx-set-sub' + subTone }, sub));
     const sfOwn = setFieldsEl(sfSplit.per[si], 'tx-set-sub tx-set-sf');   // SET FIELDS hook
@@ -3230,7 +3247,7 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
       const r = feltRpeFor(ex, si);
       if (liftWritesLoad(ex, set)) {
         const w = document.getElementById('wt_' + ex.id + '_' + si);
-        if (w && !(Number(w.value) > 0) && MAIN_LIFTS.includes(ex.lift)) { toast('Enter the weight first'); focusSetRow(ex.id, si, 'wt'); return; }
+        if (w && !(Number(w.value) > 0) && MAIN_LIFTS.includes(ex.lift) && !carryFor(ex, si)) { toast('Enter the weight first'); focusSetRow(ex.id, si, 'wt'); return; }
       }
       toggleSet(ex.id, si, true, { rpe: r });
     });
@@ -4291,6 +4308,9 @@ function addExerciseToToday() {
   if (!cur || !prog || user.coachId) return;
   openAddExerciseSheet((it) => {
     const ex = _newExerciseFrom(it, 0);
+    // WIDE-L01: the new sets start from last time's (or the suggestion), never 0 kg when there is something to go on.
+    // A seeded number is the app's, not the lifter's (st.seed says where it came from): logging an earlier set moves it.
+    if (it.lift !== 'cardio') ex.sets.forEach((st, si) => { const c = carryFor(ex, si); if (c) { st.weight = c.kg; st.seed = c.from; if (c.reps) st.reps = c.reps; } });
     let ok = false;
     Store.update(s => {
       const p = s.programs.find(x => x.id === prog.id);
@@ -4706,6 +4726,7 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
       const display = Number(wIn?.value);
       if (display > 0) set.weight = displayToKg(display);
       else if (Number(set.weight) > 0) set.weight = loadKg(Number(set.weight));   // no box (Lift mode): the load it showed
+      else { const c = carryFor(ex, setIndex); if (c) { set.weight = c.kg; if (c.reps && !(opts && opts.reps)) set.reps = c.reps; } }   // WIDE-L01: the load it showed
       // Your own program: the reps typed on the row are the set's (a change not yet saved by its box counts too).
       const rIn = selfCoached ? document.getElementById('rp_' + exerciseId + '_' + setIndex) : null;
       const rv = Math.round(Number(rIn?.value));
@@ -4721,7 +4742,7 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
 
     const sessionDate = getSessionDate();
     const newLogId = uid('log');
-    let newLogObj = null;
+    let newLogObj = null, _carried = false;
     const prevSingle = MAIN_LIFTS.includes(ex.lift) ? ((bestSingle(user.id, ex.lift) || { kg: 0 }).kg) : 0;
 
     Store.update(s => {
@@ -4738,6 +4759,12 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
       try { if (window.PowaHealthJS) PowaHealthJS.setLogged(cur, sessionDate); } catch (e) {}   // Apple Health: the session's real times
       // Persist any weight entered just now (the lifter's own load)
       if (writes && set.weight > 0) _writeSetLoad(sset, set.weight);
+      // WIDE-L01: a free session (a training log) carries this set to the sets after it that nobody has touched.
+      // A written program of their own carries the load only (its reps are written); a number the app seeded counts as untouched.
+      delete sset.seed;
+      if ((d.log || selfCoached) && Number(sset.weight) > 0) e.sets.forEach((o, i) => {
+        if (i > setIndex && !o.completed && !o.skipped && (!(Number(o.weight) > 0) || o.seed)) { o.weight = sset.weight; o.seed = 'set'; if (d.log && Number(sset.reps) > 0) o.reps = sset.reps; _carried = true; }
+      });
       // Smart next set: lift the moved load, keep what the plan said beside it.
       if (smart) {
         if (!('plannedWeight' in sset)) sset.plannedWeight = smart.fromKg;
@@ -4779,6 +4806,7 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
     });
 
     _persistLoggedSet(prog.id, cur.week.id, day.id, exerciseId, setIndex);
+    if (_carried) persistProgram(prog.id);
     persistAddLog(newLogObj);
     // Keep the club's weekly board live (one write per burst of sets).
     try { if (window.PowaClubs && PowaClubs.syncSoon) PowaClubs.syncSoon(); } catch (e) {}
@@ -5767,11 +5795,27 @@ function _writeSetLoad(sset, kg) {
 // target RPE, rounded to the gym's smallest jump (only for the big three).
 function _suggestedLoad(ex, set) {
   if (!MAIN_LIFTS.includes(ex.lift) || set.rpe == null || set.rpe === '' || !(Number(set.reps) > 0)) return 0;
-  const e1 = bestE1RM(user.id, ex.lift);
+  const e1 = trainingMaxE1RM(user.id, ex.lift);   // the recent max (8 weeks), not an all-time high (lifter daily, item 5)
   if (!(e1 > 0)) return 0;
   const step = loadStepKg(getUnit() === 'lbs' ? 'lbs' : 'kg');
   return Math.round(e1 / multiplierFor(ex.lift, ex.variant) * rpeLoadPct(set.reps, set.rpe) / step) * step;
 }
+// WIDE-L01 (Tesler): where an empty set the lifter writes starts from (LifterDaily.carry): the set of this
+// exercise logged just before it today, else the same set last time, else the suggestion above. A training log
+// (a free session) carries the reps too; a written program keeps its own. { kg, reps, from } or null.
+function _exLogsOf(ex) {
+  const nm = String(ex.exerciseName || '').trim().toLowerCase();
+  return (Store.get().workoutLogs || []).filter(l => l.athleteId === user.id && l.lift === ex.lift &&
+    (MAIN_LIFTS.includes(ex.lift) ? (l.variant || 'Competition') === (ex.variant || 'Competition') : String(l.exerciseName || '').trim().toLowerCase() === nm));
+}
+function carryFor(ex, si) {
+  const set = ex && ex.sets && ex.sets[si];
+  if (!set || set.completed || ex.lift === 'cardio' || Number(set.weight) > 0 || !window.LifterDaily) return null;
+  const last = LifterDaily.lastSession(_exLogsOf(ex), getSessionDate());
+  const cur = getCurrentDay();
+  return LifterDaily.carry(ex.sets, si, last ? last.sets : [], _suggestedLoad(ex, set), { reps: !!(cur && cur.day && cur.day.log) });
+}
+function carryWord(c) { return !c ? '' : c.from === 'set' ? 'Same as your last set' : c.from === 'last' ? 'Last time' : 'Suggested from your recent max'; }
 function promptSetWeight(ex, si, onDone) {
   const cur = getCurrentDay();
   const prev = ex.sets.slice(0, si).reverse().find(s => Number(s.weight) > 0);

@@ -10733,14 +10733,16 @@ function getProgressionHint(athleteId, lift, variant, exerciseName, prescribedWe
     if (l.lift !== lift) return false;
     if (MAIN_LIFTS.includes(lift)) return l.variant === variant;
     return l.exerciseName === exerciseName;
-  }).sort((a, b) => b.date.localeCompare(a.date));
-  if (logs.length < 2) return null;
-  const recent = logs.slice(0, 3);
-  const allEasier = recent.every(l => l.weight >= prescribedWeight && l.rpe <= prescribedRpe - 1);
-  if (allEasier) return { text: 'Last ' + recent.length + ' sessions felt at or below RPE ' + (prescribedRpe - 1) + '. Try +2.5kg?', kind: 'easy' };
-  const allHard = recent.every(l => l.weight <= prescribedWeight && l.rpe >= prescribedRpe + 1);
-  if (allHard) return { text: 'Last ' + recent.length + ' sessions felt above RPE ' + (prescribedRpe + 1) + '. Back off 2.5kg?', kind: 'hard' };
-  return null;
+  });
+  // 9 Dec (audit, lifter daily): read by SESSIONS (the top rated set of each day, LifterDaily.hintFrom), never the
+  // last three sets; an unrated set (rpe 0) is not an easy one; the step is the gym's, in the lifter's unit.
+  const LD = (typeof window !== 'undefined' && window.LifterDaily) || (typeof globalThis !== 'undefined' && globalThis.LifterDaily);
+  const h = LD ? LD.hintFrom(logs, prescribedWeight, prescribedRpe) : null;
+  if (!h) return null;
+  const stepTxt = formatWeight(loadStepKg(getUnit() === 'lbs' ? 'lbs' : 'kg'));
+  const r = Number(prescribedRpe);
+  if (h.kind === 'easy') return { text: 'Last ' + h.n + ' sessions felt at or below RPE ' + (r - 1) + '. Try +' + stepTxt + '?', kind: 'easy' };
+  return { text: 'Last ' + h.n + ' sessions felt at RPE ' + (r + 1) + ' or more. Back off ' + stepTxt + '?', kind: 'hard' };
 }
 
 // =========================================================
