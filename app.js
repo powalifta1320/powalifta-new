@@ -1475,6 +1475,9 @@ async function bootstrap(expectedType, onReady, opts) {
     return;
   }
 
+  // Known to be offline: a dashboard opens from this device's snapshot at once. Asking first ended the same way, but
+  // only after supabase-js had retried its token refresh and the profile read (about 7 s of empty cards, walk N6).
+  if (expectedType && navigator.onLine === false && _bootFromSnapshot(_storedUserId(), expectedType, onReady)) return;
   let session = null;
   try { session = await DB.getSession(); }
   catch (e) {
