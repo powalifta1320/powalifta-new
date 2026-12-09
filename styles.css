@@ -1263,6 +1263,8 @@ select {
 .demo-banner-text { font-size: 0.84rem; color: var(--text-2); line-height: 1.35; }
 .demo-banner-text strong { color: var(--text); }
 .demo-banner .btn { flex-shrink: 0; }
+/* LOOK-42: the demo bar's way out is ink at every width (it was a second crimson next to each screen's own action). */
+body.powa-app .demo-banner .btn-primary, body.powa-app .demo-banner .btn-primary:hover, .demo-banner .btn-primary { background: var(--text); color: var(--bg, #0b0b0c); box-shadow: none; border-color: transparent; }
 .demo-banner-short { display: none; font-size: 14px; color: var(--text-2); white-space: nowrap; }
 .demo-banner-short strong { color: var(--text); }
 .demo-banner-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: -4px -6px -4px -4px; padding: 0;
