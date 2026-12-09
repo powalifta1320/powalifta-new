@@ -4920,13 +4920,13 @@ function renderCoachMarketplace() {
       const actions = el('div', { class: 'tpl-actions' });
       if (p.status === 'published') {
         // Copy share link
-        const shareBtn = el('button', { class: 'btn btn-sm btn-primary', onclick: () => {
+        const shareBtn = el('button', { class: 'btn btn-sm btn-primary mk-hit', onclick: () => {
           const url = window.location.origin + '/marketplace.html?id=' + p.id;
           navigator.clipboard.writeText(url).then(() => toast('Share link copied'));
         }}, 'Copy share link');
         actions.appendChild(shareBtn);
       }
-      const delBtn = el('button', { class: 'btn btn-sm btn-danger', onclick: async () => {
+      const delBtn = el('button', { class: 'btn btn-sm btn-danger mk-hit', 'aria-label': 'Remove listing', onclick: async () => {
         if (!confirm('Remove this listing? Existing buyers keep their copy of the program.')) return;
         try {
           if (window._demoMode) return toast('Demo mode: nothing to delete for real');

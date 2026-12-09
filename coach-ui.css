@@ -1614,6 +1614,10 @@ html:not(.desk) section[data-pane="templates"] .template-card { border-radius: v
 html:not(.desk) section[data-pane="templates"] .template-card .tpl-actions { gap: 8px; margin-top: 12px; }
 html:not(.desk) section[data-pane="templates"] .template-card .btn { min-height: 44px; padding: 0 20px; border-radius: 999px; box-shadow: none; }
 html:not(.desk) section[data-pane="templates"] .template-card .btn-danger { width: 44px; padding: 0; border-color: transparent; background: var(--fill-3, rgba(255, 255, 255, 0.08)); color: var(--text-2); }
+/* LOOK-22 (9 Dec): a listing's Copy share link and delete are 34 tall; each answers a finger at 44 pt, drawn as before.
+   The hit area is the button's ::after, so the red button's clip and its hover sheen (styles.css .btn-primary) step aside. */
+html:not(.desk) .template-card .tpl-actions .mk-hit { position: relative; overflow: visible; }
+html:not(.desk) .template-card .tpl-actions .mk-hit::after { content: ''; display: block; position: absolute; inset: -6px 0; background: none; transform: none; transition: none; pointer-events: auto; }
 html:not(.desk) section[data-pane="templates"] .template-card .btn-danger svg { width: 18px; height: 18px; }
 
 /* --- 8. You › Clients and Lifter progress --- */
