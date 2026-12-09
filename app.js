@@ -8962,14 +8962,19 @@ if (typeof window !== 'undefined') {
 // - Each training day carries two (sometimes three) main lifts in a ROLE:
 //     H heavy:     one top set, then 2–3 lighter back-offs (top RPE 7.5 → 9, back-offs 1.5 RPE under)
 //     V volume:    3–4 straight sets of 6 → 4 at RPE 6.5 → 7.5
-//     L technique: 3 paused triples at RPE 6 (the paused variant, its own load)
+//     L technique: 3 paused triples at RPE 6 → 7 (the paused variant, its own load)
 //   No lift gets more than 5 working sets in a session.
 // - Squat and bench are trained twice or more a week on every day count, deadlift twice from
 //   3 days (once, heavy, on 2 days, where squat carries the leg work).
 // - Accessories are FIXED for the whole block, one or two a day (an upper-back pull every day),
 //   3 × 8–12 at RPE 7 → 8, with a load where the main lifts can sensibly give one.
-// - The last week (blocks of 4+ weeks) deloads: 2–3 easy triples at 65% of the max, lighter
-//   than any working set of the block, and two easy accessory sets.
+// - Every 4th week deloads (9 Dec 2026, SHELF-02): two sets of 5 at a real RPE 6 for each lift (by the app's own
+//   chart; it used to be 65% labelled RPE 6, which that chart reads as about RPE 1.5) and two easy accessory sets.
+// - Effort climbs a fixed step a week (never more than a sixth of the way from 5 @ 7.5 to 2 @ 9 in one week).
+// - The limits of program-shelf.js (GEN_CAPS mirrors them; a test keeps them equal): an accessory that would take
+//   the day's or the week's pattern past its cap is swapped for a pull, or dropped; a volume or technique slot
+//   that would pass the week's cap gets fewer sets or goes. The result is checked again (PowaShelf.checkProgram)
+//   wherever it is handed to someone.
 // - A lift with no number is estimated from the others (and said so on its first set); with no
 //   numbers at all the loads stay blank and every set is "work up to the RPE".
 //   opts = { weeks=4 (1..16), daysPerWeek=4 (2..6), focus?, e1rms?, targets?, experience?
@@ -9029,7 +9034,17 @@ const GEN_EXPERIENCE = {
 // lifter left blank, and then 10% under, because too light is fixed by the next set and too
 // heavy is a missed rep.
 const GEN_LIFT_RATIO = { squat: 1, bench: 0.72, deadlift: 1.2 };
-const GEN_DELOAD_PCT = 0.65;
+// Mirrors program-shelf.js LIMITS.perDay / perWeek (tests.html keeps them equal).
+const GEN_CAPS = {
+  perDay: { squat: 7, bench: 7, hinge: 5, ohp: 4, row: 6 },
+  perWeek: {
+    beginner:     { squat: 12, bench: 12, hinge: 6,  ohp: 6, row: 12 },
+    intermediate: { squat: 16, bench: 20, hinge: 8,  ohp: 8, row: 15 },
+    advanced:     { squat: 18, bench: 22, hinge: 10, ohp: 9, row: 18 }
+  }
+};
+const GEN_ACC_PATTERN = { row: 'row', pulldown: 'row', cablerow: 'row', rdl: 'hinge', split: 'squat', legpress: 'squat', ohp: 'ohp', dbbench: 'bench', pushdown: 'other' };
+const GEN_LIFT_PATTERN = { squat: 'squat', bench: 'bench', deadlift: 'hinge' };
 function genEstimateMissing(e1) {
   const out = {}, estimated = [];
   const known = MAIN_LIFTS.filter(l => Number(e1[l]) > 0);
@@ -9076,13 +9091,16 @@ function generateProgram(opts) {
   const freqOf = {};
   MAIN_LIFTS.forEach(l => { freqOf[l] = plan.filter(day => day.some(x => x[0] === l)).length; });
 
-  const lastIsDeload = weeks >= 4;
-  const working = lastIsDeload ? weeks - 1 : weeks;
-  const span = Math.max(1, working - 1);
-  const isDeloadWeek = (w) => lastIsDeload && w === weeks - 1;
+  // Every 4th week deloads; f = how far the working weeks have climbed, a fixed step at most a week.
+  const isDeloadWeek = (w) => weeks >= 4 && (w + 1) % 4 === 0;
+  let working = 0;
+  for (let w = 0; w < weeks; w++) if (!isDeloadWeek(w)) working++;
+  const span = Math.max(3, working - 1);
+  const workIdx = (w) => { let n = 0; for (let i = 0; i < w; i++) if (!isDeloadWeek(i)) n++; return n; };
   const half = (v) => Math.round(v * 2) / 2;
+  const capX = GEN_CAPS.perWeek[expKey];
   function scheme(role, lift, w) {
-    const f = Math.min(1, w / span);
+    const f = Math.min(1, workIdx(w) / span);
     if (role === 'H') {
       const reps = Math.max(X.topRepsMin, Math.round(5 - f * 3));
       const rpe = Math.min(X.topRpeMax, half(7.5 + f * 1.5));
@@ -9093,7 +9111,7 @@ function generateProgram(opts) {
       const sets = Math.min(GEN_MAX_SETS, freqOf[lift] >= 4 ? 3 : X.volSets);
       return { straight: { sets, reps: Math.round(6 - f * 2), rpe: half(6.5 + f) } };
     }
-    return { straight: { sets: 3, reps: 3, rpe: 6 } };
+    return { straight: { sets: 3, reps: 3, rpe: half(6 + f) } };
   }
   const roleName = (lift, role) => role === 'H' ? 'Heavy ' + LIFT_LABELS[lift].toLowerCase()
     : role === 'V' ? LIFT_LABELS[lift] + ' volume' : 'Paused ' + LIFT_LABELS[lift].toLowerCase();
@@ -9108,21 +9126,32 @@ function generateProgram(opts) {
     return weightForTarget(e1At(a.from, w) * a.ratio, a.reps, rpe);
   };
 
-  const minWork = {};   // each lift's lightest working set so far: the deload must sit under it
-  const step = loadStepKg(typeof getUnit === 'function' && getUnit() === 'lbs' ? 'lbs' : 'kg');
   const wks = [];
+  const accPick = {};
   for (let w = 0; w < weeks; w++) {
     const deload = isDeloadWeek(w);
-    const days = plan.map((dayPlan, d) => {
-      const day = newDay(dayName(dayPlan) + (deload ? ' · deload' : ''));
-      dayPlan.forEach(([lift, role]) => {
+    const f = Math.min(1, workIdx(w) / span);
+    const wkPat = {};   // sets this week per pattern
+    // The sets the week's main-lift slots still need, per pattern: a slot leaves the others their room, and an
+    // accessory comes only out of what is left after all of them.
+    const planned = (lift, role) => { if (deload) return 2; const sc = scheme(role, lift, w); return sc.top ? 1 + sc.back.sets : sc.straight.sets; };
+    const mLeft = {};
+    plan.forEach(dp => dp.forEach(([lift, role]) => { const pt = GEN_LIFT_PATTERN[lift]; mLeft[pt] = (mLeft[pt] || 0) + planned(lift, role); }));
+    const days = [];
+    plan.forEach((dayPlan0, d) => {
+      const dayPat = {};
+      const kept = [];
+      const exs = [];
+      dayPlan0.forEach(([lift, role]) => {
+        const pat = GEN_LIFT_PATTERN[lift];
         const paused = role === 'L' && !deload;
         const e = e1At(lift, w) / (paused ? multiplierFor(lift, 'Paused') : 1);   // a paused lift's own max
         const ex = newExercise(lift, paused ? 'Paused' : 'Competition', '');
         if (deload) {
-          let kg = _roundToPlate(e1At(lift, 0) * GEN_DELOAD_PCT);
-          if (minWork[lift] > 0 && kg >= minWork[lift]) kg = Math.max(0, minWork[lift] - step);
-          for (let s = 0; s < (role === 'L' ? 2 : 3); s++) ex.sets.push(newSet(kg, 3, 6, ''));
+          // Lighter in load and in sets, and labelled honestly: 5 reps at a real RPE 6.
+          mLeft[pat] -= 2;
+          if (capX[pat] - (wkPat[pat] || 0) - Math.max(0, mLeft[pat]) < 2) return;
+          for (let s = 0; s < 2; s++) ex.sets.push(newSet(weightForTarget(e1At(lift, w), 5, 6), 5, 6, ''));
           ex.sets[0].note = 'Deload: easy, fast reps';
         } else {
           const sc = scheme(role, lift, w);
@@ -9130,34 +9159,68 @@ function generateProgram(opts) {
             const top = newSet(weightForTarget(e, sc.top.reps, sc.top.rpe), sc.top.reps, sc.top.rpe, '');
             top.note = 'Top set';
             ex.sets.push(top);
-            for (let s = 0; s < sc.back.sets; s++) {
+            mLeft[pat] -= 1 + sc.back.sets;
+            const nBack = Math.max(0, Math.min(sc.back.sets, capX[pat] - (wkPat[pat] || 0) - Math.max(0, mLeft[pat]) - 1, GEN_CAPS.perDay[pat] - (dayPat[pat] || 0) - 1));
+            for (let s = 0; s < nBack; s++) {
               const b = newSet(weightForTarget(e, sc.back.reps, sc.back.rpe), sc.back.reps, sc.back.rpe, '');
               if (s === 0) b.note = 'Back-off sets';
               ex.sets.push(b);
             }
           } else {
-            for (let s = 0; s < sc.straight.sets; s++) ex.sets.push(newSet(weightForTarget(e, sc.straight.reps, sc.straight.rpe), sc.straight.reps, sc.straight.rpe, ''));
+            // A volume or technique slot takes only what the week's cap has left (2 sets at least, or it goes).
+            mLeft[pat] -= sc.straight.sets;
+            const room = Math.min(sc.straight.sets, capX[pat] - (wkPat[pat] || 0) - Math.max(0, mLeft[pat]), GEN_CAPS.perDay[pat] - (dayPat[pat] || 0));
+            if (room < 2) return;
+            for (let s = 0; s < room; s++) ex.sets.push(newSet(weightForTarget(e, sc.straight.reps, sc.straight.rpe), sc.straight.reps, sc.straight.rpe, ''));
           }
           if (paused && ex.sets[0]) ex.sets[0].note = 'Pause 2 s at the bottom';
-          ex.sets.forEach(st => { if (st.weight > 0 && !(minWork[lift] <= st.weight)) minWork[lift] = st.weight; });
           if (est.estimated.indexOf(lift) !== -1 && ex.sets[0]) {
             ex.sets[0].note = (ex.sets[0].note ? ex.sets[0].note + '. ' : '') + 'Estimated load: adjust after this set';
           }
         }
-        day.exercises.push(ex);
+        dayPat[pat] = (dayPat[pat] || 0) + ex.sets.length;
+        wkPat[pat] = (wkPat[pat] || 0) + ex.sets.length;
+        kept.push([lift, role]);
+        exs.push(ex);
       });
-      // Fewer accessories on a three-lift day; the same ones every week.
-      (GEN_DAY_ACCESSORIES[dpw][d] || []).slice(0, dayPlan.length >= 3 ? 1 : 2).forEach(key => {
+      if (!kept.length) return;   // nothing left under the week's caps: no session that day
+      const day = newDay(dayName(kept) + (deload ? ' · deload' : ''));
+      exs.forEach(ex => day.exercises.push(ex));
+      // Fewer accessories on a three-lift day; the same ones every week. One that would take the day's or the
+      // week's pattern past its cap is swapped for a pull the day doesn't have yet, or dropped.
+      const nAcc = deload ? 2 : 3;
+      const fits = (key) => {
+        const pat = GEN_ACC_PATTERN[key];
+        if (pat === 'other') return true;
+        return (dayPat[pat] || 0) + nAcc <= GEN_CAPS.perDay[pat] && (wkPat[pat] || 0) + nAcc + Math.max(0, mLeft[pat] || 0) <= capX[pat];
+      };
+      const used = {};
+      // Picked in the first week a day appears and kept for the block (the same accessories every week).
+      if (!accPick[d]) {
+        accPick[d] = [];
+        (GEN_DAY_ACCESSORIES[dpw][d] || []).slice(0, dayPlan0.length >= 3 ? 1 : 2).forEach(key0 => {
+          let key = key0;
+          if (!fits(key)) key = ['pulldown', 'cablerow', 'row', 'pushdown'].find(k => accPick[d].indexOf(k) === -1 && (GEN_DAY_ACCESSORIES[dpw][d] || []).indexOf(k) === -1 && fits(k));
+          if (key && accPick[d].indexOf(key) === -1) accPick[d].push(key);
+        });
+      }
+      accPick[d].forEach(key => {
+        if (used[key] || !fits(key)) return;
+        used[key] = 1;
         const a = GEN_ACCESSORIES[key];
         const ex = newExercise(a.grp, '', a.name);
-        const rpe = deload ? 6 : half(7 + Math.min(1, w / span));
+        const rpe = deload ? 6 : half(7 + f);
         const kg = deload ? _roundToPlate(accLoad(a, 7, 0) * 0.9) : accLoad(a, rpe, w);
-        for (let s = 0; s < (deload ? 2 : 3); s++) ex.sets.push(newSet(kg, a.reps, rpe, ''));
+        for (let s = 0; s < nAcc; s++) ex.sets.push(newSet(kg, a.reps, rpe, ''));
         day.exercises.push(ex);
+        const pat = GEN_ACC_PATTERN[key];
+        dayPat[pat] = (dayPat[pat] || 0) + nAcc; wkPat[pat] = (wkPat[pat] || 0) + nAcc;
       });
-      return day;
+      days.push(day);
     });
-    wks.push({ id: uid('wk'), number: w + 1, days });
+    const wk = { id: uid('wk'), number: w + 1, days };
+    if (deload) wk.deload = true;
+    wks.push(wk);
   }
 
   const name = (opts.name && String(opts.name).trim())
@@ -9166,7 +9229,33 @@ function generateProgram(opts) {
   if (est.estimated.length) out.estimated = est.estimated.slice();
   return out;
 }
+// THE CHECKER, where a page didn't load program-shelf.js (coach.html): fetched once, on first need. Every program the
+// app hands someone (the coach's Build from goal, the assistant's draft, a lifter's meet plan) goes through it first;
+// a program that fails it is never offered (SHELF-02). → Promise of window.PowaShelf, or null when it can't load.
+const NO_SENSIBLE_PROGRAM = 'Couldn\'t build a sensible program from that. Pick one from the shelf or write your own.';
+function ensureProgramShelf() {
+  if (typeof window === 'undefined') return Promise.resolve(null);
+  if (window.PowaShelf) return Promise.resolve(window.PowaShelf);
+  if (window._shelfLoading) return window._shelfLoading;
+  window._shelfLoading = new Promise(res => {
+    try {
+      const sc = document.createElement('script');
+      sc.src = 'program-shelf.js'; sc.async = true;
+      sc.onload = () => res(window.PowaShelf || null);
+      sc.onerror = () => { window._shelfLoading = null; res(null); };
+      document.head.appendChild(sc);
+    } catch (e) { window._shelfLoading = null; res(null); }
+  });
+  return window._shelfLoading;
+}
+// The checker's problems with a program, or ['no checker'] when it couldn't load (then nothing is offered).
+function programProblems(prog, opts) {
+  const S = typeof window !== 'undefined' && window.PowaShelf;
+  if (!S) return [{ code: 'no-checker', msg: 'The program checker did not load.' }];
+  return S.checkProgram(prog, opts || {});
+}
 if (typeof window !== 'undefined') {
+  window.ensureProgramShelf = ensureProgramShelf; window.programProblems = programProblems; window.NO_SENSIBLE_PROGRAM = NO_SENSIBLE_PROGRAM;
   window.generateProgram = generateProgram; window.weightForTarget = weightForTarget;
   window.GEN_DAY_PLANS = GEN_DAY_PLANS; window.GEN_MAX_SETS = GEN_MAX_SETS;
 }
@@ -9221,7 +9310,7 @@ if (typeof window !== 'undefined') { window.generateStarterProgram = generateSta
 // the logged sets (the smart next set moves the load), never as a number the plan made up.
 //   base     (first half to the peak) a top set of 5 at RPE 7 → 8, then 3 × 5 one RPE under
 //   strength                          a top triple at RPE 7.5 → 8.5, then 3 × 3 one RPE under
-//   peak     (3 weeks)                a heavy single at RPE 8 → 9 once a week per lift, never past
+//   peak     (3 weeks)                a heavy single at RPE 7.5 → 9 once a week per lift, never past
 //                                     95% of the max, then doubles at RPE 7.5 (fewer in the last week)
 //   the week before meet week         the deadlift opener: one fast single at 91%
 //   meet week                         the squat opener and the bench opener on separate days (91%,
@@ -9239,10 +9328,15 @@ function generateMeetPrep(opts) {
   const bar = unit === 'lbs' ? 45 * KG_PER_LB : 20;
   const strengthStart = Math.round((W - 4) / 2), peakStart = W - 4, meetWk = W - 1;
   const half = (v) => Math.round(v * 2) / 2;
-  const at = (w, a, b, from, to) => half(a + (b - a) * (to > from ? (w - from) / (to - from) : 1));
+  const at = (w, a, b, from, to) => half(a + (b - a) * (to > from ? (w - from) / (to - from) : 0));   // a one-week phase starts low: no jump into it
   const max = (lift) => Number(e1[lift]) || 0;
-  const load = (lift, reps, rpe) => Math.max(bar, weightForTarget(max(lift), reps, rpe));
-  const pctLoad = (lift, pct) => Math.max(bar, _roundToPlate(max(lift) * pct));
+  // No max: no load (work up to the RPE), never the empty bar labelled RPE 8 (9 Dec, SHELF-03).
+  const load = (lift, reps, rpe) => max(lift) > 0 ? Math.max(bar, weightForTarget(max(lift), reps, rpe)) : 0;
+  const pctLoad = (lift, pct) => max(lift) > 0 ? Math.max(bar, _roundToPlate(max(lift) * pct)) : 0;
+  // A lighter week closes each phase before the peak (SHELF-03: never more than 5 weeks without one).
+  const deloads = {};
+  if (strengthStart >= 4) deloads[strengthStart - 1] = 1;
+  deloads[peakStart - 1] = 1;
   const set = (kg, reps, rpe, note) => { const s = newSet(kg, reps, rpe, ''); if (note) s.note = note; return s; };
   const opener = (lift, note) => set(pctLoad(lift, MEET_OPENER_PCT), 1, 7, note);
   // A top set and back-offs one RPE under: [top reps, top rpe, back-off sets].
@@ -9251,14 +9345,14 @@ function generateMeetPrep(opts) {
     if (w < peakStart) {
       const base = w < strengthStart;
       const reps = base ? 5 : 3;
-      const rpe = base ? at(w, 7, 8, 0, strengthStart - 1) : at(w, 7.5, 8.5, strengthStart, peakStart - 1);
+      const rpe = base ? at(w, 7, 8, 0, strengthStart - (deloads[strengthStart - 1] ? 2 : 1)) : at(w, 7.5, 8.5, strengthStart, peakStart - 2);
       ex.sets.push(set(load(lift, reps, rpe), reps, rpe, 'Top set'));
       for (let s = 0; s < 3; s++) ex.sets.push(set(load(lift, reps, rpe - 1), reps, rpe - 1, s ? '' : 'Back-off sets'));
       return ex;
     }
     if (lift === 'deadlift' && w === meetWk - 1) {
       ex.sets.push(opener(lift, 'Deadlift opener: fast and easy. Your last heavy pull before the meet'));
-      ex.sets.push(set(pctLoad(lift, 0.75), 2, 6, ''));
+      ex.sets.push(set(load(lift, 2, 6), 2, 6, ''));
       return ex;
     }
     const n = w === meetWk - 1 ? 2 : 3;
@@ -9266,7 +9360,7 @@ function generateMeetPrep(opts) {
       for (let s = 0; s < n; s++) ex.sets.push(set(load(lift, 2, 7), 2, 7, s ? '' : 'Easy doubles: keep them fast'));
       return ex;
     }
-    const rpe = at(w, 8, 9, peakStart, meetWk - 1);
+    const rpe = at(w, 7.5, 9, peakStart, meetWk - 1);   // from 7.5: no week jumps more than 7.5% of the max (SHELF-03)
     ex.sets.push(set(Math.min(load(lift, 1, rpe), pctLoad(lift, MEET_PEAK_SINGLE_MAX)), 1, rpe, 'Heavy single'));
     for (let s = 0; s < n; s++) ex.sets.push(set(load(lift, 2, 7.5), 2, 7.5, ''));
     return ex;
@@ -9274,12 +9368,15 @@ function generateMeetPrep(opts) {
   // The day's second lift: straight sets, lighter than the first.
   function secondSets(lift, w) {
     const ex = newExercise(lift, 'Competition', '');
-    const sc = w < strengthStart ? [3, 6, 7] : w < peakStart ? [3, 4, 7.5] : [w === meetWk - 1 ? 2 : 3, 3, 7];
+    const sc = w < strengthStart ? [3, 6, 7] : w < peakStart ? [3, 5, 7.5] : [w === meetWk - 1 ? 2 : 3, 3, 7.5];
     for (let s = 0; s < sc[0]; s++) ex.sets.push(set(load(lift, sc[1], sc[2]), sc[1], sc[2], ''));
     return ex;
   }
-  const light = (lift) => { const ex = newExercise(lift, 'Competition', ''); for (let s = 0; s < 2; s++) ex.sets.push(set(pctLoad(lift, 0.7), 2, 6, '')); return ex; };
-  const ACC = [GEN_ACCESSORIES.row, GEN_ACCESSORIES.rdl, GEN_ACCESSORIES.pulldown];
+  const light = (lift) => { const ex = newExercise(lift, 'Competition', ''); for (let s = 0; s < 2; s++) ex.sets.push(set(load(lift, 2, 6), 2, 6, '')); return ex; };
+  // An upper-back pull each day: an RDL after the heavy deadlifts made 7 hinge sets in one session (SHELF-03).
+  const ACC = [GEN_ACCESSORIES.row, GEN_ACCESSORIES.pulldown, GEN_ACCESSORIES.cablerow];
+  // A lighter week: two sets of 5 at a real RPE 6 for each lift, two easy accessory sets.
+  const easy = (lift, reps) => { const ex = newExercise(lift, 'Competition', ''); for (let s = 0; s < 2; s++) ex.sets.push(set(load(lift, reps, 6), reps, 6, s ? '' : 'Lighter week: easy, fast reps')); return ex; };
   const rot = [['squat', 'bench'], ['deadlift', 'bench'], ['squat', 'bench']];
   const wks = [];
   for (let w = 0; w < W; w++) {
@@ -9288,6 +9385,15 @@ function generateMeetPrep(opts) {
       const a = newDay('Squat opener'); a.exercises.push((() => { const ex = newExercise('squat', 'Competition', ''); ex.sets.push(opener('squat', 'Squat opener: fast and easy')); return ex; })(), light('bench'));
       const b = newDay('Bench opener'); b.exercises.push((() => { const ex = newExercise('bench', 'Competition', ''); ex.sets.push(opener('bench', 'Bench opener: fast and easy')); return ex; })(), light('squat'));
       days.push(a, b);
+    } else if (deloads[w]) {
+      rot.forEach((pair, d) => {
+        const day = newDay(pair.map(l => LIFT_LABELS[l]).join(' + ') + ' · deload');
+        day.exercises.push(easy(pair[0], 5), easy(pair[1], 6));
+        const a = ACC[d], ex = newExercise(a.grp, '', a.name);
+        for (let s = 0; s < 2; s++) ex.sets.push(set(0, a.reps, 6, ''));
+        day.exercises.push(ex);
+        days.push(day);
+      });
     } else {
       rot.forEach((pair, d) => {
         const day = newDay(pair.map(l => LIFT_LABELS[l]).join(' + '));
@@ -9303,7 +9409,10 @@ function generateMeetPrep(opts) {
         days.push(day);
       });
     }
-    wks.push({ id: uid('wk'), number: w + 1, days });
+    const wk = { id: uid('wk'), number: w + 1, days };
+    if (deloads[w]) wk.deload = true;
+    if (w === meetWk) wk.meet = true;
+    wks.push(wk);
   }
   const step = unit === 'lbs' ? 5 * KG_PER_LB : 2.5;
   const attempts = {};
@@ -9538,7 +9647,15 @@ function buildFromGoal() {
 
   const prog = generateProgram({ weeks, daysPerWeek, e1rms: start, targets });
   if (!prog || !prog.weeks || !prog.weeks.length) { toast('Could not build that block.'); return; }
-
+  // Checked before it is anyone's program (SHELF-02). A goal's loads climb past today's maxes by design, so only
+  // a goal-free block is checked load by load against its RPE.
+  ensureProgramShelf().then(() => {
+    const probs = programProblems(prog, { e1rms: targets ? null : start });
+    if (probs.length) { console.warn('goal block refused', probs); toast(NO_SENSIBLE_PROGRAM); return; }
+    _installGoalBlock(prog, athleteId, weeks, targets, feas);
+  });
+}
+function _installGoalBlock(prog, athleteId, weeks, targets, feas) {
   if (typeof window.__applyGeneratedProgram === 'function') {
     const ok = window.__applyGeneratedProgram(prog, athleteId);
     if (!ok) return;
@@ -9593,15 +9710,23 @@ function generatePeakingBlock(opts) {
     mains.map(m => LIFT_LABELS[m]).join(' / ') + (isMeet ? ' · openers' : ' day');
 
   const wks = [];
+  // Seven or eight weeks: week 4 is lighter (never more than 5 weeks without one; SHELF-03).
+  const deloadAt = weeks >= 7 ? 3 : -1;
   for (let w = 0; w < weeks; w++) {
     const isMeet = w === last;
     const days = [];
     for (let d = 0; d < dpw; d++) {
       const mains = rot[d] || [MAIN_LIFTS[d % 3]];
-      const day = newDay(dayName(mains, isMeet));
+      const day = newDay(w === deloadAt ? mains.map(m => LIFT_LABELS[m]).join(' / ') + ' · deload' : dayName(mains, isMeet));
       mains.forEach(m => {
         const e = e1[m] || 0;
         const ex = newExercise(m, 'Competition', '');
+        if (w === deloadAt) {
+          for (let s = 0; s < 2; s++) ex.sets.push(newSet(weightForTarget(e, 3, 6), 3, 6, ''));
+          ex.sets[0].note = 'Lighter week: easy, fast reps';
+          day.exercises.push(ex);
+          return;
+        }
         if (isMeet) {
           const op = newSet(weightForTarget(e, 1, OPENER_RPE), 1, OPENER_RPE, '');
           op.note = 'Opener: fast and easy';
@@ -9616,7 +9741,9 @@ function generatePeakingBlock(opts) {
         // Accessory volume tapers out as the meet nears; none in the meet week.
         const accSets = isMeet ? 0 : Math.max(0, 3 - Math.round((last ? w / last : 0) * 3));
         // The same accessory every week for this lift (an upper-back pull on bench days), with an RPE.
-        const acc = GEN_ACCESSORIES[{ squat: 'split', bench: 'row', deadlift: 'rdl' }[m]];
+        // An upper-back pull, never the day's own pattern again (split squats after the squats, RDLs after the
+        // deadlifts made 8 sets of one pattern in a session; SHELF-03).
+        const acc = GEN_ACCESSORIES[{ squat: 'pulldown', bench: 'row', deadlift: 'cablerow' }[m]];
         if (accSets && acc) {
           const accEx = newExercise(acc.grp, '', acc.name);
           const kg = acc.from && e1[acc.from] > 0 ? weightForTarget(e1[acc.from] * acc.ratio, acc.reps, 7) : 0;
@@ -9626,7 +9753,10 @@ function generatePeakingBlock(opts) {
       });
       days.push(day);
     }
-    wks.push({ id: uid('wk'), number: w + 1, days });
+    const wk = { id: uid('wk'), number: w + 1, days };
+    if (w === deloadAt) wk.deload = true;
+    if (isMeet) wk.meet = true;
+    wks.push(wk);
   }
 
   const name = (opts.name && String(opts.name).trim()) || (weeks + '-week peaking block');

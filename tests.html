@@ -2101,21 +2101,56 @@ group('block generator (generateProgram)');
     const row = accsOf(generateProgram({ weeks: 4, daysPerWeek: 4, e1rms: E }).weeks[0].days[0]).find(e => e.exerciseName === 'Barbell Row');
     assert(row && row.sets[0].weight > 0, 'a barbell accessory gets a load from the main lifts');
   });
-  test('loads build across the block and the deload is lighter than every working set', () => {
+  test('loads build across the block; every 4th week is lighter in load and sets, labelled honestly', () => {
     [2, 3, 4, 5, 6].forEach(n => {
       const p = generateProgram({ weeks: 8, daysPerWeek: n, e1rms: E });
-      MAIN_LIFTS.forEach(l => {
-        const sets = (ws) => ws.flatMap(w => w.days.flatMap(d => mainsOf(d).filter(e => e.lift === l).flatMap(e => e.sets)));
-        const work = sets(p.weeks.slice(0, 7)), dl = sets([p.weeks[7]]);
-        assert(dl.length > 0, 'the deload trains ' + l);
-        const minWork = Math.min(...work.map(st => st.weight)), maxDl = Math.max(...dl.map(st => st.weight));
-        assert(maxDl < minWork, n + ' days ' + l + ': deload ' + maxDl + ' vs lightest working ' + minWork);
-        assert(dl.every(st => st.rpe <= 6), 'easy');
-      });
+      eq(p.weeks.map(w => !!w.deload).join(','), 'false,false,false,true,false,false,false,true', n + ' days: deloads');
+      [3, 7].forEach(dw => MAIN_LIFTS.forEach(l => {
+        const sets = (w) => p.weeks[w].days.flatMap(d => mainsOf(d).filter(e => e.lift === l).flatMap(e => e.sets));
+        const dl = sets(dw), before = sets(dw - 1);
+        if (!dl.length) return;
+        assert(Math.max(...dl.map(st => st.weight)) < Math.max(...before.map(st => st.weight)), n + ' days ' + l + ' week ' + (dw + 1) + ' lighter');
+        dl.forEach(st => { eq(st.rpe, 6); eq(st.reps, 5); eq(st.weight, weightForTarget(E[l], 5, 6), 'a real RPE 6 by the app\'s chart'); });
+      }));
+      const total = (w) => p.weeks[w].days.reduce((a, d) => a + d.exercises.reduce((b, e) => b + e.sets.length, 0), 0);
+      assert(total(3) < total(2) && total(7) < total(6), n + ' days: fewer sets in the deload');
       const top = (w) => mainsOf(p.weeks[w].days[0])[0].sets[0];
       assert(top(6).weight > top(0).weight && top(6).rpe > top(0).rpe, 'intensity climbs');
       eq(p.weeks[7].days[0].name.indexOf('deload') !== -1, true);
     });
+  });
+  test('the technique slot progresses (RPE 6 to 7), never sits at 3 x 3 @ 6 all block', () => {
+    const p = generateProgram({ weeks: 8, daysPerWeek: 4, e1rms: E });
+    const paused = (w) => p.weeks[w].days.flatMap(d => d.exercises).find(e => e.variant === 'Paused');
+    assert(paused(6).sets[0].rpe > paused(0).sets[0].rpe, paused(0).sets[0].rpe + ' -> ' + paused(6).sets[0].rpe);
+  });
+  test('every block it can write passes the checker (weeks, days, focus, experience, with and without numbers or a goal)', () => {
+    let n = 0;
+    [1, 2, 3, 4, 6, 8, 10, 12, 16].forEach(weeks => [2, 3, 4, 5, 6].forEach(d => ['', 'squat', 'bench', 'deadlift'].forEach(f => ['beginner', 'intermediate', 'advanced', 'new'].forEach(x =>
+      [E, {}, { squat: 145 }].forEach(e1 => {
+        const p = generateProgram({ weeks, daysPerWeek: d, focus: f || undefined, e1rms: e1, experience: x });
+        const probs = PowaShelf.checkProgram(p, { experience: x, e1rms: e1 });
+        eq(probs.length, 0, weeks + 'w ' + d + 'd ' + f + ' ' + x + ' ' + JSON.stringify(e1) + ': ' + probs.slice(0, 3).map(q => q.msg).join(' | '));
+        n++;
+      })))));
+    [4, 10, 16].forEach(weeks => {
+      const p = generateProgram({ weeks, daysPerWeek: 4, e1rms: E, targets: { squat: 165, bench: 112 } });
+      eq(PowaShelf.checkProgram(p, {}).length, 0, 'goal block ' + weeks);
+    });
+    assert(n > 2000, n + ' blocks');
+  });
+  test('the heavy deadlift day: never more than 5 hinge sets; the RDL is swapped for a pull when the day is full', () => {
+    [2, 3, 4, 5, 6].forEach(d => ['', 'deadlift'].forEach(f => ['beginner', 'intermediate', 'advanced'].forEach(x => {
+      const p = generateProgram({ weeks: 8, daysPerWeek: d, focus: f || undefined, e1rms: E, experience: x });
+      p.weeks.forEach(w => w.days.forEach(day => {
+        const hinge = day.exercises.filter(e => PowaShelf.patternOf(e) === 'hinge').reduce((a, e) => a + e.sets.length, 0);
+        assert(hinge <= 5, d + 'd ' + f + ' ' + x + ' ' + day.name + ': ' + hinge + ' hinge sets');
+      }));
+    })));
+  });
+  test('its caps mirror program-shelf.js LIMITS', () => {
+    eq(JSON.stringify(GEN_CAPS.perDay), JSON.stringify(PowaShelf.LIMITS.perDay));
+    eq(JSON.stringify(GEN_CAPS.perWeek), JSON.stringify(PowaShelf.LIMITS.perWeek));
   });
   test('experience: a beginner gets fewer back-offs and no top set past RPE 8.5', () => {
     const b = generateProgram({ weeks: 8, daysPerWeek: 3, e1rms: E, experience: 'beginner' });
@@ -2339,6 +2374,28 @@ group('program shelf (program-shelf.js)');
     assert(p.weeks[3].days[0].exercises[0].sets.every(s => s.weight < sq[0].weight), 'the lighter week is lighter');
   });
 })();
+
+group('meet plans pass the checker');
+test('first meet plan: every length passes, with and without numbers; no max is a blank load, not the empty bar', () => {
+  [8, 9, 10, 11, 12, 13, 14, 15, 16].forEach(W => [{ squat: 150, bench: 107, deadlift: 193 }, {}, { squat: 145 }].forEach(e1 => {
+    const p = generateMeetPrep({ weeks: W, e1rms: e1, unit: 'kg' });
+    const probs = PowaShelf.checkProgram(p, { e1rms: e1 });
+    eq(probs.length, 0, W + ' weeks ' + JSON.stringify(e1) + ': ' + probs.slice(0, 3).map(q => q.msg).join(' | '));
+  }));
+  const blank = generateMeetPrep({ weeks: 12, e1rms: { squat: 145 }, unit: 'kg' });
+  const bench = blank.weeks[0].days[0].exercises.find(e => e.lift === 'bench');
+  eq(bench.sets[0].weight, 0);
+  const dlDay = blank.weeks[0].days[1];
+  eq(dlDay.exercises.some(e => PowaShelf.patternOf(e) === 'hinge' && e.lift !== 'deadlift'), false, 'no RDL after the heavy deadlifts');
+  eq(generateMeetPrep({ weeks: 12, e1rms: { squat: 150 } }).weeks.filter(w => w.deload).length, 2, 'a lighter week closes each phase');
+});
+test('peaking block: every length and day count passes, with and without numbers', () => {
+  [2, 3, 4, 5, 6, 7, 8].forEach(W => [2, 3, 4].forEach(d => [{ squat: 200, bench: 140, deadlift: 240 }, {}].forEach(e1 => {
+    const p = generatePeakingBlock({ weeks: W, daysPerWeek: d, e1rms: e1 });
+    const probs = PowaShelf.checkProgram(p, { e1rms: e1 });
+    eq(probs.length, 0, W + 'w ' + d + 'd: ' + probs.slice(0, 3).map(q => q.msg).join(' | '));
+  })));
+});
 
 group('e1RM: the rep cap');
 test('reps past 10 count half, and nothing counts past 12', () => {
