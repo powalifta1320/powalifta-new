@@ -7517,7 +7517,15 @@ function athleteSettingsGroups(rerender) {
       { label: 'Replay the tour', onClick: () => window.replayAthleteTour && window.replayAthleteTour() },
       { label: 'Help & support', onClick: () => openAIAssistant('support') },
       // NATIVE-12: the privacy policy and terms, one tap from You (in the app they open in Safari, openDoc).
-      { label: 'Privacy and terms', onClick: () => { const a = document.createElement('a'); a.setAttribute('href', 'privacy.html'); if (openDoc(a)) window.open('privacy.html', '_blank', 'noopener'); } }
+      // 9 Dec: the row opens a choice of the two (it opened only the privacy policy, in a new tab, so on a laptop the
+      // tap seemed to do nothing and the terms were not reachable from here).
+      { label: 'Privacy and terms', onClick: () => {
+        const go = (href) => { const a = document.createElement('a'); a.setAttribute('href', href); if (openDoc(a)) window.open(href, '_blank', 'noopener'); };
+        uiActionSheet('Privacy and terms', [
+          { label: 'Privacy policy', onClick: () => go('privacy.html') },
+          { label: 'Terms of service', onClick: () => go('terms.html') }
+        ]);
+      } }
     ].concat(window.PowaFeedback ? PowaFeedback.youRows() : []) },
     { title: '', rows: [ { label: 'Log out', tone: 'plain', onClick: () => logout() } ] }
   ];
