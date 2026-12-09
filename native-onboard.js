@@ -400,6 +400,8 @@
     s2.appendChild(h('div', { class: 'ob-field ob-unit' }, [h('span', { text: 'Weights in' }), unitSeg]));
     var err2 = h('div', { class: 'ob-err', role: 'alert' });
     s2.appendChild(err2);
+    // LIFTER-21: once the name is fixed, its error goes (it sat under the code preview until the next Continue).
+    name.addEventListener('input', function () { if (err2.textContent && name.value.trim().length >= 2) err2.textContent = ''; });
     var next2 = h('button', { class: 'nw-btn nw-btn-primary', type: 'button', text: 'Continue' });
     function go2() {
       if (name.value.trim().length < 2) { err2.textContent = 'Add your name to keep going.'; haptic('error'); name.focus(); return; }
@@ -455,7 +457,7 @@
       var nm = name.value.trim(), em = email.value.trim().toLowerCase(), pw = pwd.value, cd = code.value.trim().toUpperCase();
       if (!st.role) { api.go(0); return; }
       if (!nm) { api.go(1); return; }
-      if (!EMAIL_RE.test(em)) { err3.textContent = 'That email doesn\'t look right.'; haptic('error'); email.focus(); return; }
+      if (!EMAIL_RE.test(em)) { err3.textContent = em ? 'That email doesn\'t look right.' : 'Add your email to keep going.'; haptic('error'); email.focus(); return; }
       var pwBad = typeof pwdProblem === 'function' ? pwdProblem(pw) : (pw.length < 8 ? 'Use at least 8 characters.' : '');
       if (pwBad) { err3.textContent = pwBad; haptic('error'); pwd.focus(); return; }
       if (!ageBox.checked) { err3.textContent = 'Please confirm you\'re 16 or older.'; haptic('error'); return; }
