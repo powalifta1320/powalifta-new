@@ -249,6 +249,9 @@ with checks(n, migration, applied) as (values
         exists (select 1 from pg_trigger where tgname = 'trg_guard_leaderboard_entry')
         and exists (select 1 from pg_trigger where tgname = 'trg_sync_leaderboard_name')
         and to_regprocedure('public.powa_board_total(uuid)') is not null
-        and to_regprocedure('public.powa_dots(numeric, numeric, text)') is not null)
+        and to_regprocedure('public.powa_dots(numeric, numeric, text)') is not null),
+  (68, 'migration-push-save-2026-12-09.sql  (turning notifications on works on a phone or browser another account used first: save_push_subscription; audit 9 Dec PROD-03)',
+        to_regprocedure('public.save_push_subscription(text, text, text, text, text)') is not null
+        and coalesce(not has_function_privilege('anon', to_regprocedure('public.save_push_subscription(text, text, text, text, text)'), 'execute'), false))
 )
 select n, migration, applied from checks order by n;

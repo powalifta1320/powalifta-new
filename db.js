@@ -1158,9 +1158,20 @@ const DB = {
   },
 
   // ---------- WEB PUSH ----------
+  // sql/migration-push-save-2026-12-09.sql: save a device for the signed-in account even when another account on the
+  // same phone or browser saved it first (the plain upsert below fails on RLS then). true = saved; false = the
+  // function isn't there yet (use the upsert); any other failure throws, so the caller never claims "on".
+  async _savePushRpc(endpoint, p256dh, auth, platform, userAgent) {
+    const { error } = await sb.rpc('save_push_subscription', { p_endpoint: endpoint, p_p256dh: p256dh || null, p_auth: auth || null,
+      p_platform: platform, p_user_agent: userAgent || null });
+    if (!error) return true;
+    if (_isNotReady(error)) return false;
+    throw error;
+  },
   // Save (upsert by endpoint) the browser's PushManager subscription for the
   // signed-in user. `sub` is a raw PushSubscription.toJSON() shape.
   async savePushSubscription(userId, sub, userAgent) {
+    if (await this._savePushRpc(sub.endpoint, sub.keys && sub.keys.p256dh, sub.keys && sub.keys.auth, 'web', userAgent)) return true;
     const row = {
       user_id: userId,
       endpoint: sub.endpoint,
@@ -1183,6 +1194,7 @@ const DB = {
   // (needs migration-push-platform.sql). Retries without `platform` if that
   // column isn't there yet, so this is safe to ship before the migration runs.
   async saveNativePushToken(userId, token, platform, userAgent) {
+    if (await this._savePushRpc(token, null, null, platform || 'ios', userAgent)) return true;
     const base = { user_id: userId, endpoint: token, user_agent: userAgent || null };
     let { error } = await sb.from('push_subscriptions').upsert(
       Object.assign({}, base, { platform: platform || 'ios', p256dh: null, auth: null }),
