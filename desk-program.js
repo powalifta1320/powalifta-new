@@ -3359,6 +3359,8 @@
     list.classList.add('dp-list');
     var sec = list.closest('section'); if (sec) sec.classList.add('dp-on');
     var head = E('div', { class: 'dk-list-head dp-list-head' });
+    // the page's title, where every list page has it: the top of its list column
+    head.appendChild(E('div', { class: 'dk-title-row' }, E('h1', { class: 'dk-h1' }, 'Programs')));
     var tabs = E('div', { class: 'dp-tabs', role: 'tablist', 'aria-label': 'Programs' });
     var aths = (s.athletes || []).filter(function (a) { return a.coachId === me; });
     var teams = typeof dsTeams === 'function' ? dsTeams() : [];
@@ -3420,6 +3422,8 @@
     };
     group('To write', R.write);
     group(R.write.length ? 'Everyone else' : 'Lifters', R.rest);
+    // nobody yet: what this list holds once lifters join (desk.js, faded and labelled Example)
+    if (!R.write.length && !R.rest.length && !q && typeof dkExPbRows === 'function') box.appendChild(dkExPbRows());
   }
 
   /* ---------- a lifter with no program ---------- */

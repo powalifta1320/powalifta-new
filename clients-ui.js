@@ -657,6 +657,27 @@
     return '<div class="cs-r st-' + s.state + '"><button type="button" class="cs-rmain" data-cs="open" data-aid="' + esc(a.id) + '">' + av(a) + '<span class="cs-rn"><b>' + esc(a.name) + '</b><span>' + esc(sub) + '</span></span></button>' +
       '<span class="cs-st st-' + s.state + '">' + esc(stateLabel(s)) + '</span><span class="cs-rl">' + esc(last) + '</span><span class="cs-ra">' + act + '</span></div>';
   }
+  // The laptop's Clients before anyone has joined: the page's head (title, the month, the crimson to add a lifter), one
+  // line on what the page keeps, then three made-up clients as the list draws them (a monthly plan paid, a block due
+  // this week, a plan two weeks late), in the coach's own currency.
+  function emptyHtml(month) {
+    var cur = defaultCurrency(), d = function (n) { var x = new Date(today() + 'T12:00:00'); x.setDate(x.getDate() + n); return dateShort(x.toISOString().slice(0, 10)); };
+    var ex = [
+      { name: 'Maya Chen', sub: 'Monthly coaching · ' + C().priceText({ amountCents: 15000, currency: cur, cadence: 'monthly' }), st: 'ok', label: 'Next payment ' + d(22), last: 'Paid ' + d(-8), act: '' },
+      { name: 'Leo Grant', sub: '12-week block · ' + C().priceText({ amountCents: 40000, currency: cur, cadence: 'one-off' }), st: 'soon', label: 'Due in 3 days', last: 'No payments yet', act: '<span class="cl-btn">Mark paid</span>' },
+      { name: 'Sam Ortiz', sub: 'Monthly coaching · ' + C().priceText({ amountCents: 12000, currency: cur, cadence: 'monthly' }), st: 'overdue', label: '2 weeks late', last: 'Paid ' + d(-44), act: '<span class="cl-btn">Mark paid</span><span class="cl-quiet">Remind</span>' }
+    ];
+    var first = typeof dkExFirstLifter === 'function' ? dkExFirstLifter() : 'Add your first lifter…';
+    return '<header class="cl-thead dk-ehead"><div class="dk-ehead-t"><h1 class="cl-h1x">Clients</h1><p class="cl-sub">' + esc(month) + ' · Nobody pays you yet</p></div>' +
+      '<div class="dk-ehead-acts"><button type="button" class="dk-btn is-primary" data-cs="invite"><span class="dk-btn-l">' + esc(first) + '</span></button></div></header>' +
+      '<p class="dk-page-sub cs-eline">Record what each lifter pays you and when. You get the reminders; they never see it, and POWALIFTA never takes the money.</p>' +
+      '<div class="dk-ex is-fade" role="img" aria-label="Example: your clients, once lifters pay you"><div class="dk-ex-cap" aria-hidden="true"><span class="dk-ex-tag">Example</span><span class="dk-ex-what">Your clients, once lifters pay you</span></div>' +
+      '<div class="dk-ex-body" aria-hidden="true"><div class="cs-list"><div class="cs-lh"><span>Lifter</span><span>Payment</span><span>Last paid</span><span></span></div>' +
+      ex.map(function (r) {
+        return '<div class="cs-r st-' + r.st + '"><span class="cs-rmain">' + av({ name: r.name }) + '<span class="cs-rn"><b>' + esc(r.name) + '</b><span>' + esc(r.sub) + '</span></span></span>' +
+          '<span class="cs-st st-' + r.st + '">' + esc(r.label) + '</span><span class="cs-rl">' + esc(r.last) + '</span><span class="cs-ra">' + r.act + '</span></div>';
+      }).join('') + '</div></div></div>';
+  }
   // The status in words, its date in the device's format like every other date here (clients.js keeps a fixed "5 Nov").
   function stateLabel(s) { return s.state === 'ok' && s.due && /^Next payment /.test(s.label) ? 'Next payment ' + dateShort(s.due) : s.label; }
   function shortState(s) {
@@ -774,15 +795,18 @@
     if (sm.paused) subBits.push(sm.paused + ' paused');
     if (sm.noPackage.length) subBits.push(plural(sm.noPackage.length, 'lifter') + ' without a package');
     var html = '<div class="cl-root cs-zone cs-page' + (phone ? ' is-phone' : '') + '">';
+    // Nobody yet (9 Dec, "don't make it so plain"): the head with its one crimson, one line, and an example of the
+    // list once lifters pay you, drawn with the real rows, faded, labelled and out of reach.
+    if (!roster().length) {
+      host.innerHTML = html + emptyHtml(month) + '</div>';
+      var exb = host.querySelector('.dk-ex-body');
+      if (exb) exb.inert = true;
+      return;
+    }
     html += phone
       ? '<header class="cs-ph"><h1 class="cl-h1">Clients</h1><p class="cl-sub">' + esc(month) + ' · ' + subBits.join(' · ') + '</p></header>'
       : '<header class="cl-thead"><div><h1 class="cl-h1x">Clients</h1><p class="cl-sub">' + esc(month) + ' · ' + subBits.join(' · ') + '</p></div>' +
         '<div class="cs-hacts"><button type="button" class="cl-quiet" data-cs="csv">' + ic('down') + 'Download payments</button></div></header>';
-    if (!roster().length) {
-      html += '<div class="cl-empty"><span class="cl-tic">' + ic('wallet') + '</span><div><b>No clients yet</b><p>Invite a lifter, then record their package here: what they pay and when. You get the reminders; they never see it.</p></div></div></div>';
-      host.innerHTML = html;
-      return;
-    }
     html += tilesHtml(sm, phone);
     html += '<div class="cs-bar"><div class="cs-filters" role="tablist" aria-label="Show">' + FILTERS.filter(function (f) { return f[0] === 'all' || counts[f[0]]; }).map(function (f) {
       return '<button type="button" role="tab" class="' + (view.filter === f[0] ? 'on' : '') + '" aria-selected="' + (view.filter === f[0] ? 'true' : 'false') + '" data-cs="filter" data-f="' + f[0] + '">' + esc(f[1]) + ' <span>' + counts[f[0]] + '</span></button>';

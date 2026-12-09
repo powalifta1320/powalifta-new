@@ -4109,6 +4109,8 @@ function loadProgram() {
   if (!athleteId) {
     // Nobody to program for yet: the program comes first, as a template they get on joining.
     const tplN = (Store.get().programTemplates || []).filter(t => t.coachId === user.id).length;
+    // The laptop desk: the page's head and an example of a lifter's block in the builder's own grid (desk.js).
+    if (desk && typeof deskProgramsEmpty === 'function' && deskProgramsEmpty(area, tplN)) return;
     const toTemplates = () => { const t = document.querySelector('[data-tab="templates"]'); if (t) t.click(); };
     area.appendChild(uiEmpty(tplN ? {
       icon: ICONS.program,
