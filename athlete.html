@@ -839,48 +839,65 @@ bootstrap('athlete', () => {
 // ONBOARDING TOUR — athlete flow
 // =========================================================
 function maybeStartAthleteTour() {
+  // LIFTER-07: one tour for a coached lifter and one for a lifter training on their own (no coach, no check-in, the
+  // Program tab where a coached lifter has Coach), each pointing at what is on their screen.
+  const solo = !(user && user.coachId);
+  const laptop = !!(window.LifterSide && LifterSide.isLaptop());
+  const inApp = document.documentElement.classList.contains('native');   // the app has no Goals button on Progress (styles.css)
+  const tab = (id) => () => { const t = document.getElementById(id); if (t) t.click(); };
   startTour('athlete', [
     {
       selector: '#tab-today',
       title: 'Today\'s session',
-      body: 'Open this at the gym. You\'ll see exactly what your coach prescribed: weight, reps, RPE. Tap each set as you finish, log how it actually felt.',
-      before: () => { const t = document.getElementById('tab-today'); if (t) t.click(); }
+      body: solo ? 'Open this at the gym. Your session is here: weight, reps, RPE. Tap each set as you finish, log how it actually felt.'
+        : 'Open this at the gym. You\'ll see exactly what your coach prescribed: weight, reps, RPE. Tap each set as you finish, log how it actually felt.',
+      before: tab('tab-today')
     },
-    {
+    inApp ? {
+      selector: '#tab-you',
+      title: 'Set your goals',
+      body: 'Squat, bench, deadlift, total, bodyweight: pick targets under Goals in You and watch progress bars track your climb.',
+      before: tab('tab-you')
+    } : {
       selector: '#goalsBtn',
       title: 'Set your goals',
       body: 'Squat, bench, deadlift, total, bodyweight: pick targets and watch progress bars track your climb. Hit this anytime in the Progress tab.',
-      before: () => { const t = document.getElementById('tab-progress'); if (t) t.click(); }
+      before: tab('tab-progress')
     },
     {
       selector: '#tab-you',
       title: 'Everything else lives in You',
       // On a laptop Settings is its own place at the foot of the sidebar (lifter-side.js), so You's line does not name it.
-      body: window.LifterSide && LifterSide.isLaptop()
+      body: laptop
         ? 'Bodyweight, goals, your library and the leaderboard. Your total, DOTS and streak sit up top. Settings is at the foot of the sidebar.'
         : 'Bodyweight, goals, your library, the leaderboard and settings. Your total, DOTS and streak sit up top.',
-      before: () => { const t = document.getElementById('tab-you'); if (t) t.click(); }
+      before: tab('tab-you')
     },
     {
       selector: '#tab-progress',
       title: 'Watch your lifts climb',
       body: 'e1RM trends, weekly delta, lifetime PRs, training calendar. Updates automatically every time you log a set.',
-      before: () => { const t = document.getElementById('tab-progress'); if (t) t.click(); }
+      before: tab('tab-progress')
     },
-    {
+    solo ? {
+      selector: '#tab-program',
+      title: 'Your program',
+      body: 'Build your own block here, week by week, or change the one you started.',
+      before: tab('tab-program')
+    } : {
       selector: '#tab-coach',
       title: 'Your coach',
-      body: 'See who\'s coaching you, drop them a note, or enter an invite code to connect with one. You can also self-coach if you prefer.',
-      before: () => { const t = document.getElementById('tab-coach'); if (t) t.click(); }
+      body: 'See who\'s coaching you and drop them a note.',
+      before: tab('tab-coach')
     },
     {
       selector: '#tab-today',
       title: 'You\'re ready to lift.',
       // The tour's own button, by the name it has where the lifter is: "Take the tour" at the foot of the laptop's sidebar
-      // (lifter-side.js); a phone and the app keep their line as it was.
-      body: 'Two tips: tap any weight on a set to see the plate breakdown, and your weekly check-in pops up every Monday. '
-        + (window.LifterSide && LifterSide.isLaptop() ? 'Want this walkthrough again? Take the tour is at the foot of the sidebar.' : 'Hit "Replay tour" in settings if you want this walkthrough again.'),
-      before: () => { const t = document.getElementById('tab-today'); if (t) t.click(); }
+      // (lifter-side.js); on a phone and in the app it is "Replay the tour" under Help in You.
+      body: 'Tip: tap any weight on a set to see the plate breakdown' + (solo ? '. ' : ', and your coach\'s weekly check-in pops up every Monday. ')
+        + (laptop ? 'Want this walkthrough again? Take the tour is at the foot of the sidebar.' : 'Want this walkthrough again? It is under Help in You: Replay the tour.'),
+      before: tab('tab-today')
     }
   ]);
 }
