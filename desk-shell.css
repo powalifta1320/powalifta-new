@@ -1,0 +1,228 @@
+/* =====================================================================
+   desk-shell.css: the coach desk's shell on a laptop (html.desk only), made to match what the website advertises:
+   the round-6 coach desk at /coach-preview/desk (its kit: coach-preview/kit/r6 tokens.css, ui.css "the shell",
+   glass.css, and kit/glassdash). The owner, 9 Dec: "It is nothing like what we display on the coach demo... the sidebar
+   thing, which you know how it's supposed to go inside and come out when I hover over it." The kit's own files are not
+   loaded here (their class names, .side .it .find .btn, would collide with the app's): the rules are ported onto the
+   desk's own markup (desk.js dkBuildRail), with the kit's values.
+
+   The sidebar (desk.js dkSideBehaviour):
+   - folded to a rail of icons (--rail-fold), each place's icon in its own colour, the page starting right after it;
+   - the element is always the open width (--side-open) and clipped to the rail (clip-path), so opening moves no layout:
+     it opens OVER the page after the pointer rests 70 ms (.is-open) and folds the moment it leaves;
+   - pinned (html:not(.rail-min): its pin, [ or ⌘\) it is part of the layout and the page makes room;
+   - its words come in just behind the opening edge and go at once on the fold; the saved views ("Lifters who") are
+     only in the open sidebar and leave the tab order while folded.
+   Phones (html:not(.desk), coach-app.css) and the lifter app never match any rule here.
+   ===================================================================== */
+
+/* ---------- tokens: the places' hues (kit tokens.css --pl-*), the drawer's motion ---------- */
+html.desk body.powa-app {
+  --pl-overview: #ffa64d; --pl-overview-rgb: 255 166 77;
+  --pl-lifters: #38c6ff;  --pl-lifters-rgb: 56 198 255;
+  --pl-programs: #8fafff; --pl-programs-rgb: 125 162 255;
+  --pl-teams: #2fd1c5;    --pl-teams-rgb: 47 209 197;
+  --pl-meets: #ffbf3c;    --pl-meets-rgb: 255 191 60;
+  --pl-messages: #34d982; --pl-messages-rgb: 52 217 130;
+  --pl-clients: #b99dff;  --pl-clients-rgb: 179 148 255;
+  --pl-settings: #c2c2cb; --pl-settings-rgb: 154 154 165;
+  --sh-ease-drawer: cubic-bezier(.32, .72, 0, 1);
+  --sh-ease-out: cubic-bezier(.23, 1, .32, 1);
+  --sh-open: 260ms; --sh-fold: 160ms;          /* the sidebar opening, folding (the kit's --dur-sheet / -out) */
+  --sh-fade-in: 180ms; --sh-fade-out: 110ms;   /* its words */
+  --sh-side: var(--dk-rail);                   /* the rail */
+  --sh-side-open: var(--dk-rail);              /* open over the page: a sheet the page's words never show through */
+  --sh-side-edge: var(--line);
+  --sh-side-drop: 24px 0 48px -28px rgb(0 0 0 / .55);
+  --sh-pill-a: .16;                            /* the current place's tile */
+  --sh-fill: rgb(255 255 255 / .065);
+}
+html.desk[data-theme="light"] body.powa-app {
+  --pl-overview: #9a4a00; --pl-overview-rgb: 240 138 36;
+  --pl-lifters: #0a6890;  --pl-lifters-rgb: 25 169 230;
+  --pl-programs: #2c53c4; --pl-programs-rgb: 79 125 240;
+  --pl-teams: #0a6c61;    --pl-teams-rgb: 18 165 148;
+  --pl-meets: #8a5a00;    --pl-meets-rgb: 229 165 28;
+  --pl-messages: #0b6b3c; --pl-messages-rgb: 31 179 106;
+  --pl-clients: #6347d1;  --pl-clients-rgb: 139 108 240;
+  --pl-settings: #34343c; --pl-settings-rgb: 108 108 118;
+  --sh-side: #ebebee; --sh-side-open: #f4f4f6;
+  --sh-side-drop: 24px 0 48px -30px rgb(20 20 40 / .22);
+  --sh-pill-a: .13;
+  --sh-fill: rgb(11 11 13 / .055);
+}
+
+/* ---------- the sidebar ---------- */
+html.desk .dk-rail {
+  --icon: 20px; --pad: 10px;
+  --it-pad: calc((var(--rail-fold) - var(--pad) * 2 - var(--icon)) / 2);   /* every icon on the rail's centre line */
+  --tile: calc(var(--rail-fold) - var(--pad) * 2);
+  display: flex; flex-direction: column;
+  position: fixed; top: 0; left: 0; bottom: 0; z-index: 60; width: var(--side-open); box-sizing: border-box;
+  padding: var(--s-3) var(--pad);
+  border: 0; background: var(--sh-side);
+  clip-path: inset(0 calc(100% - var(--rail-fold)) 0 0);
+  transition: clip-path var(--sh-fold) var(--sh-ease-drawer), background-color var(--sh-fold) var(--sh-ease-out);
+  overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: none;
+}
+html.desk .dk-rail::-webkit-scrollbar { display: none; }
+/* its right edge: one hairline that rides with the fold (a transform, never a width) */
+html.desk .dk-rail::after {
+  content: ''; position: fixed; top: 0; bottom: 0; left: 0; width: 1px; background: var(--sh-side-edge); pointer-events: none;
+  transform: translateX(calc(var(--rail-fold) - 1px)); transition: transform var(--sh-fold) var(--sh-ease-drawer);
+}
+html.desk .dk-rail.is-open, html.desk:not(.rail-min) .dk-rail { clip-path: inset(0 -48px 0 0); transition-duration: var(--sh-open); }
+html.desk .dk-rail.is-open::after, html.desk:not(.rail-min) .dk-rail::after { transform: translateX(calc(var(--side-open) - 1px)); transition-duration: var(--sh-open); }
+/* open over the page it is a heavier sheet with a drop to its right; pinned it is part of the layout and casts none */
+html.desk.rail-min .dk-rail.is-open { background: var(--sh-side-open); box-shadow: var(--sh-side-drop); }
+
+/* what only the open sidebar shows: words, counts, the views. They go at once on the fold and come in just behind the
+   opening edge; the words never move or wrap (one line, the element never changes width). */
+html.desk .dk-rail :is(.brand-word, .dk-item-label, .dk-count, .dk-find .dk-kbd, .dk-sub, .dk-me-who, .dk-pin, .dk-demo-text, .dk-demo-link) {
+  opacity: 0; transition: opacity var(--sh-fade-out) var(--sh-ease-out);
+}
+html.desk .dk-rail.is-open :is(.brand-word, .dk-item-label, .dk-count, .dk-find .dk-kbd, .dk-sub, .dk-me-who, .dk-pin, .dk-demo-text, .dk-demo-link),
+html.desk:not(.rail-min) .dk-rail :is(.brand-word, .dk-item-label, .dk-count, .dk-find .dk-kbd, .dk-sub, .dk-me-who, .dk-pin, .dk-demo-text, .dk-demo-link) {
+  opacity: 1; transition: opacity var(--sh-fade-in) var(--sh-ease-out) 50ms;
+}
+html.desk .dk-rail.no-anim, html.desk .dk-rail.no-anim *, html.desk .dk-rail.no-anim::after { transition: none !important; }
+
+/* the top: the mark (and the word, open), the pin at the open sidebar's right */
+html.desk .dk-rail-top { display: flex; align-items: center; flex: none; min-height: 40px; }
+html.desk .dk-brand {
+  display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; min-height: 40px; padding: 0 calc((var(--tile) - 26px) / 2);
+  color: var(--text); text-decoration: none; border-radius: 12px;
+}
+html.desk .dk-brand .brand-mark { width: 26px; height: 26px; flex: none; }
+html.desk .dk-brand .brand-word { font: 800 14px/1 var(--font-body); letter-spacing: .03em; white-space: nowrap; }
+html.desk .dk-pin {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: 10px; background: transparent; color: var(--text-3); cursor: pointer;
+}
+html.desk .dk-pin svg { width: 18px; height: 18px; }
+html.desk .dk-pin[aria-pressed="true"] { color: var(--text); background: var(--sh-fill); }
+
+/* Find: an icon on the rail, a field once open */
+html.desk .dk-find {
+  position: relative; display: flex; align-items: center; gap: var(--s-3); flex: none; width: 100%; height: 36px; box-sizing: border-box;
+  margin: var(--s-2) 0 var(--s-3); padding: 0 var(--it-pad);
+  border: 0; border-radius: 10px; background: transparent; color: var(--text-3); font: 500 15px/1 var(--font-body); text-align: left; cursor: pointer;
+  transition: background-color .15s var(--sh-ease-out), transform .1s var(--sh-ease-out);
+}
+html.desk .dk-rail.is-open .dk-find, html.desk:not(.rail-min) .dk-rail .dk-find { background: var(--sh-fill); }
+html.desk .dk-find svg { width: var(--icon); height: var(--icon); flex: none; }
+html.desk .dk-find .dk-item-label { flex: 1; min-width: 0; }
+html.desk .dk-find .dk-kbd { margin-left: auto; }
+
+/* the places: one list, evenly spaced */
+html.desk .dk-nav, html.desk .dk-views, html.desk .dk-rail-foot { display: flex; flex-direction: column; gap: 2px; }
+html.desk .dk-nav-sub:empty { display: none; }
+html.desk .dk-rail .dk-item {
+  position: relative; isolation: isolate; display: flex; align-items: center; gap: var(--s-3);
+  width: 100%; min-height: 40px; height: auto; padding: 0 var(--it-pad); box-sizing: border-box;
+  border: 0; border-radius: 12px; background: transparent; cursor: pointer;
+  color: var(--text-2); font: 500 15px/1.2 var(--font-body); text-align: left; text-decoration: none;
+  transition: color .15s var(--sh-ease-out), transform .1s var(--sh-ease-out);
+}
+html.desk .dk-rail .dk-item[hidden] { display: none; }
+/* a place's fill (the current one, or the one under the pointer): a tile round the icon on the rail, the whole row when
+   open. One layer, clipped, so the fold never animates a width. */
+html.desk .dk-rail .dk-item::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; border-radius: 12px; background: transparent;
+  clip-path: inset(0 calc(100% - var(--tile)) 0 0 round 12px);
+  transition: clip-path var(--sh-fold) var(--sh-ease-drawer), background-color .12s var(--sh-ease-out);
+}
+html.desk .dk-rail.is-open .dk-item::before, html.desk:not(.rail-min) .dk-rail .dk-item::before { clip-path: inset(0 0 0 0 round 12px); transition-duration: var(--sh-open), .12s; }
+html.desk .dk-rail .dk-item svg { width: var(--icon); height: var(--icon); flex: none; color: var(--it-ink, var(--text-3)); }
+html.desk .dk-rail .dk-item-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* each place's icon wears its own colour, always: the rail reads without its words */
+html.desk .dk-rail .dk-item[data-place="today"] { --it-ink: var(--pl-overview); --it-rgb: var(--pl-overview-rgb); }
+html.desk .dk-rail .dk-item[data-place="roster"] { --it-ink: var(--pl-lifters); --it-rgb: var(--pl-lifters-rgb); }
+html.desk .dk-rail .dk-item[data-place="programs"] { --it-ink: var(--pl-programs); --it-rgb: var(--pl-programs-rgb); }
+html.desk .dk-rail .dk-item[data-place="teams"] { --it-ink: var(--pl-teams); --it-rgb: var(--pl-teams-rgb); }
+html.desk .dk-rail .dk-item[data-place="meets"] { --it-ink: var(--pl-meets); --it-rgb: var(--pl-meets-rgb); }
+html.desk .dk-rail .dk-item[data-place="messages"] { --it-ink: var(--pl-messages); --it-rgb: var(--pl-messages-rgb); }
+html.desk .dk-rail .dk-item[data-place="clients"] { --it-ink: var(--pl-clients); --it-rgb: var(--pl-clients-rgb); }
+html.desk .dk-rail .dk-item[data-place="settings"] { --it-ink: var(--pl-settings); --it-rgb: var(--pl-settings-rgb); }
+html.desk .dk-rail .dk-item.on { color: var(--text); font-weight: 650; }
+html.desk .dk-rail .dk-item.on::before { background: rgb(var(--it-rgb, 154 154 165) / var(--sh-pill-a)); }
+/* counts: work waiting (meets coming, unread messages, clients overdue), never a head count beside them */
+html.desk .dk-rail .dk-count { margin-left: auto; padding-right: var(--s-1); font: 600 14px/1 var(--font-body); font-variant-numeric: tabular-nums; color: var(--text-2); }
+html.desk .dk-rail .dk-count:empty { display: none; }
+html.desk .dk-rail .dk-count.is-hot { color: var(--text); font-weight: 700; }
+html.desk .dk-rail :is([data-place="today"], [data-place="roster"], [data-place="teams"]) .dk-count { display: none; }
+/* folded, what waits in Messages is a small count touching its icon's corner */
+html.desk .dk-rail .dk-pip {
+  position: absolute; left: calc(var(--it-pad) + var(--icon) - 3px); top: calc(50% - var(--icon) / 2 - 12px);
+  min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 999px;
+  display: grid; place-items: center; background: var(--text); color: var(--bg); font: 700 11px/1 var(--font-body); font-variant-numeric: tabular-nums;
+  transition: opacity .15s var(--sh-ease-out);
+}
+html.desk .dk-rail .dk-pip:empty { display: none; }
+html.desk .dk-rail.is-open .dk-pip, html.desk:not(.rail-min) .dk-rail .dk-pip { opacity: 0; }
+
+/* the saved views: words and a count, no icon; their words on the places' labels' edge. Folded, they leave the tab
+   order once their words have faded (visibility waits out the fade). */
+html.desk .dk-views { margin-top: var(--s-5); transition: visibility 0s linear var(--sh-fade-out); }
+html.desk .dk-views[hidden] { display: none; }
+html.desk.rail-min .dk-rail:not(.is-open) .dk-views { visibility: hidden; }
+html.desk .dk-rail.is-open .dk-views { transition-delay: 0s; }
+html.desk .dk-sub { margin: 0 var(--it-pad) var(--s-2); font: 600 14px/1 var(--font-body); color: var(--text-3); white-space: nowrap; }
+html.desk .dk-rail .dk-view { min-height: 36px; padding-left: calc(var(--it-pad) + var(--icon) + var(--s-3)); }
+html.desk .dk-rail .dk-view.is-zero :is(.dk-item-label, .dk-count) { color: var(--text-4); }
+
+/* the foot: Settings and the coach, pushed to the bottom */
+html.desk .dk-rail-foot { margin-top: auto; padding-top: var(--s-4); }
+html.desk .dk-me {
+  position: relative; display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 48px; box-sizing: border-box;
+  margin-top: var(--s-2); padding: var(--s-1) var(--it-pad);
+  border: 0; border-radius: 12px; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer;
+  transition: background-color .15s var(--sh-ease-out), transform .1s var(--sh-ease-out);
+}
+html.desk .dk-me > svg { width: var(--icon); height: var(--icon); flex: none; color: var(--text-3); }
+html.desk .dk-me-who { display: block; min-width: 0; white-space: nowrap; }
+html.desk .dk-me-name { display: block; overflow: hidden; text-overflow: ellipsis; font: 600 15px/1.25 var(--font-body); color: var(--text); }
+html.desk .dk-me .dk-plan { display: block; margin-top: 1px; max-width: 168px; overflow: hidden; text-overflow: ellipsis; font: 500 12px/1.25 var(--font-body); color: var(--text-3); font-variant-numeric: tabular-nums; }
+html.desk .dk-me[aria-expanded="true"] { background: var(--sh-fill); }
+
+/* the demo's banner: "Demo" on the rail; "Live demo, nothing saves · Start yours" once open */
+html.desk .dk-demo {
+  position: relative; display: flex; align-items: center; gap: var(--s-2); min-height: 44px; margin: 0 0 var(--s-2); padding: 0 var(--s-2) 0 var(--it-pad);
+  border-radius: 12px; font: 500 13px/1.25 var(--font-body);
+}
+html.desk .dk-demo-tag {
+  position: absolute; left: 0; top: 50%; width: var(--tile); transform: translateY(-50%);
+  display: grid; place-items: center; height: 24px; border-radius: 999px;
+  color: var(--text-2); font: 700 11px/1 var(--font-body); letter-spacing: .02em; text-decoration: none;
+  transition: opacity var(--sh-fade-out) var(--sh-ease-out);
+}
+html.desk .dk-demo-tag::before { content: ''; position: absolute; inset: 0 4px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line-2); }
+html.desk .dk-demo-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; white-space: nowrap; }
+html.desk .dk-demo-text b { color: var(--text); font-weight: 600; }
+html.desk .dk-demo-text span { color: var(--text-3); }
+html.desk .dk-demo-link { flex: none; padding: 6px 12px; border-radius: 999px; color: var(--text); font-weight: 600; text-decoration: none; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--line-2); }
+html.desk .dk-rail.is-open .dk-demo, html.desk:not(.rail-min) .dk-rail .dk-demo { background: var(--sh-fill); }
+html.desk .dk-rail.is-open .dk-demo-tag, html.desk:not(.rail-min) .dk-rail .dk-demo-tag { opacity: 0; pointer-events: none; }
+html.desk.rail-min .dk-rail:not(.is-open) .dk-demo-link { visibility: hidden; }
+
+/* the pointer and the press */
+@media (hover: hover) and (pointer: fine) {
+  html.desk .dk-rail .dk-item:hover:not(.on)::before { background: var(--sh-fill); }
+  html.desk .dk-rail .dk-item:hover { color: var(--text); }
+  html.desk :is(.dk-me, .dk-pin):hover { background: var(--sh-fill); color: var(--text); }
+  html.desk .dk-find:hover { color: var(--text); background: color-mix(in srgb, var(--text) 10%, transparent); }
+  html.desk .dk-demo-tag:hover::before { box-shadow: inset 0 0 0 1px var(--text-3); }
+  html.desk .dk-demo-link:hover { background: var(--sh-fill); }
+}
+html.desk :is(.dk-rail .dk-item, .dk-find, .dk-me, .dk-pin):active { transform: scale(.97); }
+html.desk .dk-rail :is(.dk-item, .dk-find, .dk-me, .dk-pin, .dk-brand, .dk-demo-tag, .dk-demo-link):focus-visible { outline: 2px solid var(--dk-focus); outline-offset: -2px; }
+@media (max-height: 700px) { html.desk .dk-rail .dk-item { min-height: 36px; } html.desk .dk-find { margin-bottom: var(--s-2); } }
+@media (prefers-reduced-motion: reduce) {
+  html.desk .dk-rail, html.desk .dk-rail::after, html.desk .dk-rail .dk-item::before, html.desk .dk-rail * { transition-duration: 1ms !important; transition-delay: 0ms !important; }
+}
+@media (prefers-contrast: more) { html.desk { --sh-side-edge: var(--line-2); } }
+
+/* the coach's menu: their name (never their email) and the plan, over the groups */
+.dk-me-title { display: flex; flex-direction: column; gap: 2px; padding: var(--s-2) var(--s-2) 6px; }
+.dk-me-title b { font-size: var(--fs-3); font-weight: var(--fw-3); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dk-me-title span { font-size: var(--fs-1); font-weight: var(--fw-2); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

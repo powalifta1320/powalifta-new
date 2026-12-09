@@ -31,6 +31,7 @@ const DASH_SHELL = [
   '/desk.js',         // the coach's laptop desk (coach.html, html.desk only)
   '/desk-season.js',  // the desk's season: Teams, the roster calendar, Plan a meet
   '/desk.css',
+  '/desk-shell.css',  // the desk's shell: the sidebar that opens under the pointer, the page's window
   '/meetday.js',    // the attempt planner + meet-day board (works offline at the venue)
   '/meetday.css',
   '/challenges.js',  // coach challenges at the top of Club (both dashboards)

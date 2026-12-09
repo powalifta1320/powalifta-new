@@ -33,14 +33,18 @@ html.desk .pwa-banner { display: none !important; }
 
 /* ---------- tokens: layout ---------- */
 html.desk {
-  --rail-w: 232px; --list-w: 328px; --ctx-w: 348px; --gut: 24px;
+  /* --rail-w is the room the layout keeps for the sidebar: the rail (--rail-fold), or the open width when the coach pins
+     it (desk-shell.css). html.rail-min = not pinned. */
+  --rail-fold: 68px; --side-open: 248px;
+  --rail-w: var(--side-open); --list-w: 328px; --ctx-w: 348px; --gut: 24px;
   --page-top: 28px;   /* every screen's title sits on the same line, at the same left edge (the rail + --gut) */
   --page-w: 1040px;   /* single-column screens (Club, Meets, Settings): one frame, one left edge */
   --row-h: 40px;
   --dk-main-w: calc(100vw - var(--rail-w));
   --nav-h: 0px;
 }
-html.desk.rail-min { --rail-w: 64px; }
+html.desk.rail-min { --rail-w: var(--rail-fold); }
+@media (max-width: 1280px) { html.desk { --rail-fold: 64px; --side-open: 236px; } }
 html.desk.ctx-show { --dk-main-w: calc(100vw - var(--rail-w) - var(--ctx-w) - 12px); }
 html.desk[data-density="compact"] { --row-h: 32px; }
 @media (min-width: 1600px) { html.desk { --list-w: 352px; --ctx-w: 380px; } }   /* the gutter stays 24: every title on one left edge */
@@ -193,129 +197,7 @@ html.desk .dk-num.t-alert { color: var(--dk-over); }   /* the RPE drift, a point
 .dk-num.is-calm { color: var(--text-3); font-weight: var(--fw-2); }
 .dk-quiet-p { margin: 0; font-size: var(--fs-2); line-height: var(--lh-2); color: var(--text-3); text-wrap: pretty; }
 
-/* ---------- the sidebar ---------- */
-html.desk .dk-rail {
-  display: flex; flex-direction: column;
-  position: fixed; inset: 0 auto 0 0; z-index: 40;
-  width: var(--rail-w); box-sizing: border-box;
-  padding: 0 var(--s-3) var(--s-3);
-  background: var(--dk-rail);
-  border-right: 1px solid var(--line);
-  overflow-y: auto; overflow-x: hidden; scrollbar-width: none;
-}
-html.desk .dk-rail::-webkit-scrollbar { display: none; }
-.dk-rail-top { display: flex; align-items: center; justify-content: space-between; height: 56px; padding: 0 0 0 var(--s-2); flex: none; }
-.dk-brand { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--text); text-decoration: none; min-width: 0; border-radius: var(--r-1); }
-.dk-brand .brand-mark { width: 22px; height: 22px; flex: none; }
-.dk-brand .brand-word { font-size: var(--fs-2); letter-spacing: 0.06em; font-weight: var(--fw-4); }
-.dk-fold { opacity: 0; }
-.dk-fold:focus-visible { opacity: 1; }
-@media (hover: hover) and (pointer: fine) { .dk-rail:hover .dk-fold { opacity: 1; } }
-
-.dk-nav, .dk-views, .dk-rail-foot { display: flex; flex-direction: column; gap: 2px; }
-.dk-item {
-  position: relative; display: flex; align-items: center; gap: var(--s-3);
-  width: 100%; height: var(--ctl-h); padding: 0 var(--s-2); box-sizing: border-box;
-  border: 0; border-radius: var(--r-1); background: none; cursor: pointer;
-  color: var(--text-2); font: var(--fw-2) var(--fs-2)/1 var(--font-body); text-align: left;
-  transition: background-color var(--t-fast) ease, color var(--t-fast) ease;
-}
-.dk-item[hidden] { display: none; }
-.dk-item svg { width: var(--ic-2); height: var(--ic-2); flex: none; }
-.dk-item-label { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-@media (hover: hover) and (pointer: fine) { .dk-item:hover { background: var(--dk-hover); color: var(--text); } }
-.dk-item.on { background: var(--dk-fill); color: var(--text); }
-/* Counts: plain numbers. The two that need the coach (Today, Messages) are in ink. */
-.dk-count { margin-left: auto; font: var(--fw-2) var(--fs-1)/1 var(--font-body); font-variant-numeric: tabular-nums; color: var(--text-4); }
-.dk-count:empty { display: none; }
-.dk-count.is-hot { color: var(--text); font-weight: var(--fw-3); }
-.dk-count.t-alert { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-weight: var(--fw-3); }
-.dk-count.t-alert::before { content: ''; width: 6px; height: 6px; border-radius: var(--r-round); background: var(--dk-alert); }
-.dk-nav-sub:empty { display: none; }
-.dk-views { margin-top: var(--s-5); }
-html.desk .dk-views[hidden] { display: none; }
-.dk-sub { padding: 0 var(--s-2) var(--s-2); font-size: var(--fs-1); font-weight: var(--fw-2); color: var(--text-4); }
-.dk-view { padding-left: var(--s-2); }
-.dk-view.is-zero .dk-item-label, .dk-view.is-zero .dk-count { color: var(--text-4); }
-/* A view's mark: a dot in its colour, centred in the icons' column, so the views read as a set and line up with the nav.
-   Meets and wins gold, pain coral, quiet grey, new green (light: each one step deeper, 3:1 on the rail). */
-.dk-vmark { display: grid; place-items: center; flex: none; width: var(--ic-2); height: var(--ic-2); --vm: var(--text-4); }
-.dk-vmark::before { content: ''; width: 8px; height: 8px; border-radius: var(--r-round); background: var(--vm); }
-.dk-vmark.is-meet, .dk-vmark.is-wins { --vm: var(--dk-gold); }
-.dk-vmark.is-pain { --vm: #ff8f80; }
-.dk-vmark.is-new { --vm: var(--dk-ok); }
-html.desk[data-theme="light"] .dk-vmark.is-pain { --vm: #d9442f; }
-html.desk[data-theme="light"] .dk-vmark.is-meet, html.desk[data-theme="light"] .dk-vmark.is-wins { --vm: #c08400; }
-.dk-view.is-zero .dk-vmark::before { opacity: 0.55; }
-.dk-rail-foot { margin-top: auto; padding-top: var(--s-4); }
-/* Shorter still: the footer (Settings, the account) stays pinned and the views scroll under it. */
-html.desk .dk-rail-foot { position: sticky; bottom: 0; z-index: 1; background: var(--dk-rail); box-shadow: 0 var(--s-3) 0 var(--dk-rail); }   /* the shadow paints the rail's bottom padding under it */
-.dk-item-quiet { color: var(--text-3); }
-/* A laptop window (under about 840px tall, e.g. 1440×775): the rail tightens so the account footer fits unscrolled. */
-@media (max-height: 840px) {
-  html.desk:not(.rail-min) .dk-views { margin-top: var(--s-3); }
-  html.desk:not(.rail-min) .dk-views .dk-item { height: 28px; }
-  html.desk:not(.rail-min) .dk-rail-top { height: 48px; }
-  html.desk:not(.rail-min) .dk-rail-foot { padding-top: var(--s-2); }
-  /* The footer's rows tighten with the views (Feedback, 3 Nov, made it one row taller): it fits a 1440×800 window. */
-  html.desk:not(.rail-min) .dk-rail-foot .dk-item { height: 28px; }
-}
-
-.dk-demo {
-  display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
-  margin: var(--s-2) 0 var(--s-1); padding: var(--s-2) var(--s-3); border-radius: var(--r-2);
-  background: var(--dk-fill); font-size: var(--fs-1); line-height: var(--lh-1);
-}
-.dk-demo-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.dk-demo-text b { color: var(--text); font-weight: var(--fw-3); }
-.dk-demo-text span { color: var(--text-3); }
-.dk-demo-link { color: var(--text); font-weight: var(--fw-3); text-decoration: none; white-space: nowrap; padding: var(--s-1) 2px; border-radius: var(--r-1); }
-@media (hover: hover) and (pointer: fine) { .dk-demo-link:hover { text-decoration: underline; text-underline-offset: 3px; } }
-
-.dk-me {
-  display: flex; align-items: center; gap: var(--s-2); width: 100%; margin-top: var(--s-2); padding: var(--s-2) var(--s-2) 0;
-  border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; cursor: pointer; color: inherit; text-align: left; font-family: var(--font-body);
-}
-.dk-me[aria-expanded="true"] .dk-me-name { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); }
-@media (hover: hover) and (pointer: fine) { .dk-me:hover .dk-me-name { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); } }
-.dk-me-who { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
-.dk-me-name { font-size: var(--fs-2); font-weight: var(--fw-3); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dk-plan { font-size: var(--fs-1); color: var(--text-3); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dk-me-more { color: var(--text-3); display: grid; }
-.dk-me-more svg { width: var(--ic-2); height: var(--ic-2); }
-
-/* Folded to icons (below 1200px, or [): names and counts in the tooltip; a count is a small
-   dot in the corner, clear of the glyph. */
-html.desk.rail-min .dk-rail { padding: 0 var(--s-2) var(--s-3); }
-html.desk.rail-min .dk-rail :is(.dk-item-label, .dk-views, .dk-demo, .dk-me-who, .dk-me-more, .dk-brand .brand-word) { display: none; }
-html.desk.rail-min .dk-rail-top { flex-direction: column; justify-content: center; gap: var(--s-2); height: auto; padding: var(--s-4) 0 var(--s-3); }
-html.desk.rail-min .dk-fold { opacity: 1; }
-html.desk.rail-min .dk-rail .dk-item { justify-content: center; padding: 0; height: 40px; }
-html.desk.rail-min .dk-rail .dk-item svg { width: var(--ic-3); height: var(--ic-3); }
-html.desk.rail-min .dk-me { justify-content: center; padding: var(--s-2) 0 0; }
-html.desk.rail-min .dk-rail .dk-count { font-size: 0; color: transparent; }
-html.desk.rail-min .dk-rail .dk-count:not(.is-hot):not(.t-alert) { display: none; }
-html.desk.rail-min .dk-rail .dk-count:is(.is-hot, .t-alert):not(:empty) {
-  position: absolute; top: 7px; right: 7px; width: 6px; height: 6px; padding: 0; margin: 0;
-  border-radius: var(--r-round); background: var(--text); box-shadow: 0 0 0 2px var(--dk-rail);
-}
-html.desk.rail-min .dk-rail .dk-count.t-alert::before { display: none; }
-html.desk.rail-min .dk-rail .dk-count.t-alert:not(:empty) { background: var(--dk-alert); }
-html.desk.rail-min .dk-rail .dk-item.on .dk-count.is-hot { box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 6.5%, var(--dk-rail)); }
-
-/* Find (⌘K) as a button at the top of the sidebar. */
-.dk-find {
-  display: flex; align-items: center; gap: var(--s-2); width: 100%; height: var(--ctl-h); margin: 0 0 var(--s-3); padding: 0 var(--s-1) 0 var(--s-2); box-sizing: border-box;
-  border: 0; border-radius: var(--r-1); background: var(--dk-fill); cursor: pointer; color: var(--text-3); font: var(--fw-2) var(--fs-2)/1 var(--font-body); text-align: left;
-  transition: background-color var(--t-fast) ease, color var(--t-fast) ease;
-}
-.dk-find svg { width: var(--ic-2); height: var(--ic-2); flex: none; }
-@media (hover: hover) and (pointer: fine) { .dk-find:hover { color: var(--text); background: var(--dk-fill-2); } }
-.dk-find .dk-kbd { margin-left: auto; }
-html.desk.rail-min .dk-find { justify-content: center; padding: 0; height: 40px; background: none; }
-@media (hover: hover) and (pointer: fine) { html.desk.rail-min .dk-find:hover { background: var(--dk-hover); } }
-html.desk.rail-min .dk-find svg { width: var(--ic-3); height: var(--ic-3); }
-html.desk.rail-min .dk-find .dk-kbd { display: none; }
+/* ---------- the sidebar: desk-shell.css (9 Dec, the advertised desk's rail that opens under the pointer) ---------- */
 
 /* ---------- avatars and rings ---------- */
 .dk-av { width: 32px; height: 32px; font-size: var(--fs-1); font-weight: var(--fw-3); border-radius: var(--r-round); }
@@ -3295,8 +3177,7 @@ html.desk #deskTeams .dp-wk.ph-build { --ph: color-mix(in srgb, var(--text) 26%,
 html.desk #deskTeams .dp-wk.ph-peak { --ph: color-mix(in srgb, var(--text) 86%, transparent); } html.desk #deskTeams .dp-wk.ph-deload { --ph: color-mix(in srgb, var(--text) 12%, transparent); }
 html.desk #deskTeams .dp-wk[class*="ph-"]::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 3px; border-radius: 2px; background: var(--ph); }
 
-/* 5. the screen you're on, in the rail: its icon in the screen's hue */
-html.desk .dk-rail .dk-item.on > svg { color: var(--dh-ink); }
+/* 5. the screen you're on, in the rail: every place's icon wears its own hue (desk-shell.css) */
 /* 6. Messages: your own words on a soft green, theirs on the graphite */
 html.desk:not([data-theme="light"]) body.powa-app .dk-thread .msg-row.mine .msg-bubble { background: color-mix(in srgb, #34d982 16%, var(--bg-2)); }
 /* 7. gold as a dark tint reads brown: the gold tiles and the club's crest are a raised fill with the gold on the glyph */

@@ -241,8 +241,8 @@ function dkTipInit() {
   var hide = function () { clearTimeout(timer); if (cur) { cur = null; tip.classList.remove('on'); shownAt = Date.now(); } };
   var show = function (t) {
     if (!t.isConnected || !isDesk()) return;
-    // A sidebar item says its name only when the sidebar is folded to icons.
-    if (t.classList.contains('dk-tip-min') && !document.documentElement.classList.contains('rail-min')) return;
+    // The sidebar opens under the pointer and says every name itself: no tooltip there.
+    if (t.closest && t.closest('.dk-rail')) return;
     tip.innerHTML = '';
     if (t.dataset.tip) tip.appendChild(el('span', {}, t.dataset.tip));
     if (t.dataset.kbd) t.dataset.kbd.split('  ').forEach(function (k) { tip.appendChild(dkKbd(k)); });
@@ -370,19 +370,25 @@ function deskWatch() {
   if (_dk.mq && _dk.mq.addEventListener && !_dk.watching) {
     _dk.watching = true;
     _dk.mq.addEventListener('change', dkOnResize);
-    // Below 1200px the sidebar folds to icons, unless the coach opened it.
-    if (window.matchMedia) { _dk.mqRail = matchMedia('(max-width: 1199px)'); if (_dk.mqRail.addEventListener) _dk.mqRail.addEventListener('change', dkAutoRail); }
   }
   if (isDesk()) deskBoot();
 }
-// The sidebar's open / folded choice. v2 keeps it under a new key: the W1a one ('powa-desk-rail')
-// was set when 1280 folded by default, and kept a 1440 screen on icons.
-var DK_RAIL_KEY = 'powa-desk-rail2';
+// The sidebar (9 Dec, the advertised desk's, coach-preview/kit/r6): folded to a rail of icons at every width, it opens
+// over the page while the pointer rests on it or the keyboard is in it (dkSideBehaviour, desk-shell.css). The pin (its
+// button, [ or ⌘\) keeps it open and the page makes room. html.rail-min = not pinned: the layout keeps only the rail.
+// Remembered in powa-desk-side ('open' | 'fold'); coach.html's head script reads it before the first paint. A touch
+// screen with no hover starts pinned where there is room (the kit's rule). The old keys (a sidebar open by default)
+// are dropped, so every coach starts on the rail, as advertised.
+var DK_SIDE_KEY = 'powa-desk-side';
+function dkSidePinned() {
+  var v = _dkLS(DK_SIDE_KEY);
+  if (v === 'open') return true;
+  if (v === 'fold') return false;
+  try { return matchMedia('(hover: none) and (min-width: 1100px)').matches; } catch (e) { return false; }
+}
 function dkAutoRail() {
-  if (_dkLS('powa-desk-rail') != null) _dkLS('powa-desk-rail', null);
-  var pref = _dkLS(DK_RAIL_KEY);
-  var small = !!(_dk.mqRail && _dk.mqRail.matches);
-  document.documentElement.classList.toggle('rail-min', pref === 'min' || (pref !== 'open' && small));
+  ['powa-desk-rail', 'powa-desk-rail2'].forEach(function (k) { if (_dkLS(k) != null) _dkLS(k, null); });
+  document.documentElement.classList.toggle('rail-min', !dkSidePinned());
 }
 function deskBoot() {
   if (!isDesk()) return;
@@ -627,64 +633,76 @@ function deskHeard(m) {
 }
 
 // ---------- the sidebar ----------
+// The advertised desk's sidebar (coach-preview/kit/r6, 9 Dec: "the sidebar thing, which you know how it's supposed to go
+// inside and come out when I hover over it"): a rail of icons, each place in its own colour, that opens over the page
+// under the pointer. Hick's law: the rail holds Find and the seven places only, with Settings and the coach at its foot;
+// Club, Ask AI, Feedback, the theme and the units live in the coach's menu, the saved views ("Lifters who") in the open
+// sidebar. Every one of them keeps its key and its place in the ⌘K palette. Its look: desk-shell.css.
+// A person's name is never their email address (an account made with an email and no name carried it as its name).
+function dkCoachName(u) { var n = String((u && u.name) || '').trim(); return n && n.indexOf('@') < 0 ? n : ''; }
 function dkRailItem(key, label, icon, onClick, opts) {
   opts = opts || {};
-  var b = el('button', { class: 'dk-item' + (opts.cls ? ' ' + opts.cls : ''), type: 'button' });
+  var b = el('button', { class: 'dk-item' + (opts.cls ? ' ' + opts.cls : ''), type: 'button', 'data-place': key });
   if (opts.go) b.dataset.go = key;
   b.innerHTML = icon;
   b.appendChild(el('span', { class: 'dk-item-label' }, label));
   if (opts.count) b.appendChild(el('span', { class: 'dk-count', 'data-count': key }));
-  // Folded to icons the label leaves: the tooltip says it (and its key, if any).
+  // Folded, the work waiting shows as a small count on the icon's corner (Messages); open, the row's own count takes over.
+  if (opts.pip) b.appendChild(el('span', { class: 'dk-pip', 'data-pip': key, 'aria-hidden': 'true' }));
+  // The sidebar opens under the pointer, so a place needs no tooltip (dkTipInit leaves the rail alone).
   b.dataset.tip = label;
   if (opts.kbd) b.dataset.kbd = opts.kbd;
-  b.classList.add('dk-tip-min');
   b.addEventListener('click', onClick);
   return b;
 }
+var DK_SIDE_IC = {
+  pin: _dkSvg('<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15M5.8 8h1.4M5.8 11h1.4"/>'),
+  me: _dkSvg('<circle cx="12" cy="8.5" r="3.6"/><path d="M5 19.5a7 7 0 0 1 14 0"/>'),
+  settings: _dkSvg('<circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/>'),
+  find: _dkSvg('<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/>', 2),
+  lifters: _dkSvg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14.2a6.5 6.5 0 0 1 3.5 5.8"/>'),
+  today: _dkSvg('<path d="M3 12h4l2.5-6 4 12 2.5-6h5"/>')
+};
 function dkBuildRail() {
   if (document.getElementById('deskRail')) return;
   var rail = el('aside', { class: 'dk-rail', id: 'deskRail', 'aria-label': 'Coach desk' });
-  var u = _dkUser();
   var top = el('div', { class: 'dk-rail-top' });
   var brand = el('a', { class: 'dk-brand', href: 'coach.html' + (window._demoMode ? location.search : ''), 'aria-label': 'POWALIFTA, Today' });
   brand.innerHTML = BRAND_MARK + '<span class="brand-word">POWALIFTA</span>';
   brand.addEventListener('click', function (e) { e.preventDefault(); deskGo('today'); });
   top.appendChild(brand);
-  var fold = dkIconBtn(DK_IC.rail, 'Fold the sidebar', dkToggleRail, '[');
-  fold.classList.add('dk-fold');
-  top.appendChild(fold);
+  // The pin: keep the sidebar open (the page makes room), or let it fold again. [ and ⌘\ do the same.
+  var pin = el('button', { type: 'button', class: 'dk-pin', 'aria-pressed': 'false', 'aria-keyshortcuts': 'BracketLeft Meta+Backslash Control+Backslash', html: DK_SIDE_IC.pin });
+  pin.addEventListener('click', function () { dkToggleRail(); });
+  top.appendChild(pin);
   rail.appendChild(top);
-  // ⌘K as a visible button: find an athlete, a screen or an action.
-  var find = el('button', { type: 'button', class: 'dk-find', 'aria-label': 'Find an athlete or an action', html: DK_IC.search });
+  // ⌘K as a visible button: find an athlete, a screen or an action. An icon on the rail, a field once open.
+  var find = el('button', { type: 'button', class: 'dk-find', 'aria-label': 'Find an athlete or an action', 'aria-keyshortcuts': 'Meta+K', html: DK_SIDE_IC.find });
   find.appendChild(el('span', { class: 'dk-item-label' }, 'Find'));
   find.appendChild(dkKbd(_dkMac() ? '⌘K' : 'Ctrl K'));
-  find.dataset.tip = 'Find an athlete or an action';
-  find.dataset.kbd = _dkMac() ? '⌘K' : 'Ctrl K';
-  find.classList.add('dk-tip-min');
   find.addEventListener('click', function () { openDeskPalette(); });
   rail.appendChild(find);
 
-  var nav = el('nav', { class: 'dk-nav', 'aria-label': 'Work' });
-  nav.appendChild(dkRailItem('today', 'Today', DK_IC.today, function () { deskGo('today'); }, { go: true, count: true }));
-  nav.appendChild(dkRailItem('roster', 'Lifters', DK_IC.roster, function () { deskGo('roster'); }, { go: true, count: true }));
+  var nav = el('nav', { class: 'dk-nav', 'aria-label': 'Places' });
+  nav.appendChild(dkRailItem('today', 'Today', DK_SIDE_IC.today, function () { deskGo('today'); }, { go: true, count: true }));
+  nav.appendChild(dkRailItem('roster', 'Lifters', DK_SIDE_IC.lifters, function () { deskGo('roster'); }, { go: true, count: true }));
   nav.appendChild(dkRailItem('programs', 'Programs', DK_IC.programs, function () { deskGo('programs'); }, { go: true }));
   // Teams, right after Programs: desk-season.js draws it into this slot through window.deskProgramsSubnav(slot)
-  // (a top-level item with its own icon and count). Nothing shows until it lands.
+  // (a top-level item with its own icon). Nothing shows until it lands.
   var sub = el('div', { class: 'dk-nav-sub', 'data-slot': 'programs' });
   nav.appendChild(sub);
   nav.appendChild(dkRailItem('meets', 'Meets', DK_IC.meets, function () { deskGo('meets'); }, { go: true, count: true }));
-  nav.appendChild(dkRailItem('messages', 'Messages', DK_IC.messages, function () { deskGo('messages'); }, { go: true, count: true }));
+  nav.appendChild(dkRailItem('messages', 'Messages', DK_IC.messages, function () { deskGo('messages'); }, { go: true, count: true, pip: true }));
   // Clients (clients-ui.js): packages and payments; the count is who's overdue.
   if (window.ClientsUI) nav.appendChild(dkRailItem('clients', 'Clients', DK_IC.clients, function () { deskGo('clients'); }, { go: true, count: true }));
   rail.appendChild(nav);
 
-  var views = el('div', { class: 'dk-views', role: 'group', 'aria-label': 'Saved views' });
-  views.appendChild(el('div', { class: 'dk-sub' }, 'Views'));
-  // Need you is Today's count and Lifters' first tab: not a second time here. Each view wears a mark in its colour
-  // in the icons' column (meet and wins gold, pain coral, quiet grey, new green), so its label sits on the labels' edge.
+  // The saved views: words and a count, only in the open sidebar (out of sight and out of the tab order while folded).
+  var views = el('div', { class: 'dk-views', role: 'group', 'aria-labelledby': 'dkViewsH' });
+  views.appendChild(el('div', { class: 'dk-sub', id: 'dkViewsH' }, 'Lifters who'));
+  // Need you is Today's count and Lifters' first tab: not a second time here.
   DESK_VIEWS.filter(function (v) { return v.key !== 'need'; }).forEach(function (v) {
     var b = el('button', { class: 'dk-item dk-view', type: 'button', 'data-view': v.key });
-    b.appendChild(el('i', { class: 'dk-vmark is-' + v.key, 'aria-hidden': 'true' }));
     b.appendChild(el('span', { class: 'dk-item-label' }, v.label));
     b.appendChild(el('span', { class: 'dk-count', 'data-vcount': v.key }));
     b.addEventListener('click', function () { deskGo('roster', { view: _dk.screen === 'roster' && _dk.view === v.key ? null : v.key }); });
@@ -693,34 +711,119 @@ function dkBuildRail() {
   rail.appendChild(views);
 
   var foot = el('div', { class: 'dk-rail-foot' });
-  foot.appendChild(dkRailItem('club', 'Club', DK_IC.club, function () { deskGo('club'); }, { go: true }));
-  foot.appendChild(dkRailItem('settings', 'Settings', DK_IC.gear, function () { deskGo('settings', { sec: null }); }, { go: true }));
-  foot.appendChild(dkRailItem('ai', 'Ask AI', DK_IC.ai, function () { if (typeof openAIAssistant === 'function') openAIAssistant(); }, { cls: 'dk-item-quiet' }));
-  // The Feedback box (feedback.js): an idea or a problem, straight to the founder. Not a screen: the sheet opens here.
-  if (window.PowaFeedback) foot.appendChild(dkRailItem('feedback', 'Feedback', DK_IC.send, function (e) { PowaFeedback.open({ from: e && e.currentTarget }); }, { cls: 'dk-item-quiet' }));
-  var theme = dkRailItem('theme', 'Light mode', DK_IC.sun, function () { toggleTheme(); }, { cls: 'dk-item-quiet dk-theme' });
-  foot.appendChild(theme);
   if (window._demoMode) {
-    // The demo's banner, docked: one quiet row instead of a pill over the table.
+    // The demo's banner, docked: a quiet "Demo" on the rail, "Live demo, nothing saves · Start yours" once open.
     var demo = el('div', { class: 'dk-demo' });
+    demo.appendChild(el('a', { class: 'dk-demo-tag', href: 'index.html', title: 'Live demo: nothing saves. Start yours', 'aria-label': 'Live demo, nothing saves. Start yours' }, 'Demo'));
     demo.appendChild(el('span', { class: 'dk-demo-text' }, el('b', {}, 'Live demo'), el('span', {}, 'Nothing saves')));
-    demo.appendChild(el('a', { class: 'dk-demo-link', href: 'index.html' }, 'Start yours'));
+    demo.appendChild(el('a', { class: 'dk-demo-link', href: 'index.html', tabindex: '-1' }, 'Start yours'));
     foot.appendChild(demo);
   }
-  var me = el('button', { class: 'dk-me', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false' });
-  me.appendChild(dkAv(u || { name: 'You' }, 'dk-me-av'));
+  foot.appendChild(dkRailItem('settings', 'Settings', DK_SIDE_IC.settings, function () { deskGo('settings', { sec: null }); }, { go: true }));
+  // The coach: a quiet mark on the rail, the name and the plan beside it when open. It opens the coach's menu.
+  var me = el('button', { class: 'dk-me', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false', html: DK_SIDE_IC.me });
   var who = el('span', { class: 'dk-me-who' });
-  who.appendChild(el('span', { class: 'dk-me-name' }, (u && u.name) || 'You'));
-  who.appendChild(el('span', { class: 'dk-plan', 'data-plan': '' }));
+  who.appendChild(el('b', { class: 'dk-me-name' }, ''));
+  who.appendChild(el('small', { class: 'dk-plan', 'data-plan': '' }));
   me.appendChild(who);
-  me.insertAdjacentHTML('beforeend', '<span class="dk-me-more">' + DK_IC.more + '</span>');
-  me.dataset.tip = (u && u.name) || 'You';
-  me.classList.add('dk-tip-min');
-  me.addEventListener('click', function (e) { e.stopPropagation(); dkMeMenu(me); });
+  me.addEventListener('click', function (e) { e.stopPropagation(); if (me.getAttribute('aria-expanded') === 'true') closeDkMenus(); else dkMeMenu(me); });
   foot.appendChild(me);
   rail.appendChild(foot);
   document.body.appendChild(rail);
   dkPaintSubnav(true);
+  dkPaintPin();
+  dkSideBehaviour(rail);
+}
+function dkPaintPin() {
+  var b = document.querySelector('#deskRail .dk-pin');
+  if (!b) return;
+  var on = !document.documentElement.classList.contains('rail-min');
+  var words = (on ? 'Fold the sidebar' : 'Keep the sidebar open') + ' ([ or ' + (_dkMac() ? '⌘\\' : 'Ctrl \\') + ')';
+  b.setAttribute('aria-pressed', String(on));
+  b.setAttribute('aria-label', on ? 'Fold the sidebar' : 'Keep the sidebar open');
+  b.title = words;
+}
+// The sidebar's one open state is .is-open, set and cleared here, never CSS :hover or :focus-within, so it always folds
+// (the kit's 23 Nov lesson, coach-preview/kit/r6/desk.js sideBehaviour, ported):
+// - the pointer opens it after resting 70 ms (brushing past on the way to the page does nothing) and folds it the moment
+//   it leaves, unless a key focus is in it or the coach's menu it opened is still up;
+// - the keyboard opens it at once (Tab into it) and folds it when the focus leaves; a mouse click leaves no hold behind;
+// - Esc folds it (it stays folded until the pointer leaves and comes back); [ and ⌘\ (Ctrl+\) pin or unpin it;
+// - a touch screen (no hover): a tap on the rail's free space opens it, a tap outside folds it.
+function dkSideBehaviour(rail) {
+  if (rail._sideWired) return;
+  rail._sideWired = true;
+  var T = 0, over = false, quiet = false, INTENT = 70, byTab = false, html = document.documentElement;
+  var pinned = function () { return !html.classList.contains('rail-min'); };
+  var isTouch = function (e) { return e && e.pointerType === 'touch'; };
+  window.addEventListener('keydown', function (e) { if (e.key === 'Tab') byTab = true; }, true);
+  window.addEventListener('pointerdown', function () { byTab = false; }, true);
+  var keyFocusIn = function () { var a = document.activeElement; try { return !!(byTab && a && rail.contains(a) && a.matches(':focus-visible')); } catch (x) { return false; } };
+  var menuFromRail = function () { return Array.prototype.some.call(document.querySelectorAll('.dk-menu'), function (m) { return !!(m._anchor && rail.contains(m._anchor)); }); };
+  var set = function (on) {
+    clearTimeout(T); T = 0;
+    on = !!on && isDesk();
+    if (rail.classList.contains('is-open') === on) return;
+    rail.classList.toggle('is-open', on);
+  };
+  var settle = function () { if (!over && !keyFocusIn() && !menuFromRail()) set(false); };
+  _dk.sideSettle = settle;
+  window.deskSide = _dk.side = {
+    open: function () { quiet = false; set(true); },
+    close: function () { set(false); },
+    isOpen: function () { return rail.classList.contains('is-open') || pinned(); },
+    pinned: pinned,
+    pin: function (on) { if (!!on !== pinned()) dkToggleRail(); }
+  };
+  rail.addEventListener('pointerenter', function (e) {
+    if (isTouch(e)) return;
+    over = true;
+    if (quiet || rail.classList.contains('is-open')) return;
+    clearTimeout(T); T = setTimeout(function () { set(true); }, INTENT);
+  });
+  var foldW = function () { var v = parseFloat(getComputedStyle(rail).getPropertyValue('--rail-fold')); return v > 0 ? v : 68; };
+  // the pointer is over the sidebar's visible part (the rail, or the open width)
+  var under = function (e) { var r = rail.getBoundingClientRect(), w = _dk.side.isOpen() ? r.width : foldW(); return e.clientX >= r.left && e.clientX < r.left + w && e.clientY >= r.top && e.clientY < r.bottom; };
+  // a leave the pointer did not make (a layer drawn over the sidebar) is checked against where the pointer is
+  var watchOut = function () {
+    var w = function (e) { if (under(e)) return; window.removeEventListener('pointermove', w, true); over = false; settle(); };
+    window.addEventListener('pointermove', w, true);
+  };
+  rail.addEventListener('pointerleave', function (e) {
+    if (isTouch(e)) return;
+    clearTimeout(T); T = 0;
+    if (under(e) && rail.classList.contains('is-open')) { watchOut(); return; }
+    over = false; quiet = false;
+    settle();
+  });
+  rail.addEventListener('focusin', function (e) {
+    if (quiet) return;
+    var t = e.target; try { if (t && t.matches(':focus-visible')) set(true); } catch (x) { /* no :focus-visible: the pointer decides */ }
+  });
+  rail.addEventListener('focusout', function () { setTimeout(function () { if (!rail.contains(document.activeElement)) { quiet = false; settle(); } }, 0); });
+  // touch: the rail's free space (not a place, not a button) opens it; a tap anywhere outside folds it
+  rail.addEventListener('pointerdown', function (e) {
+    if (!isTouch(e) || pinned() || e.target.closest('a[href], button')) return;
+    set(!rail.classList.contains('is-open'));
+  });
+  document.addEventListener('pointerdown', function (e) { if (isTouch(e) && !pinned() && rail.classList.contains('is-open') && !rail.contains(e.target)) set(false); }, true);
+  // a place picked on a touch screen folds it (there is no pointer to leave it)
+  rail.addEventListener('click', function (e) { if (!pinned() && e.pointerType === 'touch' && e.target.closest('[data-go], [data-view]')) set(false); });
+  // Esc folds it before anything else hears it (it is the topmost thing over the page), unless a dialog or a menu is up;
+  // a focused view, which a folded sidebar hides, hands its focus to the current place
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || pinned() || !rail.classList.contains('is-open') || !isDesk()) return;
+    if (_dkBlocked() || document.querySelector('.dk-menu')) return;
+    e.preventDefault(); e.stopPropagation();
+    quiet = true; set(false);
+    var a = document.activeElement;
+    if (a && rail.contains(a) && a.closest('.dk-views, .dk-pin, .dk-demo')) { var cur = rail.querySelector('.dk-item.on') || rail.querySelector('.dk-item'); if (cur) cur.focus(); }
+  }, true);
+  // ⌘\ (Ctrl+\): pin or unpin, from anywhere ([ does the same: dkOnKey)
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== '\\' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || !isDesk()) return;
+    e.preventDefault(); dkToggleRail();
+  }, true);
 }
 // Programs' sub-entries (Teams): drawn by window.deskProgramsSubnav(slot) whenever it exists. The
 // rail asks again on every paint while the slot is empty (the hook may load after the rail), and
@@ -734,11 +837,19 @@ function dkPaintSubnav(force) {
 }
 window.deskRepaintSubnav = function () { dkPaintSubnav(true); };
 function _dkTodayIsJobs() { return !!(window.CoachHome && window.CoachLifters && CoachLifters.renderToday && CoachLifters.openCount && !/\bold(today|home)=1\b/.test(location.search)); }
-// Each desk screen wears its destination's hue, as the phone does (styles.css --acc), quietly (desk.css "Colour with a
-// job"): Today and Lifters a warm light, Programs and Teams cyan, Meets and Club gold, Messages and Clients green,
-// Settings violet. A lifter's page belongs to Lifters.
-var DK_HUE = { today: 'warm', roster: 'warm', programs: 'cyan', teams: 'cyan', meets: 'gold', club: 'gold', messages: 'green', clients: 'green', settings: 'violet' };
-function dkPaintHue() { if (document.body) document.body.dataset.dhue = _dkOnPage() ? 'warm' : (DK_HUE[_dk.screen] || 'warm'); }
+// Each place wears its own hue, as on the advertised desk (coach-preview/kit/r6 tokens.css --pl-*, 9 Dec): Today warm,
+// Lifters sky, Programs blue, Teams teal, Meets and Club gold, Messages green, Clients violet, Settings neutral. The
+// sidebar wears them on its icons; body[data-place] lights the page's room and window in its hue (desk-shell.css) and
+// body[data-dhue] hands its chosen rows and tabs the same hue (desk.css "Colour with a job"). A lifter's page belongs
+// to Lifters.
+var DK_HUE = { today: 'warm', roster: 'cyan', programs: 'blue', teams: 'teal', meets: 'gold', club: 'gold', messages: 'green', clients: 'violet', settings: 'neutral' };
+var DK_PLACE = { today: 'overview', roster: 'lifters', programs: 'programs', teams: 'teams', meets: 'meets', club: 'meets', messages: 'messages', clients: 'clients', settings: 'settings' };
+function dkPaintHue() {
+  if (!document.body) return;
+  var page = _dkOnPage();
+  document.body.dataset.dhue = page ? 'cyan' : (DK_HUE[_dk.screen] || 'warm');
+  document.body.dataset.place = page ? 'lifters' : (DK_PLACE[_dk.screen] || 'overview');
+}
 function dkPaintRail() {
   dkPaintHue();
   var rail = document.getElementById('deskRail');
@@ -790,25 +901,41 @@ function dkPaintRail() {
     // Pain's coral is its mark now: its count is ink (it needs the coach), not a second dot.
     c.classList.toggle('is-hot', c.dataset.vcount === 'pain' && n > 0);
   });
-  var light = document.documentElement.getAttribute('data-theme') === 'light';
-  var th = rail.querySelector('.dk-theme');
-  if (th) {
-    th.innerHTML = light ? DK_IC.moon : DK_IC.sun;
-    th.appendChild(el('span', { class: 'dk-item-label' }, light ? 'Dark mode' : 'Light mode'));
-    th.dataset.tip = light ? 'Dark mode' : 'Light mode';
-  }
-  var plan = rail.querySelector('[data-plan]');
-  if (plan) {
-    var t = getCurrentTier(), lim = getCurrentTierLimit(), u = _dkUser();
-    var n = u ? getAthleteCount(u.id) : rows.length;
-    // The seats taken are the plan's own count: lifters and unused invites (an invite holds a seat), as Today's business line.
-    var taken = u && typeof getOccupiedSlots === 'function' ? getOccupiedSlots(u.id) : n;
-    plan.textContent = (TIER_LABELS[t] || t) + (lim >= 9999 ? ' · ' + n + ' athletes' : ' · ' + taken + '/' + lim);
-  }
+  // Folded, what waits in Messages shows as a small count on its icon (the row's own count takes over once open).
+  rail.querySelectorAll('[data-pip]').forEach(function (p) { var n = counts[p.dataset.pip]; p.textContent = n ? String(n > 99 ? '99+' : n) : ''; });
+  // The coach: their name (never their email), and the plan's seats under it; an account with no name says so and
+  // shows the email small, as secondary words.
+  var u = _dkUser(), name = dkCoachName(u);
+  var nm = rail.querySelector('.dk-me-name'), plan = rail.querySelector('[data-plan]');
+  if (nm && nm.textContent !== (name || 'Your account')) nm.textContent = name || 'Your account';
+  if (plan) plan.textContent = name || !(u && u.email) ? dkPlanLine(rows) : u.email;
+  var meBtn = rail.querySelector('.dk-me');
+  if (meBtn) meBtn.setAttribute('aria-label', (name || 'Your account') + ', menu');
 }
+// "Pro, 21 of 25 seats" · "Free, 0 of 3 lifters" · "Premium, 31 lifters" (the advertised desk's words). The seats
+// taken are the plan's own count: lifters and unused invites (an invite holds a seat), as Today's business line.
+function dkPlanLine(rows) {
+  var t = getCurrentTier(), lim = getCurrentTierLimit(), u = _dkUser();
+  var n = u ? getAthleteCount(u.id) : (rows || []).length;
+  var taken = u && typeof getOccupiedSlots === 'function' ? getOccupiedSlots(u.id) : n;
+  var label = TIER_LABELS[t] || t;
+  if (lim >= 9999) return label + ', ' + n + (n === 1 ? ' lifter' : ' lifters');
+  if (t === 'free') return label + ', ' + taken + ' of ' + lim + ' lifters';
+  return label + ', ' + taken + ' of ' + lim + ' seats';
+}
+// The pin: kept open, the page makes room for the sidebar; folded, the page keeps only the rail and the sidebar opens
+// over it under the pointer. [, ⌘\ and the pin button all come here.
 function dkToggleRail() {
-  var on = document.documentElement.classList.toggle('rail-min');
-  _dkLS(DK_RAIL_KEY, on ? 'min' : 'open');
+  var root = document.documentElement;
+  var pin = root.classList.contains('rail-min');   // folded now: keep it open
+  root.classList.toggle('rail-min', !pin);
+  _dkLS(DK_SIDE_KEY, pin ? 'open' : 'fold');
+  var rail = document.getElementById('deskRail');
+  if (rail && pin) rail.classList.remove('is-open');
+  dkPaintPin();
+  if (!pin && _dk.sideSettle) _dk.sideSettle();
+  // the page's width changed: charts and the builder's frame measure again
+  try { window.dispatchEvent(new Event('resize')); } catch (e) {}
 }
 function dkToggleCtx() {
   var root = document.documentElement;
@@ -870,6 +997,7 @@ function dkPopMenu(anchor, items, opts) {
   m.style.top = Math.max(8, Math.min(window.innerHeight - mh - 8, top)) + 'px';
   m.style.transformOrigin = (opts.alignRight ? 'right ' : 'left ') + (up ? 'bottom' : 'top');
   anchor.setAttribute('aria-expanded', 'true');
+  m._anchor = anchor;   // the sidebar stays open while a menu it opened is up (dkSideBehaviour)
   var closed = false;
   function close() {
     closed = true;
@@ -878,6 +1006,7 @@ function dkPopMenu(anchor, items, opts) {
     document.removeEventListener('keydown', onKey, true);
     anchor.setAttribute('aria-expanded', 'false');
     m.remove();
+    if (opts.onClose) setTimeout(opts.onClose, 0);
   }
   function outside(e) { if (!m.contains(e.target) && !anchor.contains(e.target)) close(); }
   function onKey(e) { if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); close(); anchor.focus(); } }
@@ -888,17 +1017,27 @@ function dkPopMenu(anchor, items, opts) {
   if (first) first.focus({ preventScroll: true });
   return m;
 }
+// The coach's menu (the sidebar's foot): what the rail no longer lists, in three short groups. The places a coach
+// visits now and then (Club), the help (Ask AI, Feedback), then the look (theme, units, rows) and the keys, then Log out.
 function dkMeMenu(anchor) {
   var compact = document.documentElement.getAttribute('data-density') === 'compact';
-  dkPopMenu(anchor, [
+  var light = document.documentElement.getAttribute('data-theme') === 'light';
+  var u = _dkUser(), name = dkCoachName(u);
+  var head = el('div', { class: 'dk-menu-title dk-me-title' }, el('b', {}, name || 'Your account'), el('span', {}, name ? dkPlanLine(_dk.rows) : ((u && u.email) || dkPlanLine(_dk.rows))));
+  if (!name && u && u.email) head.appendChild(el('span', {}, dkPlanLine(_dk.rows)));
+  var items = [{ node: head }, '-',
+    { label: 'Club', run: function () { deskGo('club'); } },
+    { label: 'Ask AI', run: function () { if (typeof openAIAssistant === 'function') openAIAssistant(); } }];
+  // The Feedback box (feedback.js): an idea or a problem, straight to the founder. Not a screen: the sheet opens here.
+  if (window.PowaFeedback) items.push({ label: 'Feedback', run: function () { PowaFeedback.open({ from: anchor }); } });
+  items.push('-',
+    { label: light ? 'Dark mode' : 'Light mode', run: function () { toggleTheme(); } },
     { label: 'Show weights in ' + (getUnit() === 'kg' ? 'lb' : 'kg'), run: function () { toggleUnit(); } },
     { label: compact ? 'Comfortable rows' : 'Compact rows', run: dkToggleDensity },
-    '-',
-    { label: 'Command palette', hint: _dkMac() ? '⌘K' : 'Ctrl K', run: openDeskPalette },
     { label: 'Keyboard shortcuts', hint: '?', run: openDeskKeys },
     '-',
-    { label: 'Log out', run: function () { logout(); } }
-  ], { above: true });
+    { label: 'Log out', run: function () { logout(); } });
+  dkPopMenu(anchor, items, { above: true, onClose: function () { if (_dk.sideSettle) _dk.sideSettle(); } });
 }
 
 // ---------- the side card: the thread or private notes, on demand ----------
@@ -2198,7 +2337,7 @@ function dkCommands() {
   cmds.push({ group: 'Actions', label: compact ? 'Comfortable rows' : 'Compact rows', keys: 'density', run: dkToggleDensity });
   cmds.push({ group: 'Actions', label: light ? 'Dark theme' : 'Light theme', keys: 'appearance mode', run: function () { toggleTheme(); } });
   cmds.push({ group: 'Actions', label: 'Show weights in ' + (getUnit() === 'kg' ? 'lb' : 'kg'), keys: 'units pounds kilos', run: function () { toggleUnit(); } });
-  cmds.push({ group: 'Actions', label: document.documentElement.classList.contains('rail-min') ? 'Expand the sidebar' : 'Collapse the sidebar', hint: '[', run: dkToggleRail });
+  cmds.push({ group: 'Actions', label: document.documentElement.classList.contains('rail-min') ? 'Keep the sidebar open' : 'Fold the sidebar', hint: '[', keys: 'sidebar pin rail expand collapse', run: dkToggleRail });
   cmds.push({ group: 'Actions', label: 'Open or close the side card', hint: ']', keys: 'thread notes pane', run: dkToggleCtx });
   cmds.push({ group: 'Actions', label: 'Keyboard shortcuts', hint: '?', run: openDeskKeys });
   cmds.push({ group: 'Actions', label: 'Ask AI', keys: 'assistant help', run: function () { if (typeof openAIAssistant === 'function') openAIAssistant(); } });
@@ -6148,7 +6287,7 @@ function dkSetPrefs(p, redraw) {
 function dkKeyGroups() {
   var mod = _dkMac() ? '⌘' : 'Ctrl ';
   return [
-    ['Everywhere', [[mod + 'K', 'Command palette'], ['?', 'Shortcuts'], ['[', 'Fold the sidebar'], [']', 'Open or close the side card'], ['/', 'Search'], ['Esc', 'Close the card']]],
+    ['Everywhere', [[mod + 'K', 'Command palette'], ['?', 'Shortcuts'], ['[', 'Keep the sidebar open, or fold it'], [']', 'Open or close the side card'], ['/', 'Search'], ['Esc', 'Close the card']]],
     ['Today', [['J  K', 'Next and previous athlete'], ['E', 'Done for this week'], ['S', 'Snooze till tomorrow'], ['U', 'Undo'], ['R', 'Message'], ['N', 'Private note'], ['P', 'Open their program'], ['↵', 'Open their page'], ['X', 'Pick a win'], [mod + '⇧K', 'Send kudos']]],
     ['Their week', [['J  K', 'Next and previous'], ['Tab', 'Take a suggested load'], ['⇧A', 'Take every suggestion'], ['↵', 'Save, go down'], ['R', 'Message'], ['N', 'Private note'], ['P', 'Program'], ['Esc', 'Back to the list']]],
     ['Lifters', [['J  K', 'Move down and up'], ['R', 'Message'], ['P', 'Open their program'], ['↵', 'Open their page'], ['/', 'Find a lifter'], ['Esc', 'Clear the search']]],

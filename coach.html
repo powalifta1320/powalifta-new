@@ -12,9 +12,10 @@
 <meta name="theme-color" content="#0b0b0c">
 <script>(function(){try{var k='powa-theme';var s=localStorage.getItem(k);var t=(s==='light'||s==='dark')?s:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.setAttribute('data-theme',t);if(t==='light'){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#ffffff');}}catch(e){}})();</script>
 <!-- The laptop desk (desk.js): at least 1000px wide and not the iPhone app. Set before the first
-     frame, with the desk's remembered density / folded sidebar (icons at 1280 and below unless
-     opened) / hidden side pane; the desk is dark until the coach picks light. -->
-<script>(function(){try{var d=document.documentElement;if(!d.classList.contains('native')&&window.matchMedia&&matchMedia('(min-width: 1000px)').matches){d.classList.add('desk');var g=function(k){try{return localStorage.getItem(k)}catch(e){return null}};if(g('powa-desk-density')==='compact')d.setAttribute('data-density','compact');var rl=g('powa-desk-rail2');if(rl==='min'||(rl!=='open'&&!matchMedia('(min-width: 1200px)').matches))d.classList.add('rail-min');var dt=g('powa-desk-theme')==='light'?'light':'dark';d.setAttribute('data-theme',dt);var tm=document.querySelector('meta[name="theme-color"]');if(tm)tm.setAttribute('content',dt==='light'?'#ffffff':'#0b0b0c');var c=g('powa-desk-ctx');if(c==='off'||(!c&&!matchMedia('(min-width: 1280px)').matches))d.classList.add('ctx-off');}}catch(e){}})();</script>
+     frame, with the desk's remembered density / sidebar (a rail of icons that opens under the
+     pointer, unless the coach pinned it open: powa-desk-side) / hidden side pane; the desk is dark
+     until the coach picks light. -->
+<script>(function(){try{var d=document.documentElement;if(!d.classList.contains('native')&&window.matchMedia&&matchMedia('(min-width: 1000px)').matches){d.classList.add('desk');var g=function(k){try{return localStorage.getItem(k)}catch(e){return null}};if(g('powa-desk-density')==='compact')d.setAttribute('data-density','compact');var sp=g('powa-desk-side');if(!(sp==='open'||(sp!=='fold'&&matchMedia('(hover: none) and (min-width: 1100px)').matches)))d.classList.add('rail-min');var dt=g('powa-desk-theme')==='light'?'light':'dark';d.setAttribute('data-theme',dt);var tm=document.querySelector('meta[name="theme-color"]');if(tm)tm.setAttribute('content',dt==='light'?'#ffffff':'#0b0b0c');var c=g('powa-desk-ctx');if(c==='off'||(!c&&!matchMedia('(min-width: 1280px)').matches))d.classList.add('ctx-off');}}catch(e){}})();</script>
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -30,6 +31,7 @@
 <link rel="stylesheet" href="dash-fx.css">
 <link rel="stylesheet" href="ai-chat.css"><!-- AI assistant (ai-chat branch, localhost only) -->
 <link rel="stylesheet" href="desk.css"><!-- the laptop coach desk: html.desk only -->
+<link rel="stylesheet" href="desk-shell.css"><!-- the desk's shell, as the website advertises it (coach-preview/desk): the sidebar that opens under the pointer, the page's window in its place's colour; html.desk only -->
 <link rel="stylesheet" href="coach-ui.css"><!-- the coach side's new screens (coach-home.js): Home on the desk and the phone -->
 <link rel="stylesheet" href="desk-day.css"><!-- the coach's day on the laptop (desk-day.js): Training today, This week, Wins, Check-ins; a lifter's week, meet plan, readiness, history; html.desk only -->
 <link rel="stylesheet" href="challenges.css"><!-- COACH CHALLENGES: the challenge card, its board and New challenge (challenges.js) -->
