@@ -339,6 +339,8 @@ with checks(n, migration, applied) as (values
         (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'marketplace_programs'
           and column_name in ('ls_test_mode', 'ls_price_cents')) = 2
         and exists (select 1 from pg_constraint where conname = 'marketplace_programs_ls_price_cents_check')
-        and exists (select 1 from pg_trigger where tgname = 'mp_guard_checkout_check_trig'))
+        and exists (select 1 from pg_trigger where tgname = 'mp_guard_checkout_check_trig')
+        and (select count(*) from information_schema.column_privileges where table_schema = 'public' and table_name = 'marketplace_programs'
+          and column_name in ('ls_test_mode', 'ls_price_cents') and grantee in ('anon', 'authenticated') and privilege_type = 'SELECT') = 4)
 )
 select n, migration, applied from checks order by n;

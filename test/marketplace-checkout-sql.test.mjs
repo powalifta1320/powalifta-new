@@ -17,8 +17,15 @@ const FILE = fs.readFileSync(path.join(ROOT, 'sql/migration-marketplace-checkout
 const STATUS = fs.readFileSync(path.join(ROOT, 'sql/STATUS-check.sql'), 'utf8');
 const COACH = '0000000c-0000-4000-8000-000000000003', ADMIN = '000000ad-0000-4000-8000-000000000005', MP = '00000aaa-0000-4000-8000-000000000001';
 
-const db = new PGlite();
-await db.exec(`
+// migration-security-2026-10-20.sql part 1, as it runs on the live database: the table-wide SELECT taken away from
+// anon and authenticated and given back column by column (every column but program_payload, as the table stood).
+const SEC = fs.readFileSync(path.join(ROOT, 'sql/migration-security-2026-10-20.sql'), 'utf8');
+const COLGRANT = /do \$\$\s*declare cols text;[\s\S]*?end \$\$;/.exec(SEC);
+if (!COLGRANT || !/grant select \(%s\) on public\.marketplace_programs/.test(COLGRANT[0])) { console.log('FAIL the 20 Oct column grant block was not found'); process.exit(1); }
+const GRANT_LINE = /^grant select \(ls_test_mode, ls_price_cents\) on public\.marketplace_programs to anon, authenticated;$/m;
+ok(GRANT_LINE.test(FILE), 'the file grants SELECT on its two new columns');
+
+const SETUP = `
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls;
   create schema auth;
   create table auth.users (id uuid primary key, email text);
@@ -34,11 +41,14 @@ await db.exec(`
   insert into public.profiles values ('${COACH}', 'coach', false), ('${ADMIN}', 'coach', true);
   -- the live table as migration-marketplace.sql made it (the columns this file touches and the ones it sits beside)
   create table public.marketplace_programs (id uuid primary key default gen_random_uuid(), coach_id uuid not null, title text not null,
-    price_cents int not null check (price_cents > 0), status text not null default 'pending_review', ls_checkout_url text);
+    price_cents int not null check (price_cents > 0), status text not null default 'pending_review', ls_checkout_url text,
+    program_payload jsonb);
   grant all on public.marketplace_programs to anon, authenticated, service_role;
   insert into public.marketplace_programs (id, coach_id, title, price_cents, status, ls_checkout_url)
     values ('${MP}', '${COACH}', 'Peaking block', 7900, 'published', 'https://powalifta.lemonsqueezy.com/checkout/buy/e4627ac7');
-`);
+` + COLGRANT[0];
+const db = new PGlite();
+await db.exec(SETUP);
 const statusRow = async (n) => {
   const m = new RegExp('\\(' + n + ',\\s*\'[^\']*(?:\'\'[^\']*)*\',\\s*([\\s\\S]*?)\\)\\s*(?=,\\s*\\(\\d+,|\\n\\))').exec(STATUS);
   if (!m) return 'missing';
@@ -61,6 +71,14 @@ ok(await statusRow(100) === false, 'row 100 says false before');
 const r1 = await run(FILE), r2 = await run(FILE);
 ok(!r1 && !r2, 'it runs twice: ' + (r1 || r2 || 'ok'));
 ok(await statusRow(100) === true, 'row 100 says true after');
+// the shop (anon and signed in) and the admin list read the two new columns; the payload stays closed
+const READ = `select id, title, price_cents, ls_checkout_url, ls_test_mode, ls_price_cents from public.marketplace_programs where id = '${MP}'`;
+for (const who of [null, COACH, ADMIN]) {
+  const q = await as(who, READ);
+  ok(!q.err && q.rows.length === 1, (who || 'anon') + ' reads ls_test_mode / ls_price_cents: ' + JSON.stringify(q));
+  const pl = await as(who, `select program_payload from public.marketplace_programs where id = '${MP}'`);
+  ok(pl.err && /permission denied/.test(pl.err), (who || 'anon') + ' still cannot read program_payload: ' + JSON.stringify(pl));
+}
 let r = await row();
 ok(r.ls_test_mode === null && r.ls_price_cents === null, 'the existing listing starts unchecked (so it is not sold on powalifta.com)');
 
@@ -86,6 +104,21 @@ x = await as(ADMIN, `update public.marketplace_programs set ls_price_cents = nul
 ok(!x.err, 'back to unchecked: ' + JSON.stringify(x));
 const priv = (await db.query(`select has_function_privilege('authenticated', 'public.mp_guard_checkout_check()', 'execute') a`)).rows[0];
 ok(priv.a === false, 'nobody calls the guard directly');
+
+// the same file without its grant line leaves both columns unreadable (the fault this line fixes; proves the check bites)
+{
+  const db2 = new PGlite();
+  await db2.exec(SETUP);
+  await db2.exec(FILE.replace(GRANT_LINE, ''));
+  await db2.exec(`set role anon`);
+  let e = null; try { await db2.query(READ); } catch (x) { e = x.message; }
+  await db2.exec('reset role');
+  ok(e && /permission denied/.test(e), 'without the grant line anon is refused: ' + e);
+  const st = (await db2.query(`select count(*)::int n from information_schema.column_privileges where table_schema = 'public' and table_name = 'marketplace_programs'
+    and column_name in ('ls_test_mode', 'ls_price_cents') and grantee in ('anon', 'authenticated') and privilege_type = 'SELECT'`)).rows[0].n;
+  ok(st === 0, 'and row 100 would say false (column grants: ' + st + ')');
+  await db2.close();
+}
 
 console.log('marketplace-checkout-sql: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

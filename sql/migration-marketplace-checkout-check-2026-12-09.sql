@@ -18,6 +18,11 @@
 alter table public.marketplace_programs add column if not exists ls_test_mode boolean;
 alter table public.marketplace_programs add column if not exists ls_price_cents integer;
 
+-- migration-security-2026-10-20.sql took the table-wide SELECT away from anon and authenticated and gave it back
+-- column by column (every column but program_payload, as the table stood then). A column added later is unreadable
+-- until it is granted: without this line the shop's read and the admin list fail with "permission denied".
+grant select (ls_test_mode, ls_price_cents) on public.marketplace_programs to anon, authenticated;
+
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'marketplace_programs_ls_price_cents_check') then
