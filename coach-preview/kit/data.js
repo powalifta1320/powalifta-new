@@ -258,3 +258,48 @@ window.DEMO = {"made":"2026-11-10T07:20","today":"2026-11-10","unit":"kg","coach
     days: (D.week && D.week.days || []).map(function (d) { return { dow: d.dow, iso: d.iso, n: 0, prev: 0, today: d.today, future: d.future }; }),
     behind: [], strength: { pct: 0, n: 0, lifts: { squat: 0, bench: 0, deadlift: 0 } }, effort: { on: 0, harder: 0, easier: 0, total: 0, hot: [] }, meets: [] };
 })();
+
+/* 9 Dec (audit COACH-13, LOOK-09): the demo follows today. The roster was exported on Tuesday 10 Nov 2026 and stayed on
+   that day, so a visitor a month later read "Tuesday 10 Nov", "22 Nov" as a meet to come, "November" on Clients. Every
+   date in DEMO (ISO days and times, and the few written in words: "Nov 9", "Wed 4 Nov", "28 Nov", "November") moves
+   on by whole weeks, to the latest Tuesday on or before today: the weekdays in the lifters' own words ("move Friday to
+   Saturday", "Lifts today") stay true, and every count between two dates is unchanged. A visit keeps the week it
+   started on (sessionStorage powa-r6-shift), so what the demo stored this session still lines up after midnight on a
+   Monday. DEMO.shiftDays says by how much; DEMO.made0 is the day it was exported. */
+(function () {
+  'use strict';
+  var D = window.DEMO; if (!D || !D.today) return;
+  var MS = 864e5, M3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var MF = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  function utc(iso) { var p = iso.split('-'); return Date.UTC(+p[0], +p[1] - 1, +p[2]); }
+  function iso(t) { var d = new Date(t); return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0'); }
+  var now = new Date(), today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()), base = utc(D.today.slice(0, 10));
+  var days = Math.max(0, Math.floor((today - base) / MS / 7) * 7), ss = null, kept = null;
+  try { ss = window.sessionStorage; kept = ss ? ss.getItem('powa-r6-shift') : null; } catch (e) { ss = null; }
+  if (kept != null && /^\d+$/.test(kept)) days = +kept; else { try { if (ss) ss.setItem('powa-r6-shift', String(days)); } catch (e) { /* in memory */ } }
+  D.made0 = D.made; D.shiftDays = days;
+  if (!days) return;
+  var add = function (isoDay) { return iso(utc(isoDay) + days * MS); };
+  /* a day written in words carries no year: the export's months (Oct to Jan) are read around the export day */
+  var y0 = +D.today.slice(0, 4), m0 = +D.today.slice(5, 7) - 1;
+  function wordDay(mon, day) {
+    var y = y0 + (mon - m0 > 6 ? -1 : m0 - mon > 6 ? 1 : 0);
+    var d = new Date(Date.UTC(y, mon, day) + days * MS); return { m: d.getUTCMonth(), d: d.getUTCDate() };
+  }
+  /* only the months around the export are read as dates (so "May I…" stays a question) */
+  var MRX = '(Sep|Oct|Nov|Dec|Jan|Feb)';
+  var RX_ISO = /\b(\d{4}-\d{2}-\d{2})/g, RX_DM = new RegExp('\\b(\\d{1,2}) ' + MRX + '\\b', 'g'), RX_MD = new RegExp('\\b' + MRX + ' (\\d{1,2})\\b', 'g');
+  var RX_MF = /\b(September|October|November|December|January|February)\b/g;
+  function text(s) {
+    if (s.indexOf('-') > 0) s = s.replace(RX_ISO, function (m, d) { return add(d); });
+    if (!/[A-Z][a-z]/.test(s)) return s;
+    s = s.replace(RX_DM, function (m, d, mon) { var w = wordDay(M3.indexOf(mon), +d); return w.d + ' ' + M3[w.m]; });
+    s = s.replace(RX_MD, function (m, mon, d) { var w = wordDay(M3.indexOf(mon), +d); return M3[w.m] + ' ' + w.d; });
+    return s.replace(RX_MF, function (m, mon) { var w = wordDay(MF.indexOf(mon), 15); return MF[w.m]; });
+  }
+  (function walk(o) {
+    if (Array.isArray(o)) { for (var i = 0; i < o.length; i++) { if (typeof o[i] === 'string') o[i] = text(o[i]); else if (o[i] && typeof o[i] === 'object') walk(o[i]); } return; }
+    for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) { var v = o[k]; if (typeof v === 'string') o[k] = text(v); else if (v && typeof v === 'object') walk(v); }
+  })(D);
+  D.made0 = D.made0.replace(/^\d{4}-\d{2}-\d{2}/, function (d) { return iso(utc(d) - days * MS); });
+})();

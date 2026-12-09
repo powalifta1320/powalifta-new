@@ -10,8 +10,8 @@
 <title>Settings, POWALIFTA Coach</title>
 <script>
 /* a phone gets the coach's phone app: this desk is a laptop screen (22 Nov: at 393 px its menu filled the page and the
-   rest overlapped). A phone held sideways counts too. ?desk=1 keeps the desk. */
-(function () { try { if (window.matchMedia && matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 520px)').matches && !/[?&]desk=1\b/.test(location.search)) location.replace('/coach.html?demo=1'); } catch (e) {} })();
+   rest overlapped). A phone held sideways counts too. ?desk=1 keeps the desk. A new coach's desk (?fresh=1) goes to the new coach's phone app (9 Dec, audit COACH-06). */
+(function () { try { if (window.matchMedia && matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 520px)').matches && !/[?&]desk=1\b/.test(location.search)) location.replace('/coach.html?demo=1' + (/[?&]fresh=1\b/.test(location.search) || (!/[?&]fresh=0\b/.test(location.search) && sessionStorage.getItem('powa-r6-desk') === 'fresh') ? '&fresh=1' : '')); } catch (e) {} })();
 /* the sidebar's pin before any paint, so a desk kept open does not slide sideways as it loads (desk.js isPinned holds the same rule) */
 (function () { try { var v = localStorage.getItem('powa-r6-side'); if (v === 'open' || (v !== 'fold' && window.matchMedia && matchMedia('(hover: none) and (min-width: 1100px)').matches)) document.documentElement.classList.add('side-pinned'); } catch (e) {} })();
 /* the theme before any CSS: ?theme= wins, then powa-r6-theme (auto follows the Mac), else dark */
@@ -92,6 +92,10 @@
   .tbl td .why { color: var(--ink-2); font: 500 var(--fs-label)/var(--lh-label) var(--font); white-space: nowrap; }
   .tbl td .mine { color: var(--ink-2); font: 600 var(--fs-label)/var(--lh-label) var(--font); }
   .pl-c1 { width: 26%; } .pl-c2 { width: 22%; } .pl-c3 { width: 24%; }
+  /* 9 Dec (audit LOOK-06): on a tablet the plan table's last column ran 70 px off the window: its words take two lines */
+  /* 9 Dec (audit LOOK-06): on a tablet the section list keeps 200 px (it took 340 and left the plan table 255, whose last
+     column ran 70 px off the window), and a too-small plan's reason takes two lines */
+  @media (max-width: 1000px) { .split.st { grid-template-columns: 200px minmax(0, 1fr); } .tbl td .why { white-space: normal; text-wrap: pretty; } .sx .tbl td { white-space: normal; } .pl-c1 { width: 18%; } .pl-c2 { width: 20%; } .pl-c3 { width: 26%; } }
 
   /* Packages: cells edit in place */
   .pk col.c-pr { width: 88px; } .pk col.c-cu { width: 84px; } .pk col.c-ev { width: 120px; } .pk col.c-ln { width: 136px; } .pk col.c-mo { width: 44px; }

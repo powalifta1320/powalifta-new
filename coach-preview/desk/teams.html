@@ -10,12 +10,12 @@
 <title>Teams, POWALIFTA Coach</title>
 <script>
 /* a phone gets the coach's phone app: this desk is a laptop screen (22 Nov: at 393 px its menu filled the page and the
-   rest overlapped). A phone held sideways counts too. ?desk=1 keeps the desk. */
-(function () { try { if (window.matchMedia && matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 520px)').matches && !/[?&]desk=1\b/.test(location.search)) location.replace('/coach.html?demo=1'); } catch (e) {} })();
+   rest overlapped). A phone held sideways counts too. ?desk=1 keeps the desk. A new coach's desk (?fresh=1) goes to the new coach's phone app (9 Dec, audit COACH-06). */
+(function () { try { if (window.matchMedia && matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 520px)').matches && !/[?&]desk=1\b/.test(location.search)) location.replace('/coach.html?demo=1' + (/[?&]fresh=1\b/.test(location.search) || (!/[?&]fresh=0\b/.test(location.search) && sessionStorage.getItem('powa-r6-desk') === 'fresh') ? '&fresh=1' : '')); } catch (e) {} })();
 /* the sidebar's pin before any paint, so a desk kept open does not slide sideways as it loads (desk.js isPinned holds the same rule) */
 (function () { try { var v = localStorage.getItem('powa-r6-side'); if (v === 'open' || (v !== 'fold' && window.matchMedia && matchMedia('(hover: none) and (min-width: 1100px)').matches)) document.documentElement.classList.add('side-pinned'); } catch (e) {} })();
-/* the theme before any CSS: ?theme= wins, then powa-r6-theme, else dark */
-(function () { var t = null; var m = /[?&]theme=(light|dark)\b/.exec(location.search); if (m) t = m[1]; if (!t) { try { t = localStorage.getItem('powa-r6-theme'); } catch (e) { t = null; } } document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark'); })();
+/* the theme before any CSS: ?theme= wins, then powa-r6-theme (auto follows the Mac), else dark */
+(function () { var t = null; var m = /[?&]theme=(light|dark)\b/.exec(location.search); if (m) t = m[1]; if (!t) { try { t = localStorage.getItem('powa-r6-theme'); } catch (e) { t = null; } } if (t === 'auto') { try { t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; } catch (e) { t = 'dark'; } } document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark'); })();
 </script>
 <link rel="stylesheet" href="../kit/r6/tokens.css">
 <link rel="stylesheet" href="../kit/r6/glass.css">
@@ -77,6 +77,16 @@
   /* the detail */
   /* the detail ends where the toolbar's controls end (26 Nov polish: it reached 16 px past them) */
   .td { min-width: 0; margin-left: calc(var(--list-w) + var(--sp-6)); margin-right: 0; padding-left: var(--sp-4); }
+  /* 9 Dec (audit LOOK-05): under 1181 px the list and the team do not both fit (names cut to "Kofi Me…", captions one
+     word a line, at 768 the page ran 187 px off the window). There the team has the window and the toolbar's list
+     button lays the list over it, as on Lifters and Meets; a row picked from it closes it (paintList) */
+  .tml[hidden] { display: none; }
+  @media (max-width: 1180px) {
+    .td { margin-left: 0; padding-left: 0; }
+    .td-fade { left: var(--col-l); }
+    .tml { box-shadow: var(--shadow-side); }
+    html.gd body[data-place='teams'] .tml { background: rgb(12 12 16 / .94); -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2); }
+  }
   .td-fade { position: fixed; z-index: var(--z-edge); top: calc(var(--inset) + var(--tb-h)); left: calc(var(--col-l) + var(--list-w) + var(--sp-6)); right: 0; height: var(--sp-5); pointer-events: none; background: linear-gradient(var(--floor), transparent); opacity: 0; }
   body.is-scrolled .td-fade { opacity: 1; }
   .tt { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--sp-5); margin: 0 var(--sp-1) var(--sp-4); min-width: 0; }
@@ -560,7 +570,7 @@
   /* ---------------- the toolbar: back when there is somewhere to go back to, Message the team, the crimson ---------------- */
   /* back to the Programs queue when the coach came from it (function-polish F4.5) */
   var fromProg = hashGet().from === 'programs', lead0 = DESK.backHtml() || (fromProg ? '<button class="btn quiet" type="button" data-back-programs title="Back to Programs">‹ Programs</button>' : '');
-  DESK.mount({ place: 'teams', title: 'Teams', lead: lead0, trail: '<div class="cluster" role="group" aria-label="Team actions" id="tb-acts"></div>' });
+  DESK.mount({ place: 'teams', title: 'Teams', lead: '<span id="tbListBtn" style="display: contents"></span>' + lead0, trail: '<div class="cluster" role="group" aria-label="Team actions" id="tb-acts"></div>' });
   DESK.keyMap([['↑ ↓', 'Move in the list'], ['Enter', 'Open the row'], ['J K', 'Next or previous lifter'], ['Esc', 'Back to Whole team, then close a popover'], ['← →', 'Week tabs'], ['Tab', 'Next cell in the week'], ['⌘↵', 'Send in a composer']]);
   /* what the crimson is (§4.2): the next unsent week within 7 days of its start, then the first open fix, then Message */
   function changesWord(k) { return k === 1 ? '1 change to send' : k + ' changes to send'; }
@@ -612,8 +622,12 @@
   }
 
   /* ---------------- the list column: the switcher, Whole team, the members, New team ---------------- */
+  var NARROW = window.matchMedia ? matchMedia('(max-width: 1180px)') : { matches: false }, narrowList = false;
+  if (NARROW.addEventListener) NARROW.addEventListener('change', function () { narrowList = false; if (typeof render === 'function') render(); });
   function paintList(T) {
-    var el = $('#list');
+    var el = $('#list'), on = !NARROW.matches || narrowList, lb = $('#tbListBtn');
+    el.hidden = !on;
+    if (lb) lb.innerHTML = NARROW.matches ? '<button class="btn icon quiet" type="button" data-list-btn aria-pressed="' + !narrowList + '" aria-label="' + (narrowList ? 'Hide the list' : 'Show the list') + '" title="' + (narrowList ? 'Hide the list' : 'Show the list') + '">' + DESK.ic('sidebar') + '</button>' : '';
     if (!T) {
       el.innerHTML = DESK.listHead(null, { name: 'Teams', count: 0, countKey: 'teams' }) + '<div class="tml-s"></div>';
       return;
@@ -1458,7 +1472,8 @@
     if ((b = t.closest('[data-add-line]'))) { addLinePop(b, b.getAttribute('data-add-line')); return; }
     if ((b = t.closest('[data-add-go]'))) { addGo(b); return; }
     if ((b = t.closest('[data-crop=week] .cell'))) { if (st.editing && st.editing.cell === b) return; editCell(b); return; }
-    if ((b = t.closest('#list [data-row]'))) { var T1 = team(); if (!T1) return; var id = b.getAttribute('data-row'); go({ id: T1.id, lifter: id === 'team' ? null : id }); return; }
+    if ((b = t.closest('[data-list-btn]'))) { narrowList = !narrowList; render(); return; }
+    if ((b = t.closest('#list [data-row]'))) { narrowList = false; var T1 = team(); if (!T1) return; var id = b.getAttribute('data-row'); go({ id: T1.id, lifter: id === 'team' ? null : id }); return; }
     if ((b = t.closest('[data-crop=grid] [data-row]')) && !t.closest('button, a, input')) { var T2 = team(); if (T2) go({ id: T2.id, lifter: b.getAttribute('data-row') }); return; }
   });
   document.addEventListener('change', function (e) {

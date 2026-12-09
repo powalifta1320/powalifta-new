@@ -10,12 +10,12 @@
 <title>Meets, POWALIFTA Coach</title>
 <script>
 /* a phone gets the coach's phone app: this desk is a laptop screen (22 Nov: at 393 px its menu filled the page and the
-   rest overlapped). A phone held sideways counts too. ?desk=1 keeps the desk. */
-(function () { try { if (window.matchMedia && matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 520px)').matches && !/[?&]desk=1\b/.test(location.search)) location.replace('/coach.html?demo=1'); } catch (e) {} })();
+   rest overlapped). A phone held sideways counts too. ?desk=1 keeps the desk. A new coach's desk (?fresh=1) goes to the new coach's phone app (9 Dec, audit COACH-06). */
+(function () { try { if (window.matchMedia && matchMedia('(max-width: 760px), (pointer: coarse) and (max-height: 520px)').matches && !/[?&]desk=1\b/.test(location.search)) location.replace('/coach.html?demo=1' + (/[?&]fresh=1\b/.test(location.search) || (!/[?&]fresh=0\b/.test(location.search) && sessionStorage.getItem('powa-r6-desk') === 'fresh') ? '&fresh=1' : '')); } catch (e) {} })();
 /* the sidebar's pin before any paint, so a desk kept open does not slide sideways as it loads (desk.js isPinned holds the same rule) */
 (function () { try { var v = localStorage.getItem('powa-r6-side'); if (v === 'open' || (v !== 'fold' && window.matchMedia && matchMedia('(hover: none) and (min-width: 1100px)').matches)) document.documentElement.classList.add('side-pinned'); } catch (e) {} })();
-/* the theme before any CSS: ?theme= wins, then powa-r6-theme, else dark */
-(function () { var t = null; var m = /[?&]theme=(light|dark)\b/.exec(location.search); if (m) t = m[1]; if (!t) { try { t = localStorage.getItem('powa-r6-theme'); } catch (e) { t = null; } } document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark'); })();
+/* the theme before any CSS: ?theme= wins, then powa-r6-theme (auto follows the Mac), else dark */
+(function () { var t = null; var m = /[?&]theme=(light|dark)\b/.exec(location.search); if (m) t = m[1]; if (!t) { try { t = localStorage.getItem('powa-r6-theme'); } catch (e) { t = null; } } if (t === 'auto') { try { t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; } catch (e) { t = 'dark'; } } document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark'); })();
 </script>
 <link rel="stylesheet" href="../kit/r6/tokens.css">
 <link rel="stylesheet" href="../kit/r6/glass.css">
@@ -65,6 +65,16 @@
   /* ---- the detail: 812 px at 1440, 696 at 1280, 16 px right of the list's line ---- */
   /* the detail ends where the toolbar's controls end (26 Nov polish: it reached 16 px past them) */
   .md { min-width: 0; margin-left: calc(var(--list-w) + var(--sp-6)); margin-right: 0; padding-left: var(--sp-4); }
+  /* 9 Dec (audit LOOK-03/04): under 1181 px the list and a meet do not both fit (at 1024 the attempts table overprinted
+     itself and Hand in openers ran off the window). There the meet has the window and the toolbar's list button lays
+     the list over it, as on Lifters; a meet picked from it closes it (paintList) */
+  .ml[hidden] { display: none; }
+  @media (max-width: 1180px) {
+    .md { margin-left: 0; padding-left: 0; }
+    .md-fade { left: var(--col-l); }
+    .ml { box-shadow: var(--shadow-side); }
+    html.gd body[data-place='meets'] .ml { background: rgb(12 12 16 / .94); -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2); }
+  }
   .md > * + * { margin-top: var(--sp-6); }
   .md-fade { position: fixed; z-index: var(--z-edge); top: calc(var(--inset) + var(--tb-h)); left: calc(var(--col-l) + var(--list-w) + var(--sp-6)); right: 0; height: var(--sp-5); pointer-events: none; background: linear-gradient(var(--floor), transparent); opacity: 0; }
   body.is-scrolled .md-fade { opacity: 1; }
@@ -349,6 +359,8 @@
     .wi .tbl .rk .input { width: 52px; }
     .mk li.r { grid-template-columns: 152px minmax(0, 1fr) auto; }
   }
+  /* a tablet held upright (LOOK-03): the weigh-in's result and openers take two lines, so Hand in openers stays in */
+  @media (max-width: 900px) { .wi .tbl col.c-res { width: 92px; } .wi .tbl col.c-o { width: 92px; } .wi .tbl col.c-r { width: 164px; } .wi .tbl .rk .input { width: 50px; } }
   /* a laptop: the button drops to a second line, under the figures, in the same place on every row */
   @media (max-width: 1300px) {
     .rw, .rw-h { grid-template-columns: minmax(0, 1fr) var(--c2) var(--c3) var(--c4); }
@@ -590,7 +602,11 @@
       '<span class="nm" data-fact="name" data-ellipsis title="' + esc(m.name) + '">' + esc(m.name) + '</span>' +
       '<span class="w' + (ln.tone ? ' tone-' + ln.tone : '') + '" data-fact="who" data-ellipsis title="' + esc(ln.t) + '">' + esc(ln.t) + '</span></div>';
   }
+  var NARROW = window.matchMedia ? matchMedia('(max-width: 1180px)') : { matches: false }, narrowList = false;
+  function listOn() { return !NARROW.matches || narrowList; }
+  if (NARROW.addEventListener) NARROW.addEventListener('change', function () { narrowList = false; if (typeof paint === 'function') paint(); });
   function paintList() {
+    $('#list').hidden = !listOn();
     var all = meets(), soon = all.filter(function (m) { return m.days <= 56; }), later = all.filter(function (m) { return m.days > 56; });
     var h = DESK.listHead(null, { name: 'All meets', count: all.length, action: lifterCount() ? '<button class="btn quiet sm" type="button" data-book>Book a meet…</button>' : '' }) + '<div class="ml-s" data-scroll>';
     if (all.length) {
@@ -608,6 +624,7 @@
   function paintToolbar(v, crimson) {
     /* a prep or the board always has its way back to every meet: the page it came from, or this page's overview */
     var lead = DESK.backHtml() || (v !== 'overview' ? '<button class="btn quiet" type="button" data-overview title="Every meet and who is getting ready">' + K.ic('back', 2) + '<span>All meets</span></button>' : ''), trail = '';
+    if (NARROW.matches) lead = '<button class="btn icon quiet" type="button" data-list-btn aria-pressed="' + !narrowList + '" aria-label="' + (narrowList ? 'Hide the list' : 'Show the list') + '" title="' + (narrowList ? 'Hide the list' : 'Show the list') + '">' + DESK.ic('sidebar') + '</button>' + lead;
     if (v === 'prep') {
       var all = meeters(), id = prepLifter(), i = all.indexOf(id);
       if (i >= 0) lead += '<span class="pos"><button class="btn icon quiet" type="button" data-step="-1" aria-label="Previous lifter with a meet" title="Previous: ' + esc(L(all[(i - 1 + all.length) % all.length]).name) + ' (K)">' + K.ic('back', 2) + '</button><span class="pos-n">' + esc(L(id).name) + ', ' + (i + 1) + ' of ' + all.length + '</span><button class="btn icon quiet" type="button" data-step="1" aria-label="Next lifter with a meet" title="Next: ' + esc(L(all[(i + 1) % all.length]).name) + ' (J)">' + K.ic('chev', 2) + '</button></span>';
@@ -1632,7 +1649,8 @@
     if ((b = t.closest('[data-practice]'))) { startPractice(b.getAttribute('data-practice')); return; }
     /* the practice board writes nothing: its own moves run, every other control on it stays still */
     if (view() === 'practice' && t.closest('#detail')) { if ((b = t.closest('[data-up]'))) { var pm0 = S.upMoves[+b.getAttribute('data-up')]; if (pm0 && pm0.run) pm0.run(b); } else if (t.closest('[data-att]')) DESK.toast('In the practice, Up next calls and judges each attempt.'); return; }
-    if ((b = t.closest('#list [data-row]'))) { go({ id: b.getAttribute('data-row') }); return; }
+    if ((b = t.closest('[data-list-btn]'))) { narrowList = !narrowList; paint(); return; }
+    if ((b = t.closest('#list [data-row]'))) { narrowList = false; go({ id: b.getAttribute('data-row') }); return; }
     if ((b = t.closest('[data-book]'))) { if (fn(DESK, 'bookMeet')) DESK.bookMeet(view() === 'prep' ? prepLifter() : null); return; }
     if ((b = t.closest('[data-overview]'))) { go({}); return; }
     if ((b = t.closest('[data-crimson]'))) { if (S.crimson && S.crimson.run) S.crimson.run(b); return; }
