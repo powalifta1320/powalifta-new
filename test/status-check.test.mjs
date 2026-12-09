@@ -23,6 +23,18 @@ if (await maybePGlite('status-check', 'the PGlite part (the whole query on a bar
   try { rows = (await db.query(STATUS.replace(/;\s*$/, ''))).rows; } catch (e) { err = e.message; }
   ok(rows && rows.length === nums.length, 'the whole check runs on a bare database: ' + (err || rows.length + ' rows'));
   ok(rows && rows.filter((r) => r.n >= 67 && r.n <= 72).every((r) => r.applied === false), 'the 9 Dec rows say false before they run (73 is true on a database with nothing to index)');
+  // Row 78 (migration-coach-profile.sql) on the database as it is after migration-limits-2026-10-22.sql renamed the
+  // avatars read policy (the live one has avatars_owner_read / _insert / _update / _delete): true, and false without it.
+  const { statusRow } = await import('./sql-world.mjs');
+  ok(await statusRow(db, 78) === false, 'row 78 false on a bare database');
+  await db.exec(`alter table public.profiles add column if not exists country_code text; alter table storage.objects add column if not exists bucket_id text;
+    alter table storage.objects enable row level security;
+    create policy avatars_owner_insert on storage.objects for insert to authenticated with check (bucket_id = 'avatars');
+    create policy avatars_owner_update on storage.objects for update to authenticated using (bucket_id = 'avatars');
+    create policy avatars_owner_delete on storage.objects for delete to authenticated using (bucket_id = 'avatars');`);
+  ok(await statusRow(db, 78) === false, 'row 78 false with no read policy');
+  await db.exec(`create policy avatars_owner_read on storage.objects for select to authenticated using (bucket_id = 'avatars');`);
+  ok(await statusRow(db, 78) === true, 'row 78 true on the live shape (avatars_owner_read, no avatars_public_read)');
 }
 console.log(`\nstatus-check: ${pass} passed, ${fail} failed`);
 process.exit(exitFor(fail));

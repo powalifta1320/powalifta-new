@@ -288,8 +288,15 @@ with checks(n, migration, applied) as (values
         exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'client_errors' and cmd in ('SELECT', 'ALL') and qual like '%is_admin%')),
   (77, 'migration-clubs-admin.sql  (admins read, edit and delete any club)',
         exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'clubs' and cmd = 'DELETE' and qual like '%is_admin%')),
-  (78, 'migration-coach-profile.sql  (the public avatars bucket''s policies)',
-        exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'avatars_public_read')),
+  (78, 'migration-coach-profile.sql  (avatar_url + country_code, and the avatars bucket''s owner policies)',
+        -- What this file leaves today: migration-limits-2026-10-22.sql (row 26) replaced its avatars_public_read with
+        -- avatars_owner_read (the bucket stopped listing every uploader), so either read policy counts (10 Dec).
+        (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'profiles'
+          and column_name in ('avatar_url', 'country_code')) = 2
+        and (select count(*) from pg_policies where schemaname = 'storage' and tablename = 'objects'
+          and policyname in ('avatars_owner_insert', 'avatars_owner_update', 'avatars_owner_delete')) = 3
+        and exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects'
+          and policyname in ('avatars_public_read', 'avatars_owner_read'))),
   (79, 'migration-coach-requests.sql',
         to_regclass('public.coach_requests') is not null),
   (80, 'migration-directory-hidden.sql',
