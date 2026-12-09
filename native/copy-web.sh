@@ -52,6 +52,7 @@ rsync -a --delete \
   --exclude 'showreel' \
   --exclude 'APP-STORE-*' \
   --exclude 'admin.html' \
+  --exclude 'admin-*.js' \
   --exclude 'codemagic.yaml' \
   --exclude '* 2.*' \
   --delete-excluded \
