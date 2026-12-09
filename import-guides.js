@@ -111,8 +111,8 @@ var ImportGuides = (function () {
   }
 
   var CSS = [
-    '.ig-sheet .ig-lead{margin:0 4px 16px;color:var(--text-2);font-size:15px;line-height:1.45;text-wrap:pretty}',
-    '.ig-sheet .ig-h{margin:18px 4px 8px;font-size:17px;font-weight:700;color:var(--text);letter-spacing:-0.01em}',
+    '.ig-sheet .ig-lead{margin:0 0 16px;color:var(--text-2);font-size:15px;line-height:1.45;text-wrap:pretty}',
+    '.ig-sheet .ig-h{margin:18px 0 8px;font-size:17px;font-weight:700;color:var(--text);letter-spacing:-0.01em}',
     '.ig-steps{display:flex;flex-direction:column;border-radius:var(--u-r,20px);background:var(--bg-1);border:1px solid var(--line);overflow:hidden}',
     '.ig-step{display:flex;gap:12px;padding:14px 16px;border-top:1px solid var(--line)}',
     '.ig-step:first-child{border-top:0}',

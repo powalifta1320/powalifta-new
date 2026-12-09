@@ -670,7 +670,7 @@ html.desk body.powa-app .pp-pick-acts .btn { margin: 0; }
 .pp-wdot { position: absolute; top: 6px; right: 7px; width: 6px; height: 6px; border-radius: 50%; background: var(--ch-warn); }
 .pp-dsec { margin-top: 10px; }
 .pp-row { padding: 8px 0 10px; border-top: 1px solid var(--line); }
-.pp-row .pp-ex { margin: 0 -6px 6px; }
+.pp-row .pp-ex { margin: 0 0 6px; }   /* LOOK-35: the lift dot on the sheet's 17 px edge, not 6 px outside it */
 
 /* the foot: the name, what's left to check, the two ways to keep it */
 .pp-foot { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg-1); }
