@@ -13337,6 +13337,10 @@ html[data-theme="light"]:not(.desk) body.powa-app .pr-moment .prm-delta { color:
    reactions, the club's invite and Leave / Report, a buddy's face and Nudge, a segment, the strength chart's lift chips,
    Program's weeks and ⋯ buttons, a section's History or Edit, the back link and the social chips. Train's set rows
    keep their approved sizes (listed for the owner). */
+/* The import sheets' round icon buttons (Close, Back: .im-icon, switch-kit) on the lifter's phone too (leftovers LOOK-22):
+   drawn 36, touched 44, as coach-app.css does on the coach phone. */
+html:not(.desk) body.powa-app .im-icon { position: relative; }
+html:not(.desk) body.powa-app .im-icon::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
 html:not(.desk) body.powa-app :is(.sig-bell, .vn-play, .vn-speed, .vn-wave, button.cbud-av, button.cp-av, .cp-more, .club-invite-icon, .react-chip, .react-add, .ig-chip, .ui-label-end, .ui-seg button, .cbud-nudge, .club-link, .sc-chip, .week-tab, .pane-back, .ui-icon-btn) { position: relative; }
 html:not(.desk) body.powa-app :is(.sig-bell, .ig-chip, .cp-more)::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
 html:not(.desk) body.powa-app .vn-play::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; }
