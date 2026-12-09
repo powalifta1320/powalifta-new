@@ -5316,10 +5316,11 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
     } else if (isPR) {
       showPRToast(ex.lift, newLogObj.e1rmComp, newLogObj);
     } else {
-      const e1Now = rated ? calcE1RM(set.weight, set.reps, actualRpe) : 0;
+      const e1Now = rated && Number(set.weight) > 0 ? calcE1RM(set.weight, set.reps, actualRpe) : 0;
+      // WALK2-F6: no estimate text without a real one (an unloaded accessory said "Logged · e1RM 0 kg").
       const msg = ex.lift === 'cardio' || !rated ? 'Logged'
         : nextSmart ? 'Logged · next set ' + (nextSmart.dir === 'down' ? 'lighter, ' : nextSmart.dir === 'up' ? 'heavier, ' : '') + formatWeight(nextSmart.kg)
-        : 'Logged · e1RM ' + Math.round(kgToDisplay(e1Now)) + ' ' + unitLabel();
+        : Math.round(kgToDisplay(e1Now)) > 0 ? 'Logged · e1RM ' + Math.round(kgToDisplay(e1Now)) + ' ' + unitLabel() : 'Logged';
       // In a coached plan, the set can go straight to the coach from the toast.
       if (user.coachId && newLogObj) { const lg = newLogObj; toastAction(msg, 'Send to coach', () => sendLogToCoach(lg)); }
       else toast(msg);
@@ -10555,7 +10556,8 @@ function buildSbExercise(prog, wi, day, di, ex, ei) {
 
   const edit = el('div', { class: 'pb-ex-edit' });
   const last = getLastSetForExercise(user.id, ex.lift, ex.variant, ex.exerciseName);
-  if (last) edit.appendChild(el('div', { class: 'pb-last' }, 'Last logged: ' + kgToDisplay(last.weight) + ' ' + unitLabel() + ' × ' + last.reps + ' @ RPE ' + last.rpe + ' · ' + fmtDateShort(last.date)));
+  // WALK2-F7: an unrated set has no "@ RPE 0", and an unloaded one no "0 kg ×".
+  if (last) edit.appendChild(el('div', { class: 'pb-last' }, 'Last logged: ' + (Number(last.weight) > 0 ? kgToDisplay(last.weight) + ' ' + unitLabel() + ' × ' : '') + last.reps + (Number(last.rpe) >= 1 ? ' @ RPE ' + last.rpe : '') + ' · ' + fmtDateShort(last.date)));
   // Last week's same exercise, beside this week's boxes (WIDE-B08: it had to be remembered or looked up).
   const view = _sbView();
   const prevWk = wi > 0 ? view.weeks[wi - 1] : null;
