@@ -30,7 +30,7 @@
   var nm = String(L.name || 'You'), parts = nm.trim().split(/\s+/);
   var rec = { id: L.id || 'me', name: nm, first: 'you', ini: ((parts[0] || 'Y').charAt(0) + (parts.length > 1 ? parts[parts.length - 1].charAt(0) : '')).toUpperCase(), hue: 0,
     live: false, liveSets: 0, since: null, country: null, lane: 'solo', reasons: [], week: null, ago: null, lastDate: null, total: { now: null, delta: null }, lifts: {}, bw: null, bwSeries: [],
-    meet: null, pastMeets: [], pain: [], drift: null, readiness: null, health: [], checkin: null, answers: [], messages: [], unread: 0, notes: [], coachNotes: [], billing: null, payments: [],
+    meet: L.meet && L.meet.date ? L.meet : null, pastMeets: [], pain: [], drift: null, readiness: null, health: [], checkin: null, answers: [], messages: [], unread: 0, notes: [], coachNotes: [], billing: null, payments: [],
     request: null, intake: L.intake || null, program: L.program || null, review: { last: -1, next: -1, rows: [] }, jobs: [], logs: L.logs || [], sex: L.sex || null };
   LIFTS.forEach(function (k) { var x = L.lifts && L.lifts[k]; rec.lifts[k] = { e1: x && x.e1 ? x.e1 : null, was: null, delta: null, series: [null, null, null, null, null, null, null, null, null, null, null, x && x.e1 ? x.e1 : null] }; });
   if (rec.program && rec.program.weeks) {
@@ -49,6 +49,77 @@
   /* the coach's own lists the store reads by name: none of them are a lifter's */
   ['teams', 'threads', 'contacts', 'packages', 'clients'].forEach(function (k) { if (Array.isArray(D[k])) D[k] = []; });
 
+  /* ---------------- THE SHELF (9 Dec 2026, SHELF-06): the lifter's starters are the phone's written programs ----------------
+     program-shelf.js holds the programs a solo lifter starts (the same four the phone offers). The coach demo's three
+     starters (data.js) stay for the coach; for you, the four are the shelf's (First 8 weeks, Strength base, Build muscle,
+     Peak for a meet or test), written out week by week (the kit's rows x weeks: a cell per line per week, sets x reps
+     @ RPE). Your planned meet (the phone's Meet day) comes in as your meet. Loads come from the editor's maxes. */
+  var SH = W.PowaShelf;
+  var KIT_NAME = { SQ: 'Squat', PSQ: 'Paused squat', BP: 'Bench', CGB: 'Close-grip bench', DL: 'Deadlift', RDL: 'Romanian deadlift',
+    OHP: 'Overhead press', ROW: 'Barbell row', LAT: 'Lat pulldown', CROW: 'Cable row', CURL: 'Leg curl', TRI: 'Tricep pushdown' };
+  function shelfBlock(p, per) {
+    var ver = p.versions[per], seq = 0, rows = [], dayList = [], seen = {};
+    ver.forEach(function (d, di) {
+      var nm = d.name; seen[nm] = (seen[nm] || 0) + 1; if (seen[nm] > 1) nm = nm + ' ' + seen[nm];   /* the kit keys rows by day name */
+      dayList.push({ name: nm, wd: null });
+      d.lines.forEach(function (ln, ex) {
+        var def = SH.EX[ln[0]], lift = ['squat', 'bench', 'deadlift'].indexOf(def.lift) >= 0 ? def.lift : null;
+        var groups = ln[1].map(function (c, w) { return p.weekDays && p.weekDays[w] ? [] : SH.parseCell(c); });
+        var lines = Math.max.apply(null, groups.map(function (g) { return g.length; })), sq = ++seq;   /* one exercise: one key but the line */
+        for (var li = 0; li < lines; li++) {
+          var row = { key: nm + '|' + KIT_NAME[ln[0]] + '|s' + sq + '|' + li, day: nm, ex: ex, line: li, title: KIT_NAME[ln[0]], name: KIT_NAME[ln[0]],
+            label: li ? 'Back-offs' : (ln[2] && lines > 1 ? 'Top set' : ''), lift: lift, cat: lift, variant: lift ? def.variant : '', note: li ? '' : (def.note || ''), pause: 0, tempo: '', prog: 'same', cells: {} };
+          groups.forEach(function (g, w) { var x = g[li]; if (x) row.cells['w' + (w + 1)] = { n: x.n, r: x.reps, rpe: x.rpe }; });
+          rows.push(row);
+        }
+      });
+    });
+    /* a week written with its own days (the peak's openers, then the meet or test day): its days go on the block's first
+       days (the kit keeps one set of days for every week), each line on that day's row of the same exercise, or a new row
+       with that week's cell only */
+    Object.keys(p.weekDays || {}).forEach(function (wi) {
+      wi = Number(wi);
+      p.weekDays[wi].forEach(function (d, dj) {
+        var nm = dayList[dj].name;
+        d.lines.forEach(function (ln) {
+          var def = SH.EX[ln[0]], lift = ['squat', 'bench', 'deadlift'].indexOf(def.lift) >= 0 ? def.lift : null;
+          SH.parseCell(ln[1]).forEach(function (x, li) {
+            var row = rows.filter(function (r) { return r.day === nm && r.name === KIT_NAME[ln[0]] && r.line === li; })[0];
+            if (!row) {
+              var ex = rows.filter(function (r) { return r.day === nm; }).reduce(function (m, r) { return Math.max(m, r.ex + 1); }, 0);
+              var same = rows.filter(function (r) { return r.day === nm && r.name === KIT_NAME[ln[0]]; })[0];
+              row = { key: (same ? same.key.slice(0, same.key.lastIndexOf('|')) : nm + '|' + KIT_NAME[ln[0]] + '|s' + (++seq)) + '|' + li, day: nm, ex: same ? same.ex : ex, line: li, title: KIT_NAME[ln[0]], name: KIT_NAME[ln[0]],
+                label: '', lift: lift, cat: lift, variant: lift ? def.variant : '', note: '', pause: 0, tempo: '', prog: 'same', cells: {} };
+              rows.push(row);
+            }
+            row.cells['w' + (wi + 1)] = { n: x.n, r: x.reps, rpe: x.rpe, note: x.test ? ['Opener', 'Second attempt', 'Last attempt'][li] || '' : (d.name === 'Openers' ? 'Opener practice' : '') };
+          });
+        });
+      });
+    });
+    var wl = p.kinds.map(function (k, i) {
+      var dl = k === 'Lighter' || k === 'Taper', pre = null;
+      if (dl && i) { pre = {}; rows.forEach(function (row) { var x = row.cells['w' + i]; if (x) pre[row.key] = JSON.parse(JSON.stringify(x)); }); }
+      return { uid: 'w' + (i + 1), n: i + 1, state: 'next', sent: false, sentAt: null, version: 0, deload: dl, pre: pre, started: {}, was: null, taken: false, dates: {}, off: {}, kind: dl ? 'Deload' : k };
+    });
+    return { v: 2, kind: 'block', id: null, name: p.name, maxes: { squat: null, bench: null, deadlift: null }, maxFrom: {}, today: {}, start: null,
+      perWeek: ver.length, seq: seq, steps: { squat: 2.5, bench: 2.5, deadlift: 2.5 }, defaults: { prog: null, deloadAt: null }, rules: null,
+      deloadKind: null, blockKind: null, meet: null, days: dayList, weeks: wl, rows: rows, template: true };
+  }
+  function shelfStarter(sid, kitId) {
+    var p = SH.get(sid); if (!p) return null;
+    var per = SH.daysOf(p), blocks = {}, phases = [];
+    per.forEach(function (k) { blocks[k] = shelfBlock(p, k); });
+    p.kinds.forEach(function (k, i) { var nm = k === 'Lighter' || k === 'Taper' ? 'Deload' : k, last = phases[phases.length - 1]; if (last && last.name === nm) last.to = i + 1; else phases.push({ name: nm, from: i + 1, to: i + 1 }); });
+    var def = per[per.length - 1];
+    return { id: kitId, name: p.name, for: p.for + '.', how: p.how, perWeek: per, days: def, weeks: p.kinds.length, phases: phases, block: blocks[def], blocks: blocks, readOnly: true, starter: true, shelf: sid };
+  }
+  if (SH && Array.isArray(D.starters)) {
+    /* the coach demo's First meet writes its back-offs as "10% off" with no RPE and a 5.5 deload, which the checker
+       refuses: for you its place goes to the shelf's peak (a fixed 6 weeks, so the kit doesn't stretch it to the meet) */
+    D.starters = [shelfStarter('first8', 'first-8'), shelfStarter('base', 'base'), shelfStarter('volume', 'volume'), shelfStarter('peak', 'peak')].filter(Boolean);
+  }
+
   var slug = function (s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); };
   var SEED = {}; D.templates.forEach(function (t) { SEED['tpl-' + slug(t.name)] = t.appId; });
 
@@ -62,6 +133,15 @@
         var x = row.cells[w.uid]; if (!x || x.lifted || w.state === 'lifted') return;
         var ld = null; try { ld = b.load(r, c); } catch (e) { ld = null; }
         if (ld && typeof ld.kg === 'number' && isFinite(ld.kg)) out[row.key + '|' + w.uid] = ld.kg;
+        /* SHELF-06: a main-lift line written as reps @ RPE gets the phone's load (program-shelf.js loadKg: the app's RPE
+           chart, the variation's multiplier, the plates, never over the max), so a block started here is the block the
+           phone would have started and passes the same checker */
+        var mxs = json.maxes || {}, mx = Number(mxs[row.lift]);
+        if (SH && row.lift && mx > 0 && x.rpe != null && x.r && x.pct == null && x.off == null) {
+          var lbU = D.unit === 'lb', stepU = Number((json.steps || {})[row.lift]) || (lbU ? 5 : 2.5);
+          var v = SH.loadKg(mx, row.lift, row.variant || 'Competition', x.r, x.rpe, stepU, lbU ? 45 : 20);
+          if (v > 0) out[row.key + '|' + w.uid] = v;
+        }
       });
     });
     return out;

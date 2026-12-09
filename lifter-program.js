@@ -381,6 +381,7 @@
       /* the rest days the week before kept (a "Rest" between sessions) */
       if (prevApp) (prevApp.days || []).forEach(function (d, i) { if (!(d.exercises || []).length && /^(rest|off|recovery)\b/i.test(String(d.name || ''))) { var rd = { name: d.name, exercises: [] }; if (mkId) rd.id = mkId(); days.splice(Math.min(i, days.length), 0, rd); } });
       var w = { number: c + 1, days: days }; if (mkId) w.id = mkId();
+      var kw = (next.weeks || [])[c]; if (kw && kw.deload) w.deload = true;   /* a lighter week stays one (program-shelf.js checks it) */
       return w;
     }
     var weeks = [], changed = false;
@@ -428,6 +429,8 @@
         days.push(d);
       });
       var wk = { number: c + 1, days: days }; if (mkId) wk.id = mkId();
+      if (w.deload) wk.deload = true;   /* a lighter week stays one (program-shelf.js checks it) */
+      if (w.kind === 'Test') wk.test = true;   /* the meet or test week: its attempts may go past RPE 9 */
       return wk;
     });
     var p = { id: o.programId, athleteId: o.athleteId, coachId: o.athleteId, name: o.name || json.name || 'My program', weeks: weeks };
@@ -502,6 +505,13 @@
   }
   function hasContent(p) { return !!(p && (p.weeks || []).some(function (w) { return (w.days || []).some(function (d) { return (d.exercises || []).length; }); })); }
 
+  /* the lifter's next planned meet (athlete.html lifterCalendarMeet), as the kit reads one: { name, date, days } (SHELF-06) */
+  function meetNow() {
+    var m = null; try { m = typeof W.lifterCalendarMeet === 'function' ? W.lifterCalendarMeet() : null; } catch (e) { m = null; }
+    var d = m && String(m.date || '').slice(0, 10); if (!d) return null;
+    var days = Math.round((new Date(d + 'T12:00:00') - new Date(todayIso() + 'T12:00:00')) / 864e5);
+    return days > 0 ? { name: m.name || 'Meet', date: d, days: days } : null;
+  }
   /* the one lifter the editor shows: you */
   function dataset() {
     var u = curUser(); if (!u || !hasApp()) return null;
@@ -516,7 +526,7 @@
     S.given = {}; tpls.forEach(function (t) { S.given[t.appId] = 1; });
     S.kit2app = {};
     return JSON.stringify({ today: todayIso(), unit: unitNow(), theme: themeNow(), demo: !!W._demoMode,
-      lifter: { id: 'me', name: nm, first: first, sex: u.sex || null, lifts: lifts, logs: kitLogs(u), program: te ? te.program : null, intake: null },
+      lifter: { id: 'me', name: nm, first: first, sex: u.sex || null, lifts: lifts, logs: kitLogs(u), program: te ? te.program : null, intake: null, meet: meetNow() },
       templates: tpls });
   }
   function loadsOf(json) { try { return JSON.parse(json || '{}') || {}; } catch (e) { return {}; } }

@@ -166,6 +166,41 @@ for (const theme of ['dark', 'light']) {
   ok('laptop: no page errors', p.errs.length === 0, p.errs.join(' | '));
   await p.context().close();
 }
+// ---------- 4. the laptop editor (programs.html?solo=1 in the Program tab): the same shelf, the same checker ----------
+{
+  const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', colorScheme: 'dark' });
+  await ctx.route(/supabase\.co|plausible\.io/, (r) => r.abort('blockedbyclient'));
+  await ctx.addInitScript(() => { try { localStorage.setItem('powa-demo-tour-seen-solo', '1'); localStorage.setItem('powa-demo-tour-seen-lifter', '1'); localStorage.setItem('powa-unit', 'kg'); } catch (e) { /* none */ } });
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 300)));
+  await p.goto(BASE + '/athlete.html?demo=1&solo=1', { waitUntil: 'load' });
+  await p.waitForTimeout(1500);
+  await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 84); Store.update(s => { s.meets = (s.meets || []).concat([{ id: 'm-shelf', athleteId: user.id, name: 'Spring Open', date: d.toISOString().slice(0, 10), status: 'planned' }]); }); });
+  await p.evaluate(() => document.getElementById('tab-program').click());
+  await p.waitForFunction(() => window.LifterProgram && LifterProgram._state && LifterProgram._state.frame, null, { timeout: 15000 });
+  await p.waitForTimeout(3500);
+  const f0 = p.frames().find((x) => /programs\.html/.test(x.url()));
+  const info = await f0.evaluate(() => ({ starters: (window.DEMO.starters || []).map((x) => x.name), meet: window.DEMO.lifters[0].meet }));
+  ok('laptop editor: the starters are the shelf', info.starters.join('|') === 'First 8 weeks|Strength base|Build muscle|Peak for a meet or test', info.starters.join('|'));
+  ok('laptop editor: the planned meet comes in', !!(info.meet && info.meet.name === 'Spring Open'));
+  for (const name of ['Strength base', 'Peak for a meet or test']) {
+    const f = p.frames().find((x) => /programs\.html/.test(x.url()));   // the editor reloads after a start
+    await f.evaluate(() => { const h = DESK.url.get(); h.start = 'next'; DESK.url.set(h); window.dispatchEvent(new HashChangeEvent('hashchange')); });
+    await p.waitForTimeout(1200);
+    await f.locator('text=' + name).first().click(); await p.waitForTimeout(700);
+    if (name === 'Strength base') await shot(p, 'laptop-5-editor-start');
+    await f.locator('button', { hasText: /^Start this block$/ }).first().click(); await p.waitForTimeout(700);
+    const go = f.locator('[data-solo-go]'); if (await go.count()) await go.first().click();
+    await p.waitForTimeout(2500);
+    const r = await p.evaluate(() => { const pr = Store.get().programs.find((x) => x.athleteId === user.id); const m = pr.maxes || {};
+      return { name: pr.name, sq: pr.weeks.map((w) => w.days[0].exercises[0].sets[0].weight), probs: PowaShelf.checkProgram(pr, { e1rms: { squat: 202.5, bench: 132.5, deadlift: 247.5 } }).map((x) => x.msg) }; });
+    ok('laptop editor: ' + name + ' started', r.name === name, r.name);
+    ok('laptop editor: ' + name + ' passes the checker against the editor\'s maxes', r.probs.length === 0, r.probs.slice(0, 3).join(' | '));
+    if (name === 'Strength base') ok('laptop editor: the top squat climbs week to week (it sat still for three weeks)', r.sq[1] > r.sq[0] && r.sq[2] > r.sq[1], r.sq.join(','));
+  }
+  await shot(p, 'laptop-6-editor-started');
+  ok('laptop editor: no page errors', errs.length === 0, errs.join(' | '));
+  await ctx.close();
+}
 await b.close();
 console.log('\nsolo-shelf: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
