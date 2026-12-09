@@ -1034,6 +1034,26 @@ test('App Store purchase refused: says what Apple answered (9 Dec: 1.5 said only
   eq(iapFailText(null), 'Purchase didn\'t complete: nothing was charged.');
   eq(iapFailText({ state: 'error', message: 'productId required' }), 'Purchase didn\'t complete: nothing was charged. (productId required)');
 });
+test('marketplace Buy: on powalifta.com only a checkout checked live at the listing\'s price (9 Dec audit PAY-08)', () => {
+  const P = { id: 'mp1', priceCents: 7900, lsCheckoutUrl: 'https://powalifta.lemonsqueezy.com/checkout/buy/e4627ac7-0000-4000-8000-000000000000' };
+  const W = 'www.powalifta.com';
+  // the audit's listing: a TEST checkout charging $79.99 for a $79.00 listing
+  eq(marketCheckoutState(P, { testMode: true, priceCents: 7999 }, W).ok, false);
+  eq(marketCheckoutState(P, { testMode: true, priceCents: 7900 }, W).why, 'test_mode');
+  eq(marketCheckoutState(P, { testMode: false, priceCents: 7999 }, W).why, 'price_mismatch');
+  eq(marketCheckoutState(P, null, W).why, 'unchecked', 'before the migration runs: not sold');
+  eq(marketCheckoutState(P, { testMode: null, priceCents: null }, W).why, 'unchecked');
+  eq(marketCheckoutState(P, { testMode: false, priceCents: null }, 'powalifta.com').why, 'unchecked');
+  eq(JSON.stringify(marketCheckoutState(P, { testMode: false, priceCents: 7900 }, W)), '{"ok":true}');
+  eq(marketCheckoutState(Object.assign({}, P, { lsCheckoutUrl: 'https://evil.test/checkout/buy/x' }), { testMode: false, priceCents: 7900 }, W).why, 'no_checkout');
+  eq(marketCheckoutState(Object.assign({}, P, { lsCheckoutUrl: null }), { testMode: false, priceCents: 7900 }, W).why, 'no_checkout');
+  // a local copy or staging may try a test checkout, labelled; a wrong price never sells anywhere
+  eq(JSON.stringify(marketCheckoutState(P, { testMode: true, priceCents: 7900 }, '127.0.0.1')), '{"ok":true,"test":true}');
+  eq(marketCheckoutState(P, { testMode: true, priceCents: 7999 }, 'localhost').why, 'price_mismatch');
+  eq(marketCheckoutState(P, null, 'localhost').ok, true);
+  eq(marketCheckoutState(P, { testMode: false, priceCents: 7900 }, 'powalifta.com.evil.test').ok, true, 'not powalifta.com: the local rule');
+  eq(marketCheckoutState(P, null, 'notpowalifta.com').ok, true);
+});
 test('seats: an unused invite holds a seat for 60 days, as the server counts it (9 Dec audit PAY-07)', () => {
   resetState();
   const now = Date.now(), day = 864e5;

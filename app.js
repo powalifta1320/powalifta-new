@@ -2366,6 +2366,23 @@ function buildCheckoutUrl(tier, user, period) {
   return base + '?' + params.toString();
 }
 
+// May a marketplace listing show Buy program? Pure. `check` = { testMode, priceCents } as the admin recorded them on the
+// listing (sql/migration-marketplace-checkout-check-2026-12-09.sql; null before that runs), `host` the page's host.
+// On powalifta.com only a checkout checked live that charges the listing's own price sells (9 Dec audit PAY-08: the
+// one listing sold through a TEST checkout at $79.99 while it said $79.00). Elsewhere (a local copy, staging) a test
+// checkout may be tried, and says so. A price that differs from the listing's never sells. → { ok, test?, why? }
+function marketCheckoutState(program, check, host) {
+  const url = String((program && program.lsCheckoutUrl) || '');
+  if (!/^https:\/\/[a-z0-9-]+\.lemonsqueezy\.com\/checkout\/buy\/[\w-]+/i.test(url)) return { ok: false, why: 'no_checkout' };
+  const live = /(^|\.)powalifta\.com$/i.test(String(host || ''));
+  const c = check || {};
+  const price = Number(program.priceCents);
+  if (c.priceCents != null && Number(c.priceCents) !== price) return { ok: false, why: 'price_mismatch' };
+  if (c.testMode === true) return live ? { ok: false, why: 'test_mode' } : { ok: true, test: true };
+  if (live && (c.testMode !== false || c.priceCents == null)) return { ok: false, why: 'unchecked' };
+  return { ok: true };
+}
+
 // Can this browser open the web checkout? Always once the store is live; before
 // that only testers (the server ignores test-mode payments from anyone else).
 function _lsCheckoutOpen(u) {

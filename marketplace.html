@@ -397,26 +397,36 @@ async function renderDetail(id) {
   // Buy card
   const buyCard = el('div', { class: 'mk-buy-card' });
   buyCard.appendChild(el('div', { class: 'mk-buy-price' }, fmtUsd(program.priceCents)));
-  buyCard.appendChild(el('div', { class: 'mk-buy-cur' }, 'Priced in USD · your local total is shown at checkout'));
-  buyCard.appendChild(el('div', { class: 'mk-buy-note' }, 'One-time purchase. The program loads into your POWALIFTA account the moment payment clears.'));
-
-  // Apple 3.1.1: the iOS app can't sell digital goods or link out to external
-  // web payment. On native, replace the buy CTA with a plain, non-linked note.
+  // Apple 3.1.1: the iOS app can't sell digital goods, link out to web payment or name where to buy (9 Dec audit
+  // PAY-11: it said "Programs are purchased on powalifta.com"). On native, a plain note with no place named.
   const _nativeShell = !!(window.PowaNative && PowaNative.isNative());
   if (_nativeShell) {
-    buyCard.appendChild(el('div', { class: 'btn btn-lg mk-buy-off' }, 'Available on the web'));
-    buyCard.appendChild(el('p', { class: 'mk-buy-fine' }, 'Programs are purchased on powalifta.com. Once you own one, it appears in your library here.'));
+    buyCard.appendChild(el('div', { class: 'btn btn-lg mk-buy-off' }, 'Not sold in the app'));
+    buyCard.appendChild(el('p', { class: 'mk-buy-fine' }, 'Programs you own appear in your library here.'));
   } else {
-    const buyBtn = el('a', { class: 'btn btn-primary btn-lg', id: 'mkBuyBtn' }, 'Buy program');
-    // Wire the buy button
-    buyBtn.addEventListener('click', e => {
-      e.preventDefault();
-      onBuyClick(program);
+    buyCard.appendChild(el('div', { class: 'mk-buy-cur' }, 'Priced in USD · your local total is shown at checkout'));
+    buyCard.appendChild(el('div', { class: 'mk-buy-note' }, 'One-time purchase. The program loads into your POWALIFTA account the moment payment clears.'));
+    // Buy shows only for a checkout checked live at this price (app.js marketCheckoutState; 9 Dec audit PAY-08).
+    const buyArea = el('div', { class: 'mk-buy-area', id: 'mkBuyArea' });
+    buyCard.appendChild(buyArea);
+    _loadCheckoutCheck(program).then(check => {
+      const st = marketCheckoutState(program, check, location.hostname);
+      program._checkout = st;
+      if (!st.ok) {
+        buyArea.appendChild(el('div', { class: 'btn btn-lg mk-buy-off', id: 'mkBuyOff' }, 'Not on sale right now'));
+        buyArea.appendChild(el('p', { class: 'mk-buy-fine' }, 'This program can\'t be bought at the moment. Check back soon.'));
+        return;
+      }
+      const buyBtn = el('a', { class: 'btn btn-primary btn-lg', id: 'mkBuyBtn' }, st.test ? 'Buy program (test checkout)' : 'Buy program');
+      buyBtn.addEventListener('click', e => {
+        e.preventDefault();
+        onBuyClick(program);
+      });
+      buyBtn.style.cursor = 'pointer';
+      buyArea.appendChild(buyBtn);
+      // Sales note (the terms' Refunds section says the same) + share link
+      buyArea.appendChild(el('p', { class: 'mk-buy-fine' }, 'Secure checkout via Lemon Squeezy. You get the program straight away, so sales are final. If it doesn\'t arrive or you\'re charged twice, email us and we\'ll make it right.'));
     });
-    buyBtn.style.cursor = 'pointer';
-    buyCard.appendChild(buyBtn);
-    // Sales note (the terms' Refunds section says the same) + share link
-    buyCard.appendChild(el('p', { class: 'mk-buy-fine' }, 'Secure checkout via Lemon Squeezy. You get the program straight away, so sales are final. If it doesn\'t arrive or you\'re charged twice, email us and we\'ll make it right.'));
   }
   wrap.appendChild(buyCard);
 
@@ -561,7 +571,20 @@ function escapeHtml(s) {
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+// What the admin recorded about this listing's checkout (sql/migration-marketplace-checkout-check-2026-12-09.sql):
+// { testMode, priceCents }, or null before that file runs or when the read fails (then it isn't sold on powalifta.com).
+async function _loadCheckoutCheck(program) {
+  try {
+    if (!window.sb || !program || !program.id) return null;
+    const { data, error } = await sb.from('marketplace_programs').select('ls_test_mode, ls_price_cents').eq('id', program.id).limit(1);
+    if (error || !data || !data[0]) return null;
+    return { testMode: data[0].ls_test_mode, priceCents: data[0].ls_price_cents };
+  } catch (e) { return null; }
+}
+
 function onBuyClick(program) {
+  // Never a checkout that wasn't checked (the button only shows when it was; this guards a stale page).
+  if (!program._checkout || !program._checkout.ok) { toast('This program can\'t be bought at the moment.'); return; }
   if (!_currentUser) {
     // Not logged in — prompt to sign up or log in
     if (confirm('Sign in (or sign up) to buy this program. Continue?')) {
