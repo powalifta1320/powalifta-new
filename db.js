@@ -1829,7 +1829,9 @@ const DB = {
   async uploadAvatar(file, userId) {
     if (!file) throw new Error('No file given');
     if (!userId) throw new Error('Missing user id');
-    if (file.size > 3 * 1024 * 1024) throw new Error('Image too large (max 3 MB)');
+    // The avatars bucket takes 2 MB at most (migration-avatars-limits-2026-11-17.sql): say so before storage refuses
+    // it with its own words (9 Dec audit TRUTH-16: this said 3 MB).
+    if (file.size > 2 * 1024 * 1024) throw new Error('Image too large (max 2 MB)');
     const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '');
     const path = userId + '/avatar.' + ext;
     const { error: upErr } = await sb.storage.from('avatars').upload(path, file, {

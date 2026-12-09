@@ -16576,7 +16576,7 @@ function pickAvatar(onDone) {
     const file = inp.files && inp.files[0];
     inp.remove();
     if (!file) return;
-    if (file.size > 3 * 1024 * 1024) { toast('That photo is over 3 MB. Try a smaller one'); return; }
+    if (file.size > 2 * 1024 * 1024) { toast('That photo is over 2 MB. Try a smaller one'); return; }   // the bucket's limit (TRUTH-16)
     toast('Uploading…', 9000);
     try {
       const url = await DB.uploadAvatar(file, u.id);
