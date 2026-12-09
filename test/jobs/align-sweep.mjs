@@ -27,6 +27,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
 
 const [ROOT, OUT] = process.argv.slice(2);
 if (!ROOT || !OUT) { console.log('usage: align-sweep.mjs <repoRoot> <outDir>'); process.exit(2); }
@@ -183,7 +184,11 @@ function alignScan() {
 const src = fs.readFileSync(path.join(ROOT, 'test/uiscan.mjs'), 'utf8');
 const swap = (text, from, to, must = true) => { if (!text.includes(from)) { if (must) { console.log('align-sweep: test/uiscan.mjs has changed shape; not found: ' + from.slice(0, 70)); process.exit(2); } return text; } return text.replace(from, to); };
 let gen = src;
-gen = swap(gen, "await import('playwright-core')", 'await import(' + JSON.stringify(PW) + ')');
+// The scanner finds playwright-core through test/need.mjs since 9 Dec 2026 (older trees imported it by name). The
+// generated copy runs from <outDir>, so its relative import of need.mjs points back at the tree being measured.
+gen = swap(gen, "await import('playwright-core')", 'await import(' + JSON.stringify(PW) + ')', false);
+gen = swap(gen, "from './need.mjs'", 'from ' + JSON.stringify(pathToFileURL(path.join(path.resolve(ROOT), 'test/need.mjs')).href), false);
+if (!process.env.PLAYWRIGHT_CORE && fs.existsSync(PW.replace(/^file:\/\//, ''))) process.env.PLAYWRIGHT_CORE = path.dirname(PW.replace(/^file:\/\//, ''));
 gen = swap(gen, 'const run = ONLY ? screens.filter((s) => ONLY.test(s.name)) : screens;',
   "const AONLY = process.env.ALIGN_ONLY ? new RegExp(process.env.ALIGN_ONLY) : null;\nconst run = screens.filter((s) => (s.mode || 'app') === 'app' && (process.env.ALIGN_LIGHT || (s.theme || 'dark') !== 'light') && (!AONLY || AONLY.test(s.name)));");
 gen = swap(gen, 'const issues = await page.evaluate(scan, [app, s.t44 || null]);', 'const issues = await page.evaluate(ALIGN_SCAN);');
