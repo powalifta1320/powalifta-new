@@ -1647,7 +1647,7 @@ function formatSetsSummary(sets, isCardio) {
     }
     // Unfilled weights (fresh marketplace programs) read as "4 × 5 reps" instead of "0kg × 5"
     const pctTxt = g.pct != null ? _num(g.pct) + (Number(g.pctHi) > Number(g.pct) ? '–' + _num(g.pctHi) : '') + '%' : '';
-    const wPart = g.weight > 0 ? loadToDisplay(g.weight) + (Number(g.weightHi) > Number(g.weight) ? '–' + loadToDisplay(g.weightHi) : '') + unitLabel() + (pctTxt ? ' (' + pctTxt + ')' : '') + ' × ' + g.reps : (pctTxt ? pctTxt + ' × ' + g.reps : g.reps + ' reps');
+    const wPart = g.weight > 0 ? loadToDisplay(g.weight) + (Number(g.weightHi) > Number(g.weight) ? '–' + loadToDisplay(g.weightHi) : '') + ' ' + unitLabel() + (pctTxt ? ' (' + pctTxt + ')' : '') + ' × ' + g.reps : (pctTxt ? pctTxt + ' × ' + g.reps : g.reps + ' reps');
     return (g.count > 1 ? g.count + ' × ' : '') + wPart + rpePart;
   }).join('   ·   ');
 }
@@ -3899,7 +3899,9 @@ function buildFirstProgram() {
   const chk = SoloStart.checkSetupLifts(typed, _setupReps);
   if (!chk.ok) {
     const name = LIFT_LABELS[chk.lift].toLowerCase();
-    toast(chk.why === 'missing' ? 'Add your ' + name + ' too. A good guess is fine'
+    // LIFTER-23: nothing typed yet is not "add your squat too".
+    const none = !MAIN_LIFTS.some(l => typed[l] > 0);
+    toast(chk.why === 'missing' ? (none ? 'Add your squat, bench and deadlift. A good guess is fine' : 'Add your ' + name + ' too. A good guess is fine')
       : chk.why === 'high' ? 'Check your ' + name + ': ' + formatWeight(typed[chk.lift]) + ' is more than anyone has lifted'
       : 'Your ' + name + ' looks light for a max. New to the barbell? Pick "I\'m new to lifting"');
     const inp = document.getElementById('setup-' + chk.lift);
@@ -3910,8 +3912,14 @@ function buildFirstProgram() {
   if (!prog || !prog.weeks || !prog.weeks.length) { toast('Could not build that. Try again.'); return; }
   prog.name = prog.name || '8-week strength block';
   openProgramPreview(prog, {
-    sub: 'Loads from your estimated maxes: ' + MAIN_LIFTS.map(l => LIFT_LABELS[l] + ' ' + formatWeight(chk.e1rms[l])).join(' · ') + '.',
-    onStart: () => _replaceSoloProgram(prog, 'Your ' + prog.weeks.length + '-week program is ready')
+    // LIFTER-14: a max reads whole ("337 lbs", never "337.3 lbs").
+    sub: 'Loads from your estimated maxes: ' + MAIN_LIFTS.map(l => LIFT_LABELS[l] + ' ' + Math.round(kgToDisplay(chk.e1rms[l])) + ' ' + unitLabel()).join(' · ') + '.',
+    onStart: async () => {
+      await _replaceSoloProgram(prog, 'Your ' + prog.weeks.length + '-week program is ready');
+      // LIFTER-11: the laptop builder shows the maxes these loads came from (lifter-program.js reads them), not "Set it".
+      const p = (Store.get().programs || []).find(x => x.athleteId === user.id);
+      if (p) try { localStorage.setItem('powa-solo-maxes:' + p.id, JSON.stringify(MAIN_LIFTS.reduce((o, l) => { o[l] = displayToKg(Math.round(kgToDisplay(chk.e1rms[l]))); return o; }, {}))); } catch (e) {}
+    }
   });
 }
 function buildStarterFirstProgram() {
