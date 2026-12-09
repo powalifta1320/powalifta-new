@@ -1763,9 +1763,9 @@ function deskRenderRoster(area) {
   area.classList.remove('cl-on', 'is-list', 'is-sheet', 'is-board', 'is-cal', 'has-bulk');
   var rows = _dk.rows;
   var mode = dkRMode();
-  // Lifters (coach-lifters.js) draws the roster: the list beside one lifter's page. The Calendar
-  // keeps its own mode; ?oldroster=1 shows the old board and list.
-  if (rows.length && window.CoachLifters && mode !== 'calendar' && !/\boldroster=1\b/.test(location.search)) { CoachLifters.renderDesk(area); dkPaintRail(); dkSyncCtx(); return; }
+  // Lifters (coach-lifters.js) draws the roster: the list beside one lifter's page, and a coach's first-run with nobody
+  // yet (9 Dec, as the website's lifters.html). The Calendar keeps its own mode; ?oldroster=1 shows the old board and list.
+  if (window.CoachLifters && mode !== 'calendar' && !/\boldroster=1\b/.test(location.search)) { CoachLifters.renderDesk(area); dkPaintRail(); dkSyncCtx(!rows.length); return; }
   if (window.CoachLifters) CoachLifters.offDesk();
   area.classList.remove('is-list', 'is-sheet', 'is-board', 'is-cal', 'has-bulk');
   if (!rows.length) { area.appendChild(dkRosterEmpty()); dkPaintRail(); dkSyncCtx(true); return; }

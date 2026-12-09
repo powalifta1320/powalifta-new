@@ -991,6 +991,8 @@
     if (!aid) return;
     if (isIso(date)) P.review[aid] = date;
     P.tl[aid] = 'notes'; P.tlAll[aid] = true;   // the Notes view, every one: an older session is never cut off at eight
+    // The timeline is on the page's Overview (coach-lifters.js, 9 Dec: the page has tabs): open it there.
+    if (window.CoachLifters && CoachLifters.pageTab) CoachLifters.pageTab('overview');
     openLifter(aid);
     var t0 = Date.now(), calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
     (function seek() {

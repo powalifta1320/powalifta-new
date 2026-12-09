@@ -1,0 +1,421 @@
+/* =====================================================================
+   desk-lifters.css: Lifters and a lifter's page on a laptop (html.desk only), as the website's coach desk draws them
+   (coach-preview/desk/lifters.html, the spec; coach-lifters.js "LIFTERS (laptop, 9 Dec)" writes the markup).
+   One window, three panes on hairlines, no card inside a pane:
+     the toolbar  a 48 px band at the window's top: ‹ n of N ›, List | Table | Calendar over the list; the open lifter's
+                  Contact, Message and the one crimson over the page; their name once the page scrolls past it.
+     the list     the view's name and count (a menu), Add a lifter, the search; lanes that fold; 64 px rows: the face,
+                  the name and the total e1RM, the reason in its kind's colour and the 4-week change.
+     the page     the face and the name, three facts, five tabs; flat sections, each after the first on a hairline.
+     the table    everyone compared (Table), across the window.
+   Tokens only: the desk's (desk.css: --text*, --line*, --dk-*, --r-*, --s-*) and the shell's (desk-shell.css: --pl-*,
+   --sh-inset, --gut). One radius for rows and fields (--r-2), one for controls (--r-1); lift colours on lift words and
+   lines only; status colours on a row's reason. The phone (html:not(.desk)) never matches any rule here.
+   ===================================================================== */
+
+/* ---------- the frame: toolbar over two panes (or the table) ---------- */
+html.desk #rosterArea .cl-desk.lf {
+  --lf-col: calc(var(--list-w) + 68px);                         /* the list pane: its rows' text 36 px in from the window */
+  --lf-tb: calc(var(--sh-inset, 8px) + 48px);                   /* the toolbar band */
+  --lf-r: calc(var(--sh-inset, 8px) + var(--gut, 24px) - 8px);  /* the page's right edge, inside the window */
+  --lf-sel: rgb(var(--pl-lifters-rgb, 56 198 255) / .14);
+  --lf-hero: var(--text);
+  --lf-words: var(--pl-messages, #34d982);
+  display: grid; grid-template-columns: var(--lf-col) minmax(0, 1fr); grid-template-rows: var(--lf-tb) minmax(0, 1fr);
+  height: 100vh; min-width: 0;
+}
+@media (max-width: 1280px) { html.desk #rosterArea .cl-desk.lf { --lf-col: calc(var(--list-w) + 48px); } }
+html.desk[data-theme="light"] #rosterArea .cl-desk.lf { --lf-sel: rgb(var(--pl-lifters-rgb, 25 169 230) / .11); }
+/* lift colours: marks (--lc) and words (--lc-ink, darker in light so they pass 4.5:1) */
+html.desk .cl-desk.lf .l-sq { --lc: var(--dk-sq); --lc-ink: var(--dk-sq); }
+html.desk .cl-desk.lf .l-be { --lc: var(--dk-bp); --lc-ink: var(--dk-bp); }
+html.desk .cl-desk.lf .l-dl { --lc: var(--dk-dl); --lc-ink: var(--dk-dl); }
+html.desk[data-theme="light"] .cl-desk.lf .l-sq { --lc-ink: #0b6f99; }
+html.desk[data-theme="light"] .cl-desk.lf .l-be { --lc-ink: #6a4fd6; }
+html.desk[data-theme="light"] .cl-desk.lf .l-dl { --lc-ink: #8a5a00; }
+
+/* ---------- the toolbar ---------- */
+html.desk .cl-desk.lf .lf-tb {
+  grid-column: 1 / -1; grid-row: 1; display: grid; grid-template-columns: var(--lf-col) minmax(0, 1fr) auto; align-items: center;
+  min-width: 0; padding: var(--sh-inset, 8px) var(--lf-r) 0 0; box-sizing: border-box;
+}
+html.desk .cl-desk.lf .lf-tb-l { display: flex; align-items: center; gap: var(--s-3); min-width: 0; padding-left: 28px; }
+html.desk .cl-desk.lf .lf-tb-r { display: flex; align-items: center; justify-content: flex-end; gap: var(--s-2); min-width: 0; }
+html.desk .cl-desk.lf .lf-tb-name { min-width: 0; margin: 0; padding-left: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 16px/1.2 var(--font-body); color: var(--text); opacity: 0; transition: opacity 150ms var(--dk-ease); }
+html.desk .cl-desk.lf.is-scrolled .lf-tb-name { opacity: 1; }
+html.desk .cl-desk.lf.is-table .lf-tb-name { display: none; }
+html.desk .cl-desk.lf .lf-pos { display: inline-flex; align-items: center; gap: var(--s-1); }
+html.desk .cl-desk.lf .lf-pos-n { min-width: 64px; text-align: center; font: 500 14px/1 var(--font-body); font-variant-numeric: tabular-nums; color: var(--text-2); white-space: nowrap; }
+html.desk .cl-desk.lf .lf-mode { padding: 3px; }
+html.desk .cl-desk.lf .lf-mode .dk-seg-btn { height: 30px; padding: 0 14px; font-size: 14px; }
+html.desk .cl-desk.lf .lf-tb .dk-btn, html.desk .cl-desk.lf .lf-b { height: 36px; padding: 0 16px; font-size: 15px; font-weight: 600; }
+html.desk .cl-desk.lf .lf-tb .dk-btn.is-primary { padding: 0 18px; }
+html.desk .cl-desk.lf .lf-ct svg { width: 18px; height: 18px; color: var(--text-2); }
+html.desk .cl-desk.lf .lf-ct svg:last-child { width: 14px; height: 14px; margin-left: -2px; }
+/* a shorter toolbar (1280, or the sidebar pinned open): Contact keeps its icon, its name in the label and the tip */
+@media (max-width: 1360px) { html.desk .cl-desk.lf .lf-ct { width: 36px; padding: 0; } html.desk .cl-desk.lf .lf-ct > span, html.desk .cl-desk.lf .lf-ct svg:last-child { display: none; } }
+@media (max-width: 1600px) { html.desk:not(.rail-min) .cl-desk.lf .lf-ct { width: 36px; padding: 0; } html.desk:not(.rail-min) .cl-desk.lf .lf-ct > span, html.desk:not(.rail-min) .cl-desk.lf .lf-ct svg:last-child { display: none; } }
+
+/* an icon button: the toolbar's ‹ ›, Add a lifter, a row's two moves */
+html.desk .cl-desk.lf .lf-ib {
+  display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--r-1);
+  background: none; color: var(--text-2); cursor: pointer; transition: background-color var(--t-fast) ease, color var(--t-fast) ease, transform 140ms var(--dk-ease);
+}
+html.desk .cl-desk.lf .lf-ib svg { width: 18px; height: 18px; }
+html.desk .cl-desk.lf .lf-ib:disabled { opacity: .35; cursor: default; }
+html.desk .cl-desk.lf .lf-ib:not(:disabled):active { transform: scale(.94); }
+html.desk .cl-desk.lf .lf-ib:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { html.desk .cl-desk.lf .lf-ib:not(:disabled):hover { background: var(--dk-hover); color: var(--text); } }
+
+/* ---------- the list pane ---------- */
+html.desk #rosterArea .cl-desk.lf .lf-side { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--line); }
+html.desk .cl-desk.lf .lf-lhw { flex: none; padding: 4px 24px 8px 24px; }
+html.desk .cl-desk.lf .lf-lh { display: flex; align-items: center; gap: var(--s-2); min-height: 40px; padding-left: 4px; }
+html.desk .cl-desk.lf .lf-lh-t { flex: 0 1 auto; min-width: 0; margin: 0; font: 700 20px/1.2 var(--font-body); letter-spacing: -0.01em; color: var(--text); }
+html.desk .cl-desk.lf .lf-v {
+  display: inline-flex; align-items: center; gap: var(--s-2); max-width: 100%; height: 36px; margin: 0; padding: 0 8px; border: 0; border-radius: var(--r-1);
+  background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; white-space: nowrap;
+}
+html.desk .cl-desk.lf .lf-v .vt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+html.desk .cl-desk.lf .lf-v .n { color: var(--text-3); font-weight: 600; font-variant-numeric: tabular-nums; }
+html.desk .cl-desk.lf .lf-v svg { flex: none; width: 16px; height: 16px; color: var(--text-3); }
+html.desk .cl-desk.lf .lf-v[aria-expanded="true"] { background: var(--dk-fill); }
+html.desk .cl-desk.lf .lf-v:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 0; }
+@media (hover: hover) and (pointer: fine) { html.desk .cl-desk.lf .lf-v:hover { background: var(--dk-hover); } }
+html.desk .cl-desk.lf .lf-add { margin-left: auto; }
+html.desk .cl-desk.lf .lf-find { flex: none; width: 100%; height: 36px; margin-top: var(--s-2); padding: 0 8px 0 12px; border-radius: var(--r-2); }
+html.desk .cl-desk.lf .lf-find > svg { width: 16px; height: 16px; }
+html.desk body.powa-app .cl-desk.lf .lf-find input[type="search"] { font-size: 15px; }
+html.desk .cl-desk.lf .lf-find kbd { flex: none; min-width: 20px; height: 20px; padding: 0 5px; box-sizing: border-box; border-radius: var(--r-1); background: var(--dk-fill-2); color: var(--text-3); font: 600 12px/20px var(--font-body); text-align: center; }
+html.desk .cl-desk.lf .lf-find:focus-within kbd { display: none; }
+html.desk .cl-desk.lf .lf-find:has(input:disabled) { opacity: .6; cursor: default; }
+
+html.desk #rosterArea .cl-desk.lf .lf-scroll {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 48px 24px; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 24px), transparent);
+}
+html.desk #rosterArea .cl-desk.lf .lf-scroll::-webkit-scrollbar { display: none; }
+html.desk .cl-desk.lf .cl-groups { padding: 0; }
+html.desk .cl-desk.lf .cl-grp + .cl-grp { margin-top: var(--s-1); }
+html.desk .cl-desk.lf .cl-list { background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; }
+/* a lane's line folds it (the whole line is the button), its count beside the name */
+html.desk .cl-desk.lf .lf-gh {
+  display: flex; align-items: center; gap: var(--s-2); width: 100%; min-height: 36px; margin: 0; padding: 0 12px; border: 0; border-radius: var(--r-2);
+  background: none; color: var(--text-2); font: 600 15px/1.4 var(--font-body); text-align: left; cursor: pointer;
+}
+html.desk .cl-desk.lf .lf-gh .n { color: var(--text-3); font-variant-numeric: tabular-nums; }
+html.desk .cl-desk.lf .lf-gh svg { margin-left: auto; width: 16px; height: 16px; color: var(--text-3); transform: rotate(180deg); transition: transform 150ms var(--dk-ease); }
+html.desk .cl-desk.lf .lf-gh[aria-expanded="false"] svg { transform: none; }
+html.desk .cl-desk.lf .lf-gh:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { html.desk .cl-desk.lf .lf-gh:hover { background: var(--dk-hover); color: var(--text); } }
+
+/* a row */
+html.desk #rosterArea .cl-desk.lf .cl-row.lf-r {
+  position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; grid-template-areas: 'g n t' 'g r v';
+  align-items: center; column-gap: var(--s-3); row-gap: 3px; width: auto; min-height: 64px; padding: 10px 12px; box-sizing: border-box;
+  border: 0; border-radius: var(--r-2); background: none; box-shadow: none; color: var(--text); text-align: left; cursor: pointer; user-select: none; outline: 0;
+}
+html.desk .cl-desk.lf .lf-r .cl-face { grid-area: g; }
+html.desk .cl-desk.lf .lf-r .cl-face .ui-av { width: 36px; height: 36px; font-size: 13px; }
+html.desk .cl-desk.lf .lf-r .cl-pick { left: 10px; width: 36px; height: 36px; margin-top: -18px; }
+html.desk .cl-desk.lf .lf-nm { grid-area: n; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 16px/1.2 var(--font-body); letter-spacing: -0.005em; }
+html.desk .cl-desk.lf .lf-nm .cl-live { margin-left: 6px; vertical-align: 2px; }
+html.desk .cl-desk.lf .lf-tv { grid-area: t; justify-self: end; display: inline-flex; align-items: baseline; gap: 3px; white-space: nowrap; }
+html.desk .cl-desk.lf .lf-tv b { font: 800 17px/1.2 var(--font-body); letter-spacing: -0.01em; font-variant-numeric: tabular-nums; color: var(--text); }
+html.desk .cl-desk.lf .lf-tv i { font: 500 12px/1 var(--font-body); font-style: normal; color: var(--text-3); }
+html.desk .cl-desk.lf .lf-rs { grid-area: r; display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 400 15px/1.4 var(--font-body); color: var(--text-2); }
+/* the reason wears its kind's colour, one a row: pain, the meet gold, bodyweight blue, a warning amber, their words green */
+html.desk .cl-desk.lf :is(.lf-rs, .lf-ts).k-pain { color: var(--dk-alert); font-weight: 500; }
+html.desk .cl-desk.lf :is(.lf-rs, .lf-ts).k-meet { color: var(--dk-gold); font-weight: 500; }
+html.desk .cl-desk.lf :is(.lf-rs, .lf-ts).k-bw { color: var(--dk-cool); font-weight: 500; }
+html.desk .cl-desk.lf :is(.lf-rs, .lf-ts).k-warn { color: var(--dk-warn); font-weight: 500; }
+html.desk .cl-desk.lf :is(.lf-rs, .lf-ts).k-msg { color: var(--lf-words); font-weight: 500; }
+html.desk .cl-desk.lf .lf-nv { grid-area: v; justify-self: end; font: 600 14px/1.3 var(--font-body); font-variant-numeric: tabular-nums; color: var(--text-2); white-space: nowrap; }
+html.desk .cl-desk.lf .lf-nv.down { color: var(--dk-warn); }
+/* hairlines between rows, on the words' edge; none beside the open row or the one under the pointer */
+html.desk .cl-desk.lf .lf-r + .lf-r::before { content: ''; position: absolute; top: 0; left: 12px; right: 12px; height: 1px; background: var(--line); pointer-events: none; }
+html.desk #rosterArea .cl-desk.lf .cl-row.lf-r.is-sel { background: var(--lf-sel); box-shadow: none; }
+html.desk .cl-desk.lf .lf-r.is-sel::before, html.desk .cl-desk.lf .lf-r.is-sel + .lf-r::before { opacity: 0; }
+html.desk .cl-desk.lf .lf-r:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: -2px; }
+html.desk #rosterArea .cl-desk.lf .cl-row.lf-r.is-picked:not(.is-sel) { background: var(--dk-hover); }
+/* the row's two moves (Program, Message) at its right end, on the open row and the row under the pointer; its numbers
+   step aside, and its reason stops short of them */
+html.desk .cl-desk.lf .lf-ra { position: absolute; top: 50%; right: 8px; display: none; gap: var(--s-1); transform: translateY(-50%); }
+html.desk .cl-desk.lf .lf-r.is-sel .lf-ra { display: inline-flex; }
+html.desk .cl-desk.lf .lf-r.is-sel :is(.lf-tv, .lf-nv) { visibility: hidden; }
+html.desk .cl-desk.lf .lf-r.is-sel .lf-rs { grid-column: 2 / -1; padding-right: 76px; }
+@media (hover: hover) and (pointer: fine) {
+  html.desk #rosterArea .cl-desk.lf .cl-row.lf-r:not(.is-sel):hover { background: var(--dk-hover); }
+  html.desk .cl-desk.lf .lf-r:hover::before, html.desk .cl-desk.lf .lf-r:hover + .lf-r::before { opacity: 0; }
+  html.desk .cl-desk.lf .lf-r:hover .lf-ra { display: inline-flex; }
+  html.desk .cl-desk.lf .lf-r:hover :is(.lf-tv, .lf-nv) { visibility: hidden; }
+  html.desk .cl-desk.lf .lf-r:hover .lf-rs { grid-column: 2 / -1; padding-right: 76px; }
+}
+html.desk .cl-desk.lf .lf-none { padding: var(--s-5) 12px; color: var(--text-2); font: 400 15px/1.45 var(--font-body); }
+html.desk .cl-desk.lf .lf-none p { margin: 0; }
+html.desk .cl-desk.lf .lf-none .dk-btn { margin-top: var(--s-3); }
+html.desk .cl-desk.lf p.lf-none { margin: 0; }
+
+/* New lifters waiting: a row of its own on the list, a fill, no card */
+html.desk .cl-desk.lf .cl-newl { min-height: 52px; margin: 0 0 var(--s-2); padding: 8px 12px; border: 0; border-radius: var(--r-2); background: var(--dk-fill); background-image: none; box-shadow: none; }
+@media (hover: hover) and (pointer: fine) { html.desk .cl-desk.lf .cl-newl:hover { background-color: var(--dk-fill-2); } }
+/* a view's picture: flat at the list's top, a hairline under it */
+html.desk .cl-desk.lf .cl-vpic { margin: 0 0 var(--s-2); padding: 8px 12px 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; }
+html.desk .cl-desk.lf .cl-vp-h b { font-size: 22px; }
+/* several picked: a bar at the list's foot, on a hairline */
+html.desk .cl-desk.lf .cl-bulk { flex-wrap: wrap; min-height: 0; margin: 0; padding: 12px 16px 16px 36px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; box-shadow: none; animation: none; }
+html.desk .cl-desk.lf .cl-bulk[hidden] { display: none; }
+html.desk .cl-desk.lf .cl-bulk-msg { font-size: 15px !important; }
+
+/* ---------- the lifter's page ---------- */
+html.desk #rosterArea .cl-desk.lf .lf-page {
+  grid-column: 2; grid-row: 2; min-width: 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; outline: 0;
+  padding: 12px var(--lf-r) 72px 16px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--text) 24%, transparent) transparent;
+}
+html.desk .cl-desk.lf .lf-pg { display: block; max-width: 1080px; gap: 0; }
+html.desk .cl-desk.lf .lf-pg.is-swap { animation: lfIn 180ms var(--dk-ease); }
+@keyframes lfIn { from { opacity: .45; } }
+html.desk .cl-desk.lf .lf-head-t { display: flex; align-items: center; gap: var(--s-4); min-width: 0; min-height: 48px; }
+html.desk .cl-desk.lf .lf-head-t > .ui-av.lg { flex: none; width: 48px; height: 48px; font-size: 16px; }
+html.desk .cl-desk.lf .lf-name { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 32px/1.15 var(--font-body); letter-spacing: -0.02em; color: var(--text); outline: 0; }
+html.desk .cl-desk.lf .lf-name .cl-live { margin-left: 10px; vertical-align: 6px; }
+html.desk .cl-desk.lf .lf-every { flex: none; margin-left: auto; height: 36px; font-size: 15px; }
+/* a quiet button on this screen wears a hairline edge (the kit's rule): it reads as a button, never as loose words */
+html.desk .cl-desk.lf .dk-btn.is-quiet.lf-b { box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); }
+html.desk .cl-desk.lf .lf-facts { display: flex; align-items: center; gap: 0 var(--s-3); min-width: 0; margin: var(--s-2) 0 0 -8px; overflow: hidden; }
+html.desk .cl-desk.lf .lf-fact {
+  display: inline-block; flex: 0 1 auto; min-width: 0; height: 40px; padding: 0 8px; border: 0; border-radius: var(--r-1); background: none;
+  color: var(--text-2); font: 500 15px/40px var(--font-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
+}
+html.desk .cl-desk.lf .lf-fact:first-child { flex: none; max-width: 50%; }
+html.desk .cl-desk.lf .lf-fact.is-warn { color: var(--dk-warn); }
+html.desk .cl-desk.lf .lf-fact:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { html.desk .cl-desk.lf .lf-fact:hover { background: var(--dk-hover); color: var(--text); } }
+html.desk .cl-desk.lf .lf-tabs { display: flex; min-width: 0; margin-top: var(--s-4); border-bottom: 1px solid var(--line); }
+html.desk .cl-desk.lf .lf-tab {
+  position: relative; height: 40px; padding: 0 10px; border: 0; background: none; color: var(--text-2); font: 500 15px/1 var(--font-body); cursor: pointer; white-space: nowrap;
+}
+html.desk .cl-desk.lf .lf-tab:first-child { margin-left: -10px; }
+html.desk .cl-desk.lf .lf-tab[aria-selected="true"] { color: var(--text); font-weight: 600; }
+html.desk .cl-desk.lf .lf-tab[aria-selected="true"]::after { content: ''; position: absolute; left: 10px; right: 10px; bottom: -1px; height: 2px; border-radius: 1px; background: var(--text); }
+html.desk .cl-desk.lf .lf-tab:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: -4px; border-radius: var(--r-1); }
+@media (hover: hover) and (pointer: fine) { html.desk .cl-desk.lf .lf-tab:hover { color: var(--text); } }
+
+/* the panel: flat sections, each after the first on a hairline (desk-day.js's blocks too) */
+html.desk .cl-desk.lf .lf-pnl { padding-top: var(--s-5); }
+html.desk .cl-desk.lf .lf-pnl > :is(.lf-sec, .dd-card, .lf-client) + :is(.lf-sec, .dd-card, .lf-client) { margin-top: var(--s-5); padding-top: var(--s-5); border-top: 1px solid var(--line); }
+html.desk .cl-desk.lf .lf-pnl > .lf-att + .lf-sec { border-top: 0; padding-top: 0; }
+html.desk .cl-desk.lf .lf-pnl > .lf-str + .lf-tiles { margin-top: var(--s-4); }
+html.desk .cl-desk.lf .lf-pnl .dd-card { padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html.desk .cl-desk.lf .lf-pnl > .dd-card + .dd-card, html.desk .cl-desk.lf .lf-pnl > .lf-sec + .dd-card, html.desk .cl-desk.lf .lf-pnl > .dd-card + .lf-sec { padding-top: var(--s-5); border-top: 1px solid var(--line); }
+html.desk .cl-desk.lf .lf-pnl .dd-card-h h3 { font: 600 18px/1.3 var(--font-body); letter-spacing: -0.01em; }
+html.desk .cl-desk.lf .lf-pnl .dd-ses { margin: 0 -12px; }
+html.desk .cl-desk.lf .lf-sec > :first-child { margin-top: 0; }
+html.desk .cl-desk.lf .lf-sh { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--s-1) var(--s-3); margin: 0 0 var(--s-3); }
+html.desk .cl-desk.lf .lf-sh h2 { margin: 0; font: 600 18px/1.3 var(--font-body); letter-spacing: -0.01em; color: var(--text); }
+html.desk .cl-desk.lf .lf-sh .sub { font: 500 14px/1.3 var(--font-body); color: var(--text-3); }
+html.desk .cl-desk.lf .lf-sh .grow { flex: 1; }
+html.desk .cl-desk.lf .lf-line2 { margin: 0; max-width: 68ch; font: 400 15px/1.45 var(--font-body); color: var(--text-2); text-wrap: pretty; }
+html.desk .cl-desk.lf .lf-dim { color: var(--text-3); }
+html.desk .cl-desk.lf .lf-acts { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-4); }
+html.desk .cl-desk.lf .lf-link { padding: 0; border: 0; background: none; color: var(--text); font: 500 15px/1.4 var(--font-body); text-decoration: underline; text-decoration-color: var(--text-3); text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
+html.desk .cl-desk.lf .lf-link:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 2px; border-radius: 2px; }
+@media (hover: hover) and (pointer: fine) { html.desk .cl-desk.lf .lf-link:hover { text-decoration-color: currentColor; } }
+
+/* Needs you: the problem, its two moves (the crimson is the toolbar's), what it means, the rest on one line */
+html.desk .cl-desk.lf .lf-nd-k { margin: 0 0 var(--s-1); font: 600 15px/1.4 var(--font-body); color: var(--text-2); }
+html.desk .cl-desk.lf .lf-nd-g { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-2) var(--s-3); min-width: 0; }
+html.desk .cl-desk.lf .lf-nd-t { margin: 0; font: 600 18px/1.3 var(--font-body); letter-spacing: -0.01em; color: var(--text); text-wrap: balance; }
+html.desk .cl-desk.lf .lf-nd-a { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: 10px; }
+html.desk .cl-desk.lf .lf-nd-a .dk-btn { height: 40px; padding: 0 20px; font-size: 15px; font-weight: 600; }
+html.desk .cl-desk.lf .lf-nd-a .dk-btn.is-quiet { box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); }
+html.desk .cl-desk.lf .lf-nd-m { margin: 10px 0 0; max-width: 68ch; font: 400 15px/1.45 var(--font-body); color: var(--text-2); text-wrap: pretty; }
+html.desk .cl-desk.lf .lf-nd-q { margin: var(--s-2) 0 0; max-width: 68ch; font: 400 15px/1.45 var(--font-body); color: var(--text); text-wrap: pretty; }
+html.desk .cl-desk.lf .lf-nd .lf-link { margin-top: var(--s-2); }
+html.desk .cl-desk.lf .lf-also { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-4); margin-top: var(--s-4); padding-top: var(--s-1); border-top: 1px solid var(--line); }
+html.desk .cl-desk.lf .lf-also-k { font: 500 14px/1.3 var(--font-body); color: var(--text-3); }
+html.desk .cl-desk.lf .lf-also-b { min-height: 36px; margin: 0 -8px; padding: 0 8px; border: 0; border-radius: var(--r-1); background: none; color: var(--text); font: 400 15px/1.4 var(--font-body); text-align: left; cursor: pointer; }
+html.desk .cl-desk.lf .lf-also-b b { margin-right: 2px; font-weight: 500; color: var(--text-2); }
+html.desk .cl-desk.lf .lf-also-b:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { html.desk .cl-desk.lf .lf-also-b:hover { background: var(--dk-hover); } }
+
+/* the meet's attempts on one line */
+html.desk .cl-desk.lf .lf-att { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-1) var(--s-5); }
+html.desk .cl-desk.lf .lf-att p { margin: 0; }
+html.desk .cl-desk.lf .lf-att-t { font: 400 15px/1.4 var(--font-body); color: var(--text-2); }
+html.desk .cl-desk.lf .lf-att-t b { margin-right: var(--s-2); font-weight: 600; color: var(--text); }
+html.desk .cl-desk.lf .lf-att-v { display: flex; flex-wrap: wrap; gap: 0 var(--s-5); font: 500 15px/1.4 var(--font-body); }
+html.desk .cl-desk.lf .lf-att-v b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+html.desk .cl-desk.lf .lf-att .lf-link { margin-left: auto; }
+html.desk .cl-desk.lf .lf-lc em { font-style: normal; color: var(--lc-ink, var(--text)); }
+
+/* the numbers: the total beside its line, the three lifts under a hairline */
+html.desk .cl-desk.lf .lf-hero { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: var(--s-5); align-items: center; }
+html.desk .cl-desk.lf .lf-hero.is-empty { grid-template-columns: minmax(0, 1fr); }
+html.desk .cl-desk.lf .lf-hero p { margin: 0; }
+html.desk .cl-desk.lf .lf-k { font: 600 16px/1.4 var(--font-body); color: var(--text); }
+html.desk .cl-desk.lf .lf-hv { margin-top: var(--s-2) !important; font: 800 44px/1 var(--font-body); font-stretch: 112%; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--text); }
+html.desk .cl-desk.lf .lf-hv .u { margin-left: 8px; font-size: 22px; font-weight: 600; font-stretch: 100%; letter-spacing: 0; color: var(--text-2); }
+html.desk .cl-desk.lf .lf-hc { margin-top: var(--s-2) !important; font: 500 15px/1.4 var(--font-body); color: var(--text-2); }
+html.desk .cl-desk.lf :is(.lf-hc, .lf-lift .c).is-up { color: var(--dk-ok); }
+html.desk .cl-desk.lf :is(.lf-hc, .lf-lift .c).is-down { color: var(--dk-warn); }
+html.desk .cl-desk.lf .lf-hx { margin-top: var(--s-1) !important; font: 500 14px/1.35 var(--font-body); color: var(--text-3); }
+html.desk .cl-desk.lf .lf-hero .cl-hcareer { margin: var(--s-2) 0 0 -8px; }
+html.desk .cl-desk.lf .lf-cap { margin-bottom: var(--s-1) !important; font: 500 14px/1.3 var(--font-body); color: var(--text-3); }
+html.desk .cl-desk.lf .lf-hero-c { min-width: 0; }
+html.desk .cl-desk.lf .lf-lifts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); margin-top: var(--s-4); padding-top: var(--s-4); border-top: 1px solid var(--line); }
+html.desk .cl-desk.lf .lf-lift { min-width: 0; }
+html.desk .cl-desk.lf .lf-lift p { margin: 0; }
+html.desk .cl-desk.lf .lf-lift .k { font: 600 15px/1.4 var(--font-body); color: var(--lc-ink); }
+html.desk .cl-desk.lf .lf-lift .v { margin-top: var(--s-1); font: 800 28px/1 var(--font-body); font-stretch: 112%; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--lc-ink); }
+html.desk .cl-desk.lf .lf-lift .v .u { margin-left: 5px; font-size: 15px; font-weight: 600; font-stretch: 100%; letter-spacing: 0; color: var(--text-2); }
+html.desk .cl-desk.lf .lf-lift .c { margin-top: var(--s-1); font: 500 14px/1.3 var(--font-body); color: var(--text-2); }
+html.desk .cl-desk.lf .lf-lift .s { margin-top: var(--s-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 14px/1.3 var(--font-body); color: var(--text-3); }
+html.desk .cl-desk.lf .lf-lift .s b { font-weight: 600; color: var(--text); }
+html.desk .cl-desk.lf .lf-vz-lift { margin-top: var(--s-2); }
+html.desk .cl-desk.lf .lf-vz-hero .cl-ln { stroke-width: 2.5; }
+html.desk .cl-desk.lf .cl-endpt { stroke: none; }
+html.desk .cl-desk.lf .cl-prpt { stroke: none; }
+
+/* this week, effort, bodyweight: three columns on hairlines; each opens its tab */
+html.desk .cl-desk.lf .lf-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding-top: var(--s-4); border-top: 1px solid var(--line); }
+html.desk .cl-desk.lf .lf-pnl > .lf-tiles { margin-top: var(--s-5); padding-top: var(--s-4); }
+html.desk .cl-desk.lf .lf-tile {
+  display: grid; align-content: start; gap: 6px; min-width: 0; padding: 8px 20px; border: 0; border-radius: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+  transition: background-color var(--t-fast) ease;
+}
+html.desk .cl-desk.lf .lf-tile:first-child { padding-left: 0; }
+html.desk .cl-desk.lf .lf-tile + .lf-tile { border-left: 1px solid var(--line); }
+html.desk .cl-desk.lf .lf-tile .k { font: 600 15px/1.4 var(--font-body); }
+html.desk .cl-desk.lf .lf-tile .v { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+html.desk .cl-desk.lf .lf-tile .v b { font: 800 28px/1 var(--font-body); font-stretch: 112%; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+html.desk .cl-desk.lf .lf-tile .v small { font: 600 14px/1 var(--font-body); color: var(--text-2); white-space: nowrap; }
+html.desk .cl-desk.lf .lf-tile .w { font: 400 14px/1.35 var(--font-body); color: var(--text-2); text-wrap: pretty; }
+html.desk .cl-desk.lf .lf-tile .w.is-warn { color: var(--dk-warn); }
+html.desk .cl-desk.lf .lf-tile:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { html.desk .cl-desk.lf .lf-tile:hover .k { text-decoration: underline; text-decoration-color: var(--text-3); text-underline-offset: 3px; } }
+
+/* tables: one value per cell, hairlines */
+html.desk .cl-desk.lf .lf-tbl { width: 100%; border-collapse: collapse; font: 400 15px/1.4 var(--font-body); color: var(--text); }
+/* (styles.css dresses every th in caps on a band: not here) */
+html.desk .cl-desk.lf .lf-tbl :is(th, td) { border-bottom: 0; background: none; text-transform: none; letter-spacing: 0; }
+html.desk .cl-desk.lf .lf-tbl thead th { height: 40px; padding: 0 8px; border-bottom: 1px solid var(--line); text-align: left; font: 500 14px/1.3 var(--font-body); color: var(--text-3); white-space: nowrap; }
+html.desk .cl-desk.lf .lf-tbl :is(tbody td, tbody th) { height: 48px; padding: 0 8px; text-align: left; font: 400 15px/1.4 var(--font-body); color: var(--text); }
+html.desk .cl-desk.lf .lf-tbl tbody tr + tr > * { border-top: 1px solid var(--line); }
+html.desk .cl-desk.lf .lf-tbl .n { text-align: right; font-variant-numeric: tabular-nums; }
+html.desk .cl-desk.lf .lf-tbl :is(th, td):first-child { padding-left: 0; }
+html.desk .cl-desk.lf .lf-tbl tbody th.lf-lc em { font-weight: 600; }
+html.desk .cl-desk.lf .lf-tbl thead th:is(.l-sq, .l-be, .l-dl), html.desk .cl-desk.lf .lf-tbl .lf-lv { color: var(--lc-ink); }
+html.desk .cl-desk.lf .lf-tbl b { font-weight: 600; }
+html.desk .cl-desk.lf .lf-pr { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: var(--r-1); background: var(--dk-fill); font: 600 12px/20px var(--font-body); color: var(--text-2); vertical-align: 1px; }
+html.desk .cl-desk.lf .lf-prog3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-5); margin-bottom: var(--s-4); }
+html.desk .cl-desk.lf .lf-prog3 p { margin: 0 0 var(--s-2); font: 600 15px/1.4 var(--font-body); }
+html.desk .cl-desk.lf .lf-minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-5); }
+html.desk .cl-desk.lf .lf-mini { min-width: 0; }
+html.desk .cl-desk.lf .lf-mini p { margin: 0; }
+html.desk .cl-desk.lf .lf-mini .k { font: 600 15px/1.4 var(--font-body); }
+html.desk .cl-desk.lf .lf-mini .w { margin: 2px 0 var(--s-2); font: 500 14px/1.3 var(--font-body); color: var(--text-3); }
+/* rows that open something: Career, Blocks, the block, Everything */
+html.desk .cl-desk.lf .lf-links { display: grid; }
+html.desk .cl-desk.lf .lf-row-b {
+  position: relative; display: flex; align-items: center; gap: var(--s-3); min-height: 48px; margin: 0 -12px; padding: 0 12px; border: 0; border-radius: var(--r-2);
+  background: none; color: var(--text); font: 400 15px/1.4 var(--font-body); text-align: left; cursor: pointer;
+}
+html.desk .cl-desk.lf .lf-row-b b { flex: none; min-width: 104px; font-weight: 600; }
+html.desk .cl-desk.lf .lf-row-b span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-2); }
+html.desk .cl-desk.lf .lf-row-b svg { flex: none; width: 16px; height: 16px; color: var(--text-3); }
+html.desk .cl-desk.lf .lf-row-b + .lf-row-b::before { content: ''; position: absolute; top: 0; left: 12px; right: 12px; height: 1px; background: var(--line); }
+html.desk .cl-desk.lf .lf-row-b:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { html.desk .cl-desk.lf .lf-row-b:hover { background: var(--dk-hover); } html.desk .cl-desk.lf :is(.lf-row-b:hover, .lf-row-b:hover + .lf-row-b)::before { opacity: 0; } }
+/* Notes: contact details, your notes (desk.js dkNotesBox), the client card and their intake (clients-ui.js) */
+html.desk .cl-desk.lf .lf-kv { display: grid; grid-template-columns: 112px minmax(0, 1fr) auto; align-items: center; gap: var(--s-4); min-height: 48px; }
+html.desk .cl-desk.lf .lf-kv + .lf-kv { border-top: 1px solid var(--line); }
+html.desk .cl-desk.lf .lf-kv .k { font: 500 15px/1.4 var(--font-body); color: var(--text-2); }
+html.desk .cl-desk.lf .lf-kv .v { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font: 400 15px/1.4 var(--font-body); text-decoration: underline; text-decoration-color: var(--text-3); text-underline-offset: 3px; }
+/* your notes (desk.js dkNotesBox): its own head is the section's, on this page's scale; the list is the page's, not a scroller */
+html.desk .cl-desk.lf .lf-notes-slot .dk-pn { max-height: none; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+html.desk .cl-desk.lf .lf-notes-slot .dk-pn-head { align-items: baseline; gap: var(--s-3); padding: 0 0 var(--s-2); }
+html.desk .cl-desk.lf .lf-notes-slot .dk-pn-title { font: 600 18px/1.3 var(--font-body); letter-spacing: -0.01em; }
+html.desk .cl-desk.lf .lf-notes-slot .dk-pn-who { font: 500 14px/1.3 var(--font-body); }
+html.desk .cl-desk.lf .lf-notes-slot .dk-pn-head .dk-icon-btn { align-self: center; }
+html.desk .cl-desk.lf .lf-notes-slot .dk-pn-list { overflow: visible; padding: 0; }
+html.desk .cl-desk.lf .lf-notes-slot .dk-pn-item { padding: var(--s-3) 0; }
+html.desk .cl-desk.lf .lf-notes-slot :is(.dk-pn-item p, .dk-pn-empty) { font-size: 15px; }
+html.desk .cl-desk.lf .lf-notes-slot .dk-pn-meta { font-size: 14px; }
+html.desk .cl-desk.lf .lf-kv .lf-b { height: 32px; padding: 0 12px; font-size: 14px; }
+html.desk .cl-desk.lf .lf-client :is(.cs-card, .cs-sec, .ab-card) { border: 0; border-radius: 0; background: none; background-image: none; box-shadow: none; padding-left: 0; padding-right: 0; }
+html.desk .cl-desk.lf .lf-pick { padding: var(--s-6) 0; }
+html.desk .cl-desk.lf .lf-nolog h2 { margin: 0 0 var(--s-2); font: 600 18px/1.3 var(--font-body); }
+html.desk .cl-desk.lf .lf-pnl .cl-meetcard { border: 0; border-radius: 0; background: none; box-shadow: none; padding: 0; }
+
+/* ---------- the table: everyone compared, across the window ---------- */
+html.desk #rosterArea .cl-desk.lf .lf-table { display: none; grid-column: 1 / -1; grid-row: 2; min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 4px var(--lf-r) 48px 36px; }
+html.desk #rosterArea .cl-desk.lf.is-table .lf-table { display: block; }
+html.desk #rosterArea .cl-desk.lf.is-table :is(.lf-side, .lf-page) { display: none; }
+html.desk .cl-desk.lf .lf-tv-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--s-1) var(--s-3); margin: 0 0 var(--s-3); }
+html.desk .cl-desk.lf .lf-tv-h span { font: 500 14px/1.3 var(--font-body); color: var(--text-3); }
+html.desk .cl-desk.lf .lf-tw { min-width: 0; }
+html.desk .cl-desk.lf .lf-all { min-width: 860px; }
+html.desk .cl-desk.lf .lf-all :is(tbody td, tbody th) { height: 40px; white-space: nowrap; }
+/* the head stays put while the rows scroll under it: the window's own glass, frosted (as a list's head) */
+html.desk .cl-desk.lf .lf-all thead th { position: sticky; top: -4px; z-index: 1; background: linear-gradient(rgb(14 14 18 / .55), rgb(14 14 18 / .35)); -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%); }
+html.desk[data-theme="light"] .cl-desk.lf .lf-all thead th { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+@media (prefers-reduced-transparency: reduce) { html.desk .cl-desk.lf .lf-all thead th { background: var(--dk-card-solid, var(--bg)); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+html.desk .cl-desk.lf .lf-all thead th button { padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
+html.desk .cl-desk.lf .lf-all thead th[aria-sort] { color: var(--text); }
+html.desk .cl-desk.lf .lf-all thead th button:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 2px; border-radius: 2px; }
+html.desk .cl-desk.lf .lf-all tbody tr { cursor: pointer; outline: 0; }
+html.desk .cl-desk.lf .lf-all tbody tr:focus-visible > * { background: var(--dk-hover); box-shadow: inset 0 2px 0 -1px var(--dk-focus), inset 0 -2px 0 -1px var(--dk-focus); }
+@media (hover: hover) and (pointer: fine) { html.desk .cl-desk.lf .lf-all tbody tr:hover > * { background: var(--dk-hover); } }
+html.desk .cl-desk.lf .lf-tn { display: inline-flex; align-items: center; gap: 10px; min-width: 0; }
+html.desk .cl-desk.lf .lf-tn .ui-av { flex: none; width: 26px; height: 26px; font-size: 11px; }
+html.desk .cl-desk.lf .lf-tn b { font-weight: 600; }
+html.desk .cl-desk.lf .lf-ts { max-width: 280px; overflow: hidden; text-overflow: ellipsis; color: var(--text-2); }
+html.desk .cl-desk.lf .lf-all .is-down { color: var(--dk-warn); }
+
+/* ---------- a coach with nobody yet: the steps, the crimson in the toolbar, a faded Example ---------- */
+html.desk .cl-desk.lf .lf-first { max-width: 1040px; padding-top: var(--s-1); }
+html.desk .cl-desk.lf .lf-first .lf-name { white-space: normal; }
+html.desk .cl-desk.lf .lf-first-p { margin: var(--s-3) 0 0; max-width: 68ch; font: 400 16px/1.45 var(--font-body); color: var(--text-2); text-wrap: pretty; }
+html.desk .cl-desk.lf .lf-steps { display: grid; gap: var(--s-3); max-width: 64ch; margin: var(--s-5) 0 0; padding-left: 1.3em; font: 400 15px/1.45 var(--font-body); color: var(--text-2); }
+html.desk .cl-desk.lf .lf-steps b { font-weight: 600; color: var(--text); }
+html.desk .cl-desk.lf .lf-ex { margin-top: var(--s-6); padding-top: var(--s-5); border-top: 1px solid var(--line); user-select: none; pointer-events: none; }
+html.desk .cl-desk.lf .lf-ex-tag { display: inline-flex; align-items: center; height: 24px; margin: 0 0 var(--s-3); padding: 0 10px; border-radius: var(--r-1); box-shadow: inset 0 0 0 1px var(--line-2); font: 600 13px/1 var(--font-body); color: var(--text-2); }
+html.desk .cl-desk.lf .lf-ex-in { opacity: .5; }
+/* the list's example, under its one sentence */
+html.desk .cl-desk.lf .lf-ex-side { margin: var(--s-2) 0 0; padding-top: var(--s-4); }
+html.desk .cl-desk.lf .lf-ex-side .lf-ex-tag { margin-left: 12px; }
+html.desk .cl-desk.lf .lf-ex-k { margin: var(--s-2) 0 0; padding: 0 12px; font: 600 15px/36px var(--font-body); color: var(--text-2); }
+html.desk .cl-desk.lf .lf-ex-k:first-child { margin-top: 0; }
+html.desk .cl-desk.lf .lf-x-r { position: relative; display: grid; grid-template-columns: 36px minmax(0, 1fr); grid-template-areas: 'g n' 'g r'; align-items: center; column-gap: var(--s-3); row-gap: 6px; min-height: 64px; padding: 10px 12px; box-sizing: border-box; cursor: default; }
+html.desk .cl-desk.lf .lf-x-r .ui-av { width: 36px; height: 36px; }
+html.desk .cl-desk.lf .lf-ex-k + .lf-x-r::before { content: none; }
+html.desk .cl-desk.lf .lf-x-bar { display: inline-block; width: 120px; max-width: 100%; height: 10px; border-radius: var(--r-1); background: var(--dk-fill-2); vertical-align: middle; }
+html.desk .cl-desk.lf .lf-x-bar.is-h { width: 200px; height: 18px; }
+/* the page's example */
+html.desk .cl-desk.lf .lf-ex-page { min-width: 0; max-width: 760px; }
+html.desk .cl-desk.lf .lf-ex-page .ui-av.lg { width: 48px; height: 48px; }
+html.desk .cl-desk.lf .lf-ex-tabs { display: flex; gap: var(--s-5); margin: var(--s-4) 0; padding-bottom: 10px; border-bottom: 1px solid var(--line); font: 500 15px/1 var(--font-body); color: var(--text-2); }
+html.desk .cl-desk.lf .lf-ex-tabs .on { color: var(--text); font-weight: 600; }
+html.desk .cl-desk.lf .lf-ex-t { margin: 0; font: 600 18px/1.3 var(--font-body); color: var(--text); }
+html.desk .cl-desk.lf .lf-ex-page .lf-nd-a .dk-btn { cursor: default; }
+html.desk .cl-desk.lf .lf-ex-lifts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-4); margin-top: var(--s-5); padding-top: var(--s-4); border-top: 1px solid var(--line); }
+html.desk .cl-desk.lf .lf-ex-lifts span { display: grid; gap: var(--s-2); }
+html.desk .cl-desk.lf .lf-ex-lifts em { font: 600 15px/1.4 var(--font-body); font-style: normal; color: var(--lc-ink, var(--text)); }
+html.desk .cl-desk.lf .lf-ex-lifts .lf-x-bar { width: 72px; height: 22px; }
+html.desk .cl-desk.lf .lf-ex-lifts.is-plain .lf-x-bar { width: 56px; }
+
+/* ---------- a narrower page (1280, the side card open): the numbers stack, the tiles keep three ---------- */
+@container clpage (max-width: 720px) {
+  html.desk .cl-desk.lf .lf-hero { grid-template-columns: minmax(0, 1fr); gap: var(--s-3); }
+  html.desk .cl-desk.lf .lf-tile { padding: 8px 12px; }
+  html.desk .cl-desk.lf .lf-minis, html.desk .cl-desk.lf .lf-prog3 { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 1280px) { html.desk .cl-desk.lf .lf-hero { grid-template-columns: 200px minmax(0, 1fr); } html.desk .cl-desk.lf .lf-hv { font-size: 40px; } }
+
+@media (prefers-reduced-motion: reduce) {
+  html.desk .cl-desk.lf .lf-pg.is-swap { animation: none; }
+  html.desk .cl-desk.lf :is(.lf-gh svg, .lf-tb-name, .lf-ib, .lf-tile) { transition: none; }
+}
+@media print { html.desk .cl-desk.lf .lf-tb { display: none; } }
