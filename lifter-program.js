@@ -4,7 +4,7 @@
    advanced. They can change blocks, everything.").
 
    WHERE IT SHOWS. athlete.html's renderProgramTab() asks LifterProgram.mount() first: on the website at laptop width
-   (min-width 901 px, the window wide enough for the editor beside the sidebar, never html.native) and only for a lifter
+   (min-width 960 px, the window wide enough for the editor beside the sidebar, never html.native) and only for a lifter
    with no coach, it puts the coach desk's editor (coach-preview/desk/programs.html?solo=1) in #pane-program as a
    same-origin iframe and answers true. Everywhere else it answers false and the phone builder (renderSelfBuilder)
    draws as before. Coached lifters never get here (renderProgramTab sends them to the read-only Full program).
@@ -460,7 +460,7 @@
   /* =====================================================================================
      THE PAGE (athlete.html): the frame, the dataset, the writes
      ===================================================================================== */
-  var MIN_W = 1180;        /* the window under which the editor no longer fits beside the sidebar: the phone builder */
+  var MIN_W = 960;         /* the window under which the editor no longer fits beside the sidebar: the phone builder. 9 Dec audit: was 1180; at 901-959 the kit's Last week and Note columns overlap (shots/builder/crop-940.png), clean from 960 */
   var S = { frame: null, prog: null, map: null, base: null, loads0: null, fp: null, writing: false, kit2app: {}, tplSeen: null, mountedFor: null };
   function doc() { return W.document; }
   function hasApp() { return typeof W.Store !== 'undefined' && W.Store && typeof W.Store.get === 'function'; }
