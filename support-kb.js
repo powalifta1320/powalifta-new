@@ -1316,7 +1316,7 @@ window.POWA_SUPPORT_KB = [
    "plan limit",
    "roster full"
   ],
-  "a": "Unused invite codes count toward your limit as well as connected lifters, so 2 lifters plus 1 pending invite fills a Free plan. On the iPhone, open Lifters, scroll to Pending invites, tap the one you don't need and choose Revoke (on a laptop: Settings → Invite lifters → Revoke), or upgrade under You → Plan & billing."
+  "a": "Unused invite codes count toward your limit as well as connected lifters, so 2 lifters plus 1 pending invite fills a Free plan. An unused invite stops counting (and stops working) 60 days after you made it. On the iPhone, open Lifters, scroll to Pending invites, tap the one you don't need and choose Revoke (on a laptop: Settings → Invite lifters → Revoke), or upgrade under You → Plan & billing."
  },
  {
   "id": "marketplace-programs",

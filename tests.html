@@ -1034,6 +1034,22 @@ test('App Store purchase refused: says what Apple answered (9 Dec: 1.5 said only
   eq(iapFailText(null), 'Purchase didn\'t complete: nothing was charged.');
   eq(iapFailText({ state: 'error', message: 'productId required' }), 'Purchase didn\'t complete: nothing was charged. (productId required)');
 });
+test('seats: an unused invite holds a seat for 60 days, as the server counts it (9 Dec audit PAY-07)', () => {
+  resetState();
+  const now = Date.now(), day = 864e5;
+  eq(inviteHoldsSeat({ used: false, createdAt: now - 59 * day }, now), true);
+  eq(inviteHoldsSeat({ used: false, createdAt: now - 61 * day }, now), false);
+  eq(inviteHoldsSeat({ used: false, createdAt: new Date(now - 61 * day).toISOString() }, now), false, 'a date as text too');
+  eq(inviteHoldsSeat({ used: true, createdAt: now }, now), false);
+  eq(inviteHoldsSeat({ used: false }, now), true, 'no date: counted');
+  window._user = { id: 'cS', name: 'Coach S', userType: 'coach', subscriptionTier: 'free' };
+  // the audit's coach: no lifters, three unused invites all older than 60 days
+  seed({ athletes: [], invites: [1, 2, 3].map(n => ({ code: 'OLD' + n, coachId: 'cS', used: false, createdAt: now - (60 + n) * day })) });
+  eq(getPendingInviteCount('cS'), 0); eq(getOccupiedSlots('cS'), 0); eq(canAddAthlete('cS'), true);
+  seed({ athletes: [{ id: 'a1', coachId: 'cS' }], invites: [{ code: 'NEW1', coachId: 'cS', used: false, createdAt: now - day }, { code: 'NEW2', coachId: 'cS', used: false, createdAt: now }, { code: 'OLD1', coachId: 'cS', used: false, createdAt: now - 90 * day }] });
+  eq(getPendingInviteCount('cS'), 2); eq(canAddAthlete('cS'), false, '1 lifter + 2 live invites fill Free');
+  resetState();
+});
 test('App Store purchase Apple completed: the plan is on only when the server put it on (9 Dec audit PAY-03, PAY-04)', () => {
   // every apple-iap answer, after Apple charged for Pro
   const on = iapAfterPurchase({ ok: true, tier: 'pro', expiresAt: '2027-01-09T00:00:00Z' }, 'pro', 'pro');

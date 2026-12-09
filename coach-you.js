@@ -161,7 +161,8 @@
   function invite() { if (typeof openInviteModal === 'function') openInviteModal(); }
   function pendingInvites() {
     var u = me();
-    return u ? (store().invites || []).filter(function (i) { return i.coachId === u.id && !i.used; }).length : 0;
+    // Only links that still work: an invite lapses after 60 days (app.js inviteHoldsSeat, the server's rule).
+    return u ? (store().invites || []).filter(function (i) { return i.coachId === u.id && (typeof inviteHoldsSeat === 'function' ? inviteHoldsSeat(i) : !i.used); }).length : 0;
   }
   function label(text, chip) {
     return node('<div class="ca-h cy-fr-h"><h2>' + esc(text) + '</h2>' + (chip ? '<span class="ca-chip-sample">' + esc(chip) + '</span>' : '') + '</div>');

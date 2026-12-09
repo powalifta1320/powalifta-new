@@ -2426,8 +2426,19 @@ function getCurrentTierLimit() {
 function getAthleteCount(coachId) {
   return Store.get().athletes.filter(a => a.coachId === coachId).length;
 }
+// An unused invite holds a seat for 60 days, then lapses: the server's rule (guard_invite_seats, invite_preview and
+// the claim count only invites created in the last 60 days; coach-report.js INVITE_DAYS). 9 Dec audit PAY-07: the
+// screens counted every unused invite, so a coach with old ones was told the plan was full when it wasn't. Pure.
+const INVITE_SEAT_DAYS = 60;
+function inviteHoldsSeat(inv, nowMs) {
+  if (!inv || inv.used) return false;
+  const at = typeof inv.createdAt === 'number' ? inv.createdAt : Date.parse(inv.createdAt || '');
+  if (!isFinite(at) || at <= 0) return true;   // no date: count it, as the server would a new one
+  return at > (nowMs == null ? Date.now() : nowMs) - INVITE_SEAT_DAYS * 864e5;
+}
 function getPendingInviteCount(coachId) {
-  return Store.get().invites.filter(i => i.coachId === coachId && !i.used).length;
+  const now = Date.now();
+  return Store.get().invites.filter(i => i.coachId === coachId && inviteHoldsSeat(i, now)).length;
 }
 // "Occupied slots" = athletes already signed up + pending invites that could turn into athletes.
 // We cap on this so a coach can't generate more codes than their plan allows.
