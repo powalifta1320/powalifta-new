@@ -1032,6 +1032,34 @@ test('App Store purchase refused: says what Apple answered (9 Dec: 1.5 said only
   eq(iapFailText({ state: 'unavailable' }), 'In-app purchases need iOS 15 or later. Nothing was charged.');
   eq(iapFailText({ state: 'error', message: 'unknown_state' }), 'Purchase didn\'t complete: nothing was charged. (unknown_state)');
   eq(iapFailText(null), 'Purchase didn\'t complete: nothing was charged.');
+  eq(iapFailText({ state: 'error', message: 'productId required' }), 'Purchase didn\'t complete: nothing was charged. (productId required)');
+});
+test('App Store purchase Apple completed: the plan is on only when the server put it on (9 Dec audit PAY-03, PAY-04)', () => {
+  // every apple-iap answer, after Apple charged for Pro
+  const on = iapAfterPurchase({ ok: true, tier: 'pro', expiresAt: '2027-01-09T00:00:00Z' }, 'pro', 'pro');
+  eq(on.kind, 'on'); eq(on.text, 'You\'re on Pro. Welcome aboard.');
+  eq(iapAfterPurchase({ ok: true, tier: 'pro', expiresAt: '2027-01-09T00:00:00Z' }, 'pro', 'free').kind, 'on', 'the re-read lagged: the plan the server wrote counts');
+  // apple-iap's { ok: true, tier: <stored>, unchanged: 'older_than_last_event' } (no expiresAt): never a welcome on Free
+  const older = iapAfterPurchase({ ok: true, tier: 'free' }, 'pro', 'free');
+  eq(older.kind, 'not_active'); assert(!/Welcome|You're on Free/.test(older.text), older.text); eq(older.retry, true);
+  eq(iapAfterPurchase({ ok: true, tier: 'pro' }, 'pro', 'free').kind, 'not_active', 'a stored tier without a write is not trusted over the re-read');
+  eq(iapAfterPurchase({ ok: true, tier: 'basic' }, 'pro', 'basic').kind, 'not_active', 'still on the old, lower plan');
+  eq(iapAfterPurchase({ ok: true, tier: 'pro', expiresAt: 'x' }, 'basic', 'pro').text, 'Basic starts at your next renewal. Pro stays on until then.');
+  // refusals the server gives after Apple charged: never "nothing was charged", never "on"
+  for (const reason of ['sandbox_not_allowed', 'invalid_transaction', 'expired', 'revoked', 'unknown_product', 'update_failed', 'profile_not_found',
+    'unauthorized', 'aal2_required', 'rate_limited', 'Failed to fetch', 'sync failed', 'client_error: boom']) {
+    const r = iapAfterPurchase({ ok: false, reason }, 'pro', 'free');
+    eq(r.kind, 'not_active', reason); eq(r.text, IAP_NOT_ACTIVE_TEXT, reason); eq(r.retry, true, reason); eq(r.reason, reason, reason);
+    assert(/went through with Apple/.test(r.text) && /isn't on yet/.test(r.text) && !/nothing was charged/i.test(r.text), reason);
+  }
+  eq(iapAfterPurchase(null, 'pro', 'free').reason, 'no answer');
+  eq(iapAfterPurchase({ ok: false, reason: 'web_billing_active' }, 'pro', 'free').kind, 'elsewhere');
+  eq(iapAfterPurchase({ ok: false, reason: 'account_mismatch' }, 'pro', 'free').kind, 'other_account');
+  const coachOnly = iapAfterPurchase({ ok: false, reason: 'coach_only' }, 'pro', 'free');
+  eq(coachOnly.kind, 'not_active'); assert(!coachOnly.retry, 'an athlete account won\'t become a coach by retrying');
+  // a restore (no plan chosen)
+  eq(iapAfterPurchase({ ok: true, tier: 'premium', expiresAt: 'x' }, null, 'free').kind, 'on');
+  eq(iapAfterPurchase({ ok: true, tier: 'free' }, null, 'free').kind, 'not_active');
 });
 test('apple health: weigh-ins in, workouts out, recovery', () => {
   const H = window.PowaHealthJS;
