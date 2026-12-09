@@ -1529,6 +1529,14 @@ async function doSignup() {
       // Solo — same as athlete but no code claimed
       await DB.signUpAthlete(name, email, pwd, '', consent);
     }
+    // The unit, as the app's onboarding picks it (native-onboard.js): pounds for a US locale, else kilograms, unless
+    // this browser already has one (9 Dec audit LIFTER-15: the website always started in kg). Changeable in You.
+    try {
+      if (!localStorage.getItem('powa-unit')) {
+        let loc = ''; try { loc = Intl.DateTimeFormat().resolvedOptions().locale || navigator.language || ''; } catch (x) { loc = navigator.language || ''; }
+        localStorage.setItem('powa-unit', /[-_]US\b/i.test(loc) ? 'lbs' : 'kg');
+      }
+    } catch (x) {}
     // signUp may auto-sign-in OR require email confirmation depending on Auth settings
     const session = await DB.getSession();
     if (!session) {
