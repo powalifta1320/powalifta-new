@@ -339,6 +339,8 @@
 <div id="page">
   <main class="page ms" id="main">
     <aside class="ml" data-crop="list" id="list" aria-label="Threads">
+      <!-- the list head's place from the first paint (DESK.listHead replaces it): the search under it no longer drops 48 px as the page loads (LOOK-12) -->
+      <div class="lh" data-list-head><h2>Threads</h2><span class="grow"></span></div>
       <div class="ml-h"><label class="field"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input type="search" id="q" placeholder="Search names and messages" aria-label="Search names and messages" autocomplete="off"></label></div>
       <div class="ml-s" id="groups"></div>
     </aside>
