@@ -7543,6 +7543,14 @@ html.native .ai-launcher { display: none !important; }
   body.powa-app .nav-ai { display: inline-flex; }
   body.powa-app .ai-launcher { display: none !important; }
 }
+/* WIDE-L18: on a laptop too (not the coach desk, which has its own), Ask AI is a labelled button in the top bar: the
+   floating launcher sat over Train's column of set ticks. */
+@media (min-width: 701px) {
+  html:not(.desk):not(.native) body.powa-app .nav-ai { display: inline-flex; width: auto; gap: 8px; padding: 0 14px 0 12px; border-radius: 999px; font: 600 14px/1 var(--font-body); }
+  html:not(.desk):not(.native) body.powa-app .nav-ai::after { content: 'Ask AI'; }
+  html:not(.desk):not(.native) body.powa-app .nav-ai svg { width: 17px; height: 17px; }
+  html:not(.desk):not(.native) body.powa-app .ai-launcher { display: none !important; }
+}
 
 /* ============================================================
    CLUB — board + this-week pulse (clubs.js)
