@@ -120,6 +120,8 @@
   /* ---- under the month: Still to come this month | Seats, flat on the floor ---- */
   .ov2 { display: grid; grid-template-columns: minmax(0, 1fr) 264px; gap: var(--sp-7); align-items: start; margin-top: var(--sp-7); }
   @media (max-width: 1280px) { .ov2 { grid-template-columns: minmax(0, 1fr) 232px; gap: var(--sp-6); } }
+  /* 9 Dec (audit LOOK-06): on a tablet the side column took the room and "Still to come this month" ran under Seats: one column */
+  @media (max-width: 1000px) { .ov2 { grid-template-columns: minmax(0, 1fr); } }
   .tc-l { padding: 0 var(--sp-1); }   /* the rows' words start under the title's (P46, PX2: .sec-h sits 4 px in) */
   /* a payment to come: the face, the name with the package under it in quiet ink, the day as a small chip, the amount
      right-aligned in tabular figures; the row opens that client's ledger. One paid while the page is open stays, ticked. */

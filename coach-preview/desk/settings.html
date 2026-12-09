@@ -92,6 +92,10 @@
   .tbl td .why { color: var(--ink-2); font: 500 var(--fs-label)/var(--lh-label) var(--font); white-space: nowrap; }
   .tbl td .mine { color: var(--ink-2); font: 600 var(--fs-label)/var(--lh-label) var(--font); }
   .pl-c1 { width: 26%; } .pl-c2 { width: 22%; } .pl-c3 { width: 24%; }
+  /* 9 Dec (audit LOOK-06): on a tablet the plan table's last column ran 70 px off the window: its words take two lines */
+  /* 9 Dec (audit LOOK-06): on a tablet the section list keeps 200 px (it took 340 and left the plan table 255, whose last
+     column ran 70 px off the window), and a too-small plan's reason takes two lines */
+  @media (max-width: 1000px) { .split.st { grid-template-columns: 200px minmax(0, 1fr); } .tbl td .why { white-space: normal; text-wrap: pretty; } .sx .tbl td { white-space: normal; } .pl-c1 { width: 18%; } .pl-c2 { width: 20%; } .pl-c3 { width: 26%; } }
 
   /* Packages: cells edit in place */
   .pk col.c-pr { width: 88px; } .pk col.c-cu { width: 84px; } .pk col.c-ev { width: 120px; } .pk col.c-ln { width: 136px; } .pk col.c-mo { width: 44px; }
