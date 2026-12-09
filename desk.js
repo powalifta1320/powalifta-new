@@ -848,7 +848,8 @@ function dkPaintHue() {
   if (!document.body) return;
   var page = _dkOnPage();
   document.body.dataset.dhue = page ? 'cyan' : (DK_HUE[_dk.screen] || 'warm');
-  document.body.dataset.place = page ? 'lifters' : (DK_PLACE[_dk.screen] || 'overview');
+  // on the root too: the room behind the window is the page's own background (desk-shell.css)
+  document.body.dataset.place = document.documentElement.dataset.place = page ? 'lifters' : (DK_PLACE[_dk.screen] || 'overview');
 }
 function dkPaintRail() {
   dkPaintHue();
