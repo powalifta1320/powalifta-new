@@ -5099,11 +5099,11 @@ async function confirmApplyTemplate() {
   await applyTemplateToLifters(_applyTplTarget, ids, { beforeToast: () => closeModal('applyTplModal') });
 }
 // A template given to these lifters (ids): the modal above and the phone's own sheet (coach-program.js) both
-// apply through it. opts.noun names them in the toast ('athletes' here, 'lifters' on the phone); opts.beforeToast
+// apply through it. opts.noun names them in the toast (lifters, on both); opts.beforeToast
 // runs once the programs are saved (the modal closes there, as it always did).
 async function applyTemplateToLifters(tpl, ids, opts) {
   opts = opts || {};
-  const noun = opts.noun || 'athletes';
+  const noun = opts.noun || 'lifters';
   if (!tpl || !ids || !ids.length) return;
   // Build all programs first, then commit to the Store in a single update so the
   // roster/program panes re-render once. Each athlete's existing program (if any)
