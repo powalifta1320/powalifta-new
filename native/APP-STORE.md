@@ -1,5 +1,29 @@
 # POWALIFTA — App Store submission kit
 
+> **Checked 9 Dec 2026 (audit NATIVE-03, 06, 09, 10) against the live listing (iTunes lookup), the shipped 1.5 (4)
+> archive and main d0dbd59.** In the store: **1.5 (4)**, name "PowaLifta", genres Health & Fitness + Lifestyle, rated
+> **4+**, screenshots from 13 Jul 2026 (the old app). 1.5 has **no Continue with Google** and the older rating prompt;
+> the next build (1.6) must add both: the order of steps is `native/NEXT-BUILD.md`. Sections below marked
+> **OUT OF DATE** or **HISTORY** are kept for reference; do not paste them. What only the owner can do in App Store
+> Connect is the list "Owner, in App Store Connect" right below.
+
+### Owner, in App Store Connect (nothing here can be done from the code)
+1. **Age rating (NATIVE-03):** the listing says 4+; the Terms and sign-up say 16+, and the app has open club posts
+   and direct messages. App Information → Age Rating: answer user-generated content **Yes** and messaging/chat
+   **Yes**, then use the override so it is **16+** (or decide the app is for younger lifters and change the Terms:
+   your call, not the code's).
+2. **Screenshots (NATIVE-06):** replace all nine iPhone shots (and the eight iPad ones, or drop iPad) with the current
+   app; the shot list is under "Screenshots" below. Media Manager shows which sizes it still asks for.
+3. **What's New for 1.6:** paste the 1.6 block below, and only if the build really has Google (NEXT-BUILD.md step 4).
+4. **App Privacy:** add **Audio Data** (voice notes; linked, not tracking, App Functionality); check Customer Support
+   and Other Diagnostic Data are **linked** (the shipped privacy manifest declares all three as linked).
+5. **App Review Information:** a real review account (email + password) in the notes; the placeholder below is not one.
+6. **Category and name:** the listing has Lifestyle as the second category and "PowaLifta" as the name; this kit said
+   Sports and "POWALIFTA". Keep whichever you want; the kit now records what is live.
+7. **Payments (from the PAY audit):** the Paid Apps agreement Active; the six products' status (monthly and yearly,
+   group "Coach Plans"); App Store Server Notifications V2 URL (see In-App Purchase setup, step 7) with a test
+   notification answered 200.
+
 > v1.1 (2026-10-16): screenshots, header + search-results art and all paste-ready copy were generated into the gitignored `APP-STORE-1.1/` folder at the repo root (iPhone 6.3" 1206×2622 is now the REQUIRED iPhone size; 6.9" is optional; iPad 13" 2064×2752 required). Raw simulator captures live in `native/store/raw-*`.
 
 Paste-ready metadata for App Store Connect + the pre-submit checklist. Everything
@@ -10,13 +34,13 @@ here is drawn from the live product; edit to taste. Character limits noted inlin
 ## App identity
 - **Bundle ID:** `com.powalifta.app` (matches `native/capacitor.config.json`)
 - **Primary category:** Health & Fitness
-- **Secondary category:** Sports
-- **Age rating:** 16+ (clubs + chat + a 16+ policy; see the age-rating section) (no objectionable content)
+- **Secondary category:** Lifestyle (live listing, 9 Dec; this kit used to say Sports)
+- **Age rating:** live listing **4+**; should be **16+** (clubs + direct messages + the Terms' 16+): see the age-rating section and the owner list above
 - **Price:** Free, with three auto-renewable coach subscriptions via Apple In-App Purchase (see "In-App Purchase setup" below). Web billing (Lemon Squeezy) continues to exist for web signups — allowed under 3.1.3(b) because the same tiers are also purchasable in-app.
 
 ## Listing copy (paste into App Store Connect → App Information / Version)
 
-**App Name** (≤30 chars):
+**App Name** (≤30 chars) — live listing: `PowaLifta`; this kit's choice:
 ```
 POWALIFTA
 ```
@@ -71,14 +95,26 @@ Terms of Use: https://www.powalifta.com/terms.html
 Privacy Policy: https://www.powalifta.com/privacy.html
 ```
 
-**What's New** (version notes, ≤4000) — v1.5 (DRAFT, started 6 Nov 2026; add lines as 1.5 grows). Before 1.5 goes out: Supabase → Authentication → URL Configuration → Redirect URLs must list `powalifta://auth-callback` (docs/social-sign-in-runbook.md, part 3 step 3), or Continue with Google ends on the website. No Google SDK is in 1.5 (Google opens in the system's sign-in sheet), so App Privacy needs no change. Wording: no App Store version had Google yet (1.4's upload with it was refused), so "is back" reads true to testers only; "Continue with Google" alone also works.
+**What's New** — v1.6 (DRAFT, 9 Dec 2026; for the next build only, and only if NEXT-BUILD.md was followed: the
+Google line is true only when `WebAuthPlugin` is in the build and `powalifta://auth-callback` is on Supabase's
+Redirect URLs). Every line is a fix that is on the website since 8 Dec and not in 1.5 (audit NATIVE-05):
 ```
-New in 1.5
+New in 1.6
 
-- Continue with Google is back: pick your Google account and you're in
+- Continue with Google in the app
+- Left the app open overnight? Train moves to today, so the morning's sets land on the right day
+- Signing up with an invite code that doesn't work now tells you why and keeps the code, instead of dropping it
+- Your note to your coach is kept if it fails to send, and you hear when your coach replies
+- Coaches: see a lifter's first session (a job, the bell and a push), comment on any logged session, and your screens update as sets land
+- Your coach's comment stays on Train after the session and arrives while Train is open
+- The last set of a session no longer starts a rest timer or a Lock Screen timer
+- Smaller fixes: the year story's X closes it, "1 set" and "1 session", one outline on a focused field
 ```
 
-**What's New** (version notes, ≤4000) — v1.4 (5 Nov 2026). Apple approved 1.3 from a build made before 26 Oct (it had neither Sign in with Apple nor Google's SDK), so much of the 1.3 draft below shipped in 1.4 instead: put the approved 1.3 notes from App Store Connect beside this and delete every line they already have. Google sign-in is NOT in 1.4 (the plugin's Google SDK 6.2.4 has no privacy manifest, ITMS-91061; the app offers Apple and email, the website keeps Google).
+**What's New — v1.5 (HISTORY).** 1.5 (4) shipped on 29 Nov **without** Google sign-in; the draft that stood here
+("Continue with Google is back") was never true for 1.5 (NATIVE-10). The live 1.5 notes are in App Store Connect.
+
+**What's New** (HISTORY) — v1.4 (5 Nov 2026). Apple approved 1.3 from a build made before 26 Oct (it had neither Sign in with Apple nor Google's SDK), so much of the 1.3 draft below shipped in 1.4 instead: put the approved 1.3 notes from App Store Connect beside this and delete every line they already have. Google sign-in is NOT in 1.4 (the plugin's Google SDK 6.2.4 has no privacy manifest, ITMS-91061; the app offers Apple and email, the website keeps Google).
 ```
 New in 1.4
 
@@ -106,7 +142,7 @@ And
 - Easier to read and tap: no tiny text, bigger tap targets and calmer colours
 ```
 
-**What's New** (version notes, ≤4000) — v1.3 (DRAFT, 31 Oct: drop any line 1.2 already shipped):
+**What's New** (HISTORY) — v1.3 (DRAFT, 31 Oct; superseded by 1.4):
 ```
 New in 1.3
 
@@ -133,7 +169,7 @@ And
 - Easier to read and tap: no tiny text, bigger tap targets and calmer colours
 ```
 
-**What's New** (version notes, ≤4000) — v1.2:
+**What's New** (HISTORY) — v1.2:
 ```
 New in 1.2
 
@@ -177,6 +213,7 @@ Source of truth is `privacy.html`. Declare:
 | Health (1.3, read from Apple Health; see "Apple Health" below for exactly which data and when) | Yes | Yes | No | App functionality: the lifter's own log and their own current coach. Never advertising, never sold |
 | User content (notes, form-check videos, messages, club posts + reactions) | Yes | Yes | No | App functionality |
 | Photos or videos (profile photo, form-check videos) | Yes | Yes | No | App functionality |
+| Audio data (voice notes in coach chat; the private `voice-notes` bucket) | Yes | Yes | No | App functionality. Declared in the shipped `PrivacyInfo.xcprivacy` (`NSPrivacyCollectedDataTypeAudioData`, linked); missing from this table until 9 Dec (NATIVE-07). privacy.html does not mention voice notes yet: that page's owner adds it |
 | Other user contact info (Instagram and TikTok handles, optional) | Yes | Yes | No | App functionality (shown on your profile, club lifter card, coach page) |
 | Coarse/precise location | No | — | — | — |
 | Financial info / payment | No | — | — | Card data never touches us — Lemon Squeezy is Merchant of Record |
@@ -187,7 +224,7 @@ Source of truth is `privacy.html`. Declare:
 | Customer support (1.3: Feedback, an idea or a problem report the user writes in You › Help) | Yes | Yes | No | App functionality — `feedback.js` → the `send-feedback` edge function (table `feedback`), kept with the account so we can follow up; emailed only to us (privacy.html "Feedback and problem reports"). Declared in `PrivacyInfo.xcprivacy` as `NSPrivacyCollectedDataTypeCustomerSupport`. In App Store Connect tick **Customer Support**: linked, not tracking, App Functionality |
 | Diagnostics (Other diagnostic data: an uncaught error's message, stack, page and user agent; in 1.3 also a problem report's technical details) | Yes | Yes (1.3) | No | App functionality — `error-log.js` posts errors to the `send-client-error` edge function (table `client_errors`) with no account id, but a Feedback problem report can carry technical details (screen, app version, device and browser, screen size, theme, the last few error messages; shown before sending, can be switched off) with the account, so from 1.3 the type is linked. Declared in `PrivacyInfo.xcprivacy` as `NSPrivacyCollectedDataTypeOtherDiagnosticData` (linked, no tracking). In App Store Connect tick **Diagnostics → Other Diagnostic Data**: linked, not tracking, App Functionality |
 
-### Apple Health (1.3, branch feat/apple-health)
+### Apple Health (in the app since 1.4)
 Checked against the code on 22 Oct 2026: `native/ios-native/App/HealthPlugin.swift`, `health.js`, `db.js` (APPLE HEALTH SHARING), `sql/migration-health-2026-10-22.sql`, `sql/migration-readiness-cut-2026-10-22.sql` (both live), `native/scripts/inject-health.rb`. If any of those change, re-check this list, `privacy.html` → Apple Health and `data.html` → What we keep.
 
 **Asked for (one permission sheet).** Read: body mass, sleep analysis, resting heart rate, heart rate variability (SDNN), dietary energy consumed, dietary protein, workouts. Write: body mass, workouts. No clinical records, no background delivery. Workouts are in the read set but no code reads them (see "Before submitting" below).
@@ -216,42 +253,51 @@ Checked against the code on 22 Oct 2026: `native/ios-native/App/HealthPlugin.swi
 
 **Tracking:** NO. The app does not track users across apps/sites. (Plausible is privacy-first + cookieless; declare "Data Not Used to Track You".)
 
-## Screenshots (you capture from the running app — 6.7" + 6.1" iPhone required)
-Shot list for 1.2 (captured from the simulator build in the athlete + coach demos; raw 1320×2868 in `native/store/raw-iphone-1.2/`):
-1. **Train** — the hero: the next set, the loaded bar, the RPE scale, Log set.
-2. **Lift mode** — the set as a full-screen player.
-3. **Rest ring** — Lift mode's rest with the next set under it.
+## Screenshots
+**OUT OF DATE (NATIVE-06):** the store still shows nine iPhone shots taken 13 Jul 2026 (Anton-style caps, the old
+"Create account / Log in" welcome, a Today/Progress/Weight/Coach/More tab bar). The 1.2 list that stood here (Lift
+mode, Rest ring, Meet mode "SAFE / PLAN / SEND") was never uploaded and names screens that have since changed.
+
+Shot list for 1.6 (take them from the 1.6 build on the simulator, in the demos, status bar 9:41; check each screen
+still looks like this before shooting):
+1. **Welcome** — "Every set, one tap." with Get started.
+2. **Train** — the next set, the loaded bar, the RPE scale, Log set.
+3. **Rest** — the rest timer after a set (and the Lock Screen / Dynamic Island one if a device shot is possible).
 4. **PR moment** — the gold plate and the count-up.
-5. **Progress** — the strength chart with PR weeks and the meet projection.
-6. **Club feed** and 7. **Club board**.
-8. **Meet mode** — the minute: SAFE / PLAN / SEND.
-9. **Coach roster** and 10. **Program builder**.
-Tip: the demos are seeded with real-looking data; keep the status bar (9:41) and hide nothing.
+5. **Progress** — the strength chart.
+6. **Club** — the feed and the board.
+7. **Coach tab** — the lifter's thread with their coach.
+8. **Coach Home** (coach demo) — the team's week and who needs you, pain first.
+9. **Coach Programs** — a lifter's week in the phone builder.
+10. **You** — the lifter's You with its icons (optional).
+The five tabs are Train · Progress · Club · Coach · You (lifter) and Home · Lifters · Messages · Programs · You (coach).
 
 ## App Review notes (App Store Connect → submit)
 Fill in the demo account line first: sign up as a lifter on a spare email, join a public club, post a set, then paste the login here.
 ```
 POWALIFTA is a powerlifting training and coaching app. Lifters log sets by weight, reps and RPE; coaches run their athletes; lifters can join clubs to share lifts.
 
-No account needed to look around: on the welcome screen tap "Athlete demo" or "Coach demo" at the bottom. The demo is seeded with sample data, including a club feed, and nothing in it is saved.
+No account needed to look around: on the welcome screen, under "Just looking? Try it", tap "solo", "with a coach" or "as a coach". The demo is seeded with sample data, including a club feed, and nothing in it is saved.
 
-Demo account (live backend): [email] / [password]. An athlete in a club with posts, so you can post, report and block.
+Demo account (live backend): [email] / [password]  <- OWNER: replace with a real review account before submitting. An athlete in a club with posts, so you can post, report and block.
 
 In-app purchases: coach plans (Basic, Pro, Premium) are auto-renewable subscriptions sold with In-App Purchase. On a coach account they're under You → Plan & billing, and the paywall also opens when a coach adds a 4th athlete. Lifters never pay. The app has no links or buttons to buy anything outside the App Store.
 
-User-generated content (1.2): club posts, club names and profile names go through an automatic word filter (slurs, sexual content and threats are refused; swearing is starred). Any post or club can be reported (⋯ → Report), any lifter can be blocked, reports are reviewed within 24 hours, and the contact address is in the Terms: powalifta1320@gmail.com.
+User-generated content: club posts and club names go through an automatic word filter on our server (slurs, sexual content and threats are refused); the app also checks profile names and handles and stars swearing. Any post or club can be reported (⋯ → Report) and any lifter can be blocked. [OWNER: add how fast reports are reviewed only once something alerts you to a new report; the audit (TRUTH-05, TRUTH-06) found the server does not filter names and handles and nothing alerts you to a report.] The contact address is in the Terms: powalifta1320@gmail.com.
 
 Age: POWALIFTA is for people 16 and older; sign-up asks people to confirm this.
 
-Account deletion: You → Your data → Delete my account. It erases the account and its data straight away.
+Account deletion: You → Your data → Delete my account (coaches also have Delete account at the bottom of You). It erases the account and its data straight away.
 
 Live Activity: after a set is logged, the rest timer shows on the Lock Screen and in the Dynamic Island; on iOS 17+ it has a Log set button.
+
+Sign-in: Continue with Apple, Continue with Google (1.6; it opens Google's page in the system sign-in sheet, no Google SDK) or email.
 
 Apple Health (optional, off until the lifter turns it on under You → Apple Health): it reads bodyweight, sleep, resting heart rate, heart rate variability, and dietary energy and protein; it saves the lifter's weigh-ins and finished sessions (as strength training workouts). Weigh-ins brought in from Health become ordinary weigh-ins in the lifter's account. Sleep, resting heart rate and HRV leave the phone only if the lifter switches on sharing with their coach, and calories and protein only under a separate food-sharing switch; both are off by default, only the lifter and their current coach can read the shared data, and turning a switch off (or leaving the coach) deletes it on our server at once. Health data is linked to the account, never used for advertising or tracking, never sold, and never stored in iCloud. To try it on the review account: turn it on and allow access, log a weigh-in (Health → Body Measurements → Weight), finish a session (Health → Workouts). The demos do not use Apple Health.
 ```
 
 ## Age rating (App Store Connect → App Information → Age Rating)
-1.1 went out rated 4+, which doesn't fit: the app has clubs (people post to each other) and coach chat, and the Terms and Privacy Policy set a minimum age of 16. Answer the questionnaire honestly (user-generated content: yes; messaging/chat: yes) and set the rating to 16+, using the age-rating override if the questionnaire lands lower.
+**Still open on 9 Dec 2026: the live listing is 4+ (NATIVE-03).** 1.1 went out rated 4+, which doesn't fit: the app has clubs (people post to each other) and coach chat, and the Terms and Privacy Policy set a minimum age of 16. Answer the questionnaire honestly (user-generated content: yes; messaging/chat: yes) and set the rating to 16+, using the age-rating override if the questionnaire lands lower.
 
 ## Signing & capabilities checklist (Xcode — you drive)
 - [ ] Signing & Capabilities → select your Team (your Apple Developer account).
@@ -267,7 +313,8 @@ Apple Health (optional, off until the lifter turns it on under You → Apple Hea
 ## ⚠️ Guideline gotchas to pre-empt
 - **4.2 (minimum functionality / web wrapper):** we ship native value — push
   notification registration (APNs), camera capture for form checks (the video
-  upload uses the device camera), offline logging (network-first service worker),
+  upload uses the device camera), offline logging (a set logged without a connection is kept on the phone and sent when it is back; the service
+  worker is switched off inside the app, so do not cite it),
   and native chrome (status bar / splash / haptics). Say this in review notes if asked.
 - **3.1.1 (in-app purchase):** RESOLVED by adding real StoreKit IAP (2026-07,
   after 5 rejection rounds). Coach tiers are purchasable in-app via the native
@@ -322,6 +369,6 @@ Apple Health (optional, off until the lifter turns it on under You → Apple Hea
    older builds fall back to apps.apple.com/account/subscriptions). A coach
    billed on the web sees their plan in the paywall but has no buy buttons:
    the app says the plan is billed outside the App Store, with no link.
-- **5.1.1 (account deletion):** we have self-serve deletion (Settings → Delete my
+- **5.1.1 (account deletion):** we have self-serve deletion (You → Your data → Delete my
   account, the `delete-account` function). Required by Apple. ✅ already built.
 ```

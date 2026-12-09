@@ -10,8 +10,8 @@ import vm from 'node:vm';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 let chromium;
-try { ({ chromium } = await import('playwright-core')); }
-catch (e) { console.log('preview-import: playwright-core not installed. npm i -g playwright-core && npx playwright install chromium'); process.exit(0); }
+import { needChromium } from './need.mjs';
+chromium = await needChromium('preview-import');
 const OUT = process.argv[2] || ''; if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const BASE = (process.env.BASE || 'http://127.0.0.1:4320').replace(/\/$/, '');
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');

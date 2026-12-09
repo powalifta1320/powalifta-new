@@ -3,6 +3,36 @@
 Dev-only. Not shipped — `copy-web.sh` excludes `test/` from the native bundle,
 and it's outside every served page.
 
+## Run everything, and what the suites need
+
+```bash
+NODE_PATH=~/powalifta-merge-wt/.pw/node_modules \
+CHROME_PATH=~/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell \
+PORT=4320 node test/run-all.mjs            # --no-browser: node suites only; --scan: add the small-stuff scanner
+```
+
+One line per suite: passed, FAILED or NOT RUN, and the count it printed; exit 0 only when every suite ran and passed.
+
+**A suite that cannot run is never a pass** (since 9 Dec 2026, audit TRUTH-32; before, four SQL suites and six browser
+suites printed "skipped" and exited 0). Every suite finds its dependency through `test/need.mjs`; when one is missing
+it prints `NOT RUN: <suite>: <what>. To run it: <how>` and exits **3**. `POWA_ALLOW_SKIP=1` lets that through (exit 0)
+for a machine that knowingly lacks it; the line is still printed. The unit runner exits **5** when a test that should
+run headless did not (a file "not loaded", a group that stopped part way); only the "importer (athlete.html)" group
+and skips marked "needs a real DOM" are browser-only by design, and both are listed by name on every run.
+
+| Needs | Suites | Set-up (none of it is a repo dependency) |
+|---|---|---|
+| nothing | run-unit-tests.js, every `*.test.mjs` / `*.test.cjs` except the four below | — |
+| playwright-core + a Chromium | `*.browser.mjs`, uiscan.mjs, check-mobile-overflow.mjs (or puppeteer), test/jobs/*.mjs, test/site-capture | `NODE_PATH=<a node_modules with playwright-core>` (ESM ignores NODE_PATH on its own; need.mjs honours it; `PLAYWRIGHT_CORE=<its folder>` also works). On this Mac: `~/powalifta-merge-wt/.pw/node_modules`. Chromium: `CHROME_PATH=…/chrome-headless-shell` or `npx playwright install chromium`. test/jobs/ imports playwright-core directly: link a `node_modules` beside the checkout. The preview-*, lifter-templates and uiscan suites need `python3 -m http.server <port>` on the repo root and `BASE=http://127.0.0.1:<port>` (run-all starts it) |
+| PGlite | coach-report-sql, coach-report-schedule-sql, feedback-sql, e1rm-v2-sql | `npm i @electric-sql/pglite` in a folder outside the repo, then `PGLITE=<folder>/node_modules/@electric-sql/pglite/dist/index.js` (or that node_modules in NODE_PATH) |
+| git history with 9cca10b | data-scale part 2 (old-vs-new) | a clone that has 9cca10b, or `DATA_SCALE_OLD_APP=<a copy of 9cca10b:app.js>`; part 1 always runs |
+
+What no suite covers yet (audit TRUTH-33, 9 Dec): the logic of delete-account, ai-chat (caps, the Groq fallback),
+ls-webhook, ls-marketplace-webhook, ls-portal, apple-iap, apple-notifications, send-push, send-invite, send-welcome,
+unsubscribe and send-client-error (edge-aal checks only their two-factor gate); RLS on a real Postgres for messages,
+clubs, the leaderboard and programs; export completeness; the marketplace purchase-to-delivery path; the server-side
+content filter. Things only a real iPhone can tell: docs/REAL-DEVICE-CHECKLIST.md.
+
 ## Unit tests (no dependencies)
 
 Runs the whole `tests.html` assertion suite headlessly in Node — same pure
@@ -13,9 +43,9 @@ export, …) with a stubbed DOM + real `localStorage`.
 node test/run-unit-tests.js
 ```
 
-Exit code 0 = all executed tests pass. The fetch-based `importer (athlete.html)`
-group only runs in a real browser and is reported as "not run headless" (not a
-failure) — open `tests.html` in a browser for the full count.
+Exit code 0 = every test that can run headless ran and passed. The `importer (athlete.html)`
+group only runs in a real browser and is listed as "not run headless" (by design) — open
+`tests.html` in a browser for the full count. Anything else that did not run: exit 5.
 
 Good for a pre-commit / CI gate on the shared logic in `app.js`.
 
@@ -51,7 +81,7 @@ effort is checked against the app's own Effort functions (clEffort, caEffortOf /
 lifted out of their files.
 
 The SQL itself (`sql/migration-coach-report-v2-2026-11-02.sql`) against `coach-report.js` in PGlite (needs PGlite,
-not a repo dependency; without it the test says so and skips): the migration twice after rows 53 and 56,
+not a repo dependency; without it the test says NOT RUN and exits 3): the migration twice after rows 53 and 56,
 coach_week_stats' old answers kept and its 4-week windows equal to the app's, planned sessions and weeks left (drafts
 skipped) and the effort sets equal to the JS on 600+ generated blocks, the threads' last message (never its words),
 service_role only, STATUS-check row 63 false before and true after.
@@ -117,7 +147,7 @@ PGLITE=/path/to/@electric-sql/pglite/dist/index.js node test/feedback-sql.test.m
 The sheet's pure parts (the details, the scrub, the device in words, the words as sent, the draft) are in tests.html,
 "feedback (feedback.js)"; its screens are in the small-stuff scanner (`UISCAN_ONLY='^(sh-fb|w-fb)'`).
 
-## Mobile overflow check (needs puppeteer)
+## Mobile overflow check (needs playwright-core or puppeteer)
 
 Loads every page at 375px in headless Chromium and asserts no horizontal
 overflow (`scrollWidth <= innerWidth`) — the automated guard against the
@@ -128,12 +158,12 @@ npm i -g puppeteer            # one-time; intentionally not a repo dependency
 node test/check-mobile-overflow.mjs
 ```
 
-Without puppeteer it prints the enable step and skips (exit 0), so it never
-blocks a machine that doesn't have a browser installed.
+Uses playwright-core (as the other browser suites) or puppeteer, over a local http server.
+Without either it prints NOT RUN and exits 3 (POWA_ALLOW_SKIP=1 allows it).
 
 ## Small-stuff scanner (needs playwright-core)
 
-Opens 233 screens (the four demos in the iPhone layout, their sheets, the onboarding, every
+Opens 400+ screens (the four demos in the iPhone layout, their sheets, the onboarding, every
 public page at desktop and phone width, dark and light) and reports overlapping text or buttons,
 text cut off by its box, sideways scroll, controls outside their card, side-by-side buttons that
 don't match, tiny tap targets and unreadable text. A screen that fails to load counts as a finding.
@@ -159,3 +189,24 @@ pins go). The laptop pictures (desk, program, clients, import) are the dark desk
 python3 -m http.server 4191 --bind 127.0.0.1     # from the repo root, in another tab
 for s in desk phone thread brand program clients import lifter; do node test/site-capture/cap-$s.mjs; done; python3 test/site-capture/mkimg.py
 ```
+
+## Job counts (clicks and keys for a real job)
+
+How many clicks and keys the coach's and the lifter's everyday jobs take, with the result checked in the app's own
+data, not on the screen. Run them before and after any change to Programs or Train; a smaller number with the same
+check passing is the improvement. The demos only: nothing saves, Supabase and Plausible are refused, the service
+worker is blocked. Each script takes a checkout to measure, so one copy of the scripts compares main, a branch or a merge.
+
+```bash
+CHROME_PATH=/path/to/chrome-headless-shell node test/jobs/lifter-log.mjs [repoRoot]   # L1 three sets, L1r with a chosen RPE, L2 heavier then log
+CHROME_PATH=/path/to/chrome-headless-shell node test/jobs/coach-week.mjs [repoRoot]   # C1 take + send, C2 add a week, C3 one small change
+VIEW=week node test/jobs/coach-week.mjs [repoRoot]                                    # the week's cards on a tree that opens on the block sheet
+```
+
+Needs playwright-core and a Chromium, like `uiscan.mjs` (not repo dependencies). A job prints `ok` or `FAIL`, the
+counts, what the data holds, and a `JOB {…}` line for scripts. Counted: trusted pointer clicks or taps, and key presses
+(a modifier alone is not a key; Enter on a focused button is a key, not a click). The lifter is the coached demo on a
+393 x 852 touch screen; the coach is the demo at 1440 x 900 on Arjun's block. Limit: the demo's programmes are tidy, so
+these show speed, not whether a real coach's sheet pastes cleanly.
+
+`test/jobs/lifter-steady.mjs` measures something else: where the red Log set button sits before a set, after logging it, while the rating question shows and after rating, on one exercise, in the iPhone app's own layout and fonts. It passes when the button never moves more than 1 px (the owner, 20 Nov: "The primary action should not shift around during the session flow."). 20 Nov: the live app 0 px; Train v10 at `8c14aca` 39.5 px.

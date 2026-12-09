@@ -17,11 +17,8 @@ import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 let chromium;
-try { ({ chromium } = await import('playwright-core')); }
-catch (e) {
-  try { ({ chromium } = createRequire(path.join(process.env.NODE_PATH || '.', '..', 'x.js'))('playwright-core')); }
-  catch (e2) { console.log('offline-sync.browser: playwright-core not installed (npm i playwright-core, or NODE_PATH=…/node_modules)'); process.exit(0); }
-}
+import { needChromium } from './need.mjs';
+chromium = await needChromium('offline-sync.browser');
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 let BASE = process.env.BASE, server = null;

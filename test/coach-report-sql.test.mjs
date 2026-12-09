@@ -14,8 +14,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 let PGlite;
-try { PGlite = (await import(process.env.PGLITE ? pathToFileURL(process.env.PGLITE).href : '@electric-sql/pglite')).PGlite; }
-catch (e) { console.log('SKIP: PGlite not found (set PGLITE=/path/to/@electric-sql/pglite/dist/index.js). ' + e.message); process.exit(0); }
+import { needPGlite } from './need.mjs';
+PGlite = await needPGlite('coach-report-sql');
 (0, eval)(fs.readFileSync(path.join(ROOT, 'coach-report.js'), 'utf8'));
 const CR = globalThis.CoachReport;
 

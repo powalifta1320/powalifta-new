@@ -10,11 +10,8 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { createRequire } from 'node:module';
 let PGlite;
-try { ({ PGlite } = await import('@electric-sql/pglite')); }
-catch (e) {
-  try { ({ PGlite } = await import(createRequire(path.join(process.env.NODE_PATH || '.', '..', 'x.js')).resolve('@electric-sql/pglite'))); }
-  catch (e2) { console.log('e1rm-v2-sql: @electric-sql/pglite not installed'); process.exit(0); }
-}
+import { needPGlite } from './need.mjs';
+PGlite = await needPGlite('e1rm-v2-sql');
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 let fails = 0;
 const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) fails++; };

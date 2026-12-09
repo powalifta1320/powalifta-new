@@ -11,7 +11,7 @@
 //    same rows, same clock. deskRows, coachAthleteStatus, isPRForLog, momentum, wins, trends, the roster
 //    overview and attention, the builder's hints, streaks; then again after a push, a live burst, edits in
 //    place (Store.update, Store.bump), a new list, a new day: the memos let go exactly when they must.
-//    Skipped (said so) when git can't give the old app.js.
+//    Without git history it says NOT RUN for this part and exits 3 (POWA_ALLOW_SKIP=1 allows it).
 // Run: node test/data-scale.test.mjs
 import fs from 'node:fs';
 import vm from 'node:vm';
@@ -19,6 +19,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { webcrypto } from 'node:crypto';
+import { notRun, exitFor } from './need.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 let pass = 0, fail = 0;
@@ -600,6 +601,7 @@ function appSandbox(src, nowMs) {
 }
 let oldSrc = null;
 try { oldSrc = execFileSync('git', ['show', '9cca10b:app.js'], { cwd: ROOT, maxBuffer: 64 << 20 }).toString(); } catch (e) { oldSrc = null; }
+if (!oldSrc && process.env.DATA_SCALE_OLD_APP) oldSrc = fs.readFileSync(process.env.DATA_SCALE_OLD_APP, 'utf8');   // the file itself, when this clone lacks 9cca10b
 const busySrc = fs.readFileSync(path.join(ROOT, 'busy-week.js'), 'utf8');
 const newSrc = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8');
 
@@ -688,7 +690,7 @@ const LEAF = `(function (today) {
   return JSON.stringify(out);
 })`;
 
-if (!oldSrc) console.log('SKIP old-vs-new: git could not give 9cca10b:app.js (a shallow clone?)');
+if (!oldSrc) notRun('data-scale', 'old-vs-new (part 2): this clone has no commit 9cca10b (shallow, or its branches were pruned)', 'run it from a clone that has 9cca10b, or DATA_SCALE_OLD_APP=<a copy of 9cca10b:app.js>', false);
 else {
   const today = isoDay(Date.now()), nowMs = Date.parse(today + 'T15:20:00Z');
   const pair = (seed, lifters, per) => {
@@ -782,4 +784,4 @@ else {
 }
 
 console.log((fail ? 'FAILED ' : 'ok ') + pass + ' passed, ' + fail + ' failed');
-process.exit(fail ? 1 : 0);
+process.exit(exitFor(fail));

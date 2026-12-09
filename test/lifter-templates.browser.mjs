@@ -6,8 +6,8 @@
 //   python3 -m http.server 4320 --bind 127.0.0.1 &
 //   CHROME_PATH=… node test/lifter-templates.browser.mjs
 let chromium;
-try { ({ chromium } = await import('playwright-core')); }
-catch (e) { console.log('lifter-templates: playwright-core not installed. npm i -g playwright-core && npx playwright install chromium'); process.exit(0); }
+import { needChromium } from './need.mjs';
+chromium = await needChromium('lifter-templates');
 const BASE = (process.env.BASE || 'http://127.0.0.1:4320').replace(/\/$/, '');
 const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const ctx = await b.newContext({ viewport: { width: 1440, height: 775 }, serviceWorkers: 'block', colorScheme: 'dark' });

@@ -12,11 +12,8 @@ import net from 'node:net';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
 let chromium;
-try { ({ chromium } = await import('playwright-core')); }
-catch (e) {
-  try { ({ chromium } = createRequire(path.join(process.env.NODE_PATH || '.', '..', 'x.js'))('playwright-core')); }
-  catch (e2) { console.log('journey.browser: playwright-core not installed (npm i playwright-core, or NODE_PATH=…/node_modules)'); process.exit(0); }
-}
+import { needChromium, notRun, exitFor } from './need.mjs';
+chromium = await needChromium('journey.browser');
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 let BASE = process.env.BASE, server = null;
@@ -347,7 +344,7 @@ async function open(url, o = {}) {
     await new Promise(res => setTimeout(res, 400));
     return { restMid, restAfter: shown(), running: !!window.restInterval };
   });
-  if (r.skip) ok(true, 'rest after the last set: skipped (' + r.skip + ')');
+  if (r.skip) notRun('journey.browser', 'rest after the last set (' + r.skip + ')', 'give the demo day two open sets', false);
   else {
     ok(r.restMid, 'a set with more to come starts the rest timer');
     ok(!r.restAfter, 'the set that finishes the session leaves no rest timer running', JSON.stringify(r));
@@ -476,4 +473,4 @@ async function open(url, o = {}) {
 await browser.close();
 if (server) server.kill();
 console.log(fails ? `\n${fails} failed` : '\nall passed');
-process.exit(fails ? 1 : 0);
+process.exit(exitFor(fails));

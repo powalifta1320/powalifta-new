@@ -27,8 +27,8 @@ import path from 'node:path';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
 let chromium;
-try { ({ chromium } = await import('playwright-core')); }
-catch (e) { console.log('social-sign-in.browser: playwright-core not installed. npm i -g playwright-core && npx playwright install chromium'); process.exit(0); }
+import { needChromium } from './need.mjs';
+chromium = await needChromium('social-sign-in.browser');
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const OUT = path.resolve(process.argv[2] || path.join(ROOT, 'scratchpad-shots'));
