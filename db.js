@@ -4512,9 +4512,13 @@ const DB = {
 
   // Admin: every marketplace program (any status) — used by admin review queue
   async listAllMarketplaceProgramsAdmin() {
-    const { data, error } = await sb.from('marketplace_programs')
-      .select(MP_COLS)
+    // With the checkout check (PAY-08) so the approve form re-opens filled; without it before that migration runs.
+    let { data, error } = await sb.from('marketplace_programs')
+      .select(MP_COLS + ', ls_test_mode, ls_price_cents')
       .order('created_at', { ascending: false });
+    if (error && _missingCol(error, ['ls_test_mode', 'ls_price_cents'])) {
+      ({ data, error } = await sb.from('marketplace_programs').select(MP_COLS).order('created_at', { ascending: false }));
+    }
     if (error) { console.warn('listAllMarketplaceProgramsAdmin', error); return []; }
     const rows = (data || []).map(mapDbMarketplaceProgram);
     // The review queue needs the payloads: the RPC hands them to an admin.
