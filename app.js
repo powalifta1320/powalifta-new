@@ -2521,6 +2521,7 @@ function openUpgradeModal(reason) {
     if (reason === 'cap') toast('You\'ve reached your lifter limit.');
     return;
   }
+  if (document.getElementById('tourOverlay')) endTour(false);   // the tour would sit above the picker (PAY-16)
   ensureUpgradeModal();
   _planWait = null;
   _showUpgradeChoose();
@@ -2737,6 +2738,8 @@ async function openNativePaywall(reason) {
   const u = getCurrentUser();
   if (!u) return;
   if (window._demoMode) { toast('Preview only in demo mode.'); return; }
+  // The first-run tour sits above every modal and takes its taps (9 Dec audit PAY-16): close it, unfinished.
+  if (document.getElementById('tourOverlay')) endTour(false);
   ensureIapPaywall();
   const grid = document.getElementById('iapPaywallTiers');
   const current = getCurrentTier();
