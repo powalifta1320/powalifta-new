@@ -452,6 +452,9 @@ html.desk .cl-desk.lf .lf-tb .lf-mode .dk-seg-btn { height: 34px; }
    so it never runs into List | Table | Calendar (9 Dec scan, w-coach-lifters-card). */
 html.desk.ctx-show.ctx-card .cl-desk.lf .lf-ct { width: var(--head-ctl, 40px); padding: 0; }
 html.desk.ctx-show.ctx-card .cl-desk.lf .lf-ct > span, html.desk.ctx-show.ctx-card .cl-desk.lf .lf-ct svg:last-child { display: none; }
+/* ...and with the page's own menu (the ... button, WALK-05) beside it, the "1 of 20" count gives up its room first: the arrows stay (10 Dec scan). */
+@media (max-width: 1560px) { html.desk.ctx-show.ctx-card .cl-desk.lf .lf-pos-n { display: none; } }
+@media (max-width: 1430px) { html.desk.ctx-show.ctx-card .cl-desk.lf .lf-tb-l { gap: var(--s-1); } html.desk.ctx-show.ctx-card .cl-desk.lf .lf-tb .lf-mode .dk-seg-btn { padding: 0 8px; } html.desk.ctx-show.ctx-card .cl-desk.lf .lf-tb .dk-btn.is-primary { padding: 0 12px; } }
 /* Table spans the window under the head: on the title's left edge, its own line a section title, not a second page title */
 html.desk #rosterArea .cl-desk.lf .lf-table { padding-left: var(--gut, 32px); padding-top: 0; }
 html.desk .cl-desk.lf .lf-tv-t { margin: 0; font: 700 20px/1.2 var(--font-body); letter-spacing: -0.01em; color: var(--text); outline: 0; }
