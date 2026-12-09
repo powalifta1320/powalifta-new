@@ -4252,6 +4252,9 @@ function renderToday() {
   // A solo lifter with nothing written yet (no program, or the builder's blank one) chooses how to start;
   // one with a training log who asked for a program sees the setup over it.
   const _soloStart = !user.coachId && (!prog || (SoloStart.isEmptyProgram(prog) && !SoloStart.isLogProgram(prog)) || (_setupOpen && !!_setupMode));
+  // LIFTER-19: no session yet, so no date to pin, day to export or rest day to mark: the session bar waits for one.
+  const _sBar = document.getElementById('sessionBar');
+  if (_sBar) _sBar.style.display = !prog || _soloStart ? 'none' : '';
   if (!prog || _soloStart) {
     if (user.coachId) {
       renderTodayHeader(null, date, 'Train');
