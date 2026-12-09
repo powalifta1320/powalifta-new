@@ -412,8 +412,45 @@ function deskBoot() {
     window.addEventListener('themechange', function () { if (isDesk()) dkPaintRail(); });
     // Real accounts: who wrote last in each thread (the demo reads its seeded messages).
     dkFetchThreads(0);
+    dkJoinWatch();
   }
   deskRoute(true);
+}
+// A LIFTER JOINS (COACH-08, 9 Dec), the laptop's half of coach-app.js startJoinWatch: the coach sends an invite and
+// keeps the desk open; the lifter signs up with the code and is linked, but nothing re-read the roster, so they
+// appeared only after a reload. Their profile row naming this coach (profiles is in the realtime publication; RLS
+// lets a coach read their lifters' rows) re-reads the roster at once (coach.html reloadRoster: the lists, the live
+// channels, the roster pane) and the open screen repaints; coming back to the tab checks too (at most every 15 s),
+// for a laptop that slept through the event. Never the demo.
+var _dkJW = { ch: null, t: null, last: 0, busy: false };
+function _dkRosterKey(list) { return (list || []).map(function (a) { return a.id; }).sort().join(','); }
+function dkJoinCheck(force) {
+  var u = _dkUser();
+  if (!isDesk() || window._demoMode || !u || !u.id || _dkJW.busy || typeof window.reloadRoster !== 'function') return;
+  if (!window.DB || typeof DB.listAthletesForCoach !== 'function' || navigator.onLine === false) return;
+  if (!force && Date.now() - _dkJW.last < 15000) return;
+  _dkJW.busy = true; _dkJW.last = Date.now();
+  Promise.resolve(DB.listAthletesForCoach(u.id)).then(function (ath) {
+    if (Array.isArray(ath) && !ath.readFailed && _dkRosterKey(ath) !== _dkRosterKey(Store.get().athletes)) {
+      return Promise.resolve(window.reloadRoster()).then(function () { dkRepaint(); });
+    }
+  }).catch(function () {}).then(function () { _dkJW.busy = false; });
+}
+function dkJoinWatch() {
+  var u = _dkUser();
+  if (_dkJW.ch || window._demoMode || !u || !u.id) return;
+  _dkJW.ch = 'off';
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') dkJoinCheck(false); });
+  try {
+    if (!window.sb || typeof sb.channel !== 'function') return;
+    _dkJW.ch = sb.channel('desk-join:' + u.id + ':' + Math.random().toString(36).slice(2, 8))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: 'coach_id=eq.' + u.id }, function (p) {
+        var id = p && p.new && p.new.id;
+        if (!id || (Store.get().athletes || []).some(function (a) { return a.id === id; })) return;
+        clearTimeout(_dkJW.t); _dkJW.t = setTimeout(function () { dkJoinCheck(true); }, 400);
+      })
+      .subscribe();
+  } catch (e) { console.warn('desk join watch', e); }
 }
 // The address bar → the screen. #today · #roster · #roster?view=pain · #roster?mode=board ·
 // #programs · #teams · #meets · #messages · #clients · #club · #settings. (#athlete=ID is coach.html's athlete page.)
