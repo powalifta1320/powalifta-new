@@ -327,7 +327,7 @@
 
     var bestMeet = null;
     meets.forEach(function (x) { if (x.full && (!bestMeet || x.total > bestMeet.total)) bestMeet = x; });
-    var totalKg = best.squat + best.bench + best.deadlift;
+    var totalKg = best.squat && best.bench && best.deadlift ? best.squat + best.bench + best.deadlift : 0;   // a total is all three lifts (LIFTER-03)
     var firstDate = [sessions[0], meets[0] && meets[0].date].concat(blockStarts).filter(Boolean).sort()[0] || null;
     var span = firstDate ? Math.max(0, daysBetween(firstDate, today)) : 0;
     var hero = {

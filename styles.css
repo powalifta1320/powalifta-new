@@ -1263,6 +1263,8 @@ select {
 .demo-banner-text { font-size: 0.84rem; color: var(--text-2); line-height: 1.35; }
 .demo-banner-text strong { color: var(--text); }
 .demo-banner .btn { flex-shrink: 0; }
+/* LOOK-42: the demo bar's way out is ink at every width (it was a second crimson next to each screen's own action). */
+body.powa-app .demo-banner .btn-primary, body.powa-app .demo-banner .btn-primary:hover, .demo-banner .btn-primary { background: var(--text); color: var(--bg, #0b0b0c); box-shadow: none; border-color: transparent; }
 .demo-banner-short { display: none; font-size: 14px; color: var(--text-2); white-space: nowrap; }
 .demo-banner-short strong { color: var(--text); }
 .demo-banner-x { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin: -4px -6px -4px -4px; padding: 0;
@@ -10069,7 +10071,7 @@ html:not([data-theme="light"]) body.powa-app :is(input, select, textarea):focus 
   --fill-3: rgba(15, 15, 25, 0.08);
   --fill-4: rgba(15, 15, 25, 0.14);
   --hair: rgba(15, 15, 25, 0.08);
-  --pr: #9a6b00; --bw: #0a7fd0;
+  --pr: #8c6200; --bw: #0a7fd0;   /* LOOK-33: 5.1:1 on the light page (#9a6b00 was 4.38:1) */
 }
 
 
@@ -10667,7 +10669,7 @@ html.native body.powa-app .cp-card { -webkit-touch-callout: none; }
 [data-theme="light"] :is(.tx-bar, .cp-bar, .mc-bar, .pm-vis) { filter: drop-shadow(0 6px 10px rgba(15, 15, 25, 0.18)); }
 [data-theme="light"] .rpe-hint b { color: var(--text); }
 [data-theme="light"] .tx-felt { color: color-mix(in srgb, var(--rc) 60%, #000); }
-[data-theme="light"] .rf.st-pr .rf-sub, [data-theme="light"] .club-spot .cs-k, [data-theme="light"] .mc-kind { color: #9a6b00; }
+[data-theme="light"] .rf.st-pr .rf-sub, [data-theme="light"] .club-spot .cs-k, [data-theme="light"] .mc-kind { color: #8c6200; }
 [data-theme="light"] .rf.st-today .rf-sub, [data-theme="light"] .aq-d.up { color: #1f8f4e; }
 [data-theme="light"] .rf.st-alert .rf-sub, [data-theme="light"] .aq-d.down { color: #c4422f; }
 [data-theme="light"] .club-spot .cs-ic, [data-theme="light"] .cpd-crown { color: #b07d00; }
@@ -10808,6 +10810,8 @@ html.meet-mode-open, html.meet-mode-open body { overflow: hidden; }
 .mm-weight { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; }
 .mm-weight b { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 64px; font-weight: 750; letter-spacing: -0.03em; line-height: 1; }
 .mm-weight small { font-size: 18px; font-weight: 650; color: var(--text-3); }
+/* LIFTER-04: a lift with no plan: the lifter writes the attempt here */
+.meet-mode .mm-weight input.mm-kg-in { width: 6ch; min-height: 64px; font-family: var(--font-num); font-size: 44px; font-weight: 750; line-height: 1.1; background: var(--bg-2); color: var(--text); border: 1px solid var(--line-2); border-radius: 14px; padding: 4px 12px; }
 .mm-adj { display: flex; align-items: center; gap: 14px; margin-top: 10px; font-size: var(--fs-meta, 13px); color: var(--text-3); }
 .mm-adj-btn { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--fill-2); color: var(--text); font-size: 24px; font-weight: 600; line-height: 1; transition: transform var(--t-press) var(--ease-out-quint); }
 .mm-adj-btn:active { transform: scale(0.92); }

@@ -2213,7 +2213,10 @@ function prevTourStep() {
 function endTour(complete) {
   _closeTourOverlay();
   if (complete && _tourState.name) markTourDone(_tourState.name);
+  const ended = _tourState.name;
   _tourState = { name: null, steps: [], idx: 0 };
+  // What waited behind the tour can open now (athlete.html: a new coached lifter's intake, LIFTER-30).
+  if (ended) try { window.dispatchEvent(new CustomEvent('powa-tour-end', { detail: ended })); } catch (e) {}
 }
 function _closeTourOverlay() {
   if (_tourRepos) {
@@ -2282,7 +2285,8 @@ function kgToDisplay(kg, decimals) {
   const n = Number(kg);
   if (!isFinite(n)) return null;
   const u = getUnit();
-  if (u === 'kg') return decimals != null ? Number(n.toFixed(decimals)) : n;
+  // (kg with no `decimals`: two places at most, so a pound weight read in kg never shows 81.6466266.)
+  if (u === 'kg') return Number(n.toFixed(decimals != null ? decimals : 2));
   const lbs = n / KG_PER_LB;
   return Number(lbs.toFixed(decimals != null ? decimals : 1));
 }
@@ -2300,6 +2304,22 @@ function formatWeight(kg, decimals) {
   if (v == null) return '–';
   return v + ' ' + unitLabel();
 }
+// A planned load the lifter can put on the bar, in kg (LIFTER-01). A weight that is already a clean number in
+// the lifter's unit (101 kg, 175 lb) stays as written; one that isn't (a pound plan read in kg: 77.111, a kg plan
+// read in pounds: 220.46) comes to the gym's smallest jump (gymPlates), so Train, Lift mode and the log agree.
+function loadKg(kg, unit) {
+  const n = Number(kg);
+  if (!(n > 0)) return n;
+  const lbs = (unit || getUnit()) === 'lbs', d = lbs ? n / KG_PER_LB : n, fine = lbs ? 0.5 : 0.25;
+  if (Math.abs(d / fine - Math.round(d / fine)) < 0.02) return n;
+  const ps = gymPlates(lbs ? 'lbs' : 'kg'), step = 2 * ps[ps.length - 1];
+  const r = Math.round(d / step) * step;
+  return lbs ? r * KG_PER_LB : r;
+}
+// The same load as a number in the lifter's unit ("77.5", "220").
+function loadToDisplay(kg) { return kgToDisplay(loadKg(kg)); }
+window.loadKg = loadKg;
+window.loadToDisplay = loadToDisplay;
 window.getUnit = getUnit;
 window.kgToDisplay = kgToDisplay;
 window.displayToKg = displayToKg;
@@ -6830,7 +6850,9 @@ function ensureDeleteAccountModal() {
       '<div style="margin:14px 0; padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,0.02)">' +
         '<p class="text-xs" style="line-height:1.65;margin:0;color:var(--text-3)"><strong style="color:var(--text-2)">Erased:</strong> your profile, programs, logs, bodyweight, goals, meets, messages, form-check videos, reviews, referrals, notifications and coaching links.<br><strong style="color:var(--text-2)">Kept (anonymized):</strong> past purchase records we\'re legally required to retain for tax. With your identity removed.</p>' +
       '</div>' +
-      '<p class="text-xs" style="line-height:1.6;margin:0 0 12px;color:var(--text-3)">Pay for a coach plan through the App Store? Deleting the account doesn\'t cancel that subscription — cancel it in <a href="https://apps.apple.com/account/subscriptions" target="_blank" rel="noopener">Settings → Apple ID → Subscriptions</a>.</p>' +
+      // (LIFTER-27: only a coach can hold a coach plan, so a lifter isn't told about one.)
+      (((typeof getCurrentUser === 'function' && getCurrentUser()) || {}).userType === 'athlete' ? '' :
+      '<p class="text-xs" style="line-height:1.6;margin:0 0 12px;color:var(--text-3)">Pay for a coach plan through the App Store? Deleting the account doesn\'t cancel that subscription — cancel it in <a href="https://apps.apple.com/account/subscriptions" target="_blank" rel="noopener">Settings → Apple ID → Subscriptions</a>.</p>') +
       '<p class="text-xs mb-8" style="color:var(--text-3)">Want a copy of your data first?</p>' +
       '<div class="flex gap-8 mb-16">' +
         '<button class="btn btn-block btn-ghost" onclick="exportMyData(\'json\')">Export JSON</button>' +
@@ -12179,7 +12201,9 @@ function bestSinglesTotal(athleteId) {
 }
 
 function currentTotal(athleteId) {
-  return ['squat', 'bench', 'deadlift'].reduce((sum, lift) => sum + bestE1RM(athleteId, lift), 0);
+  // A total is all three lifts (LIFTER-03): with one or two estimated, there is no total yet (0).
+  const v = ['squat', 'bench', 'deadlift'].map(lift => bestE1RM(athleteId, lift) || 0);
+  return v.every(x => x > 0) ? v[0] + v[1] + v[2] : 0;
 }
 
 // CURRENT STRENGTH (19 Nov; moved here from athlete.html 20 Nov so it is unit-tested). A running best can only rise,
@@ -12204,8 +12228,10 @@ function progCurrentAt(logs, day) {
     const from = _addDaysISO(end, -CUR_WINDOW_DAYS + 1);
     mine.forEach(l => { if (l.lift === L && l.date >= from && l.date <= end && Number(l.e1rmComp) > cur[L]) cur[L] = Number(l.e1rmComp); });
   });
-  return { squat: cur.squat, bench: cur.bench, deadlift: cur.deadlift, total: cur.squat + cur.bench + cur.deadlift,
-    best: best, bestTotal: best.squat + best.bench + best.deadlift };
+  // A total is all three lifts (LIFTER-03): until each has an estimate, total and bestTotal are 0.
+  const all3 = lifts.every(L => cur[L] > 0);
+  return { squat: cur.squat, bench: cur.bench, deadlift: cur.deadlift, total: all3 ? cur.squat + cur.bench + cur.deadlift : 0,
+    best: best, bestTotal: all3 ? best.squat + best.bench + best.deadlift : 0 };
 }
 // The total's chart: current strength at the end of each of the last `weeks` weeks (strengthSeries' shape). Pure.
 function progCurrentWeeks(logs, weeks, today) {
@@ -12976,6 +13002,7 @@ const YOU_ROW_META = {
   'Units':               { tint: 'sky',    icon: () => ICONS.weight },
   'Plates':              { tint: 'teal',   icon: () => _YI('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.8"/>') },
   'Help & support':      { tint: 'green',  icon: () => ICONS.chat },
+  'Privacy and terms':   { tint: 'gray',   icon: () => _YI('<path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/>') },
   'Share cards':         { tint: 'iris',   icon: () => ICONS.share },
   'App icon':            { tint: 'gray',   icon: () => BRAND_MARK },
   'Replay the tour':     { tint: 'gray',   icon: () => _YI('<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.5 3.5-5.5 3.5z"/>') },
