@@ -72,6 +72,10 @@ for (const theme of ['dark', 'light']) {
   await p.waitForTimeout(500);
   const crimson = await p.locator('.pv-sheet .btn-primary').count();
   ok(theme + ': the preview has one crimson action', crimson === 1, crimson);
+  // WIDE-B15: Start is in reach without scrolling, and stays there at the end of the sheet.
+  const reach = await p.evaluate(() => { const g = document.querySelector('.pv-sheet .pv-go').getBoundingClientRect(); const sh = document.querySelector('.pv-sheet'); const tall = sh.scrollHeight > sh.clientHeight + 40; const top = g.bottom <= innerHeight && g.top >= 0; sh.scrollTop = sh.scrollHeight; const g2 = document.querySelector('.pv-sheet .pv-go').getBoundingClientRect(); return { tall, top, end: g2.bottom <= innerHeight, at: Math.round(g.bottom), vh: innerHeight }; });
+  ok(theme + ': Start is on screen before any scroll (the sheet scrolls under it)', reach.tall && reach.top && reach.end, JSON.stringify(reach));
+  await p.evaluate(() => { document.querySelector('.pv-sheet').scrollTop = 0; });
   const sub = await p.locator('.pv-sheet .ui-sheet-sub').textContent();
   ok(theme + ': the preview says where the loads come from', /4 days a week · 9 weeks/.test(sub) && /Squat 140 · Bench 90 · Deadlift 180/.test(sub), sub);
   await shot(p, 'phone-' + theme + '-4-preview');

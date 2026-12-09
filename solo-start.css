@@ -27,8 +27,9 @@
 .pv-sheet .pv-wk-head > span { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; font-family: var(--font-body); font-size: 12px; font-weight: 650; color: var(--text-3); }
 .pv-sheet .pv-wk-head .lift-dot { width: 7px; height: 7px; box-shadow: none; }
 .pv-sheet .pm-note { margin: 10px 4px 2px; }
-.pv-sheet .pv-go { margin-top: 18px; }
-.pv-sheet .pv-back { display: block; margin: 6px auto 0; padding: 12px 10px; }
+/* WIDE-B15: the foot stays at the sheet's bottom edge (the sheet scrolls; its own bottom padding is pulled under). */
+.pv-sheet .pv-foot { position: sticky; bottom: calc(-18px - env(safe-area-inset-bottom)); z-index: 1; margin: 18px -16px calc(-18px - env(safe-area-inset-bottom)); padding: 12px 16px calc(6px + env(safe-area-inset-bottom)); background: var(--bg-1); border-top: 1px solid var(--line); }
+.pv-sheet .pv-back { display: block; margin: 2px auto 0; padding: 12px 10px; min-height: 44px; }
 
 /* Add exercise: a search field, then the lifts in groups. */
 .aex-sheet input.aex-q, body.powa-app .aex-sheet input.aex-q { width: 100%; min-height: 46px; margin: 4px 0 6px; padding: 0 14px; border: 0; border-radius: var(--r-inner, 14px); background: var(--fill-2); color: var(--text); font-size: 16px; box-shadow: none; -webkit-appearance: none; appearance: none; }

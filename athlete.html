@@ -4404,12 +4404,16 @@ function openProgramPreview(prog, o) {
       sheet.appendChild(el('p', { class: 'pm-note' }, 'In ' + unitLabel() + '. You can change any set in the Program tab, before or after you start.'));
     }
     if (o.note) sheet.appendChild(el('p', { class: 'pm-note' }, o.note));
+    // WIDE-B15: Start and Back sit in a foot that stays at the sheet's bottom while the weeks scroll under it (the
+    // one crimson action was two to three screens down).
+    const foot = el('div', { class: 'pv-foot' });
     const go = el('button', { class: 'btn btn-primary btn-lg btn-block pv-go', type: 'button' }, o.startLabel || 'Start this program');
     go.addEventListener('click', () => { close(); setTimeout(() => { if (o.onStart) o.onStart(); }, 60); });
-    sheet.appendChild(go);
+    foot.appendChild(go);
     const back = el('button', { class: 'ui-text-btn pv-back', type: 'button' }, o.backLabel || 'Change my answers');
     back.addEventListener('click', close);
-    sheet.appendChild(back);
+    foot.appendChild(back);
+    sheet.appendChild(foot);
   }, { cls: 'pv-sheet' });
 }
 
