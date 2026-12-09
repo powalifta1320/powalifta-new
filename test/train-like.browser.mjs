@@ -97,6 +97,8 @@ for (const theme of ['dark', 'light']) {
   await p.goto(BASE + '/marketplace.html?demo=1&lifter=mara-quill', { waitUntil: 'load' });
   await p.waitForSelector('.tl-hero h1');
   ok('lifter page at 393: no sideways scroll', (await p.evaluate(() => document.documentElement.scrollWidth)) <= 393);
+  const cols = await p.evaluate(() => [...document.querySelectorAll('.tl-bests li')].map(li => Math.round(li.getBoundingClientRect().left)));
+  ok('lifter page at 393: the bests sit in two columns that line up', cols.length === 4 && cols[0] === cols[2] && cols[1] === cols[3] && cols[1] > cols[0], JSON.stringify(cols));
   await shot(p, 'lifter-page-393-dark');
   await ctx.close();
 }

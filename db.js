@@ -806,16 +806,23 @@ function mapJsFeaturedLifter(l) {
 // The shop's reads ask for seller / featured_lifter_id too. Before the Train like file runs those columns are missing
 // (or not granted: 42501), so the read is asked again without them, once per page, and the shop is exactly as before.
 let _tlCols = null;
+// Quiet on purpose (no _missingCol / _isNotReady report): until the Train like file runs this is expected on every
+// shop visit, and TRUTH-28's report would fill client_errors with it.
 function _tlColsMissing(error) {
   if (!error) return false;
-  return error.code === '42501' || /permission denied/i.test(String(error.message || '')) || !!_missingCol(error, ['seller', 'featured_lifter_id']);
+  const m = String(error.message || error.details || '') + ' ' + error.code;
+  return error.code === '42501' || /permission denied|42703|PGRST204/i.test(m) || /(seller|featured_lifter_id)/.test(m);
 }
+const _tlNotReady = (error) => !!error && /does not exist|could not find|schema cache|PGRST20[0-9]|42P01|42883|404/i.test(String(error.message || error.details || '') + ' ' + error.code + ' ' + (error.status || ''));
 async function _mpSelect(build) {
+  // Known missing in this tab in the last 10 minutes: don't ask with them again (one failed read per visit at most).
+  if (_tlCols === null) { try { const t = Number(sessionStorage.getItem('powa-tl-cols-missing')); if (t && Date.now() - t < 600000) _tlCols = false; } catch (e) { /* none */ } }
   if (_tlCols !== false) {
     const res = await build(MP_COLS + ', seller, featured_lifter_id');
     if (!res.error) { _tlCols = true; return res; }
     if (!_tlColsMissing(res.error)) return res;
     _tlCols = false;
+    try { sessionStorage.setItem('powa-tl-cols-missing', String(Date.now())); } catch (e) { /* none */ }
   }
   return build(MP_COLS);
 }
@@ -4706,7 +4713,7 @@ const DB = {
   // Public: the published lifters (public columns only; the agreement and the share are never granted).
   async listFeaturedLifters() {
     const { data, error } = await sb.from('featured_lifters').select(FL_PUBLIC_COLS).eq('is_published', true).order('name');
-    if (error) { if (!_isNotReady(error)) console.warn('listFeaturedLifters', error); return []; }
+    if (error) { if (!_tlNotReady(error)) console.warn('listFeaturedLifters', error); return []; }
     return (data || []).map(mapDbFeaturedLifter);
   },
   // The public URL of a lifter's photo in the lifter-photos bucket (null without one).
@@ -4717,7 +4724,7 @@ const DB = {
   // Admin: every lifter with the private columns (admin_featured_lifters). { rows, notReady, error }
   async adminListFeaturedLifters() {
     const { data, error } = await sb.rpc('admin_featured_lifters');
-    if (error) return { rows: [], notReady: _isNotReady(error), error };
+    if (error) return { rows: [], notReady: _tlNotReady(error), error };
     return { rows: (data || []).map(mapDbFeaturedLifter) };
   },
   // Admin: add (no id) or change a lifter. Asks for nothing back (the private columns aren't readable as a row).

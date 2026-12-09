@@ -48,7 +48,7 @@ body.site .mk-detail-meta.tl-has { display: flex; flex-wrap: wrap; align-items: 
 .tl-hero-pic { width: 100%; aspect-ratio: 4 / 5; border-radius: 20px; }
 html body .tl-hero h1 { margin: 0; font-size: clamp(36px, 1.15rem + 2.75vw, 58px); line-height: 1.03; letter-spacing: -0.034em; }
 html body .tl-hero-line { margin: 12px 0 0; font-size: 17px; color: var(--text-3); }
-html body .tl-bests { display: flex; flex-wrap: wrap; gap: 24px 40px; margin: 28px 0 0; padding: 0; list-style: none; }
+html body .tl-bests { display: grid; grid-template-columns: repeat(4, max-content); gap: 24px 40px; margin: 28px 0 0; padding: 0; list-style: none; }
 .tl-bests li { display: flex; flex-direction: column; gap: 4px; }
 .tl-bests b { font-family: var(--font-num); font-stretch: var(--num-stretch); font-size: 32px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text); }
 .tl-bests b small { margin-left: 4px; font-family: var(--font-body); font-stretch: 100%; font-size: 15px; font-weight: 600; letter-spacing: 0; color: var(--text-3); }
@@ -62,7 +62,7 @@ html body .tl-page-h2 { margin: 56px 0 20px; font-size: 24px; font-weight: 750; 
 @media (max-width: 720px) {
   .tl-hero { grid-template-columns: 1fr; gap: 24px; }
   .tl-hero-pic { max-width: 280px; }
-  .tl-bests { gap: 20px 28px; }
+  html body .tl-bests { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; }   /* two columns that line up */
   .tl-bests b { font-size: 28px; }
 }
 
