@@ -488,7 +488,11 @@
   function bwNum(kg) { var d = typeof kgToDisplay === 'function' ? kgToDisplay(kg) : kg; return String(Math.round(d * 10) / 10); }
   function yearsText(y) { return C().leadYears(y); }
   function liftsText(l) { return C().leadLifts(l, liftNum, unitNow()); }
-  function leadLine(l) { return C().leadLine(l, liftNum, unitNow(), { bw: bwNum, date: function (iso) { return dateShort(iso); }, today: today() }); }
+  // A number keeps its unit and a date stays whole on a narrow row (LOOK-21: "265" then "kg", "meet Feb" then "1, 2027").
+  function leadLine(l) {
+    var s = C().leadLine(l, liftNum, unitNow(), { bw: bwNum, date: function (iso) { return String(dateShort(iso)).replace(/ /g, '\u00a0'); }, today: today() });
+    return String(s).replace(/(\d) (kg|lb)\b/g, '$1\u00a0$2');
+  }
   // Lifters' New lifters, Home's row, the tab's count: they all follow a change here.
   function leadsChanged() {
     try { if (typeof renderRoster === 'function') renderRoster(); } catch (e) {}
