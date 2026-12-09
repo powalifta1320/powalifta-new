@@ -323,6 +323,41 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   await p.context().close();
 }
 
+// ---------- WALK2-F1: a save the server refuses (the lifter's slot holds their own program) is never said as saved ----------
+{
+  const p = await page('coach.html?demo=1#programs');
+  await click(p, 'button.po-card', 'Hannah Berg');
+  // The server as it is before migration-coach-takes-slot: every save for Hannah is refused for good.
+  await p.evaluate(() => {
+    const slot = () => { const e = new Error('The lifter already has a program of their own'); e.slotTaken = true; e.notReady = true; return e; };
+    window.__realUpsert = DB.upsertProgram;
+    DB.upsertProgram = async () => { throw slot(); };
+    window._demoMode = false;
+  });
+  await click(p, 'button', 'Write a block', 1200);
+  const st = await p.evaluate(() => { const s = document.querySelector('#programArea .dp-state, #programArea .dk-pbpub'); return s ? s.innerText.replace(/\s+/g, ' ').trim() : ''; });
+  const toast = await p.evaluate(() => (document.querySelector('.toast') || {}).innerText || '');
+  ok('F1 Write a block: the state line says Not saved, never "sees it"', /Not saved/.test(st) && !/sees it/.test(st), st);
+  ok('F1 Write a block: the toast says why', /already has a program of their own/.test(toast) && !/Saved/.test(toast), toast);
+  ok('F1 nothing was queued as "no connection"', await p.evaluate(() => !(JSON.parse(localStorage.getItem('powa-outbox') || '[]')).some(e => e.kind === 'program')));
+  await shot(p, 'F1-write-block-refused');
+  // Template apply to another lifter with no block: refused, said, and the block doesn't stay on screen.
+  await p.evaluate(async () => {
+    const a = Store.get().athletes.find(x => /Marcus/.test(x.name));
+    Store.update(s => { s.programs = s.programs.filter(x => x.athleteId !== a.id); });
+    const tpl = (Store.get().programTemplates || [])[0];
+    await commitTemplateToLifters(tpl, [buildProgramFromTemplate(tpl, a.id)], {});
+  });
+  await p.waitForTimeout(400);
+  const t2 = await p.evaluate(() => (document.querySelector('.toast') || {}).innerText || '');
+  const left = await p.evaluate(() => { const a = Store.get().athletes.find(x => /Marcus/.test(x.name)); return Store.get().programs.some(x => x.athleteId === a.id); });
+  ok('F1 template apply: says why, not "1 failed"', /already has a program of their own/.test(t2) && !/failed/.test(t2), t2);
+  ok('F1 template apply: the refused block is not left on screen', !left);
+  await p.evaluate(() => { DB.upsertProgram = window.__realUpsert; window._demoMode = true; });
+  ok('F1 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
 // ---------- WALK2-F9: the template review reads the lifter's intake as it is now, like Write a block ----------
 {
   const p = await page('coach.html?demo=1#programs');
