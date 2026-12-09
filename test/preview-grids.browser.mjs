@@ -7,8 +7,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 let chromium;
-try { ({ chromium } = await import('playwright-core')); }
-catch (e) { console.log('preview-grids: playwright-core not installed.'); process.exit(0); }
+import { needChromium } from './need.mjs';
+chromium = await needChromium('preview-grids');
 const OUT = process.argv[2] || ''; if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const BASE = (process.env.BASE || 'http://127.0.0.1:4320').replace(/\/$/, '');
 const URL = BASE + '/coach-preview/desk/programs.html?theme=dark&reset=1#id=demo-d6&week=5';

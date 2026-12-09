@@ -6,8 +6,8 @@
 //   python3 -m http.server 4320 --bind 127.0.0.1 &
 //   CHROME_PATH=… node test/preview-advanced.browser.mjs
 let chromium;
-try { ({ chromium } = await import('playwright-core')); }
-catch (e) { console.log('preview-advanced: playwright-core not installed. npm i -g playwright-core && npx playwright install chromium'); process.exit(0); }
+import { needChromium } from './need.mjs';
+chromium = await needChromium('preview-advanced');
 const BASE = (process.env.BASE || 'http://127.0.0.1:4320').replace(/\/$/, '');
 const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const ctx = await b.newContext({ viewport: { width: 1440, height: 860 }, deviceScaleFactor: 1, serviceWorkers: 'block', colorScheme: 'dark' });

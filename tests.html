@@ -12582,7 +12582,9 @@ function render() {
     '<button class="rerun" onclick="location.reload()">Re-run</button>';
 
   const banner = document.getElementById('banner');
-  if (T.fail === 0) banner.innerHTML = '<div class="banner ok">ALL GREEN — ' + T.pass + ' assertions passing' + (T.skip ? ' (' + T.skip + ' skipped)' : '') + '</div>';
+  // A skip is never green (audit TRUTH-32): the banner says how many did not run.
+  if (T.fail === 0 && !T.skip) banner.innerHTML = '<div class="banner ok">ALL GREEN — ' + T.pass + ' assertions passing</div>';
+  else if (T.fail === 0) banner.innerHTML = '<div class="banner bad">NOT ALL RAN — ' + T.pass + ' passing, ' + T.skip + ' skipped (see the • rows below)</div>';
   else banner.innerHTML = '<div class="banner bad">' + T.fail + ' FAILING — see red rows below</div>';
 
   const out = document.getElementById('results');

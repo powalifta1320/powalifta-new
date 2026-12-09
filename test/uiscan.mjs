@@ -23,8 +23,8 @@
  */
 import fs from 'node:fs';
 let chromium;
-try { ({ chromium } = await import('playwright-core')); }
-catch (e) { console.log('uiscan: playwright-core not installed. npm i -g playwright-core && npx playwright install chromium'); process.exit(0); }
+import { needChromium } from './need.mjs';
+chromium = await needChromium('uiscan');
 const BASE = process.env.BASE || 'http://127.0.0.1:4191/';
 const outDir = process.argv[2] || '/tmp/powa-uiscan';
 fs.mkdirSync(outDir, { recursive: true });

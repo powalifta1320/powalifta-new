@@ -9,11 +9,13 @@
  * element tests run too.
  *
  * Run:  node test/run-unit-tests.js
- * Exit: 0 = all executed tests pass, 1 = a failure, 2/3 = load error.
+ * Exit: 0 = every test ran and passed (except the browser-only ones below),
+ *       1 = a failure, 2/3 = load error, 4 = a function declared twice,
+ *       5 = a test that should run here did not (POWA_ALLOW_SKIP=1 allows it).
  *
- * NOTE: the "importer (athlete.html)" group fetch()es athlete.html at runtime,
- * which only works in a browser — those cases are reported as "not run
- * headless", not failures. Open tests.html in a browser for the full 171.
+ * NOTE: the "importer (athlete.html)" group needs athlete.html in an iframe,
+ * which only works in a browser — those cases are listed as "not run
+ * headless", by design. Open tests.html in a browser for the full count.
  */
 'use strict';
 const fs = require('fs');
@@ -258,7 +260,8 @@ const combined =
   appSrc + '\n;\n' +
   'try {\n' + testSrc + '\n} catch (e) { globalThis.__LOAD_ERR = String(e && e.stack || e); }\n' +
   ';globalThis.__TESTOUT = (globalThis.__T) ? {pass:__T.pass, fail:__T.fail, skip:__T.skip, ' +
-  'fails: __T.groups.flatMap(g=>g.cases.filter(c=>c.status==="fail").map(c=>g.name+" :: "+c.name+" — "+c.err))} : null;';
+  'fails: __T.groups.flatMap(g=>g.cases.filter(c=>c.status==="fail").map(c=>g.name+" :: "+c.name+" — "+c.err)), ' +
+  'skips: __T.groups.flatMap(g=>g.cases.filter(c=>c.status==="skip").map(c=>({ group: g.name, name: c.name, why: c.err || "" })))} : null;';
 
 try {
   vm.runInContext(combined, sandbox, { filename: 'app+tests.js', timeout: 20000 });
@@ -273,9 +276,33 @@ if (!out) { console.error('No test output — T undefined (app.js threw at load)
 
 const executed = out.pass + out.fail + out.skip;
 const notRun = declared - executed;
-console.log(`\nRESULT: ${out.pass} passed, ${out.fail} failed, ${out.skip} skipped  (of ${declared} declared)`);
+// What did not run is said by name, and only what is browser-only BY DESIGN is allowed (audit TRUTH-32, 9 Dec 2026:
+// a run that skipped tests used to look as green as one that ran them all):
+//  - the "importer (athlete.html)" group: runImporterTests() needs athlete.html in an iframe; its test() count is
+//    read from tests.html, so a test added anywhere else that fails to run is caught;
+//  - a skip() whose reason starts "needs a real DOM" (the test has a headless twin or needs layout).
+// Anything else (a file "not loaded", a group that threw before its tests) fails the run with exit 5, unless
+// POWA_ALLOW_SKIP=1 says skips are fine for this run.
+const ALLOW_SKIP = process.env.POWA_ALLOW_SKIP === '1';
+const impFn = (testSrc.match(/function runImporterTests\([\s\S]*?\n\}/) || [''])[0];
+const browserOnlyDeclared = (impFn.match(/\btest\(['"]/g) || []).length;
+const byDesign = (k) => /^needs a real DOM/.test(k.why);
+const badSkips = out.skips.filter(k => !byDesign(k));
+const unexplained = notRun - browserOnlyDeclared;
+console.log(`\nRESULT: ${out.pass} passed, ${out.fail} failed, ${out.skip} skipped, ${notRun} not run headless  (of ${declared} declared)`);
+if (out.skips.length) {
+  console.log('SKIPPED:');
+  out.skips.forEach(k => console.log(`  ${byDesign(k) ? '•' : '✗'} ${k.group} :: ${k.name} — ${k.why}`));
+}
 if (notRun > 0) {
-  console.log(`NOTE:   ${notRun} tests not run headless (browser-only, e.g. the fetch-based "importer (athlete.html)" group). Run tests.html in a browser for the full ${declared}.`);
+  console.log(`NOT RUN HEADLESS: ${Math.min(notRun, browserOnlyDeclared)} in "importer (athlete.html)" (browser-only by design: open tests.html in a browser for all ${declared})` +
+    (unexplained > 0 ? `; ✗ ${unexplained} more that should have run here did not` : '') + '.');
 }
 if (out.fails.length) { console.log('\nFAILURES:'); out.fails.forEach(f => console.log('  ✗ ' + f)); }
-process.exit(out.fail > 0 ? 1 : 0);
+if (out.fail > 0) process.exit(1);
+if (badSkips.length || unexplained > 0 || sandbox.__LOAD_ERR) {
+  const what = [badSkips.length && badSkips.length + ' skipped for a reason that is not browser-only', unexplained > 0 && unexplained + ' declared but never ran', sandbox.__LOAD_ERR && 'the test script stopped part way'].filter(Boolean).join('; ');
+  console.log(`\nNOT ALL RAN: ${what}.` + (ALLOW_SKIP ? ' Allowed by POWA_ALLOW_SKIP=1.' : ' Exit 5 (POWA_ALLOW_SKIP=1 allows it).'));
+  process.exit(ALLOW_SKIP ? 0 : 5);
+}
+process.exit(0);
