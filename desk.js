@@ -5721,7 +5721,8 @@ function deskRenderMessages(area) {
   dkRowsFresh();
   area.innerHTML = '';
   area.classList.add('dk-msgs');
-  if (!_dk.rows.length) { area.classList.remove('dk-msgs'); return false; }
+  area.classList.toggle('is-empty', !_dk.rows.length);
+  if (!_dk.rows.length) { dkMsgEmpty(area); return true; }
   var list = el('div', { class: 'dk-list dk-msg-list', role: 'listbox', 'aria-label': 'Conversations', tabindex: '-1' });
   var centre = el('div', { class: 'dk-msg-centre', id: 'dkMsgCentre' });
   area.appendChild(list);
@@ -5731,6 +5732,29 @@ function deskRenderMessages(area) {
   if (!_dk.msgSel || !dkRow(_dk.msgSel)) _dk.msgSel = vis.length ? vis[0].r.athlete.id : null;
   dkOpenThread(_dk.msgSel, { keepList: true });
   return true;
+}
+// Messages before anyone has joined, as the website shows a new coach's (coach-preview/desk/messages.html?fresh=1):
+// the threads column, empty, beside one calm card that says what will happen and holds the screen's one crimson.
+function dkMsgEmpty(area) {
+  var invited = (function () { try { var r = coachSetupSteps(); return !!(r[1] && r[1].done); } catch (e) { return false; } })();
+  var list = el('div', { class: 'dk-list dk-msge-list' });
+  var head = el('div', { class: 'dk-list-head' });
+  head.appendChild(el('h2', { class: 'dk-msge-h' }, 'Threads', el('span', { class: 'dk-msge-n' }, '0')));
+  var sw = el('label', { class: 'dk-search dk-search-wide' });
+  sw.insertAdjacentHTML('beforeend', DK_IC.search);
+  sw.appendChild(el('input', { type: 'search', placeholder: 'Search names and messages', 'aria-label': 'Search names and messages', disabled: '' }));
+  head.appendChild(sw);
+  list.appendChild(head);
+  var centre = el('div', { class: 'dk-msge-centre' });
+  var card = el('div', { class: 'dk-msge-card', role: 'region', 'aria-labelledby': 'dkMsgeH' });
+  card.appendChild(el('div', { class: 'dk-msge-card-h' }, el('h1', { id: 'dkMsgeH', class: 'dk-msge-title' }, 'Messages')));
+  card.appendChild(el('p', { class: 'dk-msge-body' }, invited ? 'No messages yet. Your lifters write to you from their app once they join.' : 'No messages yet. Lifters write to you from their app.'));
+  var foot = el('div', { class: 'dk-msge-foot' });
+  foot.appendChild(dkBtn(invited ? 'Add a lifter…' : 'Add your first lifter…', { primary: true, onClick: function () { openInviteModal(); } }));
+  card.appendChild(foot);
+  centre.appendChild(card);
+  area.appendChild(list);
+  area.appendChild(centre);
 }
 function dkPaintMsgList() {
   var list = document.querySelector('#messagesArea .dk-msg-list');
@@ -6324,106 +6348,97 @@ function dkSetHelp(p) {
 }
 
 // =====================================================================
-// FIRST RUN (W1b): Today for a coach with nobody yet. How do you coach,
-// three steps, and a sample roster of what it becomes, dense and specific.
+// FIRST RUN: Today for a coach with nobody yet, as the website shows a new coach's desk
+// (coach-preview/desk/overview.html?fresh=1, 9 Dec: "the coach dashboard should have the same aesthetics as what we
+// are advertising"). Hick's law: one card, one list of five steps with the next one lit, and one crimson action at the
+// top right that opens the invite sheet. What the old first run also offered (a team on one plan, pasting a block
+// written elsewhere, a photo) sits in the card's ⋯ menu; the example desk is one link under it.
 // =====================================================================
 function _dkStyleKey() { var u = _dkUser(); return 'powa-coach-style-' + (u ? u.id : 'x'); }
 function dkCoachStyle() { return _dk.coachStyle || (window._demoMode ? null : _dkLS(_dkStyleKey())); }
-function dkFirstRun() {
-  var u = _dkUser() || {};
+function dkSetCoachStyle(v) {
+  _dk.coachStyle = v;
+  if (!window._demoMode) _dkLS(_dkStyleKey(), v);
+  // The answer sets where the builder starts: a team plan begins as a template everyone gets.
+  _dk.pbMode = v === 'team' ? 'templates' : 'athletes';
+  renderDeskToday();
+}
+function dkFirstRunSteps() {
   var raw = typeof coachSetupSteps === 'function' ? coachSetupSteps() : [];
-  // Lead with what only a live platform does: lifters first (their sets land here as they lift),
-  // then the block written here for them. Pasting an old block is the quiet second way in.
-  var aths = (_dk.rows || []).map(function (r) { return r.athlete; });
-  var steps = raw.length === 3 ? [
-    Object.assign({}, raw[1], { title: 'Invite your lifters', label: 'Invite', sub: raw[1].done ? raw[1].sub : 'One link each. Every set they log lands on your desk, live, with their Apple Health readiness.' }),
-    Object.assign({}, raw[0], { title: 'Write their first block', label: aths.length ? 'Write a block' : null,
-      sub: raw[0].done ? raw[0].sub : 'Sets, reps and RPE the way you write them; each lifter gets loads from their own maxes.',
-      write: aths.length ? function () { openAthleteProgram(aths[0].id); } : null, paste: raw[0].done ? null : raw[0].onClick }),
-    Object.assign({}, raw[2], { label: 'Add a photo' })
-  ] : raw;
+  var invited = !!(raw[1] && raw[1].done), hasBlock = !!(raw[0] && raw[0].done);
+  var team = dkCoachStyle() === 'team';
+  var writeBlock = function () { _dk.pbMode = 'templates'; deskGo('programs'); };
+  return [
+    { key: 'add', title: 'Add your first lifter', done: invited, run: function () { openInviteModal(); },
+      sub: invited ? (raw[1].sub || 'Your invite is out. They land here when they sign up.') : 'Invite them with a link, or type them in yourself.' },
+    { key: 'intake', title: 'Read your lifter’s intake', sub: 'Their answers land here the day they join: maxes, injuries, the meet they want.' },
+    { key: 'block', title: team ? 'Write the team’s first block' : 'Write your lifter’s first block', done: hasBlock, run: writeBlock,
+      sub: hasBlock ? 'A template is ready: it goes to them in one tap.' : 'Sets, reps and RPE the way you write them; each lifter gets loads from their own maxes.' },
+    { key: 'send', title: 'Send it', sub: 'They see it on their phone the moment you do.' },
+    { key: 'watch', title: 'Watch week one', sub: 'Every set they log lands here, live, with how they slept.' }
+  ];
+}
+function dkFirstRun() {
+  var raw = typeof coachSetupSteps === 'function' ? coachSetupSteps() : [];
+  var steps = dkFirstRunSteps();
   var done = steps.filter(function (x) { return x.done; }).length;
-  var wrap = el('div', { class: 'dk-fr' });
-  var left = el('div', { class: 'dk-fr-main' });
-  left.appendChild(el('h1', { class: 'dk-h1' }, 'Welcome' + (u.name ? ', ' + _dkFirst(u.name) : '')));
-  left.appendChild(el('p', { class: 'dk-fr-lead' }, done === steps.length && steps.length ? 'You’re set. Your athletes land here the moment they sign up with your link.' : 'Three steps and Today starts telling you who needs you.'));
-  var style = dkCoachStyle() || 'solo';   // nothing chosen yet reads as Individuals, and says so
-  var q = el('div', { class: 'dk-fr-q' });
-  q.appendChild(el('h2', { class: 'dk-sec-title' }, 'How do you coach?'));
-  var seg = el('div', { class: 'dk-fr-opts', role: 'radiogroup', 'aria-label': 'How do you coach?' });
-  [['solo', 'Individuals', 'A program per lifter'], ['team', 'A team on one plan', 'One block, many lifters']].forEach(function (o) {
-    var on = style === o[0];
-    var b = el('button', { type: 'button', class: 'dk-fr-opt' + (on ? ' on' : ''), role: 'radio', 'aria-checked': String(on) });
-    b.appendChild(el('i', { class: 'dk-fr-check', 'aria-hidden': 'true', html: on ? ICONS.check : '' }));
-    b.appendChild(el('b', {}, o[1]));
-    b.appendChild(el('span', {}, o[2]));
-    b.addEventListener('click', function () {
-      _dk.coachStyle = o[0];
-      if (!window._demoMode) _dkLS(_dkStyleKey(), o[0]);
-      // The answer sets where the builder starts: a team plan begins as a template everyone gets.
-      _dk.pbMode = o[0] === 'team' ? 'templates' : 'athletes';
-      renderDeskToday();
-    });
-    seg.appendChild(b);
-  });
-  q.appendChild(seg);
-  left.appendChild(q);
-  var list = el('ol', { class: 'dk-fr-steps' });
   var next = steps.findIndex(function (x) { return !x.done; });
+  var invited = steps[0].done;
+  var wrap = el('div', { class: 'dk-gs' });
+  // The page's head: the title, today and the plan, and the screen's one crimson action at the top right.
+  var head = el('header', { class: 'dk-gs-head' });
+  var hl = el('div', { class: 'dk-gs-title' });
+  hl.appendChild(el('h1', { class: 'dk-h1' }, 'Today'));
+  var facts = el('p', { class: 'dk-gs-facts' });
+  facts.appendChild(el('b', {}, new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })));
+  facts.appendChild(document.createTextNode(' · ' + dkPlanLine([])));
+  hl.appendChild(facts);
+  head.appendChild(hl);
+  head.appendChild(dkBtn(invited ? 'Add a lifter…' : 'Add your first lifter…', { primary: true, cls: 'dk-gs-cta', onClick: function () { openInviteModal(); } }));
+  wrap.appendChild(head);
+
+  var card = el('div', { class: 'dk-gs-card', role: 'region', 'aria-labelledby': 'dkGsH' });
+  var ch = el('div', { class: 'dk-gs-card-h' });
+  ch.appendChild(el('h2', { id: 'dkGsH' }, 'Getting started'));
+  ch.appendChild(el('span', { class: 'dk-gs-n' }, done + ' of ' + steps.length + ' done'));
+  var more = el('button', { type: 'button', class: 'dk-gs-more', 'aria-label': 'More ways to start', 'aria-haspopup': 'menu', 'aria-expanded': 'false', html: DK_IC.more });
+  more.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (more.getAttribute('aria-expanded') === 'true') { closeDkMenus(); return; }
+    var team = dkCoachStyle() === 'team';
+    var items = [
+      { label: 'I coach a team on one plan', check: team, run: function () { dkSetCoachStyle(team ? 'solo' : 'team'); } },
+      raw[0] && !raw[0].done ? { label: 'Paste a block you already wrote', run: raw[0].onClick } : null,
+      raw[2] ? { label: raw[2].done ? 'Your photo and a line' : 'Add your photo and a line', run: raw[2].onClick } : null,
+      '-',
+      { label: 'Open the example desk', run: function () { location.href = 'coach.html?demo=1'; } }
+    ].filter(Boolean);
+    dkPopMenu(more, items, { alignRight: true });
+  });
+  ch.appendChild(more);
+  card.appendChild(ch);
+  var list = el('ol', { class: 'dk-gs-steps' });
   steps.forEach(function (x, i) {
-    var li = el('li', { class: 'dk-fr-step' + (x.done ? ' is-done' : i === next ? ' is-next' : '') });
-    var num = el('span', { class: 'dk-fr-num', 'aria-hidden': 'true', html: x.done ? ICONS.check : String(i + 1) });
-    li.appendChild(num);
-    var main = el('div', { class: 'dk-fr-step-main' });
-    var title = x.write !== undefined && style === 'team' && !x.done ? 'Write the team’s first block' : x.title;
-    main.appendChild(el('b', {}, title));
-    main.appendChild(el('span', {}, x.sub));
-    // The second way in, said quietly under the step: a block already written elsewhere.
-    if (x.paste) { var pl = el('button', { type: 'button', class: 'dk-link dk-fr-alt' }, 'Or paste a block you already wrote'); pl.addEventListener('click', x.paste); main.appendChild(pl); }
-    li.appendChild(main);
-    var label = x.done ? 'Open' : x.label || (x.write !== undefined ? null : 'Open');
-    if (label) li.appendChild(dkBtn(label, { primary: i === next, cls: i === next ? '' : 'is-quiet', onClick: x.write || x.onClick }));
-    if (x.done) li.setAttribute('aria-label', x.title + ', done');
+    var li = el('li', { class: 'dk-gs-step' + (x.done ? ' is-done' : i === next ? ' is-next' : '') });
+    // A step the coach can take now is a button; the ones that wait for a lifter are words.
+    var row = el(x.run ? 'button' : 'div', x.run ? { type: 'button', class: 'dk-gs-row' } : { class: 'dk-gs-row' });
+    if (x.done) row.appendChild(el('i', { class: 'dk-gs-tick', 'aria-hidden': 'true', html: ICONS.check }));
+    var words = el('span', { class: 'dk-gs-words' });
+    words.appendChild(el('b', {}, x.title));
+    if (i === next || x.done) words.appendChild(el('span', {}, x.sub));
+    row.appendChild(words);
+    if (x.run) row.addEventListener('click', x.run);
+    if (x.done) row.setAttribute('aria-label', x.title + ', done');
+    li.appendChild(row);
     list.appendChild(li);
   });
-  left.appendChild(list);
-  left.appendChild(el('p', { class: 'dk-fr-foot' }, done + ' of ' + steps.length + ' done'));
-  wrap.appendChild(left);
-  wrap.appendChild(dkFrSample());
+  card.appendChild(list);
+  wrap.appendChild(card);
+  var look = el('p', { class: 'dk-gs-look' }, 'Want to look around first? ');
+  look.appendChild(el('a', { href: 'coach.html?demo=1' }, 'Open the example desk'));
+  wrap.appendChild(look);
   return wrap;
 }
-// What the desk looks like with a roster: eight specific rows, a meet column, real flags.
-function dkFrSample() {
-  var box = el('div', { class: 'dk-fr-sample', 'aria-hidden': 'true' });
-  box.inert = true;
-  var hd = el('div', { class: 'dk-fr-sample-head' });
-  hd.appendChild(el('b', {}, 'Your roster, once they join'));
-  hd.appendChild(el('span', { class: 'dk-chip' }, 'Sample'));
-  box.appendChild(hd);
-  // The rows exactly as Today draws them: the week's ring, the name, one sentence, one tag.
-  var rows = [
-    ['Priya Shah', 2, 4, 'Pain today · L knee, squat 4/10', 'Meet 9d', 'meet', 'alert'],
-    ['Marcus Doyle', 3, 4, 'Bench @9.5 against @8 written · cut 1.1 kg over 83', '2d', '', 'alert'],
-    ['Kofi Mensah', 1, 3, 'Message 31h · “Can we move Thursday to Friday?”', '1d', '', 'info'],
-    ['Jonah Reed', 0, 4, 'Quiet 9d · missed 2 sessions', '9d', '', 'warn'],
-    ['Leo Grant', 3, 3, 'Squat PR · 4-week streak', 'Today', '', 'win']
-  ];
-  var lane = el('div', { class: 'dk-lane dk-fr-lane' });
-  rows.forEach(function (x) {
-    var r = { athlete: { id: 'sample-' + x[0], name: x[0] }, status: { sessions: { done: x[1], planned: x[2] } }, live: null };
-    var row = el('div', { class: 'dk-qrow is-sample' });
-    row.appendChild(dkRingAv(r));
-    var main = el('div', { class: 'dk-qmain' });
-    main.appendChild(el('div', { class: 'dk-qtop' }, el('span', { class: 'dk-qname' }, x[0]), el('span', { class: 'dk-qago' + (x[5] ? ' is-' + x[5] : '') }, x[4])));
-    var lead = x[3].split(' · ')[0];
-    main.appendChild(dkQLine(x[6] === 'win' ? { reasons: [], wins: [{ text: lead }] } : { reasons: [{ text: lead, tone: x[6] }], wins: [] }, x[6] === 'win' ? 'w' : 'q', x[3]));
-    row.appendChild(main);
-    lane.appendChild(row);
-  });
-  box.appendChild(lane);
-  return box;
-}
-
 // =====================================================================
 // THE DESK DEMO: sixteen more lifters (coach.html?demo=1 on a laptop)
 // ---------------------------------------------------------------------
