@@ -144,7 +144,7 @@ window.POWA_SUPPORT_KB = [
    "remove from roster",
    "remove lifter"
   ],
-  "a": "On the iPhone: open the lifter, tap Client, then Remove from roster at the bottom (or Clients, tap them, Remove from roster), and confirm in the sheet. On the laptop: open the lifter, More, Remove from roster. They keep their logs, bodyweight, goals and the program you wrote for them (you stop seeing them), and need a new invite code to rejoin."
+  "a": "On the iPhone: open the lifter, tap Client, then Remove from roster at the bottom (or Clients, tap them, Remove from roster), and confirm in the sheet. On the laptop: Lifters, open the lifter, the ⋯ button at the top right, Remove from roster, and confirm. They keep their logs, bodyweight, goals and the program you wrote for them (you stop seeing them), and need a new invite code to rejoin."
  },
  {
   "id": "coach-clients-payments",

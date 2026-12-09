@@ -1595,7 +1595,8 @@
     add: '<circle cx="10" cy="8" r="3.6"/><path d="M3.5 19.5a6.5 6.5 0 0 1 11.6-4"/><path d="M18.5 13.5v6M15.5 16.5h6"/>',
     card: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="11" r="2"/><path d="M5.8 16a2.9 2.9 0 0 1 5.4 0M14 10h4M14 13.5h3"/>',
     prog: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 9.5h16M9.5 9.5V20"/>',
-    msg: IC.msg
+    msg: IC.msg,
+    more: '<circle cx="5.5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="18.5" cy="12" r="1.3"/>'
   };
   function lfIc(k, w) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (LF_IC[k] || IC[k] || '') + '</svg>'; }
   function lfMode() { if (!S.mode) S.mode = lsGet(LF_MODE_KEY) === 'table' ? 'table' : 'list'; return S.mode; }
@@ -1644,6 +1645,8 @@
       if (a.email || a.instagram) right += '<button type="button" class="dk-btn lf-b lf-ct" data-lf="contact" aria-haspopup="menu" aria-expanded="false" aria-label="Contact ' + esc(nm) + '" data-tip="Their email and Instagram">' + lfIc('card') + '<span>Contact ' + esc(nm) + '</span>' + lfIc('down', 2.2) + '</button>';
       if (P.fix && P.fix.k !== 'msg') right += '<button type="button" class="dk-btn lf-b" data-lf="msg" data-kbd="R">Message</button>';
       right += '<button type="button" class="dk-btn is-primary lf-b" data-lf="fix">' + esc(P.fix.label) + '</button>';
+      // The page's ⋯ (WALK-05): what the old lifter bar's More held, Remove from roster last (support-kb points here).
+      right += '<button type="button" class="lf-ib lf-more" data-lf="more" aria-haspopup="menu" aria-expanded="false" aria-label="' + esc('More for ' + a.name) + '" data-tip="More">' + lfIc('more', 2.4) + '</button>';
     }
     return '<div class="lf-tb" role="toolbar" aria-label="Lifters">' + '<div class="lf-tb-l">' + left + '</div>' +
       '<p class="lf-tb-name" aria-hidden="true">' + (r && mode === 'list' ? esc(r.athlete.name) : '') + '</p>' + '<div class="lf-tb-r">' + right + '</div></div>';
@@ -2231,6 +2234,16 @@
     items.push('-', { label: 'Message in POWALIFTA', run: function () { message(r, ''); } });
     dkPopMenu(anchor, items, { alignRight: true });
   }
+  function moreMenu(anchor, r) {
+    if (!r || typeof dkPopMenu !== 'function') return;
+    var a = r.athlete, s = Store.get(), prog = (s.programs || []).some(function (p) { return p.athleteId === a.id; }), items = [];
+    if (typeof openAthleteProgram === 'function') items.push({ label: prog ? 'Open their program' : 'Write a program', hint: 'P', run: function () { openAthleteProgram(a.id); } });
+    if (prog && typeof exportProgramCsv === 'function') items.push({ label: 'Export their program', run: function () { exportProgramCsv(a.id, a.name); } });
+    if (window.SwitchKit && SwitchKit.openHistoryImport) items.push({ label: 'Import their history', run: function () { SwitchKit.openHistoryImport(a.id); } });
+    var rm = typeof openRemoveLifterSheet === 'function' ? openRemoveLifterSheet : typeof removeAthleteFromRoster === 'function' ? removeAthleteFromRoster : null;
+    if (rm) items.push('-', { label: 'Remove from roster', danger: true, run: function () { rm(a.id, a.name); } });
+    dkPopMenu(anchor, items, { alignRight: true });
+  }
   function copyText(v) {
     var done = function () { if (typeof toast === 'function') toast('Copied'); };
     try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(v).then(done, function () {}); return; } } catch (e) {}
@@ -2254,6 +2267,7 @@
     else if (k === 'add') { if (typeof openInviteModal === 'function') openInviteModal(); }
     else if (k === 'import') { if (typeof openSheetImport === 'function') openSheetImport(null); }
     else if (k === 'contact') contactMenu(b, r);
+    else if (k === 'more') moreMenu(b, r);
     else if (k === 'msg') { if (r) message(r, ''); }
     else if (k === 'fix') { if (r && pg._P) run(r, pg._P.fix, b); }
     else if (k === 'goneed') { S.mode = 'list'; lsSet(LF_MODE_KEY, null); wrap.classList.remove('is-table'); setView('need'); var f = wrap.querySelector('.cl-row'); if (f) select(f.dataset.id, { key: true }); }
