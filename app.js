@@ -2572,7 +2572,9 @@ function openUpgradeModal(reason) {
     : lsSub
       ? 'Switch plans in the secure billing portal. Your new limit applies here the moment it\'s confirmed.'
       : canCheckout
-        ? 'Secure checkout by Lemon Squeezy' + (LS_CHECKOUT_LIVE ? '' : ' (test mode: use the 4242 test card)') + '. Your plan switches on here the moment it\'s paid.'
+        ? 'Secure checkout by Lemon Squeezy' + (LS_CHECKOUT_LIVE ? '' : ' (test mode: use the 4242 test card)') + '. Your plan switches on here the moment it\'s paid.' +
+          // The webhook matches a payment to the account by the checkout email (9 Dec audit PAY-09).
+          (u.email ? ' Keep ' + u.email + ' as the email at checkout: that is how the payment finds your account.' : '')
         : 'Coach plans are on sale now in the POWALIFTA iPhone app: You → Plan & billing. Web checkout opens soon.';
 
   const tiers = [
@@ -2669,7 +2671,8 @@ function _awaitPlanChange(tierKey, via) {
     status.textContent = 'Checking…';
     await refreshMyPlan(true);
     check.disabled = false;
-    if (_planWait && _planWait.token === token) status.textContent = 'Not through yet. Payments usually land within a minute.';
+    if (_planWait && _planWait.token === token) status.textContent = 'Not through yet. Payments usually land within a minute.' +
+      (via === 'portal' ? '' : ' If you changed the email at checkout, contact support and we\'ll switch your plan on.');
   });
   row.appendChild(back);
   row.appendChild(check);
