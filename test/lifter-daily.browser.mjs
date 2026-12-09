@@ -381,6 +381,25 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
   await p.context().close();
 }
 
+// ---------- 12. WALK2-F3: a load typed in the next set's row shows on the NOW card, and that is what Log set logs ----------
+{
+  const p = await page('athlete.html?demo=1&solo=1');
+  const key = await p.evaluate(() => { const pr = document.querySelector('[data-pane=today] .tx-hero .tdh-presc'); return pr && pr.dataset.set; });
+  const box = key && p.locator('#wt_' + key);
+  if (!box || !(await box.count())) ok('F3: the next set has a weight box', false, key);
+  else {
+    await box.scrollIntoViewIfNeeded(); await box.tap(); await p.waitForTimeout(150); await box.fill('137.5'); await p.keyboard.press('Tab'); await p.waitForTimeout(400);
+    const card = await p.evaluate(() => document.querySelector('[data-pane=today] .tx-hero .tdh-presc').textContent);
+    ok('F3: the card says the typed load', /^137\.5kg×/.test(card), card);
+    await shot(p, 'F3-card-follows-row');
+    const n0 = (await myLogs(p)).length;
+    await tap(p, '[data-pane=today] .tdh-log', /Log set/, 900);
+    const logs = await myLogs(p);
+    ok('F3: Log set logs what the card said', logs.length === n0 + 1 && /^137\.5x/.test(logs[logs.length - 1]), logs.slice(-1).join());
+  }
+  await p.context().close();
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 await b.close();
 process.exit(fail ? 1 : 0);

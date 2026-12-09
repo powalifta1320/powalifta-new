@@ -2001,6 +2001,24 @@ function openRateSet(ex, si, after) {
 }
 window.openRateSet = openRateSet;
 
+// WALK2-F3: a load (or reps) typed in the next set's row is what Log set logs (heroLogNext reads the boxes), so the NOW
+// card's numbers and bar follow the boxes as they're typed. An emptied box shows the card's own load again.
+function _heroFollowRow(exId, si) {
+  const presc = document.querySelector('.tx-hero .tdh-presc[data-set="' + exId + '_' + si + '"]');
+  if (!presc) return;
+  const wIn = document.getElementById('wt_' + exId + '_' + si), rIn = document.getElementById('rp_' + exId + '_' + si);
+  const typed = Number(wIn && wIn.value);
+  const kg = typed > 0 ? displayToKg(typed) : Number(presc.dataset.kg) || 0;
+  const rv = Math.round(Number(rIn && rIn.value));
+  const reps = rIn && rv >= 1 && rv <= 100 ? rv : presc.dataset.reps;
+  const w = kg > 0 ? kgToDisplay(kg) : null;
+  presc.innerHTML = (w != null ? '<b>' + w + '</b><small>' + unitLabel() + '</small>' : '<b class="dim">–</b><small>' + unitLabel() + '</small>') +
+    '<i>×</i><b>' + escHtml(String(reps)) + '</b>';
+  presc.classList.toggle('is-long', String(w || '').length + String(reps).length >= 6);
+  const bar = presc.closest('.tx-load') && presc.closest('.tx-load').querySelector('.tx-bar');
+  if (bar && kg > 0) { bar.innerHTML = uiBarbell(kg); bar.dataset.kg = String(kg); bar.setAttribute('aria-label', 'Plates: ' + plateSummaryText(kg)); _heroBarKg = kg; }
+}
+
 // TRAIN · the NOW card. The next set, the bar it means (plates per side, in
 // competition colours), where it sits in the exercise, how it felt (RPE 6–10,
 // pre-set to the coach's target) and the one red button.
@@ -2050,6 +2068,8 @@ function buildTodayHero(cur) {
   // WIDE-L04 (Fitts, Jakob): the numbers the lifter is looking at open this set's sheet (a rep short, 2.5 more,
   // the warm-up, last time), the same sheet as its row.
   presc.classList.add('is-tap');
+  // WALK2-F3: the row's boxes repaint these numbers as they're typed (_heroFollowRow), so the card shows what Log set logs.
+  presc.dataset.set = next.ex.id + '_' + next.si; presc.dataset.kg = String(wKg > 0 ? wKg : 0); presc.dataset.reps = String(s.reps);
   presc.setAttribute('role', 'button'); presc.setAttribute('tabindex', '0');
   presc.setAttribute('aria-label', 'Set ' + (next.si + 1) + ': change the weight or reps, warm-up and last time');
   presc.addEventListener('click', () => openSetSheet(next.ex, next.si));
@@ -2066,7 +2086,8 @@ function buildTodayHero(cur) {
     const bar = el('button', { class: 'tx-bar', type: 'button', 'aria-label': 'Plates: ' + plateSummaryText(wKg) });
     bar.innerHTML = uiBarbell(wKg, { from: _heroBarKg });
     _heroBarKg = wKg;
-    bar.addEventListener('click', () => openPlateCalc(wKg));
+    bar.dataset.kg = String(wKg);
+    bar.addEventListener('click', () => openPlateCalc(Number(bar.dataset.kg) || wKg));
     load.appendChild(bar);
   }
   hero.appendChild(load);
@@ -3460,6 +3481,7 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
       const fitW = () => { const t = String(wInp.value || wInp.placeholder || '').length; wInp.style.width = Math.max(2.4, t + 0.6) + 'ch'; };
       fitW();
       wInp.addEventListener('input', fitW);
+      wInp.addEventListener('input', () => _heroFollowRow(ex.id, si));   // WALK2-F3
       wInp.addEventListener('change', (e) => {
         delete _smartLoad[ex.id + '_' + si];   // a typed load beats the suggestion
         _readyLoad[ex.id + '_' + si] = null;   // …and today's readiness discount
@@ -3485,6 +3507,7 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
         const fitR = () => { const t = String(rInp.value || rInp.placeholder || '').length; rInp.style.width = Math.max(2.2, t + 0.8) + 'ch'; };
         fitR();
         rInp.addEventListener('input', fitR);
+        rInp.addEventListener('input', () => _heroFollowRow(ex.id, si));   // WALK2-F3
         rInp.addEventListener('change', (e) => {
           const n = Math.round(Number(e.target.value));
           if (!(n >= 1 && n <= 100)) { e.target.value = String(set.reps || ''); fitR(); return; }
