@@ -1314,8 +1314,9 @@
 
   /* =====================================================================================
      TODAY (laptop), v3 (2 Nov): "who needs me now, and is the team on track?" Do first (the page's one crimson),
-     Your team (the roster in lanes, this week, effort, strength, meets, where everyone is in their block, the business
-     line), then Your list (every other job, one list, tabs by kind). Every card opens the people behind it.
+     then Your list (every other job, one list, tabs by kind; moved up 9 Dec, WIDE-C03), then the day's desk and Your
+     team (the roster in lanes, this week, effort, strength, meets, where everyone is in their block, the business
+     line). Every card opens the people behind it.
      ===================================================================================== */
   function inKind(it, k) { return !k || it.kind === k || (k === 'meet' && it.kind === 'meetday') || (k === 'answer' && it.kind === 'busy'); }
   // What the overview draws, from the rows the rest of Today draws (and the same maths as the phone's Home).
@@ -1547,13 +1548,16 @@
     html += '<div class="cl-sh' + rz(1) + '"><h2>Do first</h2></div>';
     html += doFirst.length ? '<div class="cl-do' + rz(2) + '">' + doFirst.map(function (it, i) { return jobHtml(it, { big: true, red: i === 0 }); }).join('') + '</div>'
       : '<div class="cl-calm' + rz(2) + '"><span class="cl-tic">' + ic('check') + '</span><span><b>Nothing urgent.</b> ' + (M.open.length ? 'The rest is below, by job.' : 'Everyone is on plan.') + '</span></div>';
+    // Your list comes straight after Do first (WIDE-C03, 9 Dec): the coach's jobs in their order (pain, a meet soon,
+    // over what was written, check-ins, messages) are on the first screen at 1440x900 and 1280x720; the day's desk and
+    // Your team's charts follow it, kept whole (the owner's four charts as one grid, 30 Oct), one scroll down.
+    if (rest.length || M.done) html += '<div class="cl-yl' + rz(3) + '" id="clYourList">' + yourListHtml(M, rest) + '</div>';
     html += PN_SPOT;
     // Training today, This week and the week's wins (desk-day.js): after the notify card's spot, before Your team.
-    if (D) html += '<div class="dd-day' + rz(3) + '">' + DeskDay.trainingTodayHtml(D.tt) + DeskDay.agendaHtml(D.ag) + DeskDay.winsHtml(D.wins, { sent: DeskDay.sent() }) + '</div>';
+    if (D) html += '<div class="dd-day' + rz(4) + '">' + DeskDay.trainingTodayHtml(D.tt) + DeskDay.agendaHtml(D.ag) + DeskDay.winsHtml(D.wins, { sent: DeskDay.sent() }) + '</div>';
     // Your team (its header carries this week's quiet ways on: last week's report, coach-report-ui.js, and the week's
-    // notes, weekly-note.js). The wrapper keeps .cl-pweek: the notify card's spot sits between Do first and it.
-    html += '<div class="cl-pweek cl-team' + rz(3) + '">' + teamHtml(M, X) + '</div>';
-    if (rest.length || M.done) html += '<div class="cl-yl' + rz(4) + '">' + yourListHtml(M, rest) + '</div>';
+    // notes, weekly-note.js). The wrapper keeps .cl-pweek: the notify card's spot sits between the jobs and it.
+    html += '<div class="cl-pweek cl-team' + rz(4) + '">' + teamHtml(M, X) + '</div>';
     html += '</div>';
     host.innerHTML = html;
     placeNotify(host, M.rows.length);

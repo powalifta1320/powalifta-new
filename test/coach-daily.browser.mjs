@@ -4,6 +4,7 @@
 //      (WIDE-C01).
 //   2. the five spreadsheet layouts a coach pastes are read as written, a guess says so, and a sheet pasted into the
 //      grid opens Bring a block in with it read (WIDE-C02).
+//   3. Today's jobs (Do first, then Your list) are on the first screen at 1440x900 and 1280x720 (WIDE-C03).
 //   Later sections are added below with the audit ids they prove.
 // Needs a static server on the repo root and playwright-core with a Chromium (test/README.md):
 //   python3 -m http.server 4750 --bind 127.0.0.1 &
@@ -125,6 +126,21 @@ const hannah = (p) => p.evaluate(() => { const a = Store.get().athletes.find(x =
   ok('C02 a sheet pasted into an empty grid opens Bring a block in, read', /^4 weeks/.test(st), st);
   await shot(p, 'c02-after-gridpaste-1440');
   ok('C02 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+// ---------- 3. WIDE-C03: Today's jobs on the first screen, the dashboards after them ----------
+for (const [w, h] of [[1440, 900], [1280, 720]]) {
+  const p = await page('coach.html?demo=1', { w, h });
+  const r = await p.evaluate((h) => {
+    const top = (sel) => { const e = document.querySelector(sel); return e ? Math.round(e.getBoundingClientRect().top) : null; };
+    const rows = [...document.querySelectorAll('.cl-do > *, .cl-yl .cl-jr')].filter(e => e.getBoundingClientRect().bottom <= h).map(e => e.innerText.replace(/\s+/g, ' '));
+    return { yl: top('.cl-yl'), team: top('.cl-team'), day: top('.dd-day'), rows };
+  }, h);
+  const seen = r.rows.join(' || ');
+  ok('C03 ' + w + 'x' + h + ': Your list starts on the first screen, before the day and the charts', r.yl < h && r.yl < r.day && r.day < r.team, JSON.stringify({ yl: r.yl, day: r.day, team: r.team }));
+  ok('C03 ' + w + 'x' + h + ': pain, the meet, an overshoot and a message waiting are all in view', /Pain/.test(seen) && /Autumn Open is today/.test(seen) && /you wrote 8/.test(seen) && /Wrote you/.test(seen), r.rows.length + ' rows in view');
+  ok('C03 ' + w + 'x' + h + ': the four charts are still there', await p.evaluate(() => document.querySelectorAll('.cl-team .cl-card').length >= 4));
   await p.context().close();
 }
 
