@@ -5363,6 +5363,8 @@ function trainWrapCard() {
     return _wrapCardMemo.w;
   };
   const pick = trainWrapPick(today, (y, m) => monthOf(y, m).sessions > 0, wrapDemoMonth());
+  // LIFTER-24: no year story for a year with nothing logged (a brand-new account in December).
+  if (pick && pick.kind === 'year' && !logs.some(l => l.athleteId === user.id && String(l.date || '').slice(0, 4) === String(pick.year))) return null;
   return pick && pick.kind === 'month' ? Object.assign(pick, { w: monthOf(pick.year, pick.month) }) : pick;
 }
 function buildTrainWrapCard(wc) {
