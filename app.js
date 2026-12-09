@@ -17808,8 +17808,73 @@ function parseProgramSheet(text, opts) {
       }
     }
   }
-  if (header) {
+  // Exercises down, weeks across (WIDE-C02, 9 Dec): a row of "Week 1, Week 2…" headings over one cell per week
+  // ("3x5 @7", "1x3 @8, 3x5 75%"), the way the builder's own grid and most coaches' sheets are laid out. Without
+  // headings, rows of a name and two or more prescriptions are read the same way, each column a week, and the read
+  // says it guessed (out.layout 'weeks-across-guessed'). Tabs or commas.
+  const DAY_LINE = /^(day\s*\d+\b.*|(mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?|sun)(day)?\b.*|session\s*\d+.*)$/i;
+  const WEEK_CELL = /^(?:week|wk|w)\s*\.?\s*#?\s*(\d{1,2})\b/i;
+  const isRx = (t) => { t = String(t || '').trim(); if (!t || /^[\d.,]+$/.test(t)) return false; const p = parsePrescription(t, unit); return p.sets > 0 && p.reps > 0; };
+  let across = null;
+  if (delim && !header) {
+    for (let i = 0; i < Math.min(lines.length, 6) && !across; i++) {
+      const cells = _sheetCells(lines[i], delim);
+      const wcols = [];
+      cells.forEach((c, ci) => { const m = String(c).trim().match(WEEK_CELL); if (m) wcols.push({ ci, n: +m[1] }); });
+      if (wcols.length >= 2) {
+        let ex = cells.findIndex(c => /^(exercise|exercises|lift|lifts|movement|movements)$/i.test(String(c).trim()));
+        if (ex < 0 && wcols[0].ci > 0) ex = 0;
+        if (ex >= 0) across = { hi: i, ex, weeks: wcols, guessed: false };
+      }
+    }
+    if (!across) {
+      // No week headings: a name, then two or more prescriptions, on most of the rows that carry any.
+      const rows = lines.map(l => _sheetCells(l, delim));
+      const rxRows = rows.filter(c => c.slice(1).filter(isRx).length >= 2 && c[0] && !isRx(c[0]));
+      const anyRx = rows.filter(c => c.some(isRx));
+      if (rxRows.length && rxRows.length >= anyRx.length * 0.6) {
+        const width = Math.max.apply(null, rxRows.map(c => c.length));
+        across = { hi: -1, ex: 0, weeks: Array.from({ length: Math.min(16, width - 1) }, (x, k) => ({ ci: k + 1, n: k + 1 })), guessed: true };
+      }
+    }
+  }
+  if (across) {
+    let dayName = null;
+    lines.slice(across.hi + 1).forEach(line => {
+      const c = _sheetCells(line, delim);
+      const name = String(c[across.ex] || '').trim();
+      const cellsOf = across.weeks.map(w => ({ n: w.n, t: String(c[w.ci] || '').trim() }));
+      const filled = cellsOf.filter(x => x.t);
+      if (!filled.length) {
+        // A heading row: "Day 1", "Monday", "Lower:" (the day for every week), or a stray "Week 2" line.
+        if (name && (DAY_LINE.test(name) || /:$/.test(name) || !/\d+\s*x\s*\d+/i.test(name))) { if (!WEEK_CELL.test(name)) dayName = name.replace(/[:\s]+$/, ''); return; }
+        if (name) warnings.push(line.trim());
+        return;
+      }
+      if (!name) { warnings.push(line.trim()); return; }
+      filled.forEach(x => {
+        ensureWeek(x.n);
+        ensureDay(dayName || 'Day 1');
+        gridSplitParts(x.t).forEach(pt => addSets(name, parsePrescription(pt, unit), null, name + ' ' + pt));
+      });
+    });
+  } else if (header) {
+    const headKey = lines[hi].toLowerCase().replace(/\s+/g, ' ').trim();
+    // Week and day headings between tables ("Week 2", "Day 1" on lines of their own) are kept, before the first
+    // header and after it; the header row repeated over each table is skipped (WIDE-C02).
+    const heading = (line) => {
+      const cells = _sheetCells(line, delim).filter(x => x);
+      if (cells.length !== 1) return false;
+      const t = cells[0];
+      let m;
+      if ((m = t.match(/^(?:week|wk)\s*(\d+)\b/i))) { ensureWeek(+m[1]); const after = t.slice(m[0].length).replace(/^[\s:–\-,|]+/, ''); if (DAY_LINE.test(after)) ensureDay(after.replace(/[:\s]+$/, '')); return true; }
+      if (DAY_LINE.test(t) || /:$/.test(t)) { ensureDay(t.replace(/[:\s]+$/, '')); return true; }
+      return false;
+    };
+    lines.slice(0, hi).forEach(heading);
     lines.slice(hi + 1).forEach(line => {
+      if (line.toLowerCase().replace(/\s+/g, ' ').trim() === headKey) return;
+      if (header.week < 0 && heading(line)) return;
       const c = _sheetCells(line, delim);
       const get = (k) => (header[k] >= 0 ? (c[header[k]] || '').trim() : '');
       const wkTxt = get('week'), dayTxt = get('day'), name = get('ex');
@@ -17909,7 +17974,8 @@ function parseProgramSheet(text, opts) {
   const days = weeks.reduce((a, w) => a + w.days.length, 0);
   const exercises = weeks.reduce((a, w) => a + w.days.reduce((b, d) => b + d.exercises.length, 0), 0);
   const sets = weeks.reduce((a, w) => a + w.days.reduce((b, d) => b + d.exercises.reduce((c, e) => c + e.sets.length, 0), 0), 0);
-  const out = { name: opts.name || 'Imported program', weeks: weeks.sort((a, b) => a.number - b.number), warnings, unsure, stats: { weeks: weeks.length, days, exercises, sets } };
+  const out = { name: opts.name || 'Imported program', weeks: weeks.sort((a, b) => a.number - b.number), warnings, unsure, stats: { weeks: weeks.length, days, exercises, sets },
+    layout: across ? (across.guessed ? 'weeks-across-guessed' : 'weeks-across') : header ? 'columns' : 'lines' };
   // The fields the sheet used, so the builder shows them (columns in the sheet's own order).
   const sfDef = programSetFields(out);
   if (header && header.custom && header.custom.length) sfDef.cols = header.custom.map(x => x.name).filter(n => sfDef.cols.some(c => c.toLowerCase() === n.toLowerCase())).concat(sfDef.cols.filter(c => !header.custom.some(x => x.name.toLowerCase() === c.toLowerCase())));

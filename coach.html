@@ -3518,7 +3518,9 @@ async function importSaveTemplate(weeks, name, setFields, forAthlete) {
 window.importUseFor = importUseFor;
 window.importSaveTemplate = importSaveTemplate;
 
-function openSheetImport(athleteId) {
+// opts.text: a block pasted into the desk's grid with its exercise names (desk-program.js bgPaste), read here instead.
+function openSheetImport(athleteId, opts) {
+  opts = opts || {};
   const ath = athleteId ? ((Store.get().athletes || []).find(a => a.id === athleteId) || {}) : null;
   const first = ath ? (ath.name || 'lifter').split(' ')[0] : '';
   uiSheet(ath ? 'Bring a program in' : 'Bring your program in', (sheet, close) => {
@@ -3572,7 +3574,13 @@ function openSheetImport(athleteId) {
       if (!ta.value.trim()) return;
       if (!ok) { preview.appendChild(el('p', { class: 'imp-none' }, 'Nothing read yet. Each exercise needs sets and reps, like "Squat 3x5" or Sets and Reps columns.')); return; }
       const st = parsed.stats;
-      preview.appendChild(el('div', { class: 'imp-stats' }, st.weeks + (st.weeks === 1 ? ' week' : ' weeks') + ' · ' + st.days + (st.days === 1 ? ' day' : ' days') + ' · ' + st.exercises + ' exercises · ' + st.sets + ' sets'));
+      // Days a week (the most in any week), not days in all: "4 weeks · 2 days a week" is what the coach wrote.
+      const dpw = Math.max.apply(null, parsed.weeks.map(w => w.days.length).concat([0]));
+      const exw = Math.max.apply(null, parsed.weeks.map(w => w.days.reduce((n, d) => n + d.exercises.length, 0)).concat([0]));
+      preview.appendChild(el('div', { class: 'imp-stats' }, st.weeks + (st.weeks === 1 ? ' week' : ' weeks') + ' · ' + dpw + (dpw === 1 ? ' day' : ' days') + ' a week · ' + exw + (exw === 1 ? ' exercise' : ' exercises') + ' a week · ' + st.sets + ' sets in all'));
+      // How it was read (WIDE-C02): a sheet of weeks across says so, and a guess says it is one.
+      if (parsed.layout === 'weeks-across') preview.appendChild(el('p', { class: 'imp-how' }, 'Read as a sheet: exercises down, one column per week.'));
+      else if (parsed.layout === 'weeks-across-guessed') preview.appendChild(el('p', { class: 'imp-how is-guess', role: 'status' }, 'No week headings, so each column after the exercise is read as a week (' + st.weeks + ' weeks). If the columns mean something else, add a row of headings: Exercise, Week 1, Week 2.'));
       const d = parsed.weeks[0].days[0];
       if (d) {
         preview.appendChild(el('div', { class: 'imp-day' }, 'Week ' + parsed.weeks[0].number + ' · ' + d.name));
@@ -3609,6 +3617,7 @@ function openSheetImport(athleteId) {
       }
     };
     ta.addEventListener('input', paint);
+    if (opts.text) { ta.value = String(opts.text); paint(); }
     name.addEventListener('input', () => { if (parsed) parsed.name = name.value.trim() || 'Imported program'; });
     if (use) use.addEventListener('click', () => {
       const go = () => { close(); importUseFor(athleteId, parsed.weeks, name.value.trim() || 'Imported program', parsed.setFields || null, parsed.stats.sets); };

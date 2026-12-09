@@ -2,6 +2,8 @@
 //   1. a template applied to a lifter is reviewed before anything is saved: kilos scaled from the maxes it was written
 //      for, or cleared/kept as the coach chooses when it has none; loads over the lifter's max flagged; Send, then Undo
 //      (WIDE-C01).
+//   2. the five spreadsheet layouts a coach pastes are read as written, a guess says so, and a sheet pasted into the
+//      grid opens Bring a block in with it read (WIDE-C02).
 //   Later sections are added below with the audit ids they prove.
 // Needs a static server on the repo root and playwright-core with a Chromium (test/README.md):
 //   python3 -m http.server 4750 --bind 127.0.0.1 &
@@ -89,6 +91,40 @@ const hannah = (p) => p.evaluate(() => { const a = Store.get().athletes.find(x =
   const h2 = await hannah(p);
   ok('C01 the scaled block: no squat over her 91 kg', h2 && h2.squat.some(w => w > 0) && h2.squat.every(w => w <= 91), JSON.stringify(h2));
   ok('C01 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+// ---------- 2. WIDE-C02: the spreadsheets coaches have, pasted into Bring a block in and into the grid ----------
+{
+  const L = {
+    tabs: 'Exercise\tWeek 1\tWeek 2\tWeek 3\tWeek 4\nDay 1\t\t\t\t\nSquat\t3x5 @7\t3x5 @7.5\t3x4 @8\t3x3 @8.5\nPaused Squat\t3x4 70%\t3x4 72.5%\t3x3 75%\t2x3 77.5%\nDay 2\t\t\t\t\nBench\t4x5 @7\t4x5 @7.5\t4x4 @8\t3x3 @8.5\nRDL\t3x8 @7\t3x8 @7\t3x6 @7.5\t3x6 @8',
+    csv: 'Exercise,Week 1,Week 2,Week 3\nSquat,3x5 @7,3x5 @7.5,3x4 @8\nBench,4x5 @7,4x5 @7.5,4x4 @8',
+    cols: 'Week 1\nDay 1\nExercise\tSets\tReps\tLoad\tRPE\nSquat\t3\t5\t140\t7\nLeg Press\t3\t10\t\t8\nDay 2\nExercise\tSets\tReps\tLoad\tRPE\nBench\t4\t5\t100\t7\nWeek 2\nDay 1\nExercise\tSets\tReps\tLoad\tRPE\nSquat\t3\t5\t142.5\t7.5\nLeg Press\t3\t10\t\t8\nDay 2\nExercise\tSets\tReps\tLoad\tRPE\nBench\t4\t5\t102.5\t7.5',
+    lines: 'Week 1\nDay 1\nSquat 3x5 @7\nDay 2\nBench 4x5 @7\nWeek 2\nDay 1\nSquat 3x5 @7.5\nDay 2\nBench 4x5 @7.5',
+    long: 'Week\tDay\tExercise\tSets\tReps\tLoad\tRPE\n1\t1\tSquat\t3\t5\t140\t7\n1\t2\tBench\t4\t5\t100\t7\n2\t1\tSquat\t3\t5\t142.5\t7.5\n2\t2\tBench\t4\t5\t102.5\t7.5',
+  };
+  const want = { tabs: /^4 weeks · 2 days a week/, csv: /^3 weeks · 1 day a week/, cols: /^2 weeks · 2 days a week/, lines: /^2 weeks · 2 days a week/, long: /^2 weeks · 2 days a week/ };
+  const p = await page('coach.html?demo=1#programs');
+  await click(p, 'button.po-card', 'Hannah Berg');
+  await click(p, 'button', 'Bring a block in', 700);
+  for (const k of Object.keys(L)) {
+    await p.fill('.ui-sheet-veil textarea.imp-text', L[k]); await p.waitForTimeout(300);
+    const st = await p.evaluate(() => { const e = document.querySelector('.ui-sheet-veil .imp-stats'); return e ? e.innerText : (document.querySelector('.ui-sheet-veil .imp-none') || {}).innerText || ''; });
+    ok('C02 layout ' + k + ' reads as written', want[k].test(st), st);
+    if (k === 'tabs') { ok('C02 the sheet layout says how it was read', /one column per week/.test(await p.evaluate(() => (document.querySelector('.ui-sheet-veil .imp-how') || {}).innerText || ''))); await shot(p, 'c02-after-paste-tabs-1440'); }
+  }
+  await p.fill('.ui-sheet-veil textarea.imp-text', 'Squat\t3x5 @7\t3x5 @7.5\t3x4 @8\nBench\t4x5 @7\t4x5 @7.5\t4x4 @8');
+  await p.waitForTimeout(300);
+  ok('C02 no headings: it says it guessed, before anything is applied', /No week headings/.test(await p.evaluate(() => (document.querySelector('.ui-sheet-veil .imp-how') || {}).innerText || '')));
+  await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+  // The grid: Write a block, then paste a sheet with its exercise names.
+  await click(p, 'button', 'Write a block', 800);
+  await p.evaluate((txt) => { const t = document.querySelector('table.bg-t'); const dt = new DataTransfer(); dt.setData('text/plain', txt); t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, L.tabs);
+  await p.waitForTimeout(700);
+  const st = await p.evaluate(() => { const e = document.querySelector('.ui-sheet-veil .imp-stats'); return e ? e.innerText : ''; });
+  ok('C02 a sheet pasted into an empty grid opens Bring a block in, read', /^4 weeks/.test(st), st);
+  await shot(p, 'c02-after-gridpaste-1440');
+  ok('C02 no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();
 }
 

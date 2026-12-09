@@ -2766,8 +2766,20 @@
   }
   // Cells pasted at the picked cell: each read as typed; one that doesn't read and nothing is written (the reason says
   // which); an empty one clears; lifted cells stay. A paste that's wider or longer than the block says what it left.
+  // A whole sheet pasted (exercise names down the first column, prescriptions across, or a "Week 1, Week 2" header):
+  // a block coming in, not cells. It opens Bring a block in with the paste read, so the coach sees the weeks and
+  // days it understood before anything is written (WIDE-C02).
+  function bgSheetLike(text) {
+    var rows = tsvParse(text).filter(function (r) { return r.some(function (c) { return String(c || '').trim(); }); });
+    var rx = function (t) { t = String(t || '').trim(); if (!t || /^[\d.,]+$/.test(t) || typeof parsePrescription !== 'function') return false; var p = parsePrescription(t, 'kg'); return p.sets > 0 && p.reps > 0; };
+    if (rows.some(function (r) { return r.filter(function (c) { return /^(?:week|wk|w)\s*\.?\s*#?\s*\d{1,2}\b/i.test(String(c || '').trim()); }).length >= 2; })) return true;
+    var named = rows.filter(function (r) { var a = String(r[0] || '').trim(); return a && !rx(a) && r.slice(1).some(rx); }).length;
+    var withRx = rows.filter(function (r) { return r.some(rx); }).length;
+    return named > 0 && named >= withRx * 0.6;
+  }
   function bgPaste(text) {
     var prog = progOf(S.aid), G = S.bg;
+    if (bgSheetLike(text) && typeof openSheetImport === 'function') { bgMsg('That is a whole block: check how it reads, then use it'); openSheetImport(S.aid, { text: text }); return; }
     if (!prog || !G || !G.sel) return;
     var grid = tsvParse(text);
     if (!grid.length) return;
@@ -2780,7 +2792,7 @@
         if (ex && bgLocked(ex)) { kept++; continue; }
         if (!v) { if (ex) cells.push({ r: r, c: c, sets: null }); continue; }
         var rd = gridReadCell(v, S.aid, row.lift, prog);
-        if (rd.why) { bgMsg('Nothing pasted. ' + row.title + ', week ' + wn(prog, c) + ' ("' + v + '"): ' + rd.why + (j === 0 && /sets x reps/.test(rd.why) ? '. To bring in a whole sheet with its exercises, use Import in ⋯' : ''), true); return; }
+        if (rd.why) { bgMsg('Nothing pasted. ' + row.title + ', week ' + wn(prog, c) + ' ("' + v + '"): ' + rd.why + (j === 0 && /sets x reps/.test(rd.why) ? '. To bring in a whole sheet, paste it with its exercise names, or use Bring a block in' : ''), true); return; }
         cells.push({ r: r, c: c, sets: rd.sets });
       }
     }
@@ -2844,7 +2856,8 @@
     });
     t.addEventListener('paste', function (e) {
       if (e.target.closest && e.target.closest('.bg-in, .bg-addex-in')) return;
-      if (!G.sel || !e.clipboardData) return;
+      if (!e.clipboardData) return;
+      if (!G.sel) { var tx = e.clipboardData.getData('text/plain'); if (!bgSheetLike(tx)) { bgMsg('Pick a cell to paste into, or paste a whole sheet with its exercise names'); return; } e.preventDefault(); bgPaste(tx); return; }
       e.preventDefault();
       bgPaste(e.clipboardData.getData('text/plain'));
     });

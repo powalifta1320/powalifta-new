@@ -10939,6 +10939,9 @@ html.meet-mode-open, html.meet-mode-open body { overflow: hidden; }
 .imp-stats { font-size: var(--fs-sm, 14px); font-weight: 650; color: var(--text); font-variant-numeric: tabular-nums; }
 .imp-day { margin: 12px 0 6px; font-size: var(--fs-meta, 13px); font-weight: 600; color: var(--text-3); }
 .imp-none { font-size: var(--fs-sm, 14px); color: var(--text-3); }
+/* How a pasted sheet was read (WIDE-C02): weeks across, or a guess that says it is one. */
+.imp-how { margin: 4px 0 0; font-size: var(--fs-meta, 13px); line-height: 1.45; color: var(--text-3); }
+.imp-how.is-guess { color: var(--text); }
 .imp-skip { margin-top: 10px; font-size: var(--fs-meta, 13px); color: var(--text-3); }
 /* Lines read with a doubt (parseProgramSheet unsure): each line as written, the reason under it. */
 .imp-unsure { margin-top: 12px; padding: 12px 14px; border-radius: var(--r-ctl); background: var(--fill-1); }

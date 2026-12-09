@@ -13021,6 +13021,49 @@ group('lifter daily (lifter-daily.js)');
   });
 })();
 
+group('the spreadsheets coaches have, pasted (parseProgramSheet, WIDE-C02)');
+(() => {
+  const P = (t) => parseProgramSheet(t, { unit: 'kg' });
+  const shape = (r) => r.weeks.map(w => 'W' + w.number + ':' + w.days.map(d => d.name + '=' + d.exercises.map(e => (e.exerciseName || e.variant + ' ' + e.lift) + ' ' + e.sets.length + 'x' + (e.sets[0] || {}).reps).join('+')).join('|')).join(' / ');
+  const WIDE_TABS = 'Exercise\tWeek 1\tWeek 2\tWeek 3\tWeek 4\nDay 1\t\t\t\t\nSquat\t3x5 @7\t3x5 @7.5\t3x4 @8\t3x3 @8.5\nPaused Squat\t3x4 70%\t3x4 72.5%\t3x3 75%\t2x3 77.5%\nDay 2\t\t\t\t\nBench\t4x5 @7\t4x5 @7.5\t4x4 @8\t3x3 @8.5\nRDL\t3x8 @7\t3x8 @7\t3x6 @7.5\t3x6 @8';
+  test('1. exercises down, weeks across, from Sheets (tabs): four weeks, two days, each week its own cell', () => {
+    const r = P(WIDE_TABS);
+    eq(r.stats.weeks, 4); eq(r.stats.days, 8); eq(r.layout, 'weeks-across');
+    eq(r.weeks[0].days.map(d => d.name).join(','), 'Day 1,Day 2');
+    const sq = r.weeks[2].days[0].exercises[0];
+    eq(sq.lift, 'squat'); eq(sq.sets.length, 3); eq(sq.sets[0].reps, 4); eq(sq.sets[0].rpe, 8);
+    eq(r.weeks[3].days[0].exercises[1].sets[0].pct, 77.5);
+    eq(r.warnings.length, 0, r.warnings.join(' | '));
+  });
+  test('2. the same as CSV: three weeks stay three weeks (never stacked into week 1); quoted cells keep their parts', () => {
+    const r = P('Exercise,Week 1,Week 2,Week 3\nSquat,3x5 @7,3x5 @7.5,3x4 @8\nBench,4x5 @7,4x5 @7.5,4x4 @8');
+    eq(r.stats.weeks, 3); eq(r.weeks[0].days[0].exercises[0].sets.length, 3); eq(r.weeks[1].days[0].exercises[0].sets[0].rpe, 7.5);
+    const q = P('Exercise,Week 1,Week 2\nDay 1,,\nSquat,"1x3 @8, 3x5 75%","1x2 @8, 3x4 78%"');
+    eq(q.weeks[0].days[0].exercises.length, 1, 'one squat, two parts'); eq(q.weeks[0].days[0].exercises[0].sets.length, 4); eq(q.weeks[1].days[0].exercises[0].sets[1].pct, 78);
+  });
+  test('2b. no week headings: each column read as a week, and the read says it guessed', () => {
+    const r = P('Squat\t3x5 @7\t3x5 @7.5\t3x4 @8\nPaused Squat\t3x4 70%\t3x4 72.5%\t3x3 75%\nLeg press\t3x10\t3x10\t3x10');
+    eq(r.layout, 'weeks-across-guessed', JSON.stringify(r.stats) + r.warnings.join('|')); eq(r.stats.weeks, 3); eq(r.weeks[1].days[0].exercises.length, 3);
+  });
+  test('3. column tables with Week and Day lines between them: every week and day kept, repeated headers skipped', () => {
+    const t = 'Week 1\nDay 1\nExercise\tSets\tReps\tLoad\tRPE\nSquat\t3\t5\t140\t7\nPaused Squat\t3\t4\t70%\t\nLeg Press\t3\t10\t\t8\nDay 2\nExercise\tSets\tReps\tLoad\tRPE\nBench\t4\t5\t100\t7\nClose Grip Bench\t3\t8\t85\t\nWeek 2\nDay 1\nExercise\tSets\tReps\tLoad\tRPE\nSquat\t3\t5\t142.5\t7.5\nPaused Squat\t3\t4\t72.5%\t\nLeg Press\t3\t10\t\t8\nDay 2\nExercise\tSets\tReps\tLoad\tRPE\nBench\t4\t5\t102.5\t7.5\nClose Grip Bench\t3\t8\t87.5\t';
+    const r = P(t);
+    eq(r.stats.weeks, 2); eq(r.weeks[0].days.map(d => d.name).join(','), 'Day 1,Day 2'); eq(r.weeks[1].days.map(d => d.name).join(','), 'Day 1,Day 2');
+    eq(r.weeks[1].days[0].exercises[0].sets[0].weight, 142.5); eq(r.weeks[0].days[1].exercises.length, 2);
+    eq(r.warnings.length, 0, r.warnings.join(' | ')); eq(r.layout, 'columns');
+  });
+  test('4. plain lines and 5. one long table with Week and Day columns still read as before', () => {
+    const a = P('Week 1\nDay 1\nSquat 3x5 @7\nPaused squat 3x4 70%\nDay 2\nBench 4x5 @7\nWeek 2\nDay 1\nSquat 3x5 @7.5\nPaused squat 3x4 72.5%\nDay 2\nBench 4x5 @7.5');
+    eq(a.stats.weeks, 2); eq(a.stats.days, 4); eq(a.layout, 'lines');
+    const b = P('Week\tDay\tExercise\tSets\tReps\tLoad\tRPE\n1\t1\tSquat\t3\t5\t140\t7\n1\t2\tBench\t4\t5\t100\t7\n2\t1\tSquat\t3\t5\t142.5\t7.5\n2\t2\tBench\t4\t5\t102.5\t7.5');
+    eq(shape(b), 'W1:Day 1=Competition squat 3x5|Day 2=Competition bench 4x5 / W2:Day 1=Competition squat 3x5|Day 2=Competition bench 4x5');
+  });
+  test('the importer\'s own sample grid (import-core SAMPLES.grid) reads through the paste box too', () => {
+    const r = P(ImportCore.SAMPLES.grid.text);
+    eq(r.stats.weeks, 4); eq(r.weeks[0].days.length, 2); eq(r.weeks[0].days[0].exercises[0].sets.length, 4);
+  });
+})();
+
 group('a template fitted to the lifter (coach-template-fit.js, WIDE-C01)');
 (() => {
   const TF = window.TemplateFit || globalThis.TemplateFit;
