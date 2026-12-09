@@ -560,7 +560,10 @@ function scan([isApp, t44, under]) {   // under: the colour behind a page scanne
     // Visually hidden on purpose (a screen-reader label in a 1px clipped box).
     if (p.clientWidth <= 1 && p.clientHeight <= 1 && cs(p).position === 'absolute') continue;
     const rg = document.createRange(); rg.selectNodeContents(n);
-    [...rg.getClientRects()].forEach(r0 => { const r = visRect(p, r0); if (r && r.r - r.l > 2 && r.b - r.t > 4) texts.push({ n, p, r, layer: layerOf(p), s: n.textContent.trim().slice(0, 30) }); });
+    // Text clipped by its own box (a line clamp's hidden lines: overflow hidden on the text's parent) is not on screen
+    // (LOOK-20, 9 Dec: a 3-line clamp's laid-out 4th line was reported over the line under the box).
+    const ps = cs(p), pb = (ps.overflowX !== 'visible' || ps.overflowY !== 'visible') ? p.getBoundingClientRect() : null;
+    [...rg.getClientRects()].forEach(r0 => { let r = visRect(p, r0); if (r && pb) { if (ps.overflowY !== 'visible') { r.t = Math.max(r.t, pb.top); r.b = Math.min(r.b, pb.bottom); } if (ps.overflowX !== 'visible') { r.l = Math.max(r.l, pb.left); r.r = Math.min(r.r, pb.right); } } if (r && r.r - r.l > 2 && r.b - r.t > 4) texts.push({ n, p, r, layer: layerOf(p), s: n.textContent.trim().slice(0, 30) }); });
   }
   const seen = new Set();
   for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length; j++) {
