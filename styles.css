@@ -10655,16 +10655,26 @@ body.powa-app .pb-ex-edit .uniform-cell input { min-height: 40px; background: va
 .pb-add-ex2 svg { width: 17px; height: 17px; }
 .pb-add-ex2:active { background: var(--fill-1); }
 /* -- Solo builder fixes (9 Dec audit WIDE-B): 44 pt targets, logged sets, last week, the bar over the keyboard -- */
-body.powa-app .builder-main .uniform-cell input.sb-num { min-height: 44px; }   /* B17: the boxes were 40-42 high */
-.sb-num.is-bad { border-color: var(--soft-alert, #ff8f80) !important; box-shadow: inset 0 0 0 1px var(--soft-alert, #ff8f80); }
+body.powa-app .builder-main .uniform-cell input.sb-num { height: 44px; min-height: 44px; }   /* B17: the boxes were 40-42 high */
+body.powa-app .builder-main .uniform-cell input.sb-num.is-bad { border-color: var(--soft-alert, #ff8f80); box-shadow: inset 0 0 0 1px var(--soft-alert, #ff8f80); color: var(--soft-alert, #ff8f80); }
+body.powa-app .builder-main .sb-blk.is-done .uniform-cell input.sb-num, body.powa-app .builder-main .sb-cardio.is-done input.sb-num { color: var(--text-3); background: transparent; }
 .sb-num { scroll-margin-bottom: 120px; }   /* the bar over the keyboard never covers the box with the caret */
-body.powa-app .builder-main .uniform-row > .sb-x { flex: none; width: 44px; height: 44px; margin: 0 -6px 0 auto; }   /* B17: 32 px, a finger's width from RPE */
-.sb-blk.is-done .sb-num { color: var(--text-3); }
-.sb-done { flex: none; display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: var(--fs-meta, 13px); font-weight: 600; color: var(--ok); }
-.sb-done svg { width: 14px; height: 14px; }
+body.powa-app .builder-main .uniform-row > .sb-x { flex: none; width: 44px; height: 44px; margin: 0 0 0 auto; }   /* B17: 32 px, a finger's width from RPE */
+/* The row's columns with a 44 pt x: 44 + 12 + 44 + load + 52 + 44 and 6 px gaps fit the 301 px row at 375 (52/14/52/64/60/32 at 8 px did not). */
+body.powa-app #fullProgram .builder-main .uniform-head,
+body.powa-app #fullProgram .builder-main .uniform-row { grid-template-columns: 44px 12px 44px minmax(56px, 1fr) 52px 44px; column-gap: 6px; }
+body.powa-app #fullProgram .builder-main .uniform-row > :is(.sb-x, .sb-done) { margin-right: -8px; }   /* the x's centre under the exercise's ... (measured: 8 px left of it) */
+.sb-done { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: 0 0 0 auto; color: var(--ok); }   /* where the x sits on an open row */
+.sb-done svg { width: 18px; height: 18px; }
 .sb-prev { margin: -2px 0 6px; font-size: var(--fs-meta, 13px); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .pb-ex-edit .pb-add-block { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; margin-left: -4px; }
-body.powa-app .builder-main .sb-cardio .uniform-grp:first-child .uniform-lbl.sb-unit { display: inline; }   /* B13: min and km written beside the boxes */
+/* B13: cardio in the same row, three boxes and the x, each with its unit written beside it */
+body.powa-app #fullProgram .builder-main .uniform-row.sb-cardio { grid-template-columns: repeat(3, minmax(0, 1fr)) 44px; column-gap: 8px; }
+body.powa-app .builder-main .sb-cardio .uniform-cell { display: flex; align-items: center; gap: 6px; }
+body.powa-app .builder-main .sb-cardio .uniform-cell .uniform-lbl { display: inline; flex: none; text-transform: none; letter-spacing: 0; font-size: var(--fs-meta, 13px); font-weight: 600; color: var(--text-3); }
+body.powa-app .builder-main .sb-cardio .uniform-cell input.sb-num { flex: 1 1 auto; min-width: 0; width: 100%; }
+body.powa-app .builder-main .sb-cardio > .sb-x, body.powa-app .builder-main .sb-cardio > .sb-done { grid-column: 4; }
+.sb-cardio-head { display: none !important; }
 body.powa-app .builder-aside .week-nav .week-tab { min-height: 44px; }
 body.powa-app .builder-aside .week-nav .week-tab.week-add { min-width: 44px; justify-content: center; }
 .sb-save { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--text-3); }
@@ -10679,8 +10689,7 @@ body.powa-app .builder-aside .week-nav .week-tab.week-add { min-width: 44px; jus
   background: var(--bg-1); border-top: 1px solid var(--line); }
 .sb-keybar.on { display: flex; }
 html:not(.sb-kb-on) .sb-keybar { display: none; }
-@media (max-width: 900px) { html.sb-kb-on .sidebar { visibility: hidden; } }   /* the bar takes the tab bar's place while a box is being typed in */
-html.native.sb-kb-on .sidebar { visibility: hidden; }
+html.sb-kb-on #bottomTabs { visibility: hidden; }   /* the bar takes the tab bar's place while a box is being typed in */
 .sb-kb-btn { flex: none; width: 44px; height: 44px; border: 0; border-radius: var(--r-ctl); background: var(--fill-3); color: var(--text); font: inherit; font-size: 22px; font-weight: 600; -webkit-tap-highlight-color: transparent; }
 .sb-kb-btn:active, .sb-kb-next:active { background: var(--fill-4); }
 .sb-kb-msg { flex: 1; min-width: 0; text-align: center; font-size: var(--fs-meta, 13px); line-height: 1.3; color: var(--text-2); }

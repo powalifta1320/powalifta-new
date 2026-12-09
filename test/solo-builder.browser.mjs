@@ -161,7 +161,7 @@ const tapRow = async (page, title) => page.locator('.aex-list .ui-row').filter({
   ok('delete day, then Undo (B05)', days1 === days0 - 1 && days2 === days0, [days0, days1, days2].join(' → '));
   // logged sets: marked, read-only, asked before a delete (B06)
   await page.evaluate(() => { _selfBuilderActiveWeek = 0; const ex = sbProg().weeks[0].days[0].exercises[0]; ex.sets[0].completed = true; ex.sets[0].completedAt = todayISO(); window._sbOpen = new Set([ex.id]); renderSelfBuilder(); });
-  const lg = await page.evaluate(() => { const r = document.querySelector('#fullProgram .pb-ex.is-open'); return { done: r.querySelectorAll('.sb-blk.is-done').length, ro: r.querySelector('.sb-blk.is-done .sb-num').readOnly, mark: r.querySelector('.sb-done') && r.querySelector('.sb-done').textContent }; });
+  const lg = await page.evaluate(() => { const r = document.querySelector('#fullProgram .pb-ex.is-open'); return { done: r.querySelectorAll('.sb-blk.is-done').length, ro: r.querySelector('.sb-blk.is-done .sb-num').readOnly, mark: r.querySelector('.sb-done') && r.querySelector('.sb-done').getAttribute('aria-label') }; });
   ok('a logged set is marked Logged and read-only', lg.done === 1 && lg.ro && lg.mark === 'Logged', JSON.stringify(lg));
   await page.locator('#fullProgram .sb-blk.is-done .sb-num[data-field="reps"]').tap();
   await page.waitForTimeout(80);

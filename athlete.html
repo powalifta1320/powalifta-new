@@ -9861,7 +9861,9 @@ function buildSbExercise(prog, wi, day, di, ex, ei) {
   const prevEx = prevWk ? SoloBuilder.matchPrev(prevWk, di, ex) : null;
   const prevBlocks = prevEx ? groupSets(prevEx.sets) : [];
   const u = unitLabel();
-  const locked = SoloBuilder.loggedCount(ex.sets) > 0 && !_sbUnlocked().has(ex.id);
+  const nLogged = SoloBuilder.loggedCount(ex.sets);
+  const locked = nLogged > 0 && !_sbUnlocked().has(ex.id);
+  if (nLogged) edit.appendChild(el('div', { class: 'pb-last sb-logged-line' }, nLogged + ' of ' + ex.sets.length + (ex.sets.length === 1 ? ' set' : ' sets') + ' logged'));
   if (ex.lift === 'cardio') {
     const colHead = el('div', { class: 'uniform-head sb-cardio-head', 'aria-hidden': 'true' });
     edit.appendChild(colHead);
@@ -9924,7 +9926,7 @@ function _sbBlockRow(exId, blk, rows, locked, prevBlk, prevWeekNo) {
   rpeWrap.appendChild(box('rpe', 'RPE', blk.rpe == null ? '' : blk.rpe, 'decimal'));
   grpLoad.appendChild(rpeWrap);
   if (blk.done) {
-    tplRow.appendChild(el('span', { class: 'sb-done', title: 'Logged', html: ICONS.check + '<span>Logged</span>' }));
+    tplRow.appendChild(el('span', { class: 'sb-done', role: 'img', 'aria-label': 'Logged', title: 'Logged', html: ICONS.check }));
   } else {
     const xBtn = el('button', { class: 'btn-icon sb-x', type: 'button', 'aria-label': 'Remove these sets', title: 'Remove these sets', html: ICONS.x });
     xBtn.addEventListener('click', () => sbDeleteBlock(exId, blk));
@@ -9954,7 +9956,7 @@ function _sbCardioRow(exId, set, si, locked) {
   g1.appendChild(cell('km', 'Distance in km', set.reps || '', 'decimal', 'km'));
   g2.appendChild(cell('rpe', 'RPE', set.rpe == null ? '' : set.rpe, 'decimal', '', 'RPE'));
   r.appendChild(g1); r.appendChild(g2);
-  if (blk.done) r.appendChild(el('span', { class: 'sb-done', title: 'Logged', html: ICONS.check + '<span>Logged</span>' }));
+  if (blk.done) r.appendChild(el('span', { class: 'sb-done', role: 'img', 'aria-label': 'Logged', title: 'Logged', html: ICONS.check }));
   else {
     const x = el('button', { class: 'btn-icon sb-x', type: 'button', 'aria-label': 'Remove bout', html: ICONS.x });
     x.addEventListener('click', () => sbDeleteBlock(exId, blk));

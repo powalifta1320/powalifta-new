@@ -36,7 +36,7 @@
     var say = {
       sets: 'Sets: a whole number, 1 to 50',
       reps: 'Reps: a whole number, 1 to 100',
-      rpe: 'RPE: 5 to 10, in halves (7.5). Blank is fine',
+      rpe: 'RPE: 5 to 10, in halves',
       load: 'Load: 0 to ' + max + ' ' + u,
       minutes: 'Minutes: 1 to 600',
       km: 'Distance: 0 to 500 km'
