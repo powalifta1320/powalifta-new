@@ -254,6 +254,14 @@ for (const n of NAMES) {
     ok(b.effects.length > 1, 'baseline did nothing');
   });
 }
+await t('apple-iap: a refused purchase is logged with its reason, never the user (9 Dec audit PAY-15)', async () => {
+  LOGS.length = 0;
+  const r = await call('guarded', 'apple-iap', TOK.aal2, FACTORS.verified);
+  eq([r.status, r.body.error], [400, 'invalid_transaction']);
+  const line = LOGS.find(l => /apple-iap: refused/.test(l));
+  ok(line, 'a log line: ' + JSON.stringify(LOGS));
+  ok(!LOGS.join(' ').includes(COACH), 'no user id in the log');
+});
 await t('delete-account: the gap was real, and is closed', async () => {
   const before = await call('baseline', 'delete-account', TOK.aal1, FACTORS.verified);
   ok(before.status === 200 && before.effects.includes('auth:deleteUser:' + COACH), 'without the guard the account is erased at aal1: ' + JSON.stringify(before.effects));

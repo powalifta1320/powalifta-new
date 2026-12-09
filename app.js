@@ -2386,6 +2386,23 @@ function buildCheckoutUrl(tier, user, period) {
   return base + '?' + params.toString();
 }
 
+// May a marketplace listing show Buy program? Pure. `check` = { testMode, priceCents } as the admin recorded them on the
+// listing (sql/migration-marketplace-checkout-check-2026-12-09.sql; null before that runs), `host` the page's host.
+// On powalifta.com only a checkout checked live that charges the listing's own price sells (9 Dec audit PAY-08: the
+// one listing sold through a TEST checkout at $79.99 while it said $79.00). Elsewhere (a local copy, staging) a test
+// checkout may be tried, and says so. A price that differs from the listing's never sells. → { ok, test?, why? }
+function marketCheckoutState(program, check, host) {
+  const url = String((program && program.lsCheckoutUrl) || '');
+  if (!/^https:\/\/[a-z0-9-]+\.lemonsqueezy\.com\/checkout\/buy\/[\w-]+/i.test(url)) return { ok: false, why: 'no_checkout' };
+  const live = /(^|\.)powalifta\.com$/i.test(String(host || ''));
+  const c = check || {};
+  const price = Number(program.priceCents);
+  if (c.priceCents != null && Number(c.priceCents) !== price) return { ok: false, why: 'price_mismatch' };
+  if (c.testMode === true) return live ? { ok: false, why: 'test_mode' } : { ok: true, test: true };
+  if (live && (c.testMode !== false || c.priceCents == null)) return { ok: false, why: 'unchecked' };
+  return { ok: true };
+}
+
 // Can this browser open the web checkout? Always once the store is live; before
 // that only testers (the server ignores test-mode payments from anyone else).
 function _lsCheckoutOpen(u) {
@@ -2446,8 +2463,19 @@ function getCurrentTierLimit() {
 function getAthleteCount(coachId) {
   return Store.get().athletes.filter(a => a.coachId === coachId).length;
 }
+// An unused invite holds a seat for 60 days, then lapses: the server's rule (guard_invite_seats, invite_preview and
+// the claim count only invites created in the last 60 days; coach-report.js INVITE_DAYS). 9 Dec audit PAY-07: the
+// screens counted every unused invite, so a coach with old ones was told the plan was full when it wasn't. Pure.
+const INVITE_SEAT_DAYS = 60;
+function inviteHoldsSeat(inv, nowMs) {
+  if (!inv || inv.used) return false;
+  const at = typeof inv.createdAt === 'number' ? inv.createdAt : Date.parse(inv.createdAt || '');
+  if (!isFinite(at) || at <= 0) return true;   // no date: count it, as the server would a new one
+  return at > (nowMs == null ? Date.now() : nowMs) - INVITE_SEAT_DAYS * 864e5;
+}
 function getPendingInviteCount(coachId) {
-  return Store.get().invites.filter(i => i.coachId === coachId && !i.used).length;
+  const now = Date.now();
+  return Store.get().invites.filter(i => i.coachId === coachId && inviteHoldsSeat(i, now)).length;
 }
 // "Occupied slots" = athletes already signed up + pending invites that could turn into athletes.
 // We cap on this so a coach can't generate more codes than their plan allows.
@@ -2530,6 +2558,7 @@ function openUpgradeModal(reason) {
     if (reason === 'cap') toast('You\'ve reached your lifter limit.');
     return;
   }
+  if (document.getElementById('tourOverlay')) endTour(false);   // the tour would sit above the picker (PAY-16)
   ensureUpgradeModal();
   _planWait = null;
   _showUpgradeChoose();
@@ -2563,7 +2592,9 @@ function openUpgradeModal(reason) {
     : lsSub
       ? 'Switch plans in the secure billing portal. Your new limit applies here the moment it\'s confirmed.'
       : canCheckout
-        ? 'Secure checkout by Lemon Squeezy' + (LS_CHECKOUT_LIVE ? '' : ' (test mode: use the 4242 test card)') + '. Your plan switches on here the moment it\'s paid.'
+        ? 'Secure checkout by Lemon Squeezy' + (LS_CHECKOUT_LIVE ? '' : ' (test mode: use the 4242 test card)') + '. Your plan switches on here the moment it\'s paid.' +
+          // The webhook matches a payment to the account by the checkout email (9 Dec audit PAY-09).
+          (u.email ? ' Keep ' + u.email + ' as the email at checkout: that is how the payment finds your account.' : '')
         : 'Coach plans are on sale now in the POWALIFTA iPhone app: You → Plan & billing. Web checkout opens soon.';
 
   const tiers = [
@@ -2660,7 +2691,8 @@ function _awaitPlanChange(tierKey, via) {
     status.textContent = 'Checking…';
     await refreshMyPlan(true);
     check.disabled = false;
-    if (_planWait && _planWait.token === token) status.textContent = 'Not through yet. Payments usually land within a minute.';
+    if (_planWait && _planWait.token === token) status.textContent = 'Not through yet. Payments usually land within a minute.' +
+      (via === 'portal' ? '' : ' If you changed the email at checkout, contact support and we\'ll switch your plan on.');
   });
   row.appendChild(back);
   row.appendChild(check);
@@ -2746,6 +2778,8 @@ async function openNativePaywall(reason) {
   const u = getCurrentUser();
   if (!u) return;
   if (window._demoMode) { toast('Preview only in demo mode.'); return; }
+  // The first-run tour sits above every modal and takes its taps (9 Dec audit PAY-16): close it, unfinished.
+  if (document.getElementById('tourOverlay')) endTour(false);
   ensureIapPaywall();
   const grid = document.getElementById('iapPaywallTiers');
   const current = getCurrentTier();
@@ -2838,46 +2872,92 @@ async function iapBuy(productId, btn) {
   if (btn) { btn.disabled = true; btn.textContent = 'Waiting for App Store…'; }
   const done = () => { if (btn) { btn.disabled = false; btn.textContent = label; } };
   const chosen = (IAP_TIER_META[productId] || {}).key;
+  let purchased = false;
   try {
     const res = await PowaNative.iapPurchase(productId, u.id);
     if (res.state === 'cancelled') { done(); return; }
     if (res.state === 'pending') { done(); toast('Purchase pending approval. Your plan switches on once it\'s approved.'); return; }
     if (res.state !== 'purchased' || !res.jws) { done(); iapFailNote(res, productId); return; }
+    // Apple has charged from here on: never "nothing was charged" again, and keep the transaction on this
+    // device until the server takes it (syncAppleEntitlements sends it again at every launch and resume).
+    purchased = true;
+    _iapKeepPending(u.id, productId, res.jws);
     if (btn) btn.textContent = 'Activating…';
     // What the device is entitled to now is the truth: an upgrade applies at once, a
     // downgrade only at renewal (StoreKit may hand back the new, lower plan's transaction).
     let sync = await syncAppleEntitlements(true);
     if (!sync || (!sync.ok && !/web_billing_active|account_mismatch/.test(String(sync.reason || '')))) sync = await DB.appleIapSync(res.jws);
-    if (sync.ok) {
-      await refreshMyPlan(true);
+    if (sync && sync.ok) await refreshMyPlan(true);
+    const out = iapAfterPurchase(sync, chosen, getCurrentTier());
+    if (out.kind === 'on' || out.kind === 'later') {
       closeModal('iapPaywallModal');
-      let now = getCurrentTier();
-      if (now === 'free' && sync.tier && TIER_LIMITS[sync.tier]) now = sync.tier;   // the re-read failed: the server's answer
-      if (chosen && now !== chosen && TIER_RANK[chosen] < TIER_RANK[now]) {
-        toast((TIER_LABELS[chosen] || chosen) + ' starts at your next renewal. ' + (TIER_LABELS[now] || now) + ' stays on until then.');
-      } else if (chosen && now === chosen && await _billingChangeLater(productId)) {
-        // Same plan, other billing: Apple switches it at the renewal.
+      // Same plan, other billing: Apple switches it at the renewal.
+      if (out.kind === 'on' && await _billingChangeLater(productId)) {
         toast((TIER_LABELS[chosen] || chosen) + ' ' + ((IAP_TIER_META[productId] || {}).period === 'year' ? 'yearly' : 'monthly') + ' billing starts at your next renewal.');
-      } else {
-        toast('You\'re on ' + (TIER_LABELS[now] || now) + '. Welcome aboard.');
-      }
-    } else if (sync.reason === 'web_billing_active') {
-      done();
-      toast('Your plan is already billed outside the App Store. To avoid paying twice, cancel this subscription in ' + APPLE_MANAGE_STEPS + '.');
-    } else if (sync.reason === 'account_mismatch') {
-      done();
-      toast('This Apple ID\'s subscription belongs to a different POWALIFTA account. Log in with that account to use it.');
-    } else {
-      // Apple has the purchase: keep sending this device's entitlements until the
-      // server takes it (syncAppleEntitlements retries with backoff).
-      done();
-      toast('Purchased. Your plan switches on in a moment.');
-      syncAppleEntitlements(true);
+      } else toast(out.text);
+      return;
     }
+    done();
+    toast(out.text, 9000);
+    _iapRecord(out, sync, productId);
+    if (out.retry) syncAppleEntitlements(true);
   } catch (e) {
-    done(); iapFailNote({ state: 'error', message: String((e && e.message) || e) }, productId);
+    done();
+    if (!purchased) { iapFailNote({ state: 'error', message: String((e && e.message) || e) }, productId); return; }
+    const out = iapAfterPurchase({ ok: false, reason: 'client_error: ' + String((e && e.message) || e) }, chosen, 'free');
+    toast(out.text, 9000);
+    _iapRecord(out, null, productId);
+    syncAppleEntitlements(true);
   }
 }
+
+// After Apple completed a purchase: what the server's answer means for the coach. Pure. `sync` is
+// DB.appleIapSync's (or syncAppleEntitlements') answer, `chosen` the plan bought, `now` the plan in force
+// after re-reading the profile. Kinds: 'on' (the plan is on), 'later' (a downgrade, from the next renewal),
+// 'elsewhere' (billed on the web too), 'other_account', 'not_active' (Apple has it, the server didn't take
+// it: kept and sent again). An "ok" from the server that left the plan below the one bought (apple-iap's
+// unchanged: 'older_than_last_event') is 'not_active', never a welcome on Free (9 Dec audit PAY-03, PAY-04).
+const IAP_NOT_ACTIVE_TEXT = 'Your purchase went through with Apple, but your plan isn\'t on yet. We\'ll keep trying. If it\'s still not on in an hour, tap Restore Purchases or contact support.';
+function iapAfterPurchase(sync, chosen, now) {
+  const rank = (t) => TIER_RANK[t] || 0;
+  const label = (t) => TIER_LABELS[t] || t;
+  const why = String((sync && (sync.reason || sync.unchanged)) || (sync ? '' : 'no answer'));
+  if (sync && sync.ok) {
+    let tier = Object.prototype.hasOwnProperty.call(TIER_LIMITS, now) ? now : 'free';
+    // The re-read failed or came back first: a plan the server has just written (it says until when) counts.
+    if (sync.expiresAt && TIER_LIMITS[sync.tier] && rank(sync.tier) > rank(tier)) tier = sync.tier;
+    if (chosen && rank(tier) > rank(chosen)) return { kind: 'later', text: label(chosen) + ' starts at your next renewal. ' + label(tier) + ' stays on until then.' };
+    if (tier !== 'free' && (!chosen || tier === chosen)) return { kind: 'on', text: 'You\'re on ' + label(tier) + '. Welcome aboard.' };
+    return { kind: 'not_active', text: IAP_NOT_ACTIVE_TEXT, retry: true, reason: 'ok_but_' + tier + (why ? ' (' + why + ')' : '') };
+  }
+  if (why === 'web_billing_active') return { kind: 'elsewhere', reason: why, text: 'Your plan is already billed outside the App Store. To avoid paying twice, cancel this subscription in ' + APPLE_MANAGE_STEPS + '.' };
+  if (why === 'account_mismatch') return { kind: 'other_account', reason: why, text: 'This Apple ID\'s subscription belongs to a different POWALIFTA account. Log in with that account to use it.' };
+  if (why === 'coach_only') return { kind: 'not_active', reason: why, text: 'Your purchase went through with Apple, but plans are for coach accounts and this one isn\'t a coach. Contact support and we\'ll sort it out.' };
+  return { kind: 'not_active', text: IAP_NOT_ACTIVE_TEXT, retry: true, reason: why || 'unknown' };
+}
+// A purchase Apple completed that the plan didn't follow: kept on record (error-log.js forwards it to client_errors)
+// with the server's own answer, so the owner can read why without the phone.
+function _iapRecord(out, sync, productId) {
+  try {
+    if (window.__powaWarn) window.__powaWarn('iap purchased, plan not on: ' + String(out.reason || out.kind).slice(0, 160),
+      { productId, kind: out.kind, reason: out.reason || null, server: sync ? { ok: !!sync.ok, reason: sync.reason || null, tier: sync.tier || null, unchanged: sync.unchanged || null } : null });
+  } catch (e) {}
+}
+// The transaction Apple just completed, kept on this device until the server takes it. StoreKit lists a live
+// subscription among the entitlements anyway; this covers the moments it doesn't (still loading, an older shell).
+const IAP_PENDING_KEY = 'powa-iap-pending';
+function _iapKeepPending(uid, productId, jws) {
+  try { localStorage.setItem(IAP_PENDING_KEY, JSON.stringify({ uid, productId, jws, at: Date.now() })); } catch (e) {}
+}
+function _iapPending(uid) {
+  try {
+    const p = JSON.parse(localStorage.getItem(IAP_PENDING_KEY) || 'null');
+    if (!p || !p.jws || p.uid !== uid) return null;
+    if (Date.now() - Number(p.at || 0) > 35 * 864e5) { localStorage.removeItem(IAP_PENDING_KEY); return null; }
+    return p;
+  } catch (e) { return null; }
+}
+function _iapDropPending() { try { localStorage.removeItem(IAP_PENDING_KEY); } catch (e) {} }
 
 // A purchase the App Store refused before it began (9 Dec: 1.5 said only "Purchase didn't complete", with Apple's
 // sheet never shown, so nobody could tell why). Says what Apple answered, and keeps it on record (error-log.js,
@@ -2949,19 +3029,31 @@ async function iapRestorePurchases(btn) {
       toast(r.synced === false ? 'Couldn\'t reach the App Store. Try again.' : 'No active subscription found for this Apple ID.');
       return;
     }
-    let mismatch = false;
+    let mismatch = false, notOn = null;
     for (const ent of ents) {
       const sync = await DB.appleIapSync(ent.jws);
       if (sync.ok) {
         await refreshMyPlan(true);
+        // An "ok" that left the plan on Free is not a restore (9 Dec audit PAY-04).
+        const out = iapAfterPurchase(sync, null, getCurrentTier());
+        if (out.kind !== 'on') { notOn = { out, sync, productId: ent.productId }; continue; }
         closeModal('iapPaywallModal');
         toast('Subscription restored: you\'re on ' + (TIER_LABELS[getCurrentTier()] || getCurrentTier()) + '.');
         done(); return;
       }
       if (sync.reason === 'account_mismatch') mismatch = true;
+      else if (!notOn && !/expired|revoked|unknown_product/.test(String(sync.reason || ''))) notOn = { out: iapAfterPurchase(sync, null, 'free'), sync, productId: ent.productId };
     }
     done();
-    toast(mismatch ? 'That subscription belongs to a different POWALIFTA account.' : 'Couldn\'t restore. Try again later.');
+    if (mismatch) { toast('That subscription belongs to a different POWALIFTA account.'); return; }
+    // Apple has a live subscription for this Apple ID that the server didn't take: say so, keep it on record.
+    if (notOn) {
+      toast(notOn.out.kind === 'not_active' ? 'Apple has a subscription for this Apple ID, but your plan isn\'t on yet. We\'ll keep trying. If it\'s still not on in an hour, contact support.' : notOn.out.text, 9000);
+      _iapRecord(notOn.out, notOn.sync, notOn.productId);
+      syncAppleEntitlements(true);
+      return;
+    }
+    toast('Couldn\'t restore. Try again later.');
   } catch (e) { done(); toast('Couldn\'t restore. Try again later.'); }
 }
 
@@ -2988,15 +3080,25 @@ async function syncAppleEntitlements(force) {
   let result = null, transient = false;
   try {
     const ents = _rankEntitlements(await PowaNative.iapEntitlements());
+    // A purchase the server hasn't taken yet goes too, if StoreKit didn't list it.
+    const kept = _iapPending(u.id);
+    if (kept && !ents.some(e => e.jws === kept.jws)) ents.push({ productId: kept.productId, jws: kept.jws });
     for (const ent of ents) {
+      const isKept = !!kept && ent.jws === kept.jws;
       const res = await DB.appleIapSync(ent.jws);
-      if (res.ok) { result = res; break; }
+      if (res.ok) {
+        result = res;
+        if (res.expiresAt) _iapDropPending();   // the server wrote a plan: nothing left to send
+        break;
+      }
       const why = String(res.reason || '');
       // The account can't take an App Store plan: retrying won't change that.
-      if (/account_mismatch|web_billing_active|coach_only/.test(why)) { result = res; break; }
+      if (/account_mismatch|web_billing_active|coach_only/.test(why)) { result = res; if (isKept) _iapDropPending(); break; }
       // This one transaction is done for (expired, refunded): try the next.
-      if (/expired|revoked|unknown_product|invalid_transaction/.test(why)) continue;
-      transient = true; // offline, a 5xx, the rate limit: try again shortly
+      if (/expired|revoked|unknown_product/.test(why)) { if (isKept) _iapDropPending(); continue; }
+      // invalid_transaction is retried too: apple-iap says it when it can't fetch Apple's root certificate on a
+      // cold start, not only for a forged one (9 Dec audit PAY-03). The rate limit (60 an hour) bounds it.
+      transient = true; // offline, a 5xx, the rate limit, a sandbox purchase not on the list: try again shortly
     }
     if (result && result.ok) { _appleRetry = 0; await refreshMyPlan(true); }
   } catch (e) { transient = true; }

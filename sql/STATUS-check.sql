@@ -244,6 +244,11 @@ with checks(n, migration, applied) as (values
   (66, 'migration-avatars-limits-2026-11-17.sql  (the public avatars bucket takes only jpeg, png and webp pictures up to 2 MB; security audit 16 Nov, M5)',
         exists (select 1 from storage.buckets where id = 'avatars' and file_size_limit = 2097152
                  and allowed_mime_types @> array['image/jpeg', 'image/png', 'image/webp']
-                 and allowed_mime_types <@ array['image/jpeg', 'image/png', 'image/webp']))
+                 and allowed_mime_types <@ array['image/jpeg', 'image/png', 'image/webp'])),
+  (67, 'migration-marketplace-checkout-check-2026-12-09.sql  (a listing sells only through a checked live checkout at its own price: ls_test_mode, ls_price_cents, admin only; 9 Dec audit PAY-08)',
+        (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'marketplace_programs'
+          and column_name in ('ls_test_mode', 'ls_price_cents')) = 2
+        and exists (select 1 from pg_constraint where conname = 'marketplace_programs_ls_price_cents_check')
+        and exists (select 1 from pg_trigger where tgname = 'mp_guard_checkout_check_trig'))
 )
 select n, migration, applied from checks order by n;

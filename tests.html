@@ -1044,6 +1044,70 @@ test('App Store purchase refused: says what Apple answered (9 Dec: 1.5 said only
   eq(iapFailText({ state: 'unavailable' }), 'In-app purchases need iOS 15 or later. Nothing was charged.');
   eq(iapFailText({ state: 'error', message: 'unknown_state' }), 'Purchase didn\'t complete: nothing was charged. (unknown_state)');
   eq(iapFailText(null), 'Purchase didn\'t complete: nothing was charged.');
+  eq(iapFailText({ state: 'error', message: 'productId required' }), 'Purchase didn\'t complete: nothing was charged. (productId required)');
+});
+test('marketplace Buy: on powalifta.com only a checkout checked live at the listing\'s price (9 Dec audit PAY-08)', () => {
+  const P = { id: 'mp1', priceCents: 7900, lsCheckoutUrl: 'https://powalifta.lemonsqueezy.com/checkout/buy/e4627ac7-0000-4000-8000-000000000000' };
+  const W = 'www.powalifta.com';
+  // the audit's listing: a TEST checkout charging $79.99 for a $79.00 listing
+  eq(marketCheckoutState(P, { testMode: true, priceCents: 7999 }, W).ok, false);
+  eq(marketCheckoutState(P, { testMode: true, priceCents: 7900 }, W).why, 'test_mode');
+  eq(marketCheckoutState(P, { testMode: false, priceCents: 7999 }, W).why, 'price_mismatch');
+  eq(marketCheckoutState(P, null, W).why, 'unchecked', 'before the migration runs: not sold');
+  eq(marketCheckoutState(P, { testMode: null, priceCents: null }, W).why, 'unchecked');
+  eq(marketCheckoutState(P, { testMode: false, priceCents: null }, 'powalifta.com').why, 'unchecked');
+  eq(JSON.stringify(marketCheckoutState(P, { testMode: false, priceCents: 7900 }, W)), '{"ok":true}');
+  eq(marketCheckoutState(Object.assign({}, P, { lsCheckoutUrl: 'https://evil.test/checkout/buy/x' }), { testMode: false, priceCents: 7900 }, W).why, 'no_checkout');
+  eq(marketCheckoutState(Object.assign({}, P, { lsCheckoutUrl: null }), { testMode: false, priceCents: 7900 }, W).why, 'no_checkout');
+  // a local copy or staging may try a test checkout, labelled; a wrong price never sells anywhere
+  eq(JSON.stringify(marketCheckoutState(P, { testMode: true, priceCents: 7900 }, '127.0.0.1')), '{"ok":true,"test":true}');
+  eq(marketCheckoutState(P, { testMode: true, priceCents: 7999 }, 'localhost').why, 'price_mismatch');
+  eq(marketCheckoutState(P, null, 'localhost').ok, true);
+  eq(marketCheckoutState(P, { testMode: false, priceCents: 7900 }, 'powalifta.com.evil.test').ok, true, 'not powalifta.com: the local rule');
+  eq(marketCheckoutState(P, null, 'notpowalifta.com').ok, true);
+});
+test('seats: an unused invite holds a seat for 60 days, as the server counts it (9 Dec audit PAY-07)', () => {
+  resetState();
+  const now = Date.now(), day = 864e5;
+  eq(inviteHoldsSeat({ used: false, createdAt: now - 59 * day }, now), true);
+  eq(inviteHoldsSeat({ used: false, createdAt: now - 61 * day }, now), false);
+  eq(inviteHoldsSeat({ used: false, createdAt: new Date(now - 61 * day).toISOString() }, now), false, 'a date as text too');
+  eq(inviteHoldsSeat({ used: true, createdAt: now }, now), false);
+  eq(inviteHoldsSeat({ used: false }, now), true, 'no date: counted');
+  window._user = { id: 'cS', name: 'Coach S', userType: 'coach', subscriptionTier: 'free' };
+  // the audit's coach: no lifters, three unused invites all older than 60 days
+  seed({ athletes: [], invites: [1, 2, 3].map(n => ({ code: 'OLD' + n, coachId: 'cS', used: false, createdAt: now - (60 + n) * day })) });
+  eq(getPendingInviteCount('cS'), 0); eq(getOccupiedSlots('cS'), 0); eq(canAddAthlete('cS'), true);
+  seed({ athletes: [{ id: 'a1', coachId: 'cS' }], invites: [{ code: 'NEW1', coachId: 'cS', used: false, createdAt: now - day }, { code: 'NEW2', coachId: 'cS', used: false, createdAt: now }, { code: 'OLD1', coachId: 'cS', used: false, createdAt: now - 90 * day }] });
+  eq(getPendingInviteCount('cS'), 2); eq(canAddAthlete('cS'), false, '1 lifter + 2 live invites fill Free');
+  resetState();
+});
+test('App Store purchase Apple completed: the plan is on only when the server put it on (9 Dec audit PAY-03, PAY-04)', () => {
+  // every apple-iap answer, after Apple charged for Pro
+  const on = iapAfterPurchase({ ok: true, tier: 'pro', expiresAt: '2027-01-09T00:00:00Z' }, 'pro', 'pro');
+  eq(on.kind, 'on'); eq(on.text, 'You\'re on Pro. Welcome aboard.');
+  eq(iapAfterPurchase({ ok: true, tier: 'pro', expiresAt: '2027-01-09T00:00:00Z' }, 'pro', 'free').kind, 'on', 'the re-read lagged: the plan the server wrote counts');
+  // apple-iap's { ok: true, tier: <stored>, unchanged: 'older_than_last_event' } (no expiresAt): never a welcome on Free
+  const older = iapAfterPurchase({ ok: true, tier: 'free' }, 'pro', 'free');
+  eq(older.kind, 'not_active'); assert(!/Welcome|You're on Free/.test(older.text), older.text); eq(older.retry, true);
+  eq(iapAfterPurchase({ ok: true, tier: 'pro' }, 'pro', 'free').kind, 'not_active', 'a stored tier without a write is not trusted over the re-read');
+  eq(iapAfterPurchase({ ok: true, tier: 'basic' }, 'pro', 'basic').kind, 'not_active', 'still on the old, lower plan');
+  eq(iapAfterPurchase({ ok: true, tier: 'pro', expiresAt: 'x' }, 'basic', 'pro').text, 'Basic starts at your next renewal. Pro stays on until then.');
+  // refusals the server gives after Apple charged: never "nothing was charged", never "on"
+  for (const reason of ['sandbox_not_allowed', 'invalid_transaction', 'expired', 'revoked', 'unknown_product', 'update_failed', 'profile_not_found',
+    'unauthorized', 'aal2_required', 'rate_limited', 'Failed to fetch', 'sync failed', 'client_error: boom']) {
+    const r = iapAfterPurchase({ ok: false, reason }, 'pro', 'free');
+    eq(r.kind, 'not_active', reason); eq(r.text, IAP_NOT_ACTIVE_TEXT, reason); eq(r.retry, true, reason); eq(r.reason, reason, reason);
+    assert(/went through with Apple/.test(r.text) && /isn't on yet/.test(r.text) && !/nothing was charged/i.test(r.text), reason);
+  }
+  eq(iapAfterPurchase(null, 'pro', 'free').reason, 'no answer');
+  eq(iapAfterPurchase({ ok: false, reason: 'web_billing_active' }, 'pro', 'free').kind, 'elsewhere');
+  eq(iapAfterPurchase({ ok: false, reason: 'account_mismatch' }, 'pro', 'free').kind, 'other_account');
+  const coachOnly = iapAfterPurchase({ ok: false, reason: 'coach_only' }, 'pro', 'free');
+  eq(coachOnly.kind, 'not_active'); assert(!coachOnly.retry, 'an athlete account won\'t become a coach by retrying');
+  // a restore (no plan chosen)
+  eq(iapAfterPurchase({ ok: true, tier: 'premium', expiresAt: 'x' }, null, 'free').kind, 'on');
+  eq(iapAfterPurchase({ ok: true, tier: 'free' }, null, 'free').kind, 'not_active');
 });
 test('apple health: weigh-ins in, workouts out, recovery', () => {
   const H = window.PowaHealthJS;
