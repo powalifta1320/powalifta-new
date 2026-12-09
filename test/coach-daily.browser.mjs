@@ -12,6 +12,7 @@
 //      block has the intake's days (C11), the exercise box suggests and reads shorthand (C12), Meets' buttons show and the
 //      season line acts (C13).
 //   8. ⌘A then Progress, "each row its own way", steps the whole block (WIDE-C14).
+//   9. the frame: one title line, Meets on the common right edge, Today's headings and chips on the edge (C18-C20).
 //   Later sections are added below with the audit ids they prove.
 // Needs a static server on the repo root and playwright-core with a Chromium (test/README.md):
 //   python3 -m http.server 4750 --bind 127.0.0.1 &
@@ -273,6 +274,22 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   const msg = await p.evaluate(() => document.body.innerText.split('\n').find(l => /^Progress: /.test(l)) || '');
   ok('C14 one move steps every row of the block, each by its kind', after !== before && /^Progress: \d+ cells/.test(msg), msg);
   ok('C14 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+// ---------- 9. the frame: WIDE-C18 (title), C19 (right edge), C20 (headings and chips on the edge) ----------
+for (const [w, h] of [[1440, 900], [1280, 720]]) {
+  const p = await page('coach.html?demo=1', { w, h });
+  const t = await p.evaluate(() => { const h1 = document.querySelector('.cl-today h1').getBoundingClientRect().left; const h2 = [...document.querySelectorAll('.cl-today .cl-sh h2')].map(e => Math.round(e.getBoundingClientRect().left)); const chip = document.querySelector('.cl-yl .cl-tabs .cl-tab').getBoundingClientRect().left; const card = document.querySelector('.cl-do').getBoundingClientRect(); return { h1: Math.round(h1), h2, chip: Math.round(chip), card: Math.round(card.left), right: Math.round(card.right) }; });
+  ok('C20 ' + w + ': every Today heading and the first chip on the title and cards\' edge', t.h2.every(x => x === t.h1) && t.chip === t.card && t.card === t.h1, JSON.stringify(t));
+  const titles = [];
+  for (const hsh of ['today', 'roster', 'programs', 'meets', 'clients', 'settings']) {
+    await p.evaluate((x) => { location.hash = '#' + x; }, hsh); await p.waitForTimeout(700);
+    titles.push(await p.evaluate(() => { const pane = [...document.querySelectorAll('.dash-main > section[data-pane]')].find(s => s.offsetParent); const e = [...pane.querySelectorAll('h1')].find(x => x.offsetParent); const r = e.getBoundingClientRect(); return Math.round(r.top) + '/' + Math.round(r.left) + '/' + getComputedStyle(e).fontSize; }));
+  }
+  ok('C18 ' + w + ': one title line on every screen (top/left/size)', new Set(titles).size === 1, titles.join(' '));
+  const meetsRight = await p.evaluate(() => { location.hash = '#meets'; return new Promise(r => setTimeout(() => r(Math.round(document.querySelector('.md-meets').getBoundingClientRect().right)), 700)); });
+  ok('C19 ' + w + ': Meets ends on Today\'s right edge', meetsRight === t.right, meetsRight + ' vs ' + t.right);
   await p.context().close();
 }
 

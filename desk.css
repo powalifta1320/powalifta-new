@@ -3294,3 +3294,10 @@ html.desk body.powa-app textarea.bg-in.is-bad { box-shadow: inset 0 0 0 2px var(
 html.desk .bg-status { min-height: 18px; margin: 10px 2px 0; font: var(--fw-1) var(--fs-1)/18px var(--font-body); color: var(--text-3); }
 html.desk .bg-status.is-bad { color: var(--dk-alert); font-weight: var(--fw-2); }
 @media (prefers-reduced-motion: reduce) { html.desk body.powa-app .bg-t td.bg-c, html.desk body.powa-app .bg-addwk-btn, html.desk body.powa-app .bg-addex-btn { transition: none; } }
+/* WIDE-C20 (9 Dec): Today's section headings on the edge of the title and the cards (they sat 2 px in). */
+html.desk .cl-today .cl-sh { margin-left: 0; margin-right: 0; }
+/* Your list's filter chips: the selected chip's box on the cards' edge (it hung 6 px out; WIDE-C20). */
+html.desk .cl-today .cl-yl .cl-tabs { margin-left: 0; margin-right: 0; }
+/* WIDE-C19 (9 Dec): Meets runs to the same right edge as Today, Lifters, Programs and Clients (it stopped at 1,116 of
+   1,440, a quarter of the window empty). Messages keeps its centred thread: a conversation reads at a measure. */
+html.desk #deskMeets.dk-meets, html.desk #deskMeets .md-screen { max-width: none; }
