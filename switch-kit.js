@@ -765,7 +765,7 @@ var SwitchKit = (function () {
       ['check-ins.csv', data.checkins], ['check-in-answers.csv', data.checkinAnswers], ['check-in-questions.csv', coach ? data.checkinQuestions : null],
       ['session-notes.csv', data.sessionNotes], ['coach-notes.csv', coach ? data.coachNotes : null], ['messages.csv', data.messages],
       ['bodyweight.csv', data.bodyweight], ['goals.csv', data.goals], ['meets.csv', data.meets], ['rest-days.csv', data.restDays],
-      ['form-checks.csv', data.formChecks], ['health.csv', data.health], ['marketplace-listings.csv', coach ? data.listings : null], ['sales.csv', coach ? data.sales : null]
+      ['form-checks.csv', data.formChecks], ['health.csv', data.health], ['pain-reports.csv', data.painReports], ['intake.csv', data.intake], ['marketplace-listings.csv', coach ? data.listings : null], ['sales.csv', coach ? data.sales : null]
     ];
     simple.forEach(function (x) { if (x[1] && x[1].length) add(x[0], recordsCsv(x[1], nameOf, ['weeks', 'payload']), x[1].length); });
     var json = {
@@ -774,7 +774,7 @@ var SwitchKit = (function () {
       templates: coach ? (data.templates || []) : undefined, checkins: data.checkins || [], checkinAnswers: data.checkinAnswers || [],
       checkinQuestions: coach ? (data.checkinQuestions || []) : undefined, sessionNotes: data.sessionNotes || [], coachNotes: coach ? (data.coachNotes || []) : undefined,
       messages: data.messages || [], bodyweight: data.bodyweight || [], goals: data.goals || [], meets: data.meets || [], restDays: data.restDays || [],
-      formChecks: data.formChecks || [], health: data.health || [], marketplaceListings: coach ? (data.listings || []) : undefined, sales: coach ? (data.sales || []) : undefined
+      formChecks: data.formChecks || [], health: data.health || [], painReports: data.painReports || [], intake: data.intake || [], marketplaceListings: coach ? (data.listings || []) : undefined, sales: coach ? (data.sales || []) : undefined
     };
     add('everything.json', JSON.stringify(json, null, 2));
     add('README.txt', readme(data, files));
@@ -802,6 +802,7 @@ var SwitchKit = (function () {
       'session-notes.csv': 'notes on sessions', 'coach-notes.csv': 'your private notes', 'messages.csv': 'messages',
       'bodyweight.csv': 'weigh-ins', 'goals.csv': 'goals', 'meets.csv': 'meets and results', 'rest-days.csv': 'rest days',
       'form-checks.csv': 'form-check requests and replies (the videos stay in the app)', 'health.csv': 'sleep and resting heart rate shared from Apple Health',
+      'pain-reports.csv': 'pain reported in sessions: day, body part, side and how bad', 'intake.csv': 'answers to the coach\'s intake questions',
       'marketplace-listings.csv': 'your marketplace listings', 'sales.csv': 'marketplace sales'
     };
     files.forEach(function (f) { if (what[f.name]) lines.push('  ' + f.name + ' - ' + what[f.name] + (f.count != null ? ' (' + f.count + ')' : '')); });
@@ -1258,7 +1259,9 @@ var SwitchKit = (function () {
       checkins: mineOnly(s.checkins), checkinAnswers: mineOnly(s.checkinAnswers), checkinQuestions: coach ? coachOwn(s.checkinQuestions) : [],
       sessionNotes: mineOnly(s.sessionNotes), coachNotes: coach ? coachOwn(s.coachNotes) : [], messages: mineOnly(s.messages),
       bodyweight: mineOnly(s.bodyweight), goals: mineOnly(s.goals), meets: mineOnly(s.meets), restDays: mineOnly(s.restDays),
-      formChecks: mineOnly(s.formChecks), health: mineOnly(s.healthDaily), listings: coach ? (s.marketplacePrograms || []).filter(function (p) { return p.coachId === u.id; }) : [],
+      formChecks: mineOnly(s.formChecks), health: mineOnly(s.healthDaily),
+      // TRUTH-10: pain reports (health data) and the intake answers were missing from "everything".
+      painReports: mineOnly(s.painReports), intake: mineOnly(s.intakes), listings: coach ? (s.marketplacePrograms || []).filter(function (p) { return p.coachId === u.id; }) : [],
       sales: coach ? (s.mySales || []) : [], notIncluded: []
     };
     if (isDemo() || !(window.DB && DB.skListAll) || !ids.length) return Promise.resolve(base);
@@ -1267,7 +1270,7 @@ var SwitchKit = (function () {
       ['checkins', 'checkins', 'athlete_id', ids, null], ['checkinAnswers', 'checkin_answers', 'athlete_id', ids, null], ['sessionNotes', 'session_notes', 'athlete_id', ids, null],
       ['messages', 'messages', 'athlete_id', ids, 'created_at'], ['bodyweight', 'bodyweight', 'athlete_id', ids, 'date'], ['goals', 'goals', 'athlete_id', ids, null],
       ['meets', 'meets', 'athlete_id', ids, null], ['restDays', 'rest_days', 'athlete_id', ids, null], ['formChecks', 'form_checks', 'athlete_id', ids, null],
-      ['health', 'health_daily', 'athlete_id', ids, null]
+      ['health', 'health_daily', 'athlete_id', ids, null], ['painReports', 'pain_reports', 'athlete_id', ids, 'day'], ['intake', 'intake', 'athlete_id', ids, null]
     ];
     if (coach) T.push(['templates', 'program_templates', 'coach_id', [u.id], null], ['checkinQuestions', 'checkin_questions', 'coach_id', [u.id], null],
       ['coachNotes', 'coach_notes', 'coach_id', [u.id], null], ['listings', 'marketplace_programs', 'coach_id', [u.id], null], ['sales', 'program_sales', 'coach_id', [u.id], 'created_at']);

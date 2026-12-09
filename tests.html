@@ -3851,6 +3851,18 @@ test('switch kit: a coach export holds only what the coach wrote', () => {
   assert(/Not in this export/.test(readme), 'README names what is left out');
   eq(JSON.parse(files.find(f => f.name === 'everything.json').text).account.bio, 'Strength coach');
 });
+test('switch kit: the export carries pain reports and the intake (9 Dec audit TRUTH-10)', () => {
+  const files = SK.buildExportFiles({ role: 'athlete', account: { id: 'a1', name: 'Maya' }, logs: [],
+    painReports: [{ id: 'p1', athleteId: 'a1', day: '2026-12-01', bodyPart: 'low back', side: null, severity: 6 }],
+    intake: [{ athleteId: 'a1', answers: { goal: 'First meet' }, submittedAt: '2026-11-30' }] });
+  const pain = files.find(f => f.name === 'pain-reports.csv'), intake = files.find(f => f.name === 'intake.csv');
+  assert(pain && /low back/.test(pain.text) && pain.count === 1, 'pain-reports.csv has the report');
+  assert(intake && /First meet/.test(intake.text), 'intake.csv has the answers');
+  const json = JSON.parse(files.find(f => f.name === 'everything.json').text);
+  eq(json.painReports.length, 1); eq(json.intake.length, 1);
+  const readme = files.find(f => f.name === 'README.txt').text;
+  assert(/pain-reports\.csv - pain reported/.test(readme) && /intake\.csv - answers/.test(readme), 'README lists both files');
+});
 test('switch kit: a realistic 300-row history', () => {
   const lines = ['Date,Exercise,Weight,Reps,RPE,Notes'];
   const lifts = ['Squat', 'Bench Press', 'Deadlift', 'Barbell Row'];
