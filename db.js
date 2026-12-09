@@ -1834,35 +1834,29 @@ const DB = {
   },
 
   // ---------- ADMIN ----------
+  // Paged (_readAll): PostgREST stops a read at 1,000 rows, and the logs and weigh-ins had .limit(500), so the admin
+  // page's "Sets logged" could never pass 500 (audit 9 Dec TRUTH-29). A failed read is logged and gives [] as before.
+  _adminRows(label, res, map) {
+    if (res.error) { console.warn('admin ' + label, res.error); return []; }
+    return map ? res.rows.map(map) : res.rows;
+  },
   async listAllProfiles() {
-    const { data, error } = await sb.from('profiles').select('*').order('created_at', { ascending: false });
-    if (error) { console.warn('admin listAllProfiles', error); return []; }
-    return data || [];
+    return this._adminRows('listAllProfiles', await _readAll('listAllProfiles', (c) => sb.from('profiles').select('*', c), { order: [['created_at', false]], count: false }));
   },
   async listAllInvites() {
-    const { data, error } = await sb.from('invites').select('*').order('created_at', { ascending: false });
-    if (error) { console.warn('admin listAllInvites', error); return []; }
-    return (data || []).map(mapDbInvite);
+    return this._adminRows('listAllInvites', await _readAll('listAllInvites', (c) => sb.from('invites').select('*', c), { order: [['created_at', false]], tiebreak: ['code'], count: false }), mapDbInvite);
   },
   async listAllPrograms() {
-    const { data, error } = await sb.from('programs').select('*').order('updated_at', { ascending: false });
-    if (error) { console.warn('admin listAllPrograms', error); return []; }
-    return (data || []).map(mapDbProgram);
+    return this._adminRows('listAllPrograms', await _readAll('listAllPrograms', (c) => sb.from('programs').select('*', c), { order: [['updated_at', false]], count: false }), mapDbProgram);
   },
   async listAllLogs() {
-    const { data, error } = await sb.from('workout_logs').select('*').order('date', { ascending: false }).limit(500);
-    if (error) { console.warn('admin listAllLogs', error); return []; }
-    return (data || []).map(mapDbLog);
+    return this._adminRows('listAllLogs', await _readAll('listAllLogs', (c) => sb.from('workout_logs').select('*', c), { order: [['date', false]], count: false }), mapDbLog);
   },
   async listAllBw() {
-    const { data, error } = await sb.from('bodyweight').select('*').order('date', { ascending: false }).limit(500);
-    if (error) { console.warn('admin listAllBw', error); return []; }
-    return (data || []).map(mapDbBw);
+    return this._adminRows('listAllBw', await _readAll('listAllBw', (c) => sb.from('bodyweight').select('*', c), { order: [['date', false]], count: false }), mapDbBw);
   },
   async listAllGoals() {
-    const { data, error } = await sb.from('goals').select('*');
-    if (error) { console.warn('admin listAllGoals', error); return []; }
-    return (data || []).map(mapDbGoals);
+    return this._adminRows('listAllGoals', await _readAll('listAllGoals', (c) => sb.from('goals').select('*', c), { tiebreak: ['athlete_id'], count: false }), mapDbGoals);
   },
   // Forwarded client-side errors (send-client-error edge fn → client_errors).
   // Admin-only read (migration-client-errors-admin-read.sql). Returns [] when
@@ -2196,11 +2190,15 @@ const DB = {
   // never exposed; this denormalised projection is read instead (same pattern as
   // program_reviews). Ordered by DOTS desc (indexed).
   async listLeaderboard(opts = {}) {
-    let q = sb.from('leaderboard_entries').select('*')
-      .order('dots', { ascending: false });
-    if (opts.sex === 'male' || opts.sex === 'female') q = q.eq('sex', opts.sex);
-    if (opts.limit) q = q.limit(opts.limit);
-    const { data, error } = await q;
+    const filtered = (q) => (opts.sex === 'male' || opts.sex === 'female' ? q.eq('sex', opts.sex) : q);
+    if (!opts.limit) {
+      // The whole board: paged, as a read past 1,000 rows would stop there (audit 9 Dec TRUTH-29).
+      const res = await _readAll('listLeaderboard', (countOpt) => filtered(sb.from('leaderboard_entries').select('*', countOpt)),
+        { order: [['dots', false]], tiebreak: ['user_id'], count: false });
+      if (res.error) { console.warn('listLeaderboard', res.error); return []; }
+      return res.rows.map(mapDbLeaderboardEntry);
+    }
+    const { data, error } = await filtered(sb.from('leaderboard_entries').select('*').order('dots', { ascending: false })).limit(opts.limit);
     if (error) { console.warn('listLeaderboard', error); return []; }
     return (data || []).map(mapDbLeaderboardEntry);
   },
