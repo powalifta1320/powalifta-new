@@ -530,6 +530,17 @@ function _coachReady() {
   renderRoster();
   // The phone lands on Home (coach-app.js); the laptop desk boots on its own Today (desk.js).
   if (!_desk() && window.CoachApp) { const th = document.getElementById('tab-home'); if (th) th.click(); }
+  // LOOK-11 (9 Dec): the address can name the screen to open (coach.html?demo=1&tab=messages), so a link (the coach
+  // preview's phone redirect) lands where it pointed, not on Home. Phone: one of the tabs below; laptop: the desk's screen.
+  try {
+    const want = String(new URLSearchParams(location.search).get('tab') || '').toLowerCase();
+    const PHONE_TAB = { home: 'home', lifters: 'athletes', athletes: 'athletes', roster: 'athletes', messages: 'messages', programs: 'program', program: 'program', you: 'you', settings: 'you', club: 'club', templates: 'templates', clients: 'clients', challenges: 'challenges', marketplace: 'marketplace' };
+    const DESK_SCREEN = { home: 'today', today: 'today', lifters: 'roster', athletes: 'roster', roster: 'roster', messages: 'messages', programs: 'programs', program: 'programs', you: 'settings', settings: 'settings', club: 'club', clients: 'clients', meets: 'meets', teams: 'teams' };
+    if (want && !/^#(athlete|lifter)=/.test(location.hash || '')) {
+      if (_desk()) { if (DESK_SCREEN[want] && !location.hash) history.replaceState(history.state, '', location.pathname + location.search + '#' + DESK_SCREEN[want]); }
+      else if (PHONE_TAB[want] && PHONE_TAB[want] !== 'home') { const t = document.getElementById('tab-' + PHONE_TAB[want]); if (t) t.click(); }
+    }
+  } catch (e) {}
   // A reload on an athlete's page (#athlete=ID) comes back to it.
   try { const m = /#athlete=([\w-]+)/.exec(location.hash || ''); if (m) setTimeout(() => openAthletePage(m[1]), 60); } catch (e) {}
   // A reload on a lifter's page (#lifter=ID, the phone) comes back to it.
