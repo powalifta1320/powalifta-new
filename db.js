@@ -4518,11 +4518,20 @@ const DB = {
     let { data, error } = await sb.from('marketplace_programs')
       .select(MP_COLS + ', ls_test_mode, ls_price_cents')
       .order('created_at', { ascending: false });
-    if (error && _missingCol(error, ['ls_test_mode', 'ls_price_cents'])) {
-      ({ data, error } = await sb.from('marketplace_programs').select(MP_COLS).order('created_at', { ascending: false }));
+    // Fall back to the other columns when the two are missing, or unreadable: migration-security-2026-10-20.sql grants
+    // SELECT column by column, so a database without their grant answers 42501 "permission denied" (9 Dec audit).
+    let check = 'ok';
+    if (error) {
+      const denied = error.code === '42501' || /permission denied/i.test(String(error.message || ''));
+      if (denied || _missingCol(error, ['ls_test_mode', 'ls_price_cents'])) {
+        check = denied ? 'denied' : 'missing';
+        if (denied) _raWarn('marketplace checkout check unreadable: ' + String(error.message || '').slice(0, 160), null);
+        ({ data, error } = await sb.from('marketplace_programs').select(MP_COLS).order('created_at', { ascending: false }));
+      }
     }
-    if (error) { console.warn('listAllMarketplaceProgramsAdmin', error); return []; }
+    if (error) { console.warn('listAllMarketplaceProgramsAdmin', error); const none = []; none.loadError = String(error.message || 'unknown error'); return none; }
     const rows = (data || []).map(mapDbMarketplaceProgram);
+    rows.checkoutCheck = check;   // 'ok', or why the checkout check isn't shown ('missing' / 'denied'); admin.html says so
     // The review queue needs the payloads: the RPC hands them to an admin.
     await Promise.all(rows.map(async r => { try { r.programPayload = await _marketplacePayload(r.id); } catch (e) { r.programPayload = null; } }));
     return rows;

@@ -313,6 +313,23 @@ await t('a tolerated schema error is reported, not only tolerated (TRUTH-28)', a
   const n = x.warns.length;
   ok(vm.runInContext(`_isNotReady({ code: '23505', message: 'duplicate key' })`, x.sbx) === false && x.warns.length === n, 'any other error: not reported as not ready');
 });
+await t('admin marketplace list: the checkout check unreadable (42501) or missing falls back and says so; a real failure is not "no submissions"', async () => {
+  const mp = [{ id: 'm1', coach_id: 'c1', title: 'Peaking block', price_cents: 7900, status: 'published', created_at: '2026-12-01', ls_test_mode: false, ls_price_cents: 7900 }];
+  const denied = (st) => st.table === 'marketplace_programs' && /ls_test_mode/.test(st.cols) ? { code: '42501', message: 'permission denied for table marketplace_programs' } : null;
+  let x = loadDb({ marketplace_programs: mp }, { fail: denied });
+  let rows = await x.DB.listAllMarketplaceProgramsAdmin();
+  eq(rows.length, 1, 'the listing still comes back'); eq(rows.checkoutCheck, 'denied'); eq(rows[0].lsTestMode, null, 'not shown as checked');
+  ok(x.warns.some(w => /WARN marketplace checkout check unreadable/.test(w)), 'reported: ' + x.warns.join(' | '));
+  x = loadDb({ marketplace_programs: mp }, { missing: { marketplace_programs: ['ls_test_mode', 'ls_price_cents'] } });
+  rows = await x.DB.listAllMarketplaceProgramsAdmin();
+  eq(rows.length, 1); eq(rows.checkoutCheck, 'missing');
+  x = loadDb({ marketplace_programs: mp });
+  rows = await x.DB.listAllMarketplaceProgramsAdmin();
+  eq(rows.checkoutCheck, 'ok'); eq(rows[0].lsTestMode, false); eq(rows[0].lsPriceCents, 7900);
+  x = loadDb({ marketplace_programs: mp }, { fail: (st) => st.table === 'marketplace_programs' ? { code: '500', message: 'boom' } : null });
+  rows = await x.DB.listAllMarketplaceProgramsAdmin();
+  eq(rows.length, 0); eq(rows.loadError, 'boom', 'the failure is carried to the page');
+});
 await t('workout logs: a lifter past 1,000 sets gets all of them, oldest first and as logged; the roster too', async () => {
   const r = rng(3), A = uuid(r), roster = [A];
   const logs = [];

@@ -1512,6 +1512,15 @@ function renderAdminMarketplace() {
   const area = document.getElementById('marketplaceArea');
   area.innerHTML = '';
   const mp = cache.marketplace || [];
+  if (mp.loadError) {
+    area.appendChild(el('div', { class: 'empty' }, el('h3', {}, 'Couldn\'t load submissions'), el('p', {}, mp.loadError)));
+    return;
+  }
+  if (mp.checkoutCheck && mp.checkoutCheck !== 'ok') {
+    area.appendChild(el('div', { class: 'dim text-sm mb-8' }, mp.checkoutCheck === 'denied'
+      ? 'The checkout check (live or test, checkout price) can\'t be read: the database has the columns but no SELECT grant on them. Run migration-marketplace-checkout-check-2026-12-09.sql again. Until then no listing is on sale on powalifta.com.'
+      : 'The checkout check (live or test, checkout price) isn\'t in the database yet: run migration-marketplace-checkout-check-2026-12-09.sql. Until then no listing is on sale on powalifta.com.'));
+  }
   if (!mp.length) {
     area.appendChild(el('div', { class: 'empty' }, el('h3', {}, 'No submissions yet'), el('p', {}, 'When a coach hits Publish on a template, it appears here for review.')));
     return;
