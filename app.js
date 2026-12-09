@@ -4338,15 +4338,23 @@ async function persistAddLog(log) {
 // until the row is there (DB.updateLog throws when it matched nothing).
 async function persistUpdateLog(log) {
   if (window._demoMode || !log || !log.id) return;
-  const f = { id: log.id, rpe: Number(log.rpe) || 0, e1rm: Number(log.e1rm) || 0, e1rmComp: Number(log.e1rmComp) || 0 };
+  // WALK2-F2: the weight and reps go too (Edit this set changes them), not only the RPE and the estimates.
+  const f = updateLogFields(log);
   const q = _readPendingLogs();
   const queued = q.find(l => l.id === log.id);
-  if (queued) { Object.assign(queued, { rpe: f.rpe, e1rm: f.e1rm, e1rmComp: f.e1rmComp }); _writePendingLogs(q); }
+  if (queued) { Object.assign(queued, { rpe: f.rpe, e1rm: f.e1rm, e1rmComp: f.e1rmComp }, 'weight' in f ? { weight: f.weight } : {}, 'reps' in f ? { reps: f.reps } : {}); _writePendingLogs(q); }
   if (queued && !(_logsInFlight && _logsInFlight.has(log.id))) return;
   try { await DB.updateLog(log.id, f); }
   catch (e) { console.warn('updateLog', e); _enqueueOutbox('updateLog', f, 'ulog:' + log.id); }
 }
 window.persistUpdateLog = persistUpdateLog;
+// What a logged set's update sends (persistUpdateLog → DB.updateLog). Pure: tested.
+function updateLogFields(log) {
+  const f = { id: log.id, rpe: Number(log.rpe) || 0, e1rm: Number(log.e1rm) || 0, e1rmComp: Number(log.e1rmComp) || 0 };
+  if (log.weight != null && log.weight !== '' && isFinite(Number(log.weight))) f.weight = Number(log.weight);
+  if (log.reps != null && log.reps !== '' && isFinite(Number(log.reps))) f.reps = Number(log.reps);
+  return f;
+}
 async function persistDeleteLog(id) {
   if (window._demoMode) return;
   // A rating still waiting for this set has nothing left to update.

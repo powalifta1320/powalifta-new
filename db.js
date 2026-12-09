@@ -3441,10 +3441,15 @@ const DB = {
     const { error } = await sb.from('workout_logs').delete().in('id', [id]);
     if (error) throw error;
   },
-  // A set rated after it was logged (20 Nov): its RPE and the estimates worked out from it. The row must exist:
-  // an update that found nothing (the insert still on its way) throws, so the outbox tries again later.
+  // A set rated or edited after it was logged (20 Nov; WALK2-F2: Edit this set changes the weight and reps too, and
+  // only the RPE and the estimate were sent, so the row kept the old reps with the new estimate). Every edited field
+  // goes up with the estimates worked out from them; a field the change doesn't carry (an older queued rating) is left
+  // as it is. The row must exist: an update that found nothing (the insert still on its way) throws, so the outbox
+  // tries again later.
   async updateLog(id, f) {
     const patch = { rpe: f.rpe >= 1 && f.rpe <= 10 ? Math.round(f.rpe * 10) / 10 : 0, e1rm: Number(f.e1rm) || 0, e1rm_comp: Number(f.e1rmComp) || 0 };
+    if (f.weight != null && f.weight !== '' && isFinite(Number(f.weight)) && Number(f.weight) >= 0) patch.weight = Number(f.weight);
+    if (f.reps != null && f.reps !== '' && isFinite(Number(f.reps)) && Number(f.reps) >= 0) patch.reps = Math.round(Number(f.reps));
     const { data, error } = await sb.from('workout_logs').update(patch).in('id', [id]).select('id');
     if (error) throw error;
     if (!data || !data.length) throw new Error('updateLog: set not on the server yet');

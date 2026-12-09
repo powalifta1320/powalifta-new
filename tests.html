@@ -5990,6 +5990,9 @@ test('weigh-in date: tomorrow is refused, today and the past are fine', () => {
     assert(!/Saved/.test(programSlotTakenText({ athleteId: 'ath-lou' }, {})), 'never says Saved');
     Store.set(keep);
   }
+  // WALK2-F2: an edited logged set sends its weight and reps with the RPE and the estimates.
+  eq(JSON.stringify(updateLogFields({ id: 'l1', weight: 120, reps: 3, rpe: 6.5, e1rm: 146.9, e1rmComp: 146.9 })), JSON.stringify({ id: 'l1', rpe: 6.5, e1rm: 146.9, e1rmComp: 146.9, weight: 120, reps: 3 }));
+  eq(JSON.stringify(updateLogFields({ id: 'l2', rpe: 8, e1rm: 150, e1rmComp: 150 })), JSON.stringify({ id: 'l2', rpe: 8, e1rm: 150, e1rmComp: 150 }));
 
   // CURRENT STRENGTH (progCurrentAt / progCurrentWeeks): six weeks, can fall, a lift not trained lately keeps its value.
   {

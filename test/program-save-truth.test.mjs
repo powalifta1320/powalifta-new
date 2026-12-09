@@ -133,5 +133,18 @@ await t('F1: a first team program refused denied makes room once and goes again'
   const res2 = await DB2.pushTeamPrograms({ id: 'g1', rev: 1 }, [{ athleteId: LOU, action: 'create', weeks: [], name: 'Team' }], null, null);
   ok(res2.results.length === 1 && res2.results[0].status === 'denied', 'without the function it stays denied: ' + JSON.stringify(res2.results));
 });
+await t('F2: updateLog sends the edited weight and reps with the RPE and estimates', async () => {
+  const { DB, calls } = loadDb({}, LOU);
+  await DB.updateLog('log-1', { id: 'log-1', weight: 120, reps: 3, rpe: 6.5, e1rm: 146.9, e1rmComp: 146.9 });
+  const c = calls.find(x => x.table === 'workout_logs' && x.op === 'update');
+  ok(c && c.row.weight === 120 && c.row.reps === 3 && c.row.rpe === 6.5 && c.row.e1rm === 146.9 && c.row.e1rm_comp === 146.9, 'payload: ' + JSON.stringify(c && c.row));
+  ok(c.in[1][0] === 'log-1', 'that row');
+});
+await t('F2: an older queued rating without weight or reps leaves them alone', async () => {
+  const { DB, calls } = loadDb({}, LOU);
+  await DB.updateLog('log-2', { id: 'log-2', rpe: 8, e1rm: 150, e1rmComp: 150 });
+  const c = calls.find(x => x.table === 'workout_logs' && x.op === 'update');
+  ok(c && !('weight' in c.row) && !('reps' in c.row) && c.row.rpe === 8, 'payload: ' + JSON.stringify(c && c.row));
+});
 console.log(`\nprogram-save-truth: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
