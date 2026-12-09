@@ -4220,6 +4220,6 @@
     listStatus: listStatus, crimson: crimson, pendingSuggestions: pendingSuggestions, seedAccessories: seedAccessories, isRest: isRest,
     gapTone: gapTone, gapWord: gapWord, setTone: setTone, dayMinutes: dayMinutes, daySummary: daySummary, weekEffort: weekEffort, stripModel: stripModel,
     pickerItems: pickerItems, pickerSearch: pickerSearch, splitTyped: splitTyped, normQ: normQ,
-    blockRows: blockRows, deloadSets: deloadSets, tsvParse: tsvParse, planEffort: planEffort, stepEffort: stepEffort, blockSum: blockSum, dueOf: dueOf
+    blockRows: blockRows, deloadSets: deloadSets, tsvParse: tsvParse, sheetLike: bgSheetLike, planEffort: planEffort, stepEffort: stepEffort, blockSum: blockSum, dueOf: dueOf
   };
 })();

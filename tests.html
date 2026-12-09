@@ -13064,6 +13064,26 @@ group('the spreadsheets coaches have, pasted (parseProgramSheet, WIDE-C02)');
   });
 })();
 
+group('the coach dates a day, a sheet pasted into the grid (desk-program.js, WIDE-C04, WIDE-C02)');
+(() => {
+  const DP = window.DeskProgram;
+  const weeks = () => [{ number: 1, days: [{ id: 'd1', name: 'Squat Day', exercises: [{ id: 'e1', lift: 'squat', sets: [{ id: 's1', weight: 100, reps: 5, rpe: 7 }] }] }] }];
+  test('dateDay writes scheduledDate (the lifter\'s pin field) and clears it', () => {
+    const w = weeks();
+    eq(DP.mutate(w, { t: 'dateDay', wi: 0, di: 0, dayId: 'd1', date: '2026-12-12' }), true);
+    eq(w[0].days[0].scheduledDate, '2026-12-12');
+    eq(DP.mutate(w, { t: 'dateDay', wi: 0, di: 0, dayId: 'd1', date: null }), true);
+    eq('scheduledDate' in w[0].days[0], false);
+    eq(DP.mutate(w, { t: 'dateDay', wi: 0, di: 0, dayId: 'gone', date: '2026-12-12' }), false, 'a day that moved is refused');
+  });
+  test('a whole sheet pasted into the grid is told apart from cells', () => {
+    eq(DP.sheetLike('Exercise\tWeek 1\tWeek 2\nSquat\t3x5 @7\t3x5 @8'), true);
+    eq(DP.sheetLike('Squat\t3x5 @7\t3x5 @8\nBench\t4x5 @7\t4x5 @8'), true);
+    eq(DP.sheetLike('3x5 @7\t3x5 @8\n4x5 @7\t4x5 @8'), false, 'cells only');
+    eq(DP.sheetLike('3x5 @7'), false);
+  });
+})();
+
 group('a template fitted to the lifter (coach-template-fit.js, WIDE-C01)');
 (() => {
   const TF = window.TemplateFit || globalThis.TemplateFit;
