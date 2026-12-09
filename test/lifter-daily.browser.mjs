@@ -400,6 +400,30 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
   await p.context().close();
 }
 
+// ---------- 13. WALK2-N1: a day opened (pinned) yesterday and not trained is trained today, unless chosen ----------
+{
+  const p = await page('athlete.html?demo=1&solo=1');
+  const r = await p.evaluate(() => {
+    const prog = getProgram(), y = _addDaysISO(todayISO(), -1);
+    let pick = null;
+    prog.weeks.forEach(w => (w.days || []).forEach(d => { if (!pick && (d.exercises || []).length && !(d.exercises || []).some(e => (e.sets || []).some(s => s.completed))) pick = { w, d }; }));
+    if (!pick) return { err: 'no untrained day' };
+    pick.d.scheduledDate = y;   // opened yesterday from Today's session, not trained
+    const sel = document.getElementById('daySelect');
+    populateDaySelect();
+    sel.value = _dayKey(pick.w, pick.d); sel.dispatchEvent(new Event('change'));
+    const auto = getSessionDate();
+    // The lifter chooses yesterday in this session (back-dating it): that stays.
+    document.getElementById('sessionDate').value = y; pinDayToDate();
+    sel.value = _dayKey(pick.w, pick.d); sel.dispatchEvent(new Event('change'));
+    return { today: todayISO(), y, auto, chosen: getSessionDate() };
+  });
+  ok('N1: yesterday\'s untrained pin opens on today', r.auto === r.today, JSON.stringify(r));
+  ok('N1: a date the lifter chose this session stays', r.chosen === r.y, JSON.stringify(r));
+  ok('N1: no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 await b.close();
 process.exit(fail ? 1 : 0);

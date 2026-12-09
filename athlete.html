@@ -399,6 +399,7 @@ const _feltRpe = {};
 // { exId, si, weekId, dayId, logId } or null. Up here for the same reason (TDZ).
 let _askRpe = null;
 const _bouncerAsked = new Set();   // sets the bouncer has already asked about this visit
+const _pinnedThisSession = new Set();   // WALK2-N1: days the lifter put on a date other than today in this session (pinDayToDate)
 let _heroBarKg = null;   // the weight the Train card's bar showed last, so a change loads plates on (uiBarbell opts.from)
 // Smart next set (app.js smartNextLoad): the load the next set moved to after the
 // last one felt harder or easier than planned (key exId_si → {kg, fromKg, kept}).
@@ -749,8 +750,12 @@ bootstrap('athlete', () => {
     const cur = getCurrentDay();
     if (cur) {
       if (cur.day.scheduledDate) {
-        // Pinned date wins — that's the user's explicit intent
-        document.getElementById('sessionDate').value = cur.day.scheduledDate;
+        // Pinned date wins — that's the user's explicit intent. WALK2-N1: except a pin on an earlier day that was never
+        // trained and wasn't made in this session (opening a day pins it; not trained, it stayed on that date, so the
+        // next day it logged to yesterday): that day is trained today.
+        const pin = String(cur.day.scheduledDate).slice(0, 10);
+        const trained = cur.day.exercises.some(e => (e.sets || []).some(st => st.completed));
+        document.getElementById('sessionDate').value = (pin < todayISO() && !trained && !_pinnedThisSession.has(cur.day.id)) ? todayISO() : pin;
       } else {
         const completedDates = cur.day.exercises.flatMap(e => e.sets).filter(s => s.completed && s.completedAt).map(s => s.completedAt.length > 10 ? s.completedAt.slice(0, 10) : s.completedAt);
         if (completedDates.length) {
@@ -1303,6 +1308,7 @@ function pinDayToDate() {
   }));
   const oldPin = cur.day.scheduledDate;
   cur.day.scheduledDate = date;
+  if (date !== todayISO()) _pinnedThisSession.add(cur.day.id);   // WALK2-N1: another date the lifter chose in this session stays theirs (a start today is not a choice of date)
   persistProgram(prog.id);
   const when = date === todayISO() ? 'today' : fmtDateShort(date);
   const msg = (oldPin && oldPin !== date)
