@@ -10071,7 +10071,7 @@ html:not([data-theme="light"]) body.powa-app :is(input, select, textarea):focus 
   --fill-3: rgba(15, 15, 25, 0.08);
   --fill-4: rgba(15, 15, 25, 0.14);
   --hair: rgba(15, 15, 25, 0.08);
-  --pr: #9a6b00; --bw: #0a7fd0;
+  --pr: #8c6200; --bw: #0a7fd0;   /* LOOK-33: 5.1:1 on the light page (#9a6b00 was 4.38:1) */
 }
 
 
@@ -10669,7 +10669,7 @@ html.native body.powa-app .cp-card { -webkit-touch-callout: none; }
 [data-theme="light"] :is(.tx-bar, .cp-bar, .mc-bar, .pm-vis) { filter: drop-shadow(0 6px 10px rgba(15, 15, 25, 0.18)); }
 [data-theme="light"] .rpe-hint b { color: var(--text); }
 [data-theme="light"] .tx-felt { color: color-mix(in srgb, var(--rc) 60%, #000); }
-[data-theme="light"] .rf.st-pr .rf-sub, [data-theme="light"] .club-spot .cs-k, [data-theme="light"] .mc-kind { color: #9a6b00; }
+[data-theme="light"] .rf.st-pr .rf-sub, [data-theme="light"] .club-spot .cs-k, [data-theme="light"] .mc-kind { color: #8c6200; }
 [data-theme="light"] .rf.st-today .rf-sub, [data-theme="light"] .aq-d.up { color: #1f8f4e; }
 [data-theme="light"] .rf.st-alert .rf-sub, [data-theme="light"] .aq-d.down { color: #c4422f; }
 [data-theme="light"] .club-spot .cs-ic, [data-theme="light"] .cpd-crown { color: #b07d00; }
