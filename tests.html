@@ -5980,6 +5980,11 @@ test('weigh-in date: tomorrow is refused, today and the past are fine', () => {
   eq(stuckChangeText({ kind: 'pain', payload: { bodyPart: 'Low back', severity: 6, day: '2026-11-20' } }, 'kg'), 'Pain report: Low back 6/10, 2026-11-20');
   eq(stuckChangeText({ kind: 'deleteLog', payload: { id: 'x' } }, 'kg'), 'A set you undid (still on your account until this syncs)');
   eq(stuckChangeText({ kind: 'mystery' }, 'kg'), 'A change');
+  // WALK2-F4: a new block starts on the coming Monday (today when it is one).
+  eq(nextMondayISO('2026-12-10'), '2026-12-14');
+  eq(nextMondayISO('2026-12-14'), '2026-12-14');
+  eq(nextMondayISO('2026-12-13'), '2026-12-14');
+  eq(nextMondayISO('2026-12-31'), '2027-01-04');
   // WALK2-F1: what a coach is told when the lifter's one program slot holds their own program.
   {
     const keep = Store.get();

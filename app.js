@@ -8132,6 +8132,8 @@ function checkinAlerts(questions, answers, athleteId, todayIso) {
 
 function _monISO(iso) { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7); return d.toISOString().slice(0, 10); }
 function _addDaysISO(iso, n) { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+// The Monday a new block starts on by default (WALK2-F4): today when it is a Monday, else the coming one. Pure: tested.
+function nextMondayISO(iso) { const m = _monISO(iso); return m === iso ? iso : _addDaysISO(m, 7); }
 function weeklyGoalStatus(dates, goal, today) {
   goal = Math.max(2, Math.min(6, Math.round(Number(goal) || 3)));
   const perWeek = {};

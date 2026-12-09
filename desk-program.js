@@ -1735,6 +1735,9 @@
     var rest = isRest(D), base = { wi: wi, di: di, dayId: D.id };
     // The coach puts the day on a date of its week (WIDE-C04): Today's "Still to come" and the lifter's Train read it.
     var st = env && env.starts && isIso(env.starts[wi]) ? env.starts[wi] : null;
+    // WALK2-F4: a block with no start date (nothing logged, none set) still takes a date: its weeks are counted from
+    // the Monday a new block starts on (app.js nextMondayISO), the same default a template's review offers.
+    if (!st && typeof nextMondayISO === 'function') st = isoAdd(nextMondayISO(today()), 7 * wi);
     if (!rest && st && !lg) items.push({ label: isIso(d10(D.scheduledDate)) ? 'Move to another day…' : 'Put on a date…', run: function () { openDayDate(aid, wi, di, st); } });
     items.push({ label: 'Duplicate', run: function () { run(Object.assign({ t: 'dupDay', label: 'Duplicate ' + (D.name || 'the day') }, base), { scope: 'all' }); } });
     if (di > 0) items.push({ label: 'Move up', run: function () { run(Object.assign({ t: 'moveDay', dir: -1, label: 'Move ' + (D.name || 'the day') }, base), { scope: 'all' }); } });

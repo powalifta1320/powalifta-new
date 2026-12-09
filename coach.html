@@ -5177,6 +5177,9 @@ function openTemplateReview(tpl, ids, opts) {
   const who = ids.length === 1 ? firstOf(((Store.get().athletes || []).find(a => a.id === ids[0]) || {}).name) : ids.length + ' lifters';
   const desk = typeof isDesk === 'function' && isDesk();
   let reviews = [];
+  // WALK2-F4: the block starts on a date (default the coming Monday), so its weeks have dates and any day can be put on
+  // one. The coach can change it here; nothing is sent before Send.
+  let startsOn = nextMondayISO(todayISO());
   const body = el('div', { class: 'tf-body' });
   const lead = el('p', { class: desk ? 'ds-pv-sub' : 'ui-sheet-sub' });
   const paint = () => {
@@ -5185,6 +5188,12 @@ function openTemplateReview(tpl, ids, opts) {
       : ask ? 'This template was saved without the maxes it was written for, so its kilos can\'t be worked out for anyone else. Nothing is sent until you send it.'
       : 'Loads by % and RPE, worked out from each lifter\'s maxes. Nothing is sent until you send it.';
     body.innerHTML = '';
+    const sw = el('div', { class: 'tf-start' });
+    sw.appendChild(el('span', { class: 'tf-start-l' }, 'Starts'));
+    const si = el('input', { type: 'date', class: 'tf-start-in', value: startsOn, 'aria-label': 'The block starts on' });
+    si.addEventListener('change', () => { if (/^\d{4}-\d{2}-\d{2}$/.test(si.value)) startsOn = si.value; else si.value = startsOn; });
+    sw.appendChild(si);
+    body.appendChild(sw);
     if (ask) {
       const seg = el('div', { class: 'ui-seg tf-seg', role: 'radiogroup', 'aria-label': 'The template\'s kilos' });
       [['clear', 'Clear the loads, keep reps and RPE'], ['keep', 'Keep the kilos as written']].forEach(([k, label]) => {
@@ -5227,7 +5236,7 @@ function openTemplateReview(tpl, ids, opts) {
     body.appendChild(list);
   };
   paint();
-  const send = () => commitTemplateToLifters(tpl, reviews.map(r => r.prog), opts);
+  const send = () => commitTemplateToLifters(tpl, reviews.map(r => Object.assign(r.prog, { startsOn })), opts);
   const title = (tpl.name || 'Template') + ' for ' + who;
   const goLabel = 'Send to ' + who;
   if (desk && typeof dkBtn === 'function') {

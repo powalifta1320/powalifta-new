@@ -293,6 +293,36 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   await p.context().close();
 }
 
+// ---------- WALK2-F4: a block applied from a template starts on a date, and any of its days can be put on one ----------
+{
+  const p = await page('coach.html?demo=1#programs');
+  await click(p, 'button.po-card', 'Hannah Berg');
+  await click(p, 'button', 'Start from a template');
+  await click(p, '#applyTplModal button', 'Apply template', 900);
+  const want = await p.evaluate(() => nextMondayISO(todayISO()));
+  const val = await p.evaluate(() => { const i = document.querySelector('.tf-modal .tf-start-in'); return i ? i.value : null; });
+  ok('F4 the review asks when it starts, the coming Monday by default', val === want, val + ' vs ' + want);
+  await shot(p, 'F4-review-starts');
+  const later = await p.evaluate((w) => { const d = new Date(w + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); }, want);
+  await p.fill('.tf-modal .tf-start-in', later); await p.dispatchEvent('.tf-modal .tf-start-in', 'change');
+  await click(p, '.dk-modal-actions button', 'Send to Hannah', 800);
+  const st = await p.evaluate(() => { const a = Store.get().athletes.find(x => /Hannah/.test(x.name)); const pr = Store.get().programs.find(x => x.athleteId === a.id); return pr && pr.startsOn; });
+  ok('F4 the block carries the start the coach chose', st === later, st + ' vs ' + later);
+  await p.waitForTimeout(400);   // the send opens Hannah's block
+  await click(p, 'button.dk-seg-btn', 'Week', 600);
+  const menuOf = async () => { await p.click('.dp-day:not(.is-rest) .dp-day-more'); await p.waitForTimeout(300); const m = await p.evaluate(() => [...document.querySelectorAll('.dk-menu-item')].filter(e => e.offsetParent).map(e => e.innerText.trim())); await p.keyboard.press('Escape'); await p.waitForTimeout(200); return m; };
+  const m1 = await menuOf();
+  ok('F4 Put on a date is on the applied block\'s day menu', m1.some(t => /Put on a date/.test(t)), m1.join(' | '));
+  await shot(p, 'F4-day-menu');
+  // A block with no start at all (an older apply, an import): still offered, from the coming Monday.
+  await p.evaluate(() => { const a = Store.get().athletes.find(x => /Hannah/.test(x.name)); Store.update(s => { const pr = s.programs.find(x => x.athleteId === a.id); delete pr.startsOn; }); loadProgram(); });
+  await p.waitForTimeout(500);
+  const m2 = await menuOf();
+  ok('F4 a block with no start date still offers Put on a date', m2.some(t => /Put on a date/.test(t)), m2.join(' | '));
+  ok('F4 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
 await b.close();
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

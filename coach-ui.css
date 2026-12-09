@@ -1953,6 +1953,10 @@ html[data-theme="light"] .prg-root.is-desk .prg-rule.is-drag { background: #fff;
 /* A template's review (coach.html openTemplateReview, WIDE-C01): the choice for kilos with no reference, above the list */
 .tf-seg { margin: 4px 0 4px; }
 .tf-seg button { padding: 0 12px; }
+/* WALK2-F4: the block's start date, above the list */
+.tf-start { display: flex; align-items: center; gap: 12px; margin: 4px 0 12px; font-size: 15px; color: var(--text); }
+.tf-start-l { font-weight: 600; }
+.tf-start-in { min-height: 44px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--line-2, rgba(255,255,255,.14)); background: var(--bg-2); color: var(--text); font: inherit; font-variant-numeric: tabular-nums; color-scheme: dark light; }
 .tf-sheet .tf-list { margin-bottom: 16px; }
 .rb-sheet .rb-prow { width: 100%; min-height: 56px; text-align: left; }
 .rb-sheet .rb-prow .ui-row-title { font-size: 16px; }
