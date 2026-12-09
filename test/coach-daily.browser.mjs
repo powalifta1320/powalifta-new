@@ -7,6 +7,7 @@
 //   3. Today's jobs (Do first, then Your list) are on the first screen at 1440x900 and 1280x720 (WIDE-C03).
 //   4. a new coach's first run: no promise to type a lifter in; step 3 opens a place to write the block now (WIDE-C05).
 //   5. the coach puts a planned day on a date of its week; Today's Still to come reads it (WIDE-C04).
+//   6. a one-click fix on Today says what it changed in the toast, with Undo (WIDE-C06).
 //   Later sections are added below with the audit ids they prove.
 // Needs a static server on the repo root and playwright-core with a Chromium (test/README.md):
 //   python3 -m http.server 4750 --bind 127.0.0.1 &
@@ -192,6 +193,27 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
     ok('C04 Today\'s Still to come names a lifter put on today (Marcus: not done, not usual today)', /Marcus/.test(tt.split('Still to come')[1] || ''), (tt.split('Still to come')[1] || '').slice(0, 120).replace(/\n/g, ' '));
   }
   ok('C04 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+// ---------- 6. WIDE-C06: a one-click fix says what it changed, with Undo ----------
+{
+  const p = await page('coach.html?demo=1');
+  const row = await p.evaluate(() => { const r = [...document.querySelectorAll('.cl-yl .cl-jr')].find(e => /Marcus/.test(e.innerText)); return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
+  ok('C06 the row says what Apply rule will write, before the click', /Bench \d.* next week/.test(row), row);
+  const top = () => p.evaluate(() => { const a = Store.get().athletes.find(x => /Marcus/.test(x.name)); const pr = Store.get().programs.find(x => x.athleteId === a.id); return JSON.stringify(pr.weeks.map(w => w.days.map(d => d.exercises.map(e => e.sets.map(x => x.weight).join('/')).join(',')).join(';'))); });
+  const b0 = await top();
+  await p.click('.cl-yl .cl-jr:has-text("Marcus") .cl-sbtn'); await p.waitForTimeout(1100);
+  const t = await p.evaluate(() => (document.querySelector('.toast') || {}).innerText || '');
+  ok('C06 the toast names the change ("Bench week 3: 155 → 145 kg")', /Bench week \d+: [\d.]+ → [\d.]+ kg/.test(t) && /Undo/.test(t), t.replace(/\n/g, ' '));
+  await shot(p, 'c06-after-applyrule-toast-1440');
+  ok('C06 the block changed', (await top()) !== b0);
+  await p.click('.toast .ta-btn'); await p.waitForTimeout(500);
+  ok('C06 Undo puts the block back', (await top()) === b0);
+  await p.click('.cl-yl .cl-jr:has-text("Nina") .cl-sbtn'); await p.waitForTimeout(1100);
+  const t2 = await p.evaluate(() => (document.querySelector('.toast') || {}).innerText || '');
+  ok('C06 Approve on a busy week says what moved, with Undo', /^Nina: /.test(t2) && /Undo/.test(t2), t2.replace(/\n/g, ' '));
+  ok('C06 no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();
 }
 

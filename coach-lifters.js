@@ -897,11 +897,63 @@
     if (f.k === 'msg') { message(r, f.text); return; }
     if (f.k === 'apply') {
       if (btn) btn.setAttribute('aria-busy', 'true');
-      try { f.run(); } catch (e) { console.warn('CoachLifters', e); if (typeof toast === 'function') toast('Couldn’t update that week. Open the block to do it by hand.'); }
+      // What it changed, said in the toast with Undo (WIDE-C06): the lifter's block before, compared after.
+      var aid = r && r.athlete ? r.athlete.id : null, prog0 = aid ? progNow(aid) : null;
+      var before = prog0 ? JSON.parse(JSON.stringify(prog0.weeks || [])) : null;
+      var ok = true;
+      try { f.run(); } catch (e) { ok = false; console.warn('CoachLifters', e); if (typeof toast === 'function') toast('Couldn’t update that week. Open the block to do it by hand.'); }
       setTimeout(refresh, 60);
+      if (ok && before) setTimeout(function () { sayChange(r, prog0.id, before); }, 450);
       return;
     }
     if (f.run) f.run();
+  }
+  function progNow(aid) { return ((window.Store && Store.get().programs) || []).filter(function (p) { return p.athleteId === aid; })[0] || null; }
+  // The changes between two copies of a block's weeks, in the coach's words: "Bench week 3: 155 → 145 kg", "Week 2
+  // published", "Week 2: days moved". Pure. → [string]
+  function blockChanges(before, after) {
+    var out = [], u = typeof getUnit === 'function' && getUnit() === 'lbs' ? 'lb' : 'kg';
+    var show = function (kg) { return typeof kgToDisplay === 'function' ? kgToDisplay(kg) : kg; };
+    (after || []).forEach(function (w, wi) {
+      var b = (before || [])[wi]; if (!b) { out.push('Week ' + (w.number || wi + 1) + ' added'); return; }
+      var wn = w.number || wi + 1, loads = [], moved = false;
+      if (b.draft && !w.draft) out.push('Week ' + wn + ' published');
+      (w.days || []).forEach(function (d, di) {
+        var bd = (b.days || []).filter(function (x) { return String(x.id) === String(d.id); })[0];
+        if (!bd) { moved = true; return; }
+        if ((b.days || []).indexOf(bd) !== di || bd.name !== d.name || bd.scheduledDate !== d.scheduledDate) moved = true;
+        (d.exercises || []).forEach(function (e) {
+          var be = (bd.exercises || []).filter(function (x) { return String(x.id) === String(e.id); })[0];
+          if (!be) { moved = true; return; }
+          var es = e.sets || [], bs = be.sets || [];
+          for (var i = 0; i < Math.max(es.length, bs.length); i++) {
+            var x = es[i], y = bs[i];
+            if (!x || !y) { loads.push((e.exerciseName || LIFTN[e.lift] || 'Exercise') + ' week ' + wn + ': ' + bs.length + ' → ' + es.length + ' sets'); break; }
+            if (Math.abs((Number(x.weight) || 0) - (Number(y.weight) || 0)) > 0.001) { loads.push((e.exerciseName || LIFTN[e.lift] || 'Exercise') + ' week ' + wn + ': ' + show(y.weight) + ' → ' + show(x.weight) + ' ' + u); break; }
+            if (String(x.reps) !== String(y.reps) || String(x.rpe) !== String(y.rpe)) { loads.push((e.exerciseName || LIFTN[e.lift] || 'Exercise') + ' week ' + wn + ': ' + y.reps + (y.rpe != null ? ' @' + y.rpe : '') + ' → ' + x.reps + (x.rpe != null ? ' @' + x.rpe : '')); break; }
+          }
+        });
+      });
+      if ((w.days || []).length !== (b.days || []).length) moved = true;
+      out.push.apply(out, loads);
+      if (moved) out.push('Week ' + wn + ': days moved');
+    });
+    return out;
+  }
+  var LIFTN = { squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift' };
+  function sayChange(r, progId, before) {
+    var p = ((window.Store && Store.get().programs) || []).filter(function (x) { return x.id === progId; })[0];
+    if (!p || typeof toastAction !== 'function') return;
+    var ch = blockChanges(before, p.weeks);
+    if (!ch.length) return;
+    var who = first(r.athlete.name);
+    var msg = who + ': ' + ch.slice(0, 2).join(', ') + (ch.length > 2 ? ' and ' + (ch.length - 2) + ' more' : '');
+    toastAction(msg, 'Undo', function () {
+      Store.update(function (s) { var q = (s.programs || []).filter(function (x) { return x.id === progId; })[0]; if (q) q.weeks = before; });
+      if (typeof persistProgram === 'function') persistProgram(progId);
+      if (typeof toast === 'function') toast(who + '’s block is back as it was');
+      setTimeout(refresh, 60);
+    }, 8000);
   }
   function openAll(id) {
     if (isDeskNow() && typeof openAthletePage === 'function') { openAthletePage(id); return; }
@@ -1500,6 +1552,8 @@
     var face = it.r ? '<span class="cl-face">' + avHtml(it.r.athlete) + '</span>' : '<span class="cl-stack">' + who.slice(0, 3).map(function (r) { return avHtml(r.athlete); }).join('') + '</span>';
     var name = it.r ? it.r.athlete.name : String(it.name || 'Meet');
     var title = (it.type === 'busy' && t.short) || t.title;
+    // A one-click change says what it will write before the click (WIDE-C06): "Bench 145 × 3 @8 next week (your rule)".
+    if (fix && fix.k === 'apply' && fix.short && fix.label) t = Object.assign({}, t, { detail: fix.label });
     var full = name + ': ' + title + (t.detail ? ' · ' + t.detail : '');
     return '<div class="cl-jr tone-' + t.tone + ' k-' + esc(it.kind || 'check') + (it.done ? ' is-done' : '') + '" data-job="' + esc(it.key) + '">' +
       '<button type="button" class="cl-jr-main" data-open="' + esc(openId) + '" title="' + esc(full) + '">' + face + '<span class="cl-jr-n">' + esc(name) + '</span>' +
@@ -2661,7 +2715,7 @@
     try { var R = rowsNow(true), dm = doneMap(R.q); return clJobs(R.rows, { today: todayIso(), done: dm, toWrite: toWriteOf(R.rows, dm), busy: busyOf(R.rows), formChecksApart: isDeskNow() }).filter(function (it) { return !it.done; }).length; } catch (e) { return null; }
   }
 
-  window.CoachLifters = { model: model, renderToday: renderToday, renderDesk: renderDesk, repaintSide: repaintSide, renderPhone: renderPhone, renderPane: renderPane, open: open, select: select, refresh: refresh, offDesk: offDesk, openCount: openCount,
+  window.CoachLifters = { blockChanges: blockChanges, model: model, renderToday: renderToday, renderDesk: renderDesk, repaintSide: repaintSide, renderPhone: renderPhone, renderPane: renderPane, open: open, select: select, refresh: refresh, offDesk: offDesk, openCount: openCount,
     teamTilesHtml: teamTilesHtml, paint: paint,
     // for the iPhone app's screens (coach-app.js): a job's fix and running it, a message, a lifter's data and charts
     fixForJob: fixForJob, shortLabel: shortLabel, runFix: run, message: message, clLifter: clLifter, chartsHtml: chartsHtml, rowOf: rowOf, selected: function () { return S.sel; },

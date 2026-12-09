@@ -13084,6 +13084,19 @@ group('the coach dates a day, a sheet pasted into the grid (desk-program.js, WID
   });
 })();
 
+group('a one-click fix says what it changed (coach-lifters.js blockChanges, WIDE-C06)');
+(() => {
+  const CL = window.CoachLifters;
+  const W = (kg, draft) => [{ number: 3, draft, days: [{ id: 'd1', name: 'Bench Day', exercises: [{ id: 'e1', lift: 'bench', sets: [{ weight: kg, reps: 3, rpe: 8 }, { weight: kg, reps: 3, rpe: 8 }] }] }] }];
+  test('a load: "Bench week 3: 155 → 145 kg"', () => { eq(CL.blockChanges(W(155), W(145)).join(' | '), 'Bench week 3: 155 → 145 kg'); });
+  test('publishing and moved days are said too; no change says nothing', () => {
+    eq(CL.blockChanges(W(155, true), W(155)).join(' | '), 'Week 3 published');
+    const a = W(155), b = W(155); b[0].days[0].scheduledDate = '2026-12-12';
+    eq(CL.blockChanges(a, b).join(' | '), 'Week 3: days moved');
+    eq(CL.blockChanges(W(155), W(155)).length, 0);
+  });
+})();
+
 group('a template fitted to the lifter (coach-template-fit.js, WIDE-C01)');
 (() => {
   const TF = window.TemplateFit || globalThis.TemplateFit;
