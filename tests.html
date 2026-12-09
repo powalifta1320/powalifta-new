@@ -119,6 +119,7 @@
 <script src="coach-program.js"></script>
 <script src="desk-program.js"></script>
 <script src="lifter-program.js"></script><!-- PROGRAM BUILDER: the solo lifter's editor, its pure round trip (tests "lifter program") -->
+<script src="program-shelf.js"></script><!-- PROGRAM SHELF: the fixed programs and the checker (tests "program shelf") -->
 <script src="notify.js"></script>
 <script src="daily-check.js"></script><!-- MORNING CHECK: its pure core (tests "daily check") -->
 <script src="coach-you.js"></script>
@@ -2189,6 +2190,155 @@ test('attempts: opener ~91%, third never past today\'s max', () => {
   });
   eq(Object.keys(generateMeetPrep({ weeks: 8, e1rms: { squat: 100 } }).attempts).join(','), 'squat');
 });
+
+// ===== THE PROGRAM SHELF (9 Dec 2026): fixed, written programs; the checker every handed-out program passes =====
+group('program shelf (program-shelf.js)');
+(() => {
+  const S = window.PowaShelf;
+  const MAXES = [null, { squat: 140, bench: 90, deadlift: 180 }, { squat: 45, bench: 25, deadlift: 60 }, { squat: 320, bench: 230, deadlift: 360 }, { squat: 140 }, { bench: 90, deadlift: 180 }];
+  test('every shelf program passes the checker: every day count, every level it is for, with and without each max', () => {
+    let n = 0;
+    S.list().forEach(p => p.days.forEach(d => p.levels.forEach(l => MAXES.forEach(m => {
+      const prog = S.build(p.id, { days: d, e1rms: m || {} });
+      const probs = S.checkProgram(prog, { experience: l, e1rms: m || {} });
+      eq(probs.length, 0, p.id + ' ' + d + ' days ' + l + ' ' + JSON.stringify(m) + ': ' + probs.map(x => x.msg).join(' | '));
+      n++;
+    }))));
+    assert(n >= 60, 'checked ' + n);
+  });
+  test('the shelf is short (Hick) and each program says who it is for, its weeks and its days', () => {
+    const L = S.list();
+    assert(L.length >= 3 && L.length <= 5, L.length + ' programs');
+    L.forEach(p => { assert(p.name && p.for && p.how && p.weeks >= 6 && p.days.length >= 1, p.id); });
+    eq(L.map(p => p.id).join(','), 'first8,base,volume,peak');
+  });
+  test('mainstream shape: squat 2-3, bench 2-4, deadlift 1-2 days a week; RPE 6-9 outside a test; a lighter week at least every 5', () => {
+    S.list().forEach(p => p.days.forEach(d => {
+      const prog = S.build(p.id, { days: d });
+      prog.weeks.forEach(w => {
+        if (w.test) return;
+        MAIN_LIFTS.forEach(l => {
+          const days = w.days.filter(day => day.exercises.some(e => e.lift === l)).length;
+          if (w.deload) return;
+          assert(days >= S.SHELF_FREQ[l][0] && days <= S.SHELF_FREQ[l][1], p.id + ' ' + d + 'd week ' + w.number + ' ' + l + ' on ' + days + ' days');
+        });
+        w.days.forEach(day => day.exercises.forEach(e => e.sets.forEach(st => assert(st.rpe >= 6 && st.rpe <= 9, p.id + ' RPE ' + st.rpe))));
+      });
+      let run = 0;
+      prog.weeks.forEach(w => { run = w.deload || w.test ? 0 : run + 1; assert(run <= 5, p.id + ' ' + run + ' weeks without a lighter one'); });
+      if (p.endsOnTest) eq(prog.weeks[prog.weeks.length - 1].test, true, p.id + ' ends on the test');
+    }));
+  });
+  test('no session past 5 hinge sets, no week past its pattern caps (a table read at a glance)', () => {
+    S.list().forEach(p => p.days.forEach(d => S.weekTable(p.id, d).forEach(w => {
+      w.days.forEach(day => assert((day.pat.hinge || 0) <= 5, p.id + ' ' + day.name + ' hinge ' + day.pat.hinge));
+      assert((w.total.hinge || 0) <= 8, p.id + ' week ' + w.week + ' hinge ' + w.total.hinge);
+    })));
+  });
+  test('loads: loadable, never under the bar, never over the max, heavier never more reps at one RPE, inside the week limits', () => {
+    const grids = [
+      { unit: 'kg', steps: [2.5, 1, 0.5], bar: 20, maxes: [[40, 22.5, 50], [100, 60, 120], [140, 90, 180], [220, 150, 260], [330, 240, 380]] },
+      { unit: 'lb', steps: [5, 2.5], bar: 45, maxes: [[95, 65, 135], [225, 155, 275], [315, 205, 405], [500, 350, 600], [700, 500, 800]] }
+    ];
+    let sets = 0;
+    grids.forEach(g => g.steps.forEach(stepU => g.maxes.forEach(m => {
+      const toKg = (v) => g.unit === 'lb' ? v * KG_PER_LB : v;
+      const e1rms = { squat: toKg(m[0]), bench: toKg(m[1]), deadlift: toKg(m[2]) };
+      const stepKg = toKg(stepU), barKg = toKg(g.bar);
+      S.list().forEach(p => p.days.forEach(d => {
+        const prog = S.build(p.id, { days: d, e1rms, stepKg, barKg });
+        const probs = S.checkProgram(prog, { experience: p.levels[p.levels.length - 1], e1rms, stepKg, barKg });
+        eq(probs.length, 0, p.id + ' ' + g.unit + ' ' + m + ' step ' + stepU + ': ' + probs.map(x => x.msg).join(' | '));
+        prog.weeks.forEach(w => w.days.forEach(day => day.exercises.forEach(e => {
+          if (!MAIN_LIFTS.includes(e.lift)) { eq(e.sets.every(st => st.weight === 0), true, 'accessories are RPE only'); return; }
+          const maxV = e1rms[e.lift] / S.multOf(e.lift, e.variant);
+          e.sets.forEach(st => {
+            sets++;
+            assert(st.weight > 0, 'a load');
+            const inU = g.unit === 'lb' ? st.weight / KG_PER_LB : st.weight;
+            assert(Math.abs(inU / stepU - Math.round(inU / stepU)) < 1e-3,   // kilos are stored to the gram, as _roundToPlate does
+               p.id + ' ' + inU + ' ' + g.unit + ' is not loadable in steps of ' + stepU);
+            assert(st.weight >= barKg - 1e-9, 'under the bar: ' + st.weight);
+            assert(st.weight <= maxV + 1e-9, 'over the max: ' + st.weight + ' > ' + maxV);
+          });
+          e.sets.forEach(a => e.sets.forEach(b => { if (a.rpe === b.rpe && a.weight > b.weight) assert(a.reps <= b.reps, 'heavier with more reps at RPE ' + a.rpe); }));
+        })));
+      }));
+    })));
+    assert(sets > 10000, sets + ' sets');
+  });
+  test('no max: loads blank, said on the first set, and listed', () => {
+    const p = S.build('base', { days: 4, e1rms: { squat: 140 } });
+    eq(p.blank.join(','), 'bench,deadlift');
+    const day2 = p.weeks[0].days[1].exercises[0];
+    eq(day2.lift, 'bench'); eq(day2.sets[0].weight, 0);
+    assert(/work up to the RPE/.test(day2.sets[0].note), day2.sets[0].note);
+    assert(p.weeks[0].days[0].exercises[0].sets[0].weight > 0, 'the squat has its load');
+    eq(p.weeks[0].days[0].exercises[0].sets[0].note, 'Top set');
+  });
+  test('RDL, paused squat and close-grip bench load from the competition max through VARIANTS', () => {
+    Object.keys(S.MULT).forEach(l => Object.keys(S.MULT[l]).forEach(v => eq(S.MULT[l][v], VARIANTS[l][v], l + ' ' + v)));
+    eq(Object.keys(VARIANTS).map(l => Object.keys(VARIANTS[l]).length).join(','), '4,5,4');
+    eq(S.loadKg(180, 'deadlift', 'RDL', 8, 7, 2.5, 20), Math.round(180 / 1.1 * (1 - 10 * 0.0333) / 2.5) * 2.5);
+  });
+  test('patterns: every exercise the app lists has one; unknown ones count as other', () => {
+    const want = { 'Romanian Deadlift': 'hinge', 'Hip Thrust': 'hinge', 'Leg Press': 'squat', 'Front Squat': 'squat', 'Bulgarian Split Squats': 'squat', 'Lunges': 'squat',
+      'Overhead Press': 'ohp', 'Dumbbell Bench Press': 'bench', 'Push-ups': 'bench', 'Dips': 'bench', 'Barbell Row': 'row', 'Lat Pulldown': 'row', 'Pull-ups': 'row', 'Chin-ups': 'row',
+      'Cable Row': 'row', 'Pendlay Row': 'row', 'Bicep Curls': 'other', 'Face Pulls': 'other', 'Leg Curls': 'other', 'Calf Raises': 'other', 'Tricep Pushdown': 'other', 'Shrugs': 'other' };
+    Object.keys(want).forEach(n => eq(S.patternOf({ lift: 'legs', exerciseName: n }), want[n], n));
+    Object.keys(ACCESSORY_EXERCISES).forEach(g => ACCESSORY_EXERCISES[g].forEach(n => assert(['squat', 'bench', 'hinge', 'ohp', 'row', 'other'].includes(S.patternOf({ lift: g, exerciseName: n })), n)));
+    EXERCISE_LIBRARY.forEach(x => { if (MAIN_LIFTS.includes(x.lift)) eq(S.patternOf({ lift: x.lift, variant: x.variant }), x.lift === 'deadlift' ? 'hinge' : x.lift); });
+    eq(S.patternOf({ lift: 'other', exerciseName: 'Sled drag' }), 'other');
+  });
+  // The day the owner was handed: a heavy deadlift day (top set + 3 back-offs, +1 for a deadlift focus) and then 3 RDLs.
+  const eightHinge = () => {
+    const day = newDay('Heavy deadlift + bench');
+    const dl = newExercise('deadlift', 'Competition', '');
+    dl.sets.push(newSet(weightForTarget(180, 3, 8), 3, 8, ''));
+    for (let i = 0; i < 4; i++) dl.sets.push(newSet(weightForTarget(180, 4, 6.5), 4, 6.5, ''));
+    const rdl = newExercise('legs', '', 'Romanian Deadlift');
+    for (let i = 0; i < 3; i++) rdl.sets.push(newSet(0, 8, 7, ''));
+    day.exercises.push(dl, rdl);
+    return { weeks: [{ number: 1, days: [day] }] };
+  };
+  test('the 8-hinge-set day fails the checker', () => {
+    const probs = S.checkProgram(eightHinge(), { e1rms: { deadlift: 180 } });
+    const hit = probs.find(x => x.code === 'day-pattern');
+    assert(hit, 'no day-pattern problem: ' + JSON.stringify(probs));
+    assert(/8 hinge sets in one session \(limit 5\)/.test(hit.msg), hit.msg);
+  });
+  test('the checker catches a dishonest label, a missing lighter week, a lighter week that is not, RPE 9.5 outside a test', () => {
+    const wk = (n, rpe, reps, sets, kg, o) => {
+      const day = newDay('Squat'); const ex = newExercise('squat', 'Competition', '');
+      for (let i = 0; i < sets; i++) ex.sets.push(newSet(kg == null ? 0 : kg, reps, rpe, ''));
+      day.exercises.push(ex); return Object.assign({ number: n, days: [day] }, o || {});
+    };
+    // 3 x 3 at 65% labelled RPE 6: by the app's own chart that is about RPE 1.5.
+    const lie = S.checkProgram({ weeks: [wk(1, 6, 3, 3, _roundToPlate(150 * 0.65))] }, { e1rms: { squat: 150 } });
+    assert(lie.some(x => x.code === 'rpe-load'), JSON.stringify(lie));
+    const eight = S.checkProgram({ weeks: [1, 2, 3, 4, 5, 6, 7, 8].map(n => wk(n, 7, 5, 3)) });
+    assert(eight.some(x => x.code === 'no-deload'), 'eight weeks with no lighter week');
+    const notLighter = S.checkProgram({ weeks: [wk(1, 7, 5, 3), wk(2, 8, 5, 3, null, { deload: true })] });
+    assert(notLighter.some(x => x.code === 'deload-sets') && notLighter.some(x => x.code === 'deload-load'), JSON.stringify(notLighter));
+    eq(S.checkProgram({ weeks: [wk(1, 9.5, 1, 1)] }).some(x => x.code === 'rpe-high'), true);
+    eq(S.checkProgram({ weeks: [wk(1, 9.5, 1, 1, null, { test: true })] }).some(x => x.code === 'rpe-high'), false);
+    eq(S.checkProgram({ weeks: [wk(1, 6.5, 5, 3), wk(2, 8, 5, 3)] }).some(x => x.code === 'jump-rpe'), true);
+    eq(S.checkProgram({ weeks: [wk(1, 5, 5, 3)] }).some(x => x.code === 'rpe-low'), true);
+    const acc = { weeks: [{ number: 1, days: [Object.assign(newDay('Arms'), { exercises: [Object.assign(newExercise('pull', '', 'Bicep Curls'), { sets: [newSet(0, 10, 8, '')] })] })] }] };
+    eq(S.checkProgram(acc).some(x => x.code === 'no-main'), true);
+    acc.weeks[0].days[0].name = 'Accessory day';
+    eq(S.checkProgram(acc).length, 0);
+  });
+  test('140 / 90 / 180 kg: week 1 of the strength base reads like a coach wrote it', () => {
+    const p = S.build('base', { days: 4, e1rms: { squat: 140, bench: 90, deadlift: 180 }, stepKg: 2.5, barKg: 20 });
+    const sq = p.weeks[0].days[0].exercises[0].sets;
+    eq(sq.map(s => s.weight + 'x' + s.reps + '@' + s.rpe).join(' '), '107.5x5@7 102.5x5@6 102.5x5@6 102.5x5@6');
+    const dl = p.weeks[0].days[2].exercises[0].sets;
+    eq(dl.length, 3);
+    eq(p.weeks[3].deload, true);
+    assert(p.weeks[3].days[0].exercises[0].sets.every(s => s.weight < sq[0].weight), 'the lighter week is lighter');
+  });
+})();
 
 group('e1RM: the rep cap');
 test('reps past 10 count half, and nothing counts past 12', () => {

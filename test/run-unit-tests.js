@@ -226,6 +226,8 @@ const appSrc = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8') + '\n;\n' +
   (fs.existsSync(path.join(ROOT, 'desk-program.js')) ? fs.readFileSync(path.join(ROOT, 'desk-program.js'), 'utf8') : '') + '\n;\n' +
   // PROGRAM BUILDER: the solo lifter's editor on a laptop, its pure round trip (tests.html "lifter program (lifter-program.js)")
   (fs.existsSync(path.join(ROOT, 'lifter-program.js')) ? fs.readFileSync(path.join(ROOT, 'lifter-program.js'), 'utf8') : '') + '\n;\n' +
+  // PROGRAM SHELF: the fixed programs a solo lifter picks from and the checker (tests.html "program shelf (program-shelf.js)")
+  (fs.existsSync(path.join(ROOT, 'program-shelf.js')) ? fs.readFileSync(path.join(ROOT, 'program-shelf.js'), 'utf8') : '') + '\n;\n' +
   // ALLOW NOTIFICATIONS: when to ask, what to say, what the device can do, the demo card (tests.html "allow notifications (notify.js)")
   (fs.existsSync(path.join(ROOT, 'notify.js')) ? fs.readFileSync(path.join(ROOT, 'notify.js'), 'utf8') : '') + '\n;\n' +
   // MORNING CHECK: the next step, once a day, the 7 reminder mornings (tests.html "daily check (daily-check.js)")
