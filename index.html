@@ -959,14 +959,7 @@
          the sign-up's questions when it comes back). The email form below is unchanged. -->
     <div class="sa-row" data-social-buttons="login"></div>
     <div class="sa-or"><span>or with email</span></div>
-    <div class="auth-seg" data-for="loginType" role="radiogroup" aria-label="Account type">
-      <button type="button" data-v="athlete" class="on">Lifter</button>
-      <button type="button" data-v="coach">Coach</button>
-    </div>
-    <select id="loginType" class="auth-seg-src" aria-hidden="true" tabindex="-1">
-      <option value="athlete">Lifter</option>
-      <option value="coach">Coach</option>
-    </select>
+    <!-- No Lifter / Coach switch here (9 Dec audit LIFTER-22): it changed nothing, the account knows what it is. -->
     <div class="form-group">
       <label for="loginEmail">Email</label>
       <input type="email" id="loginEmail" placeholder="you@email.com" autocomplete="email">
@@ -1468,7 +1461,6 @@ function onSignupTypeChange() {
 
 async function doLogin() {
   const btn = event && event.target;
-  const type = document.getElementById('loginType').value;
   const email = document.getElementById('loginEmail').value.trim().toLowerCase();
   const pwd = document.getElementById('loginPwd').value;
   if (!email || !pwd) { _fieldNeeded(!email ? 'loginEmail' : 'loginPwd'); return toast('Email and password required'); }
@@ -1487,7 +1479,7 @@ async function doLogin() {
     }
     const session = await DB.getSession();
     const profile = await DB.getProfile(session.user.id);
-    // The Lifter / Coach switch is a hint: the account knows what it is, so go to its dashboard.
+    // The account knows what it is: go to its dashboard.
     try { localStorage.setItem('powa-last-role', profile.user_type); } catch (e) {}
     // A lifter whose sign-up code didn't link (finishSignup at this first log-in) goes to the Coach tab, where it waits.
     const joinWaits = profile.user_type === 'athlete' && !profile.coach_id && typeof DB.joinPending === 'function' && !!DB.joinPending();
