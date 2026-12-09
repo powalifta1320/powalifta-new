@@ -2402,7 +2402,7 @@ async function notifyAthleteAssigned(aidArg, opts) {
 }
 window.notifyAthleteAssigned = notifyAthleteAssigned;
 
-// What removing a lifter does, in the words both asks use (the browser's confirm on the laptop, the sheet on the phone).
+// What removing a lifter does, in the words both asks use (the app's sheet on the laptop, its own sheet on the phone).
 // A function, not a const: hoisted, so no first-render path can meet it in the TDZ.
 function _removeLifterWords() {
   return 'They keep their training, including the program you wrote for them, and you stop seeing it. ' +
@@ -2414,8 +2414,8 @@ async function removeAthleteFromRoster(athleteId, athleteName, opts) {
   if (window._demoMode) { toast('Preview only in demo mode'); return false; }
   // What the server does (coach_release_lifter, then trg_programs_release_on_coach_change): the program
   // you wrote becomes the lifter's own copy, and you stop seeing their training.
-  const msg = 'Remove ' + athleteName + ' from your roster?\n\n' + _removeLifterWords();
-  if (!(opts && opts.confirmed) && !confirm(msg)) return false;
+  // WALK2-N4: asked in the app's own sheet (it was the browser's confirm()), in the same words.
+  if (!(opts && opts.confirmed) && !(await uiAskDanger('Remove ' + athleteName + ' from your roster?', _removeLifterWords(), 'Remove ' + String(athleteName || '').trim().split(/\s+/)[0]))) return false;
   try {
     // Through the server (DB.releaseLifter → coach_release_lifter): the coach's own update of the
     // lifter's profile is refused live (42501).

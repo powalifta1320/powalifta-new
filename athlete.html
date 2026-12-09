@@ -11696,10 +11696,10 @@ function buildFormCheckCard(fc, otherFirst, isAthlete) {
 async function leaveMyCoach(coachName) {
   if (!user.coachId) return;
   if (window._demoMode) { toast('Preview only in demo mode'); return; }
-  const msg = 'Leave ' + coachName + '?\n\n' +
-              'You keep your training, and the program they wrote stays as your own copy. ' +
-              'They stop seeing your training. You\'ll need a new invite code to rejoin a coach.';
-  if (!confirm(msg)) return;
+  // WALK2-N4: asked in the app's own sheet (it was the browser's confirm()), in the same words.
+  const words = 'You keep your training, and the program they wrote stays as your own copy. ' +
+                'They stop seeing your training. You\'ll need a new invite code to rejoin a coach.';
+  if (!(await uiAskDanger('Leave ' + coachName + '?', words, 'Leave ' + coachName))) return;
   try {
     await DB.updateProfile(user.id, { coach_id: null });
     user.coachId = null;

@@ -13798,9 +13798,11 @@ function uiActionSheet(title, actions, opts) {
   const sheet = el('div', { class: 'ui-sheet' + (plain ? ' is-plain' : '') });
   sheet.appendChild(el('div', { class: 'ui-sheet-grip', 'aria-hidden': 'true' }));
   if (title) sheet.appendChild(el('div', { class: 'ui-sheet-title' }, title));
+  if (opts && opts.sub) sheet.appendChild(el('p', { class: 'ui-sheet-sub ui-sheet-ask' }, opts.sub));   // WALK2-N4: what the choice does
   let closed = false;
   const close = () => {
     if (closed) return; closed = true;
+    if (opts && typeof opts.onClose === 'function') { try { opts.onClose(); } catch (e) {} }
     document.removeEventListener('keydown', onKey);
     veil.classList.add('leaving');
     setTimeout(() => veil.remove(), 200);
@@ -13827,6 +13829,15 @@ function uiActionSheet(title, actions, opts) {
   if (first && _lastInputWasKey) setTimeout(() => { try { first.focus(); } catch (e) {} }, 30);
   return close;
 }
+// WALK2-N4: a yes/no about something that can't be taken back, in the app's own sheet (it was the browser's confirm()):
+// the question, what it does in words, one red that says what it does, and Cancel. → Promise<boolean>.
+function uiAskDanger(title, sub, label) {
+  return new Promise((resolve) => {
+    uiActionSheet(title, [{ label: label, danger: true, onClick: () => resolve(true) }],
+      { sub: sub, onClose: () => setTimeout(() => resolve(false), 0) });
+  });
+}
+window.uiAskDanger = uiAskDanger;
 var _lastInputWasKey = false;   // var: hoisted, so a sheet opened during boot reads false, never a dead-zone error
 document.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') _lastInputWasKey = true; }, true);
 document.addEventListener('pointerdown', () => { _lastInputWasKey = false; }, true);

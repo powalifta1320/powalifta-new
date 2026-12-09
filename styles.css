@@ -8339,6 +8339,8 @@ button.ui-row:active, .ui-row.tap:active { background: var(--bg-2); }
 }
 .ui-sheet-grip { width: 40px; height: 4px; border-radius: 100px; background: var(--line-2); margin: 6px auto 8px; }
 .ui-sheet-title { padding: 6px 8px 10px; font-size: var(--fs-meta, 13px); color: var(--text-3); text-align: center; }
+/* WALK2-N4: an action sheet that asks about something final says what it does, under the question */
+.ui-sheet-ask { margin: -4px 12px 12px; font-size: 15px; line-height: 1.45; color: var(--text-2); text-align: center; text-wrap: pretty; }
 .ui-sheet > button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 54px; padding: 0 12px; border: 0; border-radius: 12px; background: none; color: var(--text); font: inherit; font-size: var(--fs-row, 16px); font-weight: 600; text-align: left; cursor: pointer; }
 .ui-sheet > button svg { width: 20px; height: 20px; color: var(--text-3); flex: none; }
 .ui-sheet > button:active { background: var(--bg-2); }
