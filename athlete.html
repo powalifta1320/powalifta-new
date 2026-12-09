@@ -695,7 +695,16 @@ bootstrap('athlete', () => {
   // Only a tab's own name opens anything: the value is compared with each tab's data-tab and never
   // goes into a selector, where "],.nav-logout,[x=" once clicked Log out at load (sweep 2026-10-28 #8).
   (function () {
-    const want = new URLSearchParams(location.search).get('tab');
+    let want = new URLSearchParams(location.search).get('tab');
+    // WIDE-L19: after a units switch (toggleUnit reloads) the lifter comes back to the tab they were on, at the same
+    // height, not to Train.
+    if (!want) {
+      try {
+        const r = JSON.parse(sessionStorage.getItem('powa-return-tab') || 'null');
+        sessionStorage.removeItem('powa-return-tab');
+        if (r && r.path === location.pathname && Date.now() - (r.at || 0) < 30000) { want = r.tab; window._powaTabAsked = true; if (r.y > 0) setTimeout(() => window.scrollTo(0, r.y), 350); }
+      } catch (e) { /* storage refused: Train, as before */ }
+    }
     if (!want || !/^[a-z]{2,20}$/.test(want)) return;
     const t = Array.prototype.find.call(document.querySelectorAll('.sidebar-tab[data-tab]'), b => b.getAttribute('data-tab') === want);
     if (t) t.click();
@@ -7478,7 +7487,7 @@ function renderAthleteYou() {
     edit: () => openProfileSheet(() => renderAthleteYou()),
     sub: [cls ? cls + ' class' : null, club].filter(Boolean).join(' · ') || 'Lifter',
     stats: [
-      { label: singles ? 'Total' : 'e1RM total', value: total > 0 ? (singles ? exactW(total) : Math.round(kgToDisplay(total))) : '–', unit: total > 0 ? unitLabel() : '' },
+      { label: singles ? 'Total' : 'e1RM total', value: total > 0 ? (singles && getUnit() !== 'lbs' ? exactW(total) : Math.round(kgToDisplay(total))) : '–', unit: total > 0 ? unitLabel() : '' },
       { label: 'DOTS', value: dots > 0 ? dots.toFixed(1) : '–' },
       { label: 'Streak', value: streak || 0, unit: streak === 1 ? 'week' : 'weeks' }
     ],

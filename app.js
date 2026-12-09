@@ -2258,6 +2258,8 @@ function setUnit(u) {
 }
 function toggleUnit() {
   setUnit(getUnit() === 'kg' ? 'lbs' : 'kg');
+  // WIDE-L19: the page the lifter was on comes back after the reload (athlete.html reads it once, within 30 s).
+  try { const a = document.querySelector('.sidebar-tab.active[data-tab]'); if (a) sessionStorage.setItem('powa-return-tab', JSON.stringify({ tab: a.getAttribute('data-tab'), y: Math.round(window.scrollY || 0), path: location.pathname, at: Date.now() })); } catch (e) { /* storage refused */ }
   // The choice follows the lifter to other devices and to their coach (profiles.unit), then a
   // hard reload: the easiest way to guarantee every view re-renders with the new unit.
   const save = (!window._demoMode && window.DB && DB.setMyUnit) ? DB.setMyUnit(getUnit()).catch(() => null) : null;

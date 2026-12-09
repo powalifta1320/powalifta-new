@@ -916,7 +916,7 @@
     if (!t) return;
     t.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5"/><path d="M6 10v9.5h12V10"/><path d="M10 19.5V15h4v4.5"/></svg><span>Home</span>';
     if (document.documentElement.classList.contains('native')) return;
-    var asked = /[?&]tab=/.test(location.search) || (location.hash && location.hash !== '#');
+    var asked = !!window._powaTabAsked || /[?&]tab=/.test(location.search) || (location.hash && location.hash !== '#');
     if (!asked && isLaptop()) t.click();
     // A window pulled under 901 px never keeps the lifter on a tab that is hidden there.
     if (window.matchMedia) {
