@@ -820,8 +820,17 @@ bootstrap('athlete', () => {
 
   // Onboarding tour — runs once on first dashboard visit (real users only; the demo
   // showcase stays clean, no hint tooltips explaining the UI).
+  // LIFTER-29: the tour lives on this device only; an account that has already logged sets has been shown around
+  // (on another phone, or before the browser was cleared), so it doesn't get the first-run tour again.
+  if (!isTourDone('athlete') && !window._demoMode && (Store.get().workoutLogs || []).some(l => l.athleteId === user.id)) markTourDone('athlete');
   if (!isTourDone('athlete') && !window._demoMode) {
     setTimeout(maybeStartAthleteTour, 700);
+    // LIFTER-30: a new coached lifter's intake opens once the tour is over, not on a later visit.
+    if (window.IntakeUI) window.addEventListener('powa-tour-end', function once(e) {
+      if (e.detail !== 'athlete') return;
+      window.removeEventListener('powa-tour-end', once);
+      setTimeout(() => { try { IntakeUI.maybeAutoOpen(); } catch (x) {} }, 400);
+    });
   }
   // A brand-new coached lifter: the intake once, so the coach can write the first block (intake.js).
   else if (window.IntakeUI) IntakeUI.maybeAutoOpen();

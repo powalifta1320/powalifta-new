@@ -2213,7 +2213,10 @@ function prevTourStep() {
 function endTour(complete) {
   _closeTourOverlay();
   if (complete && _tourState.name) markTourDone(_tourState.name);
+  const ended = _tourState.name;
   _tourState = { name: null, steps: [], idx: 0 };
+  // What waited behind the tour can open now (athlete.html: a new coached lifter's intake, LIFTER-30).
+  if (ended) try { window.dispatchEvent(new CustomEvent('powa-tour-end', { detail: ended })); } catch (e) {}
 }
 function _closeTourOverlay() {
   if (_tourRepos) {
