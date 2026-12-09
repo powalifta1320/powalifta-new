@@ -163,6 +163,9 @@ body.site :is(.mk-tier-btn, .mk-cat-btn, .exlib-chip) { display: inline-flex; al
   font: 600 14px/1 var(--font-body); letter-spacing: -0.005em; text-transform: none; cursor: pointer; transition: background-color var(--t-state) ease, color var(--t-state) ease; -webkit-tap-highlight-color: transparent; }
 @media (hover: hover) and (pointer: fine) { body.site :is(.mk-tier-btn, .mk-cat-btn, .exlib-chip):hover { background: var(--fill-3); color: var(--text); border-color: transparent; } }
 body.site :is(.mk-tier-btn, .mk-cat-btn, .exlib-chip).active { background: var(--text); color: var(--bg); }
+/* 44 px to tap, the chip still drawn 36: the 4 px above and below are the chip's too (rows sit 8 apart) (LOOK-39). */
+body.site :is(.mk-tier-btn, .mk-cat-btn, .exlib-chip) { position: relative; }
+body.site :is(.mk-tier-btn, .mk-cat-btn, .exlib-chip)::after { content: ''; position: absolute; inset: -4px 0; }
 body.site :is(input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], select, textarea) { width: 100%; height: 48px; margin: 0; padding: 0 14px; border: 0; border-radius: 12px;
   background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); font: 500 16px/1.3 var(--font-body); letter-spacing: -0.005em; transition: box-shadow var(--t-state) ease; }
 body.site textarea { height: auto; min-height: 96px; padding: 12px 14px; line-height: 1.5; }
@@ -253,7 +256,7 @@ body.site .guide-toc h2 { margin: 0 0 10px; font: 650 14px/1.3 var(--font-body);
 body.site .guide-toc ol { list-style: none; counter-reset: toc; margin: 0; padding: 0; }
 body.site .guide-toc li { counter-increment: toc; margin: 0; }
 body.site .guide-toc li + li { margin-top: 0; }
-body.site .guide-toc a { display: flex; gap: 14px; align-items: baseline; padding: 7px 0; color: var(--text); font-size: 16px; font-weight: 550; text-decoration: none; transition: none; }
+body.site .guide-toc a { display: flex; gap: 14px; align-items: baseline; min-height: 44px; box-sizing: border-box; padding: 10px 0; color: var(--text); font-size: 16px; font-weight: 550; text-decoration: none; transition: none; }
 body.site .guide-toc a::before { content: counter(toc); min-width: 1.2em; font: 650 14px/1 var(--font-num); font-variant-numeric: tabular-nums; color: var(--text-3); }
 @media (hover: hover) and (pointer: fine) { body.site .guide-toc a:hover { color: var(--text); padding-left: 0; text-decoration: underline; text-decoration-color: var(--line-2); text-underline-offset: 3px; } body.site .guide-toc a:hover::before { color: var(--text-3); } }
 /* The article: the same prose as every text page. */
@@ -435,7 +438,7 @@ body.site .lb-empty { padding: 32px 20px; border: 0; border-radius: 14px; backgr
 body.site .exlib-body { padding-bottom: var(--end); }
 body.site .exlib-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 12px; }
 body.site .exlib-chips { display: inline-flex; flex-wrap: wrap; gap: 8px; }
-body.site input.exlib-search { flex: 1 1 220px; min-width: 0; max-width: 320px; height: 40px; margin-left: auto; padding: 0 16px; border-radius: 999px; }
+body.site input.exlib-search { flex: 1 1 220px; min-width: 0; max-width: 320px; height: 44px; margin-left: auto; padding: 0 16px; border-radius: 999px; }
 body.site .exlib-count { min-height: 1.3em; margin: 0 0 24px; font: 550 15px/1.3 var(--font-body); font-variant-numeric: tabular-nums; color: var(--text-3); }   /* its one line is kept from the first paint */
 body.site .exlib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--cg); align-items: start; }
 /* Until the script draws the cards (app.js is the page's last and largest file), the grid holds a screen's height, so
@@ -565,6 +568,9 @@ body.site .nf-wrap p { margin-top: 24px; max-width: 34em; font-size: clamp(17px,
 body.site .nf-wrap .s-actions { margin-top: 40px; }
 /* Its crimson action is always on screen (one screen, no app.js), so the bar's ink pill is stepped back from the start. */
 body.nf-page .bar .bar-pill { display: none; }
+/* So is a one-card page's (Choose a new password, Unsubscribe): Start free gives its place back instead of leaving
+   Log in in the middle of the bar (LOOK-37). */
+body.site:has(.reset-card, .unsub-card) .bar .bar-pill { display: none; }
 
 /* =====================================================================
    Phone width: the same pages, composed for the thumb (the homepage's phone values).

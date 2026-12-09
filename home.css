@@ -85,6 +85,12 @@ body.home::before, body.home::after { content: none; display: none; }   /* the a
 :where(.s-home) .num { font-family: inherit; letter-spacing: inherit; }
 :where(.s-home) button { font: inherit; color: inherit; }
 :where(.s-home) :focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 6px; }
+/* One ring colour for every focus on the page, the ink of where it sits, as on every other public page (pages.css); the
+   bar's links, the red demo links and the skip link each drew their own (LOOK-40). Shapes and offsets stay each rule's. */
+body.home { --ring: #f4f4f6; }
+@media (prefers-color-scheme: light) { html:not(.native) body.home { --ring: #0b0b0d; } }
+body.home :focus-visible { outline-color: var(--text, var(--ring)) !important; }
+body.home .bar-skip:focus { outline: 2px solid var(--ring); outline-offset: 2px; }
 .wrap { width: min(100% - 2 * var(--gut), var(--wrap)); margin-inline: auto; }
 .num { font-variant-numeric: tabular-nums; }
 .sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

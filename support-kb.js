@@ -597,7 +597,7 @@ window.POWA_SUPPORT_KB = [
    "how is my max calculated",
    "one rep max"
   ],
-  "a": "Every working set you log (weight, reps, RPE) becomes an estimated 1-rep max: e1RM = weight ÷ (1 − ((reps − 1) + (10 − RPE)) × 0.0333). A single rep at RPE 10 returns exactly the weight you lifted, and a set of 5 at RPE 8 returns about 1.25 times the weight. Variants like paused squat are then scaled up so the number reflects your competition lift, and that is what the Progress chart plots."
+  "a": "Every working set you log (weight, reps, RPE) becomes an estimated 1-rep max: e1RM = weight ÷ (1 − ((reps − 1) + (10 − RPE)) × 0.0333). An RPE below 6 counts as 6, reps past 10 count half (no set counts as more than 12), and no set estimates more than 1.5 times the weight on the bar. A single rep at RPE 10 returns exactly the weight you lifted, and a set of 5 at RPE 8 returns about 1.25 times the weight. Variants like paused squat are then scaled up so the number reflects your competition lift, and that is what the Progress chart plots."
  },
  {
   "id": "competition-equivalent",
@@ -786,7 +786,7 @@ window.POWA_SUPPORT_KB = [
    "request to join a club",
    "search clubs"
   ],
-  "a": "Open the Club tab and type in \"Search clubs or cities\". Public clubs have a Join button; private clubs show Request, which the club's owner or admin has to accept. While you wait the button says Requested; tap it and choose Cancel request to withdraw. Joining shares only your name, class, best lifts, DOTS and how often you train."
+  "a": "Open the Club tab and type in \"Search clubs or cities\". Public clubs have a Join button; private clubs show Request, which the club's owner or admin has to accept. While you wait the button says Requested; tap it and choose Cancel request to withdraw. Joining shares your name, any Instagram or TikTok handle you added, and the numbers behind the boards: best lifts and total, DOTS, latest bodyweight, sex category, and this week's sessions, tonnage, points, hard sets and PRs. Never your program, your full log or your messages."
  },
  {
   "id": "club-start-invite",
@@ -944,8 +944,8 @@ window.POWA_SUPPORT_KB = [
    "reset password",
    "two-factor"
   ],
-  "a": "Logged out: tap Log in, then \"Forgot password?\", enter your email and tap Send reset link; the link we email you expires after about an hour, so check spam if it has not arrived in a couple of minutes. Signed in: go to You → Security, type a new password (at least 6 characters) and tap Change password; the Enable 2FA button in the same sheet adds a login code from an authenticator app. Still locked out? Message us on WhatsApp at +968 71518133 (https://wa.me/96871518133) or email powalifta1320@gmail.com.",
-  "app": "Logged out: on the welcome screen tap \"I already have an account\", then \"Forgot password?\", enter your email and tap Send reset link; the link we email you expires after about an hour, so check spam if it has not arrived in a couple of minutes. Signed in: go to You → Security, type a new password (at least 6 characters) and tap Change password; the Enable 2FA button in the same sheet adds a login code from an authenticator app. Still locked out? Message us on WhatsApp at +968 71518133 (https://wa.me/96871518133) or email powalifta1320@gmail.com.",
+  "a": "Logged out: tap Log in, then \"Forgot password?\", enter your email and tap Send reset link; the link we email you expires after about an hour, so check spam if it has not arrived in a couple of minutes. Signed in: go to You → Security, type a new password (at least 8 characters) and tap Change password; the Enable 2FA button in the same sheet adds a login code from an authenticator app. Still locked out? Message us on WhatsApp at +968 71518133 (https://wa.me/96871518133) or email powalifta1320@gmail.com.",
+  "app": "Logged out: on the welcome screen tap \"I already have an account\", then \"Forgot password?\", enter your email and tap Send reset link; the link we email you expires after about an hour, so check spam if it has not arrived in a couple of minutes. Signed in: go to You → Security, type a new password (at least 8 characters) and tap Change password; the Enable 2FA button in the same sheet adds a login code from an authenticator app. Still locked out? Message us on WhatsApp at +968 71518133 (https://wa.me/96871518133) or email powalifta1320@gmail.com.",
   "esc": true
  },
  {
@@ -964,7 +964,7 @@ window.POWA_SUPPORT_KB = [
    "social login"
   ],
   "a": "On the Log in or Sign up screen tap Continue with Apple or Continue with Google: you go to Apple or Google, approve, and come straight back signed in. The first time we ask how you'll use POWALIFTA (lifter on your own, lifter with a coach, or coach) and confirm your name; after that it is one tap. If you already have an account with the same email address and that email is confirmed, the Apple or Google button opens that same account, nothing is duplicated. If you chose Hide my email with Apple, Apple gives us a private relay address, which counts as a different email from your usual one. You can still set a password later under You → Security to log in with email too.",
-  "app": "On the welcome screen tap Get started or I already have an account, then Continue with Apple, Continue with Google, or use your email and a password. Apple's own sheet asks you to approve and you are signed in. Google opens in the iPhone's secure sign-in sheet: tap Continue when the iPhone asks whether POWALIFTA may use supabase.co (the service that runs our sign-in), pick your Google account and you are back in the app, signed in. The first time we ask how you'll use POWALIFTA (I train on my own, I have a coach, I coach lifters) and your name; after that it is one tap. If you already have an account with the same email address and that email is confirmed, the button opens that same account, nothing is duplicated. If you chose Hide my email with Apple, Apple gives us a private relay address, which counts as a different email from your usual one. You can still set a password later under You → Security to log in with email too."
+  "app": "On the welcome screen tap Get started or I already have an account, then Continue with Apple, or use your email and a password. Apple's own sheet asks you to approve and you are signed in. Where your version of the app shows Continue with Google, it opens in the iPhone's secure sign-in sheet: tap Continue when the iPhone asks whether POWALIFTA may use supabase.co (the service that runs our sign-in), pick your Google account and you are back in the app, signed in. No Google button, and you made your account with Google on the website? Tap \"Forgot password?\", enter that Google email and set a password from the link we send: then log in here with that email and password, and Google still works on the website. The first time we ask how you'll use POWALIFTA (I train on my own, I have a coach, I coach lifters) and your name; after that it is one tap. If you already have an account with the same email address and that email is confirmed, the button opens that same account, nothing is duplicated. If you chose Hide my email with Apple, Apple gives us a private relay address, which counts as a different email from your usual one. You can still set a password later under You → Security to log in with email too."
  },
  {
   "id": "change-email",
@@ -1113,7 +1113,7 @@ window.POWA_SUPPORT_KB = [
    "sync",
    "where is my data stored"
   ],
-  "a": "Your account and training data live in a secure cloud database run by Supabase, encrypted on the way there and at rest; passwords are hashed and we never see them. Log in with the same email and password on your phone at the gym and your laptop at home and you see the same programs, logs and charts. With no signal, a set you log is saved on your device and uploads by itself once you are back online (the Offline pill shows what is still waiting), but tapping You → Log out before then deletes those waiting sets. Your coach is not updated live: they see your new sets the next time their dashboard loads (a fresh open of the app or a page reload)."
+  "a": "Your account and training data live in a secure cloud database run by Supabase, encrypted on the way there and at rest; passwords are hashed and we never see them. Log in with the same email and password on your phone at the gym and your laptop at home and you see the same programs, logs and charts. With no signal, a set you log is saved on your device and uploads by itself once you are back online (the Offline pill shows what is still waiting), but tapping You → Log out before then deletes those waiting sets. Your coach doesn't have to reload: with POWALIFTA open, they see each set arrive as it uploads."
  },
  {
   "id": "data-sharing",
@@ -1258,7 +1258,7 @@ window.POWA_SUPPORT_KB = [
    "paid and got nothing",
    "refund"
   ],
-  "a": "Your rights under consumer law (including EU and UK law) always apply. Beyond those, a coach plan is not refunded for a monthly period that has already started (it stays on until that period ends), and a marketplace program can be refunded within 7 days of buying if you have not installed it yet. If you pay for your plan through the iPhone app, Apple handles the refund: request it at reportaproblem.apple.com. To ask for a refund, or if something went wrong such as a double charge or paying and getting nothing, email powalifta1320@gmail.com or WhatsApp +968 71518133 with the date and amount and we will make it right.",
+  "a": "Your rights under consumer law (including EU and UK law) always apply. Beyond those, a coach plan is not refunded for a monthly period that has already started (it stays on until that period ends), and a marketplace program is generally not refunded once it is delivered to your account, as the Terms say. If you pay for your plan through the iPhone app, Apple handles the refund: request it at reportaproblem.apple.com. To ask for a refund, or if something went wrong such as a double charge or paying and getting nothing, email powalifta1320@gmail.com or WhatsApp +968 71518133 with the date and amount and we will make it right.",
   "app": "Your rights under consumer law always apply. Apple handles refunds for in-app subscriptions, not us: go to reportaproblem.apple.com, sign in with your Apple ID, choose Request a refund and pick the POWALIFTA charge. If you paid but your plan did not switch on, go to You → Plan & billing → See plans and tap Restore Purchases. If you were charged twice or something else looks wrong, email powalifta1320@gmail.com or WhatsApp +968 71518133 with the date and amount and we will sort it out.",
   "esc": true
  },
