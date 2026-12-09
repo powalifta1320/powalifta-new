@@ -1,0 +1,82 @@
+// The owner's alerts (audit 9 Dec, TRUTH-06): supabase/functions/send-weekly-digest/owner-alerts.ts against a fake
+// client and Resend, plus sql/migration-owner-alerts-2026-12-09.sql in PGlite when PGLITE is set (STATUS row 71).
+// New club reports and waiting programs make ONE email to the admins; nothing new, no email; each thing is told once,
+// a resubmitted program again; a failed send marks nothing (retried next hour); without the table nothing is sent;
+// a dry run sends and marks nothing; the reporter's words are escaped and cut.
+// Run: node test/owner-alerts.test.mjs   (the SQL part needs PGLITE=/path/to/@electric-sql/pglite/dist/index.js)
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
+console.error = () => {};
+
+const SENT = [];
+let resendStatus = 200;
+globalThis.fetch = async (url, init) => { SENT.push(JSON.parse(init.body)); return new Response('{}', { status: resendStatus }); };
+const A = await import('../supabase/functions/send-weekly-digest/owner-alerts.ts');
+
+function fake(t) {
+  const calls = [];
+  class Q {
+    constructor(n) { this.n = n; this.f = []; this.op = 'select'; }
+    select() { return this; } gte(c, v) { this.f.push(r => String(r[c]) >= String(v)); return this; } eq(c, v) { this.f.push(r => r[c] === v); return this; }
+    order() { return this; } limit() { return this; }
+    insert(rows) { this.op = 'insert'; this.rows = rows; return this; }
+    then(res, rej) { return Promise.resolve().then(() => this.run()).then(res, rej); }
+    run() {
+      calls.push(this.n + ':' + this.op);
+      if (!t[this.n]) return { data: null, error: { message: "Could not find the table 'public." + this.n + "'" } };
+      if (this.op === 'insert') { this.rows.forEach(r => t[this.n].push(Object.assign({ sent_at: new Date().toISOString() }, r))); return { error: null }; }
+      return { data: t[this.n].filter(r => this.f.every(f => f(r))), error: null };
+    }
+  }
+  return { calls, from: (n) => new Q(n), auth: { admin: { async getUserById(id) { return { data: { user: { email: id === 'own' ? 'Owner@Example.com' : null } } }; } } } };
+}
+const now = Date.parse('2026-12-09T12:00:00Z');
+const T = () => ({
+  owner_alerts_sent: [],
+  club_reports: [{ id: 'r1', club_name: 'Iron <b>Temple</b>', reason: 'Spam in the feed ' + 'x'.repeat(400), created_at: '2026-12-09T10:00:00Z', post_id: 'p1' },
+    { id: 'r0', club_name: 'Old', reason: 'long ago', created_at: '2026-10-01T10:00:00Z' }],
+  marketplace_programs: [{ id: 'm1', title: '12-week peak', status: 'pending_review', created_at: '2026-05-11T00:00:00Z', updated_at: '2026-05-11T00:00:00Z' },
+    { id: 'm2', title: 'Live one', status: 'published', created_at: '2026-05-11T00:00:00Z', updated_at: '2026-05-11T00:00:00Z' }],
+  profiles: [{ id: 'own', is_admin: true }, { id: 'u2', is_admin: false }]
+});
+const OPTS = { from: 'POWALIFTA <noreply@powalifta.com>', now };
+
+let t = T(), db = fake(t);
+let r = await A.runOwnerAlerts(db, 're_key', OPTS);
+ok(r.reports === 1 && r.listings === 1 && r.sent === 1 && SENT.length === 1, 'a new report (the old one is past 14 days) and a waiting program: one email: ' + JSON.stringify(r));
+const m = SENT[0];
+ok(m.to.length === 1 && m.to[0] === 'owner@example.com' && m.subject === 'POWALIFTA: 1 club report and 1 program to review', 'to the admin, a plain subject: ' + JSON.stringify([m.to, m.subject]));
+ok(/Iron &lt;b&gt;Temple&lt;\/b&gt;/.test(m.html) && !/<b>Temple/.test(m.html) && /12-week peak, waiting since 2026-05-11/.test(m.text) && /admin\.html/.test(m.html), 'escaped, and it names the program and the admin page');
+ok(!/x{301}/.test(m.text) && /…/.test(m.text), 'the reporter\'s words are cut');
+ok(t.owner_alerts_sent.length === 2, 'both are marked as told');
+r = await A.runOwnerAlerts(db, 're_key', OPTS);
+ok(r.sent === 0 && SENT.length === 1, 'next hour, nothing new: no email');
+t.marketplace_programs[0].updated_at = '2026-12-09T11:00:00Z';
+r = await A.runOwnerAlerts(db, 're_key', OPTS);
+ok(r.listings === 1 && r.reports === 0 && SENT.length === 2, 'a resubmitted program is told again');
+
+t = T(); db = fake(t); resendStatus = 500;
+r = await A.runOwnerAlerts(db, 're_key', OPTS);
+ok(r.sent === 0 && t.owner_alerts_sent.length === 0, 'a failed send marks nothing (next hour tries again)');
+resendStatus = 200;
+const before = SENT.length;
+r = await A.runOwnerAlerts(db, 're_key', Object.assign({ dryRun: true }, OPTS));
+ok(SENT.length === before && t.owner_alerts_sent.length === 0 && r.preview && /1 club report/.test(r.preview.subject), 'a dry run sends and marks nothing');
+t = T(); delete t.owner_alerts_sent; db = fake(t);
+r = await A.runOwnerAlerts(db, 're_key', OPTS);
+ok(r.skipped && SENT.length === before && db.calls.length === 1, 'without the table: one read, nothing sent (no hourly repeats)');
+
+// ---- the migration, in PGlite
+if (process.env.PGLITE) {
+  const { world, run, as, statusRow, read } = await import('./sql-world.mjs');
+  const pg = await world();
+  ok(await statusRow(pg, 71) === false, 'row 71 false before');
+  const e1 = await run(pg, read('sql/migration-owner-alerts-2026-12-09.sql')), e2 = await run(pg, read('sql/migration-owner-alerts-2026-12-09.sql'));
+  ok(!e1 && !e2 && await statusRow(pg, 71) === true, 'it runs twice; row 71 true: ' + (e1 || e2 || 'ok'));
+  const u = await as(pg, '0000000a-0000-4000-8000-000000000001', `select * from public.owner_alerts_sent`);
+  const s = await as(pg, 'service', `insert into public.owner_alerts_sent (kind, ref) values ('report', 'r1') returning kind`);
+  ok(u.err && !s.err, 'signed-in users can\'t read it; the service role writes: ' + (u.err || 'read') + ' / ' + (s.err || 'ok'));
+} else console.log('(SQL part not run: PGLITE not set)');
+
+console.log(`\nowner-alerts: ${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

@@ -20,6 +20,11 @@
   'use strict';
 
   var Cap = window.Capacitor;
+  function pushWarn(step, e) {
+    var msg = (e && (e.message || e.error || (typeof e === 'string' ? e : ''))) || '';
+    try { console.warn('native push ' + step, e); } catch (x) {}
+    try { if (typeof window.__powaWarn === 'function') window.__powaWarn('push registration failed: ' + step, { step: step, message: String(msg).slice(0, 200), platform: platform }); } catch (x) {}
+  }
   var isNative = !!(Cap && typeof Cap.isNativePlatform === 'function' && Cap.isNativePlatform());
   var platform = (isNative && typeof Cap.getPlatform === 'function') ? Cap.getPlatform() : 'web'; // ios | android | web
   function plugins() { return (window.Capacitor && window.Capacitor.Plugins) || {}; }
@@ -75,6 +80,8 @@
     // quiet = never show the permission prompt (the launch refresh below).
     // The token comes back through AppDelegate.swift, which forwards Apple's answer to Capacitor
     // (native/scripts/inject-push.rb puts that in, with the aps-environment entitlement).
+    // A failed registration goes to client_errors (error-log.js __powaWarn), not only the console: until 9 Dec every
+    // failure here was console.warn, which nothing forwards, so 0 devices in production left no trace (NATIVE-04).
     registerPush: async function (quiet) {
       if (!isNative) return false;
       var Push = plugins().PushNotifications;
@@ -103,24 +110,25 @@
             if (done) return; done = true;
             try {
               var userId = window.DB ? await DB.getUserId() : null;
-              if (userId && DB.saveNativePushToken) {
-                await DB.saveNativePushToken(userId, token.value, platform, navigator.userAgent);
-              }
+              // No account to save it under, or no way to save: NOT on (audit 9 Dec NATIVE-04: this said yes and
+              // nothing was ever stored).
+              if (!userId || !DB.saveNativePushToken) throw new Error(userId ? 'no saveNativePushToken' : 'not signed in');
+              await DB.saveNativePushToken(userId, token.value, platform, navigator.userAgent);
               self._token = token.value;
               self._subscribed = true;
               finish(true, resolve);
-            } catch (e) { console.warn('native push save failed', e); self._regErr = 'save'; finish(false, resolve); }
+            } catch (e) { pushWarn('save', e); self._regErr = 'save'; finish(false, resolve); }
           }));
           handles.push(Push.addListener('registrationError', function (e) {
             if (done) return; done = true;
-            console.warn('native push registration error', e);
+            pushWarn('apns', e);
             self._regErr = 'apns';
             finish(false, resolve);
           }));
           Push.register();
-          setTimeout(function () { if (!done) { done = true; self._regErr = 'timeout'; finish(false, resolve); } }, 8000);
+          setTimeout(function () { if (!done) { done = true; self._regErr = 'timeout'; pushWarn('timeout', null); finish(false, resolve); } }, 8000);
         });
-      } catch (e) { console.warn('registerPush failed', e); return false; }
+      } catch (e) { pushWarn('plugin', e); this._regErr = 'plugin'; return false; }
     },
 
     // Ask iOS for permission to show alerts, without registering with Apple: one system prompt

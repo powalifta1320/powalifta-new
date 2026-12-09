@@ -1844,8 +1844,11 @@ const PowaPush = {
         if (p === 'granted') {
           this._last = 'on';
           // Server pushes too, once Apple answers: no prompt, nothing to wait for here.
+          // If Apple's token can't be had or saved, say so (the phone's own alerts still work): until 9 Dec this was
+          // silent and production had no device at all (audit NATIVE-04). native-bridge.js reports why to client_errors.
           Promise.resolve(PowaNative.registerPush(true)).then((ok) => {
             try { if (ok && PowaNative._token) sessionStorage.setItem('powa-push-token', PowaNative._token); } catch (e) {}
+            if (!ok) toast('Alerts from this phone are on. Messages from the app couldn’t be set up yet: try again in You › Notifications.', 5000);
           }, () => {});
           if (!quiet) toast('Notifications on');
           return true;
@@ -1898,6 +1901,7 @@ const PowaPush = {
       }
     } catch (err) {
       console.warn('Push subscribe failed:', err);
+      try { if (window.__powaWarn) window.__powaWarn('push subscribe failed', { message: String((err && err.message) || err).slice(0, 200) }); } catch (e) {}
       this._last = 'error';
       toast(window.isSecureContext
         ? 'Your browser couldn’t reach a push service. Try Chrome or the installed app'
@@ -1911,6 +1915,7 @@ const PowaPush = {
       await DB.savePushSubscription(userId, sub.toJSON(), navigator.userAgent);
     } catch (err) {
       console.warn('Saving push subscription failed:', err);
+      try { if (window.__powaWarn) window.__powaWarn('push save failed', { message: String((err && err.message) || err).slice(0, 200) }); } catch (e) {}
       try { await sub.unsubscribe(); } catch {}
       this._last = 'error';
       toast('Couldn’t save your alert settings. Please try again');

@@ -22,7 +22,7 @@ When work lands, update `Current state.md`, `Roadmap.md` and `Changelog.md` (plu
 - **Email:** Resend (transactional via edge functions)
 - **Analytics:** Plausible (`powalifta.com`, GDPR-compliant, no cookie banner needed)
 - **Error tracking:** local `error-log.js` + optional Sentry/Supabase forwarding
-- **No build step.** Vanilla JS, plain HTML, hand-written CSS. `sw.js` is network-first: the `powa-v2` cache is read only when the network fails (or after 1.5 s when a copy exists), so a deploy is never stale and the app opens offline. It also hosts the Web Push handlers.
+- **No build step.** Vanilla JS, plain HTML, hand-written CSS. `sw.js` is network-first: the `powa-v3` cache is read only when the network fails (or after 1.5 s when a copy exists; that page then gets its old scripts too, never a mix), and the dashboards' shell is every file athlete.html and coach.html name, so the app opens offline (test/sw-offline.browser.mjs). It also hosts the Web Push handlers.
 - **Push:** Web Push via VAPID. `push_subscriptions` table + `send-push` edge function. Client lives in `app.js` (`PowaPush` module). iOS Web Push only fires for a Home-Screen-installed PWA on iOS 16.4+.
 
 ## Architecture

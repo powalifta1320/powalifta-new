@@ -5,6 +5,8 @@
 //   coach-report  every hour           each coach whose pick is due (Sunday evening for this week or Monday morning
 //                                      for last week, their hour, their time zone): the report as a push and an email
 //   midweek       Thursdays 14:00 UTC  every coach with a lifter behind by Wednesday: one push
+//   owner alerts  every run            new club reports and marketplace submissions, one email to the admins
+//                                      (owner-alerts.ts; needs sql/migration-owner-alerts-2026-12-09.sql)
 // The cron runs it every hour with an empty body; the hour picks the jobs (_shared/coach-report.js jobPlan). Each job runs in its own try/catch: one failing never
 // stops another. What the coach report says (the week, the push, the email) is coach-report.js, the
 // same core the app's "Last week" uses; coach-jobs.ts groups the rows; _shared/push-deliver.ts sends.
@@ -72,6 +74,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import '../_shared/coach-report.js';
 import { deliver } from '../_shared/push-deliver.ts';
 import { chunk, indexByAthlete, leanPrograms, maskEmail, pick, rosterByCoach, unsubLink } from './coach-jobs.ts';
+import { runOwnerAlerts } from './owner-alerts.ts';
 
 // deno-lint-ignore no-explicit-any
 const CR = (globalThis as any).CoachReport;
@@ -737,5 +740,8 @@ Deno.serve(async (req) => {
       result[job] = { error: errMsg(e) };
     }
   }
+  // Every run: tell the owner about new club reports and marketplace submissions (owner-alerts.ts, audit TRUTH-06).
+  try { result.ownerAlerts = await runOwnerAlerts(admin, apiKey, { dryRun: plan.dryRun, from: FROM }); }
+  catch (e) { console.error('owner alerts failed:', errMsg(e)); result.ownerAlerts = { error: errMsg(e) }; }
   return jsonResponse(200, result);
 });

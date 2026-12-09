@@ -325,13 +325,16 @@ function mapJsClubStats(s) {
 // column of 'profiles' in the schema cache"), or null when it's some other error.
 function _missingCol(error, cols) {
   const msg = String((error && (error.message || error.details || error.hint)) || '');
-  return (cols || []).find(c => new RegExp("['\"\\s.]" + c + "['\"\\s]|column[^a-z]*" + c + "\\b", 'i').test(msg)) || null;
+  const col = (cols || []).find(c => new RegExp("['\"\\s.]" + c + "['\"\\s]|column[^a-z]*" + c + "\\b", 'i').test(msg)) || null;
+  if (col) _raWarn('missing column ' + col + ': ' + msg.slice(0, 160), null);   // TRUTH-28: a real gap now, said
+  return col;
 }
 // A friendly Error from a PostgREST/RPC failure. Before the migration runs the
 // tables/functions don't exist — say so plainly instead of leaking SQL.
 function _clubErr(error, notReadyMsg) {
   const m = String((error && (error.message || error.details)) || '');
   if (/does not exist|could not find the function|schema cache|PGRST20[0-9]|42P01|42883/i.test(m + ' ' + (error && error.code))) {
+    _raWarn('not ready: ' + m.slice(0, 160), null);   // TRUTH-28: reported, not only tolerated
     const e = new Error(notReadyMsg || 'Clubs aren\'t switched on yet.'); e.notReady = true; return e;
   }
   return new Error(m.replace(/^.*?:\s*/, '') || 'Something went wrong. Try again.');
@@ -791,7 +794,14 @@ function mapDbReaction(r) {
   return { messageId: r.message_id || null, postId: r.post_id || null, userId: r.user_id, reaction: r.reaction || null,
     coachId: r.coach_id || null, athleteId: r.athlete_id || null, clubId: r.club_id || null, updatedAt: r.updated_at };
 }
-const _isNotReady = (error) => /does not exist|could not find|schema cache|PGRST20[0-9]|42P01|42703|42883/i.test(String((error && (error.message || error.details)) || '') + ' ' + (error && error.code));
+// Every migration these fallbacks wait for is in production (audit 9 Dec, TRUTH-28): when one fires now it is a real
+// gap (a dropped column, a renamed function, a bug), so it is reported to client_errors as well as tolerated.
+const _isNotReady = (error) => {
+  const s = String((error && (error.message || error.details)) || '') + ' ' + (error && error.code);
+  const hit = /does not exist|could not find|schema cache|PGRST20[0-9]|42P01|42703|42883/i.test(s);
+  if (hit) _raWarn('not ready: ' + s.slice(0, 160), null);
+  return hit;
+};
 
 function mapDbFormCheck(r) {
   return {
@@ -1158,9 +1168,20 @@ const DB = {
   },
 
   // ---------- WEB PUSH ----------
+  // sql/migration-push-save-2026-12-09.sql: save a device for the signed-in account even when another account on the
+  // same phone or browser saved it first (the plain upsert below fails on RLS then). true = saved; false = the
+  // function isn't there yet (use the upsert); any other failure throws, so the caller never claims "on".
+  async _savePushRpc(endpoint, p256dh, auth, platform, userAgent) {
+    const { error } = await sb.rpc('save_push_subscription', { p_endpoint: endpoint, p_p256dh: p256dh || null, p_auth: auth || null,
+      p_platform: platform, p_user_agent: userAgent || null });
+    if (!error) return true;
+    if (_isNotReady(error)) return false;
+    throw error;
+  },
   // Save (upsert by endpoint) the browser's PushManager subscription for the
   // signed-in user. `sub` is a raw PushSubscription.toJSON() shape.
   async savePushSubscription(userId, sub, userAgent) {
+    if (await this._savePushRpc(sub.endpoint, sub.keys && sub.keys.p256dh, sub.keys && sub.keys.auth, 'web', userAgent)) return true;
     const row = {
       user_id: userId,
       endpoint: sub.endpoint,
@@ -1183,6 +1204,7 @@ const DB = {
   // (needs migration-push-platform.sql). Retries without `platform` if that
   // column isn't there yet, so this is safe to ship before the migration runs.
   async saveNativePushToken(userId, token, platform, userAgent) {
+    if (await this._savePushRpc(token, null, null, platform || 'ios', userAgent)) return true;
     const base = { user_id: userId, endpoint: token, user_agent: userAgent || null };
     let { error } = await sb.from('push_subscriptions').upsert(
       Object.assign({}, base, { platform: platform || 'ios', p256dh: null, auth: null }),
@@ -1394,19 +1416,25 @@ const DB = {
     if (error) throw error;
   },
   // The welcome email (send-welcome edge function). The signed-in person's token rides along when there is one,
-  // so the function can later insist on it (security audit 2026-11-16, Low 1). Fire and forget: never blocks.
+  // so the function can insist on it (security audit 2026-11-16, Low 1). Returns a promise that never rejects: true
+  // when the function took it. Callers that navigate next MUST await it: a page change cancels the request, and until
+  // 9 Dec only the CORS preflight ever reached the function (audit PROD-01: no welcome email was ever sent). It waits
+  // at most 6 s, so a slow network never holds the sign-up.
   sendWelcome(email, name, type) {
     try {
-      Promise.resolve(sb.auth.getSession()).catch(() => null).then((r) => {
+      const send = Promise.resolve(sb.auth.getSession()).catch(() => null).then((r) => {
         const tok = r && r.data && r.data.session && r.data.session.access_token;
         const headers = { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY };
         if (tok) headers.Authorization = 'Bearer ' + tok;
         return fetch(SUPABASE_URL + '/functions/v1/send-welcome', {
           method: 'POST', headers, body: JSON.stringify({ email, name, type: type === 'coach' ? 'coach' : 'athlete' })
         });
-      }).then((res) => { if (res && !res.ok) console.warn('welcome email status', res.status); })
-        .catch((e) => console.warn('welcome email failed', e && e.message));
-    } catch (e) { console.warn('welcome email setup failed', e); }
+      }).then((res) => {
+        if (res && !res.ok) { _raWarn('welcome email status ' + res.status, null); return false; }
+        return !!res;
+      }).catch((e) => { _raWarn('welcome email failed', { message: e && e.message }); return false; });
+      return Promise.race([send, new Promise((resolve) => setTimeout(() => resolve(false), 6000))]);
+    } catch (e) { console.warn('welcome email setup failed', e); return Promise.resolve(false); }
   },
   // What a sign-up still owes once the account is real (it has a session): the auth user's metadata carries it from
   // signUpAthlete / signUpCoach (powaSignupMeta), so it survives the email-confirmation round trip on any device.
@@ -1433,7 +1461,8 @@ const DB = {
       const { error } = await sb.auth.updateUser({ data: { powa_welcome: null, powa_invite: null } });
       if (error) console.warn('sign-up markers', error.message);
     } catch (e) { console.warn('sign-up markers', e && e.message); }
-    if (owed.welcome && user.email) this.sendWelcome(user.email, owed.name, owed.welcome);
+    // Awaited: the sign-up form moves to the dashboard as soon as this returns, which would cancel the request.
+    if (owed.welcome && user.email) await this.sendWelcome(user.email, owed.name, owed.welcome);
     return { invite: owed.invite, claimed, claimError };
   },
   // The invite code a sign-up couldn't link (above), for the Coach tab: { code, reason, text } or null.
@@ -1815,35 +1844,29 @@ const DB = {
   },
 
   // ---------- ADMIN ----------
+  // Paged (_readAll): PostgREST stops a read at 1,000 rows, and the logs and weigh-ins had .limit(500), so the admin
+  // page's "Sets logged" could never pass 500 (audit 9 Dec TRUTH-29). A failed read is logged and gives [] as before.
+  _adminRows(label, res, map) {
+    if (res.error) { console.warn('admin ' + label, res.error); return []; }
+    return map ? res.rows.map(map) : res.rows;
+  },
   async listAllProfiles() {
-    const { data, error } = await sb.from('profiles').select('*').order('created_at', { ascending: false });
-    if (error) { console.warn('admin listAllProfiles', error); return []; }
-    return data || [];
+    return this._adminRows('listAllProfiles', await _readAll('listAllProfiles', (c) => sb.from('profiles').select('*', c), { order: [['created_at', false]], count: false }));
   },
   async listAllInvites() {
-    const { data, error } = await sb.from('invites').select('*').order('created_at', { ascending: false });
-    if (error) { console.warn('admin listAllInvites', error); return []; }
-    return (data || []).map(mapDbInvite);
+    return this._adminRows('listAllInvites', await _readAll('listAllInvites', (c) => sb.from('invites').select('*', c), { order: [['created_at', false]], tiebreak: ['code'], count: false }), mapDbInvite);
   },
   async listAllPrograms() {
-    const { data, error } = await sb.from('programs').select('*').order('updated_at', { ascending: false });
-    if (error) { console.warn('admin listAllPrograms', error); return []; }
-    return (data || []).map(mapDbProgram);
+    return this._adminRows('listAllPrograms', await _readAll('listAllPrograms', (c) => sb.from('programs').select('*', c), { order: [['updated_at', false]], count: false }), mapDbProgram);
   },
   async listAllLogs() {
-    const { data, error } = await sb.from('workout_logs').select('*').order('date', { ascending: false }).limit(500);
-    if (error) { console.warn('admin listAllLogs', error); return []; }
-    return (data || []).map(mapDbLog);
+    return this._adminRows('listAllLogs', await _readAll('listAllLogs', (c) => sb.from('workout_logs').select('*', c), { order: [['date', false]], count: false }), mapDbLog);
   },
   async listAllBw() {
-    const { data, error } = await sb.from('bodyweight').select('*').order('date', { ascending: false }).limit(500);
-    if (error) { console.warn('admin listAllBw', error); return []; }
-    return (data || []).map(mapDbBw);
+    return this._adminRows('listAllBw', await _readAll('listAllBw', (c) => sb.from('bodyweight').select('*', c), { order: [['date', false]], count: false }), mapDbBw);
   },
   async listAllGoals() {
-    const { data, error } = await sb.from('goals').select('*');
-    if (error) { console.warn('admin listAllGoals', error); return []; }
-    return (data || []).map(mapDbGoals);
+    return this._adminRows('listAllGoals', await _readAll('listAllGoals', (c) => sb.from('goals').select('*', c), { tiebreak: ['athlete_id'], count: false }), mapDbGoals);
   },
   // Forwarded client-side errors (send-client-error edge fn → client_errors).
   // Admin-only read (migration-client-errors-admin-read.sql). Returns [] when
@@ -2177,11 +2200,15 @@ const DB = {
   // never exposed; this denormalised projection is read instead (same pattern as
   // program_reviews). Ordered by DOTS desc (indexed).
   async listLeaderboard(opts = {}) {
-    let q = sb.from('leaderboard_entries').select('*')
-      .order('dots', { ascending: false });
-    if (opts.sex === 'male' || opts.sex === 'female') q = q.eq('sex', opts.sex);
-    if (opts.limit) q = q.limit(opts.limit);
-    const { data, error } = await q;
+    const filtered = (q) => (opts.sex === 'male' || opts.sex === 'female' ? q.eq('sex', opts.sex) : q);
+    if (!opts.limit) {
+      // The whole board: paged, as a read past 1,000 rows would stop there (audit 9 Dec TRUTH-29).
+      const res = await _readAll('listLeaderboard', (countOpt) => filtered(sb.from('leaderboard_entries').select('*', countOpt)),
+        { order: [['dots', false]], tiebreak: ['user_id'], count: false });
+      if (res.error) { console.warn('listLeaderboard', res.error); return []; }
+      return res.rows.map(mapDbLeaderboardEntry);
+    }
+    const { data, error } = await filtered(sb.from('leaderboard_entries').select('*').order('dots', { ascending: false })).limit(opts.limit);
     if (error) { console.warn('listLeaderboard', error); return []; }
     return (data || []).map(mapDbLeaderboardEntry);
   },

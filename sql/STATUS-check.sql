@@ -4,6 +4,10 @@
 -- database. Run every file that says false, top to bottom, then run this again.
 -- (2026-10-22: the live marketplace asked for program_reviews and got a 404, so the older
 -- table-creating migrations are listed too.)
+-- Rows 74 to 99 are older files that had no row until 9 Dec (audit PROD-23 / TRUTH-35). They belong EARLIER in the
+-- apply order (vault Code/SQL migrations.md); they are numbered at the end only so the other rows keep their numbers.
+-- Where a policy was merged at row 55 the check looks for what it does on that table, not for its old name.
+-- Rows 67 to 73 are the 9 Dec audit's (backend fixes); run them in number order.
 with checks(n, migration, applied) as (values
   (1,  'migration-marketplace-reviews.sql',
         to_regclass('public.program_reviews') is not null),
@@ -245,7 +249,93 @@ with checks(n, migration, applied) as (values
         exists (select 1 from storage.buckets where id = 'avatars' and file_size_limit = 2097152
                  and allowed_mime_types @> array['image/jpeg', 'image/png', 'image/webp']
                  and allowed_mime_types <@ array['image/jpeg', 'image/png', 'image/webp'])),
-  (67, 'migration-marketplace-checkout-check-2026-12-09.sql  (a listing sells only through a checked live checkout at its own price: ls_test_mode, ls_price_cents, admin only; 9 Dec audit PAY-08)',
+  (67, 'migration-leaderboard-truth-2026-12-09.sql  (the public DOTS board takes only what the lifter''s own log backs up: name from the profile, latest weigh-in, total no higher than the best logged competition lifts, DOTS worked out by the database; audit 9 Dec TRUTH-03)',
+        exists (select 1 from pg_trigger where tgname = 'trg_guard_leaderboard_entry')
+        and exists (select 1 from pg_trigger where tgname = 'trg_sync_leaderboard_name')
+        and to_regprocedure('public.powa_board_total(uuid)') is not null
+        and to_regprocedure('public.powa_dots(numeric, numeric, text)') is not null),
+  (68, 'migration-push-save-2026-12-09.sql  (turning notifications on works on a phone or browser another account used first: save_push_subscription; audit 9 Dec PROD-03)',
+        to_regprocedure('public.save_push_subscription(text, text, text, text, text)') is not null
+        and coalesce(not has_function_privilege('anon', to_regprocedure('public.save_push_subscription(text, text, text, text, text)'), 'execute'), false)),
+  (69, 'migration-clubs-truth-2026-12-09.sql  (club boards and posts hold only lifts the member''s own log backs up; audit 9 Dec TRUTH-04)',
+        exists (select 1 from pg_trigger where tgname = 'trg_guard_club_member_stats')
+        and exists (select 1 from pg_trigger where tgname = 'trg_guard_club_post_lifts')
+        and to_regprocedure('public.powa_club_week_cap(uuid, date)') is not null),
+  (70, 'migration-content-filter-names-2026-12-09.sql  (the word filter also covers profile names, bios and handles and club display names, and stars swearing in club text; audit 9 Dec TRUTH-05)',
+        exists (select 1 from pg_trigger where tgname = 'profiles_text_guard')
+        and exists (select 1 from pg_trigger where tgname = 'club_members_text_guard')
+        and exists (select 1 from pg_trigger where tgname = 'club_posts_text_mask')
+        and exists (select 1 from pg_trigger where tgname = 'clubs_text_mask')),
+  (71, 'migration-owner-alerts-2026-12-09.sql  (what the owner has been told about: new club reports and marketplace submissions are emailed to the admins every hour by send-weekly-digest; run before deploying it; audit 9 Dec TRUTH-06)',
+        to_regclass('public.owner_alerts_sent') is not null
+        and coalesce(not has_table_privilege('authenticated', to_regclass('public.owner_alerts_sent'), 'select'), false)),
+  (72, 'migration-invite-age-2026-12-09.sql  (one rule for how long an invite works: the join page, typing the code and the plan''s seats all use powa_invite_days, 60; audit 9 Dec PROD-06)',
+        to_regprocedure('public.powa_invite_days()') is not null
+        and position('powa_invite_live' in coalesce((select p.prosrc from pg_proc p where p.oid = to_regprocedure('public.claim_invite(text)')), '')) > 0
+        and position('powa_invite_live' in coalesce((select p.prosrc from pg_proc p where p.oid = to_regprocedure('public.invite_preview(text)')), '')) > 0
+        and position('powa_invite_live' in coalesce((select p.prosrc from pg_proc p where p.oid = to_regprocedure('public.guard_invite_seats()')), '')) > 0),
+  (73, 'migration-db-hygiene-2026-12-09.sql  (every foreign key has an index, and session_notes has one coach read policy; audit 9 Dec PROD-22; false again later only if a new foreign key comes without an index: run it again)',
+        not exists (select 1 from pg_constraint c join pg_namespace n on n.oid = c.connamespace
+                     where c.contype = 'f' and n.nspname = 'public'
+                       and not exists (select 1 from pg_index i where i.indrelid = c.conrelid
+                                        and (string_to_array(i.indkey::text, ' ')::int2[])[1:cardinality(c.conkey)] = c.conkey::int2[]))
+        and not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'session_notes' and policyname = 'notes_coach_read')),
+  (74, 'migration-claim-invite-reconnect.sql  (claim_invite links a lifter who left a coach; superseded by rows 22, 24 and 72, which redefine it)',
+        to_regprocedure('public.claim_invite(text)') is not null),
+  (75, 'migration-client-errors.sql  (the error log the send-client-error function writes)',
+        to_regclass('public.client_errors') is not null),
+  (76, 'migration-client-errors-admin-read.sql  (admins read the error log)',
+        exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'client_errors' and cmd in ('SELECT', 'ALL') and qual like '%is_admin%')),
+  (77, 'migration-clubs-admin.sql  (admins read, edit and delete any club)',
+        exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'clubs' and cmd = 'DELETE' and qual like '%is_admin%')),
+  (78, 'migration-coach-profile.sql  (the public avatars bucket''s policies)',
+        exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'avatars_public_read')),
+  (79, 'migration-coach-requests.sql',
+        to_regclass('public.coach_requests') is not null),
+  (80, 'migration-directory-hidden.sql',
+        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'directory_hidden')),
+  (81, 'migration-e1rm-v2-2026-11-20.sql  (tighter e1RM estimates; the stored ones kept as e1rm_comp_v1)',
+        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'workout_logs' and column_name = 'e1rm_comp_v1')
+        and to_regprocedure('public.powa_e1rm_v2(numeric, integer, numeric)') is not null),
+  (82, 'migration-email-optin-2026-10-22.sql  (product emails off unless chosen)',
+        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'email_preferences' and column_name = 'product_emails'
+                 and column_default = 'false')),
+  (83, 'migration-feedback-checkins.sql  (weekly check-ins; the coach writes on session notes)',
+        to_regclass('public.checkins') is not null),
+  (84, 'migration-form-checks-rls-fix.sql  (the form-checks bucket''s read policy)',
+        exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'fc_obj_read')),
+  (85, 'migration-instagram.sql',
+        (select count(*) from information_schema.columns where table_schema = 'public' and column_name = 'instagram' and table_name in ('profiles', 'club_members')) = 2),
+  (86, 'migration-marketplace.sql',
+        to_regclass('public.marketplace_programs') is not null),
+  (87, 'migration-marketplace-1rm.sql',
+        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'marketplace_programs' and column_name = 'reference_1rms')),
+  (88, 'migration-marketplace-taxonomy.sql',
+        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'marketplace_programs' and column_name = 'category')),
+  (89, 'migration-messages-realtime.sql  (messages in Realtime)',
+        exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'messages')),
+  (90, 'migration-notification-prefs.sql',
+        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'email_preferences' and column_name = 'push_messages')),
+  (91, 'migration-profiles-privilege-guard.sql  (a user can''t raise their own plan or make themselves admin)',
+        exists (select 1 from pg_trigger where tgname = 'trg_guard_profile_privileged_cols')),
+  (92, 'migration-profiles-rls.sql  (who may update a profile)',
+        exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'profiles' and cmd = 'UPDATE')),
+  (93, 'migration-referral-rewards.sql',
+        to_regclass('public.referral_reward_claims') is not null),
+  (94, 'migration-rls-hardening.sql  (a coach can''t publish their own marketplace listing)',
+        exists (select 1 from pg_trigger where tgname = 'mp_prevent_self_publish_trig')),
+  (95, 'migration-rls-hardening-2.sql  (only a buyer reviews a program)',
+        exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'program_reviews' and cmd = 'INSERT' and with_check like '%program_sales%')),
+  (96, 'migration-self-coached.sql  (a lifter writes their own program; its policy was later merged under another name, row 55)',
+        exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'programs' and cmd in ('ALL', 'INSERT') and coalesce(qual, '') || coalesce(with_check, '') like '%athlete_id%')),
+  (97, 'migration-set-fields-2026-10-22.sql',
+        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'programs' and column_name = 'set_fields')
+        and exists (select 1 from pg_trigger where tgname = 'programs_guard_set_fields')),
+  (98, 'migration-subscription-columns.sql',
+        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'ls_subscription_id')),
+  (99, 'migration-tier-enforcement.sql  (the athlete limit per plan, in the database)',
+        exists (select 1 from pg_trigger where tgname = 'trg_enforce_athlete_limit')),
+  (100, 'migration-marketplace-checkout-check-2026-12-09.sql  (a listing sells only through a checked live checkout at its own price: ls_test_mode, ls_price_cents, admin only; 9 Dec audit PAY-08)',
         (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'marketplace_programs'
           and column_name in ('ls_test_mode', 'ls_price_cents')) = 2
         and exists (select 1 from pg_constraint where conname = 'marketplace_programs_ls_price_cents_check')

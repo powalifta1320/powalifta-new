@@ -36,6 +36,19 @@ import { clientIp, rateLimit, rateLimitResponse } from '../_shared/rate-limit.ts
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
 
+// A page served from this Mac or a test host (localhost, 127.0.0.1, *.localhost, *.test) is development: error-log.js
+// posts to this production endpoint from every copy of the site, so local and staging errors were mixed in with real
+// users' (audit 9 Dec PROD-26: 14 rows from http://127.0.0.1). They are answered ok and not stored.
+export function isLocalPage(url: unknown): boolean {
+  try {
+    const u = new URL(String(url || ''))
+    // The iPhone app's pages are capacitor://localhost: those are real users, always kept.
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return false
+    const h = u.hostname.toLowerCase()
+    return h ==='localhost' || h === '127.0.0.1' || h === '[::1]' || h === '::1' || h.endsWith('.localhost') || h.endsWith('.test')
+  } catch { return false }
+}
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'Content-Type',
@@ -119,6 +132,13 @@ Deno.serve(async (req) => {
     src: clip(payload.src, 800),
     line: typeof payload.line === 'number' ? payload.line : null,
     col: typeof payload.col === 'number' ? payload.col : null
+  }
+
+  if (isLocalPage(row.url)) {
+    return new Response(JSON.stringify({ ok: true, stored: false }), {
+      status: 200,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+    })
   }
 
   const { error } = await sb.from('client_errors').insert(row)

@@ -279,7 +279,9 @@ await t('every paged read in db.js reads its own key (what tells its rows apart)
     D.listScheduleRequests(C), D.listTemplates(C), D.listLogsForAthlete(A), D.listLogsForAthletes(ids), D.listBwForAthlete(A), D.listBwForAthletes(ids),
     D.listMeetsForAthlete(A), D.listMeetsForAthletes(ids), D.listTeams(C), D.listNotesForAthlete(A), D.listNotesForAthletes(ids), D.listCheckins(A),
     D.listCheckinsForAthletes(ids), D.listCheckinAnswers('2026-01-01'), D.listGoalsForAthletes(ids), D.listRestForAthlete(A), D.listMyPublishedPrograms(C),
-    D.listMyPurchases(A), D.listMySales(C), D._myVoicePaths(C), D.listUnreadForUser(C), D.listChallengeEntries(['ch1'], C, C), D.listCoachApplications(C)
+    D.listMyPurchases(A), D.listMySales(C), D._myVoicePaths(C), D.listUnreadForUser(C), D.listChallengeEntries(['ch1'], C, C), D.listCoachApplications(C),
+    // admin.html and the public board (audit 9 Dec TRUTH-29: they were capped at 1,000 or 500 rows)
+    D.listAllProfiles(), D.listAllInvites(), D.listAllPrograms(), D.listAllLogs(), D.listAllBw(), D.listAllGoals(), D.listLeaderboard({ sex: 'female' })
   ]);
   const missed = [...labels].filter(l => !seen[l]);
   eq(missed, [], 'every paged read exercised');
@@ -287,6 +289,28 @@ await t('every paged read in db.js reads its own key (what tells its rows apart)
     const have = cols === '*' ? null : String(cols).split(',').map(c => c.trim());
     ok(key.length && (have === null || key.every(k => have.includes(k))), l + ': its key ' + key.join(' + ') + ' is not among ' + cols);
   }));
+});
+await t('admin and the public board read every row (TRUTH-29: they stopped at 500 or 1,000)', async () => {
+  const r = rng(9), logs = [], board = [];
+  for (let i = 0; i < 1700; i++) logs.push(logRow(r, uuid(r), uuid(r), isoDay(Date.UTC(2026, 0, 1) + (i % 300) * 864e5), i));
+  for (let i = 0; i < 1250; i++) board.push({ user_id: uuid(r), display_name: 'L' + i, sex: i % 2 ? 'male' : 'female', total_kg: 300 + i, dots: 200 + (i % 400), basis: 'gym' });
+  const x = loadDb({ workout_logs: logs, leaderboard_entries: board });
+  const all = await x.DB.listAllLogs();
+  eq(all.length, 1700, 'every set for the admin tile');
+  ok(all.every((l, i) => i === 0 || String(all[i - 1].date) >= String(l.date)), 'newest first, as before');
+  const lb = await x.DB.listLeaderboard();
+  eq(lb.length, 1250, 'the whole board');
+  ok(lb.every((e, i) => i === 0 || lb[i - 1].dots >= e.dots), 'by DOTS, highest first');
+  eq((await x.DB.listLeaderboard({ limit: 10 })).length, 10, 'a limit still limits');
+});
+await t('a tolerated schema error is reported, not only tolerated (TRUTH-28)', async () => {
+  const x = loadDb({});
+  const hit = vm.runInContext(`_isNotReady({ code: '42703', message: 'column workout_logs.gear does not exist' })`, x.sbx);
+  ok(hit === true && x.warns.some(w => /WARN not ready: column workout_logs\.gear does not exist/.test(w)), 'reported: ' + x.warns.join(' | '));
+  const col = vm.runInContext(`_missingCol({ message: "Could not find the 'tiktok' column of 'club_members' in the schema cache" }, ['tiktok'])`, x.sbx);
+  ok(col === 'tiktok' && x.warns.some(w => /WARN missing column tiktok/.test(w)), 'a missing column too');
+  const n = x.warns.length;
+  ok(vm.runInContext(`_isNotReady({ code: '23505', message: 'duplicate key' })`, x.sbx) === false && x.warns.length === n, 'any other error: not reported as not ready');
 });
 await t('workout logs: a lifter past 1,000 sets gets all of them, oldest first and as logged; the roster too', async () => {
   const r = rng(3), A = uuid(r), roster = [A];
