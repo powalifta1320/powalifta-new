@@ -6850,7 +6850,9 @@ function ensureDeleteAccountModal() {
       '<div style="margin:14px 0; padding:12px 14px; border:1px solid var(--line); border-radius:10px; background:rgba(255,255,255,0.02)">' +
         '<p class="text-xs" style="line-height:1.65;margin:0;color:var(--text-3)"><strong style="color:var(--text-2)">Erased:</strong> your profile, programs, logs, bodyweight, goals, meets, messages, form-check videos, reviews, referrals, notifications and coaching links.<br><strong style="color:var(--text-2)">Kept (anonymized):</strong> past purchase records we\'re legally required to retain for tax. With your identity removed.</p>' +
       '</div>' +
-      '<p class="text-xs" style="line-height:1.6;margin:0 0 12px;color:var(--text-3)">Pay for a coach plan through the App Store? Deleting the account doesn\'t cancel that subscription — cancel it in <a href="https://apps.apple.com/account/subscriptions" target="_blank" rel="noopener">Settings → Apple ID → Subscriptions</a>.</p>' +
+      // (LIFTER-27: only a coach can hold a coach plan, so a lifter isn't told about one.)
+      (((typeof getCurrentUser === 'function' && getCurrentUser()) || {}).userType === 'athlete' ? '' :
+      '<p class="text-xs" style="line-height:1.6;margin:0 0 12px;color:var(--text-3)">Pay for a coach plan through the App Store? Deleting the account doesn\'t cancel that subscription — cancel it in <a href="https://apps.apple.com/account/subscriptions" target="_blank" rel="noopener">Settings → Apple ID → Subscriptions</a>.</p>') +
       '<p class="text-xs mb-8" style="color:var(--text-3)">Want a copy of your data first?</p>' +
       '<div class="flex gap-8 mb-16">' +
         '<button class="btn btn-block btn-ghost" onclick="exportMyData(\'json\')">Export JSON</button>' +
