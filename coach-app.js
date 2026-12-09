@@ -2100,7 +2100,41 @@
     if (shown('program') && typeof loadProgram === 'function') { loadProgram(); return true; }
     return false;
   }
-  function paintHomeIfShown() { if (!isDeskNow() && shown('home')) renderHome(); else paintBadges(); }
+  function paintHomeIfShown() { startJoinWatch(); if (!isDeskNow() && shown('home')) renderHome(); else paintBadges(); }
+  // A LIFTER JOINS (COACH-08, 9 Dec): the coach sends an invite and keeps the phone open; the lifter signs up with the
+  // code and is linked, but nothing re-read the roster, so Lifters said "1 invite out" until the app was reopened.
+  // Their profile row naming this coach (profiles is in the realtime publication; RLS lets a coach read their lifters'
+  // rows) re-reads the roster at once; going back to the app or tapping Home / Lifters checks too (the roster only, at
+  // most every 15 s), for a phone that slept through the event. Phone only (the laptop desk is desk.js), never the demo.
+  var JW = { ch: null, t: null, last: 0, busy: false };
+  function rosterKey(list) { return (list || []).map(function (a) { return a.id; }).sort().join(','); }
+  function joinCheck(force) {
+    var u = me();
+    if (isDeskNow() || window._demoMode || !u || !u.id || JW.busy || typeof window.reloadRoster !== 'function') return;
+    if (!window.DB || typeof DB.listAthletesForCoach !== 'function' || navigator.onLine === false) return;
+    if (!force && Date.now() - JW.last < 15000) return;
+    JW.busy = true; JW.last = Date.now();
+    Promise.resolve(DB.listAthletesForCoach(u.id)).then(function (ath) {
+      if (Array.isArray(ath) && !ath.readFailed && rosterKey(ath) !== rosterKey(store().athletes)) return window.reloadRoster();
+    }).catch(function () {}).then(function () { JW.busy = false; });
+  }
+  function startJoinWatch() {
+    var u = me();
+    if (JW.ch || !hasDom || isDeskNow() || window._demoMode || !u || !u.id) return;
+    JW.ch = 'off';
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') joinCheck(false); });
+    document.addEventListener('click', function (e) { if (e.target && e.target.closest && e.target.closest('#tab-home, #tab-athletes')) joinCheck(false); }, true);
+    try {
+      if (!window.sb || typeof sb.channel !== 'function') return;
+      JW.ch = sb.channel('roster-join:' + u.id + ':' + Math.random().toString(36).slice(2, 8))
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: 'coach_id=eq.' + u.id }, function (p) {
+          var id = p && p.new && p.new.id;
+          if (!id || (store().athletes || []).some(function (a) { return a.id === id; })) return;
+          clearTimeout(JW.t); JW.t = setTimeout(function () { joinCheck(true); }, 400);
+        })
+        .subscribe();
+    } catch (e) { console.warn('roster join watch', e); }
+  }
   // Weekly notes' count moved (weekly-note.js: a note sent from the laptop or another phone): Home redraws it.
   if (hasDom) window.addEventListener('powa:weekly-notes', function () { if (!isDeskNow() && shown('home') && !document.querySelector('.wnd')) renderHome(); });
   // LIVE (app.js liveFlush, one event per burst): a lifter's set landed, a program or a check-in changed. The laptop
