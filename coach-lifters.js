@@ -1621,7 +1621,7 @@
         return '<button type="button" class="dk-seg-btn' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" tabindex="' + (on ? '0' : '-1') + '" data-lf="' + x[0] + '"' + (x[0] === 'cal' ? ' data-tip="The season: every block and meet"' : x[0] === 'table' ? ' data-tip="Everyone compared" data-kbd="V"' : ' data-kbd="V"') + '>' + x[1] + '</button>';
       }).join('') + '</span>';
     }
-    if (!rows) right = '<button type="button" class="dk-btn is-primary lf-b" data-lf="add">Add your first lifter</button>';
+    if (!rows) right = '<button type="button" class="dk-btn is-primary lf-b" data-lf="add">Add your first lifter…</button>';
     else if (mode === 'table') {
       var need = M.rows.filter(function (x) { return clLaneKey(x) === 'need'; }).length;
       if (need) right = '<button type="button" class="dk-btn is-primary lf-b" data-lf="goneed">Go through the ' + need + ' who need you</button>';
@@ -1981,7 +1981,7 @@
   }
   function firstRunHtml() {
     return '<div class="lf-first">' +
-      '<h1 class="lf-name" id="clName" tabindex="-1">Your lifters</h1>' +
+      '<h2 class="lf-name lf-first-h" id="clName" tabindex="-1">Your lifters</h2>' +
       '<p class="lf-first-p">Each lifter gets a page here: what needs you, their training, how they are getting stronger and their meets. Three steps to the first one:</p>' +
       '<ol class="lf-steps"><li><b>Add a lifter.</b> Send them a link with the red button, top right. They land here the moment they sign up.</li>' +
       '<li><b>They log their sets</b> on their phone. Every set, note and check-in shows on their page.</li>' +
@@ -2038,7 +2038,7 @@
         '<td class="n' + (x.d != null && x.d < -0.5 ? ' is-down' : '') + '">' + (x.d != null && x.tot ? (function (v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v); })(Math.round(kgShow(x.d))) : '–') + '</td>' +
         '<td>' + (m && m.days >= 0 ? esc(clip(m.meet.name || 'Meet', 26)) + ' <span class="lf-dim">' + esc(daysText(m.days)) + '</span>' : '') + '</td></tr>';
     }).join('');
-    return '<div class="lf-tv-h"><h1 class="lf-name" tabindex="-1">' + esc(viewLabel(M.view)) + '</h1><span>' + plural(data.length, 'lifter') + ', estimated max (e1RM) in ' + esc(unit()) + '</span></div>' +
+    return '<div class="lf-tv-h"><h2 class="lf-tv-t" tabindex="-1">' + esc(viewLabel(M.view)) + '</h2><span>' + plural(data.length, 'lifter') + ', estimated max (e1RM) in ' + esc(unit()) + '</span></div>' +
       (data.length ? '<div class="lf-tw"><table class="lf-tbl lf-all"><thead><tr>' + th + '</tr></thead><tbody>' + tr + '</tbody></table></div>' : '<p class="lf-line2">Nobody here.</p>');
   }
   function paintTable(wrap) {
@@ -2078,7 +2078,9 @@
     S.order = ids;
     var table = lfMode() === 'table' && M.rows.length;
     var wrap = node('div', { class: 'cl-desk cl-root lf' + (table ? ' is-table' : '') + (M.rows.length ? '' : ' is-first') });
-    wrap.innerHTML = '<div class="lf-tb"></div>' +
+    // The page's title where every desk page has it (desk-shell.css "THE FRAME"): the window's top left, over the list;
+    // the toolbar's controls and the one crimson sit on its line, over the page.
+    wrap.innerHTML = '<div class="lf-title"><h1 class="dk-h1">Lifters</h1></div><div class="lf-tb"></div>' +
       '<div class="cl-side lf-side">' + lfHeadHtml(M) +
         '<div class="cl-scroll lf-scroll">' +
           // New lifters (coach.html fillNewLifters: applications and join requests): one row, on top.

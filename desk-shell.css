@@ -695,3 +695,5 @@ html.desk .cs-page:not(.is-phone):has(> .dk-ehead) { max-width: none; }
 html.desk .cs-page > .dk-ex { max-width: 1100px; }
 /* the quiet button beside a head's crimson: a button with a hairline edge, never loose words */
 html.desk .dk-ehead-acts > .dk-btn.is-quiet { box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); }
+/* Club's title: the same 32 px display cut as every page's (desk.css sized it 28 with !important) */
+html.desk body.powa-app .dash-main > section[data-pane="club"] > .dash-header h2 { font-size: 32px !important; line-height: 1.1; }

@@ -419,3 +419,39 @@ html.desk .cl-desk.lf .lf-ex-lifts.is-plain .lf-x-bar { width: 56px; }
   html.desk .cl-desk.lf :is(.lf-gh svg, .lf-tb-name, .lf-ib, .lf-tile) { transition: none; }
 }
 @media print { html.desk .cl-desk.lf .lf-tb { display: none; } }
+
+/* =====================================================================
+   THE PAGE HEAD, as on every desk page (desk-shell.css "THE FRAME"; the owner, 9 Dec: "there is a limit to how
+   dissimilar it should be"): the title "Lifters" at the window's top left (--page-top, --gut, the 32 px display cut),
+   over the list column, which then holds the list's own controls (the view, Add a lifter, the search) as Programs
+   holds its tabs and search under its title. The toolbar's controls (‹ n of N ›, List | Table | Calendar, Contact,
+   Message, the one crimson) sit on the title's line over the page: 40 px, centred on it, the crimson last at the top
+   right. List, Table and a brand-new coach's Lifters share it.
+   ===================================================================== */
+html.desk #rosterArea .cl-desk.lf { --lf-tb: calc(var(--page-top, 40px) + var(--title-lh, 35.2px) + var(--s-4)); }
+html.desk .cl-desk.lf .lf-title { grid-column: 1; grid-row: 1; min-width: 0; padding: var(--page-top, 40px) var(--gut, 32px) 0; box-sizing: border-box; border-right: 1px solid var(--line); }
+html.desk .cl-desk.lf .lf-title .dk-h1 { margin: 0; white-space: nowrap; }
+html.desk .cl-desk.lf.is-table .lf-title { border-right: 0; }
+/* the toolbar: over the page, its controls on the title's line */
+html.desk .cl-desk.lf .lf-tb {
+  grid-column: 2; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start;
+  padding: calc(var(--page-top, 40px) - (var(--head-ctl, 40px) - var(--title-lh, 35.2px)) / 2) var(--lf-r) 0 16px;
+}
+html.desk .cl-desk.lf .lf-tb-l, html.desk .cl-desk.lf .lf-tb-r { min-height: var(--head-ctl, 40px); }
+html.desk .cl-desk.lf .lf-tb-l { padding-left: 0; }
+html.desk .cl-desk.lf .lf-tb-name { align-self: center; }
+html.desk .cl-desk.lf .lf-tb .dk-btn, html.desk .cl-desk.lf .lf-tb .lf-b { height: var(--head-ctl, 40px); }
+html.desk .cl-desk.lf .lf-tb .lf-mode .dk-seg-btn { height: 34px; }
+@media (max-width: 1360px) { html.desk .cl-desk.lf .lf-ct { width: var(--head-ctl, 40px); } }
+@media (max-width: 1600px) { html.desk:not(.rail-min) .cl-desk.lf .lf-ct { width: var(--head-ctl, 40px); } }
+/* Table spans the window under the head: on the title's left edge, its own line a section title, not a second page title */
+html.desk #rosterArea .cl-desk.lf .lf-table { padding-left: var(--gut, 32px); padding-top: 0; }
+html.desk .cl-desk.lf .lf-tv-t { margin: 0; font: 700 20px/1.2 var(--font-body); letter-spacing: -0.01em; color: var(--text); outline: 0; }
+/* the list's controls and rows on the title's left edge (the gutter), as Programs' and Messages' lists */
+html.desk .cl-desk.lf .lf-lhw { padding-left: var(--gut, 32px); padding-top: 0; }
+html.desk .cl-desk.lf .lf-lh { padding-left: 0; }
+html.desk .cl-desk.lf .lf-lh-t { margin-left: -8px; }   /* the view's words on the title's edge, its hover fill reaching past them */
+html.desk #rosterArea .cl-desk.lf .lf-scroll { padding-left: calc(var(--gut, 32px) - 12px); }
+html.desk .cl-desk.lf .cl-bulk { padding-left: var(--gut, 32px); }
+/* a brand-new coach: the page's own heading under the title is a section's, not a second page title */
+html.desk .cl-desk.lf .lf-first .lf-first-h { font-size: 24px; line-height: 1.2; letter-spacing: -0.015em; }
