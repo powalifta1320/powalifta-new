@@ -8,6 +8,7 @@
 .setup-card.ss-choice .ui-list { margin-top: 4px; }
 .setup-card.ss-choice .ui-row { gap: 14px; min-height: 64px; }
 .setup-card.ss-choice .setup-sub { margin-bottom: 14px; }
+.setup-card.ss-choice .ss-pick-note { margin: 8px 0 14px; text-align: center; }
 .setup-card .setup-days { width: 100%; }
 
 /* The preview: week 1 day by day, then each week's heaviest set per lift. */

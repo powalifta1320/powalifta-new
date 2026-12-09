@@ -53,9 +53,9 @@ const clickText = async (p, sel, text) => { const loc = p.locator(sel, { hasText
 for (const theme of ['dark', 'light']) {
   const p = await page(393, 852, theme);
   ok(theme + ': app layout', await p.evaluate(() => document.documentElement.classList.contains('native')));
-  ok(theme + ': the choice offers Pick a program', await p.locator('.ss-choice .ui-row', { hasText: 'Pick a program' }).count() === 1);
+  ok(theme + ': the choice offers Pick a program, the one crimson start (WIDE-L22)', await p.locator('.ss-choice .btn-primary', { hasText: 'Pick a program' }).count() === 1 && await p.locator('#todayArea .btn-primary:visible').count() === 1);
   await shot(p, 'phone-' + theme + '-1-choice');
-  await clickText(p, '.ss-choice .ui-row', 'Pick a program');
+  await clickText(p, '.ss-choice .ss-pick', 'Pick a program');
   const rows = await p.locator('.setup-card .ui-row .ui-row-title').allTextContents();
   ok(theme + ': the shelf lists four programs', rows.join('|') === 'First 8 weeks|Strength base|Build muscle|Peak for a meet or test', rows.join('|'));
   await shot(p, 'phone-' + theme + '-2-shelf');
@@ -168,7 +168,7 @@ for (const theme of ['dark', 'light']) {
 // ---------- 3. the lifter website at 1440 ----------
 {
   const p = await page(1440, 900, 'dark');
-  await clickText(p, '.ss-choice .ui-row', 'Pick a program');
+  await clickText(p, '.ss-choice .ss-pick', 'Pick a program');
   ok('laptop: the shelf shows', await p.locator('.setup-card .ui-row').count() === 4);
   await shot(p, 'laptop-1-shelf');
   await clickText(p, '.setup-card .ui-row', 'Peak for a meet or test');

@@ -4344,9 +4344,13 @@ function buildStartChoice() {
   card.appendChild(el('div', { class: 'ui-hero-label' }, 'Start training'));
   card.appendChild(el('h3', { class: 'setup-title' }, 'How do you want to train?'));
   card.appendChild(el('p', { class: 'setup-sub' }, 'Log what you lift as you go, or follow a written program with loads from your own lifts. You can switch any time.'));
+  // WIDE-L22: one crimson start (a written program, the way most lifters begin); logging as you go is the quiet one.
+  const pick = el('button', { class: 'btn btn-primary ui-btn-wide ss-pick', type: 'button' }, 'Pick a program');
+  pick.addEventListener('click', _openSetup);
+  card.appendChild(pick);
+  card.appendChild(el('p', { class: 'pm-note ss-pick-note' }, 'Four written programs, 3 or 4 days a week. You see it before it starts.'));
   card.appendChild(uiList([
-    uiRow({ lead: _setupTile('teal', '<path d="M12 5v14M5 12h14"/>'), title: 'Log a session', sub: 'Add lifts and sets as you go. No program needed.', chevron: true, onClick: () => startLogSession() }),
-    uiRow({ lead: _setupTile('iris', '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/>'), title: 'Pick a program', sub: 'Four written programs, 3 or 4 days a week. You see it before it starts.', chevron: true, onClick: _openSetup })
+    uiRow({ lead: _setupTile('teal', '<path d="M12 5v14M5 12h14"/>'), title: 'Log a session', sub: 'Add lifts and sets as you go. No program needed.', chevron: true, onClick: () => startLogSession() })
   ]));
   return setupWrap(card);
 }
