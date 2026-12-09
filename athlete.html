@@ -361,6 +361,7 @@
 <script src="daily-check.js"></script><!-- MORNING CHECK: once a day on a phone, weigh-in then how you feel; the 7 morning reminders in the app (PowaDaily) -->
 <script src="feedback.js"></script><!-- FEEDBACK: an idea or a problem to the founder, from You › Help (PowaFeedback: the sheet, the rows, the details) -->
 <script src="solo-start.js"></script><!-- SOLO START: a training log with no program, the first-run checks, the block preview, the exercise picker (window.SoloStart) -->
+<script src="program-shelf.js"></script><!-- PROGRAM SHELF: the fixed programs a solo lifter starts from, and the checker every program passes (window.PowaShelf) -->
 <script src="lifter-home.js"></script><!-- HOME: the lifter's desk on a laptop only (LifterHome: #tab-home, #pane-home); never on a phone or in the app -->
 <script src="lifter-side.js"></script><!-- THE SIDEBAR on a laptop: folds to a rail, opens under the pointer, the pin; Settings as a place (LifterSide); never on a phone or in the app -->
 <script>
@@ -372,12 +373,14 @@ const _fpOpen = new Set();
 // The same for the self-coached builder's week (?demo=1&solo=1&tab=program) and the marketplace's state
 // (?tab=marketplace): both screens can draw in that first render.
 let _selfBuilderActiveWeek = 0;
-// The solo first run (FIRST RUN below): days a week; null = the choice, 'new' = new to lifting, 'know' = has numbers;
+// The solo first run (FIRST RUN below): days a week; null = the choice, 'shelf' = the program shelf;
 // the numbers typed are a 1, 3 or 5 rep max; a lifter with a training log asked for a program (Train shows the setup).
 let _setupDays = 4;
 let _setupMode = null;
 let _setupReps = 1;
 let _setupOpen = false;
+let _setupShelf = null;   // the shelf program picked (program-shelf.js id)
+let _setupNoMax = false;   // "I don't know them": missing maxes stay blank loads
 let _marketplaceCache = null;
 let _marketplaceStats = {};   // programId → { avg, count } for rating badges
 let _marketplaceDetailId = null;
@@ -3788,11 +3791,14 @@ async function sendSessionToCoach(cur) {
 
 // FIRST RUN (self-coached, no program yet): a choice first, never a program unasked (the owner,
 // 17 Nov: it "force-fed a program without asking").
-//   Log a session        a training log (solo-start.js): today's session, empty, lifts added as you go.
-//   Build me a program   your numbers (or "new to lifting"), then the whole block shown before it
-//                        starts (openProgramPreview), Undo on the toast after, Delete in Program's ⋯.
+//   Log a session      a training log (solo-start.js): today's session, empty, lifts added as you go.
+//   Pick a program     the shelf (program-shelf.js, 9 Dec 2026): four FIXED, written programs. Pick one, answer
+//                      days a week (where it offers two) and any max the app doesn't know, see it in full
+//                      (openProgramPreview), start it; Undo on the toast after. The app no longer composes a
+//                      program from formulas (the owner: "8 sets of deadlifts in one day").
 // Under the card, "Or start another way": write my own, find a coach, (web) a ready-made plan.
-// (_setupDays, _setupMode, _setupReps and _setupOpen are declared next to `let user`: Train reads them in the demo's first render.)
+// (_setupDays, _setupMode, _setupReps, _setupOpen, _setupShelf and _setupNoMax are declared next to `let user`: Train
+// reads them in the demo's first render.) _setupMode: null = the choice, 'shelf' = the shelf; _setupShelf = the pick.
 function _hasOwnLogs() { return (Store.get().workoutLogs || []).some(l => l.athleteId === user.id); }
 function _setupTile(tint, d) { return el('span', { class: 'yr-ic t-' + tint, html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">' + d + '</svg>' }); }
 // One row of choices that flip in place (no re-render, so typed numbers stay).
@@ -3808,87 +3814,182 @@ function _setupSeg(label, opts, get, set, cls) {
   });
   return g;
 }
-function _openSetup() { _setupMode = _hasOwnLogs() ? 'know' : 'new'; _setupOpen = true; renderToday(); window.scrollTo(0, 0); }
+function _openSetup() { _setupMode = 'shelf'; _setupShelf = null; _setupOpen = true; renderToday(); window.scrollTo(0, 0); }
+
+// ---- THE SHELF: the rows, the maxes, the build ----
+const SHELF_TILES = {
+  first8: ['teal', '<path d="M3 12h18"/><path d="M6 8v8M18 8v8"/>'],
+  base: ['iris', '<path d="M4 19h16M4 14h12M4 9h8M4 4h4"/>'],
+  volume: ['orange', '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'],
+  peak: ['sky', '<path d="M5 21V4h11l-2 4 2 4H5"/>']
+};
+function _shelfDaysText(days) { return days.length > 1 ? days.slice(0, -1).join(', ') + ' or ' + days[days.length - 1] + ' days' : days[0] + ' days'; }
+function _shelfRows(onPick) {
+  if (!window.PowaShelf) return [];
+  return PowaShelf.list().map(p => uiRow({
+    lead: _setupTile(SHELF_TILES[p.id] ? SHELF_TILES[p.id][0] : 'iris', SHELF_TILES[p.id] ? SHELF_TILES[p.id][1] : ''),
+    title: p.name, sub: [p.for, _shelfDaysText(p.days) + ' a week', p.weeks + ' weeks'].map((t, i) => i ? t.replace(/ /g, '\u00a0') : t).join(' · '), chevron: true, onClick: () => onPick(p.id)
+  }));
+}
+// The maxes a program's loads come from, best first: the lifter's recent max (trainingMaxE1RM), then the maxes they
+// typed (kept on the program as program.maxes, on past blocks, and on this device for this account), else none.
+// → { e1rms: { lift: kg }, from: { lift: 'recent' | 'typed' } }
+function _soloKnownMaxes() {
+  const e1rms = {}, from = {};
+  const cur = Store.get().programs.find(p => p.athleteId === user.id) || null;
+  const blocks = (Store.get().programBlocks || []).filter(b => b.athleteId === user.id && b.maxes);
+  let typed = {};
+  try { typed = JSON.parse(localStorage.getItem('powa-typed-maxes:' + user.id) || '{}') || {}; } catch (e) { typed = {}; }
+  MAIN_LIFTS.forEach(l => {
+    const t = trainingMaxE1RM(user.id, l);
+    if (t > 0) { e1rms[l] = t; from[l] = 'recent'; return; }
+    const cands = [cur && cur.maxes && cur.maxes[l]].concat(blocks.slice().reverse().map(b => b.maxes[l]), [typed[l]]);
+    const m = cands.map(Number).find(v => v > 0);
+    if (m > 0) { e1rms[l] = m; from[l] = 'typed'; }
+  });
+  return { e1rms, from };
+}
+function _saveTypedMaxes(kg) {
+  if (!kg || !Object.keys(kg).length) return;
+  try {
+    const k = 'powa-typed-maxes:' + user.id;
+    const cur = JSON.parse(localStorage.getItem(k) || '{}') || {};
+    localStorage.setItem(k, JSON.stringify(Object.assign(cur, kg)));
+  } catch (e) { /* storage refused: program.maxes still carries them */ }
+}
+// The fields for the maxes the app doesn't know: a best recent set per missing lift, its reps, and "I don't know".
+// → { node, read() → { ok, e1rms, typed, blank } or { ok: false, lift, why } }
+function _maxFields(known, idp) {
+  const missing = MAIN_LIFTS.filter(l => !(known[l] > 0));
+  const node = el('div', { class: 'shelf-maxes' });
+  const u = unitLabel();
+  const knownLine = MAIN_LIFTS.filter(l => known[l] > 0).map(l => LIFT_LABELS[l] + ' ' + Math.round(kgToDisplay(known[l])));
+  if (knownLine.length) node.appendChild(el('p', { class: 'setup-sub shelf-known' }, 'Loads from your recent maxes: ' + knownLine.join(' · ') + ' ' + u));
+  if (!missing.length) return { node, read: () => ({ ok: true, e1rms: Object.assign({}, known), typed: {}, blank: [] }) };
+  node.appendChild(el('div', { class: 'setup-days-label' }, missing.length === 3 ? 'Your best recent set of each' : 'Your best recent ' + missing.map(l => LIFT_LABELS[l].toLowerCase()).join(' and ')));
+  const ph = u === 'lbs' ? { squat: 310, bench: 225, deadlift: 400 } : { squat: 140, bench: 100, deadlift: 180 };
+  const grid = el('div', { class: 'setup-lifts' });
+  missing.forEach(lift => {
+    const row = el('label', { class: 'setup-lift', for: idp + lift });
+    row.appendChild(el('span', { class: 'setup-lift-name' }, LIFT_LABELS[lift]));
+    row.appendChild(el('input', { id: idp + lift, type: 'number', inputmode: 'decimal', step: '2.5', min: '0', placeholder: 'e.g. ' + ph[lift] }));
+    row.appendChild(el('span', { class: 'setup-unit' }, u));
+    grid.appendChild(row);
+  });
+  node.appendChild(grid);
+  node.appendChild(el('div', { class: 'setup-days-label' }, 'Reps in those sets'));
+  node.appendChild(_setupSeg('Reps in those sets', [[1, '1 rep'], [3, '3 reps'], [5, '5 reps']], () => _setupReps, v => { _setupReps = v; }));
+  const dk = el('button', { type: 'button', class: 'ui-text-btn shelf-dunno', 'aria-pressed': _setupNoMax ? 'true' : 'false' }, 'I don\'t know them');
+  const dkNote = el('p', { class: 'pm-note shelf-dunno-note' }, 'Fine. Those loads stay blank: start light and add weight each set until it feels like the RPE written.');
+  dkNote.hidden = !_setupNoMax;
+  dk.addEventListener('click', () => { _setupNoMax = !_setupNoMax; dk.setAttribute('aria-pressed', _setupNoMax ? 'true' : 'false'); dkNote.hidden = !_setupNoMax; });
+  node.appendChild(dk);
+  node.appendChild(dkNote);
+  const LIM = { squat: [20, 520], bench: [20, 400], deadlift: [20, 520] };
+  return { node, read: () => {
+    const e1rms = Object.assign({}, known), typed = {}, blank = [];
+    for (const l of missing) {
+      const v = Number((document.getElementById(idp + l) || {}).value);
+      if (!(v > 0)) { if (_setupNoMax) { blank.push(l); continue; } return { ok: false, lift: l, why: 'missing' }; }
+      const kg = displayToKg(v);
+      if (kg < LIM[l][0]) return { ok: false, lift: l, why: 'low' };
+      if (kg > LIM[l][1]) return { ok: false, lift: l, why: 'high' };
+      e1rms[l] = typed[l] = Math.round(SoloStart.repMaxToE1rm(kg, _setupReps) * 2) / 2;
+    }
+    return { ok: true, e1rms, typed, blank };
+  } };
+}
+function _maxFieldsError(r, idp) {
+  const name = LIFT_LABELS[r.lift].toLowerCase();
+  toast(r.why === 'missing' ? 'Add your ' + name + ', or tap I don\'t know them'
+    : r.why === 'high' ? 'Check your ' + name + ': that is more than anyone has lifted'
+    : 'Your ' + name + ' is under the empty bar. Tap I don\'t know them to start light');
+  const inp = document.getElementById(idp + r.lift);
+  if (inp) { try { inp.focus(); } catch (e) {} }
+}
+// A shelf program with this lifter's loads, checked. → the program, or null (and the lifter told).
+function _shelfBuild(id, days, e1rms) {
+  if (!window.PowaShelf) { toast(NO_SENSIBLE_PROGRAM); return null; }
+  const unit = getUnit() === 'lbs' ? 'lbs' : 'kg';
+  const o = { days, e1rms, stepKg: loadStepKg(unit), barKg: displayToKg(gymBarDisplay()), uid: uid, athleteId: user.id, coachId: user.id };
+  const prog = PowaShelf.build(id, o);
+  const p = PowaShelf.get(id);
+  const probs = prog ? PowaShelf.checkProgram(prog, { experience: p.levels[0], e1rms, stepKg: o.stepKg, barKg: o.barKg }) : [{ code: 'none' }];
+  if (probs.length) { console.warn('shelf program refused', probs); toast(NO_SENSIBLE_PROGRAM); return null; }
+  return prog;
+}
+// The preview, then the one install path (_replaceSoloProgram: old block kept as a past block, Undo).
+function _shelfPreview(prog, r, o) {
+  o = o || {};
+  const used = MAIN_LIFTS.filter(l => r.e1rms[l] > 0);
+  const sub = (used.length ? 'Loads from your maxes: ' + used.map(l => LIFT_LABELS[l] + ' ' + Math.round(kgToDisplay(r.e1rms[l]))).join(' · ') + ' ' + unitLabel() + '.' : '')
+    + (prog.blank && prog.blank.length ? ' No max for ' + prog.blank.map(l => LIFT_LABELS[l].toLowerCase()).join(' or ') + ', so those loads are blank: work up to each set\'s RPE.' : '');
+  const had = !!getProgram() && !SoloStart.isEmptyProgram(getProgram());
+  prog.maxes = used.reduce((m, l) => { m[l] = Math.round(r.e1rms[l] * 10) / 10; return m; }, {});
+  openProgramPreview(prog, {
+    sub: sub.trim(),
+    startLabel: had ? 'Replace my program' : 'Start this program',
+    backLabel: o.backLabel,
+    note: had ? 'This replaces your current program. Every set you logged stays in your history.' : '',
+    onStart: async () => {
+      if (prog.shelf === 'first8' && !_hasOwnLogs()) setSimpleEffort(true);   // new lifters log "reps left"
+      _saveTypedMaxes(r.typed);
+      await _replaceSoloProgram(prog, 'Your ' + prog.weeks.length + '-week program is ready');
+      // LIFTER-11: the laptop builder shows the maxes these loads came from (lifter-program.js reads them).
+      const p = (Store.get().programs || []).find(x => x.athleteId === user.id);
+      if (p) try { localStorage.setItem('powa-solo-maxes:' + p.id, JSON.stringify(Object.assign({}, prog.maxes))); } catch (e) {}
+    }
+  });
+}
+// The step after a pick, into `host`: days a week where the program has two versions, the maxes the app doesn't
+// know, one crimson action. Shared by Train's first run and the Program tab's block sheet.
+function _shelfDetails(host, id, idp, onGo) {
+  const p = PowaShelf.get(id);
+  const days = PowaShelf.daysOf(p);
+  if (days.indexOf(_setupDays) === -1) _setupDays = days[days.length - 1];
+  host.appendChild(el('p', { class: 'setup-sub' }, p.how));
+  host.appendChild(el('p', { class: 'setup-sub shelf-facts' }, p.for + ' · ' + p.kinds.length + ' weeks'));
+  if (days.length > 1) {
+    host.appendChild(el('div', { class: 'setup-days-label' }, 'Days a week'));
+    host.appendChild(_setupSeg('Training days per week', days.map(n => [n, String(n)]), () => _setupDays, v => { _setupDays = v; }));
+  }
+  const mf = _maxFields(_soloKnownMaxes().e1rms, idp);
+  host.appendChild(mf.node);
+  const go = el('button', { class: 'btn btn-primary ui-btn-wide setup-go', type: 'button' }, 'See the program');
+  go.addEventListener('click', () => {
+    const r = mf.read();
+    if (!r.ok) { _maxFieldsError(r, idp); return; }
+    const prog = _shelfBuild(id, _setupDays, r.e1rms);
+    if (prog) onGo(prog, r);
+  });
+  host.appendChild(go);
+}
 function buildStartChoice() {
   const card = el('div', { class: 'ui-hero setup-card ss-choice' });
   card.appendChild(el('div', { class: 'ui-hero-label' }, 'Start training'));
   card.appendChild(el('h3', { class: 'setup-title' }, 'How do you want to train?'));
-  card.appendChild(el('p', { class: 'setup-sub' }, 'Log what you lift as you go, or get a program built from your numbers. You can switch any time.'));
+  card.appendChild(el('p', { class: 'setup-sub' }, 'Log what you lift as you go, or follow a written program with loads from your own lifts. You can switch any time.'));
   card.appendChild(uiList([
     uiRow({ lead: _setupTile('teal', '<path d="M12 5v14M5 12h14"/>'), title: 'Log a session', sub: 'Add lifts and sets as you go. No program needed.', chevron: true, onClick: () => startLogSession() }),
-    uiRow({ lead: _setupTile('iris', '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/>'), title: 'Build me a program', sub: 'From your lifts, 2 to 6 days a week. You see it before it starts.', chevron: true, onClick: _openSetup })
+    uiRow({ lead: _setupTile('iris', '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/>'), title: 'Pick a program', sub: 'Four written programs, 3 or 4 days a week. You see it before it starts.', chevron: true, onClick: _openSetup })
   ]));
   return setupWrap(card);
 }
 function buildFirstProgramSetup() {
-  if (!_setupMode) return buildStartChoice();
-  const card = el('div', { class: 'ui-hero setup-card' });
-  const back = el('button', { class: 'ui-text-btn ss-back', type: 'button', 'aria-label': 'Back' }, '‹ Back');
-  back.addEventListener('click', () => { _setupMode = null; _setupOpen = false; renderToday(); });
+  if (!_setupMode || !window.PowaShelf) return buildStartChoice();
+  const card = el('div', { class: 'ui-hero setup-card' + (_setupShelf ? '' : ' ss-choice') });
+  const back = el('button', { class: 'ui-text-btn ss-back', type: 'button', 'aria-label': 'Back' }, _setupShelf ? '‹ Programs' : '‹ Back');
+  back.addEventListener('click', () => { if (_setupShelf) _setupShelf = null; else { _setupMode = null; _setupOpen = false; } _setupNoMax = false; renderToday(); });
   card.appendChild(back);
-  card.appendChild(el('div', { class: 'ui-hero-label' }, 'Build me a program'));
-  const mode = el('div', { class: 'ui-seg setup-mode', role: 'radiogroup', 'aria-label': 'How much have you lifted?' });
-  [['new', 'I\'m new to lifting'], ['know', 'I know my lifts']].forEach(([k, label]) => {
-    const b = el('button', { type: 'button', role: 'radio', class: _setupMode === k ? 'on' : '', 'aria-checked': _setupMode === k ? 'true' : 'false' }, label);
-    b.addEventListener('click', () => { if (_setupMode !== k) { _setupMode = k; renderToday(); } });
-    mode.appendChild(b);
-  });
-  card.appendChild(mode);
-  if (_setupMode === 'new') return buildStarterSetup(card);
-  card.appendChild(el('h3', { class: 'setup-title' }, 'Your best lifts'));
-  card.appendChild(el('p', { class: 'setup-sub' }, 'Your heaviest recent set of each. A good guess is fine.'));
-  const u = unitLabel();
-  const ph = u === 'lbs' ? { squat: 310, bench: 225, deadlift: 400 } : { squat: 140, bench: 100, deadlift: 180 };
-  const grid = el('div', { class: 'setup-lifts' });
-  ['squat', 'bench', 'deadlift'].forEach(lift => {
-    const row = el('label', { class: 'setup-lift', for: 'setup-' + lift });
-    row.appendChild(el('span', { class: 'setup-lift-name' }, LIFT_LABELS[lift]));
-    row.appendChild(el('input', { id: 'setup-' + lift, type: 'number', inputmode: 'decimal', step: '2.5', min: '0', placeholder: 'e.g. ' + ph[lift] }));
-    row.appendChild(el('span', { class: 'setup-unit' }, u));
-    grid.appendChild(row);
-  });
-  card.appendChild(grid);
-  card.appendChild(el('div', { class: 'setup-days-label' }, 'Reps in those sets'));
-  card.appendChild(_setupSeg('Reps in those sets', [[1, '1 rep'], [3, '3 reps'], [5, '5 reps']], () => _setupReps, v => { _setupReps = v; }));
-  card.appendChild(el('div', { class: 'setup-days-label' }, 'Days a week'));
-  card.appendChild(_setupSeg('Training days per week', [2, 3, 4, 5, 6].map(n => [n, String(n)]), () => _setupDays, v => { _setupDays = v; }));
-  const go = el('button', { class: 'btn btn-primary ui-btn-wide setup-go', type: 'button' }, 'See my program');
-  go.addEventListener('click', buildFirstProgram);
-  card.appendChild(go);
-  return setupWrap(card);
-}
-// NEW TO LIFTING: no maxes asked. Bodyweight (if they know it) sets light
-// starting weights; generateStarterProgram does 3 × 5 full-body, 3 days a week,
-// and the simple "reps left" scale is switched on.
-function buildStarterSetup(card) {
-  card.appendChild(el('h3', { class: 'setup-title' }, 'Start from zero'));
-  card.appendChild(el('p', { class: 'setup-sub' }, 'No maxes needed. Three full-body days a week, starting light. Tell the app how many reps you had left and it picks your next weight.'));
-  const u = unitLabel();
-  const grid = el('div', { class: 'setup-lifts' });
-  const row = el('label', { class: 'setup-lift', for: 'setup-bw' });
-  row.appendChild(el('span', { class: 'setup-lift-name' }, 'Bodyweight'));
-  const bwIn = el('input', { id: 'setup-bw', type: 'number', inputmode: 'decimal', step: '0.1', min: '0', placeholder: u === 'lbs' ? 'e.g. 170' : 'e.g. 78' });
-  const lastBw = latestBodyweight(user.id);
-  if (lastBw) bwIn.value = String(kgToDisplay(lastBw));
-  row.appendChild(bwIn);
-  row.appendChild(el('span', { class: 'setup-unit' }, u));
-  grid.appendChild(row);
-  card.appendChild(grid);
-  card.appendChild(el('div', { class: 'setup-days-label' }, 'Starting weights for'));
-  const sex = el('div', { class: 'ui-seg setup-days', role: 'radiogroup', 'aria-label': 'Starting weights for' });
-  [['male', 'Men'], ['female', 'Women']].forEach(([k, label]) => {
-    const on = getSexPref() === k;
-    const b = el('button', { type: 'button', role: 'radio', class: on ? 'on' : '', 'aria-checked': on ? 'true' : 'false' }, label);
-    b.addEventListener('click', () => {
-      setSexPref(k);
-      sex.querySelectorAll('button').forEach(x => { const o = x === b; x.classList.toggle('on', o); x.setAttribute('aria-checked', o ? 'true' : 'false'); });
-    });
-    sex.appendChild(b);
-  });
-  card.appendChild(sex);
-  const go = el('button', { class: 'btn btn-primary ui-btn-wide setup-go', type: 'button' }, 'See my program');
-  go.addEventListener('click', buildStarterFirstProgram);
-  card.appendChild(go);
+  card.appendChild(el('div', { class: 'ui-hero-label' }, 'Pick a program'));
+  if (!_setupShelf) {
+    card.appendChild(el('h3', { class: 'setup-title' }, 'Which one fits you?'));
+    card.appendChild(el('p', { class: 'setup-sub' }, 'Each one is written out set by set. The app only works out the weight on the bar, from your own lifts.'));
+    card.appendChild(uiList(_shelfRows(id => { _setupShelf = id; _setupNoMax = false; renderToday(); window.scrollTo(0, 0); })));
+    return setupWrap(card);
+  }
+  card.appendChild(el('h3', { class: 'setup-title' }, PowaShelf.get(_setupShelf).name));
+  _shelfDetails(card, _setupShelf, 'setup-', (prog, r) => _shelfPreview(prog, r));
   return setupWrap(card);
 }
 // The other ways in: write your own, get a coach, or (web) buy a coach's plan.
@@ -3905,49 +4006,6 @@ function setupWrap(card) {
   ]));
   return wrap;
 }
-function buildFirstProgram() {
-  const val = (lift) => { const v = Number((document.getElementById('setup-' + lift) || {}).value); return v > 0 ? displayToKg(v) : 0; };
-  const typed = { squat: val('squat'), bench: val('bench'), deadlift: val('deadlift') };
-  const chk = SoloStart.checkSetupLifts(typed, _setupReps);
-  if (!chk.ok) {
-    const name = LIFT_LABELS[chk.lift].toLowerCase();
-    // LIFTER-23: nothing typed yet is not "add your squat too".
-    const none = !MAIN_LIFTS.some(l => typed[l] > 0);
-    toast(chk.why === 'missing' ? (none ? 'Add your squat, bench and deadlift. A good guess is fine' : 'Add your ' + name + ' too. A good guess is fine')
-      : chk.why === 'high' ? 'Check your ' + name + ': ' + formatWeight(typed[chk.lift]) + ' is more than anyone has lifted'
-      : 'Your ' + name + ' looks light for a max. New to the barbell? Pick "I\'m new to lifting"');
-    const inp = document.getElementById('setup-' + chk.lift);
-    if (inp) { try { inp.focus(); } catch (e) {} }
-    return;
-  }
-  const prog = generateProgram({ weeks: 8, daysPerWeek: _setupDays, e1rms: chk.e1rms, athleteId: user.id, coachId: user.id });
-  if (!prog || !prog.weeks || !prog.weeks.length) { toast('Could not build that. Try again.'); return; }
-  prog.name = prog.name || '8-week strength block';
-  openProgramPreview(prog, {
-    // LIFTER-14: a max reads whole ("337 lbs", never "337.3 lbs").
-    sub: 'Loads from your estimated maxes: ' + MAIN_LIFTS.map(l => LIFT_LABELS[l] + ' ' + Math.round(kgToDisplay(chk.e1rms[l])) + ' ' + unitLabel()).join(' · ') + '.',
-    onStart: async () => {
-      await _replaceSoloProgram(prog, 'Your ' + prog.weeks.length + '-week program is ready');
-      // LIFTER-11: the laptop builder shows the maxes these loads came from (lifter-program.js reads them), not "Set it".
-      const p = (Store.get().programs || []).find(x => x.athleteId === user.id);
-      if (p) try { localStorage.setItem('powa-solo-maxes:' + p.id, JSON.stringify(MAIN_LIFTS.reduce((o, l) => { o[l] = displayToKg(Math.round(kgToDisplay(chk.e1rms[l]))); return o; }, {}))); } catch (e) {}
-    }
-  });
-}
-function buildStarterFirstProgram() {
-  const v = Number((document.getElementById('setup-bw') || {}).value);
-  const prog = generateStarterProgram({ weeks: 8, bodyweightKg: v > 0 ? displayToKg(v) : null, sex: getSexPref(), unit: getUnit(), athleteId: user.id, coachId: user.id });
-  if (!prog || !prog.weeks || !prog.weeks.length) { toast('Could not build that. Try again.'); return; }
-  openProgramPreview(prog, {
-    sub: 'Starting light on purpose: each session tells the next one what to lift.',
-    onStart: () => {
-      setSimpleEffort(true);   // new lifters log "reps left"; You → Rest and sets switches it off
-      _replaceSoloProgram(prog, 'Your starter program is ready. Go light and tell it how each set felt');
-    }
-  });
-}
-window.buildStarterFirstProgram = buildStarterFirstProgram;
-window.buildFirstProgram = buildFirstProgram;
 
 // THE PREVIEW: a generated block, seen before it is anyone's program. Week 1 in full (every exercise
 // and its sets), then each week's heaviest set per lift, so the climb and the lighter last week show.
@@ -4376,9 +4434,9 @@ function renderToday() {
     } else if (!user.coachId) {
       // A solo lifter's block is done: the next one is one tap away (their own maxes moved).
       e.appendChild(el('div', { class: 'ts-eyebrow' }, 'Block complete'));
-      e.appendChild(el('h3', {}, 'Build your next block'));
-      e.appendChild(el('p', {}, 'Every session is done. Your next block starts from the maxes you just built.'));
-      const nb = el('button', { class: 'btn btn-primary btn-lg', type: 'button' }, 'Build my next block');
+      e.appendChild(el('h3', {}, 'Pick your next block'));
+      e.appendChild(el('p', {}, 'Every session is done. The next one takes its loads from the maxes you just built.'));
+      const nb = el('button', { class: 'btn btn-primary btn-lg', type: 'button' }, 'Pick my next block');
       nb.addEventListener('click', () => openSoloBlockSheet());
       e.appendChild(nb);
       const own = el('button', { class: 'ts-link', type: 'button' }, 'Write it myself');
@@ -5305,6 +5363,10 @@ function openFirstMeetSheet() {
     sheet.appendChild(row);
     const info = el('div', { class: 'fm-info' });
     sheet.appendChild(info);
+    // Loads from the recent maxes; a lift the app doesn't know is asked for, never guessed from bodyweight (SHELF-05).
+    _setupNoMax = false;
+    const mf = _maxFields(_soloKnownMaxes().e1rms, 'fm-');
+    sheet.appendChild(mf.node);
     const go = el('button', { class: 'btn btn-primary btn-lg btn-block', type: 'button' }, 'Build my meet plan');
     const weeksTo = () => { const d = daysUntil(di.value); return d == null ? null : Math.floor(d / 7) + 1; };   // incl. meet week
     const paint = () => {
@@ -5317,8 +5379,8 @@ function openFirstMeetSheet() {
       const sS = Math.round((w - 4) / 2), pS = w - 4;
       const span = (a, b) => (a === b ? 'Week ' + a : 'Weeks ' + a + '–' + b);
       info.appendChild(uiList([
-        uiRow({ title: span(1, sS), sub: 'Build: sets of 5' }),
-        uiRow({ title: span(sS + 1, pS), sub: 'Strength: triples' }),
+        uiRow({ title: span(1, sS), sub: 'Build: sets of 5' + (sS >= 4 ? ', the last week lighter' : '') }),
+        uiRow({ title: span(sS + 1, pS), sub: 'Strength: triples, the last week lighter' }),
         uiRow({ title: span(pS + 1, w - 1), sub: 'Peak: a heavy single, then doubles' }),
         uiRow({ title: 'Week ' + w, sub: 'Openers early in the week, then meet day' })
       ]));
@@ -5329,19 +5391,25 @@ function openFirstMeetSheet() {
     go.addEventListener('click', () => {
       const w = weeksTo();
       if (w == null || w < 8 || w > 16) return;
-      const est = starterE1rms(latestBodyweight(user.id), getSexPref());
-      const e1 = {};
-      MAIN_LIFTS.forEach(l => { e1[l] = bestE1RM(user.id, l) || est[l]; });
+      const r = mf.read();
+      if (!r.ok) { _maxFieldsError(r, 'fm-'); return; }
+      const e1 = r.e1rms;
       const prog = generateMeetPrep({ weeks: w, e1rms: e1, unit: getUnit(), athleteId: user.id, coachId: user.id, meetDate: di.value });
+      const probs = programProblems(prog, { e1rms: e1 });
+      if (probs.length) { console.warn('meet plan refused', probs); toast(NO_SENSIBLE_PROGRAM); return; }
+      prog.maxes = MAIN_LIFTS.filter(l => e1[l] > 0).reduce((m, l) => { m[l] = Math.round(e1[l] * 10) / 10; return m; }, {});
       // Seen before it starts (openProgramPreview); a program already there is replaced only from the preview's button.
-      const had = !!getProgram();
+      const had = !!getProgram() && !SoloStart.isEmptyProgram(getProgram());
       const date = di.value;
+      const blank = MAIN_LIFTS.filter(l => !(e1[l] > 0));
       close();
       setTimeout(() => openProgramPreview(prog, {
+        sub: blank.length ? 'No max for ' + blank.map(l => LIFT_LABELS[l].toLowerCase()).join(' or ') + ', so those loads are blank: work up to each set\'s RPE.' : '',
         startLabel: had ? 'Replace my program' : 'Start this meet plan',
         note: had ? 'This replaces your current program. Every set you logged stays in your history.' : '',
         onStart: () => {
           try { localStorage.setItem('powa-meet-date', date); } catch (e) {}
+          _saveTypedMaxes(r.typed);
           _replaceSoloProgram(prog, 'Your ' + w + '-week meet plan is ready. Meet mode opens on meet day');
         }
       }), 220);
@@ -6276,12 +6344,22 @@ function generatePeakingFromMeet(dateStr) {
   if (d == null) { toast('Set your meet date first'); return; }
   if (d < 7) { toast('Meet is too close to build a block'); return; }
   const weeks = Math.max(2, Math.min(8, Math.ceil(d / 7)));
-  const e1rms = {};
-  ['squat', 'bench', 'deadlift'].forEach(l => { const e = bestE1RM(user.id, l); if (e) e1rms[l] = e; });
-  if (!confirm('Replace your current program with a ' + weeks + '-week peaking block ending on meet week?')) return;
+  // Loads from the recent maxes (or the ones typed before); none known = blank loads, said in the preview.
+  const e1rms = _soloKnownMaxes().e1rms;
   const prog = generatePeakingBlock({ weeks, daysPerWeek: 3, e1rms, athleteId: user.id, coachId: user.id, name: weeks + '-week peaking block' });
+  const probs = programProblems(prog, { e1rms });
+  if (probs.length) { console.warn('peaking block refused', probs); toast(NO_SENSIBLE_PROGRAM); return; }
   try { closeModal('meetModal'); } catch (e) {}
-  window.__applyAIProgram(prog);
+  // Seen in full before it replaces anything (no browser confirm), kept as a past block, Undo on the toast (SHELF-05).
+  const had = !!getProgram() && !SoloStart.isEmptyProgram(getProgram());
+  const blank = MAIN_LIFTS.filter(l => !(e1rms[l] > 0));
+  setTimeout(() => openProgramPreview(prog, {
+    sub: 'Ends on meet week.' + (blank.length ? ' No max for ' + blank.map(l => LIFT_LABELS[l].toLowerCase()).join(' or ') + ', so those loads are blank: work up to each set\'s RPE.' : ''),
+    startLabel: had ? 'Replace my program' : 'Start this block',
+    backLabel: 'Not now',
+    note: had ? 'This replaces your current program. Every set you logged stays in your history.' : '',
+    onStart: () => _replaceSoloProgram(prog, 'Your ' + weeks + '-week peaking block is ready')
+  }), 220);
 }
 window.generatePeakingFromMeet = generatePeakingFromMeet;
 async function shareMeetCard() {
@@ -9527,19 +9605,21 @@ function getOrCreateSelfProgram() {
 // athletes can't self-assign (the coach owns their program), so we block
 // that and tell them. Otherwise the generated program REPLACES the current
 // self-program (keeping its id so the row updates, not duplicates).
+// 9 Dec (SHELF-04): checked first (a draft that fails is never installed), then the same path as every other
+// program a solo lifter starts: the preview, the old block kept as a past block, Undo on the toast.
+// → a promise of { ok: true } once started (it stays pending if the lifter backs out), or { ok: false } now.
 window.__applyAIProgram = function (program) {
   if (user.coachId) { toast('Your coach manages your program'); return { ok: false }; }
   if (!program || !program.weeks) { toast('Nothing to insert'); return { ok: false }; }
-  const existing = getProgram();
-  const programId = existing ? existing.id : (program.id || uid('prog'));
-  const prog = Object.assign({}, program, { id: programId, athleteId: user.id, coachId: user.id });
-  Store.update(s => { s.programs = (s.programs || []).filter(p => p.athleteId !== user.id); s.programs.push(prog); });
-  if (!window._demoMode) { try { persistProgram(prog.id); } catch (e) {} }
-  _selfBuilderActiveWeek = 0;
-  toast('Program inserted: edit it in the builder');
-  const tab = document.getElementById('tab-program'); if (tab) tab.click();
-  setTimeout(() => { try { renderProgramTab(); populateDaySelect(); } catch (e) {} }, 60);
-  return { ok: true };
+  if (programProblems(program, {}).length) { toast(NO_SENSIBLE_PROGRAM); return { ok: false }; }
+  const prog = JSON.parse(JSON.stringify(program));
+  const had = !!getProgram() && !SoloStart.isEmptyProgram(getProgram());
+  return new Promise(res => openProgramPreview(prog, {
+    startLabel: had ? 'Replace my program' : 'Start this program',
+    backLabel: 'Not now',
+    note: had ? 'This replaces your current program. Every set you logged stays in your history.' : '',
+    onStart: async () => { await _replaceSoloProgram(prog, 'Your ' + prog.weeks.length + '-week program is ready'); res({ ok: true }); }
+  }));
 };
 
 // SOLO PROGRAM BUILDER (2026-10-21): the coach builder's look and structure (coach.html
@@ -9802,52 +9882,36 @@ function sbAddRestDay(progId, wi) {
   renderSelfBuilder();
 }
 
-// BUILD A BLOCK (solo lifters): a full block from the lifter's own best e1RMs, the same
-// generator the coach's Build from goal and the assistant use (app.js generateProgram):
-// RPE waves up over the block, loads come from the e1RMs, the last week deloads.
+// THE NEXT BLOCK (solo lifters): the same shelf as the first run (program-shelf.js), in a sheet. Pick a program,
+// answer days a week and any max the app doesn't know, see it in full, start it; the old block is kept as a past
+// block and the toast has Undo (_replaceSoloProgram). Loads come from the lifter's recent maxes (trainingMaxE1RM).
 function openSoloBlockSheet() {
   if (user.coachId) { toast('Your coach writes your program.'); return; }
-  let weeks = 4, days = 4, focus = '';
-  const e1rms = {};
-  MAIN_LIFTS.forEach(l => { const v = bestE1RM(user.id, l); if (v) e1rms[l] = v; });
-  uiSheet('Build a block', (sheet, close) => {
-    sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, 'A training block from your own numbers: effort waves up week by week, loads come from your best estimated maxes, and the last week is a deload.'));
-    const seg = (label, opts, get, set) => {
-      const row = el('div', { class: 'lf-row sb-row' + (opts.length > 3 ? ' is-wide' : '') });
-      row.appendChild(el('span', { class: 'lf-lbl' }, label));
-      const g = el('div', { class: 'ui-seg', role: 'radiogroup', 'aria-label': label });
-      opts.forEach(([v, text]) => {
-        const b = el('button', { type: 'button', role: 'radio', class: get() === v ? 'on' : '', 'aria-checked': get() === v ? 'true' : 'false' }, text);
-        b.addEventListener('click', () => { set(v); g.querySelectorAll('button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on ? 'true' : 'false'); }); hapticTick(); });
-        g.appendChild(b);
-      });
-      row.appendChild(g);
-      return row;
+  if (!window.PowaShelf) { toast(NO_SENSIBLE_PROGRAM); return; }
+  _setupNoMax = false;
+  uiSheet('Pick your next block', (sheet, close) => {
+    const head = sheet.querySelector('.ui-sheet-h');
+    const body = el('div', { class: 'shelf-sheet-body' });
+    sheet.appendChild(body);
+    // "‹ Programs" sits above the title, where the first run's card has its "‹ Back".
+    const back = el('button', { class: 'ui-text-btn ss-back shelf-back', type: 'button', hidden: true }, '‹ Programs');
+    if (head) head.parentNode.insertBefore(back, head);
+    const list = () => {
+      if (head) head.textContent = 'Pick your next block';
+      back.hidden = true;
+      body.innerHTML = '';
+      body.appendChild(el('p', { class: 'ui-sheet-sub' }, 'Each one is written out set by set. The weight on the bar comes from your recent maxes.'));
+      body.appendChild(uiList(_shelfRows(pick)));
     };
-    sheet.appendChild(seg('Weeks', [[4, '4'], [6, '6'], [8, '8']], () => weeks, v => { weeks = v; }));
-    sheet.appendChild(seg('Days a week', [[2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6']], () => days, v => { days = v; }));
-    sheet.appendChild(seg('Focus', [['', 'Even'], ['squat', 'Squat'], ['bench', 'Bench'], ['deadlift', 'Deadlift']], () => focus, v => { focus = v; }));
-    const known = MAIN_LIFTS.filter(l => e1rms[l]);
-    sheet.appendChild(el('p', { class: 'pm-note' }, known.length
-      ? 'Loads from your best: ' + known.map(l => LIFT_LABELS[l] + ' ' + formatWeight(Math.round(e1rms[l]))).join(' · ') + '.'
-      : 'No estimated maxes yet, so loads stay blank: work up to each set\'s RPE.'));
-    const go = el('button', { class: 'btn btn-primary btn-lg btn-block', type: 'button' }, 'See the block');
-    go.addEventListener('click', () => {
-      const cur = getProgram();
-      const hasContent = !!cur && !SoloStart.isEmptyProgram(cur);
-      const prog = generateProgram({ weeks, daysPerWeek: days, focus: focus || undefined, e1rms, athleteId: user.id, coachId: user.id,
-        name: weeks + '-week ' + (focus ? LIFT_LABELS[focus].toLowerCase() + ' ' : '') + 'block' });
-      close();
-      // Seen in full before it replaces anything (no browser confirm); Undo on the toast after.
-      setTimeout(() => openProgramPreview(prog, {
-        startLabel: hasContent ? 'Replace my program' : 'Start this block',
-        backLabel: 'Not now',
-        note: hasContent ? 'This replaces your current program. Every set you logged stays in your history.' : '',
-        onStart: () => _replaceSoloProgram(prog, 'Your ' + weeks + '-week block is ready')
-      }), 220);
-    });
-    sheet.appendChild(go);
-  }, { cls: 'plate-sheet sb-build-sheet' });
+    const pick = (id) => {
+      if (head) head.textContent = PowaShelf.get(id).name;
+      body.innerHTML = '';
+      back.hidden = false;
+      back.onclick = list;
+      _shelfDetails(body, id, 'shelf-', (prog, r) => { close(); setTimeout(() => _shelfPreview(prog, r, { backLabel: 'Not now' }), 220); });
+    };
+    list();
+  }, { cls: 'plate-sheet sb-build-sheet shelf-sheet' });
 }
 window.openSoloBlockSheet = openSoloBlockSheet;
 

@@ -6795,7 +6795,7 @@
       var days = weekdays(l.intake && l.intake.days), mt = meetFor(l), yrs = l.intake ? l.intake.yearsLifting : null, id = 'base';
       var N = mt ? weeksTo(firstOn(l), mt.iso) : null;
       if (N != null && N >= 8 && N <= 16) id = 'first-meet'; else if (!yrs || /^0/.test(String(yrs))) id = 'first-8';
-      var st = starterOf(id), want = days.length || 3, per = (st.perWeek || [3]).filter(function (k) { return k <= want; }).pop() || (st.perWeek || [3])[0];
+      var st = starterOf(id) || starterOf(id === 'first-meet' ? 'peak' : 'base') || (D.starters || [])[0], want = days.length || 3,   /* solo has the shelf's starters (kit/r6/solo.js) */ per = (st.perWeek || [3]).filter(function (k) { return k <= want; }).pop() || (st.perWeek || [3])[0];
       var tdays = (st.blocks && st.blocks[per] ? st.blocks[per].days : st.block.days).map(function (d) { return { name: d.name, wd: d.wd == null ? null : d.wd }; });
       var Bk = BLK(), placed = Bk && typeof Bk.placeDays === 'function' ? Bk.placeDays(tdays, days, l) : null;
       var on = placed ? placed.days.map(function (d) { return WD7[d.wd]; }).filter(Boolean) : days.slice(0, per);
