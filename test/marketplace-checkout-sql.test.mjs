@@ -1,16 +1,15 @@
-// sql/migration-marketplace-checkout-check-2026-12-09.sql in PGlite (STATUS-check row 67, 9 Dec audit PAY-08): the two
+// sql/migration-marketplace-checkout-check-2026-12-09.sql in PGlite (STATUS-check row 100, 9 Dec audit PAY-08): the two
 // columns a listing's checkout check needs, the price check, and the guard that only an admin or the service role sets
-// them. It runs twice (also on a table that already has rows); row 67 says false before and true after; a coach can't
+// them. It runs twice (also on a table that already has rows); row 100 says false before and true after; a coach can't
 // mark their own listing as checked (insert or update) but can still edit its words; an admin and the service role can.
 // Needs PGlite (not a repo dependency): PGLITE=/path/to/@electric-sql/pglite/dist/index.js node test/marketplace-checkout-sql.test.mjs
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { needPGlite } from './need.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-let PGlite;
-try { PGlite = (await import(process.env.PGLITE ? pathToFileURL(process.env.PGLITE).href : '@electric-sql/pglite')).PGlite; }
-catch (e) { console.log('SKIP: PGlite not found (set PGLITE=/path/to/@electric-sql/pglite/dist/index.js). ' + e.message); process.exit(0); }
+const PGlite = await needPGlite('marketplace-checkout-sql');
 
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
@@ -58,10 +57,10 @@ const as = async (who, q, p) => {
 };
 const row = async () => (await db.query(`select ls_test_mode, ls_price_cents, title from public.marketplace_programs where id = '${MP}'`)).rows[0];
 
-ok(await statusRow(67) === false, 'row 67 says false before');
+ok(await statusRow(100) === false, 'row 100 says false before');
 const r1 = await run(FILE), r2 = await run(FILE);
 ok(!r1 && !r2, 'it runs twice: ' + (r1 || r2 || 'ok'));
-ok(await statusRow(67) === true, 'row 67 says true after');
+ok(await statusRow(100) === true, 'row 100 says true after');
 let r = await row();
 ok(r.ls_test_mode === null && r.ls_price_cents === null, 'the existing listing starts unchecked (so it is not sold on powalifta.com)');
 
