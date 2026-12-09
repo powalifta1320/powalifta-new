@@ -33,11 +33,10 @@
      down 220 px when the charts land (22 Nov: a layout shift of 0.35 on the first screen of the demo) */
   .charts:empty { min-height: 236px; }
   @media (max-width: 1240px) { .charts:empty { min-height: 254px; } }   /* narrower tiles wrap their sentence onto another line */
-  @media (max-width: 1100px) { .charts:empty { min-height: 277px; } }
-  @media (max-width: 900px) { .charts:empty { min-height: 297px; } }
   /* with the sidebar kept open the page is 180 px narrower, so the tiles wrap sooner */
-  @media (max-width: 1400px) { :root.side-pinned .charts:empty { min-height: 277px; } }
-  @media (max-width: 1140px) { :root.side-pinned .charts:empty { min-height: 297px; } }
+  @media (max-width: 1400px) { :root.side-pinned .charts:empty { min-height: 256px; } }
+  @media (max-width: 1180px) { .charts:empty, :root.side-pinned .charts:empty { min-height: 458px; } }   /* three over two (LOOK-01, below) */
+  @media (max-width: 900px) { .charts:empty, :root.side-pinned .charts:empty { min-height: 682px; } }    /* two a row */
   .ch-f .said { display: block; }   /* 26 Nov: no 4 px of its own on top; every tile's line sits 12 px under its picture */
   .mid { display: grid; grid-template-columns: minmax(0, 1fr) var(--side-col); gap: var(--sp-7); align-items: start; margin-top: var(--sp-7); }
   /* a tablet held upright: one column, so the Needs-you list keeps its name column (22 Nov: at 820 px the fixed
@@ -221,6 +220,26 @@
   .er-c b { min-width: 22px; font: 800 17px/1 var(--font); font-variant-numeric: tabular-nums; color: var(--ink); }
   .er-c span { color: var(--ink-2); font: 500 13px/1.2 var(--font); white-space: nowrap; }
   .er-c[data-k='h'] b { color: var(--warn); } .er-c[data-k='a'] b { color: var(--up-ink); }
+  /* 9 Dec (audit LOOK-01): under 1180 px five tiles in a row overprinted each other ("8/100/4", "in pain: Sarah, Priya"
+     over "of 52 sessions"). There the five tiles sit three over two; on a tablet held upright, two a row with Training
+     (seven day cells) across the whole card. A narrow day cell puts "/10" under its count, so it never spills into the
+     next day; a count's line under its number starts on the number's edge (the unit's own .2em was an indent there) */
+  .ch-v .unit { margin-left: 0; }
+  .er-c { flex-wrap: nowrap; }
+  .plot:has(> .dr) { container-type: inline-size; }
+  @container (max-width: 300px) { .dr-d > span { display: flex; flex-direction: column; align-items: center; gap: 2px; } .dr-d > span i { font-size: 10px; } }
+  @media (max-width: 1180px) {
+    .charts { grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: var(--sp-2); }
+    .charts > .ch { grid-column: span 2; }
+    .charts > .ch:nth-child(n+4) { grid-column: span 3; }
+    .charts > .ch:nth-child(4)::before { display: none; }
+  }
+  @media (max-width: 900px) {
+    .charts { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-flow: row dense; }
+    .charts > .ch, .charts > .ch:nth-child(n+4) { grid-column: span 1; }
+    .charts > .ch[data-chart-pop=behind] { grid-column: 1 / -1; }
+    .charts > .ch::before { display: none; }
+  }
 </style>
 <script>/* the dark theme is glass (kit/glassdash), its colour softer if the coach chose it in Settings: set before the first paint */(function(){var h=document.documentElement;if(h.getAttribute('data-theme')!=='light')h.classList.add('gd');try{if(localStorage.getItem('powa-r6-glass-color')==='low')h.classList.add('gd-low');}catch(e){}})();</script>
 <link rel="stylesheet" href="../kit/glassdash/glassdash.css">
