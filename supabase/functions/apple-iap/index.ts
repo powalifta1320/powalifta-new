@@ -70,6 +70,13 @@ function json(status: number, body: unknown): Response {
   });
 }
 
+// A purchase the server refuses after Apple charged is logged with its reason (never the user, the email or the
+// transaction): the app records it in client_errors too, but this is the server's side (9 Dec audit PAY-15).
+function refuse(status: number, reason: string, extra: Record<string, unknown> = {}): Response {
+  console.warn("apple-iap: refused", { reason, status, ...extra });
+  return json(status, { error: reason });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
@@ -115,12 +122,12 @@ Deno.serve(async (req) => {
   try {
     payload = await verifyAppleJws(jws);
   } catch (_e) {
-    return json(400, { error: "invalid_transaction" });
+    return refuse(400, "invalid_transaction", { why: String((_e as Error)?.message ?? _e).slice(0, 120) });
   }
 
   const productId = String(payload.productId ?? "");
   const tier = PRODUCT_TIERS[productId];
-  if (payload.bundleId !== BUNDLE_ID || !tier) return json(400, { error: "unknown_product" });
+  if (payload.bundleId !== BUNDLE_ID || !tier) return refuse(400, "unknown_product", { productId });
 
   // Sandbox purchases cost nothing: only the allowlisted test / App Review accounts get a plan.
   const env = String(payload.environment ?? "Production");
@@ -133,12 +140,12 @@ Deno.serve(async (req) => {
   if (!token || token !== uid.toLowerCase()) {
     // Signed for a different POWALIFTA account (or an old purchase without a
     // token) — refuse rather than let a JWS be replayed across accounts.
-    return json(403, { error: "account_mismatch" });
+    return refuse(403, "account_mismatch", { hasToken: !!token });
   }
 
   const expiresMs = Number(payload.expiresDate ?? 0);
-  if (!expiresMs || expiresMs < Date.now()) return json(400, { error: "expired" });
-  if (payload.revocationDate) return json(400, { error: "revoked" });
+  if (!expiresMs || expiresMs < Date.now()) return refuse(400, "expired", { productId, env });
+  if (payload.revocationDate) return refuse(400, "revoked", { productId, env });
 
   // Apple's clock orders events: a transaction signed before the last Apple event
   // we stored (a REFUND / EXPIRED notification) is old news, not a new grant.
@@ -146,12 +153,13 @@ Deno.serve(async (req) => {
   const storedMs = Date.parse(String(profile.subscription_updated_at ?? "")) || 0;
   // ...whatever the stored id says: clearing it must not reopen the door to a replayed JWS.
   if (storedMs && signedMs < storedMs) {
+    console.warn("apple-iap: unchanged, older than the last event", { productId, env, signedMs, storedMs });
     return json(200, { ok: true, tier: profile.subscription_tier, unchanged: "older_than_last_event" });
   }
 
-  if (profile.user_type !== "coach") return json(403, { error: "coach_only" });
+  if (profile.user_type !== "coach") return refuse(403, "coach_only");
 
-  if (lsLive(profile)) return json(409, { error: "web_billing_active" });
+  if (lsLive(profile)) return refuse(409, "web_billing_active", { productId });
 
   const { error: upErr } = await updateProfileSoft(admin, uid, {
     subscription_tier: tier,
@@ -161,7 +169,7 @@ Deno.serve(async (req) => {
     billing_provider: "apple",
     subscription_period_end: new Date(expiresMs).toISOString(),
   });
-  if (upErr) return json(500, { error: "update_failed" });
+  if (upErr) return refuse(500, "update_failed", { code: (upErr as { code?: string }).code ?? null });
 
   return json(200, { ok: true, tier, expiresAt: new Date(expiresMs).toISOString() });
 });
