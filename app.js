@@ -12702,7 +12702,7 @@ async function toggleLeaderboard(btn) {
   if (window._demoMode) {
     window._demoOnBoard = !on;
     toast(on ? 'Removed from the leaderboard' : 'Published: you’re on the board');
-    refreshLeaderboardButton(btn);
+    await refreshLeaderboardButton(btn);
     return;
   }
   try {
@@ -12717,7 +12717,8 @@ async function toggleLeaderboard(btn) {
       : 'Could not update the leaderboard');
     return;
   }
-  refreshLeaderboardButton(btn);
+  // Awaited (WALK-02): a caller reads the button's data-on right after this returns (You's Leaderboard row).
+  await refreshLeaderboardButton(btn);
 }
 window.renderLeaderboard = renderLeaderboard;
 window.toggleLeaderboard = toggleLeaderboard;
