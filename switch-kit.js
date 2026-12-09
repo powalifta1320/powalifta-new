@@ -684,8 +684,11 @@ var SwitchKit = (function () {
     var withAth = !!nameOf;
     var rows = (logs || []).slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).map(function (l) {
       var aid = pick(l, 'athleteId', 'athlete_id');
-      return (withAth ? [nameOf(aid)] : []).concat([l.date, exName(l), LABEL[l.lift] ? (l.variant || 'Competition') : '', r2(l.weight), l.reps, l.rpe,
-        r2(pick(l, 'e1rmComp', 'e1rm_comp') || l.e1rm), l.note || '', l.source || 'app']);
+      // A set logged without an RPE is stored as rpe 0 / e1RM 0: the file leaves both blank (the import reads a blank
+      // RPE the same way it reads 0, so it still round-trips).
+      var e1 = pick(l, 'e1rmComp', 'e1rm_comp') || l.e1rm;
+      return (withAth ? [nameOf(aid)] : []).concat([l.date, exName(l), LABEL[l.lift] ? (l.variant || 'Competition') : '', r2(l.weight), l.reps, Number(l.rpe) > 0 ? l.rpe : '',
+        Number(e1) > 0 ? r2(e1) : '', l.note || '', l.source || 'app']);
     });
     return toCsv((withAth ? ['athlete'] : []).concat(['date', 'exercise', 'variant', 'weight_kg', 'reps', 'rpe', 'e1rm_kg', 'note', 'source']), rows);
   }

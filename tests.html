@@ -3810,6 +3810,10 @@ test('switch kit: export files, and the log reads back in', () => {
   ['athletes.csv', 'training-log.csv', 'programs.csv', 'past-blocks.csv', 'templates.csv', 'messages.csv', 'everything.json', 'README.txt'].forEach(n => assert(by[n], 'missing ' + n));
   eq(by['check-ins.csv'], undefined);                                   // nothing to say: no empty file
   assert(by['training-log.csv'].indexOf('Maya Chen,2026-01-05,Squat,Paused,150,5,8,200,"\'=HYPERLINK(""x"")",app') > 0, 'log row + formula guard');
+  // A set logged without an RPE (stored rpe 0, e1RM 0): blank in the file, not "0" (walk N3).
+  const noRpe = SK.buildExportFiles({ role: 'athlete', account: { id: 'a1', name: 'Maya Chen' }, athletes: [], logs: [{ athleteId: 'a1', date: '2026-01-07', lift: 'bench', variant: '', exerciseName: '', weight: 60, reps: 5, rpe: 0, e1rm: 0, e1rmComp: 0, note: '' }], programs: [], blocks: [], templates: [], messages: [], checkins: [] });
+  const nl = noRpe.find(f => f.name === 'training-log.csv').text;
+  assert(nl.indexOf('2026-01-07,Bench,Competition,60,5,,,,app') >= 0, 'no RPE: blank rpe and e1RM cells: ' + nl);
   assert(by['programs.csv'].indexOf('Maya Chen,Strength,1,Day 1,Squat,Competition,1,160,,,,5,7,,,,yes,7.5,2026-01-05,belt') > 0, 'program row');
   assert(by['past-blocks.csv'].indexOf('Maya Chen,Volume,2025-12-01,2025-12-28,1,Day 1') > 0, 'block row');
   assert(by['messages.csv'].indexOf('Leo Grant') > 0, 'messages carry the athlete');
