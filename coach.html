@@ -149,7 +149,7 @@
         <div><h2>Program builder</h2><p class="dim text-sm">Build week-by-week training. Click + on any week to duplicate it.</p></div>
         <div class="flex gap-8" style="align-items:center;">
           <select id="progAthlete" style="max-width:280px" onchange="loadProgram()"></select>
-          <button class="btn btn-sm" id="notifyAthleteBtn" onclick="notifyAthleteAssigned()" title="Email this athlete that their program is ready">Notify</button>
+          <button class="btn btn-sm" id="notifyAthleteBtn" onclick="notifyAthleteAssigned()" title="Email this lifter that their program is ready">Notify</button>
         </div>
       </div>
       <div id="programArea"></div>
@@ -158,7 +158,7 @@
     <!-- TEMPLATES -->
     <section data-pane="templates" class="hidden">
       <div class="dash-header">
-        <div><h2>Program templates</h2><p class="dim text-sm">Save finished programs as reusable templates. Apply to any athlete<span class="web-only">, or publish them for sale on the marketplace</span>.</p></div>
+        <div><h2>Program templates</h2><p class="dim text-sm">Save finished programs as reusable templates. Apply to any lifter<span class="web-only">, or publish them for sale on the marketplace</span>.</p></div>
       </div>
       <div id="templatesArea"></div>
     </section>
@@ -166,7 +166,7 @@
     <!-- MESSAGES -->
     <section data-pane="messages" class="hidden">
       <div class="dash-header">
-        <div><h2>Messages</h2><p class="dim text-sm">Every athlete conversation in one place. Pick a name to open the thread.</p></div>
+        <div><h2>Messages</h2><p class="dim text-sm">Every lifter conversation in one place. Pick a name to open the thread.</p></div>
       </div>
       <div id="messagesArea"></div>
     </section>
@@ -174,7 +174,7 @@
     <!-- MARKETPLACE -->
     <section data-pane="marketplace" class="hidden">
       <div class="dash-header">
-        <div><h2>Marketplace</h2><p class="dim text-sm">Sell pre-made programs to solo athletes. You keep 80%, POWALIFTA keeps 20%. Paid out monthly.</p></div>
+        <div><h2>Marketplace</h2><p class="dim text-sm">Sell pre-made programs to solo lifters. You keep 80%, POWALIFTA keeps 20%. Paid out monthly.</p></div>
       </div>
       <div id="marketplaceArea"></div>
     </section>
@@ -207,14 +207,14 @@
 <div class="modal-backdrop" id="inviteModal">
   <div class="modal">
     <button class="modal-close" aria-label="Close" onclick="closeModal('inviteModal')">&times;</button>
-    <h3>Invite an athlete</h3>
+    <h3>Invite a lifter</h3>
     <div class="form-group">
-      <label>Athlete email</label>
-      <input type="email" id="inviteEmail" placeholder="athlete@email.com">
+      <label>Lifter email</label>
+      <input type="email" id="inviteEmail" placeholder="lifter@email.com">
     </div>
     <button class="btn btn-primary btn-block" onclick="generateInvite()">Generate code</button>
     <div id="inviteResult" class="hidden">
-      <p class="dim text-sm" style="margin: 18px 0 0">Share this code with your athlete. They enter it on signup:</p>
+      <p class="dim text-sm" style="margin: 18px 0 0">Share this code with your lifter. They enter it on signup:</p>
       <div class="code-display" id="inviteCodeDisplay"></div>
       <p class="dim text-sm" id="inviteSendStatus" style="margin: 0 0 10px; text-align: center;"></p>
       <button class="btn btn-block" id="sendEmailBtn" onclick="resendInvite()" style="margin-bottom: 8px;">Resend email</button>
@@ -319,7 +319,7 @@
   <div class="modal">
     <button class="modal-close" aria-label="Close" onclick="closeModal('applyTplModal')">&times;</button>
     <h3>Apply template</h3>
-    <p class="dim text-sm mb-16">Pick one or more athletes to assign <strong id="applyTplName">this template</strong> to. <strong class="red">It replaces the current program for everyone you select.</strong></p>
+    <p class="dim text-sm mb-16">Pick one or more lifters to assign <strong id="applyTplName">this template</strong> to. <strong class="red">It replaces the current program for everyone you select.</strong></p>
     <div class="cohort-head">
       <label class="cohort-all"><input type="checkbox" id="applyTplAll" onchange="toggleApplyTplAll()"> Select all</label>
       <span class="cohort-count dim text-sm" id="applyTplCount">0 selected</span>
@@ -337,7 +337,7 @@
   <div class="modal modal-lg">
     <button class="modal-close" aria-label="Close" onclick="closeModal('publishModal')">&times;</button>
     <h3>Publish to marketplace</h3>
-    <p class="dim text-sm mb-16">Athletes can buy this program directly. You keep 80% (paid out monthly). POWALIFTA reviews each submission before it goes live, usually within a day.</p>
+    <p class="dim text-sm mb-16">Lifters can buy this program directly. You keep 80% (paid out monthly). POWALIFTA reviews each submission before it goes live, usually within a day.</p>
 
     <div class="form-group">
       <label>Program title</label>
@@ -366,7 +366,7 @@
         </select>
       </div>
       <div class="form-group" style="flex:1">
-        <label>Training focus <span class="dim text-xs">(helps athletes find it)</span></label>
+        <label>Training focus <span class="dim text-xs">(helps lifters find it)</span></label>
         <select id="pubCategory"></select>
       </div>
     </div>
@@ -814,10 +814,10 @@ function _syncNavBack() {
 // coach may have hand-built what's already there.
 window.__applyGeneratedProgram = function (generated, athleteId) {
   const aid = athleteId || currentAthleteId;
-  if (!aid) { toast('Pick an athlete first.'); return false; }
+  if (!aid) { toast('Pick a lifter first.'); return false; }
   const existing = Store.get().programs.find(p => p.athleteId === aid);
   const hasContent = existing && (existing.weeks || []).some(w => (w.days || []).some(d => (d.exercises || []).length));
-  if (hasContent && !confirm(programHasTraining(existing) ? 'This replaces the current program. Its logged training is kept as a past block. Continue?' : 'This replaces the current program for this athlete. Continue?')) return false;
+  if (hasContent && !confirm(programHasTraining(existing) ? 'This replaces the current program. Its logged training is kept as a past block. Continue?' : 'This replaces the current program for this lifter. Continue?')) return false;
   if (existing) archiveProgramIfTrained(existing);
 
   const prog = {
@@ -867,7 +867,7 @@ function renderPlanPill() {
   // the line under it says so, and the bar shows every seat in use.
   const line = el('span', { class: 'pm-line' });
   line.appendChild(el('b', {}, aCount + (unlimited ? '' : ' of ' + limit)));
-  line.appendChild(document.createTextNode(aCount === 1 && unlimited ? ' athlete' : ' athletes'));
+  line.appendChild(document.createTextNode(aCount === 1 && unlimited ? ' lifter' : ' lifters'));
   txt.appendChild(line);
   if (pCount > 0) txt.appendChild(el('small', {}, pCount + (pCount === 1 ? ' invite pending, holding a seat' : ' invites pending, holding seats')));
   wrap.appendChild(txt);
@@ -902,7 +902,7 @@ function buildComplianceStrip(overview) {
   const wrap = el('div', {});
   const tiles = el('div', { class: 'stat-grid' });
   [
-    { label: 'On roster',        val: roster,        unit: 'athlete' + (roster === 1 ? '' : 's'), feat: true },
+    { label: 'On roster',        val: roster,        unit: 'lifter' + (roster === 1 ? '' : 's'), feat: true },
     { label: 'Trained today',    val: trainedToday,  unit: 'of ' + roster },
     { label: 'Active this week',  val: activeWeek,    unit: 'of ' + roster },
     { label: 'Needs a nudge',    val: needsNudge,    unit: needsNudge ? 'stale' : 'all current', danger: needsNudge > 0 }
@@ -983,7 +983,7 @@ function buildAttentionPanel() {
     mid.appendChild(chips);
     row.appendChild(mid);
     const acts = el('div', { class: 'att-acts' });
-    const msg = el('button', { class: 'btn-icon', title: 'Message ' + it.athlete.name, 'aria-label': 'Message athlete', onclick: (e) => { e.stopPropagation(); openAthleteMessages(it.athlete.id, it.athlete.name); }, html: ICONS.chat });
+    const msg = el('button', { class: 'btn-icon', title: 'Message ' + it.athlete.name, 'aria-label': 'Message lifter', onclick: (e) => { e.stopPropagation(); openAthleteMessages(it.athlete.id, it.athlete.name); }, html: ICONS.chat });
     const un = _unreadByAthlete[it.athlete.id] || 0;
     if (un > 0) msg.appendChild(el('span', { class: 'msg-badge roster-msg-badge' }, String(un)));
     acts.appendChild(msg);
@@ -1136,10 +1136,10 @@ async function declineJoinRequest(req, rowEl) {
 function exportRosterCsv(ids) {
   // ids: just these athletes (the desk's bulk bar). A click handler passes an event: everyone.
   const overview = getRosterOverview(user.id).filter(o => !Array.isArray(ids) || ids.includes(o.athlete.id));
-  if (!overview.length) { toast('No athletes to export yet'); return; }
+  if (!overview.length) { toast('No lifters to export yet'); return; }
   const u = unitLabel();
   const disp = v => v ? Math.round(kgToDisplay(v)) : '';
-  const header = ['Athlete', 'Email', 'Last session (days ago)', 'Status',
+  const header = ['Lifter', 'Email', 'Last session (days ago)', 'Status',
     'Programmed sets', 'Completed sets', 'Adherence %',
     'Best squat (' + u + ')', 'Best bench (' + u + ')', 'Best deadlift (' + u + ')',
     'Est total (' + u + ')', 'Last RPE'];
@@ -1158,7 +1158,7 @@ function exportRosterCsv(ids) {
   });
   const stamp = todayISO();
   _downloadBlob('powalifta-roster-' + stamp + '.csv', 'text/csv;charset=utf-8', rows.join('\n')).then(done => {
-    if (done) toast('Exported ' + overview.length + ' athlete' + (overview.length === 1 ? '' : 's') + ' as CSV');
+    if (done) toast('Exported ' + overview.length + ' lifter' + (overview.length === 1 ? '' : 's') + ' as CSV');
   });
 }
 window.exportRosterCsv = exportRosterCsv;
@@ -1194,7 +1194,7 @@ function buildRosterFaces(overview, items) {
   (items || []).forEach(i => { byId[i.athlete.id] = i; });
   const order = { today: 0, pr: 1, alert: 2, quiet: 3 };
   const list = overview.slice().sort((a, b) => order[rosterStatus(a, byId[a.athlete.id])] - order[rosterStatus(b, byId[b.athlete.id])] || (a.ago == null ? 99 : a.ago) - (b.ago == null ? 99 : b.ago));
-  const strip = el('div', { class: 'roster-faces', role: 'list', 'aria-label': 'Your athletes' });
+  const strip = el('div', { class: 'roster-faces', role: 'list', 'aria-label': 'Your lifters' });
   list.forEach(o => {
     const st = rosterStatus(o, byId[o.athlete.id]);
     const b = el('button', { class: 'rf st-' + st, type: 'button', role: 'listitem', 'aria-label': o.athlete.name });
@@ -1219,7 +1219,7 @@ function _myCheckinQs() { return (Store.get().checkinQuestions || []).filter(q =
 function _ciWho(q) {
   if (!q.athleteIds || !q.athleteIds.length) return 'Everyone';
   const names = q.athleteIds.map(id => (Store.get().athletes.find(x => x.id === id) || {}).name).filter(Boolean).map(n => n.split(' ')[0]);
-  return names.length <= 2 ? names.join(' and ') : names.length + ' athletes';
+  return names.length <= 2 ? names.join(' and ') : names.length + ' lifters';
 }
 async function _saveCheckinQ(q) {
   if (window._demoMode) {
@@ -1249,7 +1249,7 @@ function openBrandSheet() {
   uiSheet('Branding', (sheet, close) => {
     sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, pro ? 'Your team name, logo and colour on your lifters\' app.' : 'Your team name, logo and colour on your lifters\' app. Set it up now: they see it once you\'re on Pro.'));
     // What Train looks like to them.
-    const pv = el('div', { class: 'bs-preview', 'aria-label': 'Preview of your athletes\' Train screen' });
+    const pv = el('div', { class: 'bs-preview', 'aria-label': 'Preview of your lifters\' Train screen' });
     const pvBrand = el('div', { class: 'bs-pv-brand' });
     const pvBtn = el('div', { class: 'bs-pv-btn', 'aria-hidden': 'true' }, 'Log set');
     pv.appendChild(pvBrand);
@@ -1422,7 +1422,7 @@ function openCheckinQuestionEditor(q, onDone) {
     allBtn.addEventListener('click', () => { sel.clear(); redrawWho(); });
     picks.appendChild(allBtn);
     roster.forEach(a => {
-      const b = el('button', { class: 'ciq-chip', type: 'button', 'data-id': a.id }, (a.name || 'Athlete').split(' ')[0]);
+      const b = el('button', { class: 'ciq-chip', type: 'button', 'data-id': a.id }, (a.name || 'Lifter').split(' ')[0]);
       b.addEventListener('click', () => { sel.has(a.id) ? sel.delete(a.id) : sel.add(a.id); redrawWho(); });
       picks.appendChild(b);
     });
@@ -1587,13 +1587,13 @@ function coachSetupSteps() {
   const goTemplates = () => { const t = document.querySelector('[data-tab="templates"]'); if (t) t.click(); };
   return [
     { done: hasProgram, title: 'Bring your program in',
-      sub: hasProgram ? 'Saved as a template. Athletes get it in one tap when they join.' : 'A photo, a screenshot or a paste from your sheet. Nothing to retype.',
+      sub: hasProgram ? 'Saved as a template. Lifters get it in one tap when they join.' : 'A photo, a screenshot or a paste from your sheet. Nothing to retype.',
       onClick: () => hasProgram ? goTemplates() : openSheetImport(null) },
     { done: invited, title: 'Invite your lifters',
       sub: invited ? pending + (pending === 1 ? ' invite out. They appear here when they sign up.' : ' invites out. They appear here when they sign up.') : 'One link each. They get the app and land on your roster.',
       onClick: () => openInviteModal() },
     { done: profiled, title: 'Put a face to your name',
-      sub: profiled ? 'Athletes see it when they join.' : 'A photo and a line on how you coach.',
+      sub: profiled ? 'Lifters see it when they join.' : 'A photo and a line on how you coach.',
       onClick: () => openProfileSheet(() => { renderRoster(); try { renderCoachYou(); } catch (e) {} }) }
   ];
 }
@@ -1604,7 +1604,7 @@ function buildCoachSetup() {
   const card = el('div', { class: 'ui-hero fr-setup' });
   card.appendChild(el('div', { class: 'fr-count' }, done === steps.length ? 'All set' : done + ' of ' + steps.length + ' done'));
   card.appendChild(el('h2', { class: 'fr-title' }, done === steps.length ? 'Ready when they are' : first ? 'Welcome, ' + first : 'Welcome'));
-  card.appendChild(el('p', { class: 'fr-sub' }, done === steps.length ? 'Your athletes appear here the moment they sign up with your link.' : 'Three steps and you\'re coaching.'));
+  card.appendChild(el('p', { class: 'fr-sub' }, done === steps.length ? 'Your lifters appear here the moment they sign up with your link.' : 'Three steps and you\'re coaching.'));
   const bar = el('div', { class: 'fr-bar', 'aria-hidden': 'true' });
   steps.forEach(x => bar.appendChild(el('i', { class: x.done ? 'on' : '' })));
   card.appendChild(bar);
@@ -1723,7 +1723,7 @@ function renderRosterTable(area) {
   const trained = rows.filter(r => r.st.ago != null && r.st.ago <= 6).length;
   const needs = rows.filter(r => worst(r) >= 2).length;
   const stats = el('div', { class: 'ws-stats' });
-  [[rows.length, rows.length === 1 ? 'Athlete' : 'Athletes', ''],
+  [[rows.length, rows.length === 1 ? 'Lifter' : 'Lifters', ''],
    [trained + '<small>/' + rows.length + '</small>', 'Trained in the last 7 days', trained === rows.length ? 'ok' : ''],
    [String(needs), needs === 1 ? 'Needs you' : 'Need you', needs ? 'alert' : 'ok']].forEach(([v, l, tone]) => {
     stats.appendChild(el('div', { class: 'ws-stat' + (tone ? ' is-' + tone : '') }, el('b', { html: v }), el('span', {}, l)));
@@ -1732,7 +1732,7 @@ function renderRosterTable(area) {
   const u = unitLabel();
   const table = el('table', { class: 'ws-table' });
   const head = el('tr');
-  [['name', 'Athlete'], [null, 'Block'], [null, 'Week'], [null, 'This week'], ['trend', 'e1RM total'], ['last', 'Last session'], [null, 'Check-in'], ['status', 'Status']].forEach(([k, t]) => {
+  [['name', 'Lifter'], [null, 'Block'], [null, 'Week'], [null, 'This week'], ['trend', 'e1RM total'], ['last', 'Last session'], [null, 'Check-in'], ['status', 'Status']].forEach(([k, t]) => {
     const th = el('th', { scope: 'col' });
     if (k) {
       const b = el('button', { class: 'ws-sort' + (_wsSort === k ? ' on' : ''), type: 'button' }, t);
@@ -2167,7 +2167,7 @@ function renderRoster() {
 
     if (!liftersOn) {
     // The roster: one row per athlete. Tap opens the program; ⋯ holds the rest.
-    area.appendChild(uiLabel('Athletes', overview.length > ROSTER_PER_PAGE ? { count: overview.length } : null));
+    area.appendChild(uiLabel('Lifters', overview.length > ROSTER_PER_PAGE ? { count: overview.length } : null));
     const pages = Math.max(1, Math.ceil(overview.length / ROSTER_PER_PAGE));
     if (_rosterPage > pages) _rosterPage = pages;
     const start = (_rosterPage - 1) * ROSTER_PER_PAGE;
@@ -2224,7 +2224,7 @@ function appendRosterExtras(area) {
         const ath = Store.get().athletes.find(a => a.id === n.athleteId);
         return uiRow({
           lead: el('span', { class: 'ui-dot' + (n.coachComment ? '' : ' bad') }),
-          title: (ath ? ath.name.split(' ')[0] : 'Athlete') + ' · ' + fmtDateShort(n.date),
+          title: (ath ? ath.name.split(' ')[0] : 'Lifter') + ' · ' + fmtDateShort(n.date),
           sub: n.note.length > 140 ? n.note.slice(0, 140) + '…' : n.note,
           chevron: true,
           onClick: () => openAthleteNotes(n.athleteId)
@@ -2241,7 +2241,7 @@ function appendRosterExtras(area) {
         const ath = Store.get().athletes.find(a => a.id === fc.athleteId);
         return uiRow({
           lead: el('span', { class: 'ui-dot' + (fc.coachReply ? '' : ' bad') }),
-          title: (ath ? ath.name.split(' ')[0] : 'Athlete') + ' · ' + (LIFT_LBL[fc.lift] || 'Form check'),
+          title: (ath ? ath.name.split(' ')[0] : 'Lifter') + ' · ' + (LIFT_LBL[fc.lift] || 'Form check'),
           sub: fc.note ? (fc.note.length > 120 ? fc.note.slice(0, 120) + '…' : fc.note) : 'Video',
           chevron: true,
           onClick: () => openFormCheckReview(fc.id)
@@ -2322,10 +2322,10 @@ async function notifyAthleteAssigned(aidArg, opts) {
   // The desk's Publish and Apply next week pass whose program it is; publishing a draft week passes its number
   // (opts.week: the push and the email say "week 3"; app.js programHeadsUp).
   const aid = (typeof aidArg === 'string' && aidArg) || document.getElementById('progAthlete').value;
-  if (!aid) { toast('Pick an athlete first'); return; }
+  if (!aid) { toast('Pick a lifter first'); return; }
   const s = Store.get();
   const athlete = (s.athletes || []).find(a => a.id === aid);
-  if (!athlete) { toast('Athlete not found'); return; }
+  if (!athlete) { toast('Lifter not found'); return; }
   const prog = (s.programs || []).find(p => p.athleteId === aid);
   const programName = (prog && prog.name) || 'a new program';
   const coachName = user.name || 'Your coach';
@@ -2379,7 +2379,7 @@ async function notifyAthleteAssigned(aidArg, opts) {
     toast('Notified ' + (athlete.name.split(' ')[0]) + '. They\'ll get an email');
   } catch (e) {
     console.error('notifyAthleteAssigned failed', e);
-    toast('Could not notify athlete. Try again');
+    toast('Could not notify lifter. Try again');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = orig; }
   }
@@ -2749,7 +2749,7 @@ async function renderMessages(opts) {
     const ph = el('div', { class: 'msg-inbox-empty' });
     const ic = el('div', { class: 'empty-icon' }); ic.innerHTML = ICONS.chat;
     ph.appendChild(ic);
-    ph.appendChild(el('p', { class: 'dim' }, 'Select an athlete to open the conversation.'));
+    ph.appendChild(el('p', { class: 'dim' }, 'Select a lifter to open the conversation.'));
     detailCol.appendChild(ph);
   }
 
@@ -2971,7 +2971,7 @@ function openFormCheckReview(id) {
           category: 'form_checks'
         }).catch(() => {});
       }
-      toast('Reply sent to ' + (ath ? ath.name.split(' ')[0] : 'athlete'));
+      toast('Reply sent to ' + (ath ? ath.name.split(' ')[0] : 'lifter'));
       closeModal('formCheckModal');
       renderRoster();
     } catch (e) {
@@ -3107,7 +3107,7 @@ function _copyText(t) {
 }
 async function generateInvite() {
   const email = document.getElementById('inviteEmail').value.trim().toLowerCase();
-  if (!email) return toast('Enter the athlete email');
+  if (!email) return toast('Enter the lifter email');
   const code = generateInviteCode();
   const inv = { code, coachId: user.id, email, used: false, createdAt: Date.now() };
   Store.update(s => { s.invites.push(inv); });
@@ -3191,7 +3191,7 @@ function populateAthleteSelect(selectId, onChange) {
 // the same #progAthlete select every other flow reads.
 function _programAthleteStrip(activeId) {
   const roster = Store.get().athletes.filter(a => a.coachId === user.id);
-  const strip = el('div', { class: 'pb-athletes', role: 'tablist', 'aria-label': 'Athlete' });
+  const strip = el('div', { class: 'pb-athletes', role: 'tablist', 'aria-label': 'Lifter' });
   roster.forEach(a => {
     const on = a.id === activeId;
     const b = el('button', { class: 'pb-ath' + (on ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': on ? 'true' : 'false' });
@@ -3494,7 +3494,7 @@ async function importSaveTemplate(weeks, name, setFields, forAthlete) {
         sets: ex.sets.map(x => ({ weight: x.weight, reps: x.reps, rpe: x.rpe, ...rxOf(x) })) })) })) })), setFields: setFields || null } };
   Store.update(st => { st.programTemplates = st.programTemplates || []; st.programTemplates.push(t); });
   try { await persistAddTemplate(t); } catch (e) { console.error(e); }
-  toast(forAthlete ? 'Saved as a template' : 'Saved. Athletes get it in one tap when they join');
+  toast(forAthlete ? 'Saved as a template' : 'Saved. Lifters get it in one tap when they join');
   // The checklist, the builder and the templates list all read the templates.
   [renderTemplates, renderRoster, loadProgram].forEach(fn => { try { fn(); } catch (e) {} });
   return t;
@@ -3900,7 +3900,7 @@ function buildProgramGrid(prog, athleteId, opts) {
       const inp = el('input', { type: 'text', class: 'pg-cell' + (logged ? ' is-logged' : ''), spellcheck: 'false', autocomplete: 'off',
         'aria-label': r.label + ', week ' + w.number, value: _gridCellText(ex), placeholder: ex ? '' : '–' });
       inp.dataset.orig = inp.value; inp.dataset.wi = wi; inp.dataset.di = r.di; inp.dataset.ei = r.ei; inp.dataset.row = ri;
-      if (logged || ro) { inp.readOnly = true; inp.title = ro ? 'A past block' : 'Logged by the athlete. Edit in Weeks view.'; }
+      if (logged || ro) { inp.readOnly = true; inp.title = ro ? 'A past block' : 'Logged by the lifter. Edit in Weeks view.'; }
       td.dataset.cell = wi + '.' + r.di + '.' + r.ei;
       inp.addEventListener('focus', () => {
         lastCell = inp; paintFillLbl(); table.querySelectorAll('td.is-src').forEach(n => n.classList.remove('is-src')); td.classList.add('is-src');
@@ -4121,7 +4121,7 @@ function loadProgram() {
     } : {
       icon: ICONS.program,
       title: 'Start with your program',
-      text: 'Bring it in from a photo, a screenshot or your spreadsheet, and keep it as a template. Athletes get it in one tap when they join.',
+      text: 'Bring it in from a photo, a screenshot or your spreadsheet, and keep it as a template. Lifters get it in one tap when they join.',
       primary: { label: 'Bring your program in', onClick: () => openSheetImport(null) },
       secondary: { label: 'Invite a lifter first', onClick: () => openInviteModal() }
     }));
@@ -4662,7 +4662,7 @@ function renderTemplates() {
     area.appendChild(uiEmpty({
       icon: ICONS.copy,
       title: 'No templates yet',
-      text: 'Bring a program in from a photo or your spreadsheet, or save any athlete\'s program from the builder. Then give it to anyone in one tap.',
+      text: 'Bring a program in from a photo or your spreadsheet, or save any lifter\'s program from the builder. Then give it to anyone in one tap.',
       primary: { label: 'Bring a program in', onClick: () => openSheetImport(null) }
     }));
     return;
@@ -4678,7 +4678,7 @@ function renderTemplates() {
     actions.appendChild(apply);
     // The marketplace is web-only (Apple 3.1.1): no Publish flow inside the shell.
     if (!document.documentElement.classList.contains('native')) {
-      const pub = el('button', { class: 'btn btn-sm btn-ghost', onclick: () => openPublishModal(t), title: 'List this template on the marketplace for solo athletes to buy' }, '↗ Publish');
+      const pub = el('button', { class: 'btn btn-sm btn-ghost', onclick: () => openPublishModal(t), title: 'List this template on the marketplace for solo lifters to buy' }, '↗ Publish');
       actions.appendChild(pub);
     }
     const del = el('button', { class: 'btn btn-sm btn-danger', onclick: async () => { if (confirm('Delete template "' + t.name + '"?')) { Store.update(s => { s.programTemplates = s.programTemplates.filter(x => x.id !== t.id); }); await persistDeleteTemplate(t.id); renderTemplates(); }}});
@@ -5013,7 +5013,7 @@ function openApplyTemplate(tpl) {
   const myAth = Store.get().athletes.filter(a => a.coachId === user.id);
   if (!myAth.length) {
     allCb.disabled = true;
-    list.appendChild(el('div', { class: 'cohort-empty' }, 'No athletes yet: invite one first, then assign templates in bulk.'));
+    list.appendChild(el('div', { class: 'cohort-empty' }, 'No lifters yet: invite one first, then assign templates in bulk.'));
   } else {
     allCb.disabled = false;
     const programs = Store.get().programs;
@@ -5041,7 +5041,7 @@ function updateApplyTplCount() {
   const countEl = document.getElementById('applyTplCount');
   if (countEl) countEl.textContent = n + ' selected';
   const btn = document.getElementById('applyTplBtn');
-  if (btn) btn.textContent = n <= 1 ? 'Apply template' : ('Apply to ' + n + ' athletes');
+  if (btn) btn.textContent = n <= 1 ? 'Apply template' : ('Apply to ' + n + ' lifters');
   const boxes = [...document.querySelectorAll('#applyTplList .cohort-cb')];
   const allCb = document.getElementById('applyTplAll');
   if (allCb && boxes.length) allCb.checked = n === boxes.length;
@@ -5079,7 +5079,7 @@ function buildProgramFromTemplate(tpl, athleteId) {
 }
 async function confirmApplyTemplate() {
   const ids = _applyTplCheckedIds();
-  if (!ids.length) return toast('Pick at least one athlete');
+  if (!ids.length) return toast('Pick at least one lifter');
   await applyTemplateToLifters(_applyTplTarget, ids, { beforeToast: () => closeModal('applyTplModal') });
 }
 // A template given to these lifters (ids): the modal above and the phone's own sheet (coach-program.js) both
@@ -5130,7 +5130,7 @@ window.__applyAIProgram = function (program, opts) {
   opts = opts || {};
   if (!program || !program.weeks) { toast('Nothing to insert'); return { ok: false }; }
   const roster = (Store.get().athletes || []).filter(a => a.coachId === user.id);
-  if (!roster.length) { toast('Add an athlete first'); return { ok: false }; }
+  if (!roster.length) { toast('Add a lifter first'); return { ok: false }; }
   const over = { veilCls: 'is-over-ai' };   // the sheets sit above the assistant's panel
   const firstOf = (a) => String(a.name || 'them').trim().split(/\s+/)[0];
   return new Promise(resolve => {
@@ -5314,8 +5314,8 @@ function buildAthleteCompare(roster) {
   const picks = el('div', { class: 'cmp-picks' });
   const optsHtml = (sel) => roster.map(a =>
     '<option value="' + a.id + '"' + (a.id === sel ? ' selected' : '') + '>' + escHtml(a.name) + '</option>').join('');
-  const selA = el('select', { id: 'compareA', 'aria-label': 'First athlete', onchange: renderAthleteCompare });
-  const selB = el('select', { id: 'compareB', 'aria-label': 'Second athlete', onchange: renderAthleteCompare });
+  const selA = el('select', { id: 'compareA', 'aria-label': 'First lifter', onchange: renderAthleteCompare });
+  const selB = el('select', { id: 'compareB', 'aria-label': 'Second lifter', onchange: renderAthleteCompare });
   selA.innerHTML = optsHtml(roster[0].id);
   selB.innerHTML = optsHtml(roster[1].id);
   picks.appendChild(selA);
@@ -5383,7 +5383,7 @@ function renderProgressForAthlete() {
   const goals = s.goals.find(g => g.athleteId === aid);
 
   if (!logs.length && !bw.length) {
-    area.appendChild(uiEmpty({ icon: ICONS.chart, title: 'No data yet', text: 'Charts appear once this athlete logs a set.' }));
+    area.appendChild(uiEmpty({ icon: ICONS.chart, title: 'No data yet', text: 'Charts appear once this lifter logs a set.' }));
     return;
   }
 

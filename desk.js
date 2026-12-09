@@ -677,7 +677,7 @@ function dkBuildRail() {
   top.appendChild(pin);
   rail.appendChild(top);
   // ⌘K as a visible button: find an athlete, a screen or an action. An icon on the rail, a field once open.
-  var find = el('button', { type: 'button', class: 'dk-find', 'aria-label': 'Find an athlete or an action', 'aria-keyshortcuts': 'Meta+K', html: DK_SIDE_IC.find });
+  var find = el('button', { type: 'button', class: 'dk-find', 'aria-label': 'Find a lifter or an action', 'aria-keyshortcuts': 'Meta+K', html: DK_SIDE_IC.find });
   find.appendChild(el('span', { class: 'dk-item-label' }, 'Find'));
   find.appendChild(dkKbd(_dkMac() ? '⌘K' : 'Ctrl K'));
   find.addEventListener('click', function () { openDeskPalette(); });
@@ -879,7 +879,7 @@ function dkPaintRail() {
   // Today drawn as jobs (coach-lifters.js): the rail counts the same open jobs as Today's header.
   var jobsN = _dkTodayIsJobs() ? CoachLifters.openCount() : null;
   var counts = { today: jobsN != null ? jobsN : q ? q.queue.length : 0, roster: rows.length, messages: unread, meets: meets.length, clients: window.ClientsUI ? ClientsUI.overdueCount() : 0 };
-  var tipFor = { today: function (n) { return n + (jobsN != null ? ' to do' : ' need you'); }, messages: function (n) { return n + ' unread'; }, roster: function (n) { return n + (n === 1 ? ' athlete' : ' athletes'); }, meets: function (n) { return n + (n === 1 ? ' meet' : ' meets'); }, clients: function (n) { return n + ' overdue'; } };
+  var tipFor = { today: function (n) { return n + (jobsN != null ? ' to do' : ' need you'); }, messages: function (n) { return n + ' unread'; }, roster: function (n) { return n + (n === 1 ? ' lifter' : ' lifters'); }, meets: function (n) { return n + (n === 1 ? ' meet' : ' meets'); }, clients: function (n) { return n + ' overdue'; } };
   rail.querySelectorAll('[data-count]').forEach(function (c) {
     var n = counts[c.dataset.count];
     c.textContent = n ? String(n) : '';
@@ -1530,7 +1530,7 @@ function dkCaughtUp() {
   var mins = times.length > 1 ? Math.max(1, Math.round((times[times.length - 1] - times[0]) / 60000)) : 0;
   box.appendChild(el('h2', { class: 'dk-done-title' }, 'All caught up'));
   box.appendChild(el('p', { class: 'dk-done-sub' }, q.total
-    ? (q.progress - q.snoozed.length) + (q.progress - q.snoozed.length === 1 ? ' athlete' : ' athletes') + ' handled' + (mins ? ' in ' + mins + ' min' : '') + (q.snoozed.length ? ' · ' + q.snoozed.length + ' snoozed' : '')
+    ? (q.progress - q.snoozed.length) + (q.progress - q.snoozed.length === 1 ? ' lifter' : ' lifters') + ' handled' + (mins ? ' in ' + mins + ' min' : '') + (q.snoozed.length ? ' · ' + q.snoozed.length + ' snoozed' : '')
     : 'Nobody needs you right now.'));
   var acts = el('div', { class: 'dk-actions' });
   if (q.wins.length) acts.appendChild(dkBtn('Celebrate wins', { icon: DK_IC.spark, onClick: function () { dkSelect(q.wins[0].athlete.id, 'w', true); } }));
@@ -1589,7 +1589,7 @@ function dkKudos() {
   var ids = Object.keys(_dk.wpick).filter(function (k) { return _dk.wpick[k]; });
   if (!ids.length) ids = q.wins.map(function (r) { return r.athlete.id; });
   var one = ids.length === 1 ? dkRow(ids[0]) : null;
-  dkCompose(ids, { title: one ? 'Kudos to ' + _dkFirst(one.athlete.name) : 'Kudos to ' + ids.length + ' athletes', text: 'Big week. That work is paying off.', kudos: true });
+  dkCompose(ids, { title: one ? 'Kudos to ' + _dkFirst(one.athlete.name) : 'Kudos to ' + ids.length + ' lifters', text: 'Big week. That work is paying off.', kudos: true });
 }
 
 function dkCompose(ids, opts) {
@@ -1598,7 +1598,7 @@ function dkCompose(ids, opts) {
   if (!who.length) return;
   var veil = el('div', { class: 'dk-veil' });
   var box = el('div', { class: 'dk-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': opts.title || 'Message' });
-  box.appendChild(el('h2', { class: 'dk-modal-title' }, opts.title || 'Message ' + who.length + ' athletes'));
+  box.appendChild(el('h2', { class: 'dk-modal-title' }, opts.title || 'Message ' + who.length + ' lifters'));
   var faces = el('div', { class: 'dk-faces' });
   who.slice(0, 8).forEach(function (r) { faces.appendChild(dkAv(r.athlete, 'is-sm')); });
   faces.appendChild(el('span', { class: 'dk-faces-names' }, who.slice(0, 3).map(function (r) { return _dkFirst(r.athlete.name); }).join(', ') + (who.length > 3 ? ' and ' + (who.length - 3) + ' more' : '')));
@@ -1606,7 +1606,7 @@ function dkCompose(ids, opts) {
   var ta = el('textarea', { class: 'dk-ta', rows: '4', maxlength: '2000', 'aria-label': 'Message' });
   ta.value = opts.text || '';
   box.appendChild(ta);
-  if (who.length > 1) box.appendChild(el('p', { class: 'dk-modal-note' }, 'Each athlete gets it in their own thread, as if you wrote to them alone.'));
+  if (who.length > 1) box.appendChild(el('p', { class: 'dk-modal-note' }, 'Each lifter gets it in their own thread, as if you wrote to them alone.'));
   var row = el('div', { class: 'dk-modal-actions' });
   // Saved replies (weekly-note.js): one quiet button at the start of the row, a menu above it.
   if (window.WeeklyNote) { var sr = dkBtn('Saved replies', { cls: 'is-quiet wn-saved-btn', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg>', onClick: function () { WeeklyNote.pickReply(sr, ta); } }); sr.setAttribute('aria-haspopup', 'true'); row.appendChild(sr); }
@@ -1776,7 +1776,7 @@ function deskRenderRoster(area) {
   tools.appendChild(seg);
   var sw = el('label', { class: 'dk-search' });
   sw.insertAdjacentHTML('beforeend', DK_IC.search);
-  var si = el('input', { type: 'search', placeholder: 'Find an athlete', 'aria-label': 'Search athletes', autocomplete: 'off', spellcheck: 'false' });
+  var si = el('input', { type: 'search', placeholder: 'Find a lifter', 'aria-label': 'Search lifters', autocomplete: 'off', spellcheck: 'false' });
   si.value = _dk.search;
   si.addEventListener('input', function () { _dk.search = si.value; dkPaintRosterBody(); });
   si.addEventListener('keydown', function (e) {
@@ -1805,7 +1805,7 @@ function deskRenderRoster(area) {
   var body = el('div', { class: 'dk-rbody' });
   if (mode === 'list') {
     var home = el('div', { class: 'dk-rhome' });
-    var list = el('div', { class: 'dk-list', role: 'listbox', 'aria-label': 'Athletes', tabindex: '-1' });
+    var list = el('div', { class: 'dk-list', role: 'listbox', 'aria-label': 'Lifters', tabindex: '-1' });
     list.appendChild(head);
     if (req) list.appendChild(req);
     list.appendChild(body);
@@ -1884,7 +1884,7 @@ function dkPaintRosterCentre(swap) {
   c.innerHTML = '';
   c.scrollTop = 0;
   var r = _dk.rsel ? dkRow(_dk.rsel) : null;
-  if (!r) { c.appendChild(el('div', { class: 'dk-ctx-empty' }, 'Pick an athlete to see their week.')); return; }
+  if (!r) { c.appendChild(el('div', { class: 'dk-ctx-empty' }, 'Pick a lifter to see their week.')); return; }
   var i = _dk.rorder.indexOf(r.athlete.id);
   c.appendChild(dkWorkspace(r, { mode: 'roster', pos: _dk.rorder.length > 1 ? (i + 1) + ' of ' + _dk.rorder.length : null }));
   if (swap) dkSwapIn(c.firstChild);
@@ -2231,7 +2231,7 @@ function dkPaintBulk() {
   if (!ids.length || dkRMode() !== 'board') return;
   var bar = el('div', { class: 'dk-bulk', role: 'toolbar', 'aria-label': ids.length + ' selected' });
   bar.appendChild(el('span', { class: 'dk-bulk-n' }, ids.length + ' selected'));
-  bar.appendChild(dkBtn('Message', { icon: DK_IC.messages, cls: 'is-quiet', onClick: function () { dkCompose(ids, { title: ids.length === 1 ? 'Message ' + _dkFirst(dkRow(ids[0]).athlete.name) : 'Message ' + ids.length + ' athletes', onSent: function () { _dk.picked = {}; dkPaintRosterBody(); } }); } }));
+  bar.appendChild(dkBtn('Message', { icon: DK_IC.messages, cls: 'is-quiet', onClick: function () { dkCompose(ids, { title: ids.length === 1 ? 'Message ' + _dkFirst(dkRow(ids[0]).athlete.name) : 'Message ' + ids.length + ' lifters', onSent: function () { _dk.picked = {}; dkPaintRosterBody(); } }); } }));
   bar.appendChild(dkBtn('Assign template', { icon: ICONS.copy, cls: 'is-quiet', onClick: function (e) { dkAssignTemplate(ids, e.currentTarget); } }));
   if (typeof dsNewTeam === 'function') bar.appendChild(dkBtn('Make a team', { icon: DK_IC.roster, cls: 'is-quiet', title: 'One program for the lifters you ticked, each on their own loads', onClick: function () { dsNewTeam(null, ids); } }));
   bar.appendChild(dkBtn('Export CSV', { icon: DK_IC.download, cls: 'is-quiet', onClick: function () { exportRosterCsv(ids); } }));
@@ -2260,7 +2260,7 @@ function dkRosterEmpty() {
   head.appendChild(el('span', { class: 'dk-sp' }));
   box.appendChild(head);
   var msg = el('div', { class: 'dk-empty-msg' });
-  msg.appendChild(el('h2', { class: 'dk-h2' }, 'No athletes yet'));
+  msg.appendChild(el('h2', { class: 'dk-h2' }, 'No lifters yet'));
   msg.appendChild(el('p', {}, 'Send each lifter a link. They land here the moment they sign up, with every set they log.'));
   var acts = el('div', { class: 'dk-actions' });
   acts.appendChild(dkBtn('Invite', { primary: true, icon: ICONS.plus, onClick: function () { openInviteModal(); } }));
@@ -2309,7 +2309,7 @@ function dkCommands() {
   });
   rows.slice().sort(function (a, b) { return String(a.athlete.name).localeCompare(String(b.athlete.name)); }).forEach(function (r) {
     var flags = r.reasons.map(function (x) { return x.text; }).concat(r.wins.map(function (w) { return w.text; }));
-    cmds.push({ group: 'Athletes', label: r.athlete.name, hint: flags[0] || dkBlockText(r.status), av: r.athlete,
+    cmds.push({ group: 'Lifters', label: r.athlete.name, hint: flags[0] || dkBlockText(r.status), av: r.athlete,
       keys: flags.join(' ').toLowerCase() + ' ' + String(r.athlete.email || '').toLowerCase() + ' ' + dkBlockText(r.status).toLowerCase(),
       run: function () { openAthletePage(r.athlete.id); } });
   });
@@ -2352,8 +2352,8 @@ function dkMatch(cmds, q) {
   q = q.trim().toLowerCase();
   if (!q) {
     var needs = cmds.filter(function (c) { return c.group === 'Needs you'; });
-    var rest = cmds.filter(function (c) { return !c.emptyOnly && c.group !== 'Athletes'; });
-    return needs.length ? needs.concat(rest) : rest.concat(cmds.filter(function (c) { return c.group === 'Athletes'; }).slice(0, 5));
+    var rest = cmds.filter(function (c) { return !c.emptyOnly && c.group !== 'Lifters'; });
+    return needs.length ? needs.concat(rest) : rest.concat(cmds.filter(function (c) { return c.group === 'Lifters'; }).slice(0, 5));
   }
   var toks = q.split(/\s+/);
   return cmds.filter(function (c) { return !c.emptyOnly; }).map(function (c) {
@@ -2373,7 +2373,7 @@ function openDeskPalette() {
   var box = el('div', { class: 'dk-modal dk-pal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Command palette' });
   var inw = el('div', { class: 'dk-pal-in' });
   inw.insertAdjacentHTML('beforeend', DK_IC.search);
-  var input = el('input', { type: 'text', placeholder: 'Jump to an athlete, a screen or an action', 'aria-label': 'Search commands', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'dkPalList', autocomplete: 'off', spellcheck: 'false' });
+  var input = el('input', { type: 'text', placeholder: 'Jump to a lifter, a screen or an action', 'aria-label': 'Search commands', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'dkPalList', autocomplete: 'off', spellcheck: 'false' });
   inw.appendChild(input);
   inw.appendChild(dkKbd('esc'));
   box.appendChild(inw);
@@ -2663,7 +2663,7 @@ function dkRenderMeets() {
 function dkSetAthletes(p, redraw) {
   var u = _dkUser() || {};
   var inv = (Store.get().invites || []).filter(function (i) { return i.coachId === u.id && inviteHoldsSeat(i); });
-  p.appendChild(el('p', { class: 'dk-set-lead' }, 'One link per athlete. They get the app and land on your roster with every set they log. An unused link holds a seat.'));
+  p.appendChild(el('p', { class: 'dk-set-lead' }, 'One link per lifter. They get the app and land on your roster with every set they log. An unused link holds a seat.'));
   p.appendChild(dkSetGroup([
     dkSetRow('Invite links', inv.length ? inv.length + ' waiting to be used' : 'None out', dkBtn('Invite', { cls: 'dk-btn-sm', icon: DK_IC.plus, onClick: function () { openInviteModal(); } })),
     dkSetRow('Bring a program in', 'From a photo, a screenshot, a PDF, a pasted block or a .csv file', dkBtn('Bring in', { cls: 'dk-btn-sm is-quiet', onClick: function () { openSheetImport(null); } })),
@@ -2688,7 +2688,7 @@ function dkSetAthletes(p, redraw) {
       if (redraw) redraw();
     });
     acts.appendChild(rv);
-    return dkSetRow(i.code, i.email || 'Any athlete · ' + String(url).replace(/^https?:\/\//, ''), acts);
+    return dkSetRow(i.code, i.email || 'Any lifter · ' + String(url).replace(/^https?:\/\//, ''), acts);
   })));
 }
 
@@ -3966,7 +3966,7 @@ function dkNotesBox(aid) {
       list.appendChild(it);
     });
     if (!notes.length && composeFor !== 'new') {
-      var empty = el('button', { type: 'button', class: 'dk-pn-empty' }, 'Injuries, life, what works for them. The athlete never sees these.');
+      var empty = el('button', { type: 'button', class: 'dk-pn-empty' }, 'Injuries, life, what works for them. The lifter never sees these.');
       empty.addEventListener('click', function () { paint('new'); });
       list.appendChild(empty);
     }
@@ -4111,7 +4111,7 @@ function dkPaintPbList() {
   var tabs = el('div', { class: 'dk-tabs', role: 'tablist', 'aria-label': 'Programs' });
   var tpls = (s.programTemplates || []).filter(function (t) { return t.coachId === me; });
   var aths = (s.athletes || []).filter(function (a) { return a.coachId === me; });
-  [['athletes', 'Athletes', aths.length], ['templates', 'Templates', tpls.length]].forEach(function (x) {
+  [['athletes', 'Lifters', aths.length], ['templates', 'Templates', tpls.length]].forEach(function (x) {
     var on = (_dk.pbMode || 'athletes') === x[0];
     var b = el('button', { type: 'button', class: 'dk-tab dk-pb-tab' + (on ? ' on' : ''), role: 'tab', 'aria-selected': String(on) }, x[1], el('span', { class: 'dk-tab-n' }, x[2] ? String(x[2]) : ''));
     b.addEventListener('click', function () { if (on) return; _dk.pbMode = x[0]; loadProgram(); });
@@ -4120,7 +4120,7 @@ function dkPaintPbList() {
   head.appendChild(tabs);
   var sw = el('label', { class: 'dk-search dk-search-wide' });
   sw.insertAdjacentHTML('beforeend', DK_IC.search);
-  var si = el('input', { type: 'search', placeholder: _dk.pbMode === 'templates' ? 'Search templates' : 'Search athletes', 'aria-label': 'Search', autocomplete: 'off', spellcheck: 'false' });
+  var si = el('input', { type: 'search', placeholder: _dk.pbMode === 'templates' ? 'Search templates' : 'Search lifters', 'aria-label': 'Search', autocomplete: 'off', spellcheck: 'false' });
   si.value = _dk.pbSearch || '';
   si.addEventListener('input', function () { _dk.pbSearch = si.value; dkPaintPbRows(list); });
   si.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); if (si.value) { si.value = ''; _dk.pbSearch = ''; dkPaintPbRows(list); } else si.blur(); } });
@@ -4237,7 +4237,7 @@ function _dkPbActLabel(l) {
 function deskBuilderHead(prog, athleteId, actions, view) {
   _dk.pbActions = actions;
   if (dkWpOn() && view !== 'sets') { try { return DeskProgram.head(prog, athleteId, actions, view); } catch (e) { _dk.wpBroken = true; console.error('desk-program head', e); } }
-  var a = (Store.get().athletes || []).find(function (x) { return x.id === athleteId; }) || { name: 'athlete' };
+  var a = (Store.get().athletes || []).find(function (x) { return x.id === athleteId; }) || { name: 'lifter' };
   var head = el('div', { class: 'dk-pbhead' });
   var id = el('div', { class: 'dk-pbid' });
   var name = el('input', { type: 'text', class: 'dk-pbname', 'aria-label': 'Program name', spellcheck: 'false' });
@@ -5637,7 +5637,7 @@ function dkPaintTemplate() {
   if (!tpl) {
     var em = el('div', { class: 'dk-pbempty' });
     em.appendChild(el('h2', { class: 'dk-h2' }, 'No templates yet'));
-    em.appendChild(el('p', {}, 'Save any athlete’s block as a template (Templates in its tools), or bring one in from a photo or a paste. Then hand it to anyone, or a whole team, with their own loads.'));
+    em.appendChild(el('p', {}, 'Save any lifter’s block as a template (Templates in its tools), or bring one in from a photo or a paste. Then hand it to anyone, or a whole team, with their own loads.'));
     var acts = el('div', { class: 'dk-actions' });
     acts.appendChild(dkBtn('Bring a block in', { primary: true, onClick: function () { openSheetImport(null); } }));
     em.appendChild(acts);
@@ -6212,7 +6212,7 @@ function dkSetProfile(p, redraw) {
   card.appendChild(who);
   p.appendChild(card);
   p.appendChild(dkSetGroup([
-    dkSetRow('Photo', u.avatarUrl ? 'Shown to your athletes' : 'None yet', dkBtn(u.avatarUrl ? 'Change' : 'Add a photo', { cls: 'dk-btn-sm is-quiet', onClick: function () { pickAvatar(redraw); } })),
+    dkSetRow('Photo', u.avatarUrl ? 'Shown to your lifters' : 'None yet', dkBtn(u.avatarUrl ? 'Change' : 'Add a photo', { cls: 'dk-btn-sm is-quiet', onClick: function () { pickAvatar(redraw); } })),
     dkSetRow('Instagram', u.instagram ? '@' + u.instagram : 'Not linked', dkBtn('Edit', { cls: 'dk-btn-sm is-quiet', onClick: function () { openProfileSheet(redraw); } })),
     dkSetRow('Public profile', 'What lifters see before they join', el('a', { class: 'dk-btn dk-btn-sm is-quiet', href: 'coach-profile.html?id=' + encodeURIComponent(u.id || ''), target: '_blank', rel: 'noopener' }, 'Open'))
   ]));
@@ -6241,11 +6241,11 @@ function dkSetPlan(p) {
 function dkSetCheckins(p, redraw) {
   var me = _dkCoachMeId();
   var qs = (Store.get().checkinQuestions || []).filter(function (q) { return q.coachId === me; }).sort(function (a, b) { return (a.position || 0) - (b.position || 0); });
-  p.appendChild(el('p', { class: 'dk-set-lead' }, 'What your athletes answer on their phone. Daily ones once a day, weekly ones once a week. Pain said yes puts them at the top of Today.'));
+  p.appendChild(el('p', { class: 'dk-set-lead' }, 'What your lifters answer on their phone. Daily ones once a day, weekly ones once a week. Pain said yes puts them at the top of Today.'));
   var kind = { scale: '1 to 10', number: 'A number', yesno: 'Yes or no', choice: 'A choice', text: 'Free text' };
   var g = el('div', { class: 'dk-set-group' });
   qs.forEach(function (q) {
-    var who = q.athleteIds && q.athleteIds.length ? q.athleteIds.length + (q.athleteIds.length === 1 ? ' athlete' : ' athletes') : 'Everyone';
+    var who = q.athleteIds && q.athleteIds.length ? q.athleteIds.length + (q.athleteIds.length === 1 ? ' lifter' : ' lifters') : 'Everyone';
     g.appendChild(dkSetRow(q.prompt, [kind[q.kind] || q.kind, q.cadence === 'weekly' ? 'weekly' : 'daily', who, q.active === false ? 'off' : null].filter(Boolean).join(' · '),
       dkBtn('Edit', { cls: 'dk-btn-sm is-quiet', onClick: function () { openCheckinQuestionEditor(q, redraw); } })));
   });
@@ -6261,7 +6261,7 @@ function dkSetRules(p) { if (window.ProgressionUI) ProgressionUI.renderDesk(p); 
 function dkSetBrand(p) {
   var u = _dkUser() || {};
   var pro = (TIER_RANK[getCurrentTier()] || 0) >= TIER_RANK.pro;
-  p.appendChild(el('p', { class: 'dk-set-lead' }, 'Your team name, logo and colour on your athletes’ app. Pro and Premium.'));
+  p.appendChild(el('p', { class: 'dk-set-lead' }, 'Your team name, logo and colour on your lifters’ app. Pro and Premium.'));
   var has = !!(u.brandName || u.brandLogoUrl || u.brandColor);
   var sw = u.brandColor ? el('span', { class: 'dk-swatch', style: 'background:' + (/^#[0-9a-f]{6}$/i.test(u.brandColor) ? u.brandColor : 'transparent') }) : null;
   p.appendChild(dkSetGroup([
@@ -6313,7 +6313,7 @@ function dkKeyGroups() {
   var mod = _dkMac() ? '⌘' : 'Ctrl ';
   return [
     ['Everywhere', [[mod + 'K', 'Command palette'], ['?', 'Shortcuts'], ['[', 'Keep the sidebar open, or fold it'], [']', 'Open or close the side card'], ['/', 'Search'], ['Esc', 'Close the card']]],
-    ['Today', [['J  K', 'Next and previous athlete'], ['E', 'Done for this week'], ['S', 'Snooze till tomorrow'], ['U', 'Undo'], ['R', 'Message'], ['N', 'Private note'], ['P', 'Open their program'], ['↵', 'Open their page'], ['X', 'Pick a win'], [mod + '⇧K', 'Send kudos']]],
+    ['Today', [['J  K', 'Next and previous lifter'], ['E', 'Done for this week'], ['S', 'Snooze till tomorrow'], ['U', 'Undo'], ['R', 'Message'], ['N', 'Private note'], ['P', 'Open their program'], ['↵', 'Open their page'], ['X', 'Pick a win'], [mod + '⇧K', 'Send kudos']]],
     ['Their week', [['J  K', 'Next and previous'], ['Tab', 'Take a suggested load'], ['⇧A', 'Take every suggestion'], ['↵', 'Save, go down'], ['R', 'Message'], ['N', 'Private note'], ['P', 'Program'], ['Esc', 'Back to the list']]],
     ['Lifters', [['J  K', 'Move down and up'], ['R', 'Message'], ['P', 'Open their program'], ['↵', 'Open their page'], ['/', 'Find a lifter'], ['Esc', 'Clear the search']]],
     ['Program builder', [['←  →', 'Previous and next week'], ['1–9', 'Go to a week'], ['V', 'Sessions or Progression'], ['E', 'Write the first exercise'], ['↵  ↑ ↓', 'Save, next exercise'], [mod + '⇧R', 'Progress it through the block'], [mod + 'D', 'Same as the week before'], [']', 'Exercise details'], [mod + 'Z', 'Undo']]],
