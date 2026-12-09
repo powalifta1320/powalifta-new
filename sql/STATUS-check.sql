@@ -264,6 +264,11 @@ with checks(n, migration, applied) as (values
         and exists (select 1 from pg_trigger where tgname = 'clubs_text_mask')),
   (71, 'migration-owner-alerts-2026-12-09.sql  (what the owner has been told about: new club reports and marketplace submissions are emailed to the admins every hour by send-weekly-digest; run before deploying it; audit 9 Dec TRUTH-06)',
         to_regclass('public.owner_alerts_sent') is not null
-        and coalesce(not has_table_privilege('authenticated', to_regclass('public.owner_alerts_sent'), 'select'), false))
+        and coalesce(not has_table_privilege('authenticated', to_regclass('public.owner_alerts_sent'), 'select'), false)),
+  (72, 'migration-invite-age-2026-12-09.sql  (one rule for how long an invite works: the join page, typing the code and the plan''s seats all use powa_invite_days, 60; audit 9 Dec PROD-06)',
+        to_regprocedure('public.powa_invite_days()') is not null
+        and position('powa_invite_live' in coalesce((select p.prosrc from pg_proc p where p.oid = to_regprocedure('public.claim_invite(text)')), '')) > 0
+        and position('powa_invite_live' in coalesce((select p.prosrc from pg_proc p where p.oid = to_regprocedure('public.invite_preview(text)')), '')) > 0
+        and position('powa_invite_live' in coalesce((select p.prosrc from pg_proc p where p.oid = to_regprocedure('public.guard_invite_seats()')), '')) > 0)
 )
 select n, migration, applied from checks order by n;
