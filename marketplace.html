@@ -64,7 +64,7 @@
   <div class="s-wrap mk-body">
     <header class="s-page-head">
       <h1>Program marketplace</h1>
-      <p>Programs from real powerlifting coaches, written in RPE. Buy once and it lands in your account, ready to train.</p>
+      <p>Written powerlifting programs, in reps and RPE, from coaches and from lifters who train that way. Buy once and it lands in your account, ready to train.</p>
     </header>
     <div class="mk-loading mk-skel" role="status" aria-label="Loading programs">
       <div class="skel-grid">
@@ -172,34 +172,28 @@ async function renderLifterPage(slug) {
   }
   const page = el('div', { class: 'tl-page' });
   page.appendChild(quietLink('marketplace.html' + (TrainLike.isDemo() ? '?demo=1' : ''), 'All programs', true));
+  // The head: the picture, then who they are, their bests in the lift colours, their words and, with one program,
+  // that program and the page's one crimson action. With several, the programs follow as cards.
   const hero = el('div', { class: 'tl-hero' });
   hero.insertAdjacentHTML('beforeend', TrainLike.portraitHtml(l, 'tl-hero-pic'));
-  const txt = el('div', {});
+  const txt = el('div', { class: 'tl-hero-body' });
   txt.appendChild(el('h1', {}, l.name));
   if (l.headline) txt.appendChild(el('p', { class: 'tl-hero-line' }, l.headline));
-  const b = TrainLike.bests(l);
-  if (b.items.length) {
-    const ul = el('ul', { class: 'tl-bests', 'aria-label': 'Best lifts' });
-    b.items.forEach(it => {
-      const li = el('li', { class: 'tl-b-' + it.key });
-      li.innerHTML = '<b>' + escapeHtml(it.value) + '<small>' + b.unit + '</small></b><span>' + escapeHtml(it.label) + '</span>';
-      ul.appendChild(li);
-    });
-    txt.appendChild(ul);
+  txt.insertAdjacentHTML('beforeend', TrainLike.bestsHtml(l));
+  if (l.bio) txt.appendChild(el('p', { class: 'tl-bio' }, l.bio));
+  if (l.socialUrl && /^https:\/\//i.test(l.socialUrl)) {
+    txt.appendChild(el('a', { class: 'tl-social', href: l.socialUrl, target: '_blank', rel: 'noopener nofollow ugc' }, 'Follow ' + l.name));
   }
+  if (programs.length === 1) txt.insertAdjacentHTML('beforeend', TrainLike.offerHtml(l, programs));
   hero.appendChild(txt);
   page.appendChild(hero);
-  if (l.bio) page.appendChild(el('p', { class: 'tl-bio' }, l.bio));
-  if (l.socialUrl && /^https:\/\//i.test(l.socialUrl)) {
-    page.appendChild(el('a', { class: 'tl-social', href: l.socialUrl, target: '_blank', rel: 'noopener nofollow ugc' }, 'Follow ' + l.name));
-  }
-  page.appendChild(el('h2', { class: 'tl-page-h2' }, programs.length === 1 ? 'Program' : 'Programs'));
-  if (programs.length) {
+  if (programs.length > 1) {
+    page.appendChild(el('h2', { class: 'tl-page-h2' }, 'Programs'));
     const g = el('div', { class: 'mk-grid' });
     programs.forEach(p => g.appendChild(buildMkCard(p)));
     page.appendChild(g);
-  } else {
-    page.appendChild(el('p', { class: 'mk-detail-meta' }, 'Nothing on sale right now. Check back soon.'));
+  } else if (!programs.length) {
+    page.appendChild(el('p', { class: 'mk-detail-meta tl-none' }, 'Nothing on sale right now. Check back soon.'));
   }
   root.appendChild(page);
   document.title = l.name + ' | Train like | POWALIFTA';
@@ -213,7 +207,7 @@ async function renderBrowse() {
   const body = el('div', { class: 's-wrap mk-body' });
   const head = el('header', { class: 's-page-head' });
   head.appendChild(el('h1', {}, 'Program marketplace'));
-  head.appendChild(el('p', {}, 'Programs from real powerlifting coaches, written in RPE. Buy once and it lands in your account, ready to train.'));
+  head.appendChild(el('p', {}, 'Written powerlifting programs, in reps and RPE, from coaches and from lifters who train that way. Buy once and it lands in your account, ready to train.'));
   body.appendChild(head);
 
   // Filters
@@ -280,12 +274,15 @@ async function renderBrowse() {
   // one published lifter has a program on sale; otherwise nothing at all (never an empty section).
   const tlHost = el('div', { id: 'tlRowHost' });
   body.insertBefore(tlHost, filters);
-  Promise.all([TrainLike.loadLifters(), _mkListings().catch(() => [])]).then(([lifters, listings]) => {
+  // The grid waits for the row (window._tlRowReady): programs the row already shows in full are not listed twice.
+  window._tlCovered = null;
+  window._tlRowReady = Promise.all([TrainLike.loadLifters(), _mkListings().catch(() => [])]).then(([lifters, listings]) => {
     const row = TrainLike.siteRow(lifters, listings);
     if (!row) return;
     tlHost.appendChild(row);
-    tlHost.appendChild(el('h2', { class: 'tl-row-h tl-all-h' }, 'All programs'));
-  });
+    window._tlCovered = new Set((row.getAttribute('data-covers') || '').split(',').filter(Boolean));
+    tlHost.appendChild(el('h2', { class: 'tl-row-h tl-all-h', id: 'tlAllH' }, 'All programs'));
+  }).catch(() => {});
 
   // Grid container (filled by loadAndRenderGrid)
   const grid = el('div', { id: 'mkGrid' });
@@ -343,6 +340,8 @@ async function loadAndRenderGrid(tier, search, sort, category) {
     return;
   }
   if (seq !== _mkSeq) return;
+  try { await window._tlRowReady; } catch (e) { /* the row is optional */ }
+  if (seq !== _mkSeq) return;
 
   // Training-focus filter is client-side (the column may not exist pre-migration,
   // so we never push it into the query). Listings with no category never match a
@@ -354,6 +353,13 @@ async function loadAndRenderGrid(tier, search, sort, category) {
     const few = programs.length < 8;
     ['mkFilters', 'mkCats'].forEach(id => { const n = document.getElementById(id); if (n) n.style.display = few ? 'none' : ''; });
   }
+
+  // Every program on sale is already shown in full in the Train like row (one lifter, one program): no second list.
+  const allH = document.getElementById('tlAllH');
+  const covered = window._tlCovered;
+  const twice = !tier && !search && !category && covered && programs.length && programs.every(p => covered.has(p.id));
+  if (allH) allH.hidden = !!twice;
+  if (twice) { grid.removeAttribute('aria-busy'); grid.innerHTML = ''; return; }
 
   if (!programs.length) {
     grid.removeAttribute('aria-busy');

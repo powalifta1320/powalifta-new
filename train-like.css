@@ -4,24 +4,101 @@
    neutral surfaces, no gradients, the one crimson action stays the page's .btn-primary. 4 px grid throughout. */
 .tl-pic { --tl-pic-bg: var(--fill-2, var(--bg-2, #1b1b1f)); --tl-pic-ink: var(--text-3, #8c8c96);
   position: relative; display: block; overflow: hidden; background: var(--tl-pic-bg); flex: none; }
-.tl-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.tl-sil svg { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; fill: var(--tl-pic-ink); opacity: 0.35; }
+/* A real photo (portrait, any size): fills the frame, cropped from the top so the face stays in. */
+.tl-pic img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 22%; }
+/* No photo yet: the drawing (train-like.js FIG), a lifter under the bar on the platform. Neutral ink, the red plate. */
+.tl-sil svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.tl-sil .tl-fig-floor { fill: var(--tl-pic-ink); opacity: 0.12; }
+.tl-sil .tl-fig-body { fill: var(--tl-pic-ink); stroke: var(--tl-pic-ink); opacity: 0.42; }
+.tl-sil .tl-fig-bar { fill: var(--tl-pic-ink); opacity: 0.75; }
+.tl-sil .tl-fig-ink { fill: var(--text-2, #b8b8c0); opacity: 0.8; }
+.tl-sil .tl-fig-red { fill: #ff2d3f; opacity: 0.9; }
 
-/* ---- the row of lifters (the shop, before the programs) */
-.tl-row { margin: 0 0 48px; }
+/* ---- the Train like row on the shop (train-like.js siteRow) */
+.tl-row { margin: 0 0 clamp(48px, 5vw, 72px); }
+.tl-row-head { margin: 0 0 24px; }
 html body .tl-row-h { margin: 0 0 8px; font-size: 24px; font-weight: 750; line-height: 1.2; letter-spacing: -0.016em; color: var(--text); }
-html body .tl-row-sub { margin: 0 0 20px; max-width: 40em; font-size: 16px; line-height: 1.5; color: var(--text-3); }
-.tl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--cg, 16px); }   /* the program grid's columns (pages.css .mk-grid): the cards line up */
-.tl-card { display: flex; flex-direction: column; min-width: 0; padding: 0 0 24px; border-radius: 20px; overflow: hidden; text-decoration: none; color: var(--text);
+html body .tl-row-sub { margin: 0; max-width: 40em; font-size: 16px; line-height: 1.5; color: var(--text-3); }
+
+/* One or two lifters: features. The picture is flush with the card's left, top and bottom edges. */
+.tl-feats { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--cg, 24px); }
+.tl-is-two .tl-feats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tl-feat { display: grid; grid-template-columns: minmax(260px, 440px) minmax(0, 1fr); min-width: 0; border-radius: 20px; overflow: hidden;
+  background: var(--card, var(--bg-1)); box-shadow: var(--card-sh, inset 0 0 0 1px var(--line)); }
+.tl-is-two .tl-feat { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.tl-feat-pic { display: block; min-height: 100%; }
+.tl-feat-img { width: 100%; height: 100%; min-height: 100%; aspect-ratio: 4 / 5; }
+.tl-feat-body { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: clamp(28px, 4vw, 56px); }
+.tl-is-two .tl-feat-body { padding: 32px; justify-content: flex-start; }
+html body .tl-feat-name { margin: 0; font-family: var(--font-display); font-stretch: var(--display-stretch, 100%); font-size: clamp(36px, 1rem + 2.6vw, 56px); font-weight: 800; line-height: 1.02; letter-spacing: -0.032em; color: var(--text); }
+html body .tl-is-two .tl-feat-name { font-size: clamp(28px, 0.9rem + 1.2vw, 36px); }
+html body .tl-feat-name a { color: inherit; text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { html body .tl-feat-name a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; } }
+html body .tl-feat-line { margin: 12px 0 0; font-size: 17px; line-height: 1.45; color: var(--text-3); }
+html body .tl-feat-bests { margin: 32px 0 0; }
+html body .tl-is-two .tl-feat-bests { margin-top: 24px; gap: 16px 28px; }
+.tl-is-two .tl-feat-bests b { font-size: 26px; }
+
+/* What a lifter sells: one program with its price and the crimson action, or a short list. */
+.tl-offer { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 16px 24px; margin: 36px 0 0; padding: 24px 0 0; border-top: 1px solid var(--hair, var(--line)); }
+.tl-offer-t { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tl-offer-k { font-size: 14px; font-weight: 600; color: var(--text-3); font-variant-numeric: tabular-nums; }
+html body a.tl-offer-name { font-size: 20px; font-weight: 750; line-height: 1.25; letter-spacing: -0.012em; color: var(--text); text-decoration: none; }
+@media (hover: hover) and (pointer: fine) { html body a.tl-offer-name:hover { text-decoration: underline; text-underline-offset: 4px; } }
+.tl-offer-price { font-family: var(--font-num); font-stretch: var(--num-stretch, 100%); font-size: 28px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text); text-align: right; }
+html body .tl-offer-go { grid-column: 1 / -1; justify-self: start; }
+.tl-offer.is-list { grid-template-columns: minmax(0, 1fr); }
+.tl-offer-rows { list-style: none; margin: 0; padding: 0; }
+.tl-offer-rows li + li { border-top: 1px solid var(--hair, var(--line)); }
+html body a.tl-offer-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name price" "k price"; align-items: center; gap: 2px 16px; padding: 12px 0; color: var(--text); text-decoration: none; }
+a.tl-offer-row .tl-offer-name { grid-area: name; font-size: 17px; font-weight: 700; line-height: 1.3; }
+a.tl-offer-row .tl-offer-k { grid-area: k; }
+a.tl-offer-row .tl-offer-price { grid-area: price; font-size: 20px; }
+@media (hover: hover) and (pointer: fine) { html body a.tl-offer-row:hover .tl-offer-name { text-decoration: underline; text-underline-offset: 4px; } }
+.tl-offer.is-list .tl-offer-go { margin-top: 8px; }
+.tl-is-two .tl-offer { margin-top: 28px; }
+.tl-is-two .tl-offer-price { font-size: 24px; }
+
+/* Three or more: portraits, three across, then four. Each card is a link to the lifter's page. */
+.tl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(240px, calc((100% - 3 * var(--cg, 24px)) / 4))), 1fr)); gap: var(--cg, 24px); }
+.tl-is-three .tl-grid { grid-template-columns: repeat(auto-fill, minmax(min(100%, max(280px, calc((100% - 2 * var(--cg, 24px)) / 3))), 1fr)); }
+.tl-card { display: flex; flex-direction: column; min-width: 0; border-radius: 20px; overflow: hidden; text-decoration: none; color: var(--text);
   background: var(--card, var(--bg-1)); box-shadow: var(--card-sh, inset 0 0 0 1px var(--line)); transition: box-shadow 160ms ease, transform 120ms ease; }
 @media (hover: hover) and (pointer: fine) { .tl-card:hover { box-shadow: var(--card-sh, none), 0 0 0 1px var(--line-2); } }
 .tl-card:active { transform: scale(0.99); }
-.tl-card:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
-.tl-card-pic { width: 100%; aspect-ratio: 4 / 5; margin: 0 0 20px; }
-.tl-card-name, .tl-card-line, .tl-card-n { padding: 0 24px; }
+.tl-card:focus-visible, .tl-feat a:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.tl-card-pic { width: 100%; aspect-ratio: 4 / 5; }
+.tl-is-three .tl-card-pic { aspect-ratio: 1 / 1; }
+.tl-card-body { display: flex; flex-direction: column; flex: 1; padding: 20px 24px 24px; }
 .tl-card-name { font-size: 20px; font-weight: 750; line-height: 1.2; letter-spacing: -0.012em; }
 .tl-card-line { margin-top: 4px; font-size: 15px; line-height: 1.4; color: var(--text-3); }
-.tl-card-n { margin-top: 12px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.tl-card .tl-card-bests { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 16px 0 0; padding: 0; }
+.tl-card .tl-card-bests > span { display: flex; flex-direction: column; gap: 2px; }
+.tl-card .tl-card-bests b { font-size: 20px; }
+.tl-card .tl-card-bests span span, .tl-card .tl-card-bests > span > span { font-size: 13px; }
+.tl-card-n { margin-top: auto; padding-top: 16px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-2); }
+
+@media (max-width: 980px) {
+  .tl-is-two .tl-feats { grid-template-columns: minmax(0, 1fr); }
+}
+/* A phone: one lifter's feature stacks (a square picture, then the words); two or more are rows, picture left. */
+@media (max-width: 640px) {
+  .tl-feat, .tl-is-two .tl-feat { grid-template-columns: minmax(0, 1fr); }
+  .tl-feat-img { aspect-ratio: 1 / 1; min-height: 0; }
+  .tl-feat-body, .tl-is-two .tl-feat-body { padding: 24px 20px; }
+  html body .tl-feat-bests { margin-top: 24px; }
+  .tl-offer { grid-template-columns: minmax(0, 1fr) auto; margin-top: 28px; }
+  html body .tl-offer-go { justify-self: stretch; }
+  .tl-grid, .tl-is-three .tl-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .tl-card { flex-direction: row; align-items: stretch; border-radius: 16px; }
+  .tl-card-pic, .tl-is-three .tl-card-pic { width: 104px; aspect-ratio: auto; min-height: 136px; }
+  .tl-card-body { padding: 16px; }
+  .tl-card-name { font-size: 18px; }
+  .tl-card-line { font-size: 14px; }
+  .tl-card .tl-card-bests { margin-top: 10px; gap: 8px; }
+  .tl-card .tl-card-bests b { font-size: 17px; }
+  .tl-card-n { padding-top: 10px; font-size: 13px; }
+}
 
 /* ---- "by" with a photo (listing cards, the detail) */
 .tl-by { display: inline-flex; align-items: center; gap: 12px; min-width: 0; vertical-align: middle; }
@@ -41,14 +118,16 @@ body.site .mk-detail-meta.tl-has { display: flex; flex-wrap: wrap; align-items: 
   background: var(--fill-2, var(--bg-2)); font-size: 15px; line-height: 1.5; color: var(--text-2); }
 .tl-coached svg { flex: none; width: 18px; height: 18px; margin-top: 2px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
-/* ---- the lifter page (marketplace.html?lifter=slug) */
+/* ---- the lifter page (marketplace.html?lifter=slug): the picture beside who they are and what they sell */
 .tl-page { box-sizing: border-box; width: 100%; max-width: calc(var(--wrap, 1200px) + 2 * var(--gut, 24px)); margin: 0 auto;
   padding: var(--head-top, 48px) max(var(--gut, 24px), env(safe-area-inset-right)) var(--end, 96px) max(var(--gut, 24px), env(safe-area-inset-left)); }
-.tl-hero { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 40px; align-items: end; margin: 28px 0 0; }
+.tl-hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(32px, 5vw, 72px); align-items: start; margin: 28px 0 0; }
 .tl-hero-pic { width: 100%; aspect-ratio: 4 / 5; border-radius: 20px; }
-html body .tl-hero h1 { margin: 0; font-size: clamp(36px, 1.15rem + 2.75vw, 58px); line-height: 1.03; letter-spacing: -0.034em; }
+.tl-hero-body { min-width: 0; max-width: 640px; padding-top: clamp(0px, 2vw, 24px); }
+html body .tl-hero-body .tl-bio { max-width: none; }
+html body .tl-hero h1 { margin: 0; font-size: clamp(40px, 1.15rem + 3vw, 64px); line-height: 1.02; letter-spacing: -0.034em; }
 html body .tl-hero-line { margin: 12px 0 0; font-size: 17px; color: var(--text-3); }
-html body .tl-bests { display: grid; grid-template-columns: repeat(4, max-content); gap: 24px 40px; margin: 28px 0 0; padding: 0; list-style: none; }
+html body .tl-bests { display: grid; grid-template-columns: repeat(4, max-content); gap: 24px 40px; margin: 32px 0 0; padding: 0; list-style: none; }
 .tl-bests li { display: flex; flex-direction: column; gap: 4px; }
 .tl-bests b { font-family: var(--font-num); font-stretch: var(--num-stretch); font-size: 32px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text); }
 .tl-bests b small { margin-left: 4px; font-family: var(--font-body); font-stretch: 100%; font-size: 15px; font-weight: 600; letter-spacing: 0; color: var(--text-3); }
@@ -56,12 +135,16 @@ html body .tl-bests { display: grid; grid-template-columns: repeat(4, max-conten
 .tl-bests .tl-b-squat b { color: var(--lift-squat, #38c6ff); }
 .tl-bests .tl-b-bench b { color: var(--lift-bench, #a98bff); }
 .tl-bests .tl-b-deadlift b { color: var(--lift-deadlift, #ffbf3c); }
-html body .tl-bio { max-width: 40em; margin: 40px 0 0; font-size: 17px; line-height: 1.65; color: var(--text-2); white-space: pre-wrap; }
+html body .tl-bio { max-width: 36em; margin: 32px 0 0; font-size: 17px; line-height: 1.65; color: var(--text-2); white-space: pre-wrap; }
 html body .tl-social { display: inline-block; margin: 16px 0 0; font-size: 15px; font-weight: 600; color: var(--text-2); }
-html body .tl-page-h2 { margin: 56px 0 20px; font-size: 24px; font-weight: 750; letter-spacing: -0.016em; }
+html body .tl-page-h2 { margin: clamp(48px, 5vw, 72px) 0 24px; font-size: 24px; font-weight: 750; letter-spacing: -0.016em; }
+html body .tl-none { margin-top: 40px; }
+@media (max-width: 860px) {
+  .tl-hero { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .tl-hero-pic { aspect-ratio: 1 / 1; }
+  .tl-hero-body { padding-top: 0; }
+}
 @media (max-width: 720px) {
-  .tl-hero { grid-template-columns: 1fr; gap: 24px; }
-  .tl-hero-pic { max-width: 280px; }
   html body .tl-bests { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 24px; }   /* two columns that line up */
   .tl-bests b { font-size: 28px; }
 }
@@ -81,4 +164,5 @@ html body .tl-own-sub { margin: 0 0 20px; font-size: 15px; line-height: 1.5; col
 [data-theme="light"] .tl-bests .tl-b-bench b { color: color-mix(in srgb, #a98bff 56%, #000); }
 [data-theme="light"] .tl-bests .tl-b-deadlift b { color: color-mix(in srgb, #ffbf3c 52%, #000); }
 
-html body .tl-row-h.tl-all-h { margin: 0 0 20px; }
+html body .tl-row-h.tl-all-h { margin: 0 0 24px; }
+.tl-card .tl-card-bests b small { margin-left: 2px; font-size: 12px; }

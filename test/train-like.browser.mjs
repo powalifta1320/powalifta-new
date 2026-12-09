@@ -51,30 +51,30 @@ const settle = (p, ms) => p.waitForTimeout(ms || 900);
 for (const theme of ['dark', 'light']) {
   const { p, ctx } = await page({ theme, label: 'shop' });
   await p.goto(BASE + '/marketplace.html?demo=1', { waitUntil: 'load' });
-  await p.waitForSelector('#train-like .tl-card', { timeout: 15000 });
+  await p.waitForSelector('#train-like .tl-feat', { timeout: 15000 });
+  await settle(p, 600);
   if (theme === 'dark') {
+    // One lifter: a wide feature (crumbs design pass, 9 Dec), not a lone card; the one program is in it, not twice.
     const r = await p.evaluate(() => {
-      const card = document.querySelector('#train-like .tl-card');
-      const row = document.querySelector('#train-like').getBoundingClientRect(), grid = document.querySelector('.mk-grid');
-      const prog = document.querySelector('.mk-grid .mk-card');
-      return { cards: document.querySelectorAll('#train-like .tl-card').length, href: card.getAttribute('href'), name: card.querySelector('.tl-card-name').textContent,
-        sil: !!card.querySelector('.tl-sil svg'), img: !!card.querySelector('img'), first: row.top < grid.getBoundingClientRect().top,
-        leftEdge: Math.round(card.getBoundingClientRect().left) === Math.round(prog.getBoundingClientRect().left),
-        sameWidth: Math.abs(card.getBoundingClientRect().width - prog.getBoundingClientRect().width) < 1,
-        byOnCard: !!prog.querySelector('.tl-by'), coachLine: prog.querySelector('.mk-card-coach').textContent };
+      const f = document.querySelector('#train-like .tl-feat'), fr = f.getBoundingClientRect(), h1 = document.querySelector('.s-page-head h1').getBoundingClientRect();
+      const go = f.querySelector('.tl-offer-go');
+      return { feats: document.querySelectorAll('#train-like .tl-feat').length, href: f.querySelector('.tl-feat-name a').getAttribute('href'), name: f.querySelector('.tl-feat-name').textContent,
+        sil: !!f.querySelector('.tl-sil svg'), img: !!f.querySelector('img'), leftEdge: Math.round(fr.left) === Math.round(h1.left), wide: fr.width > 1000,
+        go: go && go.getAttribute('href'), crimson: go && go.classList.contains('btn-primary'), price: (f.querySelector('.tl-offer-price') || {}).textContent,
+        twice: document.querySelectorAll('#mkGrid .mk-card').length, allH: !!document.querySelector('#tlAllH:not([hidden])') };
     });
-    ok('shop: one lifter card, first', r.cards === 1 && r.first, JSON.stringify(r));
-    ok('shop: the card links to the lifter page', /lifter=mara-quill/.test(r.href) && /demo=1/.test(r.href), r.href);
-    ok('shop: a silhouette, no photo', r.sil && !r.img);
-    ok('shop: the lifter card lines up with the program cards (left edge, width)', r.leftEdge && r.sameWidth, JSON.stringify(r));
-    ok('shop: the program card shows the lifter, not a coach', r.byOnCard && /Mara Quill/.test(r.coachLine) && !/by /.test(r.coachLine), r.coachLine);
+    ok('shop: one lifter, a wide feature on the page edge', r.feats === 1 && r.wide && r.leftEdge, JSON.stringify(r));
+    ok('shop: the name links to the lifter page', /lifter=mara-quill/.test(r.href) && /demo=1/.test(r.href), r.href);
+    ok('shop: a drawing, no photo', r.sil && !r.img);
+    ok('shop: the program, its price and the crimson action to it', /id=demo-tl-mkt-1/.test(r.go || '') && r.crimson && /49/.test(r.price || ''), JSON.stringify(r));
+    ok('shop: the one program is not listed a second time', r.twice === 0 && !r.allH, JSON.stringify(r));
   }
   await shot(p, 'shop-1440-' + theme);
   await p.goto(BASE + '/marketplace.html?demo=1&lifter=mara-quill', { waitUntil: 'load' });
   await p.waitForSelector('.tl-hero h1', { timeout: 15000 });
   const lp = await p.evaluate(() => ({ h1: document.querySelector('.tl-hero h1').textContent, bests: document.querySelectorAll('.tl-bests li').length,
-    progs: document.querySelectorAll('.mk-grid .mk-card').length, title: document.title }));
-  ok('lifter page (' + theme + '): name, four bests, their program', lp.h1 === 'Mara Quill' && lp.bests === 4 && lp.progs === 1, JSON.stringify(lp));
+    progs: document.querySelectorAll('.tl-hero .tl-offer').length, primaries: document.querySelectorAll('main .btn-primary').length, title: document.title }));
+  ok('lifter page (' + theme + '): name, four bests, their program with the one crimson action', lp.h1 === 'Mara Quill' && lp.bests === 4 && lp.progs === 1 && lp.primaries === 1, JSON.stringify(lp));
   await shot(p, 'lifter-page-1440-' + theme);
   await p.goto(BASE + '/marketplace.html?demo=1&id=demo-tl-mkt-1', { waitUntil: 'load' });
   await p.waitForSelector('.mk-detail-title', { timeout: 15000 });
@@ -90,9 +90,9 @@ for (const theme of ['dark', 'light']) {
 { // phone width
   const { p, ctx } = await page({ w: 393, h: 852, label: 'shop-393' });
   await p.goto(BASE + '/marketplace.html?demo=1', { waitUntil: 'load' });
-  await p.waitForSelector('#train-like .tl-card', { timeout: 15000 });
-  const r = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, card: document.querySelector('#train-like .tl-card').getBoundingClientRect().width, prog: document.querySelector('.mk-grid .mk-card').getBoundingClientRect().width }));
-  ok('shop at 393: no sideways scroll, cards as wide as the programs', r.sw <= 393 && Math.abs(r.card - r.prog) < 1, JSON.stringify(r));
+  await p.waitForSelector('#train-like .tl-feat', { timeout: 15000 });
+  const r = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, card: document.querySelector('#train-like .tl-feat').getBoundingClientRect().width, head: document.querySelector('.s-page-head').getBoundingClientRect().width }));
+  ok('shop at 393: no sideways scroll, the feature as wide as the page column', r.sw <= 393 && Math.abs(r.card - r.head) < 1, JSON.stringify(r));
   await shot(p, 'shop-393-dark');
   await p.goto(BASE + '/marketplace.html?demo=1&lifter=mara-quill', { waitUntil: 'load' });
   await p.waitForSelector('.tl-hero h1');
