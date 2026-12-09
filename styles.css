@@ -13257,6 +13257,12 @@ html:not(.desk) body.powa-app :is(.week-tab, .pane-back)::after { content: ''; p
 html:not(.desk) body.powa-app .sc-chips { padding-block: 6px; margin-block: -6px; }
 html:not(.desk) body.powa-app .builder-aside .week-nav { padding-block: 4px 6px; margin-block: -4px; }
 html:not(.desk) body.powa-app .you-head .social-chips { padding: 4px; margin: 4px -4px -4px; }
+/* 9 Dec audit LOOK-26, two still short of 44 when measured by touch: Train's Lift mode (34; above the hero's bar
+   drawing, which took the taps under it) and its note's Answer / Start / Check in (34 tall) */
+html:not(.desk) body.powa-app .tx-lift { position: relative; z-index: 1; }
+html:not(.desk) body.powa-app .tn-act { position: relative; }
+html:not(.desk) body.powa-app .tx-lift::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; }
+html:not(.desk) body.powa-app .tn-act::after { content: ''; position: absolute; inset: -5px 0; }
 html:not(.desk) body.powa-app .prm-done { position: relative; }
 html:not(.desk) body.powa-app .prm-done::after { content: ''; position: absolute; inset: -2px 0; }
 /* a sheet's switch (51 x 31, iOS's own size) answers a tap 7 pt above and below it, in both apps */
