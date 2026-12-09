@@ -68,6 +68,8 @@ html body.powa-app #youArea.you-flat .yg-title {
 html body.powa-app #youArea.you-flat .yg-list {
   padding: 0; border: 0; border-top: 1px solid var(--hair); border-radius: 0; background: transparent; box-shadow: none; overflow: visible;
 }
+/* LOOK-32: the untitled group (Log out) carries no top hairline, so the foot of Help is not drawn twice with nothing between */
+html body.powa-app #youArea.you-flat .you-group.no-title .yg-list { border-top: 0; }
 html body.powa-app #youArea.you-flat .you-row {
   display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 2px; margin: 0;
   border: 0; border-bottom: 1px solid var(--hair); border-radius: 0; background: transparent; box-shadow: none;
