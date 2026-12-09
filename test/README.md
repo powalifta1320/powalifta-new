@@ -188,3 +188,24 @@ pins go). The laptop pictures (desk, program, clients, import) are the dark desk
 python3 -m http.server 4191 --bind 127.0.0.1     # from the repo root, in another tab
 for s in desk phone thread brand program clients import lifter; do node test/site-capture/cap-$s.mjs; done; python3 test/site-capture/mkimg.py
 ```
+
+## Job counts (clicks and keys for a real job)
+
+How many clicks and keys the coach's and the lifter's everyday jobs take, with the result checked in the app's own
+data, not on the screen. Run them before and after any change to Programs or Train; a smaller number with the same
+check passing is the improvement. The demos only: nothing saves, Supabase and Plausible are refused, the service
+worker is blocked. Each script takes a checkout to measure, so one copy of the scripts compares main, a branch or a merge.
+
+```bash
+CHROME_PATH=/path/to/chrome-headless-shell node test/jobs/lifter-log.mjs [repoRoot]   # L1 three sets, L1r with a chosen RPE, L2 heavier then log
+CHROME_PATH=/path/to/chrome-headless-shell node test/jobs/coach-week.mjs [repoRoot]   # C1 take + send, C2 add a week, C3 one small change
+VIEW=week node test/jobs/coach-week.mjs [repoRoot]                                    # the week's cards on a tree that opens on the block sheet
+```
+
+Needs playwright-core and a Chromium, like `uiscan.mjs` (not repo dependencies). A job prints `ok` or `FAIL`, the
+counts, what the data holds, and a `JOB {…}` line for scripts. Counted: trusted pointer clicks or taps, and key presses
+(a modifier alone is not a key; Enter on a focused button is a key, not a click). The lifter is the coached demo on a
+393 x 852 touch screen; the coach is the demo at 1440 x 900 on Arjun's block. Limit: the demo's programmes are tidy, so
+these show speed, not whether a real coach's sheet pastes cleanly.
+
+`test/jobs/lifter-steady.mjs` measures something else: where the red Log set button sits before a set, after logging it, while the rating question shows and after rating, on one exercise, in the iPhone app's own layout and fonts. It passes when the button never moves more than 1 px (the owner, 20 Nov: "The primary action should not shift around during the session flow."). 20 Nov: the live app 0 px; Train v10 at `8c14aca` 39.5 px.
