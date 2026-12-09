@@ -2564,8 +2564,12 @@ var MeetDay = (function () {
     // Today's board first: the one red action on this screen. The header counts it too (it isn't under Coming up).
     var live = boards.filter(function (b) { return b.date === t && b.status !== 'done'; })[0];
     var ahead = groups.length ? groups.length + (groups.length === 1 ? ' meet' : ' meets') + ' ahead · ' + lifters + (lifters === 1 ? ' lifter' : ' lifters') : '';
-    host.appendChild(E('div', { class: 'md-screen-head' }, E('h1', { class: 'md-screen-title' }, 'Meets'),
-      E('p', { class: 'md-screen-sub' }, live ? (ahead ? '1 today · ' + ahead : '1 meet today') : ahead || 'Nothing on the calendar')));
+    // C13: "Plan a lifter's meet" is a button in the head (it was a quiet link under the list). With nothing planned it
+    // stays in the empty state's card instead, the one place it is asked for.
+    host.appendChild(E('div', { class: 'md-screen-head' + (groups.length ? ' has-act' : '') },
+      E('div', { class: 'md-screen-hd' }, E('h1', { class: 'md-screen-title' }, 'Meets'),
+        E('p', { class: 'md-screen-sub' }, live ? (ahead ? '1 today · ' + ahead : '1 meet today') : ahead || 'Nothing on the calendar')),
+      groups.length ? pickLifterButton('md-head-act') : null));
     if (live) {
       var band = E('div', { role: 'region', class: 'md-today', 'aria-label': 'Today' });
       band.appendChild(E('div', { class: 'md-today-txt' }, E('span', { class: 'md-today-k' }, 'Today'), E('b', {}, live.name), E('small', {}, live.lifters + ' lifters' + (live.status === 'live' ? ' · lifting now' : ' · not started'))));
@@ -2607,7 +2611,6 @@ var MeetDay = (function () {
         ul.appendChild(li);
       });
       sec.appendChild(ul);
-      sec.appendChild(E('div', { class: 'md-sec-foot' }, pickLifterButton()));
     }
     host.appendChild(sec);
     var past = boards.filter(function (b) { return !(b.date === t && b.status !== 'done'); });
@@ -2673,8 +2676,8 @@ var MeetDay = (function () {
     var ids = (g.rows || []).map(function (r) { return String(r.meetId || ''); }).filter(Boolean).sort();
     return ids.length ? 'm-' + ids[0] : g.key;
   }
-  function pickLifterButton() {
-    var b = btn('Plan a lifter\'s meet', 'md-btn-quiet', function () {
+  function pickLifterButton(cls) {
+    var b = btn('Plan a lifter\'s meet', cls || 'md-btn-quiet', function () {
       var ath = (S().athletes || []).slice().sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
       sheet('Whose meet?', function (card, close) {
         var ul = E('ul', { class: 'md-pick' });

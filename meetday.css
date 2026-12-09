@@ -346,6 +346,8 @@ html.md-open .ai-launcher { display: none; }
 .md-root .md-screen { padding-top: 8px; }
 .md-screen-title { margin: 0; font-family: var(--font-display); font-stretch: var(--display-stretch, 100%); font-size: 30px; font-weight: 800; letter-spacing: -0.025em; }
 .md-screen-sub { margin: 4px 0 0; font-size: 14px; color: var(--text-3); }
+.md-screen-head.has-act { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.md-screen-head .md-head-act { flex: none; }
 .md-today { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 20px; border-radius: 18px; background: var(--md-surface); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04); }
 .md-today-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .md-today-k { font-size: 13px; font-weight: 650; color: var(--md-ok); }
