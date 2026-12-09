@@ -60,6 +60,28 @@ export async function world(extra) {
   return db;
 }
 
+// The club tables in the columns production has (migration-clubs*.sql, -instagram, -boards-tiktok), owner-only writes.
+export const CLUB_TABLES = `
+  create table public.clubs (id uuid primary key default gen_random_uuid(), name text not null, city text, description text, visibility text default 'public');
+  create table public.club_members (club_id uuid not null references public.clubs(id) on delete cascade, user_id uuid not null, role text not null default 'member',
+    display_name text not null, sex text, bodyweight_kg numeric, squat_kg numeric, bench_kg numeric, deadlift_kg numeric, total_kg numeric, dots numeric,
+    week_start date, week_sessions int not null default 0, week_tonnage_kg numeric not null default 0, stats_updated_at timestamptz,
+    instagram text, tiktok text, week_points int, week_prs int, week_hard_sets int, improve_pct numeric, season_id int, season_points int, prev_season_points int,
+    joined_at timestamptz not null default now(), primary key (club_id, user_id), unique (user_id));
+  create table public.club_posts (id uuid primary key default gen_random_uuid(), club_id uuid not null references public.clubs(id) on delete cascade, user_id uuid not null,
+    display_name text not null default 'Lifter', kind text not null default 'set' check (kind in ('set', 'pr', 'session', 'note')), lift text, exercise text,
+    weight_kg numeric, reps int, rpe numeric, e1rm_kg numeric, sets_count int, tonnage_kg numeric, caption text, created_at timestamptz not null default now());
+  alter table public.clubs enable row level security;
+  alter table public.club_members enable row level security;
+  alter table public.club_posts enable row level security;
+  create policy clubs_all on public.clubs for all to authenticated using (true) with check (true);
+  create policy cm_select on public.club_members for select to authenticated using (true);
+  create policy cm_insert on public.club_members for insert to authenticated with check (user_id = (select auth.uid()));
+  create policy cm_update on public.club_members for update to authenticated using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+  create policy cp_select on public.club_posts for select to authenticated using (true);
+  create policy cp_insert on public.club_posts for insert to authenticated with check (user_id = (select auth.uid()));
+`;
+
 export const run = async (db, sql) => { try { await db.exec(sql); return null; } catch (e) { return e.message; } };
 
 export const as = async (db, who, q, p) => {

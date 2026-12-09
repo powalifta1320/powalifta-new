@@ -252,6 +252,15 @@ with checks(n, migration, applied) as (values
         and to_regprocedure('public.powa_dots(numeric, numeric, text)') is not null),
   (68, 'migration-push-save-2026-12-09.sql  (turning notifications on works on a phone or browser another account used first: save_push_subscription; audit 9 Dec PROD-03)',
         to_regprocedure('public.save_push_subscription(text, text, text, text, text)') is not null
-        and coalesce(not has_function_privilege('anon', to_regprocedure('public.save_push_subscription(text, text, text, text, text)'), 'execute'), false))
+        and coalesce(not has_function_privilege('anon', to_regprocedure('public.save_push_subscription(text, text, text, text, text)'), 'execute'), false)),
+  (69, 'migration-clubs-truth-2026-12-09.sql  (club boards and posts hold only lifts the member''s own log backs up; audit 9 Dec TRUTH-04)',
+        exists (select 1 from pg_trigger where tgname = 'trg_guard_club_member_stats')
+        and exists (select 1 from pg_trigger where tgname = 'trg_guard_club_post_lifts')
+        and to_regprocedure('public.powa_club_week_cap(uuid, date)') is not null),
+  (70, 'migration-content-filter-names-2026-12-09.sql  (the word filter also covers profile names, bios and handles and club display names, and stars swearing in club text; audit 9 Dec TRUTH-05)',
+        exists (select 1 from pg_trigger where tgname = 'profiles_text_guard')
+        and exists (select 1 from pg_trigger where tgname = 'club_members_text_guard')
+        and exists (select 1 from pg_trigger where tgname = 'club_posts_text_mask')
+        and exists (select 1 from pg_trigger where tgname = 'clubs_text_mask'))
 )
 select n, migration, applied from checks order by n;
