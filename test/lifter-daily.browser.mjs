@@ -39,7 +39,7 @@ export async function page(url, o = {}) {
   p.errs = [];
   p.on('pageerror', (e) => p.errs.push(e.message.slice(0, 300)));
   const cdp = await ctx.newCDPSession(p);
-  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 59, topMax: 59, bottom: 34, bottomMax: 34, left: 0, leftMax: 0, right: 0, rightMax: 0 } }).catch(() => {});
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: o.h === 667 ? 20 : 59, topMax: o.h === 667 ? 20 : 59, bottom: o.h === 667 ? 0 : 34, bottomMax: o.h === 667 ? 0 : 34, left: 0, leftMax: 0, right: 0, rightMax: 0 } }).catch(() => {});
   await p.goto(BASE + '/' + url, { waitUntil: 'load' });
   await p.waitForFunction(() => typeof Store !== 'undefined' && document.querySelector('[data-tab]'), null, { timeout: 30000 });
   await p.waitForTimeout(1200);
@@ -223,6 +223,83 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
   const lg = await p.evaluate(() => { const c = getCurrentDay(); const st = c.day.exercises[0].sets[0]; const l = Store.get().workoutLogs.find(x => x.id === st.lastLogId); return [st.reps, l && l.reps].join(); });
   ok('L05: the edit lands on the set and its log', lg === '4,4', lg);
   ok('L04-L06 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+// ---------- 7. every exercise: replace, skip, remove (solo); a solo pain note; History as sessions ----------
+{
+  const p = await page('athlete.html?demo=1&solo=1');
+  const acc = await p.evaluate(() => { const c = getCurrentDay(); const e = c.day.exercises.find(x => !MAIN_LIFTS.includes(x.lift) && x.lift !== 'cardio'); return e ? e.id : null; });
+  ok('L07: the solo day has an accessory to test with', !!acc);
+  if (acc) {
+    const more = p.locator('#tx_' + acc + ' .tx-more');
+    await more.scrollIntoViewIfNeeded(); await more.tap(); await p.waitForTimeout(600);
+    const menu = (await p.locator('.ui-sheet-veil').last().innerText()).replace(/\n+/g, ' | ');
+    ok('L07: an accessory offers replace, skip and remove', /Replace exercise/.test(menu) && /Skip this exercise/.test(menu) && /Remove from this session/.test(menu), menu);
+    await shot(p, 'L07-accessory-menu');
+    await tap(p, '.ui-sheet-veil button', 'Skip this exercise', 700);
+    ok('L07: skip marks what is left of it skipped', await p.evaluate((id) => getCurrentDay().day.exercises.find(x => x.id === id).sets.every(s => s.skipped || s.completed), acc));
+    await p.evaluate((id) => removeExerciseToday(id), acc);
+    await p.waitForTimeout(300);
+    ok('L07: remove takes it off the day', await p.evaluate((id) => !getCurrentDay().day.exercises.some(x => x.id === id), acc));
+    await tap(p, '.toast .ta-btn', 'Undo', 600);
+    ok('L07: Undo puts it back', await p.evaluate((id) => getCurrentDay().day.exercises.some(x => x.id === id), acc));
+  }
+  // a solo pain note: kept, then shown at the next session's start
+  await p.evaluate(() => submitPainReport(buildPainReport({ athleteId: user.id, coachId: null, day: _addDaysISO(todayISO(), -2), bodyPart: 'knee', side: 'left', severity: 4, phase: 'top', lift: 'squat' })));
+  await p.waitForTimeout(300);
+  await p.evaluate(() => renderToday());
+  const row = await p.locator('[data-pane=today] .tn-pain').count();
+  ok('pain (solo): last time\'s note leads the next session', row === 1 && /Last time: L knee 4\/10/.test(await p.locator('[data-pane=today] .tn-pain').innerText()));
+  await shot(p, 'pain-solo-train');
+  // History: sessions, a filter, a day opens, no "RPE 0"
+  await p.evaluate(() => { Store.update(s => s.workoutLogs.push({ id: 'unr1', athleteId: user.id, lift: 'squat', variant: 'Competition', exerciseName: '', weight: 150, reps: 3, rpe: 0, e1rm: 0, e1rmComp: 0, date: _addDaysISO(todayISO(), -1) })); document.getElementById('tab-progress').click(); });
+  await p.waitForTimeout(800);
+  const hb = await visBtn(p, '[data-pane=progress] button, [data-pane=progress] [role=tab]', /^History$/);
+  if (hb) { await hb.tap(); await p.waitForTimeout(800); }
+  const pt = await p.locator('[data-pane=progress]').innerText();
+  ok('L08: History lists sessions with a lift filter', /Sessions/.test(pt) && await p.locator('[data-pane=progress] .hist-seg button').count() === 5, pt.slice(0, 200));
+  ok('L09: no "RPE 0" anywhere in History', !/RPE 0\b/.test(pt));
+  await shot(p, 'L08-history');
+  const firstRow = p.locator('[data-pane=progress] .ui-list .ui-row', { hasText: ' sets' }).first();
+  await firstRow.scrollIntoViewIfNeeded(); await firstRow.tap(); await p.waitForTimeout(800);
+  const day = (await p.locator('.ui-sheet-veil').last().innerText()).replace(/\n+/g, ' | ');
+  ok('L08: a session opens with its sets; an unrated one says No RPE', /No RPE/.test(day), day.slice(0, 300));
+  await shot(p, 'L08-session-sheet');
+  ok('7 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+// ---------- 8. Train's order: the session or the rest card first, words that follow the date; the toast on a small phone ----------
+{
+  const p = await page('athlete.html?demo=1');
+  const firstKids = () => p.evaluate(() => [...document.getElementById('todayArea').children].filter(e => e.getBoundingClientRect().height > 0).slice(0, 2).map(e => e.className));
+  const k1 = await firstKids();
+  ok('L16: the session card leads Train (the year banner is lower)', /tx-hero/.test(k1[0] || '') || /meet/.test(k1[0] || ''), k1.join(' / '));
+  ok('L16: one check-in on Train', (await p.locator('[data-pane=today] .tn-checkin:not(.ik-row)').count()) <= 1);
+  await p.evaluate(() => toggleRestDay());
+  await p.waitForTimeout(600);
+  const k2 = await firstKids();
+  ok('L12: on a rest day the rest card comes first', /rest-day-card/.test(k2[0] || ''), k2.join(' / '));
+  ok('L12: it says what is next', /Next/.test(await p.locator('[data-pane=today] .rest-day-card').innerText()));
+  ok('L12: the rest-day toast carries its Undo', /Undo/.test(await p.locator('.toast').innerText().catch(() => '')));
+  await shot(p, 'L12-rest');
+  await p.evaluate(() => toggleRestDay());
+  await p.waitForTimeout(400);
+  await p.evaluate(() => { const i = document.getElementById('sessionDate'); i.value = _addDaysISO(todayISO(), -1); i.dispatchEvent(new Event('change', { bubbles: true })); });
+  await p.waitForTimeout(800);
+  const t = await p.locator('[data-pane=today]').innerText();
+  ok('L13: logging yesterday never says "today"', !/Train it today|Resting today/.test(t), t.slice(0, 300));
+  ok('L13: a visible Back to today', (await visBtn(p, '[data-pane=today] .ts-back', 'Back to today')) != null || !/Nothing logged|Ready to train/.test(t));
+  await shot(p, 'L13-yesterday');
+  await p.context().close();
+}
+{
+  const p = await page('athlete.html?demo=1', { w: 375, h: 667 });
+  await tap(p, '[data-pane=today] .tdh-log', /Log set/, 500);
+  const ov = await p.evaluate(() => { const t = document.querySelector('.toast'), b = document.querySelector('[data-pane=today] .tdh-log'); if (!t || !b) return 'none'; const a = t.getBoundingClientRect(), c = b.getBoundingClientRect(); return a.bottom <= c.top || a.top >= c.bottom ? 'clear' : 'over ' + Math.round(a.top) + '-' + Math.round(a.bottom) + ' on ' + Math.round(c.top) + '-' + Math.round(c.bottom); });
+  ok('L17: at 375x667 the Logged toast is clear of Log set', ov === 'clear' || ov === 'none', ov);
+  await shot(p, 'L17-375-toast');
   await p.context().close();
 }
 

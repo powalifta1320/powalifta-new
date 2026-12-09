@@ -7120,7 +7120,7 @@ function renderCalendarHeatmap(container, opts) {
         cls += ' rest';
         title += ' · rest day';
       }
-      const cell = el('div', { class: cls, title });
+      const cell = el('div', { class: cls, title, 'data-date': iso });   // a trained day opens its session (athlete.html History)
       col.appendChild(cell);
     }
     grid.appendChild(col);

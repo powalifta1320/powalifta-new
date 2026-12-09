@@ -10204,6 +10204,9 @@ body.powa-app .tx-hero.is-done .tx-done-text { display: block; width: 100%; box-
 body.powa-app .tx-done-nw .tx-done-nw-go { width: 100%; margin-top: 8px; min-height: 44px; }
 .nw-stepper { margin: 4px 0 12px; }
 .ui-label .tx-sets-done { cursor: default; font-variant-numeric: tabular-nums; }
+.hist-seg { margin: 0 0 12px; }
+.ss-info { margin-top: 8px; }
+.ss-info .ss-last { margin: 0; }
 
 /* -- Train: weigh-in row (in the day list) -------------------------------- */
 .tn-group .tx-weigh .tx-weigh-ic { background: rgba(50, 173, 230, 0.16); color: var(--bw); }

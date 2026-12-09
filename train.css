@@ -176,6 +176,11 @@ html.native body.powa-app.rest-open .toast {
 }
 @keyframes toastRise { from { transform: translate(-50%, 12px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { html.native body.powa-app.rest-open .toast { animation: none; } }
+/* WIDE-L17 (Fitts, Doherty): on a short phone (375 x 667) that place is Log set's (toast 469-521 over the button at
+   442-494 for 2.4 s after every set). Below 760 px tall the toast drops in at the top again, clear of the button. */
+@media (max-height: 759px) {
+  html.native body.powa-app.rest-open .toast { top: calc(env(safe-area-inset-top) + 8px); bottom: auto; animation-name: toastDrop; }
+}
 
 /* The NOW card's RPE scale read as disabled: every number in the faintest grey and the target a faint 12 x 3 tick
    (22 Nov). The numbers are the second ink, the target's number full ink, and its tick full ink and a little wider,
@@ -249,3 +254,8 @@ html.native body.powa-app.rest-open .toast {
      from the other end as from the top and foot (was 7) */
   html.native body.powa-app .rest-timer { padding: 0 7px 0 5px; }
 }
+
+/* WIDE-L16: the year's (or a month's) wrap now sits at the foot of Train: the same 12 px above it as between every
+   other card there (it led Train, with nothing above it). */
+html body.powa-app #todayArea > .today-wrap:not(:first-child) { margin-top: 12px; }
+html body.powa-app #todayArea .rest-day-card .rd-next { margin-top: 12px; }

@@ -1443,7 +1443,8 @@ async function toggleRestDay() {
     const r = { id: uid('rest'), athleteId: user.id, date, note: '' };
     Store.update(s => { s.restDays.push(r); });
     await persistRest(r);
-    toast('Marked as rest day');
+    // WIDE-L12: the undo is on the toast itself (the toast sat on the title, the way back, for 2.4 s).
+    toastAction('Marked as rest day', 'Undo', () => toggleRestDay());
   }
   refreshRestBtn();
   renderToday();
@@ -2394,14 +2395,16 @@ function painMapRows() { return [
 // ctx: { lift, liftLabel, setRef, phase, where } (where: "Squat · set 3", shown under the part)
 function openPainSheet(ctx) {
   ctx = ctx || {};
-  if (!user.coachId) return;
+  // Lifter daily, item 8: training alone, it is kept for yourself (pain_reports with no coach stays the lifter's
+  // alone), shown in History and at the start of the next session ("Last time: L knee 4/10").
+  const solo = !user.coachId;
   let phase = PAIN_PHASES[ctx.phase] ? ctx.phase : 'top';
-  uiSheet('Tell your coach', (sheet, close) => {
+  uiSheet(solo ? 'Something hurt?' : 'Tell your coach', (sheet, close) => {
     const body = el('div', { class: 'pain-body' });
     sheet.appendChild(body);
     const stepWhere = () => {
       body.innerHTML = '';
-      body.appendChild(el('p', { class: 'ui-sheet-sub' }, 'Something hurt? Tap where.'));
+      body.appendChild(el('p', { class: 'ui-sheet-sub' }, solo ? 'Tap where. It stays in your history and comes up next session.' : 'Something hurt? Tap where.'));
       const map = el('div', { class: 'pain-map', role: 'group', 'aria-label': 'Where it hurts' });
       painMapRows().forEach(row => row.forEach(cell => {
         if (!cell) { map.appendChild(el('span', { class: 'pain-gap', 'aria-hidden': 'true' })); return; }
@@ -2429,9 +2432,9 @@ function openPainSheet(ctx) {
       });
       body.appendChild(seg);
       body.appendChild(el('div', { class: 'pain-q' }, 'How bad, 1 to 10?'));
-      const grid = el('div', { class: 'pain-sev', role: 'group', 'aria-label': 'How bad, 1 to 10. Tapping a number sends it to your coach' });
+      const grid = el('div', { class: 'pain-sev', role: 'group', 'aria-label': 'How bad, 1 to 10. Tapping a number ' + (solo ? 'saves it' : 'sends it to your coach') });
       for (let n = 1; n <= 10; n++) {
-        const b = el('button', { type: 'button', 'aria-label': n + ' out of 10: send to your coach' }, String(n));
+        const b = el('button', { type: 'button', 'aria-label': n + ' out of 10: ' + (solo ? 'save it' : 'send to your coach') }, String(n));
         b.addEventListener('click', () => { close(); submitPainReport(buildPainReport({ athleteId: user.id, coachId: user.coachId, day: String(getSessionDate() || todayISO()).slice(0, 10),
           bodyPart: part, side, severity: n, phase, lift: ctx.lift || null, setRef: ctx.setRef || null })); });
         grid.appendChild(b);
@@ -2450,17 +2453,27 @@ async function submitPainReport(rep) {
     catch (e) {
       if (e && e.notReady) {
         Store.update(s => { s.painReports = (s.painReports || []).filter(r => r.id !== rep.id); });
-        toast('This switches on with the next update. Message your coach for now');
+        toast(user.coachId ? 'This switches on with the next update. Message your coach for now' : 'This switches on with the next update');
         return;
       }
       console.error('pain report', e);
       _enqueueOutbox('pain', rep, 'pain:' + rep.id);
       if (await _askCodeIfRefused(e)) return;   // two-factor turned on elsewhere: the code now, then it goes
-      toast('No connection: saved on this device, your coach gets it when you\'re back online');
+      toast(user.coachId ? 'No connection: saved on this device, your coach gets it when you\'re back online' : 'No connection: saved on this device, it syncs when you\'re back online');
       return;
     }
   }
-  toastAction('Sent to your coach', 'Undo', () => { undoPainReport(rep.id); toast('Removed'); });
+  toastAction(user.coachId ? 'Sent to your coach' : 'Saved · it comes up next session', 'Undo', () => { undoPainReport(rep.id); toast('Removed'); });
+}
+// The latest pain note from before today, within two weeks, as a Train row (or null).
+function painLastRow(date) {
+  const r = (Store.get().painReports || []).filter(x => x.athleteId === user.id && !x.resolvedAt && String(x.day || '') < date && String(x.day || '') >= _addDaysISO(date, -14))
+    .sort((a, b) => String(b.day).localeCompare(String(a.day)) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0];
+  if (!r) return null;
+  const c = el('div', { class: 'today-note tn-row tn-pain' });
+  c.innerHTML = '<span class="tn-ic" aria-hidden="true">' + painIconSvg() + '</span>' +
+    '<span class="tn-body"><span class="tn-title">Last time: ' + escHtml(painPartLabel(r.bodyPart, r.side) + ' ' + r.severity + '/10') + '</span><span class="tn-text tn-one">' + escHtml(sessionDayWord(r.day).replace(/’s session$/, '').replace(/^./, ch => ch.toUpperCase()) + (r.lift ? ' · ' + painLiftLabel(r.lift) : '')) + '</span></span>';
+  return c;
 }
 // From an exercise card: that lift, the set just done (or the next one).
 function openPainFromExercise(ex, cur) {
@@ -3162,6 +3175,62 @@ function addExtraSet(exId) {
   renderToday();
   if (idx >= 0) { try { hapticTick(); } catch (e) {} setTimeout(() => focusSetRow(exId, idx, 'wt'), 80); }
 }
+// WIDE-L07: the whole exercise skipped (what's left of it), or back; replaced by another (own program, nothing
+// logged: the sets keep their reps and RPE, the load starts again from last time); removed from the day, with Undo.
+function skipExercise(exId, on) {
+  _mutDayEx(exId, (e) => e.sets.forEach(st => { if (st.completed) return; if (on) st.skipped = true; else { delete st.skipped; delete st.missed; } }));
+  renderToday();
+  toast(on ? 'Exercise skipped' : 'Exercise back in');
+}
+function replaceExercise(exId) {
+  openAddExerciseSheet((it) => {
+    let fresh = null;
+    _mutDayEx(exId, (e) => {
+      if (e.sets.some(st => st.completed)) return;
+      e.lift = it.lift; e.variant = it.variant || ''; e.exerciseName = it.name || '';
+      if (it.lift === 'cardio') return;
+      e.sets.forEach(st => { st.weight = 0; delete st.seed; delete st.plannedWeight; });
+      fresh = e;
+    });
+    if (fresh) {
+      const cur = getCurrentDay(), ex = cur && cur.day.exercises.find(x => x.id === exId);
+      if (ex) {
+        const seeds = ex.sets.map((st, si) => carryFor(ex, si));
+        _mutDayEx(exId, (e) => e.sets.forEach((st, si) => { const c = seeds[si]; if (c) { st.weight = c.kg; st.seed = c.from; } }));
+      }
+    }
+    populateDaySelect();
+    renderToday();
+    toast('Replaced with ' + (it.title || it.name || 'the new exercise'));
+  });
+}
+function removeExerciseToday(exId) {
+  const cur = getCurrentDay(), prog = getProgram();
+  if (!cur || !prog) return;
+  let gone = null, at = -1;
+  Store.update(s => {
+    const p = s.programs.find(x => x.id === prog.id);
+    const wk = p && p.weeks.find(w => w.id === cur.week.id);
+    const d = wk && wk.days.find(dd => dd.id === cur.day.id);
+    at = d ? d.exercises.findIndex(x => x.id === exId) : -1;
+    if (at >= 0 && !d.exercises[at].sets.some(st => st.completed)) gone = d.exercises.splice(at, 1)[0];
+  });
+  if (!gone) return;
+  persistProgram(prog.id);
+  populateDaySelect();
+  renderToday();
+  toastAction(exTitleOf(gone) + ' removed', 'Undo', () => {
+    Store.update(s => {
+      const p = s.programs.find(x => x.id === prog.id);
+      const wk = p && p.weeks.find(w => w.id === cur.week.id);
+      const d = wk && wk.days.find(dd => dd.id === cur.day.id);
+      if (d) d.exercises.splice(Math.min(at, d.exercises.length), 0, gone);
+    });
+    persistProgram(prog.id);
+    populateDaySelect();
+    renderToday();
+  });
+}
 function skipSet(exId, si, on) {
   _mutDayEx(exId, (e) => { const s = e.sets[si]; if (!s || s.completed) return; if (on) s.skipped = true; else { delete s.skipped; delete s.missed; } });
   renderToday();
@@ -3498,7 +3567,15 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
     if (isMain && ex.sets.some(s => !s.completed)) more.push({ label: 'Swap for a variation', icon: swapIconSvg(), onClick: () => openSwapSheet(ex.id) });
     if (!existingNote) more.push({ label: 'Add a note', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/></svg>',
       onClick: () => { const tail = card.querySelector('.tx-add-set') || null; card.insertBefore(exNote, tail); setTimeout(() => exNote.focus(), 60); } });
-    if (user.coachId && (isCurrent || (doneCount > 0 && !exDone))) more.push({ label: 'Something hurt', icon: painIconSvg(), onClick: () => openPainFromExercise(ex, cur) });
+    // WIDE-L07 (Jakob, Tesler): every exercise, accessories too: replace it (a taken machine; your own program), skip
+    // what is left of it, take it off the day (your own program, nothing logged yet).
+    const own = prog.coachId === user.id;
+    const open = ex.sets.some(setOpen);
+    if (own && doneCount === 0 && !isCardio) more.push({ label: 'Replace exercise', icon: swapIconSvg(), onClick: () => setTimeout(() => replaceExercise(ex.id), 260) });
+    if (open) more.push({ label: 'Skip this exercise', icon: ICONS.x, onClick: () => skipExercise(ex.id, true) });
+    else if (ex.sets.some(st => st.skipped && !st.completed)) more.push({ label: 'Bring it back', icon: ICONS.plus, onClick: () => skipExercise(ex.id, false) });
+    if (own && doneCount === 0) more.push({ label: 'Remove from this session', icon: ICONS.trash, danger: true, onClick: () => removeExerciseToday(ex.id) });
+    if (isCurrent || (doneCount > 0 && !exDone)) more.push({ label: 'Something hurt', icon: painIconSvg(), onClick: () => openPainFromExercise(ex, cur) });
     const mb = el('button', { class: 'tx-more', type: 'button', 'aria-label': 'More for ' + exTitleOf(ex), html: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>' });
     mb.addEventListener('click', (e) => { e.stopPropagation(); uiActionSheet(exTitleOf(ex), more); });
     if (more.length) head.appendChild(mb);
@@ -4571,6 +4648,13 @@ function addExerciseToToday() {
 }
 window.addExerciseToToday = addExerciseToToday;
 
+// WIDE-L13 (Miller): the words follow the chosen date, and a day that isn't today has a visible way back.
+function restWord(date) { return date === todayISO() ? 'Resting today? Mark a rest day' : 'Rested that day? Mark it a rest day'; }
+function backToTodayLink() {
+  const b = el('button', { class: 'ts-link ts-back', type: 'button' }, 'Back to today');
+  b.addEventListener('click', () => { const t = document.getElementById('dateToday'); if (t) t.click(); });
+  return b;
+}
 // The coach's comment on a session, as Train shows it: their face, their name and every word (a long one folds; a
 // tap opens it). opts.ofDate: the comment is on another day's session than the one on screen, so the card says which.
 function coachNoteCard(note, opts) {
@@ -4622,7 +4706,9 @@ function renderToday() {
   // A wrap that's out leads Train: a month's for the week from its last day, the year's from
   // December into mid-January (trainWrapCard says which, one at a time).
   const _wc = trainWrapCard();
-  if (_wc) area.appendChild(buildTrainWrapCard(_wc));
+  // WIDE-L16 (Hick): the session (or the rest card) first; the wrap goes to the foot of Train once it is drawn.
+  const _wcEl = _wc ? buildTrainWrapCard(_wc) : null;
+  if (_wcEl) { area.appendChild(_wcEl); queueMicrotask(() => { if (_wcEl.parentNode === area) area.appendChild(_wcEl); }); }
 
   // The coach's own check-in questions are asked every day, training or not. On a session day they
   // ride in the Today strip; anywhere else Train returns early, so they go here.
@@ -4630,14 +4716,17 @@ function renderToday() {
   const _ciAlone = () => { if (date !== todayISO()) return; [customCheckinRow(), window.IntakeUI && IntakeUI.row(), window.BusyWeekUI && BusyWeekUI.row()].filter(Boolean).forEach(r => area.appendChild(el('div', { class: 'tn-group today-strip ci-alone', role: 'list', 'aria-label': 'Today' }, el('div', { class: 'ts-tile', role: 'listitem' }, r)))); };
   if (isRestDay(user.id, date)) {
     renderTodayHeader(null, date, 'Rest day');
-    _ciAlone();
-    coachWordAlone(area, date);
+    // WIDE-L12 (Von Restorff, Peak-end): the answer first, with the next session on it; the side cards after.
     const r = getRestDay(user.id, date);
     const card = el('div', { class: 'rest-day-card' });
     card.appendChild(el('h3', {}, 'Recovery counts'));
     card.appendChild(el('p', { class: 'dim text-sm' }, 'Nothing to log today. Your streak is safe.'));
     if (r && r.note) card.appendChild(el('div', { class: 'rd-note' }, '"' + r.note + '"'));
+    const nx = getProgram() ? findNextIncompleteDay(_addDaysISO(date, 1)) : null;
+    if (nx) card.appendChild(el('div', { class: 'tx-done-next rd-next' }, el('span', {}, 'Next'), el('b', {}, nx.day.name + ' · Week ' + nx.wk.number)));
     area.appendChild(card);
+    _ciAlone();
+    coachWordAlone(area, date);
     return;
   }
 
@@ -4692,9 +4781,10 @@ function renderToday() {
         build.addEventListener('click', _openSetup);
         e.appendChild(build);
       } else e.appendChild(el('p', { class: 'dim text-sm' }, 'Your coach\'s program replaces nothing you log here.'));
-      const rest = el('button', { class: 'ts-link', type: 'button' }, 'Resting today? Mark a rest day');
+      const rest = el('button', { class: 'ts-link', type: 'button' }, restWord(date));
       rest.addEventListener('click', toggleRestDay);
       e.appendChild(rest);
+      if (date !== todayISO()) e.appendChild(backToTodayLink());
       area.appendChild(e);
       return;
     }
@@ -4711,16 +4801,17 @@ function renderToday() {
       e.appendChild(el('h3', {}, ahead.day.name));
       const aSets = (ahead.day.exercises || []).flatMap(x => x.sets || []).filter(setOpen).length;
       e.appendChild(el('p', {}, 'Week ' + ahead.wk.number + ' · ' + (ahead.day.exercises || []).length + ' lifts · ' + aSets + ' sets'));
-      const now = el('button', { class: 'btn btn-lg', type: 'button' }, 'Train it today');
+      const now = el('button', { class: 'btn btn-lg', type: 'button' }, date === todayISO() ? 'Train it today' : 'Log it for ' + new Date(date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long' }));
       now.addEventListener('click', () => {
         const sel = document.getElementById('daySelect');
         if (sel) sel.value = _dayKey(ahead.wk, ahead.day);
         pinDayToDate();
       });
       e.appendChild(now);
-      const rest = el('button', { class: 'ts-link', type: 'button' }, 'Resting today? Mark a rest day');
+      const rest = el('button', { class: 'ts-link', type: 'button' }, restWord(date));
       rest.addEventListener('click', toggleRestDay);
       e.appendChild(rest);
+      if (date !== todayISO()) e.appendChild(backToTodayLink());
       area.appendChild(e);
       return;
     }
@@ -4737,7 +4828,7 @@ function renderToday() {
         pinDayToDate();
       });
       e.appendChild(startBtn);
-      const rest = el('button', { class: 'ts-link', type: 'button' }, 'Resting today? Mark a rest day');
+      const rest = el('button', { class: 'ts-link', type: 'button' }, restWord(date));
       rest.addEventListener('click', toggleRestDay);
       e.appendChild(rest);
     } else if (!user.coachId) {
@@ -4755,6 +4846,7 @@ function renderToday() {
       e.appendChild(el('h3', {}, 'Program complete'));
       e.appendChild(el('p', {}, 'Every session is done. Your coach writes the next block; pick any day from the title to repeat one meanwhile.'));
     }
+    if (date !== todayISO()) e.appendChild(backToTodayLink());
     area.appendChild(e);
     return;
   }
@@ -4829,11 +4921,14 @@ function renderToday() {
     if (!ready && !started) dayRows.unshift(readinessRow(sessionDate));
     else if (ready === 'rough') dayRows.push(readinessDoneRow(sessionDate));
   }
-  if (sessionDate === todayISO()) { const ci = customCheckinRow(); if (ci) dayRows.push(ci); const ik = window.IntakeUI && IntakeUI.row(); if (ik) dayRows.push(ik); const bw = window.BusyWeekUI && BusyWeekUI.row(); if (bw) dayRows.push(bw); }
+  let _ciShown = false;   // WIDE-L16: one check-in on Train (the coach's questions, else the weekly one)
+  if (sessionDate === todayISO()) { const ci = customCheckinRow(); if (ci) { dayRows.push(ci); _ciShown = true; } const ik = window.IntakeUI && IntakeUI.row(); if (ik) dayRows.push(ik); const bw = window.BusyWeekUI && BusyWeekUI.row(); if (bw) dayRows.push(bw); }
+  // Lifter daily, item 8: what hurt last time, before the first set of the next session ("Last time: L knee 4/10").
+  if (sessionDate === todayISO() && !cur.day.exercises.some(e => e.sets.some(st => st.completed && String(st.completedAt || '').slice(0, 10) === sessionDate))) { const pr = painLastRow(sessionDate); if (pr) dayRows.unshift(pr); }
   // The morning check not finished (daily-check.js, phone only): the weigh-in tile leads, then "How do you feel today?".
   if (sessionDate === todayISO()) { const wr = weighInRow(); if (window.PowaDaily && PowaDaily.weighOpen() && !cur.day.exercises.some(e => e.sets.some(st => st.completed && String(st.completedAt || '').slice(0, 10) === sessionDate))) dayRows.unshift(wr); else dayRows.push(wr); }
   dayRows.push(weekGoalRow());
-  if (!submitted && user.coachId) {
+  if (!submitted && user.coachId && !_ciShown) {
     const c = el('div', { class: 'today-note tn-row tn-checkin' });
     c.innerHTML = '<span class="tn-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M9 14.5l2 2 4-4"/></svg></span>' +
       '<span class="tn-body"><span class="tn-title">Weekly check-in</span><span class="tn-text tn-one">30 seconds for your coach</span></span>';
@@ -8944,6 +9039,7 @@ function renderProgHistory(area, logs) {
   const calCard = el('div', { class: 'ui-card cal-card' });
   area.appendChild(calCard);
   renderCalendarHeatmap(calCard, { athleteId: user.id, weeks: 16 });
+  calCard.addEventListener('click', (e) => { const c = e.target.closest && e.target.closest('.cal-cell[data-date]'); if (c && /\blvl-/.test(c.className)) openHistorySession(c.getAttribute('data-date')); });   // WIDE-L08: a day opens
 
   area.appendChild(uiLabel('Goals', { action: { label: 'Edit', onClick: () => openGoalsModal() } }));
   area.appendChild(renderGoals(false));
@@ -8951,99 +9047,137 @@ function renderProgHistory(area, logs) {
   // Coach notes / journal feed.
   renderNotesJournal(area);
 
+  // WIDE-L08 (Jakob, Miller): past training as SESSIONS (a day you trained), newest first, a filter by lift, each one
+  // opening its sets; WIDE-L09: a set with no RPE says so, with no estimate (it read "@ RPE 0 · 0 kg").
   if (logs.length) {
-    const sorted = [...logs].sort((a, b) => b.date.localeCompare(a.date));
-    area.appendChild(uiLabel('Recent sets'));
-    const list = el('div', { class: 'ui-list' });
+    const head = uiLabel('Sessions');
+    area.appendChild(head);
+    let lift = window._powaHistLift || 'all';
+    const seg = el('div', { class: 'ui-seg hist-seg', role: 'radiogroup', 'aria-label': 'Filter by lift' });
+    const host = el('div', {});
     const more = el('button', { class: 'ui-text-btn ui-more', type: 'button' }, 'Show more');
+    [['all', 'All'], ['squat', 'Squat'], ['bench', 'Bench'], ['deadlift', 'Deadlift'], ['other', 'Other']].forEach(([k, t]) => {
+      const b = el('button', { type: 'button', role: 'radio', class: k === lift ? 'on' : '', 'aria-checked': k === lift ? 'true' : 'false' }, t);
+      b.addEventListener('click', () => { lift = window._powaHistLift = k; seg.querySelectorAll('button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on ? 'true' : 'false'); }); shown = 0; host.innerHTML = ''; add(10); });
+      seg.appendChild(b);
+    });
+    area.appendChild(seg);
+    area.appendChild(host);
+    area.appendChild(more);
+    const keep = (l) => lift === 'all' || (lift === 'other' ? !MAIN_LIFTS.includes(l.lift) : l.lift === lift);
     let shown = 0;
     const add = (n) => {
-      sorted.slice(shown, shown + n).forEach(l => {
-        const name = MAIN_LIFTS.includes(l.lift) ? ((l.variant && l.variant !== 'Competition' ? l.variant + ' ' : '') + LIFT_LABELS[l.lift]) : (l.exerciseName || LIFT_LABELS[l.lift]);
-        list.appendChild(uiRow({
-          title: name,
-          sub: fmtDateShort(l.date) + ' · ' + kgToDisplay(l.weight) + ' × ' + l.reps + ' @ RPE ' + l.rpe,
-          endHtml: '<b>' + Math.round(kgToDisplay(l.e1rmComp)) + '</b>' + unitLabel(),
+      const days = {};
+      logs.filter(keep).forEach(l => { const d = String(l.date || '').slice(0, 10); (days[d] || (days[d] = [])).push(l); });
+      const dates = Object.keys(days).sort().reverse();
+      const rows = dates.slice(shown, shown + n).map(d => {
+        const ls = days[d];
+        const names = [];
+        ls.forEach(l => { const nm = _histName(l); if (!names.includes(nm)) names.push(nm); });
+        const topE = ls.reduce((m, l) => Number(l.rpe) >= 1 && MAIN_LIFTS.includes(l.lift) ? Math.max(m, Number(l.e1rmComp) || 0) : m, 0);
+        const hurt = (Store.get().painReports || []).some(r => r.athleteId === user.id && String(r.day) === d);
+        return uiRow({
+          title: new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }),
+          sub: names.slice(0, 3).join(', ') + (names.length > 3 ? ' +' + (names.length - 3) : '') + ' · ' + ls.length + (ls.length === 1 ? ' set' : ' sets') + (hurt ? ' · something hurt' : ''),
+          endHtml: topE > 0 ? '<b>' + Math.round(kgToDisplay(topE)) + '</b>' + unitLabel() : '',
           chevron: true,
-          onClick: () => openEditLogModal(l.id)
-        }));
+          onClick: () => openHistorySession(d)
+        });
       });
-      shown = Math.min(sorted.length, shown + n);
-      more.style.display = shown < sorted.length ? '' : 'none';
+      if (rows.length) host.appendChild(uiList(rows));
+      else if (!shown) host.appendChild(el('p', { class: 'dim text-sm' }, 'No sessions with this lift yet.'));
+      shown = Math.min(dates.length, shown + n);
+      more.style.display = shown < dates.length ? '' : 'none';
     };
     more.addEventListener('click', () => add(20));
-    area.appendChild(list);
-    area.appendChild(more);
-    add(8);
+    add(10);
   }
 }
-
-// ===== EDIT LOGGED SET (fix typos without losing history) =====
-let _editLogId = null;
-function ensureEditLogModal() {
-  if (document.getElementById('editLogModal')) return;
-  const wrap = document.createElement('div');
-  wrap.innerHTML = '<div class="modal-backdrop" id="editLogModal">' +
-    '<div class="modal">' +
-      '<button class="modal-close" aria-label="Close" onclick="closeModal(\'editLogModal\')">&times;</button>' +
-      '<h3>Edit set</h3>' +
-      '<p class="dim text-sm mb-16">Fix a mis-typed weight, reps, or RPE. Your e1RM recalculates automatically.</p>' +
-      '<div class="flex gap-8">' +
-        '<div class="form-group" style="flex:1"><label id="elWeightLbl">Weight</label><input type="number" id="elWeight" step="0.5" min="0" inputmode="decimal"></div>' +
-        '<div class="form-group" style="flex:1"><label>Reps</label><input type="number" id="elReps" step="1" min="1"></div>' +
-        '<div class="form-group" style="flex:1"><label>RPE</label><input type="number" id="elRpe" step="0.5" min="1" max="10"></div>' +
-      '</div>' +
-      '<div class="flex gap-8 mt-16">' +
-        '<button class="btn btn-block" onclick="closeModal(\'editLogModal\')">Cancel</button>' +
-        '<button class="btn btn-primary btn-block" onclick="saveEditedLog()">Save</button>' +
-      '</div>' +
-    '</div></div>';
-  document.body.appendChild(wrap.firstChild);
+function _histName(l) { return MAIN_LIFTS.includes(l.lift) ? ((l.variant && l.variant !== 'Competition' ? l.variant + ' ' : '') + LIFT_LABELS[l.lift]) : (l.exerciseName || LIFT_LABELS[l.lift] || 'Exercise'); }
+// One past session: its sets by exercise (tap one to fix or delete it), what hurt, the note.
+function openHistorySession(date) {
+  uiSheet(new Date(date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }), (sheet, close) => {
+    const ls = (Store.get().workoutLogs || []).filter(l => l.athleteId === user.id && String(l.date || '').slice(0, 10) === date);
+    const by = [];
+    ls.forEach(l => { const nm = _histName(l); let g = by.find(x => x.nm === nm); if (!g) by.push(g = { nm, ls: [] }); g.ls.push(l); });
+    by.forEach(g => {
+      sheet.appendChild(uiLabel(g.nm));
+      sheet.appendChild(uiList(g.ls.map((l, i) => uiRow({
+        title: (Number(l.weight) > 0 ? kgToDisplay(l.weight) + ' ' + unitLabel() + ' × ' : '') + l.reps,
+        sub: Number(l.rpe) >= 1 ? 'RPE ' + l.rpe : 'No RPE',
+        endHtml: Number(l.rpe) >= 1 && Number(l.e1rmComp) > 0 ? '<b>' + Math.round(kgToDisplay(l.e1rmComp)) + '</b>' + unitLabel() : '',
+        chevron: true,
+        onClick: () => { close(); setTimeout(() => openEditLogModal(l.id), 260); }
+      }))));
+    });
+    const pains = (Store.get().painReports || []).filter(r => r.athleteId === user.id && String(r.day) === date);
+    if (pains.length) { sheet.appendChild(uiLabel('Something hurt')); sheet.appendChild(uiList(pains.map(r => uiRow({ title: painReportText(r), sub: PAIN_PHASES[r.phase] || '' })))); }
+    const notes = (Store.get().sessionNotes || []).filter(n => n.athleteId === user.id && n.date === date && (n.note || n.coachComment));
+    notes.forEach(n => {
+      if (n.note) { sheet.appendChild(uiLabel('Your note')); sheet.appendChild(el('p', { class: 'ui-sheet-sub', style: 'white-space:pre-wrap' }, n.note)); }
+      if (n.coachComment) { sheet.appendChild(uiLabel('Your coach')); sheet.appendChild(el('p', { class: 'ui-sheet-sub', style: 'white-space:pre-wrap' }, n.coachComment)); }
+    });
+  });
 }
+// ===== EDIT LOGGED SET (fix typos without losing history) =====
+// A sheet now (it was an old-style modal with 36 pt buttons, WIDE-L10/L23): weight and reps as boxes with − and +,
+// the RPE scale (none is allowed: no estimate then), Save, and Delete (WIDE-L05: History had no delete).
 function openEditLogModal(logId) {
-  ensureEditLogModal();
   const l = Store.get().workoutLogs.find(x => x.id === logId);
   if (!l) return;
-  _editLogId = logId;
-  // In the lifter's unit (the log is kg): a pound lifter typing 405 meant 405 lb.
-  document.getElementById('elWeight').value = Number(l.weight) > 0 ? kgToDisplay(l.weight, 2) : 0;
-  const lbl = document.getElementById('elWeightLbl'); if (lbl) lbl.textContent = 'Weight (' + unitLabel() + ')';
-  document.getElementById('elReps').value = l.reps;
-  document.getElementById('elRpe').value = l.rpe;
-  openModal('editLogModal');
+  let kgV = Number(kgToDisplay(Number(l.weight) || 0, 2)), reps = Number(l.reps) || 1, rpe = Number(l.rpe) >= 1 ? Number(l.rpe) : null;
+  uiSheet('Edit set · ' + _histName(l), (sheet, close) => {
+    sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, new Date(String(l.date).slice(0, 10) + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })));
+    sheet.appendChild(uiLabel('Weight'));
+    sheet.appendChild(uiStepper({ value: kgV, step: getUnit() === 'lbs' ? 5 : 2.5, min: 0, max: 1000, input: true, suffix: unitLabel(), label: 'weight', cls: 'bw-stepper', onChange: (v) => { kgV = v; } }));
+    sheet.appendChild(uiLabel('Reps'));
+    sheet.appendChild(uiStepper({ value: reps, step: 1, min: 1, max: 100, input: true, label: 'reps', cls: 'bw-stepper', onChange: (v) => { reps = Math.round(v); } }));
+    sheet.appendChild(uiRpeScale(rpe, (r) => { rpe = r; }, { cls: 'tx-rpe', empty: 'No RPE logged. Tap how hard it was', label: 'RPE' }));
+    const save = el('button', { class: 'btn btn-primary btn-lg btn-block', type: 'button', style: 'margin-top:16px' }, 'Save');
+    save.addEventListener('click', () => { if (!(reps >= 1)) { toast('Enter valid reps'); return; } close(); saveEditedLog(logId, { weight: kgV > 0 ? Math.round(displayToKg(kgV) * 1000) / 1000 : 0, reps, rpe }); });
+    sheet.appendChild(save);
+    const del = el('button', { class: 'ui-text-btn danger', type: 'button', style: 'display:block;margin:12px auto 0' }, 'Delete this set');
+    del.addEventListener('click', () => { close(); setTimeout(() => uiActionSheet('Delete this set?', [{ label: 'Delete', danger: true, onClick: () => deleteLoggedSet(logId) }]), 260); });
+    sheet.appendChild(del);
+  });
 }
-async function saveEditedLog() {
-  const l = Store.get().workoutLogs.find(x => x.id === _editLogId);
-  if (!l) { closeModal('editLogModal'); return; }
-  const shown = parseFloat(document.getElementById('elWeight').value);
-  const weight = isFinite(shown) && shown > 0 ? Math.round(displayToKg(shown) * 1000) / 1000 : shown;
-  const reps = parseInt(document.getElementById('elReps').value, 10);
-  const rpe = parseFloat(document.getElementById('elRpe').value);
-  if (!isFinite(weight) || weight < 0) return toast('Enter a valid weight');
-  if (!isFinite(reps) || reps < 1) return toast('Enter valid reps');
-  if (!isFinite(rpe) || rpe < 1 || rpe > 10) return toast('RPE must be 1–10');
-
-  const e1rm = calcE1RM(weight, reps, rpe);
-  const e1rmComp = MAIN_LIFTS.includes(l.lift) ? calcCompE1RM(weight, reps, rpe, l.lift, l.variant) : e1rm;
-  let updated = null;
+async function saveEditedLog(logId, v) {
+  let updated = null, pid = null;
   Store.update(s => {
-    const log = s.workoutLogs.find(x => x.id === _editLogId);
+    const log = s.workoutLogs.find(x => x.id === logId);
     if (!log) return;
-    log.weight = weight; log.reps = reps; log.rpe = rpe;
-    log.e1rm = e1rm; log.e1rmComp = e1rmComp;
+    const r = Number(v.rpe) >= 1 && Number(v.rpe) <= 10 ? Number(v.rpe) : 0;
+    log.weight = v.weight; log.reps = v.reps; log.rpe = r;
+    log.e1rm = r ? calcE1RM(v.weight, v.reps, r) : 0;
+    log.e1rmComp = !r ? 0 : MAIN_LIFTS.includes(log.lift) ? calcCompE1RM(v.weight, v.reps, r, log.lift, log.variant) : log.e1rm;
+    log.e1rmStored = log.e1rmComp;
+    // The program's set that logged it says the same.
+    (s.programs || []).filter(p => p.athleteId === user.id).forEach(p => (p.weeks || []).forEach(w => (w.days || []).forEach(d => (d.exercises || []).forEach(e => (e.sets || []).forEach(st => {
+      if (st.lastLogId === logId) { st.weight = v.weight; st.reps = v.reps; st.actualRpe = r || null; pid = p.id; }
+    })))));
     updated = log;
   });
-  closeModal('editLogModal');
   if (updated) {
-    // Replace server row: delete old, re-insert with same id.
-    // If offline, the insert lands in the offline queue and syncs later.
-    // Demo mode never touches the network (persistAddLog is already gated).
-    if (!window._demoMode) {
-      try { await DB.deleteLog(updated.id); } catch (e) { console.warn('edit: delete old log', e); }
-    }
-    persistAddLog(updated);
+    persistUpdateLog(updated);
+    if (pid) persistProgram(pid);
   }
   toast('Set updated');
+  renderProgress();
+}
+// Delete a logged set from History: the log row goes, and the program's set it came from is open again.
+function deleteLoggedSet(logId) {
+  let pid = null, gone = null;
+  Store.update(s => {
+    gone = s.workoutLogs.find(x => x.id === logId);
+    s.workoutLogs = s.workoutLogs.filter(x => x.id !== logId);
+    (s.programs || []).filter(p => p.athleteId === user.id).forEach(p => (p.weeks || []).forEach(w => (w.days || []).forEach(d => (d.exercises || []).forEach(e => (e.sets || []).forEach(st => {
+      if (st.lastLogId === logId) { st.completed = false; st.actualRpe = null; st.completedAt = null; st.lastLogId = null; pid = p.id; }
+    })))));
+  });
+  if (!gone) return;
+  persistDeleteLog(logId);
+  if (pid) persistProgram(pid);
+  toast('Set deleted');
   renderProgress();
 }
 
