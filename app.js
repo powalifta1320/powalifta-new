@@ -13002,6 +13002,7 @@ const YOU_ROW_META = {
   'Units':               { tint: 'sky',    icon: () => ICONS.weight },
   'Plates':              { tint: 'teal',   icon: () => _YI('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.8"/>') },
   'Help & support':      { tint: 'green',  icon: () => ICONS.chat },
+  'Privacy and terms':   { tint: 'gray',   icon: () => _YI('<path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/>') },
   'Share cards':         { tint: 'iris',   icon: () => ICONS.share },
   'App icon':            { tint: 'gray',   icon: () => BRAND_MARK },
   'Replay the tour':     { tint: 'gray',   icon: () => _YI('<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5.5 3.5-5.5 3.5z"/>') },
