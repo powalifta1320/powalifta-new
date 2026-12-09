@@ -62,7 +62,12 @@ function load(href, auth) {
     location, sessionStorage: store(), localStorage: store(),
     history: { state: null, replaceState() {} },
     document: { addEventListener() {}, visibilityState: 'visible' }, crypto: require('crypto').webcrypto,
-    fetch: async (url, o) => { calls.push(['fetch', url, o]); return { ok: true, status: 200 }; },
+    fetch: async (url, o) => {
+      calls.push(['fetch', url, o]);
+      if (auth.fetchThrows) throw new TypeError('Failed to fetch');
+      if (auth.fetchDelay) { await new Promise((r) => setTimeout(r, auth.fetchDelay)); calls.push(['fetchDone', url]); }
+      return { ok: !auth.fetchStatus || auth.fetchStatus < 400, status: auth.fetchStatus || 200 };
+    },
     supabase: { createClient: () => client },
     setTimeout, clearTimeout
   };
@@ -248,6 +253,23 @@ const named = (calls, n) => calls.filter((c) => c[0] === n);
   assert.strictEqual(t.DB.joinPending(), null);
   // Why a Join on the Coach tab didn't work, in words.
   assert.ok(/plan is full/.test(t.DB.claimProblemText({ message: 'ATHLETE_LIMIT_REACHED: x' })));
+
+  // ---- PROD-01 (audit 9 Dec): the welcome POST is made BEFORE sign-up returns (the form navigates right after, which
+  // cancelled the request: only the preflight ever reached send-welcome). No tick() here on purpose.
+  t = load('https://www.powalifta.com/index.html', { fetchDelay: 30 });
+  await t.DB.signUpCoach('Sam', 'sam2@example.com', 'longpassword', {});
+  let posts = named(t.calls, 'fetch');
+  assert.strictEqual(posts.length, 1, 'the welcome request has been sent by the time sign-up resolves');
+  assert.strictEqual(named(t.calls, 'fetchDone').length, 1, 'and it has finished: sign-up waited for it (a slow 30 ms answer)');
+  assert.ok(/send-welcome$/.test(posts[0][1]) && posts[0][2].headers.Authorization === 'Bearer AT1', 'with the new session\'s token');
+  // A welcome that fails never fails the sign-up: it resolves false (and is reported), it never rejects.
+  assert.strictEqual(await t.DB.sendWelcome('x@example.com', 'X', 'athlete'), true, 'a 200 resolves true');
+  t = load('https://www.powalifta.com/index.html', { fetchStatus: 500 });
+  assert.strictEqual(await t.DB.sendWelcome('x@example.com', 'X', 'athlete'), false, 'a 500 resolves false');
+  user = await t.DB.signUpAthlete('Bo', 'bo@example.com', 'longpassword', '', {});
+  assert.ok(user && !user.needsConfirm, 'the sign-up still succeeds when the welcome fails');
+  t = load('https://www.powalifta.com/index.html', { fetchThrows: true });
+  assert.strictEqual(await t.DB.sendWelcome('x@example.com', 'X', 'athlete'), false, 'a network error resolves false');
 
   console.log('signup-confirm: all passed');
 })().catch((e) => { console.error(e); process.exit(1); });

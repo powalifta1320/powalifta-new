@@ -1394,19 +1394,25 @@ const DB = {
     if (error) throw error;
   },
   // The welcome email (send-welcome edge function). The signed-in person's token rides along when there is one,
-  // so the function can later insist on it (security audit 2026-11-16, Low 1). Fire and forget: never blocks.
+  // so the function can insist on it (security audit 2026-11-16, Low 1). Returns a promise that never rejects: true
+  // when the function took it. Callers that navigate next MUST await it: a page change cancels the request, and until
+  // 9 Dec only the CORS preflight ever reached the function (audit PROD-01: no welcome email was ever sent). It waits
+  // at most 6 s, so a slow network never holds the sign-up.
   sendWelcome(email, name, type) {
     try {
-      Promise.resolve(sb.auth.getSession()).catch(() => null).then((r) => {
+      const send = Promise.resolve(sb.auth.getSession()).catch(() => null).then((r) => {
         const tok = r && r.data && r.data.session && r.data.session.access_token;
         const headers = { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY };
         if (tok) headers.Authorization = 'Bearer ' + tok;
         return fetch(SUPABASE_URL + '/functions/v1/send-welcome', {
           method: 'POST', headers, body: JSON.stringify({ email, name, type: type === 'coach' ? 'coach' : 'athlete' })
         });
-      }).then((res) => { if (res && !res.ok) console.warn('welcome email status', res.status); })
-        .catch((e) => console.warn('welcome email failed', e && e.message));
-    } catch (e) { console.warn('welcome email setup failed', e); }
+      }).then((res) => {
+        if (res && !res.ok) { _raWarn('welcome email status ' + res.status, null); return false; }
+        return !!res;
+      }).catch((e) => { _raWarn('welcome email failed', { message: e && e.message }); return false; });
+      return Promise.race([send, new Promise((resolve) => setTimeout(() => resolve(false), 6000))]);
+    } catch (e) { console.warn('welcome email setup failed', e); return Promise.resolve(false); }
   },
   // What a sign-up still owes once the account is real (it has a session): the auth user's metadata carries it from
   // signUpAthlete / signUpCoach (powaSignupMeta), so it survives the email-confirmation round trip on any device.
@@ -1433,7 +1439,8 @@ const DB = {
       const { error } = await sb.auth.updateUser({ data: { powa_welcome: null, powa_invite: null } });
       if (error) console.warn('sign-up markers', error.message);
     } catch (e) { console.warn('sign-up markers', e && e.message); }
-    if (owed.welcome && user.email) this.sendWelcome(user.email, owed.name, owed.welcome);
+    // Awaited: the sign-up form moves to the dashboard as soon as this returns, which would cancel the request.
+    if (owed.welcome && user.email) await this.sendWelcome(user.email, owed.name, owed.welcome);
     return { invite: owed.invite, claimed, claimError };
   },
   // The invite code a sign-up couldn't link (above), for the Coach tab: { code, reason, text } or null.
