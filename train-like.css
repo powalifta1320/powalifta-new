@@ -1,0 +1,84 @@
+/* train-like.css — "Train like" (train-like.js): the lifter cards, the lifter page, the "by" line with a photo, the
+   coached note, and the app's My programs rows and "You own it" sheet. Loaded by marketplace.html, athlete.html
+   and admin.html. Every colour is the page's own token (site: --card, --hair, --text-2/3; app: --bg-1, --line):
+   neutral surfaces, no gradients, the one crimson action stays the page's .btn-primary. 4 px grid throughout. */
+.tl-pic { --tl-pic-bg: var(--fill-2, var(--bg-2, #1b1b1f)); --tl-pic-ink: var(--text-3, #8c8c96);
+  position: relative; display: block; overflow: hidden; background: var(--tl-pic-bg); flex: none; }
+.tl-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.tl-sil svg { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; fill: var(--tl-pic-ink); opacity: 0.35; }
+
+/* ---- the row of lifters (the shop, before the programs) */
+.tl-row { margin: 0 0 48px; }
+html body .tl-row-h { margin: 0 0 8px; font-size: 24px; font-weight: 750; line-height: 1.2; letter-spacing: -0.016em; color: var(--text); }
+html body .tl-row-sub { margin: 0 0 20px; max-width: 40em; font-size: 16px; line-height: 1.5; color: var(--text-3); }
+.tl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--cg, 16px); }   /* the program grid's columns (pages.css .mk-grid): the cards line up */
+.tl-card { display: flex; flex-direction: column; min-width: 0; padding: 0 0 24px; border-radius: 20px; overflow: hidden; text-decoration: none; color: var(--text);
+  background: var(--card, var(--bg-1)); box-shadow: var(--card-sh, inset 0 0 0 1px var(--line)); transition: box-shadow 160ms ease, transform 120ms ease; }
+@media (hover: hover) and (pointer: fine) { .tl-card:hover { box-shadow: var(--card-sh, none), 0 0 0 1px var(--line-2); } }
+.tl-card:active { transform: scale(0.99); }
+.tl-card:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.tl-card-pic { width: 100%; aspect-ratio: 4 / 5; margin: 0 0 20px; }
+.tl-card-name, .tl-card-line, .tl-card-n { padding: 0 24px; }
+.tl-card-name { font-size: 20px; font-weight: 750; line-height: 1.2; letter-spacing: -0.012em; }
+.tl-card-line { margin-top: 4px; font-size: 15px; line-height: 1.4; color: var(--text-3); }
+.tl-card-n { margin-top: 12px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-2); }
+
+/* ---- "by" with a photo (listing cards, the detail) */
+.tl-by { display: inline-flex; align-items: center; gap: 12px; min-width: 0; vertical-align: middle; }
+.tl-by-pic { width: 48px; height: 48px; border-radius: 50%; }
+.tl-by-s { gap: 8px; }
+.tl-by-s .tl-by-pic { width: 28px; height: 28px; }
+.tl-by-t { display: flex; flex-direction: column; min-width: 0; }
+.tl-by-name { font-weight: 650; color: var(--text-2); }
+.tl-by-line { font-size: 14px; color: var(--text-3); }
+body.site .mk-card-coach.tl-has { display: flex; align-items: center; }
+body.site a.tl-by-link { color: inherit; text-decoration: none; border-radius: 12px; }
+body.site a.tl-by-link:focus-visible { outline: 2px solid var(--text); outline-offset: 4px; }
+body.site .mk-detail-meta.tl-has { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+
+/* ---- the note a coached lifter reads before paying / starting */
+.tl-coached { display: flex; gap: 12px; align-items: flex-start; margin: 0 0 16px; padding: 12px 16px; border-radius: 12px;
+  background: var(--fill-2, var(--bg-2)); font-size: 15px; line-height: 1.5; color: var(--text-2); }
+.tl-coached svg { flex: none; width: 18px; height: 18px; margin-top: 2px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- the lifter page (marketplace.html?lifter=slug) */
+.tl-page { box-sizing: border-box; width: 100%; max-width: calc(var(--wrap, 1200px) + 2 * var(--gut, 24px)); margin: 0 auto;
+  padding: var(--head-top, 48px) max(var(--gut, 24px), env(safe-area-inset-right)) var(--end, 96px) max(var(--gut, 24px), env(safe-area-inset-left)); }
+.tl-hero { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 40px; align-items: end; margin: 28px 0 0; }
+.tl-hero-pic { width: 100%; aspect-ratio: 4 / 5; border-radius: 20px; }
+html body .tl-hero h1 { margin: 0; font-size: clamp(36px, 1.15rem + 2.75vw, 58px); line-height: 1.03; letter-spacing: -0.034em; }
+html body .tl-hero-line { margin: 12px 0 0; font-size: 17px; color: var(--text-3); }
+html body .tl-bests { display: flex; flex-wrap: wrap; gap: 24px 40px; margin: 28px 0 0; padding: 0; list-style: none; }
+.tl-bests li { display: flex; flex-direction: column; gap: 4px; }
+.tl-bests b { font-family: var(--font-num); font-stretch: var(--num-stretch); font-size: 32px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text); }
+.tl-bests b small { margin-left: 4px; font-family: var(--font-body); font-stretch: 100%; font-size: 15px; font-weight: 600; letter-spacing: 0; color: var(--text-3); }
+.tl-bests span { font-size: 14px; font-weight: 600; color: var(--text-3); }
+.tl-bests .tl-b-squat b { color: var(--lift-squat, #38c6ff); }
+.tl-bests .tl-b-bench b { color: var(--lift-bench, #a98bff); }
+.tl-bests .tl-b-deadlift b { color: var(--lift-deadlift, #ffbf3c); }
+html body .tl-bio { max-width: 40em; margin: 40px 0 0; font-size: 17px; line-height: 1.65; color: var(--text-2); white-space: pre-wrap; }
+html body .tl-social { display: inline-block; margin: 16px 0 0; font-size: 15px; font-weight: 600; color: var(--text-2); }
+html body .tl-page-h2 { margin: 56px 0 20px; font-size: 24px; font-weight: 750; letter-spacing: -0.016em; }
+@media (max-width: 720px) {
+  .tl-hero { grid-template-columns: 1fr; gap: 24px; }
+  .tl-hero-pic { max-width: 280px; }
+  .tl-bests { gap: 20px 28px; }
+  .tl-bests b { font-size: 28px; }
+}
+
+/* ---- the lifter app: My programs rows and the owned sheet (styles.css primitives around them) */
+.tl-row-pic { width: 44px; height: 44px; border-radius: 12px; }
+.tl-own { text-align: center; }
+.tl-own-pic { width: 112px; height: 140px; margin: 8px auto 20px; border-radius: 16px; }
+html body .tl-own-k { margin: 0 0 4px; font-size: 15px; font-weight: 600; color: var(--text-3); }
+html body .tl-own-name { margin: 0 0 8px; font-size: 22px; font-weight: 750; line-height: 1.2; letter-spacing: -0.012em; color: var(--text); }
+html body .tl-own-sub { margin: 0 0 20px; font-size: 15px; line-height: 1.5; color: var(--text-2); }
+.tl-own .tl-coached { text-align: left; }
+.tl-own .ui-text-btn { display: block; margin: 12px auto 0; }
+.tl-lib-note { margin: 0 0 16px; }
+/* Light theme: the lift colours as text take a darker shade of the same hue (styles.css "Light theme legibility"). */
+[data-theme="light"] .tl-bests .tl-b-squat b { color: color-mix(in srgb, #38c6ff 56%, #000); }
+[data-theme="light"] .tl-bests .tl-b-bench b { color: color-mix(in srgb, #a98bff 56%, #000); }
+[data-theme="light"] .tl-bests .tl-b-deadlift b { color: color-mix(in srgb, #ffbf3c 52%, #000); }
+
+html body .tl-row-h.tl-all-h { margin: 0 0 20px; }

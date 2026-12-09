@@ -39,6 +39,7 @@
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="site.css">
 <link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="train-like.css">
 <script>/* Plausible counts a page by its path (utm_ tags kept): never its query or hash, which carry reset, sign-in and email tokens; an invite link counts as /j/ (sweep 2026-10-28 #13) */window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)};plausible('pageview',{u:location.origin+location.pathname.replace(/^\/j\/[^/]+/,'/j/')+(location.search.match(/[?&]utm_[a-z]+=[^&#]*/g)||[]).join('').replace(/^&/,'?')})</script><script defer data-domain="powalifta.com" src="https://plausible.io/js/script.manual.js"></script>
 <script defer src="error-log.js"></script>
 <script defer src="cookie-consent.js"></script>
@@ -98,6 +99,7 @@
 <script src="db.js"></script>
 <script src="native-bridge.js"></script>
 <script src="app.js"></script>
+<script src="train-like.js"></script>
 <script>
 const TIER_LABELS_MK = { short: 'Short cycle', block: 'Full block', premium: 'Premium' };
 let _currentUser = null;
@@ -133,11 +135,74 @@ function fmtUsd(cents) {
 async function renderMarketplace() {
   const root = document.getElementById('mkRoot');
   const id = getProgramIdFromUrl();
+  const lifter = new URLSearchParams(window.location.search).get('lifter');
   if (id) {
     await renderDetail(id);
+  } else if (lifter) {
+    await renderLifterPage(lifter);
   } else {
     await renderBrowse();
   }
+}
+
+// Train like (train-like.js): the listings this page shows. Under ?demo=1 only the made-up lifter's one listing
+// (nothing from the database, nothing sold); otherwise the published ones, as before.
+async function _mkListings(opts) {
+  if (window.TrainLike && TrainLike.isDemo()) return TrainLike.demoListings();
+  return DB.listPublishedPrograms(opts || {});
+}
+
+// The lifter's page (marketplace.html?lifter=slug): photo, name, headline, bests, bio, their programs. A lifter
+// who isn't published (or doesn't exist) is "not found", like a listing.
+async function renderLifterPage(slug) {
+  const root = document.getElementById('mkRoot');
+  root.innerHTML = '<div class="mk-loading" role="status"><p>Loading…</p></div>';
+  await TrainLike.loadLifters();
+  const l = TrainLike.bySlug(slug);
+  let programs = [];
+  if (l) { try { programs = (await _mkListings()).filter(p => p.featuredLifterId === l.id && p.status === 'published'); } catch (e) { console.warn('lifter programs', e); } }
+  root.innerHTML = '';
+  if (!l) {
+    const empty = el('div', { class: 'mk-empty mk-detail' });
+    empty.appendChild(el('h1', { class: 'mk-detail-title' }, 'Lifter not found'));
+    empty.appendChild(el('p', { class: 'mk-detail-meta' }, 'This page is no longer up, or the link is wrong.'));
+    empty.appendChild(quietLink('marketplace.html', 'Browse all programs'));
+    root.appendChild(empty);
+    return;
+  }
+  const page = el('div', { class: 'tl-page' });
+  page.appendChild(quietLink('marketplace.html' + (TrainLike.isDemo() ? '?demo=1' : ''), 'All programs', true));
+  const hero = el('div', { class: 'tl-hero' });
+  hero.insertAdjacentHTML('beforeend', TrainLike.portraitHtml(l, 'tl-hero-pic'));
+  const txt = el('div', {});
+  txt.appendChild(el('h1', {}, l.name));
+  if (l.headline) txt.appendChild(el('p', { class: 'tl-hero-line' }, l.headline));
+  const b = TrainLike.bests(l);
+  if (b.items.length) {
+    const ul = el('ul', { class: 'tl-bests', 'aria-label': 'Best lifts' });
+    b.items.forEach(it => {
+      const li = el('li', { class: 'tl-b-' + it.key });
+      li.innerHTML = '<b>' + escapeHtml(it.value) + '<small>' + b.unit + '</small></b><span>' + escapeHtml(it.label) + '</span>';
+      ul.appendChild(li);
+    });
+    txt.appendChild(ul);
+  }
+  hero.appendChild(txt);
+  page.appendChild(hero);
+  if (l.bio) page.appendChild(el('p', { class: 'tl-bio' }, l.bio));
+  if (l.socialUrl && /^https:\/\//i.test(l.socialUrl)) {
+    page.appendChild(el('a', { class: 'tl-social', href: l.socialUrl, target: '_blank', rel: 'noopener nofollow ugc' }, 'Follow ' + l.name));
+  }
+  page.appendChild(el('h2', { class: 'tl-page-h2' }, programs.length === 1 ? 'Program' : 'Programs'));
+  if (programs.length) {
+    const g = el('div', { class: 'mk-grid' });
+    programs.forEach(p => g.appendChild(buildMkCard(p)));
+    page.appendChild(g);
+  } else {
+    page.appendChild(el('p', { class: 'mk-detail-meta' }, 'Nothing on sale right now. Check back soon.'));
+  }
+  root.appendChild(page);
+  document.title = l.name + ' | Train like | POWALIFTA';
 }
 
 async function renderBrowse() {
@@ -211,6 +276,17 @@ async function renderBrowse() {
   });
   body.appendChild(catRow);
 
+  // Train like: the featured lifters first, above the filters' results (train-like.js). Drawn only when at least
+  // one published lifter has a program on sale; otherwise nothing at all (never an empty section).
+  const tlHost = el('div', { id: 'tlRowHost' });
+  body.insertBefore(tlHost, filters);
+  Promise.all([TrainLike.loadLifters(), _mkListings().catch(() => [])]).then(([lifters, listings]) => {
+    const row = TrainLike.siteRow(lifters, listings);
+    if (!row) return;
+    tlHost.appendChild(row);
+    tlHost.appendChild(el('h2', { class: 'tl-row-h tl-all-h' }, 'All programs'));
+  });
+
   // Grid container (filled by loadAndRenderGrid)
   const grid = el('div', { id: 'mkGrid' });
   body.appendChild(grid);
@@ -257,7 +333,8 @@ async function loadAndRenderGrid(tier, search, sort, category) {
 
   let programs = [];
   try {
-    programs = await DB.listPublishedPrograms({ tier: tier || undefined, search: search || undefined });
+    programs = await _mkListings({ tier: tier || undefined, search: search || undefined });
+    await TrainLike.loadLifters();   // a platform listing's card shows its lifter
   } catch (e) {
     if (seq !== _mkSeq) return;
     console.error('listPublishedPrograms', e);
@@ -292,7 +369,7 @@ async function loadAndRenderGrid(tier, search, sort, category) {
   // social proof. Failure is non-fatal — cards just render without a badge.
   let statsByProgram = {};
   try {
-    const reviews = await DB.listReviewsForPrograms(programs.map(p => p.id));
+    const reviews = TrainLike.isDemo() ? [] : await DB.listReviewsForPrograms(programs.map(p => p.id));
     const byProg = {};
     reviews.forEach(r => { (byProg[r.marketplaceProgramId] = byProg[r.marketplaceProgramId] || []).push(r); });
     programs.forEach(p => { statsByProgram[p.id] = reviewStats(byProg[p.id] || []); });
@@ -323,15 +400,30 @@ function renderMkPage() {
 
   grid.innerHTML = '';
   const g = el('div', { class: 'mk-grid' });
-  pagePrograms.forEach(p => {
+  pagePrograms.forEach(p => g.appendChild(buildMkCard(p)));
+  grid.appendChild(g);
+
+  const pager = buildPager(_mkPrograms.length, MK_PER_PAGE, _mkPage, function (pg) {
+    _mkPage = pg;
+    renderMkPage();
+    grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  if (pager) grid.appendChild(pager);
+}
+
+// One program's card (the grid and a lifter's page). A platform listing shows its lifter with a small photo in
+// place of the coach line (train-like.js); a coach's listing is as before.
+function buildMkCard(p) {
     const coach = _allCoaches.find(c => c.id === p.coachId);
     // A link, so a keyboard, a screen reader and a middle click reach the program too.
-    const card = el('a', { class: 'mk-card', href: 'marketplace.html?id=' + encodeURIComponent(p.id) });
+    const card = el('a', { class: 'mk-card', href: TrainLike.programHref(p) });
     card.appendChild(el('div', { class: 'mk-card-tier' }, TIER_LABELS_MK[p.tier] || 'Program'));
     const cardCat = (typeof marketCategoryLabel === 'function' && p.category) ? marketCategoryLabel(p.category) : '';
     if (cardCat) card.appendChild(el('div', { class: 'mk-cat-tag', style: 'margin-bottom:10px' }, cardCat));
     card.appendChild(el('div', { class: 'mk-card-title' }, p.title));
-    card.appendChild(el('div', { class: 'mk-card-coach' }, 'by ' + (coach ? coach.name : 'a POWALIFTA coach')));
+    const by = TrainLike.byHtml(p, true);
+    if (by) { const c = el('div', { class: 'mk-card-coach tl-has' }); c.innerHTML = by; card.appendChild(c); }
+    else card.appendChild(el('div', { class: 'mk-card-coach' }, 'by ' + (coach ? coach.name : 'a POWALIFTA coach')));
     const st = _mkStats[p.id];
     if (st && st.count) {
       const rating = el('div', { class: 'mk-rating' });
@@ -345,16 +437,7 @@ function renderMkPage() {
     foot.appendChild(el('div', { class: 'mk-card-price' }, fmtUsd(p.priceCents)));
     foot.appendChild(el('div', { class: 'mk-card-meta' }, p.weekCount + ' wk · ' + p.soldCount + ' sold'));
     card.appendChild(foot);
-    g.appendChild(card);
-  });
-  grid.appendChild(g);
-
-  const pager = buildPager(_mkPrograms.length, MK_PER_PAGE, _mkPage, function (pg) {
-    _mkPage = pg;
-    renderMkPage();
-    grid.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-  if (pager) grid.appendChild(pager);
+    return card;
 }
 
 async function renderDetail(id) {
@@ -362,7 +445,10 @@ async function renderDetail(id) {
   root.innerHTML = '<div class="mk-loading" role="status"><p>Loading program…</p></div>';
 
   let program;
-  try { program = await DB.getMarketplaceProgram(id); }
+  try {
+    program = TrainLike.isDemo() ? TrainLike.demoListings().find(p => p.id === id) : await DB.getMarketplaceProgram(id);
+    await TrainLike.loadLifters();
+  }
   catch (e) { console.error(e); }
 
   if (!program || program.status !== 'published') {
@@ -388,8 +474,18 @@ async function renderDetail(id) {
   wrap.appendChild(el('h1', { class: 'mk-detail-title' }, program.title));
 
   const meta = el('p', { class: 'mk-detail-meta' });
-  meta.innerHTML = 'by <strong>' + (coach ? escapeHtml(coach.name) : 'a POWALIFTA coach') + '</strong> · ' +
-                   program.weekCount + ' weeks · ' + program.soldCount + ' lifters own this';
+  const tlLifter = TrainLike.lifterOf(program);
+  if (tlLifter) {
+    // Train like: the lifter with their photo, a link to their page; never the admin account the listing sits under.
+    meta.classList.add('tl-has');
+    const a = el('a', { class: 'tl-by-link', href: TrainLike.lifterHref(tlLifter) });
+    a.innerHTML = TrainLike.byHtml(program, false);
+    meta.appendChild(a);
+    meta.appendChild(el('span', {}, program.weekCount + ' weeks' + (program.soldCount ? ' · ' + program.soldCount + ' lifters own this' : '')));
+  } else {
+    meta.innerHTML = 'by <strong>' + (coach ? escapeHtml(coach.name) : 'a POWALIFTA coach') + '</strong> · ' +
+                     program.weekCount + ' weeks · ' + program.soldCount + ' lifters own this';
+  }
   wrap.appendChild(meta);
 
   wrap.appendChild(el('div', { class: 'mk-detail-desc' }, program.description || ''));
@@ -402,10 +498,20 @@ async function renderDetail(id) {
   const _nativeShell = !!(window.PowaNative && PowaNative.isNative());
   if (_nativeShell) {
     buyCard.appendChild(el('div', { class: 'btn btn-lg mk-buy-off' }, 'Not sold in the app'));
-    buyCard.appendChild(el('p', { class: 'mk-buy-fine' }, 'Programs you own appear in your library here.'));
+    buyCard.appendChild(el('p', { class: 'mk-buy-fine' }, 'Programs you own are in My programs.'));
+  } else if (program.demo) {
+    // The demo's made-up listing: nothing is sold. Its one action opens the same program in the lifter app's demo.
+    buyCard.appendChild(el('div', { class: 'mk-buy-note' }, 'This is a demo listing: nothing is sold here. Open the app demo to own it and start it.'));
+    const go = el('a', { class: 'btn btn-primary btn-lg', id: 'mkDemoOpen', href: 'athlete.html?demo=1&solo=1&tab=marketplace&tl=' + encodeURIComponent(program.id) }, 'Open in the app demo');
+    buyCard.appendChild(go);
   } else {
     buyCard.appendChild(el('div', { class: 'mk-buy-cur' }, 'Priced in USD · your local total is shown at checkout'));
-    buyCard.appendChild(el('div', { class: 'mk-buy-note' }, 'One-time purchase. The program loads into your POWALIFTA account the moment payment clears.'));
+    buyCard.appendChild(el('div', { class: 'mk-buy-note' }, 'One-time purchase. The program lands in My programs in your POWALIFTA account the moment payment clears. Your current program stays as it is until you start this one.'));
+    // A lifter with a coach may buy, and is told first that it won't replace their coach's program (the owner, 9 Dec).
+    if (_currentUser && _currentUser.coachId && _currentUser.coachId !== _currentUser.id) {
+      const c = _allCoaches.find(x => x.id === _currentUser.coachId);
+      buyCard.appendChild(coachedNoteEl(c ? c.name : ''));
+    }
     // Buy shows only for a checkout checked live at this price (app.js marketCheckoutState; 9 Dec audit PAY-08).
     const buyArea = el('div', { class: 'mk-buy-area', id: 'mkBuyArea' });
     buyCard.appendChild(buyArea);
@@ -439,7 +545,14 @@ async function renderDetail(id) {
   // Update OG / title for sharing
   document.title = program.title + ' | POWALIFTA marketplace';
 
-  renderReviews(program);
+  if (!program.demo) renderReviews(program);
+}
+
+const TL_INFO_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
+function coachedNoteEl(coachName) {
+  const n = el('div', { class: 'tl-coached', role: 'note' });
+  n.innerHTML = TL_INFO_ICON + '<span>' + escapeHtml(TrainLike.coachedNote(coachName)) + '</span>';
+  return n;
 }
 
 // Renders the rating summary + review list + (for verified buyers) the
