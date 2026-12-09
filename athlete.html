@@ -551,6 +551,29 @@ function initModalA11y() {
   }).observe(document.body, { childList: true, subtree: true });
 }
 
+function _setTabLabel(id, icon, text) { const e = document.getElementById(id); if (e) e.innerHTML = icon + '<span>' + text + '</span>'; }
+// The places that depend on having a coach: the fourth place is Coach (coached) or Program (training alone, Coach then
+// sits under You as "Find a coach"), the Program screen's title, and the iPhone's bottom bar. Run at start, and again
+// when the lifter leaves their coach (walkfix: the bar said Coach until a reload).
+function _applyCoachShape() {
+  const solo = !user.coachId;
+  _setTabLabel('tab-program', ICONS.program, solo ? 'Program builder' : 'Full program');
+  _setTabLabel('tab-coach', ICONS.chat, solo ? 'Find a coach' : 'Coach');
+  if (solo) {
+    const t = document.getElementById('programTitle');
+    const s = document.getElementById('programSubtitle');
+    if (t) t.textContent = 'Program';
+    if (s) s.textContent = '';
+  }
+  const tp = document.getElementById('tab-program'), tc = document.getElementById('tab-coach');
+  if (solo) { if (tc) tc.dataset.parent = 'you'; if (tp) delete tp.dataset.parent; }
+  else { if (tp) tp.dataset.parent = 'today'; if (tc) delete tc.dataset.parent; }
+  // Native shell: mirror the five into an iOS-style bottom bar (no-op on the web; built once, so rebuilt here).
+  ['bottomTabs', 'btabSheet'].forEach(id => { const n = document.getElementById(id); if (n) n.remove(); });
+  buildBottomTabs(['today', 'progress', 'club', solo ? 'program' : 'coach', 'you']);
+  if (typeof syncPaneBack === 'function') try { syncPaneBack(); } catch (e) { /* first render */ }
+}
+
 bootstrap('athlete', () => {
   user = getCurrentUser();
   renderNav('#nav');
@@ -560,25 +583,15 @@ bootstrap('athlete', () => {
   setTimeout(healthRefreshNow, 1500);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) healthRefreshNow(); });
 
-  const setLbl = (id, icon, text) => { const e = document.getElementById(id); if (e) e.innerHTML = icon + '<span>' + text + '</span>'; };
+  const setLbl = _setTabLabel;
   // Self-coached athletes get to BUILD their own program in this tab.
   // Coached athletes just see a read-only view.
   const _selfCoached = !user.coachId;
-  setLbl('tab-program', ICONS.program, _selfCoached ? 'Program builder' : 'Full program');
-  if (_selfCoached) {
-    const t = document.getElementById('programTitle');
-    const s = document.getElementById('programSubtitle');
-    if (t) t.textContent = 'Program';
-    if (s) s.textContent = '';
-    // Solo athletes keep the Coach tab — repurposed into a "Find a coach"
-    // directory + request-to-join surface (relabelled just below).
-  }
   setLbl('tab-today', ICONS.today, 'Train');
   setLbl('tab-progress', ICONS.chart, 'Progress');
   setLbl('tab-club', ICONS.club, 'Club');
   setLbl('tab-you', ICONS.user, 'You');
   setLbl('tab-bodyweight', ICONS.scale, 'Bodyweight');
-  setLbl('tab-coach', ICONS.chat, _selfCoached ? 'Find a coach' : 'Coach');
   setLbl('tab-library', ICONS.trophy, 'My programs');
   setLbl('tab-marketplace', ICONS.bar, 'Marketplace');
   setLbl('tab-career', window.Career ? Career.icon() : ICONS.trophy, 'Career');
@@ -594,11 +607,9 @@ bootstrap('athlete', () => {
   // when self-coached) · You. Everything else is a sub-screen of one of those —
   // data-parent hides it from the sidebar + bottom bar and gives it a back link.
   const _parentOf = { bodyweight: 'progress', library: 'you', marketplace: 'you', career: 'you' };
-  if (_selfCoached) _parentOf.coach = 'you'; else _parentOf.program = 'today';
   Object.keys(_parentOf).forEach(k => { const t = document.getElementById('tab-' + k); if (t) t.dataset.parent = _parentOf[k]; });
-
-  // Native shell: mirror the five into an iOS-style bottom bar (no-op on the web).
-  buildBottomTabs(['today', 'progress', 'club', _selfCoached ? 'program' : 'coach', 'you']);
+  // Coach or Program as the fourth place, and the native bottom bar (after the sub-screens are marked).
+  _applyCoachShape();
   // Native shell: schedule the daily weigh-in reminder (no-op on web; skipped in demo). Quietly: on
   // a first open iOS's prompt would come with no reason and a "Don't Allow" is for good, so the
   // ask waits for a tap (Turn on after a finished session, notify.js, or the reminder's switch).
@@ -11667,6 +11678,7 @@ async function leaveMyCoach(coachName) {
       (s.programs || []).forEach(p => { if (p.athleteId === user.id && p.coachId && p.coachId !== user.id) p.coachId = user.id; });
     });
     toast('You left ' + coachName);
+    _applyCoachShape();   // the bar and the sidebar say Program (and Coach goes under You as Find a coach) without a reload
     renderCoach();
     if (typeof renderToday === 'function') renderToday();   // Train's coach card goes with them
   } catch (e) {
