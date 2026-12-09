@@ -386,6 +386,7 @@ let _setupReps = 1;
 let _setupOpen = false;
 let _setupShelf = null;   // the shelf program picked (program-shelf.js id)
 let _setupNoMax = false;   // "I don't know them": missing maxes stay blank loads
+let _setupTyped = {};   // WIDE-B22: what the lifter typed in the max boxes, kept while they go back and pick again
 let _marketplaceCache = null;
 let _marketplaceStats = {};   // programId → { avg, count } for rating badges
 let _marketplaceDetailId = null;
@@ -4226,7 +4227,12 @@ function _maxFields(known, idp) {
   missing.forEach(lift => {
     const row = el('label', { class: 'setup-lift', for: idp + lift });
     row.appendChild(el('span', { class: 'setup-lift-name' }, LIFT_LABELS[lift]));
-    row.appendChild(el('input', { id: idp + lift, type: 'number', inputmode: 'decimal', step: '2.5', min: '0', placeholder: 'e.g. ' + ph[lift] }));
+    // WIDE-B22: a text box with a decimal keypad, read by SoloBuilder.parseNum (a comma is a decimal point, as the
+    // builder's boxes take it; a number box drops "182,5" to nothing), and what was typed comes back after a redraw.
+    const inp = el('input', { id: idp + lift, type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: 'e.g. ' + ph[lift] });
+    if (_setupTyped[lift] != null) inp.value = _setupTyped[lift];
+    inp.addEventListener('input', () => { _setupTyped[lift] = inp.value; });
+    row.appendChild(inp);
     row.appendChild(el('span', { class: 'setup-unit' }, u));
     grid.appendChild(row);
   });
@@ -4239,14 +4245,19 @@ function _maxFields(known, idp) {
   dk.addEventListener('click', () => { _setupNoMax = !_setupNoMax; dk.setAttribute('aria-pressed', _setupNoMax ? 'true' : 'false'); dkNote.hidden = !_setupNoMax; });
   node.appendChild(dk);
   node.appendChild(dkNote);
-  const LIM = { squat: [20, 520], bench: [20, 400], deadlift: [20, 520] };
+  // The floor is this gym's empty bar (a women's bar is 15 kg), not a fixed 20.
+  const barKg = displayToKg(gymBarDisplay());
+  const LIM = { squat: [barKg, 520], bench: [barKg, 400], deadlift: [barKg, 520] };
+  const num = (raw) => (window.SoloBuilder && SoloBuilder.parseNum) ? SoloBuilder.parseNum(raw) : Number(String(raw || '').replace(',', '.'));
   return { node, read: () => {
     const e1rms = Object.assign({}, known), typed = {}, blank = [];
     for (const l of missing) {
-      const v = Number((document.getElementById(idp + l) || {}).value);
-      if (!(v > 0)) { if (_setupNoMax) { blank.push(l); continue; } return { ok: false, lift: l, why: 'missing' }; }
+      const raw = (document.getElementById(idp + l) || {}).value;
+      const v = num(raw);
+      if (v != null && !Number.isNaN(v) && v < 0) return { ok: false, lift: l, why: 'low' };
+      if (!(v > 0)) { if (String(raw || '').trim() && Number.isNaN(v)) return { ok: false, lift: l, why: 'nan' }; if (_setupNoMax) { blank.push(l); continue; } return { ok: false, lift: l, why: 'missing' }; }
       const kg = displayToKg(v);
-      if (kg < LIM[l][0]) return { ok: false, lift: l, why: 'low' };
+      if (kg < LIM[l][0] - 0.01) return { ok: false, lift: l, why: 'low' };
       if (kg > LIM[l][1]) return { ok: false, lift: l, why: 'high' };
       e1rms[l] = typed[l] = Math.round(SoloStart.repMaxToE1rm(kg, _setupReps) * 2) / 2;
     }
@@ -4256,6 +4267,7 @@ function _maxFields(known, idp) {
 function _maxFieldsError(r, idp) {
   const name = LIFT_LABELS[r.lift].toLowerCase();
   toast(r.why === 'missing' ? 'Add your ' + name + ', or tap I don\'t know them'
+    : r.why === 'nan' ? 'Your ' + name + ' needs a number, like 140 or 142.5'
     : r.why === 'high' ? 'Check your ' + name + ': that is more than anyone has lifted'
     : 'Your ' + name + ' is under the empty bar. Tap I don\'t know them to start light');
   const inp = document.getElementById(idp + r.lift);
@@ -4287,7 +4299,7 @@ function _shelfPreview(prog, r, o) {
     note: had ? 'This replaces your current program. Every set you logged stays in your history.' : '',
     onStart: async () => {
       if (prog.shelf === 'first8' && !_hasOwnLogs()) setSimpleEffort(true);   // new lifters log "reps left"
-      _saveTypedMaxes(r.typed);
+      _saveTypedMaxes(r.typed); _setupTyped = {};
       await _replaceSoloProgram(prog, 'Your ' + prog.weeks.length + '-week program is ready');
       // LIFTER-11: the laptop builder shows the maxes these loads came from (lifter-program.js reads them).
       const p = (Store.get().programs || []).find(x => x.athleteId === user.id);

@@ -65,6 +65,20 @@ for (const theme of ['dark', 'light']) {
   // nothing typed: asked, not guessed
   await clickText(p, '.setup-card .setup-go', 'See the program');
   ok(theme + ': a missing max is asked for', await p.locator('.pv-sheet').count() === 0 && /Add your squat/.test(await p.locator('.toast').first().textContent().catch(() => '')));
+  // WIDE-B22: what was typed survives going back to the list; a comma is a decimal point; under the bar is refused.
+  await p.fill('#setup-squat', '142,5');
+  await clickText(p, '.setup-card .ss-back', 'Programs');
+  await clickText(p, '.setup-card .ui-row', 'Strength base');
+  ok(theme + ': a typed max is still there after going back and picking again', await p.inputValue('#setup-squat') === '142,5', await p.inputValue('#setup-squat'));
+  await p.fill('#setup-bench', '90'); await p.fill('#setup-deadlift', '15');
+  await clickText(p, '.setup-card .setup-go', 'See the program');
+  ok(theme + ': a deadlift under the empty bar is refused', await p.locator('.pv-sheet').count() === 0 && /deadlift is under the empty bar/.test(await p.locator('.toast').last().textContent().catch(() => '')));
+  await p.fill('#setup-deadlift', '180');
+  await clickText(p, '.setup-card .setup-go', 'See the program');
+  await p.waitForSelector('.pv-sheet', { timeout: 4000 }); await p.waitForTimeout(400);
+  const sub0 = await p.locator('.pv-sheet .ui-sheet-sub').textContent();
+  ok(theme + ': 142,5 is read as 142.5 (a 1-rep max)', /Squat 142\.5|Squat 143/.test(sub0), sub0);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   await p.fill('#setup-squat', '140'); await p.fill('#setup-bench', '90'); await p.fill('#setup-deadlift', '180');
   await shot(p, 'phone-' + theme + '-3-details');
   await clickText(p, '.setup-card .setup-go', 'See the program');
