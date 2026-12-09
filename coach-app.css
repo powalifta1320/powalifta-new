@@ -1964,7 +1964,7 @@ html:not(.desk) body.powa-app .msg-empty, html:not(.desk) body.powa-app .msg-loa
 /* a set or a session they sent: the card is the bubble (no card in a bubble), lit from its top corner by
    its lift (the lifter app's NOW card does the same), the load big; no barbell picture */
 html:not(.desk) body.powa-app .msg-bubble.is-card { min-width: 248px; max-width: 86%; padding: 0; background: none !important; box-shadow: none; }
-html:not(.desk) body.powa-app .msg-bubble.is-card .msg-meta { padding: 4px 8px 0; color: var(--text-3); }
+html:not(.desk) body.powa-app .msg-bubble.is-card .msg-meta { padding: 4px 0 0; color: var(--text-3); }   /* LOOK-31: the time on the card's edge */
 html:not(.desk) body.powa-app .msg-card {
   --lc: var(--text-3); --lcl: #c9ced6; padding: 14px 16px 14px; border-radius: 20px 20px 20px 6px; color: var(--text);
   background: radial-gradient(130% 110% at 0% 0%, color-mix(in srgb, var(--lcl) 13%, transparent) 0%, transparent 58%), var(--pl-obj);
