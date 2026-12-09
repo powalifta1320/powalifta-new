@@ -13317,8 +13317,11 @@ function uiSwitch(checked, onChange, ariaLabel) {
 }
 
 // iOS can deliver a late synthetic click from the tap that OPENED a sheet; it then
-// lands on whatever row of the new sheet sits under the finger. Like a native
-// sheet, ignore clicks while it's still presenting.
+// lands on whatever row of the new sheet sits under the finger. That ghost click has no
+// press of its own on the sheet (its finger went down before the sheet existed), so only a
+// click inside the first 400 ms with no pointerdown / touchstart on the sheet is dropped.
+// A real tap at 50 ms has its own press and is taken (9 Dec audit WIDE-B04: every tap in
+// the first 400 ms was dropped, silently).
 function _sheetSwallowEarlyClicks(veil) {
   const openedAt = Date.now();
   const s = veil.querySelector('.ui-sheet');
@@ -13326,8 +13329,12 @@ function _sheetSwallowEarlyClicks(veil) {
   // Over a full-screen mode (Lift mode, meet mode, the commands drill, the year wrap, the coach's weekly-notes
   // deck, all at z-index 150) a sheet opens above it, not invisibly underneath (Plate math from Lift mode).
   if (document.querySelector('.lift-mode, .meet-mode, .cmd-mode, .wrap-mode, .wnd')) veil.style.zIndex = '155';
+  let pressed = false;
+  const press = () => { pressed = true; };
+  veil.addEventListener('pointerdown', press, true);
+  veil.addEventListener('touchstart', press, { capture: true, passive: true });
   veil.addEventListener('click', (e) => {
-    if (Date.now() - openedAt < 400) { e.stopPropagation(); e.preventDefault(); }
+    if (!pressed && Date.now() - openedAt < 400) { e.stopPropagation(); e.preventDefault(); }
   }, true);
 }
 
