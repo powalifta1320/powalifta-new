@@ -13526,7 +13526,11 @@ function uiEmpty(opts) {
 // ⋯ menu as a bottom sheet. actions: [{ label, icon?, danger?, onClick }]. opts: { veilCls } as uiSheet.
 function uiActionSheet(title, actions, opts) {
   const veil = el('div', { class: 'ui-sheet-veil' + (opts && opts.veilCls ? ' ' + opts.veilCls : ''), role: 'dialog', 'aria-modal': 'true', 'aria-label': title || 'Options' });
-  const sheet = el('div', { class: 'ui-sheet' });
+  // A confirm (one or two choices, no icons, such as "Discard this program?"): its choices sit centred, like the
+  // title and Cancel (9 Dec audit LOOK-23). A menu (icons, or a longer list) keeps its left-aligned rows.
+  const acts = actions.filter(Boolean);
+  const plain = acts.length <= 2 && !acts.some(a => a.icon);
+  const sheet = el('div', { class: 'ui-sheet' + (plain ? ' is-plain' : '') });
   sheet.appendChild(el('div', { class: 'ui-sheet-grip', 'aria-hidden': 'true' }));
   if (title) sheet.appendChild(el('div', { class: 'ui-sheet-title' }, title));
   let closed = false;

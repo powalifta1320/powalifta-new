@@ -8331,6 +8331,7 @@ button.ui-row:active, .ui-row.tap:active { background: var(--bg-2); }
 .ui-sheet > button.danger { color: var(--brand-red); }
 .ui-sheet > button.danger svg { color: var(--brand-red); }
 .ui-sheet .ui-sheet-cancel { justify-content: center; margin-top: 6px; background: var(--bg-2); }
+.ui-sheet.is-plain > button { justify-content: center; text-align: center; }   /* LOOK-23: a confirm without icons, centred like its title */
 @media (min-width: 701px) { .ui-sheet-veil { align-items: center; } .ui-sheet { border-radius: 22px; border-bottom: 1px solid var(--line); padding-bottom: 12px; } }
 @keyframes uiSheetUp { from { transform: translateY(100%); } to { transform: none; } }
 @keyframes uiFade { from { opacity: 0; } to { opacity: 1; } }
