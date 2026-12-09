@@ -262,6 +262,14 @@
       <label>Checkout URL</label>
       <input type="text" id="appCheckoutUrl" placeholder="https://powalifta.lemonsqueezy.com/checkout/buy/...">
     </div>
+    <!-- The checkout check (9 Dec audit PAY-08): powalifta.com shows Buy only when both are filled and the price matches. -->
+    <div class="form-group">
+      <label style="display:flex;gap:8px;align-items:center;"><input type="checkbox" id="appCheckoutLive" style="width:auto;"> Checkout is live (not test mode)</label>
+    </div>
+    <div class="form-group">
+      <label>Checkout price (USD cents, as Lemon Squeezy shows it)</label>
+      <input type="number" id="appCheckoutPrice" min="1" step="1" placeholder="e.g. 7900">
+    </div>
     <div class="flex gap-8 mt-16">
       <button class="btn btn-block" onclick="closeModal('approveModal')">Cancel</button>
       <button class="btn btn-primary btn-block" onclick="confirmApprove()" id="approveBtn">Approve & publish</button>
@@ -1663,6 +1671,8 @@ function openApproveModal(p) {
   document.getElementById('appProductId').value = p.lsProductId || '';
   document.getElementById('appVariantId').value = p.lsVariantId || '';
   document.getElementById('appCheckoutUrl').value = p.lsCheckoutUrl || '';
+  document.getElementById('appCheckoutLive').checked = p.lsTestMode === false;
+  document.getElementById('appCheckoutPrice').value = p.lsPriceCents != null ? String(p.lsPriceCents) : '';
   const hint = document.getElementById('appPriceHint');
   if (hint) {
     const coach = (cache.profiles || []).find(prof => prof.id === p.coachId);
@@ -1683,15 +1693,23 @@ async function confirmApprove() {
   const url = document.getElementById('appCheckoutUrl').value.trim();
   if (!pid || !vid || !url) return toast('All three fields are required.');
   if (!url.startsWith('https://')) return toast('Checkout URL must start with https://');
+  const live = document.getElementById('appCheckoutLive').checked;
+  const priceRaw = document.getElementById('appCheckoutPrice').value.trim();
+  const price = priceRaw === '' ? null : Math.round(Number(priceRaw));
+  if (priceRaw !== '' && !(price > 0)) return toast('Checkout price must be a whole number of cents, like 7900.');
+  // What powalifta.com will do with this listing (app.js marketCheckoutState, the same rule the pages use).
+  const st = marketCheckoutState(Object.assign({}, _approveTarget, { lsCheckoutUrl: url }), { testMode: !live, priceCents: price }, 'www.powalifta.com');
 
   const btn = document.getElementById('approveBtn');
   if (btn) { btn.disabled = true; btn.textContent = 'Publishing…'; }
   try {
-    await DB.adminPublishProgram(_approveTarget.id, pid, vid, url);
+    const res = await DB.adminPublishProgram(_approveTarget.id, pid, vid, url, { testMode: !live, priceCents: price });
     // Reload marketplace data
     cache.marketplace = await DB.listAllMarketplaceProgramsAdmin();
     closeModal('approveModal');
-    toast('Published. The buy button is now live.');
+    if (res && res.checkSaved === false) toast('Published, but not on sale yet: run migration-marketplace-checkout-check-2026-12-09.sql, then save the check again.');
+    else if (st.ok) toast('Published. The buy button is now live.');
+    else toast('Published, but not on sale on powalifta.com: ' + (st.why === 'price_mismatch' ? 'the checkout price differs from the listing\'s.' : st.why === 'test_mode' ? 'the checkout is in test mode.' : st.why === 'no_checkout' ? 'the checkout URL isn\'t a Lemon Squeezy buy link.' : 'tick "Checkout is live" and fill in its price.'));
     renderAdminMarketplace();
   } catch (e) {
     console.error('approve failed', e);

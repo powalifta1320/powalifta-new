@@ -1,6 +1,6 @@
 -- ============================================================
 -- POWALIFTA: a marketplace listing sells only through a checked LIVE checkout at its own price
--- (9 Dec 2026 audit PAY-08; STATUS-check row 67)
+-- (9 Dec 2026 audit PAY-08; STATUS-check row 100)
 --
 -- The one published listing pointed at a Lemon Squeezy TEST checkout ("marketplace test 1", $79.99) while the
 -- listing said $79.00: a real card can't pay in test mode, and the price shown was not the price charged. A

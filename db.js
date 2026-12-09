@@ -724,6 +724,9 @@ function mapDbMarketplaceProgram(r) {
     lsProductId: r.ls_product_id || null,
     lsVariantId: r.ls_variant_id || null,
     lsCheckoutUrl: r.ls_checkout_url || null,
+    // The admin's checkout check (migration-marketplace-checkout-check-2026-12-09.sql; admin reads only): null = not checked.
+    lsTestMode: r.ls_test_mode == null ? null : !!r.ls_test_mode,
+    lsPriceCents: r.ls_price_cents == null ? null : Number(r.ls_price_cents),
     programPayload: r.program_payload,
     reference1RMs: r.reference_1rms || null,
     soldCount: r.sold_count || 0,
@@ -4595,15 +4598,27 @@ const DB = {
   },
 
   // Admin (in-dashboard): flip a marketplace program to published once the LS product is wired
-  async adminPublishProgram(id, lsProductId, lsVariantId, lsCheckoutUrl) {
-    const { error } = await sb.from('marketplace_programs').update({
+  // `check` = { testMode, priceCents }: what the admin checked about the checkout (9 Dec audit PAY-08), written to
+  // ls_test_mode / ls_price_cents so the listing can sell. Before that migration runs the listing is published
+  // without them → { checkSaved: false } (it then isn't sold on powalifta.com, which is the safe side).
+  async adminPublishProgram(id, lsProductId, lsVariantId, lsCheckoutUrl, check) {
+    const row = {
       status: 'published',
       ls_product_id: lsProductId,
       ls_variant_id: lsVariantId,
       ls_checkout_url: lsCheckoutUrl,
       updated_at: new Date().toISOString()
-    }).eq('id', id);
+    };
+    if (check) { row.ls_test_mode = !!check.testMode; row.ls_price_cents = check.priceCents == null ? null : Number(check.priceCents); }
+    let { error } = await sb.from('marketplace_programs').update(row).eq('id', id);
+    if (error && check && _missingCol(error, ['ls_test_mode', 'ls_price_cents'])) {
+      delete row.ls_test_mode; delete row.ls_price_cents;
+      ({ error } = await sb.from('marketplace_programs').update(row).eq('id', id));
+      if (error) throw error;
+      return { checkSaved: false };
+    }
     if (error) throw error;
+    return { checkSaved: !!check };
   },
 
   // ============================================================
