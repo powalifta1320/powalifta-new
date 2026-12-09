@@ -4,6 +4,10 @@
 -- database. Run every file that says false, top to bottom, then run this again.
 -- (2026-10-22: the live marketplace asked for program_reviews and got a 404, so the older
 -- table-creating migrations are listed too.)
+-- Rows 74 to 99 are older files that had no row until 9 Dec (audit PROD-23 / TRUTH-35). They belong EARLIER in the
+-- apply order (vault Code/SQL migrations.md); they are numbered at the end only so the other rows keep their numbers.
+-- Where a policy was merged at row 55 the check looks for what it does on that table, not for its old name.
+-- Rows 67 to 73 are the 9 Dec audit's (backend fixes); run them in number order.
 with checks(n, migration, applied) as (values
   (1,  'migration-marketplace-reviews.sql',
         to_regclass('public.program_reviews') is not null),
@@ -275,6 +279,61 @@ with checks(n, migration, applied) as (values
                      where c.contype = 'f' and n.nspname = 'public'
                        and not exists (select 1 from pg_index i where i.indrelid = c.conrelid
                                         and (string_to_array(i.indkey::text, ' ')::int2[])[1:cardinality(c.conkey)] = c.conkey::int2[]))
-        and not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'session_notes' and policyname = 'notes_coach_read'))
+        and not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'session_notes' and policyname = 'notes_coach_read')),
+  (74, 'migration-claim-invite-reconnect.sql  (claim_invite links a lifter who left a coach; superseded by rows 22, 24 and 72, which redefine it)',
+        to_regprocedure('public.claim_invite(text)') is not null),
+  (75, 'migration-client-errors.sql  (the error log the send-client-error function writes)',
+        to_regclass('public.client_errors') is not null),
+  (76, 'migration-client-errors-admin-read.sql  (admins read the error log)',
+        exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'client_errors' and cmd in ('SELECT', 'ALL') and qual like '%is_admin%')),
+  (77, 'migration-clubs-admin.sql  (admins read, edit and delete any club)',
+        exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'clubs' and cmd = 'DELETE' and qual like '%is_admin%')),
+  (78, 'migration-coach-profile.sql  (the public avatars bucket''s policies)',
+        exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'avatars_public_read')),
+  (79, 'migration-coach-requests.sql',
+        to_regclass('public.coach_requests') is not null),
+  (80, 'migration-directory-hidden.sql',
+        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'directory_hidden')),
+  (81, 'migration-e1rm-v2-2026-11-20.sql  (tighter e1RM estimates; the stored ones kept as e1rm_comp_v1)',
+        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'workout_logs' and column_name = 'e1rm_comp_v1')
+        and to_regprocedure('public.powa_e1rm_v2(numeric, integer, numeric)') is not null),
+  (82, 'migration-email-optin-2026-10-22.sql  (product emails off unless chosen)',
+        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'email_preferences' and column_name = 'product_emails'
+                 and column_default = 'false')),
+  (83, 'migration-feedback-checkins.sql  (weekly check-ins; the coach writes on session notes)',
+        to_regclass('public.checkins') is not null),
+  (84, 'migration-form-checks-rls-fix.sql  (the form-checks bucket''s read policy)',
+        exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'fc_obj_read')),
+  (85, 'migration-instagram.sql',
+        (select count(*) from information_schema.columns where table_schema = 'public' and column_name = 'instagram' and table_name in ('profiles', 'club_members')) = 2),
+  (86, 'migration-marketplace.sql',
+        to_regclass('public.marketplace_programs') is not null),
+  (87, 'migration-marketplace-1rm.sql',
+        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'marketplace_programs' and column_name = 'reference_1rms')),
+  (88, 'migration-marketplace-taxonomy.sql',
+        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'marketplace_programs' and column_name = 'category')),
+  (89, 'migration-messages-realtime.sql  (messages in Realtime)',
+        exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'messages')),
+  (90, 'migration-notification-prefs.sql',
+        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'email_preferences' and column_name = 'push_messages')),
+  (91, 'migration-profiles-privilege-guard.sql  (a user can''t raise their own plan or make themselves admin)',
+        exists (select 1 from pg_trigger where tgname = 'trg_guard_profile_privileged_cols')),
+  (92, 'migration-profiles-rls.sql  (who may update a profile)',
+        exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'profiles' and cmd = 'UPDATE')),
+  (93, 'migration-referral-rewards.sql',
+        to_regclass('public.referral_reward_claims') is not null),
+  (94, 'migration-rls-hardening.sql  (a coach can''t publish their own marketplace listing)',
+        exists (select 1 from pg_trigger where tgname = 'mp_prevent_self_publish_trig')),
+  (95, 'migration-rls-hardening-2.sql  (only a buyer reviews a program)',
+        exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'program_reviews' and cmd = 'INSERT' and with_check like '%program_sales%')),
+  (96, 'migration-self-coached.sql  (a lifter writes their own program; its policy was later merged under another name, row 55)',
+        exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'programs' and cmd in ('ALL', 'INSERT') and coalesce(qual, '') || coalesce(with_check, '') like '%athlete_id%')),
+  (97, 'migration-set-fields-2026-10-22.sql',
+        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'programs' and column_name = 'set_fields')
+        and exists (select 1 from pg_trigger where tgname = 'programs_guard_set_fields')),
+  (98, 'migration-subscription-columns.sql',
+        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'ls_subscription_id')),
+  (99, 'migration-tier-enforcement.sql  (the athlete limit per plan, in the database)',
+        exists (select 1 from pg_trigger where tgname = 'trg_enforce_athlete_limit'))
 )
 select n, migration, applied from checks order by n;
