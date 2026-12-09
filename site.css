@@ -126,6 +126,8 @@ html.native body.site .bar { height: auto; min-height: calc(56px + env(safe-area
   .bar-toc { display: none; }
   /* a thumb's target is 44 px tall: Log in was 23, a footer link 22 (20 Nov) */
   .bar-r > :is(a, button) { min-height: 44px; display: inline-flex; align-items: center; }
+  /* and 44 wide: Log in's words are 41 (LOOK-38) */
+  .bar-r > .bar-link { min-width: 44px; justify-content: center; }
   .foot-cols div { gap: 0; }
   .foot .foot-cols a { min-height: 44px; display: flex; align-items: center; }
   .foot .fc-h { margin-bottom: 0; min-height: 32px; display: flex; align-items: center; }
