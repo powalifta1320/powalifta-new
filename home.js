@@ -361,7 +361,8 @@
     var depth = gsap.timeline({ scrollTrigger: { start: 0, end: function () { return vhOf() * 1.1; }, scrub: true, invalidateOnRefresh: true } })
       .fromTo(laptop, { y: 0 }, { y: 96, ease: 'none', duration: 1 }, 0)
       .fromTo(phone, { y: 0 }, { y: -48, ease: 'none', duration: 1 }, 0);
-    return function () { depth.scrollTrigger.kill(); depth.kill(); gsap.set([laptop, phone], { clearProps: 'transform' }); };
+    /* matchMedia's own revert can kill the trigger first (it is then null: PROD-09, narrowing below 1100 px). */
+    return function () { if (depth.scrollTrigger) depth.scrollTrigger.kill(); depth.kill(); gsap.set([laptop, phone], { clearProps: 'transform' }); };
   });
 
   /* The set, read and logged (nothing labels it). Once the whole set card is on screen a light ring travels down it, from
