@@ -362,6 +362,7 @@
 <script src="feedback.js"></script><!-- FEEDBACK: an idea or a problem to the founder, from You › Help (PowaFeedback: the sheet, the rows, the details) -->
 <script src="solo-start.js"></script><!-- SOLO START: a training log with no program, the first-run checks, the block preview, the exercise picker (window.SoloStart) -->
 <script src="program-shelf.js"></script><!-- PROGRAM SHELF: the fixed programs a solo lifter starts from, and the checker every program passes (window.PowaShelf) -->
+<script src="block-dna.js"></script><!-- BLOCK DNA: a solo lifter's block review when a block ends (Train's Block complete card; window.BlockDNA) -->
 <script src="lifter-daily.js"></script><!-- LIFTER DAILY: the day's pure rules: carry a set forward, the session's ending, next week from this one (window.LifterDaily) -->
 <script src="solo-builder.js"></script><!-- SOLO BUILDER: the phone builder's rules: set box limits, - / + steps, next week from this one (window.SoloBuilder) -->
 <script src="lifter-home.js"></script><!-- HOME: the lifter's desk on a laptop only (LifterHome: #tab-home, #pane-home); never on a phone or in the app -->
@@ -1758,7 +1759,7 @@ window.addEventListener('powa:sync', paintTrainSync);
 
 // Scroll a set row into view and focus its weight input (self-coached load).
 function focusSetRow(exId, si, which) {
-  const inp = document.getElementById((which === 'wt' ? 'wt_' : 'rpe_') + exId + '_' + si);
+  const inp = document.getElementById((which === 'wt' ? 'wt_' : which === 'reps' ? 'rp_' : 'rpe_') + exId + '_' + si);
   const row = document.getElementById('set_' + exId + '_' + si) || (inp && inp.closest('.tx-set'));
   if (row) {
     row.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -4648,6 +4649,35 @@ function addExerciseToToday() {
 }
 window.addExerciseToToday = addExerciseToToday;
 
+// THE BLOCK, LOOKED BACK (item 8, Peak-end): when a solo lifter's block ends, block-dna.js reads it (sessions done of
+// the ones that came round, each main lift's estimate from the block's start to its best, what hurt); with an
+// earlier block kept, Compare opens the two side by side (BlockDNA.open, the coach's own reader).
+function blockReviewEl(prog) {
+  if (!window.BlockDNA || !prog) return null;
+  let d = null;
+  try { d = BlockDNA.blockDna(prog, { athleteId: user.id, logs: Store.get().workoutLogs || [], painReports: Store.get().painReports || [], current: true }); } catch (e) { return null; }
+  if (!d || !d.totals || !d.totals.sessionsDone) return null;
+  const rows = [];
+  const t = d.totals;
+  rows.push(uiRow({ title: 'Sessions', end: t.sessionsDone + (t.sessionsPlanned ? ' of ' + t.sessionsPlanned : '') }));
+  ['squat', 'bench', 'deadlift'].forEach(L => {
+    const x = d.e1rm && d.e1rm[L];
+    if (!x || !(x.end > 0)) return;
+    const dl = x.start > 0 ? Math.round(kgToDisplay(x.end - x.start)) : null;
+    rows.push(uiRow({ title: LIFT_LABELS[L] + ' est.', sub: x.start > 0 ? 'From ' + Math.round(kgToDisplay(x.start)) + ' ' + unitLabel() : '', end: Math.round(kgToDisplay(x.end)) + ' ' + unitLabel() + (dl ? ' (' + (dl > 0 ? '+' : '−') + Math.abs(dl) + ')' : '') }));
+  });
+  if (d.pain) rows.push(uiRow({ title: 'Something hurt', end: d.pain + (d.pain === 1 ? ' time' : ' times') }));
+  const box = el('div', { class: 'block-review' });
+  box.appendChild(uiList(rows));
+  let past = [];
+  try { past = (BlockDNA.listFor(user.id) || []).filter(x => x.kind === 'past'); } catch (e) { past = []; }
+  if (past.length) {
+    const cmp = el('button', { class: 'ts-link', type: 'button' }, 'Compare with your last block');
+    cmp.addEventListener('click', () => { try { BlockDNA.open(user.id); } catch (e) { toast('Could not open the blocks'); } });
+    box.appendChild(cmp);
+  }
+  return box;
+}
 // WIDE-L13 (Miller): the words follow the chosen date, and a day that isn't today has a visible way back.
 function restWord(date) { return date === todayISO() ? 'Resting today? Mark a rest day' : 'Rested that day? Mark it a rest day'; }
 function backToTodayLink() {
@@ -4836,6 +4866,8 @@ function renderToday() {
       e.appendChild(el('div', { class: 'ts-eyebrow' }, 'Block complete'));
       e.appendChild(el('h3', {}, 'Pick your next block'));
       e.appendChild(el('p', {}, 'Every session is done. The next one takes its loads from the maxes you just built.'));
+      const rv = blockReviewEl(prog);   // Peak-end: what the block did, before what comes next (item 8)
+      if (rv) e.appendChild(rv);
       const nb = el('button', { class: 'btn btn-primary btn-lg', type: 'button' }, 'Pick my next block');
       nb.addEventListener('click', () => openSoloBlockSheet());
       e.appendChild(nb);
@@ -5082,6 +5114,15 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
       if ((!set.weight || set.weight <= 0) && MAIN_LIFTS.includes(ex.lift)) {
         toast('Enter a weight for this set first');
         renderToday();
+        return;
+      }
+      // WIDE-L14: a typo (100 kg × 55) asks before it is saved, and before it can fire a milestone.
+      const repsNow = Number((opts && opts.reps) || set.reps) || 0;
+      if (MAIN_LIFTS.includes(ex.lift) && repsNow > 20 && !(opts && opts.repsOk)) {
+        uiActionSheet(repsNow + ' reps at ' + formatWeight(set.weight) + '?', [
+          { label: 'Yes, log ' + repsNow + ' reps', onClick: () => toggleSet(exerciseId, setIndex, true, Object.assign({}, opts || {}, { repsOk: true })) },
+          { label: 'Change the reps', onClick: () => focusSetRow(exerciseId, setIndex, 'reps') }
+        ]);
         return;
       }
     }
@@ -5371,6 +5412,13 @@ function _milestoneLeave(overlay, card) {
   const born = Date.now();
   overlay.addEventListener('click', (e) => { if (e.target === overlay && Date.now() - born > 400) leave(); });
   card.addEventListener('pointerdown', () => clearTimeout(timer), { once: true });
+  // WIDE-L14 (Jakob): a visible way out, last on the card (after its share buttons, added by the caller).
+  queueMicrotask(() => {
+    if (gone || card.querySelector('.pr-done')) return;
+    const d = el('button', { class: 'ui-text-btn pr-done', type: 'button' }, 'Done');
+    d.addEventListener('click', (e) => { e.stopPropagation(); leave(); });
+    card.appendChild(d);
+  });
   return leave;
 }
 // The plates go onto the bar one by one (uiBarbell's own loading, from an empty bar): the moment is the bar.

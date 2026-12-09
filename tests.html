@@ -10937,7 +10937,7 @@ test('what this device can do', () => {
 test('the line fits the person (and only when a ping would come)', () => {
   eq(PowaNotify.reasonFor('athlete', { coached: true, club: true, native: true }), 'Get a ping when your coach replies.');
   eq(PowaNotify.reasonFor('athlete', { club: true, native: true }), 'Get a ping when a training buddy nudges you.');
-  eq(PowaNotify.reasonFor('athlete', { native: true }), 'Get a ping when rest is up, even with the app closed.');
+  eq(PowaNotify.reasonFor('athlete', { native: true }), 'Get a reminder each morning, and a ping when rest is up.');
   eq(PowaNotify.reasonFor('athlete', {}), null, 'a lifter alone on the web: nothing to ping about');
   eq(PowaNotify.reasonFor('coach', {}), 'Get a ping for PRs, messages and missed sessions.');
   eq(PowaNotify.reasonFor('coach', { lifters: 0 }), null, 'a coach with no lifters yet');

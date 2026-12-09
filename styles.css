@@ -10207,6 +10207,7 @@ body.powa-app .tx-done-nw .tx-done-nw-go { width: 100%; margin-top: 8px; min-hei
 .hist-seg { margin: 0 0 12px; }
 .lg-goals .ui-row-end { white-space: nowrap; }   /* WIDE-L10: "15 kg to go" never leaves "kg" alone on a line */
 .goal-dir { margin-top: 12px; }
+.pr-card .pr-done { display: block; min-height: 44px; margin: 8px auto 0; padding: 0 16px; }   /* WIDE-L14: the moment's way out */
 .ss-info { margin-top: 8px; }
 .ss-info .ss-last { margin: 0; }
 

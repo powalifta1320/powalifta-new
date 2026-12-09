@@ -259,3 +259,4 @@ html.native body.powa-app.rest-open .toast {
    other card there (it led Train, with nothing above it). */
 html body.powa-app #todayArea > .today-wrap:not(:first-child) { margin-top: 12px; }
 html body.powa-app #todayArea .rest-day-card .rd-next { margin-top: 12px; }
+html body.powa-app #todayArea .today-start .block-review { margin: 12px 0 16px; text-align: left; }

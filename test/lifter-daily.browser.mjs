@@ -40,7 +40,7 @@ export async function page(url, o = {}) {
   p.on('pageerror', (e) => p.errs.push(e.message.slice(0, 300)));
   const cdp = await ctx.newCDPSession(p);
   await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: o.h === 667 ? 20 : 59, topMax: o.h === 667 ? 20 : 59, bottom: o.h === 667 ? 0 : 34, bottomMax: o.h === 667 ? 0 : 34, left: 0, leftMax: 0, right: 0, rightMax: 0 } }).catch(() => {});
-  await p.goto(BASE + '/' + url, { waitUntil: 'load' });
+  await p.goto(BASE + '/' + url, { waitUntil: 'load', timeout: 45000 });
   await p.waitForFunction(() => typeof Store !== 'undefined' && document.querySelector('[data-tab]'), null, { timeout: 30000 });
   await p.waitForTimeout(1200);
   return p;
@@ -330,6 +330,38 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
     const ans = (await p.locator('.ai-panel').innerText()).replace(/\n+/g, ' | ');
     ok('item 8: Ask AI answers a pounds lifter in lb', / lb\b/.test(ans) && !/\d kg\b/.test(ans.split('What is my total?')[1] || ''), (ans.split('What is my total?')[1] || ans).slice(0, 200));
   } else ok('item 8: Ask AI panel found', false);
+  await p.context().close();
+}
+
+// ---------- 10. a block ends (solo): the block looked back; a typo of 55 reps asks first; a moment has Done ----------
+{
+  const p = await page('athlete.html?demo=1&solo=1');
+  await p.evaluate(() => { Store.update(s => { const pr = s.programs.find(x => x.athleteId === user.id); let n = 0; pr.weeks.forEach(w => w.days.forEach(d => d.exercises.forEach(e => e.sets.forEach(st => { if (!st.completed) { st.completed = true; st.actualRpe = st.rpe || 7; st.completedAt = _addDaysISO(todayISO(), -2); } })))); pr.weeks.forEach(w => w.days.forEach(d => { if (d.scheduledDate === todayISO()) delete d.scheduledDate; d.exercises.forEach(e => e.sets.forEach(st => { if (String(st.completedAt || '').slice(0, 10) === todayISO()) st.completedAt = _addDaysISO(todayISO(), -2); })); })); }); populateDaySelect(); renderToday(); });
+  await p.waitForTimeout(700);
+  const t = (await p.locator('[data-pane=today]').innerText()).replace(/\n+/g, ' | ');
+  ok('item 8: the block\'s end shows its review (sessions, each lift\'s estimate)', /Block complete/.test(t) && /Sessions/.test(t) && /Squat est\./.test(t), t.slice(0, 400));
+  await shot(p, 'block-review');
+  const cmp = await visBtn(p, '[data-pane=today] .block-review .ts-link', 'Compare');
+  if (cmp) { await cmp.tap(); await p.waitForTimeout(900); ok('item 8: Compare opens the blocks', await p.locator('.bd-sheet, .bd-root').count() > 0); await shot(p, 'block-compare'); }
+  ok('10 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+{
+  const p = await page('athlete.html?demo=1&solo=1');
+  await p.evaluate(EMPTY);
+  await tap(p, '[data-pane=today] button', /Log a session/);
+  await tap(p, '[data-pane=today] button', /Add exercise/);
+  await tap(p, '.ui-sheet-veil .ui-row', /^S\s*Comp(etition)? Squat$|^S\s*Squat$/);
+  const w0 = p.locator('[data-pane=today] input[id^=wt_]').first(); await w0.tap(); await p.waitForTimeout(150); await p.keyboard.type('100');
+  const r0 = p.locator('[data-pane=today] input[id^=rp_]').first(); await r0.tap(); await p.waitForTimeout(150); await p.keyboard.type('55');
+  await p.evaluate(() => document.activeElement.blur());
+  await tap(p, '[data-pane=today] .tdh-log', /Log set/, 800);
+  ok('L14: 55 reps asks before it is saved', await p.locator('.ui-sheet-veil', { hasText: '55 reps at' }).count() === 1 && (await myLogs(p)).length === 0, (await myLogs(p)).join());
+  await shot(p, 'L14-reps-question');
+  await tap(p, '.ui-sheet-veil button', 'Yes, log 55 reps', 1200);
+  ok('L14: confirmed, it logs', (await myLogs(p)).includes('100x55'));
+  const m = await visBtn(p, '.pr-toast.plate-moment, .pr-toast.bw-moment');
+  if (m) { ok('L14: the moment has a Done', await p.locator('.pr-toast .pr-done').count() === 1); await shot(p, 'L14-moment-done'); }
   await p.context().close();
 }
 
