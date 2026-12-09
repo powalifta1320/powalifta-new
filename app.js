@@ -2822,7 +2822,7 @@ async function iapBuy(productId, btn) {
     const res = await PowaNative.iapPurchase(productId, u.id);
     if (res.state === 'cancelled') { done(); return; }
     if (res.state === 'pending') { done(); toast('Purchase pending approval. Your plan switches on once it\'s approved.'); return; }
-    if (res.state !== 'purchased' || !res.jws) { done(); toast('Purchase didn\'t complete: nothing was charged.'); return; }
+    if (res.state !== 'purchased' || !res.jws) { done(); iapFailNote(res, productId); return; }
     if (btn) btn.textContent = 'Activating…';
     // What the device is entitled to now is the truth: an upgrade applies at once, a
     // downgrade only at renewal (StoreKit may hand back the new, lower plan's transaction).
@@ -2855,8 +2855,28 @@ async function iapBuy(productId, btn) {
       syncAppleEntitlements(true);
     }
   } catch (e) {
-    done(); toast('Purchase failed: nothing was charged.');
+    done(); iapFailNote({ state: 'error', message: String((e && e.message) || e) }, productId);
   }
+}
+
+// A purchase the App Store refused before it began (9 Dec: 1.5 said only "Purchase didn't complete", with Apple's
+// sheet never shown, so nobody could tell why). Says what Apple answered, and keeps it on record (error-log.js,
+// forwarded to client_errors) so the reason can be read without the phone.
+function iapFailNote(res, productId) {
+  toast(iapFailText(res), 7000);
+  try { if (window.__powaWarn) window.__powaWarn('iap purchase refused: ' + String((res && res.message) || (res && res.state) || 'no answer').slice(0, 200), { productId, state: res && res.state, message: (res && res.message) || null }); } catch (e) {}
+}
+// Pure: the purchase's answer (PowaNative.iapPurchase, StoreKitPlugin.swift purchase) in words. Nothing is charged
+// in any of these: Apple only charges on a completed purchase.
+function iapFailText(res) {
+  const m = String((res && res.message) || '');
+  if (/unknown_product/.test(m)) return 'This plan isn\'t on sale in your App Store country right now. Nothing was charged.';
+  if (/unverified/.test(m)) return 'The App Store couldn\'t verify the purchase. Nothing was charged.';
+  if (/appAccountToken/.test(m)) return 'The purchase couldn\'t start. Log out and back in, then try again. Nothing was charged.';
+  if (/^unavailable$/.test(m) || (res && res.state === 'unavailable')) return 'In-app purchases need iOS 15 or later. Nothing was charged.';
+  const apple = /purchase_failed:\s*(.+)$/.exec(m);
+  if (apple && apple[1].trim()) return 'The App Store said: ' + apple[1].trim().replace(/\.?$/, '.') + ' Nothing was charged.';
+  return 'Purchase didn\'t complete: nothing was charged.' + (m ? ' (' + m.slice(0, 80) + ')' : '');
 }
 
 // After buying the same plan with the other billing: true while the Apple ID still holds the

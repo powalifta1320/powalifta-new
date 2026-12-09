@@ -1023,6 +1023,16 @@ test('App Store paywall: says which failure it hit', () => {
     requested: ['a', 'b', 'c'], returned: [], products: [] }), 'Store: Production · GBR · payments allowed · asked 3, got 0');
   eq(iapDiagnosticText({ products: [plan], error: 'boom' }), 'Store: unknown · no storefront · payments allowed · asked 0, got 1 · boom');
 });
+test('App Store purchase refused: says what Apple answered (9 Dec: 1.5 said only "didn\'t complete")', () => {
+  eq(iapFailText({ state: 'error', message: 'purchase_failed: You can’t make purchases at this time' }), 'The App Store said: You can’t make purchases at this time. Nothing was charged.');
+  eq(iapFailText({ state: 'error', message: 'purchase_failed: Cannot connect to iTunes Store.' }), 'The App Store said: Cannot connect to iTunes Store. Nothing was charged.');
+  eq(iapFailText({ state: 'error', message: 'unknown_product' }), 'This plan isn\'t on sale in your App Store country right now. Nothing was charged.');
+  eq(iapFailText({ state: 'error', message: 'unverified' }), 'The App Store couldn\'t verify the purchase. Nothing was charged.');
+  eq(iapFailText({ state: 'error', message: 'appAccountToken required' }), 'The purchase couldn\'t start. Log out and back in, then try again. Nothing was charged.');
+  eq(iapFailText({ state: 'unavailable' }), 'In-app purchases need iOS 15 or later. Nothing was charged.');
+  eq(iapFailText({ state: 'error', message: 'unknown_state' }), 'Purchase didn\'t complete: nothing was charged. (unknown_state)');
+  eq(iapFailText(null), 'Purchase didn\'t complete: nothing was charged.');
+});
 test('apple health: weigh-ins in, workouts out, recovery', () => {
   const H = window.PowaHealthJS;
   // weigh-ins: the last reading of each day; new days come in, a different weight asks once
