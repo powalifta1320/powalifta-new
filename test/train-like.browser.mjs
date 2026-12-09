@@ -109,6 +109,18 @@ for (const theme of ['dark', 'light']) {
   await ctx.close();
 }
 
+{ // the homepage's programs band: a published lifter's name (the read answered here) shows the band with Train like
+  const { p, ctx } = await page({ label: 'home' });
+  await p.route(/featured_lifters/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ name: 'Mara Quill' }, { name: '<b>Juno</b>' }]) }));
+  await p.route(/marketplace_programs/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await p.goto(BASE + '/index.html?home=1', { waitUntil: 'load' });
+  await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await p.waitForFunction(() => { const t = document.getElementById('tlTeaser'); return t && !t.hidden; }, null, { timeout: 15000 }).catch(() => {});
+  const h = await p.evaluate(() => { const t = document.getElementById('tlTeaser'), band = document.getElementById('marketplace-teaser'); return { txt: t && t.textContent, html: t && t.innerHTML, shown: !!band && getComputedStyle(band).display !== 'none' }; });
+  ok('homepage: the band names the Train like lifters (as text) and shows', h.shown && h.txt === ' Train like Mara Quill and <b>Juno</b>.' && !/<b>/.test(h.html), JSON.stringify(h));
+  await ctx.close();
+}
+
 // ---------------------------------------------------------------- the lifter app, coached (athlete.html?demo=1)
 async function openShop(p, q) {
   await p.goto(BASE + '/athlete.html?' + q + '&tab=marketplace', { waitUntil: 'load' });

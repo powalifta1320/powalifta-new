@@ -191,12 +191,32 @@
       .catch(function () {});
   }
   try { var mp0 = JSON.parse(sessionStorage.getItem(MP_KEY) || 'null'); if (mp0 && Date.now() - mp0.at < 600000 && mp0.n >= 3) H.classList.add('has-programs'); } catch (e) {}
+  /* Train like (train-like.js, TLX-03): the same light read for up to three published featured lifters, at the same
+     moment. Any at all shows the band with "Train like <names>" (has-train-like), even before three programs. Their
+     names are the only thing read; before sql/migration-train-like-2026-12-10.sql runs the read fails and nothing
+     changes. */
+  function trainLikeNames() {
+    if (!window.fetch) return;
+    var sb = 'https://cxnotrikxvzncupswvio.supabase.co', key = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN4bm90cmlreHZ6bmN1cHN3dmlvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc3OTgwNDAsImV4cCI6MjA5MzM3NDA0MH0.fLl1sXdHnI8IeKUIKOB9Sh0HVATCdshcLXZs5oKuCuU';
+    fetch(sb + '/rest/v1/featured_lifters?select=name&is_published=eq.true&order=name&limit=3', { headers: { apikey: key, Authorization: 'Bearer ' + key }, credentials: 'omit' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (rows) {
+        var out = $('#tlTeaser');
+        if (!out || !Array.isArray(rows) || !rows.length) return;
+        var names = rows.map(function (r) { return String(r.name || '').trim(); }).filter(Boolean);
+        if (!names.length) return;
+        out.textContent = ' Train like ' + (names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0]) + '.';
+        out.hidden = false;
+        H.classList.add('has-train-like');
+      })
+      .catch(function () {});
+  }
   function countWhenNear() {
     var near = $('#start') || $('footer.foot');
-    if (!near || !('IntersectionObserver' in window)) { setTimeout(programsCount, 4000); return; }
+    if (!near || !('IntersectionObserver' in window)) { setTimeout(function () { programsCount(); trainLikeNames(); }, 4000); return; }
     var mpIO = new IntersectionObserver(function (es) {
       if (!es.some(function (e) { return e.isIntersecting; })) return;
-      mpIO.disconnect(); programsCount();
+      mpIO.disconnect(); programsCount(); trainLikeNames();
     }, { rootMargin: '0px 0px 1600px 0px' });
     mpIO.observe(near);
   }
