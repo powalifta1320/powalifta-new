@@ -120,6 +120,7 @@
 <script src="desk-program.js"></script>
 <script src="lifter-program.js"></script><!-- PROGRAM BUILDER: the solo lifter's editor, its pure round trip (tests "lifter program") -->
 <script src="program-shelf.js"></script><!-- PROGRAM SHELF: the fixed programs and the checker (tests "program shelf") -->
+<script src="coach-template-fit.js"></script><!-- A TEMPLATE FITTED TO THE LIFTER (tests "a template fitted to the lifter") -->
 <script src="notify.js"></script>
 <script src="daily-check.js"></script><!-- MORNING CHECK: its pure core (tests "daily check") -->
 <script src="coach-you.js"></script>
@@ -13017,6 +13018,80 @@ group('lifter daily (lifter-daily.js)');
     const L = (d, lift, w, rpe, e) => ({ date: d, lift, weight: w, reps: 3, rpe, e1rmComp: e });
     const r = LD.weekLookBack([L('2026-12-07', 'squat', 150, 8, 170), L('2026-12-09', 'squat', 155, 8, 175), L('2026-12-09', 'bench', 100, 0, 0), L('2026-12-01', 'squat', 145, 8, 168)], '2026-12-07', _addDaysISO);
     eq(r.sessions, 2); eq(r.sets, 3); eq(r.best[0].weight, 155); eq(r.moved[0].delta, 7);
+  });
+})();
+
+group('a template fitted to the lifter (coach-template-fit.js, WIDE-C01)');
+(() => {
+  const TF = window.TemplateFit || globalThis.TemplateFit;
+  const R = (kg) => Math.round(kg / 2.5) * 2.5;
+  const S = (w, r, rpe, x) => Object.assign({ weight: w, reps: r, rpe: rpe, completed: false }, x || {});
+  const block = () => [{ number: 1, days: [{ name: 'Day 1', exercises: [
+    { lift: 'squat', variant: 'Competition', sets: [S(155, 5, 8), S(155, 5, 8), S(155, 5, 8)] },
+    { lift: 'bench', variant: 'Competition', sets: [S(100, 5, 8, { weightHi: 105 })] },
+    { lift: 'bench', variant: 'Close-grip', sets: [S(85, 8, 7)] },
+    { lift: 'squat', variant: 'Pause', sets: [S(130, 3, null, { pct: 70 })] },
+    { lift: 'other', exerciseName: 'Lat pulldown', sets: [S(60, 10, 8)] },
+    { lift: 'other', exerciseName: 'Plank', sets: [S(0, 1, null)] }] }] }];
+  const REF = { squat: 215, bench: 140, deadlift: 260 }, HANNAH = { squat: 91, bench: 55, deadlift: 114 };
+  test('the audit\'s case: a 91 kg squatter no longer gets 3x5 at 155 kg', () => {
+    const w = block();
+    const r = TF.fit(w, { ref: REF, max: HANNAH, round: R });
+    const ex = w[0].days[0].exercises;
+    eq(ex[0].sets.map(s => s.weight).join(','), '65,65,65', 'squat 155 x 91/215, to the plate');
+    eq(ex[1].sets[0].weight, 40); eq(ex[1].sets[0].weightHi, 40 < R(105 * 55 / 140) ? R(105 * 55 / 140) : undefined);
+    eq(ex[2].sets[0].weight, 32.5, 'a variant scales by its lift');
+    eq(ex[3].sets[0].weight, 130, 'a % set waits for applyPctLoads (the lifter has a squat max)');
+    eq(ex[4].sets[0].weight, R(60 * ((91 / 215 + 55 / 140 + 114 / 260) / 3)), 'an accessory follows the main lifts\' average');
+    eq(ex[5].sets[0].weight, 0, 'nothing to scale stays nothing');
+    eq(r.scaled, 6); eq(r.cleared, 0);
+  });
+  test('reps, RPE and set fields are never touched; a logged set is never rescaled', () => {
+    const w = block();
+    w[0].days[0].exercises[0].sets[0].completed = true;
+    w[0].days[0].exercises[0].sets[1].tempo = '3-1-0';
+    TF.fit(w, { ref: REF, max: HANNAH, round: R });
+    const sq = w[0].days[0].exercises[0].sets;
+    eq(sq[0].weight, 155, 'logged'); eq(sq[1].reps, 5); eq(sq[1].rpe, 8); eq(sq[1].tempo, '3-1-0');
+  });
+  test('no reference: clear (reps and RPE stay) or keep, as the coach chose; never silent scaling', () => {
+    const a = block(); const ra = TF.fit(a, { ref: null, max: HANNAH, fallback: 'clear', round: R });
+    eq(a[0].days[0].exercises[0].sets[0].weight, 0); eq(a[0].days[0].exercises[0].sets[0].rpe, 8); eq(a[0].days[0].exercises[1].sets[0].weightHi, undefined);
+    assert(ra.cleared >= 5 && ra.scaled === 0, JSON.stringify(ra));
+    const b = block(); const rb = TF.fit(b, { ref: null, max: HANNAH, fallback: 'keep', round: R });
+    eq(b[0].days[0].exercises[0].sets[0].weight, 155); assert(rb.kept >= 5 && rb.scaled === 0, JSON.stringify(rb));
+    eq(TF.fit(block(), { ref: null, max: HANNAH, round: R }).scaled, 0, 'the default is clear');
+  });
+  test('a lift the template has no reference for follows the choice; the others still scale', () => {
+    const w = block();
+    TF.fit(w, { ref: { squat: 215 }, max: HANNAH, fallback: 'clear', round: R });
+    eq(w[0].days[0].exercises[0].sets[0].weight, 65); eq(w[0].days[0].exercises[1].sets[0].weight, 0);
+  });
+  test('a heavy lifter gets heavier loads, never under the bar for a main lift', () => {
+    const w = block(); TF.fit(w, { ref: REF, max: { squat: 300, bench: 200, deadlift: 340 }, round: R });
+    eq(w[0].days[0].exercises[0].sets[0].weight, R(155 * 300 / 215));
+    const t = [{ number: 1, days: [{ exercises: [{ lift: 'bench', sets: [S(40, 10, 6)] }] }] }];
+    TF.fit(t, { ref: { bench: 140 }, max: { bench: 30 }, round: R });
+    eq(t[0].days[0].exercises[0].sets[0].weight, 20, 'the bar, not 7.5 kg');
+  });
+  test('refMaxes reads the template\'s reference; hasKgLoads sees kilos, not % alone', () => {
+    eq(TF.refMaxes({ payload: { reference1RMs: { squat: 200, bench: 0 } } }).squat, 200);
+    eq(TF.refMaxes({ payload: { reference1RMs: { bench: 0 } } }), null); eq(TF.refMaxes({ payload: {} }), null);
+    eq(TF.hasKgLoads(block()), true);
+    eq(TF.hasKgLoads([{ days: [{ exercises: [{ lift: 'squat', sets: [S(130, 3, null, { pct: 70 })] }] }] }]), false);
+  });
+  test('changes lists each exercise once, from and to; overMax flags loads past the lifter\'s max', () => {
+    const before = block(), after = block();
+    TF.fit(after, { ref: REF, max: HANNAH, round: R });
+    const c = TF.changes(before, after, e => e.exerciseName || e.variant + ' ' + e.lift);
+    eq(c[0].name, 'Competition squat'); eq(c[0].from, 155); eq(c[0].to, 65); eq(c[0].sets, 3);
+    eq(c.some(x => x.name === 'Plank'), false);
+    const kept = block(); TF.fit(kept, { fallback: 'keep', round: R });
+    const o = TF.overMax(kept, HANNAH, (l, v) => v === 'Close-grip' ? 1.05 : 1);
+    eq(o.map(x => x.lift + ':' + x.kg).join(','), 'squat:155,bench:105,bench:85,squat:130');
+    eq(o[0].max, 91); eq(o[0].week, 1);
+    after[0].days[0].exercises[3].sets[0].weight = R(91 * 0.7);   // what applyPctLoads gives the 70% set
+    eq(TF.overMax(after, HANNAH, () => 1).length, 0, 'the fitted block is under her max');
   });
 })();
 

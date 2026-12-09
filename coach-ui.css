@@ -1950,6 +1950,10 @@ html[data-theme="light"] .prg-root.is-desk .prg-rule.is-drag { background: #fff;
 .rb-who { animation: chRise 320ms cubic-bezier(0.23, 1, 0.32, 1) calc(var(--i, 0) * 40ms) backwards; }
 /* the phone: the picker and the preview are sheets */
 .rb-sheet .rb-pick { margin: 4px 0 16px; }
+/* A template's review (coach.html openTemplateReview, WIDE-C01): the choice for kilos with no reference, above the list */
+.tf-seg { margin: 4px 0 4px; }
+.tf-seg button { padding: 0 12px; }
+.tf-sheet .tf-list { margin-bottom: 16px; }
 .rb-sheet .rb-prow { width: 100%; min-height: 56px; text-align: left; }
 .rb-sheet .rb-prow .ui-row-title { font-size: 16px; }
 .rb-sheet .rb-prow .ui-row-sub { font-size: 15px; }

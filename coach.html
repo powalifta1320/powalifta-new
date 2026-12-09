@@ -410,6 +410,8 @@
 <script src="coach-report.js"></script><!-- The coach's week: one core for Last week's report, the Monday push + email and the Thursday check (a byte-identical copy runs in the send-weekly-digest edge function) -->
 <script src="coach-report-ui.js"></script><!-- Last week's report: a sheet on the phone, a card on the laptop (Today › This week, Lifters › This week, Settings › Notifications, the Monday push ?report=week) -->
 <script src="block-dna.js"></script><!-- Block DNA: every block's fingerprint and two blocks compared (BlockDNA; the desk's Blocks, the lifter page's Blocks link) -->
+<script src="program-shelf.js"></script><!-- The program checker (PowaShelf.checkProgram): a template's review lists its problems as warnings to the coach -->
+<script src="coach-template-fit.js"></script><!-- A template's loads fitted to the lifter who gets it (TemplateFit; WIDE-C01) -->
 <script src="reuse-block.js"></script><!-- Reuse a block: give a good block to other lifters, scaled to their maxes (ReuseBlock; from Block DNA on the desk and the phone) -->
 <script src="progression.js"></script><!-- Progression rules: how next week moves, in the coach's words (ProgressionUI; Settings on the desk, You › Progression rules on the phone) -->
 <script src="clients.js"></script><!-- Clients + payments and the intake: the pure helpers (window.Clients) for the coach's clients page and a lifter's About -->
@@ -4996,6 +4998,13 @@ async function confirmSaveTemplate() {
 }
 // The template a program saves as: its weeks, days, sets (loads as planned), notes and set fields. The modal
 // above and the phone's own sheet (coach-program.js) both save through it. → the template.
+// The maxes the block was written from (its own, else the lifter's best e1RM, else the intake): kept with the
+// template so its kilos can be scaled to whoever gets it (WIDE-C01). → { squat, bench, deadlift } (known ones) | null
+function templateRefMaxes(prog) {
+  const out = {};
+  ['squat', 'bench', 'deadlift'].forEach(l => { const m = typeof programMaxKg === 'function' ? programMaxKg(prog, prog && prog.athleteId, l) : 0; if (m > 0) out[l] = Math.round(m * 10) / 10; });
+  return Object.keys(out).length ? out : null;
+}
 async function saveProgramAsTemplate(prog, name) {
   const newId = uid('tpl');
   const tpl = {
@@ -5010,7 +5019,7 @@ async function saveProgramAsTemplate(prog, name) {
           sets: ex.sets.map(set => ({ weight: planWeight(set), reps: set.reps, rpe: set.rpe, tempo: set.tempo || '', ...rxOf(set) }))
         }))
       }))
-    })), setFields: prog.setFields || null }
+    })), setFields: prog.setFields || null, reference1RMs: templateRefMaxes(prog) }
   };
   Store.update(s => { s.programTemplates = s.programTemplates || []; s.programTemplates.push(tpl); });
   await persistAddTemplate(tpl);
@@ -5074,7 +5083,9 @@ function toggleApplyTplAll() {
 // Build a fresh program payload from a template for one athlete. Reuses the
 // athlete's existing program id when present so the DB upsert (onConflict=
 // athlete_id) keeps the same row. Pure-ish: only reads Store for the id.
-function buildProgramFromTemplate(tpl, athleteId) {
+// fit (WIDE-C01): { fallback: 'clear' | 'keep' }: the template's kilos are scaled from the maxes it was written
+// for to this lifter's (coach-template-fit.js); a lift with no reference max follows fallback.
+function buildProgramFromTemplate(tpl, athleteId, fit) {
   const existing = Store.get().programs.find(p => p.athleteId === athleteId);
   const programId = existing ? existing.id : uid('prog');
   const weeks = tpl.payload.weeks.map(wk => ({
@@ -5088,6 +5099,8 @@ function buildProgramFromTemplate(tpl, athleteId) {
       }))
     }))
   }));
+  // A template's kilos were someone else's: scaled to this lifter, else cleared or kept as the coach chose.
+  if (fit && window.TemplateFit) TemplateFit.fit(weeks, { ref: TemplateFit.refMaxes(tpl), max: templateLifterMaxes(athleteId), fallback: fit.fallback, round: _roundToPlate });
   // A template written in % gets this athlete's loads from their own maxes (the coach's, if set).
   applyPctLoads(weeks, athleteId, undefined, existing && existing.maxes);
   return { id: programId, athleteId: athleteId, coachId: user.id, name: tpl.name, weeks, maxes: existing ? existing.maxes || null : null,
@@ -5101,16 +5114,149 @@ async function confirmApplyTemplate() {
 // A template given to these lifters (ids): the modal above and the phone's own sheet (coach-program.js) both
 // apply through it. opts.noun names them in the toast (lifters, on both); opts.beforeToast
 // runs once the programs are saved (the modal closes there, as it always did).
+// The lifter's own maxes, the way their % sets are worked out (program maxes, best e1RM, intake).
+function templateLifterMaxes(athleteId) {
+  const p = Store.get().programs.find(x => x.athleteId === athleteId);
+  const out = {};
+  ['squat', 'bench', 'deadlift'].forEach(l => { out[l] = programMaxKg(p, athleteId, l) || 0; });
+  return out;
+}
+function _tplExName(e) {
+  if (e.exerciseName) return e.exerciseName;
+  const base = (typeof LIFT_LABELS !== 'undefined' && LIFT_LABELS[e.lift]) || e.lift || 'Exercise';
+  return e.variant && e.variant !== 'Competition' ? e.variant + ' ' + String(base).toLowerCase() : base;
+}
+// What the review shows for one lifter: the block as it will be sent, the loads that changed, the ones over
+// their max, and the program checker's problems (program-shelf.js checkProgram: warnings, the coach may override).
+function templateReviewFor(tpl, aid, fallback) {
+  const a = (Store.get().athletes || []).find(x => x.id === aid) || { id: aid, name: 'Lifter' };
+  const prog = buildProgramFromTemplate(tpl, aid, { fallback });
+  const max = templateLifterMaxes(aid);
+  const ref = TemplateFit.refMaxes(tpl);
+  const changes = TemplateFit.changes(tpl.payload.weeks, prog.weeks, _tplExName);
+  const over = TemplateFit.overMax(prog.weeks, max, typeof multiplierFor === 'function' ? multiplierFor : null, _tplExName);
+  let problems = [];
+  try {
+    if (window.PowaShelf && PowaShelf.checkProgram) {
+      const e1 = {}; ['squat', 'bench', 'deadlift'].forEach(l => { if (max[l] > 0) e1[l] = max[l]; });
+      problems = PowaShelf.checkProgram(prog, { e1rms: e1, stepKg: loadStepKg(getUnit() === 'lbs' ? 'lbs' : 'kg') }).filter(p => p.code !== 'over-max');   // over-max is listed above, lift by lift
+    }
+  } catch (e) { problems = []; }
+  const hasProg = Store.get().programs.some(p => p.athleteId === aid);
+  return { athlete: a, prog, max, ref, changes, over, problems, hasProg };
+}
+// Apply a template to these lifters, after the coach has seen what each one gets (WIDE-C01): the loads worked
+// out for them, anything over their max, the checker's warnings. One crimson action sends; Undo puts back what
+// they had. Nothing is saved or sent before that click.
 async function applyTemplateToLifters(tpl, ids, opts) {
   opts = opts || {};
-  const noun = opts.noun || 'lifters';
   if (!tpl || !ids || !ids.length) return;
-  // Build all programs first, then commit to the Store in a single update so the
-  // roster/program panes re-render once. Each athlete's existing program (if any)
-  // is replaced by id, matching the single-athlete behaviour.
+  if (!window.TemplateFit) return commitTemplateToLifters(tpl, ids.map(aid => buildProgramFromTemplate(tpl, aid)), opts);
+  if (opts.beforeToast) { opts.beforeToast(); opts = Object.assign({}, opts, { beforeToast: null }); }   // the picker closes; the review takes over
+  openTemplateReview(tpl, ids, opts);
+}
+function openTemplateReview(tpl, ids, opts) {
+  const ref = TemplateFit.refMaxes(tpl);
+  const ask = !ref && TemplateFit.hasKgLoads(tpl.payload.weeks);   // someone else's kilos and nothing to scale them by
+  let fallback = 'clear';
+  const firstOf = (n) => String(n || 'them').trim().split(/\s+/)[0];
+  const kgTxt = (kg) => kg > 0 ? formatWeight(kg) : 'no load';
+  const who = ids.length === 1 ? firstOf(((Store.get().athletes || []).find(a => a.id === ids[0]) || {}).name) : ids.length + ' lifters';
+  const desk = typeof isDesk === 'function' && isDesk();
+  let reviews = [];
+  const body = el('div', { class: 'tf-body' });
+  const lead = el('p', { class: desk ? 'ds-pv-sub' : 'ui-sheet-sub' });
+  const paint = () => {
+    reviews = ids.map(aid => templateReviewFor(tpl, aid, fallback));
+    lead.textContent = ref ? 'Loads worked out from each lifter\'s own maxes. Nothing is sent until you send it.'
+      : ask ? 'This template was saved without the maxes it was written for, so its kilos can\'t be worked out for anyone else. Nothing is sent until you send it.'
+      : 'Loads by % and RPE, worked out from each lifter\'s maxes. Nothing is sent until you send it.';
+    body.innerHTML = '';
+    if (ask) {
+      const seg = el('div', { class: 'ui-seg tf-seg', role: 'radiogroup', 'aria-label': 'The template\'s kilos' });
+      [['clear', 'Clear the loads, keep reps and RPE'], ['keep', 'Keep the kilos as written']].forEach(([k, label]) => {
+        const b = el('button', { type: 'button', class: fallback === k ? 'on' : '', role: 'radio', 'aria-checked': String(fallback === k) }, label);
+        b.addEventListener('click', () => { if (fallback !== k) { fallback = k; paint(); } });
+        seg.appendChild(b);
+      });
+      body.appendChild(seg);
+    }
+    const list = el('div', { class: 'rb-list tf-list' });
+    reviews.forEach((r, i) => {
+      const card = el('div', { class: 'rb-who', style: '--i:' + i });
+      const head = el('div', { class: 'rb-head' });
+      if (desk && typeof dkAv === 'function') head.appendChild(dkAv(r.athlete, 'is-sm'));
+      head.appendChild(el('b', { class: 'rb-name' }, r.athlete.name || 'Lifter'));
+      card.appendChild(head);
+      const lines = el('div', { class: 'rb-tops' });
+      const dot = (lift) => el('i', { class: 'rb-dot' + (lift === 'squat' ? ' l-sq' : lift === 'bench' ? ' l-be' : lift === 'deadlift' ? ' l-dl' : ''), 'aria-hidden': 'true' });
+      if (!r.changes.length) lines.appendChild(el('p', { class: 'rb-line is-quiet' }, ask && fallback === 'keep' ? 'Every load as written' : 'No load changes'));
+      r.changes.slice(0, 8).forEach(c => {
+        const ln = el('p', { class: 'rb-line tf-ch' });
+        ln.appendChild(dot(c.lift));
+        ln.appendChild(el('span', {}, c.name + ': ' + kgTxt(c.from) + ' → ' + (c.to > 0 ? kgTxt(c.to) : 'by RPE') + (c.sets > 1 ? ' (' + c.sets + ' sets)' : '')));
+        lines.appendChild(ln);
+      });
+      if (r.changes.length > 8) lines.appendChild(el('p', { class: 'rb-line is-quiet' }, 'and ' + (r.changes.length - 8) + ' more exercises the same way'));
+      card.appendChild(lines);
+      const ml = ['squat', 'bench', 'deadlift'].filter(l => r.max[l] > 0).map(l => l.charAt(0).toUpperCase() + l.slice(1) + ' ' + formatWeight(Math.round(r.max[l])));
+      card.appendChild(el('p', { class: 'rb-note' }, (ml.length ? firstOf(r.athlete.name) + '\'s maxes: ' + ml.join(', ') : 'No maxes for ' + firstOf(r.athlete.name) + ' yet: % sets go by RPE until there is one') + (r.hasProg ? '. Replaces the current block; anything logged in it is kept in past blocks.' : '')));
+      const warn = (t) => { const x = el('p', { class: 'rb-warn tf-warn' }); x.appendChild(el('i', { class: 'rb-wdot', 'aria-hidden': 'true' })); x.appendChild(el('span', {}, t)); card.appendChild(x); };
+      // Over their max: one line per exercise, its heaviest load (weeks listed), so it reads, not a wall.
+      const ov = {}; r.over.forEach(o => { const k = o.name; if (!ov[k]) ov[k] = { o, weeks: [] }; if (o.kg > ov[k].o.kg) ov[k].o = o; if (ov[k].weeks.indexOf(o.week) < 0) ov[k].weeks.push(o.week); });
+      Object.keys(ov).forEach(k => { const x = ov[k]; warn('Over ' + firstOf(r.athlete.name) + '\'s max: ' + x.o.name + ' up to ' + kgTxt(x.o.kg) + ' (max about ' + kgTxt(Math.round(x.o.max)) + '), week' + (x.weeks.length > 1 ? 's ' + x.weeks.join(', ') : ' ' + x.weeks[0])); });
+      // The checker, one line per kind of problem (its first case, and how many more).
+      const kinds = {}; r.problems.forEach(p => { if (r.over.length && p.code === 'rpe-load') return; (kinds[p.code] = kinds[p.code] || []).push(p); });
+      Object.keys(kinds).slice(0, 3).forEach(k => warn(kinds[k][0].msg + (kinds[k].length > 1 ? ' And ' + (kinds[k].length - 1) + ' more like it.' : '')));
+      if (Object.keys(kinds).length > 3) warn('The program check flagged ' + (Object.keys(kinds).length - 3) + ' more kinds of thing');
+      list.appendChild(card);
+    });
+    body.appendChild(list);
+  };
+  paint();
+  const send = () => commitTemplateToLifters(tpl, reviews.map(r => r.prog), opts);
+  const title = (tpl.name || 'Template') + ' for ' + who;
+  const goLabel = 'Send to ' + who;
+  if (desk && typeof dkBtn === 'function') {
+    const veil = el('div', { class: 'dk-veil' });
+    const box = el('div', { class: 'dk-modal rb-modal tf-modal cl-root', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tfTitle' });
+    box.appendChild(el('h2', { class: 'dk-modal-title', id: 'tfTitle' }, title));
+    box.appendChild(lead);
+    box.appendChild(body);
+    const row = el('div', { class: 'dk-modal-actions' });
+    const close = () => { document.removeEventListener('keydown', onKey, true); veil.remove(); };
+    const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } };
+    row.appendChild(dkBtn('Cancel', { onClick: close }));
+    row.appendChild(dkBtn(goLabel, { primary: true, onClick: () => { close(); send(); } }));
+    box.appendChild(row);
+    veil.appendChild(box);
+    veil.addEventListener('mousedown', (e) => { if (e.target === veil) close(); });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(veil);
+    const go = row.querySelector('.is-primary'); if (go) go.focus();
+  } else {
+    uiSheet(title, (sheet, close) => {
+      sheet.appendChild(lead);
+      sheet.appendChild(body);
+      const go = el('button', { type: 'button', class: 'btn btn-primary btn-lg btn-block rb-go' }, goLabel);
+      go.addEventListener('click', () => { close(); send(); });
+      sheet.appendChild(go);
+      const back = el('button', { type: 'button', class: 'ui-text-btn rb-back' }, 'Cancel');
+      back.addEventListener('click', close);
+      sheet.appendChild(back);
+    }, { cls: 'rb-sheet tf-sheet cl-root' });
+  }
+}
+// Save the reviewed programs, then a toast with Undo (their block as it was, and no new past block).
+async function commitTemplateToLifters(tpl, built, opts) {
+  opts = opts || {};
+  const noun = opts.noun || 'lifters';
+  const ids = built.map(p => p.athleteId);
+  const before = ids.map(aid => { const p = Store.get().programs.find(x => x.athleteId === aid); return p ? JSON.parse(JSON.stringify(p)) : null; });
+  const blocksBefore = new Set((Store.get().programBlocks || []).map(b => b.id));
   // Programs with logged training are kept as past blocks before the template replaces them.
   for (const aid of ids) { const ex = Store.get().programs.find(p => p.athleteId === aid); if (ex) await archiveProgramIfTrained(ex); }
-  const built = ids.map(aid => buildProgramFromTemplate(tpl, aid));
+  const kept = (Store.get().programBlocks || []).filter(b => !blocksBefore.has(b.id)).map(b => b.id);
   Store.update(s => {
     s.programs = s.programs.filter(p => !ids.includes(p.athleteId));
     built.forEach(p => s.programs.push(p));
@@ -5124,8 +5270,28 @@ async function applyTemplateToLifters(tpl, ids, opts) {
     }
   }
   if (opts.beforeToast) opts.beforeToast();
+  const undo = async () => {
+    Store.update(s => {
+      ids.forEach((aid, i) => {
+        const at = s.programs.findIndex(p => p.athleteId === aid);
+        if (before[i]) { const cur = at >= 0 ? s.programs[at] : null; const back = Object.assign(before[i], cur && cur.rev != null ? { rev: cur.rev } : {}); if (at >= 0) s.programs[at] = back; else s.programs.push(back); }
+        else if (at >= 0) s.programs.splice(at, 1);
+      });
+      if (kept.length) s.programBlocks = (s.programBlocks || []).filter(b => !kept.includes(b.id));
+    });
+    if (!window._demoMode) {
+      for (let i = 0; i < ids.length; i++) {
+        try {
+          if (before[i]) await DB.upsertProgram(Store.get().programs.find(p => p.athleteId === ids[i]));
+          else await DB.deleteProgram(built[i].id);
+        } catch (e) { console.error('undo template →', ids[i], e); }
+      }
+      for (const id of kept) { try { if (DB.deleteProgramBlock) await DB.deleteProgramBlock(id); } catch (e) {} }
+    }
+    toast('Put back as it was');
+  };
   if (failed) toast('Applied to ' + (built.length - failed) + ' of ' + built.length + ' – ' + failed + ' failed');
-  else toast(built.length === 1 ? 'Template applied' : ('Template applied to ' + built.length + ' ' + noun));
+  else toastAction(built.length === 1 ? (tpl.name || 'Template') + ' sent' : ((tpl.name || 'Template') + ' sent to ' + built.length + ' ' + noun), 'Undo', undo, 7000);
 
   // Jump to the builder focused on the first athlete we just assigned.
   const firstId = ids[0];
