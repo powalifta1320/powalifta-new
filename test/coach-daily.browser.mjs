@@ -5,6 +5,7 @@
 //   2. the five spreadsheet layouts a coach pastes are read as written, a guess says so, and a sheet pasted into the
 //      grid opens Bring a block in with it read (WIDE-C02).
 //   3. Today's jobs (Do first, then Your list) are on the first screen at 1440x900 and 1280x720 (WIDE-C03).
+//   4. a new coach's first run: no promise to type a lifter in; step 3 opens a place to write the block now (WIDE-C05).
 //   Later sections are added below with the audit ids they prove.
 // Needs a static server on the repo root and playwright-core with a Chromium (test/README.md):
 //   python3 -m http.server 4750 --bind 127.0.0.1 &
@@ -141,6 +142,22 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   ok('C03 ' + w + 'x' + h + ': Your list starts on the first screen, before the day and the charts', r.yl < h && r.yl < r.day && r.day < r.team, JSON.stringify({ yl: r.yl, day: r.day, team: r.team }));
   ok('C03 ' + w + 'x' + h + ': pain, the meet, an overshoot and a message waiting are all in view', /Pain/.test(seen) && /Autumn Open is today/.test(seen) && /you wrote 8/.test(seen) && /Wrote you/.test(seen), r.rows.length + ' rows in view');
   ok('C03 ' + w + 'x' + h + ': the four charts are still there', await p.evaluate(() => document.querySelectorAll('.cl-team .cl-card').length >= 4));
+  await p.context().close();
+}
+
+// ---------- 4. WIDE-C05: a new coach's first run promises only what it can do ----------
+{
+  const p = await page('coach.html?demo=1&fresh=1');
+  const t = await p.evaluate(() => (document.querySelector('.dk-gs') || {}).innerText || '');
+  ok('C05 no promise to type a lifter in', !/type them in yourself/i.test(t) && /link, a QR code or an email/.test(t));
+  await click(p, 'button.dk-gs-row', 'first block', 800);
+  const sheet = await p.evaluate(() => (document.querySelector('.ui-sheet-veil') || {}).innerText || '');
+  ok('C05 step 3 opens a place to write the block now (no "invite first" wall)', /Bring your program in/.test(sheet) && /Save as template/.test(sheet) && !/Invite a lifter first/i.test(sheet), sheet.slice(0, 60));
+  await p.fill('.ui-sheet-veil textarea.imp-text', 'Week 1\nDay 1\nSquat 3x5 @7\nBench 4x5 @7');
+  await p.waitForTimeout(300);
+  await click(p, '.ui-sheet-veil button', 'Save as template', 600);
+  ok('C05 the block written before anyone joined is kept as a template', await p.evaluate(() => (Store.get().programTemplates || []).some(t => (t.payload.weeks || []).length === 1)));
+  ok('C05 no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();
 }
 

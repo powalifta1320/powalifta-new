@@ -6593,13 +6593,16 @@ function dkFirstRunSteps() {
   var raw = typeof coachSetupSteps === 'function' ? coachSetupSteps() : [];
   var invited = !!(raw[1] && raw[1].done), hasBlock = !!(raw[0] && raw[0].done);
   var team = dkCoachStyle() === 'team';
-  var writeBlock = function () { _dk.pbMode = 'templates'; deskGo('programs'); };
+  // Nothing can be written for a lifter who hasn't joined (programs belong to a lifter), so the step says what can be
+  // done now: write or paste the block in Bring your program in; it waits as a template and each lifter gets it on
+  // their own maxes when they join (WIDE-C05). The step lands on Templates, where it will be.
+  var writeBlock = function () { _dk.pbMode = 'templates'; deskGo('programs'); if (typeof openSheetImport === 'function') setTimeout(function () { openSheetImport(null); }, 60); };
   return [
     { key: 'add', title: 'Add your first lifter', done: invited, run: function () { openInviteModal(); },
-      sub: invited ? (raw[1].sub || 'Your invite is out. They land here when they sign up.') : 'Invite them with a link, or type them in yourself.' },
+      sub: invited ? (raw[1].sub || 'Your invite is out. They land here when they sign up.') : 'Send them a link, a QR code or an email. They join in a minute.' },
     { key: 'intake', title: 'Read your lifter’s intake', sub: 'Their answers land here the day they join: maxes, injuries, the meet they want.' },
-    { key: 'block', title: team ? 'Write the team’s first block' : 'Write your lifter’s first block', done: hasBlock, run: writeBlock,
-      sub: hasBlock ? 'A template is ready: it goes to them in one tap.' : 'Sets, reps and RPE the way you write them; each lifter gets loads from their own maxes.' },
+    { key: 'block', title: team ? 'Write the team’s first block' : 'Write your first block now', done: hasBlock, run: writeBlock,
+      sub: hasBlock ? 'A template is ready: it goes to them in one tap when they join.' : 'Type it the way you write it, or paste it from a sheet. It waits as a template, and each lifter gets it on their own maxes when they join.' },
     { key: 'send', title: 'Send it', sub: 'They see it on their phone the moment you do.' },
     { key: 'watch', title: 'Watch week one', sub: 'Every set they log lands here, live, with how they slept.' }
   ];
