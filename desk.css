@@ -3250,6 +3250,9 @@ html.desk .bg-tile { display: inline-grid; place-items: center; width: 22px; hei
 html.desk .bg-tile.lift-squat { color: var(--dk-sq); background: color-mix(in srgb, var(--dk-sq) 15%, transparent); }
 html.desk .bg-tile.lift-bench { color: var(--dk-bp); background: color-mix(in srgb, var(--dk-bp) 15%, transparent); }
 html.desk .bg-tile.lift-deadlift { color: var(--dk-dl); background: color-mix(in srgb, var(--dk-dl) 15%, transparent); }
+/* Light theme: the letter takes the darker shade of its lift's colour (styles.css "Light theme legibility"; the deadlift's
+   amber D was 2.16:1 on its tint, now 5.4:1); the tint and the dark theme keep the bright one. */
+html.desk[data-theme="light"] .bg-tile:is(.lift-squat, .lift-bench, .lift-deadlift) { color: color-mix(in srgb, var(--lc) 56%, #000); }
 html.desk .bg-tile.lift-acc::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--text-4); }
 html.desk .bg-ex-name { display: inline-block; width: calc(100% - 82px); vertical-align: top; }
 html.desk .bg-ex-name b { display: block; font: var(--fw-3) var(--fs-2)/22px var(--font-body); color: var(--text); overflow-wrap: anywhere; }
