@@ -28,7 +28,7 @@ window.POWA_SUPPORT_KB = [
    "no card needed",
    "trial"
   ],
-  "a": "Yes, free for lifters, forever: logging, estimated maxes, progress, clubs, meet day, your coach's programs, messages and form checks all cost nothing, and it is not a trial. Coaches are free too with up to 3 lifters and every feature unlocked, no card needed. Only coaches with a bigger roster pay for a plan."
+  "a": "Yes, free for lifters, forever: logging, estimated maxes, progress, clubs, meet day, your coach's programs, messages and form checks all cost nothing, and it is not a trial. Coaches are free too with up to 3 lifters and every coaching feature except your own branding on your lifters' app (Pro and Premium), no card needed. Only coaches with a bigger roster pay for a plan."
  },
  {
   "id": "coach-vs-athlete",
