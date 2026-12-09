@@ -3408,15 +3408,24 @@ const _persistTimers = {};
 // made outside its own undo (Maxes, Set fields, the add-exercise form, an import, a rename) can be undone.
 function persistProgram(programId) { if (typeof window.deskOnPersist === 'function') { try { window.deskOnPersist(programId); } catch (e) {} } if (window._demoMode) return;
   if (!programId) return;
+  // opts.delay: how long to wait for more edits (the solo builder waits longer: one save per pause, not per box).
+  const delay = (arguments[1] && arguments[1].delay) || 350;
   clearTimeout(_persistTimers['prog_' + programId]);
-  _persistTimers['prog_' + programId] = setTimeout(async () => {
+  _progSaveSay(programId, 'waiting');
+  const run = async () => {
     delete _persistTimers['prog_' + programId];   // no longer waiting (the live merge reads this)
+    // One save at a time per program (9 Dec audit WIDE-B21): an edit made while a save is out waits for it and
+    // goes as one more save with everything changed since, never as a second save racing the first.
+    if (_progSaving[programId]) { _progSaveAgain[programId] = true; return; }
     const prog = Store.get().programs.find(p => p.id === programId);
     if (!prog) return;
     keepWeeksDraftsTrailing(prog.weeks);   // drafts stay last, whichever path wrote the weeks (switch or not)
     _progSaving[programId] = (_progSaving[programId] || 0) + 1;   // the live merge reads this too
+    _progSaveSay(programId, 'saving');
+    let ok = true;
     try { await DB.upsertProgram(prog); }
     catch (e) {
+      ok = false;
       console.error('persistProgram', e);
       // The copy carries the version it was edited from, so the replay can merge instead of overwrite.
       _enqueueOutbox('program', Object.assign({}, prog, { _base: (DB.programBase && DB.programBase(prog.id)) || prog._base || null }), 'program:' + prog.id);
@@ -3424,9 +3433,34 @@ function persistProgram(programId) { if (typeof window.deskOnPersist === 'functi
     } finally {
       if (!--_progSaving[programId]) delete _progSaving[programId];
     }
-  }, 350);
+    if (_progSaveAgain[programId]) { delete _progSaveAgain[programId]; if (!_persistTimers['prog_' + programId]) run(); return; }
+    if (!_persistTimers['prog_' + programId]) _progSaveSay(programId, ok ? 'saved' : 'failed');
+  };
+  _persistTimers['prog_' + programId] = setTimeout(run, delay);
+  _persistRuns['prog_' + programId] = run;
 }
 const _progSaving = {};
+const _progSaveAgain = {};
+const _persistRuns = {};
+// The save's state for a screen that shows it (the solo builder's "Saved" tick): waiting | saving | saved | failed.
+function _progSaveSay(programId, state) {
+  try { window.dispatchEvent(new CustomEvent('powa:program-save', { detail: { id: programId, state } })); } catch (e) {}
+}
+// Send every waiting program save now (the app is being left: 9 Dec audit WIDE-B30).
+function flushProgramSaves() {
+  Object.keys(_persistTimers).forEach(k => {
+    if (k.indexOf('prog_') !== 0 || !_persistRuns[k]) return;
+    clearTimeout(_persistTimers[k]);
+    const run = _persistRuns[k];
+    delete _persistRuns[k];
+    run();
+  });
+}
+window.flushProgramSaves = flushProgramSaves;
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('pagehide', flushProgramSaves);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushProgramSaves(); });
+}
 
 // =========================================================
 // SAFE PROGRAM SAVING (brief M0a · migration-program-integrity-2026-10-22.sql)
@@ -13451,8 +13485,11 @@ function uiSwitch(checked, onChange, ariaLabel) {
 }
 
 // iOS can deliver a late synthetic click from the tap that OPENED a sheet; it then
-// lands on whatever row of the new sheet sits under the finger. Like a native
-// sheet, ignore clicks while it's still presenting.
+// lands on whatever row of the new sheet sits under the finger. That ghost click has no
+// press of its own on the sheet (its finger went down before the sheet existed), so only a
+// click inside the first 400 ms with no pointerdown / touchstart on the sheet is dropped.
+// A real tap at 50 ms has its own press and is taken (9 Dec audit WIDE-B04: every tap in
+// the first 400 ms was dropped, silently).
 function _sheetSwallowEarlyClicks(veil) {
   const openedAt = Date.now();
   const s = veil.querySelector('.ui-sheet');
@@ -13460,8 +13497,12 @@ function _sheetSwallowEarlyClicks(veil) {
   // Over a full-screen mode (Lift mode, meet mode, the commands drill, the year wrap, the coach's weekly-notes
   // deck, all at z-index 150) a sheet opens above it, not invisibly underneath (Plate math from Lift mode).
   if (document.querySelector('.lift-mode, .meet-mode, .cmd-mode, .wrap-mode, .wnd')) veil.style.zIndex = '155';
+  let pressed = false;
+  const press = () => { pressed = true; };
+  veil.addEventListener('pointerdown', press, true);
+  veil.addEventListener('touchstart', press, { capture: true, passive: true });
   veil.addEventListener('click', (e) => {
-    if (Date.now() - openedAt < 400) { e.stopPropagation(); e.preventDefault(); }
+    if (!pressed && Date.now() - openedAt < 400) { e.stopPropagation(); e.preventDefault(); }
   }, true);
 }
 
@@ -15791,12 +15832,16 @@ document.addEventListener('click', (e) => {
 }, true);
 
 // Same idea for every sheet: while a modal sheet or ui-sheet is still sliding up,
-// a click inside it is the late echo of the tap that opened it, not a choice.
+// a click inside it is the late echo of the tap that opened it, not a choice. A click whose finger went
+// down on the sheet itself after it appeared is a choice, and is taken (9 Dec audit WIDE-B04).
+var _sheetPress = { t: 0, el: null };
+document.addEventListener('pointerdown', (e) => { _sheetPress = { t: Date.now(), el: e.target }; }, true);
 document.addEventListener('click', (e) => {
   const t = e.target;
   if (!t || !t.closest) return;
   const m = t.closest('.modal-backdrop.open .modal, .ui-sheet');
   if (!m || typeof m.getAnimations !== 'function') return;
+  if (_sheetPress.el && m.contains(_sheetPress.el) && Date.now() - _sheetPress.t < 1500) return;
   const presenting = m.getAnimations().some(a => a.playState === 'running' && /SheetUp/.test(a.animationName || ''));
   if (!presenting) { m._presentAt = 0; return; }
   // Never more than 600 ms of real time: if the page stops painting (the animation

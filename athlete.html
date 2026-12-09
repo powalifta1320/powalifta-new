@@ -362,6 +362,7 @@
 <script src="feedback.js"></script><!-- FEEDBACK: an idea or a problem to the founder, from You › Help (PowaFeedback: the sheet, the rows, the details) -->
 <script src="solo-start.js"></script><!-- SOLO START: a training log with no program, the first-run checks, the block preview, the exercise picker (window.SoloStart) -->
 <script src="program-shelf.js"></script><!-- PROGRAM SHELF: the fixed programs a solo lifter starts from, and the checker every program passes (window.PowaShelf) -->
+<script src="solo-builder.js"></script><!-- SOLO BUILDER: the phone builder's rules: set box limits, - / + steps, next week from this one (window.SoloBuilder) -->
 <script src="lifter-home.js"></script><!-- HOME: the lifter's desk on a laptop only (LifterHome: #tab-home, #pane-home); never on a phone or in the app -->
 <script src="lifter-side.js"></script><!-- THE SIDEBAR on a laptop: folds to a rail, opens under the pointer, the pin; Settings as a place (LifterSide); never on a phone or in the app -->
 <script>
@@ -4202,39 +4203,80 @@ window.startLogSession = startLogSession;
 
 // ADD EXERCISE (Train and the solo builder): one sheet, a search box over the big three, their
 // variations, accessories and cardio; a name that isn't listed is added as typed. onPick(choice).
-function openAddExerciseSheet(onPick) {
+function openAddExerciseSheet(onPick, opts) {
+  opts = opts || {};
+  const multi = !!opts.multi;
   const items = SoloStart.exerciseChoices({ variants: { squat: variantsFor('squat'), bench: variantsFor('bench'), deadlift: variantsFor('deadlift') }, accessories: ACCESSORY_EXERCISES, cardio: CARDIO_TYPES });
-  uiSheet('Add exercise', (sheet, close) => {
+  // opts.multi (the builder): tap rows to tick several, then one Add; opts.recent: what the program already uses,
+  // listed first while the box is empty; opts.onDone(list). Without multi, one tap picks (Train).
+  const picked = [];
+  const keyOf = (it) => it.lift + '|' + (it.variant || '') + '|' + String(it.name || '').toLowerCase();
+  uiSheet(multi ? 'Add exercises' : 'Add exercise', (sheet, close) => {
     const q = el('input', { type: 'search', class: 'aex-q', placeholder: 'Find or type an exercise', 'aria-label': 'Find or type an exercise', autocomplete: 'off', autocapitalize: 'words', spellcheck: 'false', enterkeyhint: 'done' });
     sheet.appendChild(q);
     const host = el('div', { class: 'aex-list' });
     sheet.appendChild(host);
-    const pick = (it) => { close(); setTimeout(() => onPick(it), 60); };
+    let addBtn = null;
+    const paintAdd = () => {
+      if (!addBtn) return;
+      addBtn.disabled = !picked.length;
+      addBtn.textContent = picked.length ? 'Add ' + picked.length + (picked.length === 1 ? ' exercise' : ' exercises') : 'Tick the exercises to add';
+    };
+    // No timer between the tap and the program (9 Dec audit WIDE-B20: 60 ms here, then more in the builder).
+    const pick = (it) => {
+      if (!multi) { close(); onPick(it); return; }
+      const at = picked.findIndex(x => keyOf(x) === keyOf(it));
+      if (at >= 0) picked.splice(at, 1); else picked.push(it);
+      paint();
+      paintAdd();
+    };
+    const hitsFor = (text) => {
+      let hits = SoloStart.filterChoices(items, text);
+      // Strict matching found only "add as typed": try a short name, a word inside a name, one slip (WIDE-B18).
+      if (String(text).trim() && window.SoloBuilder && !hits.some(h => !h.custom)) {
+        hits = SoloBuilder.looseFilter(items, text).map(it => Object.assign({}, it, { group: 'Close matches' })).concat(hits);
+      }
+      if (!String(text).trim() && opts.recent && opts.recent.length) {
+        hits = opts.recent.map(r => Object.assign({}, r, { group: 'In your program' })).concat(hits);
+      }
+      return hits;
+    };
     const paint = () => {
-      const hits = SoloStart.filterChoices(items, q.value);
+      const hits = hitsFor(q.value);
       host.innerHTML = '';
       let g = null, rows = [];
       const flush = () => { if (rows.length) { host.appendChild(el('div', { class: 'aex-h' }, g)); host.appendChild(uiList(rows)); } rows = []; };
       hits.forEach(it => {
         if (it.group !== g) { flush(); g = it.group; }
-        rows.push(uiRow({
-          lead: el('span', { class: 'tx-tile aex-tile' + (MAIN_LIFTS.includes(it.lift) ? ' lift-' + it.lift : ' lift-acc'), 'aria-hidden': 'true', html: it.lift === 'cardio' ? ICONS.flame : escHtml((it.title || '?').trim().charAt(0).toUpperCase()) }),
+        const on = multi && picked.some(x => keyOf(x) === keyOf(it));
+        const row = uiRow({
+          lead: el('span', { class: 'tx-tile aex-tile' + (MAIN_LIFTS.includes(it.lift) ? ' lift-' + it.lift : ' lift-acc'), 'aria-hidden': 'true', html: it.lift === 'cardio' ? ICONS.flame : escHtml(_pbTile({ lift: it.lift, exerciseName: it.title })) }),
           title: it.custom ? 'Add “' + it.title + '”' : it.title,
+          endHtml: multi ? '<span class="aex-tick' + (on ? ' on' : '') + '" aria-hidden="true">' + (on ? ICONS.check : '') + '</span>' : null,
           onClick: () => pick(it)
-        }));
+        });
+        if (multi) { row.setAttribute('aria-pressed', on ? 'true' : 'false'); if (on) row.classList.add('is-picked'); }
+        rows.push(row);
       });
       flush();
     };
     paint();
-    let tm = null;
-    q.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(paint, 60); });
+    q.addEventListener('input', paint);
     q.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
       e.preventDefault();
-      const hits = SoloStart.filterChoices(items, q.value);
-      if (q.value.trim() && hits.length) pick(hits[0]);
+      const hits = hitsFor(q.value);
+      if (q.value.trim() && hits.length) { pick(hits[0]); if (multi) { q.value = ''; paint(); } }
     });
-  }, { cls: 'aex-sheet' });
+    if (multi) {
+      addBtn = el('button', { class: 'btn btn-primary btn-lg btn-block aex-add', type: 'button' });
+      addBtn.addEventListener('click', () => { if (!picked.length) return; const list = picked.slice(); close(); if (opts.onDone) opts.onDone(list); });
+      sheet.appendChild(addBtn);
+      paintAdd();
+    }
+    // Ready to type with a keyboard; on a phone the list shows first (a keyboard would cover it).
+    if (window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches) { try { q.focus({ preventScroll: true }); } catch (e) {} }
+  }, { cls: 'aex-sheet' + (multi ? ' is-multi' : '') });
 }
 // A new exercise with its first sets (solo-start.js seedSets): 3 × 5 @ 7 for the big three, 3 × 10 @ 8
 // otherwise. kg: the load to start from (0 = the lifter types it; Train's box suggests one).
@@ -9589,16 +9631,13 @@ function getOrCreateSelfProgram() {
   // Self-coached: athlete IS their own coach. We use user.id as coachId so
   // the existing NOT NULL constraint on programs.coach_id is satisfied
   // without needing a schema migration.
-  prog = {
-    id: uid('prog'),
-    athleteId: user.id,
-    coachId: user.id,
-    name: 'My program',
-    weeks: [newWeek(1, 4)]
-  };
-  Store.update(s => { s.programs.push(prog); });
-  persistProgram(prog.id);
-  return prog;
+  // Opening the tab creates nothing (audit LIFTER-18: a blank "My program" was saved and Train kept its start
+  // card): a blank week is drawn from a draft held here, and it joins the Store (and is saved) with its first
+  // exercise (sbEdit).
+  if (!window._sbDraft || window._sbDraft.athleteId !== user.id) {
+    window._sbDraft = { id: uid('prog'), athleteId: user.id, coachId: user.id, name: 'My program', weeks: [newWeek(1, 4)] };
+  }
+  return window._sbDraft;
 }
 
 // Hook the AI assistant's "Insert into builder" button calls. Coached
@@ -9627,21 +9666,33 @@ window.__applyAIProgram = function (program) {
 // to one line (tile, name, the prescription as chips) and open to edit; rare and destructive
 // actions live behind ⋯; the one red action builds a block from the lifter's own maxes.
 function _sbOpenSet() { return window._sbOpen || (window._sbOpen = new Set()); }   // no TDZ at boot
+// The builder draws once and then changes only what changed (9 Dec audit WIDE-B03): a tap on a set box, a day name
+// or an exercise never rebuilds the screen under the next finger, so focus, the keyboard and the scroll stay put.
+// Every handler finds its week, day, exercise and sets by id at the moment it runs (sbFindEx), never by an index
+// captured when it was drawn. Full redraws are left for a change of week and the week-level menus.
+function _sbView() { return getOrCreateSelfProgram(); }
+function _sbUnit() { return getUnit() === 'lbs' ? 'lbs' : 'kg'; }
 function renderSelfBuilder() {
   const area = document.getElementById('fullProgram');
+  if (!area) return;
+  const navWas = area.querySelector('.week-nav');
+  const navScroll = navWas ? navWas.scrollLeft : 0;
   area.innerHTML = '';
-  const prog = getOrCreateSelfProgram();
+  const prog = _sbView();
   prog.weeks.forEach(wk => wk.days.forEach(d => d.exercises.forEach(ex => ensureExerciseShape(ex))));
+  _sbListenSaves();
+
+  const tip = _sbLaptopTip();
+  if (tip) area.appendChild(tip);
 
   // Name, ⋯, the block in one line, Build a block.
-  const head = el('div', { class: 'ui-hero pb-head' });
+  const head = el('div', { class: 'ui-hero pb-head', id: 'sbHead' });
   const headRow = el('div', { class: 'pb-head-row' });
   const nameInput = el('input', {
-    type: 'text', value: prog.name || 'My program', class: 'pb-name', 'aria-label': 'Program name',
-    oninput: e => {
-      Store.update(s => { const p = s.programs.find(p => p.athleteId === user.id); if (p) p.name = e.target.value; });
-      persistProgram(prog.id);
-    }
+    type: 'text', value: prog.name || 'My program', class: 'pb-name', 'aria-label': 'Program name', enterkeyhint: 'done',
+    oninput: e => { const v = e.target.value; sbEdit(p => { p.name = v; }); },
+    // An emptied name goes back to "My program" (WIDE-B27).
+    onchange: e => { if (!e.target.value.trim()) { e.target.value = 'My program'; sbEdit(p => { p.name = 'My program'; }); } }
   });
   headRow.appendChild(nameInput);
   const progMore = el('button', { class: 'ui-icon-btn', type: 'button', 'aria-label': 'Program options', html: UI_DOTS });
@@ -9649,32 +9700,31 @@ function renderSelfBuilder() {
   // logged program (the next block); mid-block it waits in ⋯.
   const _sbSets = prog.weeks.flatMap(w => w.days).flatMap(d => d.exercises).flatMap(e => e.sets);
   const blockOpen = _sbSets.length > 0 && _sbSets.some(setOpen);
-  progMore.addEventListener('click', () => uiActionSheet(prog.name || 'Program', [
+  progMore.addEventListener('click', () => { const saved = !!sbProg(); uiActionSheet(prog.name || 'Program', [
     blockOpen ? { label: 'Build a new block…', icon: ICONS.program, onClick: () => openSoloBlockSheet() } : null,
-    { label: 'Add week', icon: ICONS.plus, onClick: () => sbAddWeek(prog.id) },
-    { label: 'Export as a CSV file', icon: ICONS.program, onClick: () => exportProgramCsv() },
-    _sbSets.length || prog.weeks.length ? { label: 'Delete program', icon: ICONS.trash, danger: true, onClick: () => confirmDeleteSoloProgram() } : null
-  ]));
+    { label: 'Add week', icon: ICONS.plus, onClick: () => sbAskNewWeek() },
+    saved ? { label: 'Export as a CSV file', icon: ICONS.program, onClick: () => exportProgramCsv() } : null,
+    saved ? { label: 'Delete program', icon: ICONS.trash, danger: true, onClick: () => confirmDeleteSoloProgram() } : null
+  ]); });
   headRow.appendChild(progMore);
   head.appendChild(headRow);
-  const allSets = prog.weeks.flatMap(w => w.days).flatMap(d => d.exercises).flatMap(e => e.sets);
-  const doneSets = allSets.filter(s => s.completed).length;
-  const sessions = prog.weeks.flatMap(w => w.days).filter(d => d.exercises.length).length;
-  head.appendChild(el('div', { class: 'pb-meta' },
-    prog.weeks.length + (prog.weeks.length === 1 ? ' week' : ' weeks') + ' · ' + sessions + (sessions === 1 ? ' session' : ' sessions') +
-    (allSets.length ? ' · ' + Math.round(doneSets / allSets.length * 100) + '% logged' : '')));
+  const metaLine = el('div', { class: 'pb-meta' });
+  metaLine.appendChild(el('span', { class: 'sb-meta-text' }));
+  metaLine.appendChild(el('span', { class: 'sb-save', role: 'status', 'aria-live': 'polite' }));
+  head.appendChild(metaLine);
   if (!blockOpen) {
-    const buildBtn = el('button', { class: 'btn btn-primary ui-btn-wide pb-goal', type: 'button' }, allSets.length ? 'Build my next block' : 'Build a block for me');
+    const buildBtn = el('button', { class: 'btn btn-primary ui-btn-wide pb-goal', type: 'button' }, _sbSets.length ? 'Build my next block' : 'Build a block for me');
     buildBtn.addEventListener('click', () => openSoloBlockSheet());
     head.appendChild(buildBtn);
   }
   area.appendChild(head);
+  _sbPaintMeta();
 
   if (!prog.weeks.length) {
     const e = el('div', { class: 'empty' });
     e.appendChild(el('h3', {}, 'No weeks yet'));
     e.appendChild(el('p', {}, 'Build a block from your numbers, or add a week and write it yourself.'));
-    const add = el('button', { class: 'btn ui-btn-soft mt-16', type: 'button', onclick: () => sbAddWeek(prog.id) });
+    const add = el('button', { class: 'btn ui-btn-soft mt-16', type: 'button', onclick: () => sbAddWeek(null, 'empty') });
     add.innerHTML = ICONS.plus + '<span>Add week</span>';
     e.appendChild(add);
     area.appendChild(e);
@@ -9683,7 +9733,7 @@ function renderSelfBuilder() {
 
   const builder = el('div', { class: 'builder' });
   const aside = el('div', { class: 'builder-aside' });
-  const weekNav = el('div', { class: 'week-nav' });
+  const weekNav = el('div', { class: 'week-nav', role: 'tablist', 'aria-label': 'Weeks' });
   // First time here: the week Train is on, not Week 1 (mid-block the week you're in is the one you edit).
   if (!window._sbWeekChosen) {
     window._sbWeekChosen = true;
@@ -9691,97 +9741,164 @@ function renderSelfBuilder() {
     const at = cd ? prog.weeks.findIndex(w => w.id === cd.week.id) : -1;
     if (at >= 0) _selfBuilderActiveWeek = at;
   }
-  if (_selfBuilderActiveWeek >= prog.weeks.length) _selfBuilderActiveWeek = 0;
-  prog.weeks.forEach((wk, wi) => {
-    const totalSets = wk.days.flatMap(d => d.exercises).flatMap(e => e.sets).length;
-    weekNav.appendChild(el('button', { class: 'week-tab' + (wi === _selfBuilderActiveWeek ? ' active' : ''), type: 'button',
-      'aria-label': 'Week ' + wk.number + ', ' + totalSets + (totalSets === 1 ? ' set' : ' sets'),
-      onclick: () => { _selfBuilderActiveWeek = wi; renderSelfBuilder(); } },
-      el('span', {}, 'Week ' + wk.number)));
-  });
-  const addWkChip = el('button', { class: 'week-tab week-add', type: 'button', 'aria-label': 'Add week', html: ICONS.plus });
-  addWkChip.addEventListener('click', () => sbAddWeek(prog.id));
-  weekNav.appendChild(addWkChip);
+  if (_selfBuilderActiveWeek >= prog.weeks.length) _selfBuilderActiveWeek = prog.weeks.length - 1;
+  if (_selfBuilderActiveWeek < 0) _selfBuilderActiveWeek = 0;
   aside.appendChild(weekNav);
   builder.appendChild(aside);
+  const main = el('div', { class: 'builder-main', id: 'sbMain' });
+  builder.appendChild(main);
+  area.appendChild(builder);
+  _sbPaintNav(navScroll);
+  _sbPaintMain();
+}
 
-  const main = el('div', { class: 'builder-main' });
+// The week chips. The lit chip is always in view (WIDE-B10): the row keeps its scroll and moves only as far as
+// the chip needs.
+function _sbPaintNav(keepScroll) {
+  const nav = document.querySelector('#fullProgram .week-nav');
+  if (!nav) return;
+  const prog = _sbView();
+  const was = keepScroll != null ? keepScroll : nav.scrollLeft;
+  nav.innerHTML = '';
+  let lit = null;
+  prog.weeks.forEach((wk, wi) => {
+    const totalSets = wk.days.flatMap(d => d.exercises).flatMap(e => e.sets).length;
+    const on = wi === _selfBuilderActiveWeek;
+    const b = el('button', { class: 'week-tab' + (on ? ' active' : ''), type: 'button', role: 'tab', 'aria-selected': on ? 'true' : 'false',
+      'aria-label': 'Week ' + (wi + 1) + ' of ' + prog.weeks.length + ', ' + totalSets + (totalSets === 1 ? ' set' : ' sets'),
+      onclick: () => sbShowWeek(wi) }, el('span', {}, 'Week ' + (wi + 1)));
+    if (on) lit = b;
+    nav.appendChild(b);
+  });
+  const addWkChip = el('button', { class: 'week-tab week-add', type: 'button', 'aria-label': 'Add week', html: ICONS.plus });
+  addWkChip.addEventListener('click', () => sbAskNewWeek());
+  nav.appendChild(addWkChip);
+  nav.scrollLeft = was;
+  if (lit) {
+    const l = lit.offsetLeft, r = l + lit.offsetWidth, pad = 16;
+    if (l - pad < nav.scrollLeft) nav.scrollLeft = Math.max(0, l - pad);
+    else if (r + pad > nav.scrollLeft + nav.clientWidth) nav.scrollLeft = r + pad - nav.clientWidth;
+  }
+}
+function sbShowWeek(wi) {
+  if (wi === _selfBuilderActiveWeek) return;
+  _selfBuilderActiveWeek = wi;
+  _sbPaintNav();
+  _sbPaintMain();
+  // A new week starts at its top (WIDE-B28), the chips still in view.
+  const nav = document.querySelector('#fullProgram .builder-aside');
+  if (nav) {
+    const top = nav.getBoundingClientRect().top + window.scrollY - 96;
+    if (window.scrollY > top) window.scrollTo(0, Math.max(0, top));
+  }
+}
+
+// The week on screen: its head, its days, Add day / Add rest day.
+function _sbPaintMain() {
+  const main = document.getElementById('sbMain');
+  if (!main) return;
+  const prog = _sbView();
+  main.innerHTML = '';
   const wi = _selfBuilderActiveWeek;
   const wk = prog.weeks[wi];
+  if (!wk) return;
   const wkHead = el('div', { class: 'pb-week-head' });
-  wkHead.appendChild(el('div', { class: 'pb-week-title' }, 'Week ' + wk.number));
+  wkHead.appendChild(el('div', { class: 'pb-week-title' }, 'Week ' + (wi + 1) + ' of ' + prog.weeks.length));
   const wkMore = el('button', { class: 'ui-icon-btn', type: 'button', 'aria-label': 'Week options', html: UI_DOTS });
-  wkMore.addEventListener('click', () => uiActionSheet('Week ' + wk.number, [
-    { label: 'Duplicate week', icon: ICONS.copy, onClick: () => sbDuplicateWeek(prog.id, wi) },
-    { label: 'Add day', icon: ICONS.plus, onClick: () => sbAddDay(prog.id, wi) },
-    { label: 'Add rest day', icon: ICONS.plus, onClick: () => sbAddRestDay(prog.id, wi) },
-    prog.weeks.length > 1 ? { label: 'Remove week', icon: ICONS.trash, danger: true, onClick: () => { if (confirm('Remove Week ' + wk.number + '?')) sbDeleteWeek(prog.id, wi); } } : null
+  wkMore.addEventListener('click', () => uiActionSheet('Week ' + (wi + 1), [
+    { label: 'Copy to the next week…', icon: ICONS.copy, onClick: () => sbAskCopyWeek(wk.id) },
+    { label: 'Add day', icon: ICONS.plus, onClick: () => sbAddDay(wk.id) },
+    { label: 'Add rest day', icon: ICONS.plus, onClick: () => sbAddRestDay(wk.id) },
+    prog.weeks.length > 1 ? { label: 'Remove week', icon: ICONS.trash, danger: true, onClick: () => sbDeleteWeek(wk.id) } : null
   ]));
   wkHead.appendChild(wkMore);
   main.appendChild(wkHead);
-
-  wk.days.forEach((day, di) => {
-    const dayCard = el('div', { class: 'pb-day' });
-    const dayHead = el('div', { class: 'pb-day-head' });
-    const idw = el('div', { class: 'pb-day-id' });
-    idw.appendChild(el('input', { class: 'pb-day-name', value: day.name, 'aria-label': 'Day name', onchange: e => { sbUpdateDayName(prog.id, wi, di, e.target.value); renderSelfBuilder(); } }));
-    const exN = day.exercises.length, setN = day.exercises.reduce((a, e) => a + e.sets.length, 0);
-    const meta = el('div', { class: 'pb-day-meta' });
-    MAIN_LIFTS.filter(l => day.exercises.some(e => e.lift === l)).forEach(l => meta.appendChild(el('span', { class: 'lift-dot lift-' + l, 'aria-hidden': 'true' })));
-    const restish = /\b(rest|off|recovery)\b/i.test(day.name || '');
-    meta.appendChild(document.createTextNode(exN ? exN + (exN === 1 ? ' exercise · ' : ' exercises · ') + setN + (setN === 1 ? ' set' : ' sets') : (restish ? 'Recovery' : 'No exercises yet')));
-    idw.appendChild(meta);
-    dayHead.appendChild(idw);
-    const dayMore = el('button', { class: 'ui-icon-btn', type: 'button', 'aria-label': 'Day options', html: UI_DOTS });
-    dayMore.addEventListener('click', () => uiActionSheet(day.name || 'Day', [
-      di > 0 ? { label: 'Move up', icon: ICONS.arrowUp, onClick: () => { reorderDay(prog.id, wi, di, -1); sbPersist(prog.id); renderSelfBuilder(); } } : null,
-      di < wk.days.length - 1 ? { label: 'Move down', icon: ICONS.arrowDown, onClick: () => { reorderDay(prog.id, wi, di, 1); sbPersist(prog.id); renderSelfBuilder(); } } : null,
-      { label: 'Duplicate day', icon: ICONS.copy, onClick: () => { duplicateDay(prog.id, wi, di); sbPersist(prog.id); renderSelfBuilder(); } },
-      { label: 'Delete day', icon: ICONS.trash, danger: true, onClick: () => sbDeleteDay(prog.id, wi, di) }
-    ]));
-    dayHead.appendChild(dayMore);
-    dayCard.appendChild(dayHead);
-
-    const dayBody = el('div', { class: 'pb-day-body' });
-    if (!exN && restish) {
-      // One quiet line; rename the day to train on it.
-      dayBody.appendChild(el('div', { class: 'day-empty pb-rest' }, el('div', { class: 'pb-rest-title' }, 'Rest · No training')));
-    }
-    day.exercises.forEach((ex, ei) => dayBody.appendChild(buildSbExercise(prog, wi, day, di, ex, ei)));
-    if (exN || !restish) {
-      const addExBtn = el('button', { class: 'pb-add-ex2', type: 'button', onclick: () => sbOpenAddExercise(prog.id, wi, di) });
-      addExBtn.innerHTML = ICONS.plus + '<span>Add exercise</span>';
-      dayBody.appendChild(addExBtn);
-    }
-    dayCard.appendChild(dayBody);
-    main.appendChild(dayCard);
-  });
-
+  wk.days.forEach((day, di) => main.appendChild(buildSbDay(wk, wi, day, di)));
   // A training day or a rest day at the end of the week (rest days count toward the streak).
   const addRow = el('div', { class: 'pb-add-row' });
-  const addDayBtn = el('button', { class: 'ui-btn-soft', type: 'button', onclick: () => sbAddDay(prog.id, wi) });
+  const addDayBtn = el('button', { class: 'ui-btn-soft', type: 'button', onclick: () => sbAddDay(wk.id) });
   addDayBtn.innerHTML = ICONS.plus + '<span>Add day</span>';
-  const addRestBtn = el('button', { class: 'ui-btn-soft', type: 'button', onclick: () => sbAddRestDay(prog.id, wi), title: 'Add a rest day (no exercises)' });
+  const addRestBtn = el('button', { class: 'ui-btn-soft', type: 'button', onclick: () => sbAddRestDay(wk.id), title: 'Add a rest day (no exercises)' });
   addRestBtn.innerHTML = ICONS.plus + '<span>Add rest day</span>';
   addRow.appendChild(addDayBtn);
   addRow.appendChild(addRestBtn);
   main.appendChild(addRow);
+}
 
-  builder.appendChild(main);
-  area.appendChild(builder);
+function _sbDayMetaText(day) {
+  const exN = day.exercises.length, setN = day.exercises.reduce((a, e) => a + e.sets.length, 0);
+  const restish = /\b(rest|off|recovery)\b/i.test(day.name || '');
+  return exN ? exN + (exN === 1 ? ' exercise · ' : ' exercises · ') + setN + (setN === 1 ? ' set' : ' sets') : (restish ? 'Recovery' : 'No exercises yet');
+}
+function buildSbDay(wk, wi, day, di) {
+  const dayCard = el('div', { class: 'pb-day', 'data-day': day.id });
+  const dayHead = el('div', { class: 'pb-day-head' });
+  const idw = el('div', { class: 'pb-day-id' });
+  // Typing writes the name; leaving the box only tidies it (WIDE-B03: it used to rebuild the screen under the next tap).
+  idw.appendChild(el('input', { class: 'pb-day-name', value: day.name, 'aria-label': 'Day name', enterkeyhint: 'done',
+    oninput: e => { const v = e.target.value; sbEdit(p => { const f = sbFindDay(p, day.id); if (f) f.day.name = v; }, { quiet: true }); },
+    onchange: e => {
+      // An emptied day name goes back to "Day N" (WIDE-B27).
+      if (!e.target.value.trim()) {
+        const f0 = sbFindDay(_sbView(), day.id);
+        const nm = 'Day ' + ((f0 ? f0.di : di) + 1);
+        e.target.value = nm;
+        sbEdit(p => { const f = sbFindDay(p, day.id); if (f) f.day.name = nm; });
+      }
+      _sbPaintDayMeta(day.id);
+    } }));
+  const meta = el('div', { class: 'pb-day-meta' });
+  idw.appendChild(meta);
+  dayHead.appendChild(idw);
+  const dayMore = el('button', { class: 'ui-icon-btn', type: 'button', 'aria-label': 'Day options', html: UI_DOTS });
+  dayMore.addEventListener('click', () => {
+    const f = sbFindDay(_sbView(), day.id);
+    if (!f) return;
+    uiActionSheet(f.day.name || ('Day ' + (f.di + 1)), [
+      f.di > 0 ? { label: 'Move up', icon: ICONS.arrowUp, onClick: () => sbMoveDay(day.id, -1) } : null,
+      f.di < f.wk.days.length - 1 ? { label: 'Move down', icon: ICONS.arrowDown, onClick: () => sbMoveDay(day.id, 1) } : null,
+      { label: 'Duplicate day', icon: ICONS.copy, onClick: () => sbDuplicateDay(day.id) },
+      { label: 'Delete day', icon: ICONS.trash, danger: true, onClick: () => sbDeleteDay(day.id) }
+    ]);
+  });
+  dayHead.appendChild(dayMore);
+  dayCard.appendChild(dayHead);
+
+  const dayBody = el('div', { class: 'pb-day-body' });
+  const restish = /\b(rest|off|recovery)\b/i.test(day.name || '');
+  if (!day.exercises.length && restish) {
+    // One quiet line. Add exercise stays (WIDE-B14: a day named "Recovery squats" could not take one).
+    dayBody.appendChild(el('div', { class: 'day-empty pb-rest' }, el('div', { class: 'pb-rest-title' }, 'Rest · No training')));
+  }
+  day.exercises.forEach((ex, ei) => dayBody.appendChild(buildSbExercise(_sbView(), wi, day, di, ex, ei)));
+  const addExBtn = el('button', { class: 'pb-add-ex2', type: 'button', onclick: () => sbOpenAddExercise(day.id) });
+  addExBtn.innerHTML = ICONS.plus + '<span>Add exercise</span>';
+  dayBody.appendChild(addExBtn);
+  dayCard.appendChild(dayBody);
+  _sbFillDayMeta(meta, day);
+  return dayCard;
+}
+function _sbFillDayMeta(meta, day) {
+  meta.innerHTML = '';
+  MAIN_LIFTS.filter(l => day.exercises.some(e => e.lift === l)).forEach(l => meta.appendChild(el('span', { class: 'lift-dot lift-' + l, 'aria-hidden': 'true' })));
+  meta.appendChild(document.createTextNode(_sbDayMetaText(day)));
 }
 
 // One exercise: folded to its tile, name and chips; tap to open the block editor.
+function _sbTitle(ex) {
+  if (MAIN_LIFTS.includes(ex.lift)) return ex.variant + ' ' + LIFT_LABELS[ex.lift];
+  if (ex.lift === 'cardio') return ex.exerciseName || 'Cardio';
+  return ex.exerciseName;
+}
 function buildSbExercise(prog, wi, day, di, ex, ei) {
   const isMain = MAIN_LIFTS.includes(ex.lift);
   const openSet = _sbOpenSet();
   const open = openSet.has(ex.id);
   const row = el('div', { class: 'pb-ex' + (open ? ' is-open' : '') + (isMain ? ' lift-' + ex.lift : ' lift-acc'), 'data-ex': ex.id });
-  let title = '', badge = '';
-  if (isMain) { title = ex.variant + ' ' + LIFT_LABELS[ex.lift]; }
-  else if (ACCESSORY_LIFTS.includes(ex.lift)) { title = ex.exerciseName; badge = LIFT_LABELS[ex.lift]; }
-  else if (ex.lift === 'cardio') { title = ex.exerciseName || 'Cardio'; badge = 'Cardio'; }
-  else { title = ex.exerciseName; }
+  let badge = '';
+  const title = _sbTitle(ex);
+  if (!isMain && ACCESSORY_LIFTS.includes(ex.lift)) badge = LIFT_LABELS[ex.lift];
+  else if (ex.lift === 'cardio') badge = 'Cardio';
   const head = el('div', { class: 'pb-ex-head' });
   const toggle = el('button', { class: 'pb-ex-toggle', type: 'button', 'aria-expanded': open ? 'true' : 'false' });
   toggle.appendChild(el('span', { class: 'tx-tile pb-tile', 'aria-hidden': 'true', html: ex.lift === 'cardio' ? ICONS.flame : escHtml(_pbTile(ex)) }));
@@ -9791,15 +9908,23 @@ function buildSbExercise(prog, wi, day, di, ex, ei) {
   mid.appendChild(t);
   mid.appendChild(_pbChips(ex));
   toggle.appendChild(mid);
-  toggle.addEventListener('click', () => { if (openSet.has(ex.id)) openSet.delete(ex.id); else openSet.add(ex.id); renderSelfBuilder(); });
+  // Open or fold redraws this exercise only.
+  toggle.addEventListener('click', () => { if (openSet.has(ex.id)) openSet.delete(ex.id); else openSet.add(ex.id); _sbAutoOpen().delete(ex.id); _sbPaintEx(ex.id); });
   head.appendChild(toggle);
   const exMore = el('button', { class: 'ui-icon-btn pb-more', type: 'button', 'aria-label': 'Exercise options', html: UI_DOTS });
-  exMore.addEventListener('click', () => uiActionSheet(title || 'Exercise', [
-    ei > 0 ? { label: 'Move up', icon: ICONS.arrowUp, onClick: () => { reorderExercise(prog.id, wi, di, ei, -1); sbPersist(prog.id); renderSelfBuilder(); } } : null,
-    ei < day.exercises.length - 1 ? { label: 'Move down', icon: ICONS.arrowDown, onClick: () => { reorderExercise(prog.id, wi, di, ei, 1); sbPersist(prog.id); renderSelfBuilder(); } } : null,
-    { label: 'Duplicate', icon: ICONS.copy, onClick: () => { copyExercise(prog.id, wi, di, ei); sbPersist(prog.id); renderSelfBuilder(); } },
-    { label: 'Remove', icon: ICONS.trash, danger: true, onClick: () => sbDeleteExercise(prog.id, wi, di, ei) }
-  ]));
+  exMore.addEventListener('click', () => {
+    const f = sbFindEx(_sbView(), ex.id);
+    if (!f) return;
+    const others = f.wk.days.filter(d => d.id !== f.day.id);
+    uiActionSheet(_sbTitle(f.ex) || 'Exercise', [
+      f.ei > 0 ? { label: 'Move up', icon: ICONS.arrowUp, onClick: () => sbMoveEx(ex.id, -1) } : null,
+      f.ei < f.day.exercises.length - 1 ? { label: 'Move down', icon: ICONS.arrowDown, onClick: () => sbMoveEx(ex.id, 1) } : null,
+      others.length ? { label: 'Move to another day…', icon: ICONS.arrow, onClick: () => sbAskMoveEx(ex.id) } : null,
+      { label: 'Change exercise…', icon: ICONS.edit, onClick: () => sbChangeEx(ex.id) },
+      { label: 'Duplicate', icon: ICONS.copy, onClick: () => sbDuplicateEx(ex.id) },
+      { label: 'Remove', icon: ICONS.trash, danger: true, onClick: () => sbDeleteExercise(ex.id) }
+    ]);
+  });
   head.appendChild(exMore);
   row.appendChild(head);
   if (!open) {
@@ -9809,62 +9934,39 @@ function buildSbExercise(prog, wi, day, di, ex, ei) {
 
   const edit = el('div', { class: 'pb-ex-edit' });
   const last = getLastSetForExercise(user.id, ex.lift, ex.variant, ex.exerciseName);
-  if (last) edit.appendChild(el('div', { class: 'pb-last' }, 'Last: ' + kgToDisplay(last.weight) + ' ' + unitLabel() + ' × ' + last.reps + ' @ RPE ' + last.rpe + ' · ' + fmtDateShort(last.date)));
+  if (last) edit.appendChild(el('div', { class: 'pb-last' }, 'Last logged: ' + kgToDisplay(last.weight) + ' ' + unitLabel() + ' × ' + last.reps + ' @ RPE ' + last.rpe + ' · ' + fmtDateShort(last.date)));
+  // Last week's same exercise, beside this week's boxes (WIDE-B08: it had to be remembered or looked up).
+  const view = _sbView();
+  const prevWk = wi > 0 ? view.weeks[wi - 1] : null;
+  const prevEx = prevWk ? SoloBuilder.matchPrev(prevWk, di, ex) : null;
+  const prevBlocks = prevEx ? groupSets(prevEx.sets) : [];
   const u = unitLabel();
+  const nLogged = SoloBuilder.loggedCount(ex.sets);
+  const locked = nLogged > 0 && !_sbUnlocked().has(ex.id);
+  if (nLogged) edit.appendChild(el('div', { class: 'pb-last sb-logged-line' }, nLogged + ' of ' + ex.sets.length + (ex.sets.length === 1 ? ' set' : ' sets') + ' logged'));
   if (ex.lift === 'cardio') {
-    ex.sets.forEach((set, si) => {
-      const r = el('div', { class: 'set-row' });
-      r.appendChild(el('div', { class: 'set-label' }, 'Bout ' + (si + 1)));
-      r.appendChild(el('input', { type: 'number', value: set.weight, placeholder: 'min', step: '0.5', 'aria-label': 'Minutes', oninput: e => sbUpdateSet(prog.id, wi, di, ei, si, 'weight', Number(e.target.value)) }));
-      r.appendChild(el('input', { type: 'number', value: set.reps, placeholder: 'km', 'aria-label': 'Distance', oninput: e => sbUpdateSet(prog.id, wi, di, ei, si, 'reps', Number(e.target.value)) }));
-      r.appendChild(el('input', { type: 'number', value: set.rpe == null ? '' : set.rpe, placeholder: 'RPE', step: '0.5', min: '1', max: '10', 'aria-label': 'RPE', oninput: e => sbUpdateSet(prog.id, wi, di, ei, si, 'rpe', e.target.value === '' ? null : Number(e.target.value)) }));
-      const x = el('button', { class: 'btn-icon', type: 'button', 'aria-label': 'Remove bout', html: ICONS.x, onclick: () => sbDeleteSet(prog.id, wi, di, ei, si) });
-      r.appendChild(x);
-      edit.appendChild(r);
-    });
-    const addBout = el('button', { class: 'ui-text-btn pb-add-block', type: 'button', onclick: () => sbAddSet(prog.id, wi, di, ei) }, '+ Add bout');
-    edit.appendChild(addBout);
+    const colHead = el('div', { class: 'uniform-head sb-cardio-head', 'aria-hidden': 'true' });
+    edit.appendChild(colHead);
+    ex.sets.forEach((set, si) => edit.appendChild(_sbCardioRow(ex.id, set, si, locked)));
+    edit.appendChild(el('button', { class: 'ui-text-btn pb-add-block', type: 'button', onclick: () => sbAddBout(ex.id) }, '+ Add bout'));
   } else {
-    const blocks = groupSets(ex.sets);
+    const blocks = SoloBuilder.splitByDone(groupSets(ex.sets), ex.sets);
     const colHead = el('div', { class: 'uniform-head', 'aria-hidden': 'true' });
     ['Sets', '', 'Reps', u, 'RPE'].forEach(x => colHead.appendChild(el('span', {}, x)));
     edit.appendChild(colHead);
-    blocks.forEach(blk => {
-      const tplRow = el('div', { class: 'uniform-row' });
-      const grpVolume = el('div', { class: 'uniform-grp' });
-      const grpLoad = el('div', { class: 'uniform-grp' });
-      tplRow.appendChild(grpVolume);
-      tplRow.appendChild(grpLoad);
-      const countWrap = el('div', { class: 'uniform-cell' });
-      countWrap.appendChild(el('input', { type: 'number', min: '1', max: '50', step: '1', inputmode: 'numeric', 'aria-label': 'Sets', value: blk.count, onchange: e => sbBlockCount(prog.id, wi, di, ei, blk.startIdx, blk.count, Number(e.target.value)) }));
-      countWrap.appendChild(el('span', { class: 'uniform-lbl' }, blk.count === 1 ? 'set' : 'sets'));
-      grpVolume.appendChild(countWrap);
-      grpVolume.appendChild(el('span', { class: 'uniform-mult' }, '×'));
-      const repsWrap = el('div', { class: 'uniform-cell' });
-      repsWrap.appendChild(el('input', { type: 'number', min: '1', step: '1', inputmode: 'numeric', 'aria-label': 'Reps', value: blk.reps, oninput: e => sbBlockField(prog.id, wi, di, ei, blk.startIdx, blk.count, 'reps', Number(e.target.value)) }));
-      repsWrap.appendChild(el('span', { class: 'uniform-lbl' }, 'reps'));
-      grpVolume.appendChild(repsWrap);
-      grpLoad.appendChild(el('span', { class: 'uniform-at' }, '@'));
-      const wWrap = el('div', { class: 'uniform-cell' });
-      wWrap.appendChild(el('input', { type: 'number', step: '0.5', inputmode: 'decimal', 'aria-label': 'Load in ' + u, value: blk.weight ? loadToDisplay(blk.weight) : '', placeholder: u, oninput: e => sbBlockField(prog.id, wi, di, ei, blk.startIdx, blk.count, 'weight', e.target.value === '' ? 0 : displayToKg(Number(e.target.value))) }));
-      wWrap.appendChild(el('span', { class: 'uniform-lbl' }, u));
-      grpLoad.appendChild(wWrap);
-      grpLoad.appendChild(el('span', { class: 'uniform-at' }, '@'));
-      const rpeWrap = el('div', { class: 'uniform-cell' });
-      rpeWrap.appendChild(el('span', { class: 'uniform-lbl', style: 'margin:0 4px 0 0;' }, 'RPE'));
-      rpeWrap.appendChild(el('input', { type: 'number', min: '1', max: '10', step: '0.5', inputmode: 'decimal', 'aria-label': 'RPE', value: blk.rpe == null ? '' : blk.rpe, placeholder: 'opt', title: 'Leave blank for back-down sets', oninput: e => sbBlockField(prog.id, wi, di, ei, blk.startIdx, blk.count, 'rpe', e.target.value === '' ? null : Number(e.target.value)) }));
-      grpLoad.appendChild(rpeWrap);
-      if (blocks.length > 1) {
-        const xBtn = el('button', { class: 'btn-icon', type: 'button', 'aria-label': 'Remove these sets', title: 'Remove these sets', html: ICONS.x, onclick: () => sbDeleteBlock(prog.id, wi, di, ei, blk.startIdx, blk.count) });
-        tplRow.appendChild(xBtn);
-      }
-      edit.appendChild(tplRow);
+    // The rows' blocks are live objects: a set count changed in one row moves the rows after it (no redraw).
+    const rows = [];
+    blocks.forEach((blk, k) => {
+      rows.push(blk);
+      edit.appendChild(_sbBlockRow(ex.id, blk, rows, locked && blk.done, prevBlocks[k], prevWk ? wi : 0));
     });
-    edit.appendChild(el('button', { class: 'ui-text-btn pb-add-block', type: 'button', title: 'Add more sets, e.g. back-downs after a top set', onclick: () => sbAddBlock(prog.id, wi, di, ei) }, '+ Add sets'));
+    edit._sbRows = rows;
+    edit._sbPrev = { blocks: prevBlocks, week: prevWk ? wi : 0 };
+    edit.appendChild(el('button', { class: 'ui-text-btn pb-add-block', type: 'button', title: 'Add more sets, e.g. back-downs after a top set', onclick: (e) => sbAddBlock(ex.id, e.currentTarget) }, '+ Add sets'));
   }
   const noteWrap = el('div', { class: 'pb-note' });
   const note = el('textarea', { class: 'coach-note-input', placeholder: 'Note to self (optional): cues, tempo, setup', 'aria-label': 'Exercise note',
-    oninput: e => { Store.update(s => { const p = s.programs.find(p => p.id === prog.id); if (p) p.weeks[wi].days[di].exercises[ei].note = e.target.value; }); sbPersist(prog.id); } });
+    oninput: e => { const v = e.target.value; sbEdit(p => { const f = sbFindEx(p, ex.id); if (f) f.ex.note = v; }, { quiet: true }); } });
   note.value = ex.note || '';
   noteWrap.appendChild(note);
   edit.appendChild(noteWrap);
@@ -9872,14 +9974,218 @@ function buildSbExercise(prog, wi, day, di, ex, ei) {
   return row;
 }
 
-function sbAddRestDay(progId, wi) {
-  Store.update(s => {
-    const p = s.programs.find(p => p.id === progId);
-    if (!p || !p.weeks[wi]) return;
-    p.weeks[wi].days.push(newDay('Rest day'));
+// One row of sets: Sets × Reps @ load RPE, with the row's own logged state and last week's numbers under it.
+function _sbBlockRow(exId, blk, rows, locked, prevBlk, prevWeekNo) {
+  const u = unitLabel();
+  const wrap = el('div', { class: 'sb-blk' + (blk.done ? ' is-done' : '') });
+  const tplRow = el('div', { class: 'uniform-row' });
+  const grpVolume = el('div', { class: 'uniform-grp' });
+  const grpLoad = el('div', { class: 'uniform-grp' });
+  tplRow.appendChild(grpVolume);
+  tplRow.appendChild(grpLoad);
+  const box = (field, label, value, mode) => _sbNumBox({ exId, blk, rows, field, label, value, mode, locked, wrap });
+  const countWrap = el('div', { class: 'uniform-cell' });
+  countWrap.appendChild(box('sets', 'Sets', blk.count, 'numeric'));
+  const setsLbl = el('span', { class: 'uniform-lbl' }, blk.count === 1 ? 'set' : 'sets');
+  countWrap.appendChild(setsLbl);
+  grpVolume.appendChild(countWrap);
+  grpVolume.appendChild(el('span', { class: 'uniform-mult' }, '×'));
+  const repsWrap = el('div', { class: 'uniform-cell' });
+  repsWrap.appendChild(box('reps', 'Reps', blk.reps, 'numeric'));
+  repsWrap.appendChild(el('span', { class: 'uniform-lbl' }, 'reps'));
+  grpVolume.appendChild(repsWrap);
+  grpLoad.appendChild(el('span', { class: 'uniform-at' }, '@'));
+  const wWrap = el('div', { class: 'uniform-cell' });
+  // The box and the chip show one number (WIDE-B12: the box showed the plate-rounded load, the chip the stored one).
+  wWrap.appendChild(box('load', 'Load in ' + u, blk.weight ? kgToDisplay(blk.weight) : '', 'decimal'));
+  wWrap.appendChild(el('span', { class: 'uniform-lbl' }, u));
+  grpLoad.appendChild(wWrap);
+  grpLoad.appendChild(el('span', { class: 'uniform-at' }, '@'));
+  const rpeWrap = el('div', { class: 'uniform-cell' });
+  rpeWrap.appendChild(el('span', { class: 'uniform-lbl', style: 'margin:0 4px 0 0;' }, 'RPE'));
+  rpeWrap.appendChild(box('rpe', 'RPE', blk.rpe == null ? '' : blk.rpe, 'decimal'));
+  grpLoad.appendChild(rpeWrap);
+  if (blk.done) {
+    tplRow.appendChild(el('span', { class: 'sb-done', role: 'img', 'aria-label': 'Logged', title: 'Logged', html: ICONS.check }));
+  } else {
+    const xBtn = el('button', { class: 'btn-icon sb-x', type: 'button', 'aria-label': 'Remove these sets', title: 'Remove these sets', html: ICONS.x });
+    xBtn.addEventListener('click', () => sbDeleteBlock(exId, blk));
+    tplRow.appendChild(xBtn);
+  }
+  wrap.appendChild(tplRow);
+  if (prevBlk) {
+    const fx = [prevBlk.count + ' × ' + prevBlk.reps, prevBlk.weight ? kgToDisplay(prevBlk.weight) + ' ' + u : '', prevBlk.rpe != null ? 'RPE ' + prevBlk.rpe : ''].filter(Boolean).join(' · ');
+    wrap.appendChild(el('div', { class: 'sb-prev' }, 'Week ' + prevWeekNo + ': ' + fx));
+  }
+  wrap._sbSetsLbl = setsLbl;
+  return wrap;
+}
+function _sbCardioRow(exId, set, si, locked) {
+  const r = el('div', { class: 'uniform-row sb-cardio' + (set.completed ? ' is-done' : '') });
+  const g1 = el('div', { class: 'uniform-grp' }), g2 = el('div', { class: 'uniform-grp' });
+  const blk = { startIdx: si, count: 1, done: !!set.completed };
+  const cell = (field, label, value, mode, unitTxt, before) => {
+    const c = el('div', { class: 'uniform-cell' });
+    if (before) c.appendChild(el('span', { class: 'uniform-lbl', style: 'margin:0 4px 0 0;' }, before));
+    c.appendChild(_sbNumBox({ exId, blk, rows: null, field, label, value, mode, locked: locked && blk.done }));
+    if (unitTxt) c.appendChild(el('span', { class: 'uniform-lbl sb-unit' }, unitTxt));
+    return c;
+  };
+  // Units written beside the boxes (WIDE-B13: "30" and "5" with no word once filled).
+  g1.appendChild(cell('minutes', 'Minutes', set.weight || '', 'decimal', 'min'));
+  g1.appendChild(cell('km', 'Distance in km', set.reps || '', 'decimal', 'km'));
+  g2.appendChild(cell('rpe', 'RPE', set.rpe == null ? '' : set.rpe, 'decimal', '', 'RPE'));
+  r.appendChild(g1); r.appendChild(g2);
+  if (blk.done) r.appendChild(el('span', { class: 'sb-done', role: 'img', 'aria-label': 'Logged', title: 'Logged', html: ICONS.check }));
+  else {
+    const x = el('button', { class: 'btn-icon sb-x', type: 'button', 'aria-label': 'Remove bout', html: ICONS.x });
+    x.addEventListener('click', () => sbDeleteBlock(exId, blk));
+    r.appendChild(x);
+  }
+  return r;
+}
+
+// A number box: numeric keypad, the value selected on tap (a 5 typed over a 5 is 5, not 55), refuses what a set
+// can't be and says why on the bar above the keyboard, which also carries − / + and Next (WIDE-B07, B11).
+function _sbNumBox(o) {
+  const inp = el('input', { type: 'text', inputmode: o.mode || 'decimal', class: 'sb-num', 'aria-label': o.label, enterkeyhint: 'next',
+    autocomplete: 'off', autocorrect: 'off', spellcheck: 'false', 'data-field': o.field, value: o.value == null ? '' : String(o.value) });
+  if (o.field === 'rpe') inp.placeholder = 'opt';
+  if (o.field === 'load' && !o.value) inp.placeholder = unitLabel();
+  inp._sb = o;
+  inp._sbGood = inp.value;
+  if (o.locked) { inp.readOnly = true; inp.classList.add('is-locked'); }
+  inp.addEventListener('focus', () => {
+    if (inp.readOnly) { inp.blur(); sbAskUnlock(o.exId); return; }
+    _sbSelectAll(inp);
+    SbKeybar.show(inp);
   });
-  sbPersist(progId);
-  renderSelfBuilder();
+  inp.addEventListener('input', () => _sbCommitBox(inp));
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); SbKeybar.next(inp); } });
+  inp.addEventListener('blur', () => {
+    if (inp.classList.contains('is-bad')) { inp.value = inp._sbGood; inp.classList.remove('is-bad'); inp.removeAttribute('aria-invalid'); }
+    SbKeybar.hideSoon();
+  });
+  return inp;
+}
+// Select the whole value, also after iOS places the caret where the finger landed.
+function _sbSelectAll(inp) {
+  const sel = () => { try { inp.setSelectionRange(0, inp.value.length); } catch (e) { try { inp.select(); } catch (e2) {} } };
+  sel();
+  setTimeout(sel, 0);
+  const up = (e) => { if (document.activeElement === inp) { e.preventDefault(); sel(); } };
+  inp.addEventListener('mouseup', up, { once: true });
+}
+function _sbCommitBox(inp) {
+  const o = inp._sb, unit = _sbUnit();
+  const r = SoloBuilder.checkField(o.field, inp.value, unit);
+  if (!r.ok) {
+    inp.classList.add('is-bad'); inp.setAttribute('aria-invalid', 'true');
+    SbKeybar.say(r.msg, true);
+    return false;
+  }
+  inp.classList.remove('is-bad'); inp.removeAttribute('aria-invalid');
+  inp._sbGood = inp.value;
+  SbKeybar.say(SbKeybar.hint(o.field), false);
+  if (o.field === 'sets') sbSetCount(o.exId, o.blk, o.rows, r.value, inp);
+  else if (o.field === 'load') sbBlockField(o.exId, o.blk, 'weight', r.value ? displayToKg(r.value) : 0);
+  else if (o.field === 'minutes') sbBlockField(o.exId, o.blk, 'weight', r.value);
+  else if (o.field === 'km') sbBlockField(o.exId, o.blk, 'reps', r.value == null ? 0 : r.value);
+  else sbBlockField(o.exId, o.blk, o.field, r.value);
+  return true;
+}
+
+// The bar above the keyboard while a set box has the caret: − / + by the box's step (the gym's load step for a
+// load), what the box takes, and Next (the number keypad has no return key). Taps on it keep the keyboard up.
+var SbKeybar = (function () {
+  let bar = null, cur = null, hideT = null, msgEl = null, nextBtn = null;
+  const HINT = { sets: 'Sets', reps: 'Reps', rpe: 'RPE 5 to 10', load: 'Load', minutes: 'Minutes', km: 'Distance, km' };
+  function hint(field) {
+    if (field === 'load') { const st = _stepDisplay(); return 'Load · steps of ' + st + ' ' + unitLabel(); }
+    return HINT[field] || '';
+  }
+  function _stepDisplay() {
+    const unit = _sbUnit();
+    const kg = loadStepKg(unit);
+    return Number((unit === 'lbs' ? kg / KG_PER_LB : kg).toFixed(2));
+  }
+  function build() {
+    bar = el('div', { class: 'sb-keybar', role: 'toolbar', 'aria-label': 'Set box' });
+    const minus = el('button', { type: 'button', class: 'sb-kb-btn', 'aria-label': 'Less', 'data-k': '-1' }, '−');
+    const plus = el('button', { type: 'button', class: 'sb-kb-btn', 'aria-label': 'More', 'data-k': '1' }, '+');
+    msgEl = el('span', { class: 'sb-kb-msg', 'aria-live': 'polite' });
+    nextBtn = el('button', { type: 'button', class: 'sb-kb-next' }, 'Next');
+    bar.appendChild(minus); bar.appendChild(msgEl); bar.appendChild(plus); bar.appendChild(nextBtn);
+    // A press on the bar must not take the caret out of the box (the keyboard would drop).
+    bar.addEventListener('pointerdown', (e) => { e.preventDefault(); });
+    bar.addEventListener('mousedown', (e) => { e.preventDefault(); });
+    [minus, plus].forEach(b => b.addEventListener('click', () => step(Number(b.getAttribute('data-k')))));
+    nextBtn.addEventListener('click', () => { if (cur) next(cur); });
+    document.body.appendChild(bar);
+    const vv = window.visualViewport;
+    if (vv) { vv.addEventListener('resize', place); vv.addEventListener('scroll', place); }
+  }
+  function place() {
+    if (!bar) return;
+    const vv = window.visualViewport;
+    const kb = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+    bar.style.bottom = kb + 'px';
+  }
+  function boxes() { return [...document.querySelectorAll('#fullProgram .sb-num')].filter(i => !i.readOnly && i.offsetParent !== null); }
+  function show(inp) {
+    if (!bar) build();
+    clearTimeout(hideT);
+    cur = inp;
+    bar.classList.add('on');
+    document.documentElement.classList.add('sb-kb-on');
+    place();
+    say(hint(inp._sb.field), false);
+    const all = boxes(), at = all.indexOf(inp);
+    const nx = all[at + 1];
+    const sameEx = nx && nx._sb && nx._sb.exId === inp._sb.exId;
+    nextBtn.textContent = sameEx ? 'Next' : 'Done';
+  }
+  function hideSoon() {
+    clearTimeout(hideT);
+    hideT = setTimeout(() => { if (!document.activeElement || !document.activeElement.classList.contains('sb-num')) { cur = null; if (bar) bar.classList.remove('on'); document.documentElement.classList.remove('sb-kb-on'); } }, 120);
+  }
+  function say(text, bad) { if (!msgEl) return; msgEl.textContent = text; msgEl.classList.toggle('is-bad', !!bad); }
+  function step(dir) {
+    if (!cur) return;
+    const o = cur._sb, unit = _sbUnit();
+    const now = SoloBuilder.parseNum(cur._sbGood);
+    const v = SoloBuilder.stepField(o.field, now, dir, { step: _stepDisplay(), unit });
+    cur.value = String(v);
+    _sbCommitBox(cur);
+    if (typeof hapticTick === 'function') hapticTick();
+  }
+  function next(inp) {
+    const all = boxes(), at = all.indexOf(inp), nx = all[at + 1];
+    if (nx && nx._sb && nx._sb.exId === inp._sb.exId) { nx.focus(); }
+    else inp.blur();
+  }
+  return { show, hideSoon, say, hint, next, step, _el: () => bar };
+})();
+window.SbKeybar = SbKeybar;
+
+// The tip on the phone builder: a whole program is easier to write on a bigger screen. Plain words, no link (it
+// sells nothing, and inside the iPhone app nothing leaves the app). Once per lifter, gone after Got it.
+function _sbLaptopTip() {
+  const phone = document.documentElement.classList.contains('native') || (window.matchMedia && window.matchMedia('(max-width: 900px)').matches);
+  if (!phone) return null;
+  const key = SoloBuilder.tipKey(user && user.id);
+  try { if (localStorage.getItem(key) === '1') return null; } catch (e) {}
+  const card = el('div', { class: 'sb-tip', role: 'note' });
+  card.appendChild(el('p', { class: 'sb-tip-text' }, 'Writing a whole program? It\'s easier on a laptop at powalifta.com: a bigger screen, the full week on one page.'));
+  const ok = el('button', { type: 'button', class: 'ui-text-btn sb-tip-ok' }, 'Got it');
+  ok.addEventListener('click', () => { try { localStorage.setItem(key, '1'); } catch (e) {} card.remove(); });
+  card.appendChild(ok);
+  return card;
+}
+
+function sbAddRestDay(wkId) {
+  sbEdit(p => { const f = sbFindWeek(p, wkId); if (f) f.wk.days.push(newDay('Rest day')); });
+  _sbPaintMain();
 }
 
 // THE NEXT BLOCK (solo lifters): the same shelf as the first run (program-shelf.js), in a sheet. Pick a program,
@@ -9917,171 +10223,405 @@ window.openSoloBlockSheet = openSoloBlockSheet;
 
 // ---------- Self-builder helpers (sb*) ----------
 function sbProg() { return Store.get().programs.find(p => p.athleteId === user.id); }
-function sbPersist(progId) { persistProgram(progId); }
-function sbAddWeek(progId) {
-  Store.update(s => {
-    const p = s.programs.find(p => p.id === progId);
-    if (!p) return;
-    const nextNum = p.weeks.length ? Math.max(...p.weeks.map(w => w.number)) + 1 : 1;
-    p.weeks.push(newWeek(nextNum, 4));
-  });
-  sbPersist(progId);
-  _selfBuilderActiveWeek = sbProg().weeks.length - 1;
-  renderSelfBuilder();
+// One save per pause in editing, not per box (persistProgram queues them one at a time: WIDE-B21).
+function sbPersist(progId) { persistProgram(progId, { delay: 900 }); }
+function sbFindWeek(p, wkId) {
+  const wi = p ? p.weeks.findIndex(w => w.id === wkId) : -1;
+  return wi < 0 ? null : { wk: p.weeks[wi], wi };
 }
-function sbDeleteWeek(progId, wi) {
-  Store.update(s => { const p = s.programs.find(p => p.id === progId); if (p) p.weeks.splice(wi, 1); });
-  sbPersist(progId);
-  _selfBuilderActiveWeek = Math.max(0, _selfBuilderActiveWeek - 1);
-  renderSelfBuilder();
+function sbFindDay(p, dayId) {
+  if (!p) return null;
+  for (let wi = 0; wi < p.weeks.length; wi++) {
+    const di = p.weeks[wi].days.findIndex(d => d.id === dayId);
+    if (di >= 0) return { wk: p.weeks[wi], wi, day: p.weeks[wi].days[di], di };
+  }
+  return null;
 }
-function sbDuplicateWeek(progId, wi) {
-  Store.update(s => {
-    const p = s.programs.find(p => p.id === progId);
-    if (!p || !p.weeks[wi]) return;
-    const src = p.weeks[wi];
-    const cloneSets = sets => sets.map(set => { const c = { ...set, id: uid('set'), completed: false, actualRpe: null, completedAt: null, lastLogId: null, note: '', weight: planWeight(set) }; delete c.plannedWeight; return c; });
-    const cloneDay = d => ({ id: uid('day'), name: d.name, exercises: d.exercises.map(ex => ({ id: uid('ex'), lift: ex.lift, variant: ex.variant || '', exerciseName: ex.exerciseName || '', note: ex.note || '', sets: cloneSets(ex.sets) })) });
-    const nextNum = Math.max(...p.weeks.map(w => w.number)) + 1;
-    // A swap on a day (a pin squat for the squat) was for that day only: the new week is the lifts as written.
-    p.weeks.push({ id: uid('wk'), number: nextNum, days: src.days.map(dayAsWritten).map(cloneDay) });
-  });
-  sbPersist(progId);
-  _selfBuilderActiveWeek = sbProg().weeks.length - 1;
-  renderSelfBuilder();
+function sbFindEx(p, exId) {
+  if (!p) return null;
+  for (let wi = 0; wi < p.weeks.length; wi++) {
+    const days = p.weeks[wi].days;
+    for (let di = 0; di < days.length; di++) {
+      const ei = days[di].exercises.findIndex(e => e.id === exId);
+      if (ei >= 0) return { wk: p.weeks[wi], wi, day: days[di], di, ex: days[di].exercises[ei], ei };
+    }
+  }
+  return null;
 }
-function sbAddDay(progId, wi) {
-  Store.update(s => {
-    const p = s.programs.find(p => p.id === progId);
-    if (!p || !p.weeks[wi]) return;
-    p.weeks[wi].days.push(newDay('Day ' + (p.weeks[wi].days.length + 1)));
-  });
-  sbPersist(progId);
-  renderSelfBuilder();
+function _sbUnlocked() { return window._sbUnlockedSet || (window._sbUnlockedSet = new Set()); }   // exercises whose logged sets the lifter chose to change
+function _sbAutoOpen() { return window._sbAutoOpenSet || (window._sbAutoOpenSet = new Set()); }    // editors the builder opened itself (a new exercise)
+function _sbExEl(exId) { return [...document.querySelectorAll('#fullProgram .pb-ex')].find(r => r.getAttribute('data-ex') === String(exId)); }
+function _sbDayEl(dayId) { return [...document.querySelectorAll('#fullProgram .pb-day')].find(r => r.getAttribute('data-day') === String(dayId)); }
+
+// Every change goes through here: the Store (or the unsaved draft), one queued save, Train redrawn soon after
+// (WIDE-B01, B02: Train kept showing a deleted day and never showed a program written here).
+// opts.quiet: typing; the head's totals are left to the next paint.
+function sbEdit(fn, opts) {
+  opts = opts || {};
+  const draft = !sbProg() && window._sbDraft && window._sbDraft.athleteId === user.id ? window._sbDraft : null;
+  let out;
+  if (draft) {
+    out = fn(draft);
+    if (SoloStart.isEmptyProgram(draft)) return out;   // nothing written yet: nothing made, nothing saved (LIFTER-18)
+    window._sbDraft = null;
+    Store.update(s => { s.programs = (s.programs || []).filter(p => p.athleteId !== user.id); s.programs.push(draft); });
+  } else {
+    Store.update(s => { const p = s.programs.find(x => x.athleteId === user.id); if (p) out = fn(p); });
+  }
+  const p = sbProg();
+  if (p) sbPersist(p.id);
+  _sbTrainSoon();
+  if (!opts.quiet) _sbPaintMeta();
+  return out;
 }
-function sbDeleteDay(progId, wi, di) {
-  Store.update(s => { const p = s.programs.find(p => p.id === progId); if (p) p.weeks[wi].days.splice(di, 1); });
-  sbPersist(progId);
-  renderSelfBuilder();
-}
-function sbUpdateDayName(progId, wi, di, name) {
-  Store.update(s => { const p = s.programs.find(p => p.id === progId); if (p) p.weeks[wi].days[di].name = name; });
-  sbPersist(progId);
-}
-function sbDeleteExercise(progId, wi, di, ei) {
-  Store.update(s => { const p = s.programs.find(p => p.id === progId); if (p) p.weeks[wi].days[di].exercises.splice(ei, 1); });
-  sbPersist(progId);
-  renderSelfBuilder();
+function _sbTrainSoon() {
+  clearTimeout(window._sbTrainT);
+  window._sbTrainT = setTimeout(() => {
+    try { populateDaySelect(); try { refreshPinButtons(); } catch (e) {} renderToday(); } catch (e) { console.warn('builder: Train redraw', e); }
+  }, 250);
 }
 
-// Add exercise (the builder): the same sheet as Train's (openAddExerciseSheet). The new exercise opens
-// at once with its set boxes, and the caret waits in its first load box: no second tap to edit it.
-function sbOpenAddExercise(progId, wi, di) {
-  openAddExerciseSheet((it) => {
-    const kg = MAIN_LIFTS.includes(it.lift) ? suggestNewLoad(user.id, it.lift, it.variant, it.name, 5, 7) : 0;
-    const ex = _newExerciseFrom(it, kg);
-    let ok = false;
-    Store.update(s => {
-      const p = s.programs.find(p => p.id === progId);
-      const d = p && p.weeks[wi] && p.weeks[wi].days[di];
-      if (d) { d.exercises.push(ex); ok = true; }
-    });
-    if (!ok) return;
-    sbPersist(progId);
-    _sbOpenSet().add(ex.id);
-    renderSelfBuilder();
-    _sbFocusLoad(ex.id);
+// The head's line: weeks, sessions, how much is logged. And the save, said at once (Doherty).
+function _sbPaintMeta() {
+  const t = document.querySelector('#fullProgram #sbHead .sb-meta-text');
+  if (!t) return;
+  const prog = _sbView();
+  const allSets = prog.weeks.flatMap(w => w.days).flatMap(d => d.exercises).flatMap(e => e.sets);
+  const doneSets = allSets.filter(s => s.completed).length;
+  const sessions = prog.weeks.flatMap(w => w.days).filter(d => d.exercises.length).length;
+  t.textContent = prog.weeks.length + (prog.weeks.length === 1 ? ' week' : ' weeks') + ' · ' + sessions + (sessions === 1 ? ' session' : ' sessions') +
+    (allSets.length ? ' · ' + Math.round(doneSets / allSets.length * 100) + '% logged' : '');
+}
+function _sbListenSaves() {
+  if (window._sbSaveHooked) return;
+  window._sbSaveHooked = true;
+  window.addEventListener('powa:program-save', (e) => {
+    const p = sbProg();
+    if (!p || !e.detail || e.detail.id !== p.id) return;
+    const s = document.querySelector('#fullProgram .sb-save');
+    if (!s) return;
+    const st = e.detail.state;
+    s.className = 'sb-save is-' + st;
+    s.innerHTML = st === 'saved' ? ICONS.check + '<span>Saved</span>'
+      : st === 'failed' ? '<span>Not sent yet: kept on this phone</span>' : '<span>Saving…</span>';
   });
+}
+function _sbPaintDayMeta(dayId) {
+  const card = _sbDayEl(dayId), f = sbFindDay(_sbView(), dayId);
+  if (!card || !f) return;
+  const meta = card.querySelector('.pb-day-meta');
+  if (meta) _sbFillDayMeta(meta, f.day);
+}
+function _sbPaintChips(exId) {
+  const row = _sbExEl(exId), f = sbFindEx(_sbView(), exId);
+  if (!row || !f) return;
+  const old = row.querySelector('.pb-ex-head .pb-chips');
+  if (old) old.replaceWith(_pbChips(f.ex));
+  _sbPaintDayMeta(f.day.id);
+  _sbPaintMeta();
+}
+function _sbPaintEx(exId) {
+  const row = _sbExEl(exId), view = _sbView(), f = sbFindEx(view, exId);
+  if (!row || !f) return;
+  ensureExerciseShape(f.ex);
+  row.replaceWith(buildSbExercise(view, f.wi, f.day, f.di, f.ex, f.ei));
+  _sbPaintDayMeta(f.day.id);
+  _sbPaintMeta();
+}
+function _sbPaintDay(dayId) {
+  const card = _sbDayEl(dayId), f = sbFindDay(_sbView(), dayId);
+  if (!card || !f) { _sbPaintMain(); return; }
+  card.replaceWith(buildSbDay(f.wk, f.wi, f.day, f.di));
+  _sbPaintMeta();
+}
+
+// A delete that can be taken back for a few seconds (WIDE-B05), the way Delete program already could.
+function _sbUndoable(msg, mutate, repaint) {
+  const p0 = sbProg() || _sbView();
+  const before = JSON.parse(JSON.stringify(p0.weeks));
+  sbEdit(mutate);
+  repaint();
+  toastAction(msg, 'Undo', () => {
+    sbEdit(p => { p.weeks = before; });
+    renderSelfBuilder();
+    toast('Put back');
+  }, 6000);
+}
+// Logged sets are never taken away without a question in the app's own sheet (WIDE-B06, B29).
+function _sbAskIfLogged(n, what, label, go) {
+  if (!n) { go(); return; }
+  uiActionSheet(what + '? ' + n + ' logged ' + (n === 1 ? 'set' : 'sets') + ' in it. What you logged stays in your history.', [{ label, danger: true, onClick: go }]);
+}
+function _sbLoggedIn(days) { return SoloBuilder.loggedCount(days.flatMap(d => d.exercises).flatMap(e => e.sets)); }
+function sbAskUnlock(exId) {
+  uiActionSheet('These sets are logged. Change them anyway? Your history keeps what you lifted.', [
+    { label: 'Change logged sets', onClick: () => { _sbUnlocked().add(exId); _sbPaintEx(exId); } }
+  ]);
+}
+
+// ----- weeks -----
+// Next week from this one: one question, how it should change (WIDE-B08). The copy sits right after its week and
+// every week is numbered by where it sits (WIDE-B09).
+function sbAskNewWeek() {
+  const prog = _sbView();
+  if (!prog.weeks.length) { sbAddWeek(null, 'empty'); return; }
+  sbAskCopyWeek(prog.weeks[prog.weeks.length - 1].id, { allowEmpty: true });
+}
+function sbAskCopyWeek(wkId, o) {
+  const prog = _sbView();
+  const at = prog.weeks.findIndex(w => w.id === wkId);
+  if (at < 0) return;
+  const st = SbKeybar.hint('load').replace(/^Load · steps of /, '');
+  const from = 'Week ' + (at + 1);
+  uiActionSheet('Week ' + (at + 2) + ': how should it change from ' + from + '?', [
+    { label: 'Same as ' + from, icon: ICONS.copy, onClick: () => sbAddWeek(wkId, 'same') },
+    { label: 'Squat, bench and deadlift + ' + st, icon: ICONS.arrowUp, onClick: () => sbAddWeek(wkId, 'load') },
+    { label: 'Every RPE + 0.5', icon: ICONS.arrowUp, onClick: () => sbAddWeek(wkId, 'rpe') },
+    { label: 'One rep fewer per set', icon: ICONS.arrowDown, onClick: () => sbAddWeek(wkId, 'reps') },
+    o && o.allowEmpty ? { label: 'An empty week', icon: ICONS.plus, onClick: () => sbAddWeek(null, 'empty') } : null
+  ]);
+}
+function sbAddWeek(srcId, rule) {
+  let newId = null;
+  sbEdit(p => {
+    if (rule === 'empty' || !srcId) {
+      const w = newWeek(p.weeks.length + 1, 4);
+      p.weeks.push(w); newId = w.id;
+    } else {
+      const at = p.weeks.findIndex(w => w.id === srcId);
+      if (at < 0) return;
+      const src = p.weeks[at];
+      const stepKg = loadStepKg(_sbUnit());
+      const cloneSets = (sets, lift) => SoloBuilder.progressSets(sets.map(set => { const c = { ...set, id: uid('set'), completed: false, actualRpe: null, completedAt: null, lastLogId: null, note: '', weight: planWeight(set) }; delete c.plannedWeight; delete c.plannedReps; delete c.skipped; return c; }), rule, { main: MAIN_LIFTS.includes(lift), stepKg });
+      const cloneDay = d => ({ id: uid('day'), name: d.name, exercises: d.exercises.map(ex => ({ id: uid('ex'), lift: ex.lift, variant: ex.variant || '', exerciseName: ex.exerciseName || '', note: ex.note || '', sets: cloneSets(ex.sets, ex.lift) })) });
+      // A swap on a day (a pin squat for the squat) was for that day only: the new week is the lifts as written.
+      const w = { id: uid('wk'), number: at + 2, days: src.days.map(dayAsWritten).map(cloneDay) };
+      p.weeks.splice(at + 1, 0, w); newId = w.id;
+    }
+    SoloBuilder.renumberWeeks(p.weeks);
+  });
+  const i = _sbView().weeks.findIndex(w => w.id === newId);
+  if (i >= 0) _selfBuilderActiveWeek = i;
+  renderSelfBuilder();
+}
+function sbDeleteWeek(wkId) {
+  const f = sbFindWeek(_sbView(), wkId);
+  if (!f) return;
+  _sbAskIfLogged(_sbLoggedIn(f.wk.days), 'Remove Week ' + (f.wi + 1), 'Remove week', () => _sbUndoable('Week ' + (f.wi + 1) + ' removed',
+    p => { const i = p.weeks.findIndex(w => w.id === wkId); if (i >= 0) p.weeks.splice(i, 1); SoloBuilder.renumberWeeks(p.weeks); },
+    () => { _selfBuilderActiveWeek = Math.max(0, Math.min(f.wi, _sbView().weeks.length - 1)); renderSelfBuilder(); }));
+}
+
+// ----- days -----
+// Days still called "Day N" follow their place in the week (WIDE-B09); a name the lifter wrote stays.
+function _sbRenumberDays(wk) { wk.days.forEach((d, i) => { if (/^Day \d+$/.test(d.name || '')) d.name = 'Day ' + (i + 1); }); }
+function sbAddDay(wkId) {
+  sbEdit(p => { const f = sbFindWeek(p, wkId); if (f) f.wk.days.push(newDay('Day ' + (f.wk.days.length + 1))); });
+  _sbPaintMain();
+}
+function sbDeleteDay(dayId) {
+  const f = sbFindDay(_sbView(), dayId);
+  if (!f) return;
+  const name = f.day.name || ('Day ' + (f.di + 1));
+  _sbAskIfLogged(_sbLoggedIn([f.day]), 'Delete ' + name, 'Delete day', () => _sbUndoable(name + ' deleted',
+    p => { const g = sbFindDay(p, dayId); if (g) { g.wk.days.splice(g.di, 1); _sbRenumberDays(g.wk); } }, () => _sbPaintMain()));
+}
+function sbMoveDay(dayId, dir) {
+  sbEdit(p => { const g = sbFindDay(p, dayId); if (g && moveItem(g.wk.days, g.di, dir)) _sbRenumberDays(g.wk); });
+  _sbPaintMain();
+}
+function sbDuplicateDay(dayId) {
+  sbEdit(p => {
+    const g = sbFindDay(p, dayId);
+    if (!g) return;
+    const dw = dayAsWritten(g.day);
+    const numbered = /^Day \d+$/.test(g.day.name || '');
+    const clone = { id: uid('day'), name: numbered ? 'Day 0' : (g.day.name || 'Day') + ' (copy)', exercises: (dw.exercises || []).map(ex => ({
+      id: uid('ex'), lift: ex.lift, variant: ex.variant || '', exerciseName: ex.exerciseName || '', note: ex.note || '',
+      sets: (ex.sets || []).map(set => Object.assign(newSet(planWeight(set), set.reps, set.rpe, set.tempo || ''), rxOf(set)))
+    })) };
+    g.wk.days.splice(g.di + 1, 0, clone);
+    _sbRenumberDays(g.wk);
+  });
+  _sbPaintMain();
+}
+
+// ----- exercises -----
+function sbMoveEx(exId, dir) {
+  let dayId = null;
+  sbEdit(p => { const g = sbFindEx(p, exId); if (g) { moveItem(g.day.exercises, g.ei, dir); dayId = g.day.id; } });
+  if (dayId) _sbPaintDay(dayId);
+}
+function sbAskMoveEx(exId) {
+  const f = sbFindEx(_sbView(), exId);
+  if (!f) return;
+  uiActionSheet('Move ' + (_sbTitle(f.ex) || 'exercise') + ' to', f.wk.days.map((d, i) => d.id === f.day.id ? null : {
+    label: d.name || ('Day ' + (i + 1)), icon: ICONS.arrow, onClick: () => {
+      sbEdit(p => { const g = sbFindEx(p, exId), to = sbFindDay(p, d.id); if (g && to) { const [x] = g.day.exercises.splice(g.ei, 1); to.day.exercises.push(x); } });
+      _sbPaintMain();
+    }
+  }));
+}
+// Change Squat to Paused Squat (or anything) and keep its sets (WIDE-B19).
+function sbChangeEx(exId) {
+  openAddExerciseSheet((it) => {
+    sbEdit(p => { const g = sbFindEx(p, exId); if (g) { g.ex.lift = it.lift; g.ex.variant = it.variant || ''; g.ex.exerciseName = it.name || ''; ensureExerciseShape(g.ex); } });
+    _sbPaintEx(exId);
+  });
+}
+function sbDuplicateEx(exId) {
+  let dayId = null;
+  sbEdit(p => {
+    const g = sbFindEx(p, exId);
+    if (!g) return;
+    const ex = g.ex;
+    g.day.exercises.splice(g.ei + 1, 0, { id: uid('ex'), lift: ex.lift, variant: ex.variant || '', exerciseName: ex.exerciseName || '', note: ex.note || '',
+      sets: ex.sets.map(set => Object.assign(newSet(planWeight(set), set.reps, set.rpe, set.tempo || ''), rxOf(set))) });
+    dayId = g.day.id;
+  });
+  if (dayId) _sbPaintDay(dayId);
+}
+function sbDeleteExercise(exId) {
+  const f = sbFindEx(_sbView(), exId);
+  if (!f) return;
+  const name = _sbTitle(f.ex) || 'Exercise';
+  _sbAskIfLogged(SoloBuilder.loggedCount(f.ex.sets), 'Remove ' + name, 'Remove', () => _sbUndoable(name + ' removed',
+    p => { const g = sbFindEx(p, exId); if (g) g.day.exercises.splice(g.ei, 1); }, () => _sbPaintDay(f.day.id)));
+}
+
+// Add exercise (the builder): the same sheet as Train's, picking several in one visit (WIDE-B18), what this program
+// already uses listed first. Each new exercise starts from its last sets in this program, else the lifter's last load
+// of it (any lift, not only the big three), else the plain 3 × 5 / 3 × 10. The first opens, the caret in its load box
+// on the same tap (no timers: WIDE-B20).
+function sbOpenAddExercise(dayId) {
+  const seen = new Set(), recent = [];
+  _sbView().weeks.forEach(w => w.days.forEach(d => d.exercises.forEach(e => {
+    const k = SoloBuilder.exKey(e);
+    if (seen.has(k)) return;
+    seen.add(k);
+    recent.push({ lift: e.lift, variant: e.variant || '', name: e.exerciseName || '', title: _sbTitle(e) || 'Exercise' });
+  })));
+  openAddExerciseSheet(null, { multi: true, recent, onDone: (items) => sbAddExercises(dayId, items) });
 }
 window.sbOpenAddExercise = sbOpenAddExercise;
-// Scroll an exercise in the builder into view and put the caret in its last row's first box (the load;
-// cardio's minutes).
-function _sbFocusLoad(exId) {
-  setTimeout(() => {
-    const row = [...document.querySelectorAll('.pb-ex')].find(r => r.getAttribute('data-ex') === String(exId));
-    if (!row) return;
-    const ins = [...row.querySelectorAll('.uniform-row input[aria-label^="Load"], .set-row input[aria-label="Minutes"]')];
-    const inp = ins[ins.length - 1];
-    try { row.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) {}
-    if (inp) setTimeout(() => { try { inp.focus({ preventScroll: true }); if (inp.select) inp.select(); } catch (e) {} }, 320);
-  }, 60);
+function _sbNewExercise(it) {
+  const ex = newExercise(it.lift, it.variant || '', it.name || '');
+  const key = SoloBuilder.exKey(ex), view = _sbView();
+  let src = null;
+  for (let w = Math.min(_selfBuilderActiveWeek, view.weeks.length - 1); w >= 0 && !src; w--) {
+    view.weeks[w].days.forEach(d => d.exercises.forEach(e => { if (!src && SoloBuilder.exKey(e) === key && e.sets.length) src = e; }));
+  }
+  if (src) { ex.sets = src.sets.map(s => Object.assign(newSet(planWeight(s), s.reps, s.rpe, s.tempo || ''), rxOf(s))); return ex; }
+  const main = MAIN_LIFTS.includes(it.lift);
+  const kg = it.lift === 'cardio' ? 0 : suggestNewLoad(user.id, it.lift, it.variant, it.name, main ? 5 : 10, main ? 7 : 8);
+  return _newExerciseFrom(it, kg);
+}
+function sbAddExercises(dayId, items) {
+  if (!items || !items.length) return;
+  const made = items.map(_sbNewExercise);
+  let ok = false;
+  sbEdit(p => { const g = sbFindDay(p, dayId); if (g) { g.day.exercises.push(...made); ok = true; } });
+  if (!ok) return;
+  // One editor open at a time unless the lifter opens more (WIDE-B25): the one the builder opened last folds.
+  const auto = _sbAutoOpen(), open = _sbOpenSet();
+  auto.forEach(id => open.delete(id));
+  auto.clear();
+  open.add(made[0].id); auto.add(made[0].id);
+  _sbPaintMain();
+  _sbFocusLoad(made[0].id, 'first');
+}
+// The caret in an exercise's load box (cardio: minutes), now, inside the tap (iOS raises the keyboard only then).
+function _sbFocusLoad(exId, which) {
+  const row = _sbExEl(exId);
+  if (!row) return;
+  const ins = [...row.querySelectorAll('.sb-num[data-field="load"], .sb-num[data-field="minutes"]')].filter(i => !i.readOnly);
+  const inp = which === 'first' ? ins[0] : ins[ins.length - 1];
+  if (!inp) return;
+  try { inp.focus({ preventScroll: true }); } catch (e) {}
+  try { const r = inp.getBoundingClientRect(); if (r.top < 96 || r.bottom > window.innerHeight - 180) inp.scrollIntoView({ block: 'center' }); } catch (e) {}
 }
 
-function sbUpdateSet(progId, wi, di, ei, si, field, val) {
-  Store.update(s => { const p = s.programs.find(p => p.id === progId); if (p) p.weeks[wi].days[di].exercises[ei].sets[si][field] = val; });
-  sbPersist(progId);
-}
-function sbAddSet(progId, wi, di, ei) {
-  Store.update(s => {
-    const p = s.programs.find(p => p.id === progId);
-    if (!p) return;
-    const arr = p.weeks[wi].days[di].exercises[ei].sets;
-    const last = arr.at(-1);
-    // [set-fields] the copy carries the last set's prescription and fields (rxOf, app.js).
-    arr.push(Object.assign(newSet(last?.weight || 0, last?.reps || 5, last?.rpe ?? 7), last ? rxOf(last) : {}));
-  });
-  sbPersist(progId);
-  renderSelfBuilder();
-  const ex = sbProg() && sbProg().weeks[wi] && sbProg().weeks[wi].days[di].exercises[ei];
-  if (ex) _sbFocusLoad(ex.id);
-}
-function sbDeleteSet(progId, wi, di, ei, si) {
-  Store.update(s => { const p = s.programs.find(p => p.id === progId); if (p) p.weeks[wi].days[di].exercises[ei].sets.splice(si, 1); });
-  sbPersist(progId);
-  renderSelfBuilder();
-}
-function sbBlockField(progId, wi, di, ei, startIdx, count, field, val) {
-  Store.update(s => {
-    const p = s.programs.find(p => p.id === progId);
-    if (!p) return;
-    const sets = p.weeks[wi].days[di].exercises[ei].sets;
-    for (let i = startIdx; i < startIdx + count && i < sets.length; i++) sets[i][field] = val;
-  });
-  sbPersist(progId);
-}
-function sbBlockCount(progId, wi, di, ei, startIdx, oldCount, newCount) {
-  const target = Math.max(1, Math.min(50, Number(newCount) || 1));
-  Store.update(s => {
-    const p = s.programs.find(p => p.id === progId);
-    if (!p) return;
-    const sets = p.weeks[wi].days[di].exercises[ei].sets;
-    if (target > oldCount) {
-      const tpl = sets[startIdx];
-      const fillers = [];
-      for (let i = 0; i < target - oldCount; i++) fillers.push(Object.assign(newSet(tpl.weight, tpl.reps, tpl.rpe, tpl.tempo), rxOf(tpl)));   // SET FIELDS hook: copies carry rxOf
-      sets.splice(startIdx + oldCount, 0, ...fillers);
-    } else if (target < oldCount) {
-      sets.splice(startIdx + target, oldCount - target);
+// ----- sets -----
+// A typed value goes to the row's sets only; logged sets are left alone unless the lifter chose to change them.
+function sbBlockField(exId, blk, field, val) {
+  sbEdit(p => {
+    const g = sbFindEx(p, exId);
+    if (!g) return;
+    const sets = g.ex.sets, free = _sbUnlocked().has(exId);
+    for (let i = blk.startIdx; i < blk.startIdx + blk.count && i < sets.length; i++) {
+      if (sets[i].completed && !free) continue;
+      sets[i][field] = val;
     }
-  });
-  sbPersist(progId);
-  renderSelfBuilder();
+  }, { quiet: true });
+  if (field === 'weight') blk.weight = val; else if (field === 'reps' || field === 'rpe') blk[field] = val;
+  _sbPaintChips(exId);
 }
-function sbAddBlock(progId, wi, di, ei) {
-  Store.update(s => {
-    const p = s.programs.find(p => p.id === progId);
-    if (!p) return;
-    const sets = p.weeks[wi].days[di].exercises[ei].sets;
+// The set count changes in place: the rows after it move their first set, nothing is redrawn (WIDE-B03).
+function sbSetCount(exId, blk, rows, n, inp) {
+  const old = blk.count;
+  if (!(n >= 1) || n === old) return;
+  sbEdit(p => {
+    const g = sbFindEx(p, exId);
+    if (!g) return;
+    const sets = g.ex.sets;
+    if (n > old) {
+      const tpl = sets[blk.startIdx];
+      const fillers = [];
+      for (let i = 0; i < n - old; i++) fillers.push(Object.assign(newSet(planWeight(tpl), tpl.reps, tpl.rpe, tpl.tempo), rxOf(tpl)));   // SET FIELDS hook: copies carry rxOf
+      sets.splice(blk.startIdx + old, 0, ...fillers);
+    } else {
+      sets.splice(blk.startIdx + n, old - n);
+    }
+  }, { quiet: true });
+  blk.count = n;
+  if (rows) { const k = rows.indexOf(blk); for (let j = k + 1; j < rows.length; j++) rows[j].startIdx += n - old; }
+  const wrap = inp && inp.closest('.sb-blk');
+  if (wrap && wrap._sbSetsLbl) wrap._sbSetsLbl.textContent = n === 1 ? 'set' : 'sets';
+  _sbPaintChips(exId);
+}
+// "+ Add sets": a new row under the others, every time (WIDE-B23), the caret in its load box on the same tap.
+function sbAddBlock(exId, btn) {
+  let made = null;
+  sbEdit(p => {
+    const g = sbFindEx(p, exId);
+    if (!g) return;
+    const sets = g.ex.sets;
     const last = sets[sets.length - 1] || { weight: 0, reps: 5, rpe: null };
     // [set-fields] a new back-down block: no RPE of its own, but the same bar, tempo, pause and
     // bands / chains as the block before it (setFieldsOf, app.js).
-    sets.push(Object.assign(newSet(last.weight, last.reps, null, last.tempo), setFieldsOf(last)));
-  });
-  sbPersist(progId);
-  renderSelfBuilder();
-  const ex = sbProg() && sbProg().weeks[wi] && sbProg().weeks[wi].days[di].exercises[ei];
-  if (ex) _sbFocusLoad(ex.id);
+    const s = Object.assign(newSet(planWeight(last) || 0, last.reps || 5, null, last.tempo), setFieldsOf(last));
+    sets.push(s);
+    made = { idx: sets.length - 1, s };
+  }, { quiet: true });
+  if (!made) return;
+  const edit = btn && btn.closest('.pb-ex-edit');
+  if (!edit || !edit._sbRows) { _sbPaintEx(exId); _sbFocusLoad(exId); return; }
+  const blk = { startIdx: made.idx, count: 1, weight: made.s.weight, reps: made.s.reps, rpe: null, done: false };
+  edit._sbRows.push(blk);
+  const k = edit._sbRows.length - 1;
+  const rowEl = _sbBlockRow(exId, blk, edit._sbRows, false, edit._sbPrev.blocks[k], edit._sbPrev.week);
+  edit.insertBefore(rowEl, btn);
+  _sbPaintChips(exId);
+  const inp = rowEl.querySelector('.sb-num[data-field="load"]');
+  if (inp) { try { inp.focus({ preventScroll: true }); } catch (e) {} try { inp.scrollIntoView({ block: 'nearest' }); } catch (e) {} }
 }
-function sbDeleteBlock(progId, wi, di, ei, startIdx, count) {
-  Store.update(s => {
-    const p = s.programs.find(p => p.id === progId);
-    if (!p) return;
-    const sets = p.weeks[wi].days[di].exercises[ei].sets;
-    sets.splice(startIdx, count);
-    if (sets.length === 0) sets.push(newSet(0, 5, null));
-  });
-  sbPersist(progId);
-  renderSelfBuilder();
+function sbAddBout(exId) {
+  sbEdit(p => { const g = sbFindEx(p, exId); if (!g) return; const last = g.ex.sets[g.ex.sets.length - 1]; g.ex.sets.push(newSet(last ? last.weight : 30, last ? last.reps : 0, null)); });
+  _sbPaintEx(exId);
+  _sbFocusLoad(exId);
+}
+function sbDeleteBlock(exId, blk) {
+  const f = sbFindEx(_sbView(), exId);
+  if (!f) return;
+  const isCardio = f.ex.lift === 'cardio';
+  const n = SoloBuilder.loggedCount(f.ex.sets.slice(blk.startIdx, blk.startIdx + blk.count));
+  _sbAskIfLogged(n, 'Remove ' + (isCardio ? 'this bout' : 'these sets'), 'Remove', () => _sbUndoable(isCardio ? 'Bout removed' : (blk.count === 1 ? 'Set removed' : blk.count + ' sets removed'),
+    p => {
+      const g = sbFindEx(p, exId);
+      if (!g) return;
+      g.ex.sets.splice(blk.startIdx, blk.count);
+      if (!g.ex.sets.length && !isCardio) g.ex.sets.push(newSet(0, 5, null));
+    }, () => _sbPaintEx(exId)));
 }
 
 // One week at a time: week chips, then the days as rows you open in place. (_fpWeek and _fpOpen,
