@@ -372,7 +372,9 @@
   // inject-social-sign-in.rb (never into git). Loaded once, only inside the shell.
   function loadNativeConfig() {
     try {
-      if (!isNativeShell() || window.POWA_SOCIAL || document.querySelector('script[data-social-config]')) return;
+      // LIFTER-28: only the real app carries the file (a browser in the app layout, ?app=1, asked for it and got a 404).
+      var C = window.Capacitor, inApp = !!(C && (typeof C.isNativePlatform === 'function' ? C.isNativePlatform() : C.isNative));
+      if (!isNativeShell() || !inApp || window.POWA_SOCIAL || document.querySelector('script[data-social-config]')) return;
       var s = mk('script'); s.src = 'social-sign-in.js'; s.async = true; s.setAttribute('data-social-config', '1');
       s.onerror = function () { window.POWA_SOCIAL = window.POWA_SOCIAL || { google: null }; };
       (document.head || document.documentElement).appendChild(s);
