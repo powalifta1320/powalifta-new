@@ -40,7 +40,9 @@
     coach: 'Get a ping for PRs, messages and missed sessions.',
     coached: 'Get a ping when your coach replies.',
     buddy: 'Get a ping when a training buddy nudges you.',
-    rest: 'Get a ping when rest is up, even with the app closed.'
+    // Training alone in the app (lifter daily, item 8): the morning reminder daily-check.js schedules when alerts go on
+    // (syncReminders, 7 mornings) is a reason too, said with the rest timer's.
+    rest: 'Get a reminder each morning, and a ping when rest is up.'
   };
   var HOW_LINE = 'On iPhone, alerts come through the POWALIFTA app.';
 

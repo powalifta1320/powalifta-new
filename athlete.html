@@ -362,6 +362,8 @@
 <script src="feedback.js"></script><!-- FEEDBACK: an idea or a problem to the founder, from You › Help (PowaFeedback: the sheet, the rows, the details) -->
 <script src="solo-start.js"></script><!-- SOLO START: a training log with no program, the first-run checks, the block preview, the exercise picker (window.SoloStart) -->
 <script src="program-shelf.js"></script><!-- PROGRAM SHELF: the fixed programs a solo lifter starts from, and the checker every program passes (window.PowaShelf) -->
+<script src="block-dna.js"></script><!-- BLOCK DNA: a solo lifter's block review when a block ends (Train's Block complete card; window.BlockDNA) -->
+<script src="lifter-daily.js"></script><!-- LIFTER DAILY: the day's pure rules: carry a set forward, the session's ending, next week from this one (window.LifterDaily) -->
 <script src="solo-builder.js"></script><!-- SOLO BUILDER: the phone builder's rules: set box limits, - / + steps, next week from this one (window.SoloBuilder) -->
 <script src="lifter-home.js"></script><!-- HOME: the lifter's desk on a laptop only (LifterHome: #tab-home, #pane-home); never on a phone or in the app -->
 <script src="lifter-side.js"></script><!-- THE SIDEBAR on a laptop: folds to a rail, opens under the pointer, the pin; Settings as a place (LifterSide); never on a phone or in the app -->
@@ -929,7 +931,19 @@ window.replayAthleteTour = () => { resetTour('athlete'); maybeStartAthleteTour()
 // The weeks they can see: a week the coach hasn't published yet (a draft, always at the end) stays out of Train, the day
 // picker, Progress, the export and every "week i of n" (app.js liftProgram). Every save still goes by id from the Store
 // (persistProgram, persistProgramSet), so the coach's draft stays in the program a lifter's save writes.
-function getProgram() { return liftProgram(Store.get().programs.find(p => p.athleteId === user.id)); }
+function getProgram() {
+  // WIDE-L03: a coached lifter may log before the coach's program exists (a training log of their own, coach_id = them,
+  // which the coach never reads). Once their coach's program is here it is THE program: the log leaves this phone's
+  // Store (its row stays on the server; every set in it is in workout_logs, so History and Progress keep it all).
+  if (user && user.coachId && window.SoloStart) {
+    const mine = Store.get().programs.filter(p => p.athleteId === user.id);
+    if (mine.length > 1 && mine.some(p => p.coachId === user.coachId)) {
+      const drop = new Set(mine.filter(p => p.coachId === user.id && SoloStart.isLogProgram(p)).map(p => p.id));
+      if (drop.size) Store.update(s => { s.programs = s.programs.filter(p => !drop.has(p.id)); });
+    }
+  }
+  return liftProgram(Store.get().programs.find(p => p.athleteId === user.id));
+}
 
 // Compose the dropdown option value for a given week + day.
 // String()-cast both sides because program payloads sometimes store IDs as
@@ -1162,6 +1176,12 @@ function openSessionPicker() {
     }
     // Rest, another date, the whole block.
     const other = [];
+    // WIDE-L20 (Fitts): stopping early is in this sheet too (it was only a text link 1,945 px down the page).
+    if (curBound && cur) {
+      const all = (cur.day.exercises || []).flatMap(e => e.sets || []);
+      if (all.some(st => st.completed) && all.some(setOpen)) other.push(uiRow({ lead: el('span', { class: 'sp-ic is-rest', html: ICONS.check }), title: 'Finish session',
+        sub: all.filter(setOpen).length + ' sets left are skipped, never logged', onClick: () => { close(); setTimeout(confirmFinishSession, 260); } }));
+    }
     const resting = isRestDay(user.id, date);
     other.push(uiRow({ lead: el('span', { class: 'sp-ic is-rest', html: _SP_IC.rest }), title: resting ? 'Train ' + (isToday ? 'today' : 'this day') + ' after all' : 'Rest ' + (isToday ? 'today' : 'this day'),
       sub: resting ? 'Takes the rest day off' : 'Your streak is safe', onClick: () => { close(); toggleRestDay(); } }));
@@ -1430,7 +1450,8 @@ async function toggleRestDay() {
     const r = { id: uid('rest'), athleteId: user.id, date, note: '' };
     Store.update(s => { s.restDays.push(r); });
     await persistRest(r);
-    toast('Marked as rest day');
+    // WIDE-L12: the undo is on the toast itself (the toast sat on the title, the way back, for 2.4 s).
+    toastAction('Marked as rest day', 'Undo', () => toggleRestDay());
   }
   refreshRestBtn();
   renderToday();
@@ -1710,10 +1731,20 @@ function renderTodayHeader(cur, date, titleOverride) {
   const isToday = date === todayISO();
   // One separator, max: "Fri 16 Oct · Week 3" (today is implied; past days say so).
   const when = isToday ? dayStr : 'Logging for ' + dayStr;
-  eb.textContent = (cur && cur.week) ? when + ' · Week ' + cur.week.number : when;
+  // Goal-gradient: "Week 3 of 8" (the weeks they can see); a training log has no week to count to.
+  const wo = cur && cur.week && window.LifterDaily ? LifterDaily.weekOf((getProgram() || {}).weeks, cur.week.id) : null;
+  eb.textContent = wo ? when + ' · Week ' + wo.n + ' of ' + wo.of : when;
   eb.classList.toggle('is-past', !isToday);
   paintTrainSync();
   tt.textContent = titleOverride || (cur && cur.day && cur.day.name) || 'Train';
+  // WIDE-L23: the chevron rides with the last word (no wrap between them), so a two-line title never leaves it alone.
+  {
+    const words = tt.textContent, at = words.lastIndexOf(' ');
+    const sib = tt.parentNode && tt.parentNode.querySelector(':scope > .th-chev');
+    if (sib) sib.style.display = 'none';   // (an svg has no .hidden property)
+    tt.innerHTML = escHtml(words.slice(0, at + 1)) + '<span class="th-last">' + escHtml(words.slice(at + 1)) +
+      '<svg class="th-chev th-chev-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>';
+  }
   // No program → no day to pick and no session options: hide the ▾ and the ⋯.
   const headEl = tt.closest('.today-head');
   if (headEl) headEl.classList.toggle('no-prog', !getProgram());
@@ -1742,7 +1773,7 @@ window.addEventListener('powa:sync', paintTrainSync);
 
 // Scroll a set row into view and focus its weight input (self-coached load).
 function focusSetRow(exId, si, which) {
-  const inp = document.getElementById((which === 'wt' ? 'wt_' : 'rpe_') + exId + '_' + si);
+  const inp = document.getElementById((which === 'wt' ? 'wt_' : which === 'reps' ? 'rp_' : 'rpe_') + exId + '_' + si);
   const row = document.getElementById('set_' + exId + '_' + si) || (inp && inp.closest('.tx-set'));
   if (row) {
     row.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1830,7 +1861,9 @@ function heroLogNext(exId, si, rpe) {
   const prog = getProgram();
   if (prog && prog.coachId === user.id) {
     const w = document.getElementById('wt_' + exId + '_' + si);
-    if (w && !(Number(w.value) > 0)) { toast('Enter the weight for this set first'); focusSetRow(exId, si, 'wt'); return; }
+    const cx = (getCurrentDay() || { day: { exercises: [] } }).day.exercises.find(e => e.id === exId);
+    // WIDE-L01: an empty box with a load to carry logs that load (the one the card shows); only a box with nothing to go on asks.
+    if (w && !(Number(w.value) > 0) && !(cx && carryFor(cx, si)) && cx && MAIN_LIFTS.includes(cx.lift)) { toast('Enter the weight for this set first'); focusSetRow(exId, si, 'wt'); return; }
   }
   toggleSet(exId, si, true, { rpe });
 }
@@ -1898,8 +1931,41 @@ function rateLoggedSet(a, rpe) {
   renderToday();
 }
 window.rateLoggedSet = rateLoggedSet;
+// WIDE-L05: correct a logged set where it was logged: weight, reps and RPE on the set and its log row (the estimate
+// follows; no RPE, no estimate). Saved like every logged set (the set's patch, the log's update; queued offline).
+function editLoggedSet(ex0, si, v) {
+  const cur = getCurrentDay(), prog = getProgram();
+  if (!cur || !prog) return;
+  const r = Number(v.rpe) >= 1 && Number(v.rpe) <= 10 ? Number(v.rpe) : null;
+  let log = null, ok = false;
+  Store.update(s => {
+    const p = s.programs.find(p => p.id === prog.id);
+    const wk = p && p.weeks.find(w => String(w.id) === String(cur.week.id));
+    const d = wk && wk.days.find(x => String(x.id) === String(cur.day.id));
+    const e = d && d.exercises.find(x => x.id === ex0.id);
+    const st = e && e.sets[si];
+    if (!st || !st.completed) return;
+    if (Number(v.kg) > 0) st.weight = Number(v.kg);
+    if (Number(v.reps) >= 1) st.reps = Math.round(Number(v.reps));
+    st.actualRpe = r;
+    ok = true;
+    log = (s.workoutLogs || []).find(l => l.id === st.lastLogId);
+    if (log) {
+      log.weight = st.weight; log.reps = st.reps; log.rpe = r || 0;
+      log.e1rm = r ? Math.round(calcE1RM(Number(log.weight), Number(log.reps), r) * 10) / 10 : 0;
+      log.e1rmComp = !r ? 0 : Math.round((MAIN_LIFTS.includes(log.lift) ? calcCompE1RM(Number(log.weight), Number(log.reps), r, log.lift, log.variant) : log.e1rm) * 10) / 10;
+      log.e1rmStored = log.e1rmComp;
+    }
+  });
+  if (!ok) return;
+  _persistLoggedSet(prog.id, cur.week.id, cur.day.id, ex0.id, si);
+  if (log) persistUpdateLog(log);
+  toast('Set ' + (si + 1) + ' saved');
+  renderToday();
+}
+window.editLoggedSet = editLoggedSet;
 // A logged set with no RPE, rated later (its row's chip, or the set sheet): the same ask in a sheet.
-function openRateSet(ex, si) {
+function openRateSet(ex, si, after) {
   const cur = getCurrentDay();
   const set = ex && ex.sets[si];
   if (!cur || !set || !set.completed) return;
@@ -1907,7 +1973,7 @@ function openRateSet(ex, si) {
   uiSheet('How hard was set ' + (si + 1) + '?', (sheet, close) => {
     sheet.appendChild(el('p', { class: 'dim', style: 'margin:0 0 10px' }, shortExTitle(ex) + ' · ' + (Number(set.weight) > 0 ? formatWeight(set.weight) + ' × ' : '') + (Number(set.reps) || 0) +
       (set.rpe != null && set.rpe !== '' ? ' · target ' + setEffortText(set).replace(/^@\s*/, '') : '')));
-    sheet.appendChild(uiRpeScale(null, (r) => { close(); rateLoggedSet(a, r); }, { target: set.rpe, label: 'How hard was set ' + (si + 1) + '? RPE' }));
+    sheet.appendChild(uiRpeScale(null, (r) => { close(); rateLoggedSet(a, r); if (after) after(); }, { target: set.rpe, label: 'How hard was set ' + (si + 1) + '? RPE' }));
   });
 }
 window.openRateSet = openRateSet;
@@ -1945,7 +2011,8 @@ function buildTodayHero(cur) {
   const s = next.set;
   // Smart next set: the load today says, not just the one on the plan.
   const smart = isCardio ? null : smartFor(next.ex, next.si);
-  const wKg = smart ? smart.kg : loadKg(Number(s.weight) || 0);   // a load you can put on the bar (LIFTER-01)
+  let wKg = smart ? smart.kg : loadKg(Number(s.weight) || 0);   // a load you can put on the bar (LIFTER-01)
+  if (!(wKg > 0) && !isCardio && liftWritesLoad(next.ex, s)) { const c = carryFor(next.ex, next.si); if (c) wKg = c.kg; }   // WIDE-L01: what Log set will log
   const load = el('div', { class: 'tx-load' });
   const presc = el('div', { class: 'tdh-presc' });
   if (isCardio) {
@@ -1957,6 +2024,13 @@ function buildTodayHero(cur) {
       '<i>×</i><b>' + escHtml(String(s.reps)) + '</b>';
     if (String(w || '').length + String(s.reps).length >= 6) presc.classList.add('is-long');
   }
+  // WIDE-L04 (Fitts, Jakob): the numbers the lifter is looking at open this set's sheet (a rep short, 2.5 more,
+  // the warm-up, last time), the same sheet as its row.
+  presc.classList.add('is-tap');
+  presc.setAttribute('role', 'button'); presc.setAttribute('tabindex', '0');
+  presc.setAttribute('aria-label', 'Set ' + (next.si + 1) + ': change the weight or reps, warm-up and last time');
+  presc.addEventListener('click', () => openSetSheet(next.ex, next.si));
+  presc.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSetSheet(next.ex, next.si); } });
   load.appendChild(presc);
   if (!isCardio && wKg > 0) {
     const bar = el('button', { class: 'tx-bar', type: 'button', 'aria-label': 'Plates: ' + plateSummaryText(wKg) });
@@ -2062,43 +2136,96 @@ function buildSessionDone(cur) {
       requestAnimationFrame(step);
     });
   }
-  // Best estimated max per main lift today, in its colour.
-  const best = {};
-  lifting.forEach(x => {
-    if (!MAIN_LIFTS.includes(x.e.lift) || !x.s.actualRpe) return;
-    const e1 = calcCompE1RM(x.s.weight, x.s.reps, x.s.actualRpe, x.e.lift, x.e.variant);
-    if (!best[x.e.lift] || e1 > best[x.e.lift]) best[x.e.lift] = e1;
-  });
-  const liftKeys = MAIN_LIFTS.filter(l => best[l]);
-  if (liftKeys.length) {
-    const strip = el('div', { class: 'tx-done-lifts' });
-    liftKeys.forEach(l => strip.appendChild(el('span', { class: 'tx-done-lift lift-' + l },
-      el('span', { class: 'lift-dot lift-' + l, 'aria-hidden': 'true' }), LIFT_LABELS[l], el('b', {}, formatWeight(Math.round(best[l])) ))));
-    hero.appendChild(strip);
-    hero.appendChild(el('div', { class: 'tx-done-note' }, 'Best estimated max today, competition equivalent'));
+  // WIDE-L02 (Peak-end, Goal-gradient): the summary is the ending. Where this session sits in the week and the block.
+  const date = getSessionDate();
+  const prog = getProgram();
+  const LD = window.LifterDaily;
+  const wkLine = [];
+  if (LD) {
+    if (cur.day.log) {
+      const mon = mondayOf(date), sun = _addDaysISO(mon, 6);
+      const n = (prog ? prog.weeks : []).reduce((a, w) => a + (w.days || []).filter(d => d.log && d.scheduledDate >= mon && d.scheduledDate <= sun && (d.exercises || []).some(x => (x.sets || []).some(st => st.completed))).length, 0);
+      if (n) wkLine.push('Session ' + n + ' this week');
+    } else {
+      const so = LD.sessionOf(cur.week), wo = LD.weekOf(prog ? prog.weeks : [], cur.week.id);
+      if (so) wkLine.push('Session ' + so.n + ' of ' + so.of + ' this week');
+      if (wo) wkLine.push('Week ' + wo.n + ' of ' + wo.of);
+    }
   }
-  // One red action (coached: Send to coach; training alone: the club share, else the week), the
-  // other shares in one quiet row, the rest as text (audit #15: five stacked buttons before).
+  if (wkLine.length) hero.appendChild(el('div', { class: 'tx-done-week' }, wkLine.join(' · ')));
+  // What beat last time: per main lift, the top set, its estimate, a PR or the move on last time (rated sets only).
+  if (LD) {
+    const mine = (Store.get().workoutLogs || []).filter(l => l.athleteId === user.id);
+    const ids = new Set(rows.map(x => x.s.lastLogId).filter(Boolean));
+    const todayLogs = mine.filter(l => ids.has(l.id));
+    const bests = LD.sessionBests(todayLogs, mine.filter(l => !ids.has(l.id) && String(l.date || '') < date));
+    if (bests.length) {
+      const strip = el('div', { class: 'tx-done-lifts' });
+      bests.forEach(bx => {
+        const tag = bx.pr ? 'PR' : bx.vsLast > 0 ? '+' + kgToDisplay(bx.vsLast) + ' on last time' : '';
+        strip.appendChild(el('span', { class: 'tx-done-lift lift-' + bx.lift + (bx.pr ? ' is-pr' : '') },
+          el('span', { class: 'lift-dot lift-' + bx.lift, 'aria-hidden': 'true' }), LIFT_LABELS[bx.lift],
+          el('b', {}, kgToDisplay(bx.top.weight) + ' × ' + bx.top.reps), tag ? el('small', {}, tag) : null));
+      });
+      hero.appendChild(strip);
+      const anyE = bests.filter(bx => bx.e1 > 0);
+      if (anyE.length) hero.appendChild(el('div', { class: 'tx-done-note' }, 'Best estimate today: ' + anyE.map(bx => LIFT_LABELS[bx.lift] + ' ' + formatWeight(Math.round(bx.e1))).join(', ')));
+    }
+  }
+  // Sets left unrated: one quiet ask (an unrated set has no estimate, so it can't count).
+  const unr = LD ? LD.unratedSets(cur.day.exercises) : [];
+  if (unr.length) {
+    const ur = el('button', { class: 'ui-text-btn tx-done-rate', type: 'button' }, unr.length === 1 ? '1 set has no RPE · Rate it' : unr.length + ' sets have no RPE · Rate them');
+    // One after another: rate a set, the next unrated one asks (Doherty: no trip back to the list).
+    const walk = (i) => { const u = unr[i]; const ex = u && (getCurrentDay() || cur).day.exercises.find(e => e.id === u.exId); if (ex) openRateSet(ex, u.si, () => setTimeout(() => walk(i + 1), 450)); };
+    ur.addEventListener('click', () => walk(0));
+    hero.appendChild(ur);
+  }
+  // What is next, and when.
+  const nx = sessionNextLine(cur, date);
+  if (nx) hero.appendChild(el('div', { class: 'tx-done-next' }, el('span', {}, 'Next'), el('b', {}, nx)));
+  // Next week follows what was logged (a solo program with loads, its week just done): the offer, one tap away.
+  const nwk = nextWeekOffer(cur);
+  if (nwk) hero.appendChild(nwk);
+  // The note, inside the ending (it used to be a sheet landing on top of it 0.26 to 1.3 s later).
+  const noteKey = (n) => n.athleteId === user.id && n.dayId === cur.day.id && n.date === date;
+  const saved = (Store.get().sessionNotes || []).find(noteKey);
+  const acked = _sessionAcked(cur, date);
+  let noteBox = null;
+  if (saved && saved.note) hero.appendChild(el('div', { class: 'tx-done-said' }, el('span', {}, user.coachId ? 'Your note to your coach' : 'Your note'), el('p', {}, saved.note)));
+  else if (!acked) {
+    noteBox = el('textarea', { class: 'ex-note tx-done-text', rows: '2', placeholder: user.coachId ? 'How did it go? Your coach sees this' : 'How did it go? A note for your history', 'aria-label': 'A note on this session' });
+    noteBox.value = _doneDrafts()[cur.day.id + '|' + date] || '';
+    noteBox.addEventListener('input', () => { _doneDrafts()[cur.day.id + '|' + date] = noteBox.value; });
+    hero.appendChild(noteBox);
+  }
+  const keepNote = async () => {
+    const t = noteBox ? noteBox.value.trim() : '';
+    if (!t || (Store.get().sessionNotes || []).some(noteKey)) return null;
+    const n = { id: uid('note'), athleteId: user.id, weekId: cur.week.id, dayId: cur.day.id, note: t, date };
+    Store.update(s => { s.sessionNotes.push(n); });
+    delete _doneDrafts()[cur.day.id + '|' + date];
+    return persistAddNote(n);
+  };
+  // ONE crimson action, the next step: Done (training alone) or Send to coach (coached: theirs). Sharing second.
   const acts = el('div', { class: 'tx-done-acts' });
   const club = window.PowaClubs && PowaClubs.cachedName ? PowaClubs.cachedName() : null;
   const shareClub = () => PowaClubs.shareLog(null);
   const quiet = [];
-  if (user.coachId) {
-    const b = el('button', { class: 'btn btn-primary btn-lg', type: 'button' }, 'Send to coach');
-    b.addEventListener('click', () => sendSessionToCoach(cur));
-    acts.appendChild(b);
-    if (club) quiet.push(['Share to club', 'Share with ' + club, shareClub]);
-    quiet.push(['Share my week', 'Share my week', () => shareWeekCard()]);
-  } else if (club) {
-    const b = el('button', { class: 'btn btn-primary btn-lg', type: 'button' }, 'Share with ' + club);
-    b.addEventListener('click', shareClub);
-    acts.appendChild(b);
-    quiet.push(['Share my week', 'Share my week', () => shareWeekCard()]);
-  } else {
-    const b = el('button', { class: 'btn btn-primary btn-lg', type: 'button' }, 'Share my week');
-    b.addEventListener('click', () => shareWeekCard());
+  if (!acked) {
+    const b = el('button', { class: 'btn btn-primary btn-lg', type: 'button' }, user.coachId ? 'Send to coach' : 'Done');
+    b.addEventListener('click', async () => {
+      const sent = await keepNote();
+      _sessionAck(cur, date);
+      if (user.coachId) sendSessionToCoach(cur);
+      else toast(sent === false ? 'Saved on this phone. It syncs when you\'re back online.' : 'Session saved');
+      try { hapticTick(); } catch (e) {}
+      renderToday();
+    });
     acts.appendChild(b);
   }
+  if (club) quiet.push(['Share to club', 'Share with ' + club, shareClub]);
+  quiet.push(['Share my week', 'Share my week', () => shareWeekCard()]);
   if (quiet.length) {
     const row = el('div', { class: 'tx-done-row' });
     quiet.forEach(([label, aria, fn]) => {
@@ -2110,7 +2237,8 @@ function buildSessionDone(cur) {
   }
   hero.appendChild(acts);
   const more = el('div', { class: 'tx-done-more' });
-  if (user.coachId) {
+  {
+    // Something hurt: to the coach when there is one; otherwise kept for yourself (solo pain note).
     const hurt = el('button', { class: 'ui-text-btn tx-hurt', type: 'button', html: painIconSvg() + '<span>Something hurt?</span>' });
     hurt.addEventListener('click', () => openPainSheet({ phase: 'after', where: cur.day.name }));
     more.appendChild(hurt);
@@ -2122,6 +2250,113 @@ function buildSessionDone(cur) {
   }
   if (more.children.length) hero.appendChild(more);
   return hero;
+}
+// The summary's Done, per session and date (this device): the ending then shows what was kept, no ask.
+// (a function, not a const: the demo boot renders Train before a later const would exist, the TDZ gotcha)
+function _doneDrafts() { return window._powaDoneDraft || (window._powaDoneDraft = {}); }
+function _sessionAcked(cur, date) { try { return localStorage.getItem('powa-done:' + user.id + ':' + cur.day.id + ':' + date) === '1'; } catch (e) { return false; } }
+function _sessionAck(cur, date) { try { localStorage.setItem('powa-done:' + user.id + ':' + cur.day.id + ':' + date, '1'); } catch (e) {} }
+// "Bench day · Thursday", "Squat day · Week 4", or the block's end. null for a training log (nothing written ahead).
+function sessionNextLine(cur, date) {
+  const prog = getProgram();
+  if (!prog || cur.day.log) return null;
+  const ahead = _nextPlannedAhead(date), next = findNextIncompleteDay(date);
+  if (ahead && (!next || ahead.ord < _dayOrd(next))) return ahead.day.name + ' · ' + new Date(ahead.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long' });
+  if (next) return next.day.name + (String(next.wk.id) !== String(cur.week.id) ? ' · Week ' + next.wk.number : '');
+  return 'That was the last session of the block';
+}
+// NEXT WEEK FOLLOWS WHAT WAS LOGGED (lifter daily, item 4; Tesler: next week's loads are the app's job). A program
+// of their own with loads, the last session of a week just done, a week after it: per main lift, up a step, hold or
+// down a step (LifterDaily.nextWeekCalls says why). Asked once per week (week.nextCall = 'applied' | 'skipped').
+function _nextWeekCtx(cur) {
+  const prog = getProgram();
+  if (!prog || prog.coachId !== user.id || cur.day.log || !window.LifterDaily || cur.week.nextCall) return null;
+  const so = LifterDaily.sessionOf(cur.week);
+  if (!so || !so.last) return null;
+  const wi = prog.weeks.findIndex(w => String(w.id) === String(cur.week.id));
+  const nextWeek = wi >= 0 ? prog.weeks[wi + 1] : null;
+  if (!nextWeek) return null;
+  const calls = LifterDaily.nextWeekCalls({ week: cur.week, prevWeek: prog.weeks[wi - 1] || null, nextWeek, stepKg: loadStepKg(getUnit() === 'lbs' ? 'lbs' : 'kg') });
+  return calls.some(c => c.dir !== 'hold') ? { prog, nextWeek, calls } : null;
+}
+function nextWeekOffer(cur) {
+  const ctx = _nextWeekCtx(cur);
+  if (!ctx) return null;
+  const box = el('div', { class: 'tx-done-nw' });
+  box.appendChild(el('div', { class: 'tx-done-nw-h' }, 'Next week, from this one'));
+  ctx.calls.forEach(c => box.appendChild(el('div', { class: 'tx-done-nw-row' },
+    el('span', { class: 'lift-dot lift-' + c.lift, 'aria-hidden': 'true' }),
+    el('span', { class: 'tx-done-nw-l' }, (c.variant && c.variant !== 'Competition' ? c.variant + ' ' : '') + LIFT_LABELS[c.lift]),
+    el('b', {}, c.dir === 'hold' ? 'stays ' + formatWeight(c.fromKg) : formatWeight(c.fromKg) + ' → ' + formatWeight(c.toKg)))));
+  const go = el('button', { class: 'btn ui-btn-soft tx-done-quiet tx-done-nw-go', type: 'button' }, 'Review next week');
+  go.addEventListener('click', () => openNextWeekSheet(cur));
+  box.appendChild(go);
+  return box;
+}
+// One sheet: each lift's call with its reason, on or off, the load adjustable; Apply (through the normal program
+// save, with Undo on the toast) or Skip.
+function openNextWeekSheet(cur) {
+  const ctx = _nextWeekCtx(cur);
+  if (!ctx) return;
+  const unit = getUnit() === 'lbs' ? 'lbs' : 'kg';
+  const pick = ctx.calls.map(c => ({ c, on: c.dir !== 'hold', to: Number(kgToDisplay(c.toKg)) }));
+  uiSheet('Next week', (sheet, close) => {
+    sheet.appendChild(el('p', { class: 'dim', style: 'margin:0 0 12px' }, 'From how this week went. Every set of that lift next week moves by the same amount.'));
+    const rows = [];
+    pick.forEach(pk => {
+      const sub = pk.c.reason;
+      const tog = el('button', { class: 'aex-tick' + (pk.on ? ' on' : ''), type: 'button', 'aria-pressed': pk.on ? 'true' : 'false', 'aria-label': 'Use this for ' + LIFT_LABELS[pk.c.lift], html: pk.on ? ICONS.check : '' });
+      const row = uiRow({ lead: el('span', { class: 'lift-dot lift-' + pk.c.lift, 'aria-hidden': 'true' }), title: LIFT_LABELS[pk.c.lift] + ' · ' + formatWeight(pk.c.fromKg) + ' now', sub, endNode: tog });
+      tog.addEventListener('click', () => { pk.on = !pk.on; tog.classList.toggle('on', pk.on); tog.setAttribute('aria-pressed', pk.on ? 'true' : 'false'); tog.innerHTML = pk.on ? ICONS.check : ''; });
+      rows.push(row);
+      rows.push(uiStepper({ value: pk.to, step: unit === 'lbs' ? 5 : 2.5, min: 0, max: 700, input: true, suffix: unitLabel(), label: LIFT_LABELS[pk.c.lift] + ' next week', cls: 'bw-stepper nw-stepper', onChange: (v) => { pk.to = v; if (!pk.on) tog.click(); } }));
+    });
+    rows.forEach(r => sheet.appendChild(r));
+    const apply = el('button', { class: 'btn btn-primary btn-lg btn-block', type: 'button', style: 'margin-top:16px' }, 'Apply to next week');
+    apply.addEventListener('click', () => {
+      const calls = pick.filter(pk => pk.on).map(pk => Object.assign({}, pk.c, { deltaKg: displayToKg(pk.to) - pk.c.fromKg }));
+      close();
+      applyNextWeek(cur, calls);
+    });
+    sheet.appendChild(apply);
+    const skip = el('button', { class: 'ts-link', type: 'button', style: 'display:block;margin:8px auto 0' }, 'Keep next week as written');
+    skip.addEventListener('click', () => { close(); _markNextCall(cur, 'skipped'); renderToday(); });
+    sheet.appendChild(skip);
+  });
+}
+function _markNextCall(cur, v) {
+  const prog = getProgram();
+  Store.update(s => { const p = s.programs.find(x => x.id === prog.id); const w = p && p.weeks.find(x => String(x.id) === String(cur.week.id)); if (w) { if (v) w.nextCall = v; else delete w.nextCall; } });
+  persistProgram(prog.id);
+}
+function applyNextWeek(cur, calls) {
+  const prog = getProgram();
+  const wi = prog.weeks.findIndex(w => String(w.id) === String(cur.week.id));
+  const nextId = prog.weeks[wi + 1] && prog.weeks[wi + 1].id;
+  let undo = [];
+  Store.update(s => {
+    const p = s.programs.find(x => x.id === prog.id);
+    const nw = p && p.weeks.find(x => String(x.id) === String(nextId));
+    const w = p && p.weeks.find(x => String(x.id) === String(cur.week.id));
+    if (!nw || !w) return;
+    undo = LifterDaily.applyCalls(nw, calls);
+    w.nextCall = 'applied';
+  });
+  persistProgram(prog.id);
+  try { populateDaySelect(); } catch (e) {}
+  renderToday();
+  const moved = calls.filter(c => Number(c.deltaKg));
+  toastAction(moved.length ? 'Next week updated · ' + moved.length + (moved.length === 1 ? ' lift' : ' lifts') : 'Next week kept as written', 'Undo', () => {
+    Store.update(s => {
+      const p = s.programs.find(x => x.id === prog.id);
+      const nw = p && p.weeks.find(x => String(x.id) === String(nextId));
+      const w = p && p.weeks.find(x => String(x.id) === String(cur.week.id));
+      if (nw) LifterDaily.undoCalls(nw, undo);
+      if (w) delete w.nextCall;
+    });
+    persistProgram(prog.id);
+    renderToday();
+  }, 6000);
 }
 
 // FINISH SESSION. Stopping early (the gym closes, a tweak, a short day): what's left of the day
@@ -2146,8 +2381,7 @@ function setSessionSkipped(on) {
   if (on) {
     const date = getSessionDate();
     if (typeof pushCoachSessionDone === 'function') pushCoachSessionDone(user, { date, day: cur.day.name });   // the coach hears (8 Dec)
-    const noted = (Store.get().sessionNotes || []).some(n => n.athleteId === user.id && n.dayId === cur.day.id && n.date === date);
-    if (!noted) { window._pendingNoteCtx = { weekId: cur.week.id, dayId: cur.day.id, date }; setTimeout(() => openModal('noteModal'), 260); }
+    // WIDE-L02: the note is asked inside the summary now, never a sheet over it.
   }
 }
 function confirmFinishSession() {
@@ -2176,14 +2410,16 @@ function painMapRows() { return [
 // ctx: { lift, liftLabel, setRef, phase, where } (where: "Squat · set 3", shown under the part)
 function openPainSheet(ctx) {
   ctx = ctx || {};
-  if (!user.coachId) return;
+  // Lifter daily, item 8: training alone, it is kept for yourself (pain_reports with no coach stays the lifter's
+  // alone), shown in History and at the start of the next session ("Last time: L knee 4/10").
+  const solo = !user.coachId;
   let phase = PAIN_PHASES[ctx.phase] ? ctx.phase : 'top';
-  uiSheet('Tell your coach', (sheet, close) => {
+  uiSheet(solo ? 'Something hurt?' : 'Tell your coach', (sheet, close) => {
     const body = el('div', { class: 'pain-body' });
     sheet.appendChild(body);
     const stepWhere = () => {
       body.innerHTML = '';
-      body.appendChild(el('p', { class: 'ui-sheet-sub' }, 'Something hurt? Tap where.'));
+      body.appendChild(el('p', { class: 'ui-sheet-sub' }, solo ? 'Tap where. It stays in your history and comes up next session.' : 'Something hurt? Tap where.'));
       const map = el('div', { class: 'pain-map', role: 'group', 'aria-label': 'Where it hurts' });
       painMapRows().forEach(row => row.forEach(cell => {
         if (!cell) { map.appendChild(el('span', { class: 'pain-gap', 'aria-hidden': 'true' })); return; }
@@ -2211,9 +2447,9 @@ function openPainSheet(ctx) {
       });
       body.appendChild(seg);
       body.appendChild(el('div', { class: 'pain-q' }, 'How bad, 1 to 10?'));
-      const grid = el('div', { class: 'pain-sev', role: 'group', 'aria-label': 'How bad, 1 to 10. Tapping a number sends it to your coach' });
+      const grid = el('div', { class: 'pain-sev', role: 'group', 'aria-label': 'How bad, 1 to 10. Tapping a number ' + (solo ? 'saves it' : 'sends it to your coach') });
       for (let n = 1; n <= 10; n++) {
-        const b = el('button', { type: 'button', 'aria-label': n + ' out of 10: send to your coach' }, String(n));
+        const b = el('button', { type: 'button', 'aria-label': n + ' out of 10: ' + (solo ? 'save it' : 'send to your coach') }, String(n));
         b.addEventListener('click', () => { close(); submitPainReport(buildPainReport({ athleteId: user.id, coachId: user.coachId, day: String(getSessionDate() || todayISO()).slice(0, 10),
           bodyPart: part, side, severity: n, phase, lift: ctx.lift || null, setRef: ctx.setRef || null })); });
         grid.appendChild(b);
@@ -2232,17 +2468,27 @@ async function submitPainReport(rep) {
     catch (e) {
       if (e && e.notReady) {
         Store.update(s => { s.painReports = (s.painReports || []).filter(r => r.id !== rep.id); });
-        toast('This switches on with the next update. Message your coach for now');
+        toast(user.coachId ? 'This switches on with the next update. Message your coach for now' : 'This switches on with the next update');
         return;
       }
       console.error('pain report', e);
       _enqueueOutbox('pain', rep, 'pain:' + rep.id);
       if (await _askCodeIfRefused(e)) return;   // two-factor turned on elsewhere: the code now, then it goes
-      toast('No connection: saved on this device, your coach gets it when you\'re back online');
+      toast(user.coachId ? 'No connection: saved on this device, your coach gets it when you\'re back online' : 'No connection: saved on this device, it syncs when you\'re back online');
       return;
     }
   }
-  toastAction('Sent to your coach', 'Undo', () => { undoPainReport(rep.id); toast('Removed'); });
+  toastAction(user.coachId ? 'Sent to your coach' : 'Saved · it comes up next session', 'Undo', () => { undoPainReport(rep.id); toast('Removed'); });
+}
+// The latest pain note from before today, within two weeks, as a Train row (or null).
+function painLastRow(date) {
+  const r = (Store.get().painReports || []).filter(x => x.athleteId === user.id && !x.resolvedAt && String(x.day || '') < date && String(x.day || '') >= _addDaysISO(date, -14))
+    .sort((a, b) => String(b.day).localeCompare(String(a.day)) || String(b.createdAt || '').localeCompare(String(a.createdAt || '')))[0];
+  if (!r) return null;
+  const c = el('div', { class: 'today-note tn-row tn-pain' });
+  c.innerHTML = '<span class="tn-ic" aria-hidden="true">' + painIconSvg() + '</span>' +
+    '<span class="tn-body"><span class="tn-title">Last time: ' + escHtml(painPartLabel(r.bodyPart, r.side) + ' ' + r.severity + '/10') + '</span><span class="tn-text tn-one">' + escHtml(sessionDayWord(r.day).replace(/’s session$/, '').replace(/^./, ch => ch.toUpperCase()) + (r.lift ? ' · ' + painLiftLabel(r.lift) : '')) + '</span></span>';
+  return c;
 }
 // From an exercise card: that lift, the set just done (or the next one).
 function openPainFromExercise(ex, cur) {
@@ -2944,6 +3190,62 @@ function addExtraSet(exId) {
   renderToday();
   if (idx >= 0) { try { hapticTick(); } catch (e) {} setTimeout(() => focusSetRow(exId, idx, 'wt'), 80); }
 }
+// WIDE-L07: the whole exercise skipped (what's left of it), or back; replaced by another (own program, nothing
+// logged: the sets keep their reps and RPE, the load starts again from last time); removed from the day, with Undo.
+function skipExercise(exId, on) {
+  _mutDayEx(exId, (e) => e.sets.forEach(st => { if (st.completed) return; if (on) st.skipped = true; else { delete st.skipped; delete st.missed; } }));
+  renderToday();
+  toast(on ? 'Exercise skipped' : 'Exercise back in');
+}
+function replaceExercise(exId) {
+  openAddExerciseSheet((it) => {
+    let fresh = null;
+    _mutDayEx(exId, (e) => {
+      if (e.sets.some(st => st.completed)) return;
+      e.lift = it.lift; e.variant = it.variant || ''; e.exerciseName = it.name || '';
+      if (it.lift === 'cardio') return;
+      e.sets.forEach(st => { st.weight = 0; delete st.seed; delete st.plannedWeight; });
+      fresh = e;
+    });
+    if (fresh) {
+      const cur = getCurrentDay(), ex = cur && cur.day.exercises.find(x => x.id === exId);
+      if (ex) {
+        const seeds = ex.sets.map((st, si) => carryFor(ex, si));
+        _mutDayEx(exId, (e) => e.sets.forEach((st, si) => { const c = seeds[si]; if (c) { st.weight = c.kg; st.seed = c.from; } }));
+      }
+    }
+    populateDaySelect();
+    renderToday();
+    toast('Replaced with ' + (it.title || it.name || 'the new exercise'));
+  });
+}
+function removeExerciseToday(exId) {
+  const cur = getCurrentDay(), prog = getProgram();
+  if (!cur || !prog) return;
+  let gone = null, at = -1;
+  Store.update(s => {
+    const p = s.programs.find(x => x.id === prog.id);
+    const wk = p && p.weeks.find(w => w.id === cur.week.id);
+    const d = wk && wk.days.find(dd => dd.id === cur.day.id);
+    at = d ? d.exercises.findIndex(x => x.id === exId) : -1;
+    if (at >= 0 && !d.exercises[at].sets.some(st => st.completed)) gone = d.exercises.splice(at, 1)[0];
+  });
+  if (!gone) return;
+  persistProgram(prog.id);
+  populateDaySelect();
+  renderToday();
+  toastAction(exTitleOf(gone) + ' removed', 'Undo', () => {
+    Store.update(s => {
+      const p = s.programs.find(x => x.id === prog.id);
+      const wk = p && p.weeks.find(w => w.id === cur.week.id);
+      const d = wk && wk.days.find(dd => dd.id === cur.day.id);
+      if (d) d.exercises.splice(Math.min(at, d.exercises.length), 0, gone);
+    });
+    persistProgram(prog.id);
+    populateDaySelect();
+    renderToday();
+  });
+}
 function skipSet(exId, si, on) {
   _mutDayEx(exId, (e) => { const s = e.sets[si]; if (!s || s.completed) return; if (on) s.skipped = true; else { delete s.skipped; delete s.missed; } });
   renderToday();
@@ -3110,6 +3412,7 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
     const row = el('div', { class: 'tx-set' + (set.completed ? ' is-done' : '') + (set.skipped && !set.completed ? ' is-skipped' : '') + (set.missed ? ' is-missed' : '') + (set.attempt ? ' is-attempt' : '') + (set.extra ? ' is-extra' : '') + (isNext ? ' is-next' : '') + (justDone ? ' just-done' : '') + (smart ? ' is-smart' : ''), id: 'set_' + ex.id + '_' + si });
     row.appendChild(el('span', { class: 'tx-n', html: set.attempt ? ICONS.trophy : String(si + 1) }));
 
+    let sub0 = '';   // WIDE-L01: where a carried load came from
     const main = el('div', { class: 'tx-set-main' });
     const loadEl = el('div', { class: 'tx-set-load' });
     if (isCardio) {
@@ -3117,11 +3420,16 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
     } else if (!set.completed && liftWritesLoad(ex, set)) {
       // The lifter writes the load: self-coached (incl. marketplace plans), or a coach set
       // with no load. An empty box suggests one from the lifter's best e1RM.
-      const sug = shownKg > 0 ? 0 : _suggestedLoad(ex, set);
+      // WIDE-L01: an empty box starts from the last set, last time or the suggestion (carryFor), shown as its value so
+      // Log set takes it; typing replaces it (the box selects on focus).
+      const cf = shownKg > 0 ? null : carryFor(ex, si);
+      if (cf || set.seed) sub0 = carryWord(cf || { from: set.seed });
       const wInp = el('input', {
-        type: 'number', step: '0.5', min: '0', inputmode: 'decimal', class: 'tx-w-input', id: 'wt_' + ex.id + '_' + si, placeholder: sug > 0 ? String(kgToDisplay(sug)) : '–',
-        'aria-label': 'Set ' + (si + 1) + ' weight (' + unitLabel() + ')', value: (shownKg > 0 ? kgToDisplay(shownKg) : '')
+        type: 'number', step: '0.5', min: '0', inputmode: 'decimal', class: 'tx-w-input' + (cf ? ' is-carry' : ''), id: 'wt_' + ex.id + '_' + si, placeholder: '–',
+        'aria-label': 'Set ' + (si + 1) + ' weight (' + unitLabel() + ')' + (cf ? ', ' + carryWord(cf).toLowerCase() : ''), value: (shownKg > 0 ? kgToDisplay(shownKg) : cf ? kgToDisplay(cf.kg) : '')
       });
+      const selAll = (inp) => inp.addEventListener('focus', () => { setTimeout(() => { try { inp.select(); } catch (e) {} }, 0); });   // WIDE-L15: 5 then 5 is 5, not 55
+      selAll(wInp);
       // As wide as its number ("162.5" fits, "kg" sits right after it), growing as you type.
       const fitW = () => { const t = String(wInp.value || wInp.placeholder || '').length; wInp.style.width = Math.max(2.4, t + 0.6) + 'ch'; };
       fitW();
@@ -3136,7 +3444,7 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
           const wk = p.weeks.find(w => w.id === cur.week.id);
           const d = wk.days.find(dd => dd.id === cur.day.id);
           const e2 = d.exercises.find(e3 => e3.id === ex.id);
-          if (e2 && e2.sets[si]) _writeSetLoad(e2.sets[si], kg);
+          if (e2 && e2.sets[si]) { _writeSetLoad(e2.sets[si], kg); delete e2.sets[si].seed; }
         });
         persistProgram(prog.id);
       });
@@ -3146,7 +3454,8 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
       if ((prog || {}).coachId === user.id) {
         loadEl.insertAdjacentHTML('beforeend', '<small>' + unitLabel() + '</small><i>×</i>');
         rInp = el('input', { type: 'number', step: '1', min: '1', max: '100', inputmode: 'numeric', class: 'tx-w-input tx-r-input', id: 'rp_' + ex.id + '_' + si,
-          'aria-label': 'Set ' + (si + 1) + ' reps', value: String(set.reps || ''), placeholder: '–' });
+          'aria-label': 'Set ' + (si + 1) + ' reps', value: String((cf && cf.reps) || set.reps || ''), placeholder: '–' });
+        selAll(rInp);
         const fitR = () => { const t = String(rInp.value || rInp.placeholder || '').length; rInp.style.width = Math.max(2.2, t + 0.8) + 'ch'; };
         fitR();
         rInp.addEventListener('input', fitR);
@@ -3158,7 +3467,7 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
             const wk = p.weeks.find(w => w.id === cur.week.id);
             const d = wk.days.find(dd => dd.id === cur.day.id);
             const e2 = d.exercises.find(e3 => e3.id === ex.id);
-            if (e2 && e2.sets[si]) e2.sets[si].reps = n;
+            if (e2 && e2.sets[si]) { e2.sets[si].reps = n; delete e2.sets[si].seed; }
           });
           persistProgram(prog.id);
         });
@@ -3169,7 +3478,12 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
       // The box is 32 pt tall: its line answers a finger at 44 (styles.css "Train, 44 pt to the touch"), and a tap
       // anywhere on it ("kg × 5", or just above or below the box) puts the caret in the box.
       loadEl.classList.add('is-field');
-      loadEl.addEventListener('click', (e) => { if (e.target !== wInp && e.target !== rInp) wInp.focus(); });
+      loadEl.addEventListener('click', (e) => {
+        if (e.target === wInp || e.target === rInp) return;
+        // Just above or below the reps box is the reps box's (44 pt to the touch, WIDE-L01 Fitts).
+        if (rInp) { const r = rInp.getBoundingClientRect(); if (e.clientX >= r.left - 6 && e.clientX <= r.right + 6) { rInp.focus(); return; } }
+        wInp.focus();
+      });
     } else {
       loadEl.innerHTML = (shownKg > 0 ? '<b>' + kgToDisplay(shownKg) + '</b><small>' + unitLabel() + '</small>' : (set.pct != null ? '<b class="dim">' + escHtml(_num(set.pct) + '%') + '</b>' : '<b class="dim">–</b>')) +
         '<i>×</i><b>' + escHtml(String(set.reps)) + '</b>';
@@ -3194,6 +3508,7 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
     else if (Number(set.weightHi) > Number(planWeight(set)) && Number(planWeight(set)) > 0) sub = 'Up to ' + formatWeight(set.weightHi);
     else if (set.pct != null && shownKg > 0) sub = _num(set.pct) + '% of your max';
     else if (set.extra) sub = 'Extra set';
+    if (!sub && sub0) sub = sub0;
     // The RPE chip beside the load already shows the target, so no "Target RPE" line.
     if (sub) main.appendChild(el('div', { class: 'tx-set-sub' + subTone }, sub));
     const sfOwn = setFieldsEl(sfSplit.per[si], 'tx-set-sub tx-set-sf');   // SET FIELDS hook
@@ -3222,6 +3537,7 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
       }
       if (set.completed) {
         uiActionSheet('Set ' + (si + 1) + ' · ' + exTitleOf(ex), [
+          ex.lift !== 'cardio' ? { label: 'Edit this set', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/></svg>', onClick: () => setTimeout(() => openSetSheet(ex, si), 260) } : null,
           { label: 'Undo this set', icon: ICONS.x, danger: true, onClick: () => toggleSet(ex.id, si, false) }
         ]);
         return;
@@ -3230,7 +3546,7 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
       const r = feltRpeFor(ex, si);
       if (liftWritesLoad(ex, set)) {
         const w = document.getElementById('wt_' + ex.id + '_' + si);
-        if (w && !(Number(w.value) > 0) && MAIN_LIFTS.includes(ex.lift)) { toast('Enter the weight first'); focusSetRow(ex.id, si, 'wt'); return; }
+        if (w && !(Number(w.value) > 0) && MAIN_LIFTS.includes(ex.lift) && !carryFor(ex, si)) { toast('Enter the weight first'); focusSetRow(ex.id, si, 'wt'); return; }
       }
       toggleSet(ex.id, si, true, { rpe: r });
     });
@@ -3266,7 +3582,15 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
     if (isMain && ex.sets.some(s => !s.completed)) more.push({ label: 'Swap for a variation', icon: swapIconSvg(), onClick: () => openSwapSheet(ex.id) });
     if (!existingNote) more.push({ label: 'Add a note', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z"/></svg>',
       onClick: () => { const tail = card.querySelector('.tx-add-set') || null; card.insertBefore(exNote, tail); setTimeout(() => exNote.focus(), 60); } });
-    if (user.coachId && (isCurrent || (doneCount > 0 && !exDone))) more.push({ label: 'Something hurt', icon: painIconSvg(), onClick: () => openPainFromExercise(ex, cur) });
+    // WIDE-L07 (Jakob, Tesler): every exercise, accessories too: replace it (a taken machine; your own program), skip
+    // what is left of it, take it off the day (your own program, nothing logged yet).
+    const own = prog.coachId === user.id;
+    const open = ex.sets.some(setOpen);
+    if (own && doneCount === 0 && !isCardio) more.push({ label: 'Replace exercise', icon: swapIconSvg(), onClick: () => setTimeout(() => replaceExercise(ex.id), 260) });
+    if (open) more.push({ label: 'Skip this exercise', icon: ICONS.x, onClick: () => skipExercise(ex.id, true) });
+    else if (ex.sets.some(st => st.skipped && !st.completed)) more.push({ label: 'Bring it back', icon: ICONS.plus, onClick: () => skipExercise(ex.id, false) });
+    if (own && doneCount === 0) more.push({ label: 'Remove from this session', icon: ICONS.trash, danger: true, onClick: () => removeExerciseToday(ex.id) });
+    if (isCurrent || (doneCount > 0 && !exDone)) more.push({ label: 'Something hurt', icon: painIconSvg(), onClick: () => openPainFromExercise(ex, cur) });
     const mb = el('button', { class: 'tx-more', type: 'button', 'aria-label': 'More for ' + exTitleOf(ex), html: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>' });
     mb.addEventListener('click', (e) => { e.stopPropagation(); uiActionSheet(exTitleOf(ex), more); });
     if (more.length) head.appendChild(mb);
@@ -3562,7 +3886,8 @@ function openSetSheet(ex, si) {
   const key = ex.id + '_' + si;
   const isCardio = ex.lift === 'cardio';
   const sm = isCardio ? null : smartFor(ex, si);
-  const wKg = sm ? sm.kg : Number(set.weight) || 0;
+  let wKg = sm ? sm.kg : Number(set.weight) || 0;
+  if (!(wKg > 0) && !isCardio && !set.completed && liftWritesLoad(ex, set)) { const c = carryFor(ex, si); if (c) wKg = c.kg; }   // WIDE-L01
   // What you'll log: the plan, adjustable (a rep short, 2.5 more) before logging. The row's own
   // weight box (writing your own loads) is where a typed load lives, so start from it.
   const rowW = document.getElementById('wt_' + ex.id + '_' + si);
@@ -3597,7 +3922,8 @@ function openSetSheet(ex, si) {
     }
     // Before logging: what was actually lifted. Each value is a box you type into (60 kg is two keys, not
     // 24 taps), with − and + beside it for a small change.
-    if (!set.completed && !isCardio) {
+    // WIDE-L05: a logged set takes the same boxes, prefilled with what was logged, and Save changes.
+    if (!isCardio) {
       const adj = el('div', { class: 'ss-adj' });
       const stepper = (label, unit, get, apply, delta, min, max, toShow, fromShow, mode) => {
         const w = el('div', { class: 'ss-step' });
@@ -3624,17 +3950,41 @@ function openSetSheet(ex, si) {
       adj.appendChild(stepper('Reps', '', () => selReps, (v) => { selReps = Math.round(v); }, 1, 1, 100, (v) => v, (n) => Math.round(n), 'numeric'));
       sheet.appendChild(adj);
     }
+    // WIDE-L06 (Tesler, Miller): the first working set of a main lift shows its warm-up ramp and last time's sets here,
+    // one tap from the NOW card (they were 930 px down the exercise detail). Under Log set, so it never moves down.
+    const info = el('div', { class: 'ss-info' });
+    if (!set.completed && MAIN_LIFTS.includes(ex.lift) && !ex.sets.some(x => x.completed) && selKg > 0) {
+      const wu = buildWarmupHtml(selKg, '× ' + selReps);
+      if (wu) { info.appendChild(uiLabel('Warm-up')); info.appendChild(el('div', { class: 'ss-warmup', html: wu })); }
+    }
+    if (!set.completed && !isCardio && si === ex.sets.findIndex(x => !x.completed)) {
+      const last = window.LifterDaily ? LifterDaily.lastSession(_exLogsOf(ex), getSessionDate()) : null;
+      if (last && last.sets.length) {
+        info.appendChild(uiLabel('Last time'));
+        info.appendChild(el('p', { class: 'ui-sheet-sub ss-last' }, new Date(last.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) + ': ' +
+          last.sets.map(l => (Number(l.weight) > 0 ? kgToDisplay(l.weight) + ' × ' : '') + l.reps + (Number(l.rpe) >= 1 ? ' @' + l.rpe : '')).join(', ')));
+      }
+    }
     if (sm && sm.fromKg > 0) sheet.appendChild(el('p', { class: 'ui-sheet-sub tx-smart-note' }, 'Moved from ' + formatWeight(sm.fromKg) + '. ' + smartWhy(ex, si) + '.'));
     if (set.completed) {
       const lr = loggedRpeOf(set);
+      let newR = lr;
+      if (!isCardio) {
+        sheet.appendChild(uiRpeScale(lr, (r) => { newR = r; }, { cls: 'tx-rpe', target: set.rpe, empty: 'No RPE logged. Tap how hard it was', label: 'How hard was set ' + (si + 1) + '? RPE' }));
+        const save = el('button', { class: 'btn btn-lg btn-block ui-btn-soft', type: 'button', style: 'margin-top:12px' }, 'Save changes');
+        save.addEventListener('click', () => {
+          if (!(selReps >= 1)) { toast('Add the reps first'); return; }
+          close();
+          editLoggedSet(ex, si, { kg: selKg, reps: selReps, rpe: newR });
+        });
+        sheet.appendChild(save);
+        sheet.appendChild(el('div', { class: 'ss-gap', style: 'height:12px' }));
+      }
       const e1 = lr == null ? 0 : MAIN_LIFTS.includes(ex.lift) ? calcCompE1RM(set.weight, set.reps, lr, ex.lift, ex.variant) : calcE1RM(set.weight, set.reps, lr);
       if (lr == null && !isCardio) {
-        // RPE skipped when it was logged: no estimate until it has one. One tap to give it.
-        const rate = el('button', { class: 'btn btn-block', type: 'button', style: 'margin-top:10px' }, 'Rate how hard it was');
-        rate.addEventListener('click', () => { close(); setTimeout(() => openRateSet(ex, si), 260); });
+        // RPE skipped when it was logged: no estimate until it has one (the scale above gives it).
         sheet.appendChild(uiList([uiRow({ title: 'No RPE logged', sub: 'No estimated max from this set until it has one' })]));
-        sheet.appendChild(rate);
-      } else sheet.appendChild(uiList([
+      } else if (lr != null) sheet.appendChild(uiList([
         uiRow({ title: 'Logged at RPE ' + lr, sub: rpeTankText(lr) }),
         (!isCardio && set.weight > 0 && e1 > 0) ? uiRow({ title: 'Estimated max', end: formatWeight(Math.round(e1)) }) : null
       ]));
@@ -3690,6 +4040,7 @@ function openSetSheet(ex, si) {
       more.appendChild(rm);
     }
     sheet.appendChild(more);
+    if (info.children.length) sheet.appendChild(info);
   }, { cls: 'set-sheet' });
 }
 window.openSetSheet = openSetSheet;
@@ -4174,7 +4525,8 @@ async function _deleteSoloProgram() {
 // addLogSession), opened on Train, empty, with Add exercise. A lifter with a program they wrote or
 // built just goes to Train (their session is there).
 function startLogSession() {
-  if (user.coachId) { toast('Your coach writes your program.'); return; }
+  // WIDE-L03: a coached lifter logs too until their coach's program arrives (then that program is Train's).
+  if (user.coachId && (Store.get().programs || []).some(p => p.athleteId === user.id && p.coachId === user.coachId)) { toast('Your coach writes your program.'); return; }
   const date = getSessionDate();
   const own = Store.get().programs.find(p => p.athleteId === user.id);
   const tab = document.getElementById('tab-today');
@@ -4288,9 +4640,12 @@ function _newExerciseFrom(it, kg) {
 // Train: add it to today's session, then put the caret in its first weight box.
 function addExerciseToToday() {
   const cur = getCurrentDay(), prog = getProgram();
-  if (!cur || !prog || user.coachId) return;
+  if (!cur || !prog || (user.coachId && prog.coachId !== user.id)) return;   // WIDE-L03: a coached lifter's own log too
   openAddExerciseSheet((it) => {
     const ex = _newExerciseFrom(it, 0);
+    // WIDE-L01: the new sets start from last time's (or the suggestion), never 0 kg when there is something to go on.
+    // A seeded number is the app's, not the lifter's (st.seed says where it came from): logging an earlier set moves it.
+    if (it.lift !== 'cardio') ex.sets.forEach((st, si) => { const c = carryFor(ex, si); if (c) { st.weight = c.kg; st.seed = c.from; if (c.reps) st.reps = c.reps; } });
     let ok = false;
     Store.update(s => {
       const p = s.programs.find(x => x.id === prog.id);
@@ -4308,6 +4663,42 @@ function addExerciseToToday() {
 }
 window.addExerciseToToday = addExerciseToToday;
 
+// THE BLOCK, LOOKED BACK (item 8, Peak-end): when a solo lifter's block ends, block-dna.js reads it (sessions done of
+// the ones that came round, each main lift's estimate from the block's start to its best, what hurt); with an
+// earlier block kept, Compare opens the two side by side (BlockDNA.open, the coach's own reader).
+function blockReviewEl(prog) {
+  if (!window.BlockDNA || !prog) return null;
+  let d = null;
+  try { d = BlockDNA.blockDna(prog, { athleteId: user.id, logs: Store.get().workoutLogs || [], painReports: Store.get().painReports || [], current: true }); } catch (e) { return null; }
+  if (!d || !d.totals || !d.totals.sessionsDone) return null;
+  const rows = [];
+  const t = d.totals;
+  rows.push(uiRow({ title: 'Sessions', end: t.sessionsDone + (t.sessionsPlanned ? ' of ' + t.sessionsPlanned : '') }));
+  ['squat', 'bench', 'deadlift'].forEach(L => {
+    const x = d.e1rm && d.e1rm[L];
+    if (!x || !(x.end > 0)) return;
+    const dl = x.start > 0 ? Math.round(kgToDisplay(x.end - x.start)) : null;
+    rows.push(uiRow({ title: LIFT_LABELS[L] + ' est.', sub: x.start > 0 ? 'From ' + Math.round(kgToDisplay(x.start)) + ' ' + unitLabel() : '', end: Math.round(kgToDisplay(x.end)) + ' ' + unitLabel() + (dl ? ' (' + (dl > 0 ? '+' : '−') + Math.abs(dl) + ')' : '') }));
+  });
+  if (d.pain) rows.push(uiRow({ title: 'Something hurt', end: d.pain + (d.pain === 1 ? ' time' : ' times') }));
+  const box = el('div', { class: 'block-review' });
+  box.appendChild(uiList(rows));
+  let past = [];
+  try { past = (BlockDNA.listFor(user.id) || []).filter(x => x.kind === 'past'); } catch (e) { past = []; }
+  if (past.length) {
+    const cmp = el('button', { class: 'ts-link', type: 'button' }, 'Compare with your last block');
+    cmp.addEventListener('click', () => { try { BlockDNA.open(user.id); } catch (e) { toast('Could not open the blocks'); } });
+    box.appendChild(cmp);
+  }
+  return box;
+}
+// WIDE-L13 (Miller): the words follow the chosen date, and a day that isn't today has a visible way back.
+function restWord(date) { return date === todayISO() ? 'Resting today? Mark a rest day' : 'Rested that day? Mark it a rest day'; }
+function backToTodayLink() {
+  const b = el('button', { class: 'ts-link ts-back', type: 'button' }, 'Back to today');
+  b.addEventListener('click', () => { const t = document.getElementById('dateToday'); if (t) t.click(); });
+  return b;
+}
 // The coach's comment on a session, as Train shows it: their face, their name and every word (a long one folds; a
 // tap opens it). opts.ofDate: the comment is on another day's session than the one on screen, so the card says which.
 function coachNoteCard(note, opts) {
@@ -4359,7 +4750,9 @@ function renderToday() {
   // A wrap that's out leads Train: a month's for the week from its last day, the year's from
   // December into mid-January (trainWrapCard says which, one at a time).
   const _wc = trainWrapCard();
-  if (_wc) area.appendChild(buildTrainWrapCard(_wc));
+  // WIDE-L16 (Hick): the session (or the rest card) first; the wrap goes to the foot of Train once it is drawn.
+  const _wcEl = _wc ? buildTrainWrapCard(_wc) : null;
+  if (_wcEl) { area.appendChild(_wcEl); queueMicrotask(() => { if (_wcEl.parentNode === area) area.appendChild(_wcEl); }); }
 
   // The coach's own check-in questions are asked every day, training or not. On a session day they
   // ride in the Today strip; anywhere else Train returns early, so they go here.
@@ -4367,14 +4760,17 @@ function renderToday() {
   const _ciAlone = () => { if (date !== todayISO()) return; [customCheckinRow(), window.IntakeUI && IntakeUI.row(), window.BusyWeekUI && BusyWeekUI.row()].filter(Boolean).forEach(r => area.appendChild(el('div', { class: 'tn-group today-strip ci-alone', role: 'list', 'aria-label': 'Today' }, el('div', { class: 'ts-tile', role: 'listitem' }, r)))); };
   if (isRestDay(user.id, date)) {
     renderTodayHeader(null, date, 'Rest day');
-    _ciAlone();
-    coachWordAlone(area, date);
+    // WIDE-L12 (Von Restorff, Peak-end): the answer first, with the next session on it; the side cards after.
     const r = getRestDay(user.id, date);
     const card = el('div', { class: 'rest-day-card' });
     card.appendChild(el('h3', {}, 'Recovery counts'));
     card.appendChild(el('p', { class: 'dim text-sm' }, 'Nothing to log today. Your streak is safe.'));
     if (r && r.note) card.appendChild(el('div', { class: 'rd-note' }, '"' + r.note + '"'));
+    const nx = getProgram() ? findNextIncompleteDay(_addDaysISO(date, 1)) : null;
+    if (nx) card.appendChild(el('div', { class: 'tx-done-next rd-next' }, el('span', {}, 'Next'), el('b', {}, nx.day.name + ' · Week ' + nx.wk.number)));
     area.appendChild(card);
+    _ciAlone();
+    coachWordAlone(area, date);
     return;
   }
 
@@ -4388,11 +4784,13 @@ function renderToday() {
     if (user.coachId) {
       renderTodayHeader(null, date, 'Train');
       _ciAlone();
+      // WIDE-L03: the first week is not lost waiting: log what you train, the coach's program replaces nothing logged.
       area.appendChild(uiEmpty({
         icon: ICONS.program,
         title: 'Your coach is on it',
-        text: 'Your program shows up here the moment it is ready.',
-        primary: { label: 'Message your coach', onClick: () => document.getElementById('tab-coach').click() }
+        text: 'Your program shows up here the moment it is ready. Until then, log what you train: it stays in your history, and your coach sees it.',
+        primary: { label: 'Log a session', onClick: startLogSession },
+        secondary: { label: 'Message your coach', onClick: () => document.getElementById('tab-coach').click() }
       }));
     } else {
       renderTodayHeader(null, date, 'Welcome, ' + ((user.name || '').split(' ')[0] || 'lifter'));
@@ -4408,7 +4806,7 @@ function renderToday() {
   // instead of pretending Day X belongs here.
   if (!_dayBound(cur, date)) {
     // A training log: this date's session if there is one, else one tap starts it.
-    if (!user.coachId && SoloStart.isLogProgram(prog)) {
+    if ((!user.coachId || prog.coachId === user.id) && SoloStart.isLogProgram(prog)) {
       const have = SoloStart.logDayFor(prog, date);
       const sel = document.getElementById('daySelect');
       if (have && sel && sel.value !== _dayKey(have.week, have.day)) { sel.value = _dayKey(have.week, have.day); renderToday(); return; }
@@ -4422,12 +4820,15 @@ function renderToday() {
       const go = el('button', { class: 'btn btn-primary btn-lg', type: 'button' }, 'Log a session');
       go.addEventListener('click', startLogSession);
       e.appendChild(go);
-      const build = el('button', { class: 'ts-link', type: 'button' }, 'Build me a program instead');
-      build.addEventListener('click', _openSetup);
-      e.appendChild(build);
-      const rest = el('button', { class: 'ts-link', type: 'button' }, 'Resting today? Mark a rest day');
+      if (!user.coachId) {
+        const build = el('button', { class: 'ts-link', type: 'button' }, 'Build me a program instead');
+        build.addEventListener('click', _openSetup);
+        e.appendChild(build);
+      } else e.appendChild(el('p', { class: 'dim text-sm' }, 'Your coach\'s program replaces nothing you log here.'));
+      const rest = el('button', { class: 'ts-link', type: 'button' }, restWord(date));
       rest.addEventListener('click', toggleRestDay);
       e.appendChild(rest);
+      if (date !== todayISO()) e.appendChild(backToTodayLink());
       area.appendChild(e);
       return;
     }
@@ -4444,16 +4845,17 @@ function renderToday() {
       e.appendChild(el('h3', {}, ahead.day.name));
       const aSets = (ahead.day.exercises || []).flatMap(x => x.sets || []).filter(setOpen).length;
       e.appendChild(el('p', {}, 'Week ' + ahead.wk.number + ' · ' + (ahead.day.exercises || []).length + ' lifts · ' + aSets + ' sets'));
-      const now = el('button', { class: 'btn btn-lg', type: 'button' }, 'Train it today');
+      const now = el('button', { class: 'btn btn-lg', type: 'button' }, date === todayISO() ? 'Train it today' : 'Log it for ' + new Date(date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long' }));
       now.addEventListener('click', () => {
         const sel = document.getElementById('daySelect');
         if (sel) sel.value = _dayKey(ahead.wk, ahead.day);
         pinDayToDate();
       });
       e.appendChild(now);
-      const rest = el('button', { class: 'ts-link', type: 'button' }, 'Resting today? Mark a rest day');
+      const rest = el('button', { class: 'ts-link', type: 'button' }, restWord(date));
       rest.addEventListener('click', toggleRestDay);
       e.appendChild(rest);
+      if (date !== todayISO()) e.appendChild(backToTodayLink());
       area.appendChild(e);
       return;
     }
@@ -4470,7 +4872,7 @@ function renderToday() {
         pinDayToDate();
       });
       e.appendChild(startBtn);
-      const rest = el('button', { class: 'ts-link', type: 'button' }, 'Resting today? Mark a rest day');
+      const rest = el('button', { class: 'ts-link', type: 'button' }, restWord(date));
       rest.addEventListener('click', toggleRestDay);
       e.appendChild(rest);
     } else if (!user.coachId) {
@@ -4478,6 +4880,8 @@ function renderToday() {
       e.appendChild(el('div', { class: 'ts-eyebrow' }, 'Block complete'));
       e.appendChild(el('h3', {}, 'Pick your next block'));
       e.appendChild(el('p', {}, 'Every session is done. The next one takes its loads from the maxes you just built.'));
+      const rv = blockReviewEl(prog);   // Peak-end: what the block did, before what comes next (item 8)
+      if (rv) e.appendChild(rv);
       const nb = el('button', { class: 'btn btn-primary btn-lg', type: 'button' }, 'Pick my next block');
       nb.addEventListener('click', () => openSoloBlockSheet());
       e.appendChild(nb);
@@ -4488,6 +4892,7 @@ function renderToday() {
       e.appendChild(el('h3', {}, 'Program complete'));
       e.appendChild(el('p', {}, 'Every session is done. Your coach writes the next block; pick any day from the title to repeat one meanwhile.'));
     }
+    if (date !== todayISO()) e.appendChild(backToTodayLink());
     area.appendChild(e);
     return;
   }
@@ -4496,7 +4901,7 @@ function renderToday() {
 
   if (!cur.day.exercises.length) {
     // A solo lifter's empty session (a training log's, or a day they haven't written): add the first lift here.
-    if (!user.coachId && !/\b(rest|off|recovery)\b/i.test(cur.day.name || '')) {
+    if ((!user.coachId || prog.coachId === user.id) && !/\b(rest|off|recovery)\b/i.test(cur.day.name || '')) {
       const e = el('div', { class: 'empty today-start' });
       e.appendChild(el('div', { class: 'ts-eyebrow' }, cur.day.log ? 'Training log' : cur.day.name || 'Session'));
       e.appendChild(el('h3', {}, 'Add your first lift'));
@@ -4562,11 +4967,14 @@ function renderToday() {
     if (!ready && !started) dayRows.unshift(readinessRow(sessionDate));
     else if (ready === 'rough') dayRows.push(readinessDoneRow(sessionDate));
   }
-  if (sessionDate === todayISO()) { const ci = customCheckinRow(); if (ci) dayRows.push(ci); const ik = window.IntakeUI && IntakeUI.row(); if (ik) dayRows.push(ik); const bw = window.BusyWeekUI && BusyWeekUI.row(); if (bw) dayRows.push(bw); }
+  let _ciShown = false;   // WIDE-L16: one check-in on Train (the coach's questions, else the weekly one)
+  if (sessionDate === todayISO()) { const ci = customCheckinRow(); if (ci) { dayRows.push(ci); _ciShown = true; } const ik = window.IntakeUI && IntakeUI.row(); if (ik) dayRows.push(ik); const bw = window.BusyWeekUI && BusyWeekUI.row(); if (bw) dayRows.push(bw); }
+  // Lifter daily, item 8: what hurt last time, before the first set of the next session ("Last time: L knee 4/10").
+  if (sessionDate === todayISO() && !cur.day.exercises.some(e => e.sets.some(st => st.completed && String(st.completedAt || '').slice(0, 10) === sessionDate))) { const pr = painLastRow(sessionDate); if (pr) dayRows.unshift(pr); }
   // The morning check not finished (daily-check.js, phone only): the weigh-in tile leads, then "How do you feel today?".
   if (sessionDate === todayISO()) { const wr = weighInRow(); if (window.PowaDaily && PowaDaily.weighOpen() && !cur.day.exercises.some(e => e.sets.some(st => st.completed && String(st.completedAt || '').slice(0, 10) === sessionDate))) dayRows.unshift(wr); else dayRows.push(wr); }
   dayRows.push(weekGoalRow());
-  if (!submitted && user.coachId) {
+  if (!submitted && user.coachId && !_ciShown) {
     const c = el('div', { class: 'today-note tn-row tn-checkin' });
     c.innerHTML = '<span class="tn-ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M9 14.5l2 2 4-4"/></svg></span>' +
       '<span class="tn-body"><span class="tn-title">Weekly check-in</span><span class="tn-text tn-one">30 seconds for your coach</span></span>';
@@ -4590,10 +4998,14 @@ function renderToday() {
   // The session: a chip per lift (tap to jump), then a card per lift.
   // The lifts, as cards. (A chip row repeated them between the hero and the cards: removed.)
   const exCount = cur.day.exercises.length;
-  area.appendChild(uiLabel(exCount === 1 ? 'The lift' : 'The session'));
+  // Goal-gradient: how far through the session ("4 of 14 sets").
+  const _sd = window.LifterDaily ? LifterDaily.setsDone(cur.day.exercises) : null;
+  const _lab = uiLabel(exCount === 1 ? 'The lift' : 'The session');
+  if (_sd && _sd.of) _lab.appendChild(el('span', { class: 'ui-label-end tx-sets-done', 'aria-label': _sd.n + ' of ' + _sd.of + ' sets done' }, _sd.n + ' of ' + _sd.of + ' sets'));
+  area.appendChild(_lab);
   cur.day.exercises.forEach(ex => area.appendChild(buildExerciseCard(ex, cur, prog, nextKey)));
   // Training on your own: another lift goes into today's session from here (no trip to the builder).
-  if (!user.coachId) {
+  if (!user.coachId || prog.coachId === user.id) {
     const addEx = el('button', { class: 'pb-add-ex2 tx-add-ex', type: 'button' });
     addEx.innerHTML = ICONS.plus + '<span>Add exercise</span>';
     addEx.addEventListener('click', addExerciseToToday);
@@ -4706,6 +5118,7 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
       const display = Number(wIn?.value);
       if (display > 0) set.weight = displayToKg(display);
       else if (Number(set.weight) > 0) set.weight = loadKg(Number(set.weight));   // no box (Lift mode): the load it showed
+      else { const c = carryFor(ex, setIndex); if (c) { set.weight = c.kg; if (c.reps && !(opts && opts.reps)) set.reps = c.reps; } }   // WIDE-L01: the load it showed
       // Your own program: the reps typed on the row are the set's (a change not yet saved by its box counts too).
       const rIn = selfCoached ? document.getElementById('rp_' + exerciseId + '_' + setIndex) : null;
       const rv = Math.round(Number(rIn?.value));
@@ -4717,11 +5130,20 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
         renderToday();
         return;
       }
+      // WIDE-L14: a typo (100 kg × 55) asks before it is saved, and before it can fire a milestone.
+      const repsNow = Number((opts && opts.reps) || set.reps) || 0;
+      if (MAIN_LIFTS.includes(ex.lift) && repsNow > 20 && !(opts && opts.repsOk)) {
+        uiActionSheet(repsNow + ' reps at ' + formatWeight(set.weight) + '?', [
+          { label: 'Yes, log ' + repsNow + ' reps', onClick: () => toggleSet(exerciseId, setIndex, true, Object.assign({}, opts || {}, { repsOk: true })) },
+          { label: 'Change the reps', onClick: () => focusSetRow(exerciseId, setIndex, 'reps') }
+        ]);
+        return;
+      }
     }
 
     const sessionDate = getSessionDate();
     const newLogId = uid('log');
-    let newLogObj = null;
+    let newLogObj = null, _carried = false;
     const prevSingle = MAIN_LIFTS.includes(ex.lift) ? ((bestSingle(user.id, ex.lift) || { kg: 0 }).kg) : 0;
 
     Store.update(s => {
@@ -4738,6 +5160,12 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
       try { if (window.PowaHealthJS) PowaHealthJS.setLogged(cur, sessionDate); } catch (e) {}   // Apple Health: the session's real times
       // Persist any weight entered just now (the lifter's own load)
       if (writes && set.weight > 0) _writeSetLoad(sset, set.weight);
+      // WIDE-L01: a free session (a training log) carries this set to the sets after it that nobody has touched.
+      // A written program of their own carries the load only (its reps are written); a number the app seeded counts as untouched.
+      delete sset.seed;
+      if ((d.log || selfCoached) && Number(sset.weight) > 0) e.sets.forEach((o, i) => {
+        if (i > setIndex && !o.completed && !o.skipped && (!(Number(o.weight) > 0) || o.seed)) { o.weight = sset.weight; o.seed = 'set'; if (d.log && Number(sset.reps) > 0) o.reps = sset.reps; _carried = true; }
+      });
       // Smart next set: lift the moved load, keep what the plan said beside it.
       if (smart) {
         if (!('plannedWeight' in sset)) sset.plannedWeight = smart.fromKg;
@@ -4779,6 +5207,7 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
     });
 
     _persistLoggedSet(prog.id, cur.week.id, day.id, exerciseId, setIndex);
+    if (_carried) persistProgram(prog.id);
     persistAddLog(newLogObj);
     // Keep the club's weekly board live (one write per burst of sets).
     try { if (window.PowaClubs && PowaClubs.syncSoon) PowaClubs.syncSoon(); } catch (e) {}
@@ -4860,15 +5289,8 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
       const allDone = _all.length > 0 && _all.every(s => !setOpen(s)) && _all.some(s => s.completed);
       if (allDone) {
         if (typeof pushCoachSessionDone === 'function') pushCoachSessionDone(user, { date: sessionDate, day: fresh.day.name });   // the coach hears (8 Dec)
-        const s = Store.get();
-        const already = s.sessionNotes.find(n => n.athleteId === user.id && n.dayId === fresh.day.id && n.date === sessionDate);
-        if (!already) {
-          window._pendingNoteCtx = { weekId: fresh.week.id, dayId: fresh.day.id, date: sessionDate };
-          openModal('noteModal');
-        }
+        // WIDE-L02: the note for the session is asked inside the summary (buildSessionDone), never a sheet on top of it.
       }
-    // The session's summary lands (its total counts up) before the note for the coach asks anything:
-    // the end of the workout is the summary, not a form over it.
     }, sessionDoneNow ? 1300 : 400);
 
   } else {
@@ -5004,6 +5426,13 @@ function _milestoneLeave(overlay, card) {
   const born = Date.now();
   overlay.addEventListener('click', (e) => { if (e.target === overlay && Date.now() - born > 400) leave(); });
   card.addEventListener('pointerdown', () => clearTimeout(timer), { once: true });
+  // WIDE-L14 (Jakob): a visible way out, last on the card (after its share buttons, added by the caller).
+  queueMicrotask(() => {
+    if (gone || card.querySelector('.pr-done')) return;
+    const d = el('button', { class: 'ui-text-btn pr-done', type: 'button' }, 'Done');
+    d.addEventListener('click', (e) => { e.stopPropagation(); leave(); });
+    card.appendChild(d);
+  });
   return leave;
 }
 // The plates go onto the bar one by one (uiBarbell's own loading, from an empty bar): the moment is the bar.
@@ -5277,7 +5706,12 @@ function openMeetSheet() {
     dateRow.appendChild(el('span', {}, 'Meet date'));
     const di = el('input', { type: 'date', 'aria-label': 'Meet date' });
     try { di.value = localStorage.getItem('powa-meet-date') || ''; } catch (e) {}
+    // WIDE-L11 (partly): no date on this phone yet, so the meet saved to the account (the coach's plan, or one the
+    // lifter added) fills it, the same meet Train counts down to; its name is said under the date.
+    const acct = !di.value && typeof lifterCalendarMeet === 'function' ? lifterCalendarMeet() : null;
+    if (acct && acct.date) { di.value = String(acct.date).slice(0, 10); try { localStorage.setItem('powa-meet-date', di.value); } catch (e) {} }
     dateRow.appendChild(di);
+    if (acct && acct.name) dateRow.appendChild(el('small', { class: 'meet-acct' }, acct.name));
     head.appendChild(count);
     head.appendChild(dateRow);
     sheet.appendChild(head);
@@ -5767,11 +6201,27 @@ function _writeSetLoad(sset, kg) {
 // target RPE, rounded to the gym's smallest jump (only for the big three).
 function _suggestedLoad(ex, set) {
   if (!MAIN_LIFTS.includes(ex.lift) || set.rpe == null || set.rpe === '' || !(Number(set.reps) > 0)) return 0;
-  const e1 = bestE1RM(user.id, ex.lift);
+  const e1 = trainingMaxE1RM(user.id, ex.lift);   // the recent max (8 weeks), not an all-time high (lifter daily, item 5)
   if (!(e1 > 0)) return 0;
   const step = loadStepKg(getUnit() === 'lbs' ? 'lbs' : 'kg');
   return Math.round(e1 / multiplierFor(ex.lift, ex.variant) * rpeLoadPct(set.reps, set.rpe) / step) * step;
 }
+// WIDE-L01 (Tesler): where an empty set the lifter writes starts from (LifterDaily.carry): the set of this
+// exercise logged just before it today, else the same set last time, else the suggestion above. A training log
+// (a free session) carries the reps too; a written program keeps its own. { kg, reps, from } or null.
+function _exLogsOf(ex) {
+  const nm = String(ex.exerciseName || '').trim().toLowerCase();
+  return (Store.get().workoutLogs || []).filter(l => l.athleteId === user.id && l.lift === ex.lift &&
+    (MAIN_LIFTS.includes(ex.lift) ? (l.variant || 'Competition') === (ex.variant || 'Competition') : String(l.exerciseName || '').trim().toLowerCase() === nm));
+}
+function carryFor(ex, si) {
+  const set = ex && ex.sets && ex.sets[si];
+  if (!set || set.completed || ex.lift === 'cardio' || Number(set.weight) > 0 || !window.LifterDaily) return null;
+  const last = LifterDaily.lastSession(_exLogsOf(ex), getSessionDate());
+  const cur = getCurrentDay();
+  return LifterDaily.carry(ex.sets, si, last ? last.sets : [], _suggestedLoad(ex, set), { reps: !!(cur && cur.day && cur.day.log) });
+}
+function carryWord(c) { return !c ? '' : c.from === 'set' ? 'Same as your last set' : c.from === 'last' ? 'Last time' : 'Suggested from your recent max'; }
 function promptSetWeight(ex, si, onDone) {
   const cur = getCurrentDay();
   const prev = ex.sets.slice(0, si).reverse().find(s => Number(s.weight) > 0);
@@ -7828,44 +8278,47 @@ async function saveSessionNote() {
 }
 
 // ===== GOALS =====
+// A sheet now (the third old-style modal: 36 pt buttons, 41 pt fields; WIDE-L10/L23): a box with − and + per goal,
+// in the lifter's unit, blank to skip; the bodyweight's direction as a segmented choice.
 function openGoalsModal() {
   const g = (Store.get().goals.find(x => x.athleteId === user.id)) || {};
-  // Show stored kg values converted to the user's display unit
-  document.getElementById('goalSq').value = g.squat ? kgToDisplay(g.squat) : '';
-  document.getElementById('goalBn').value = g.bench ? kgToDisplay(g.bench) : '';
-  document.getElementById('goalDl').value = g.deadlift ? kgToDisplay(g.deadlift) : '';
-  document.getElementById('goalTot').value = g.total ? kgToDisplay(g.total) : '';
-  document.getElementById('goalBw').value = g.bodyweight ? kgToDisplay(g.bodyweight) : '';
-  document.getElementById('goalBwDir').value = g.bwDirection || 'maintain';
-  // Localize the goal labels with the active unit
-  const gm = document.getElementById('goalsModal');
-  const u = unitLabel();
-  if (gm) {
-    const labels = gm.querySelectorAll('label');
-    labels.forEach(l => {
-      const t = l.textContent.replace(/\s*\((kg|lbs)\)\s*$/, '');
-      if (['Squat goal', 'Bench goal', 'Deadlift goal', 'Total goal', 'Bodyweight goal'].includes(t)) {
-        l.textContent = t + ' (' + u + ')';
-      }
+  const v = {};
+  const step = getUnit() === 'lbs' ? 5 : 2.5;
+  uiSheet('Your goals', (sheet, close) => {
+    sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, 'In ' + unitLabel() + '. Leave one empty to skip it.'));
+    [['squat', 'Squat'], ['bench', 'Bench'], ['deadlift', 'Deadlift'], ['total', 'Total'], ['bodyweight', 'Bodyweight']].forEach(([k, label]) => {
+      v[k] = g[k] ? Number(kgToDisplay(g[k], 1)) : '';
+      sheet.appendChild(uiLabel(label));
+      const st = uiStepper({ value: v[k] || 0, step: k === 'bodyweight' ? 0.5 : step, min: 0, max: 2000, input: true, suffix: unitLabel(), label: label + ' goal', cls: 'bw-stepper', onChange: (n) => { v[k] = n; } });
+      const inp = st.querySelector('input');
+      if (inp && !v[k]) inp.value = '';
+      sheet.appendChild(st);
     });
-  }
-  openModal('goalsModal');
+    let dir = g.bwDirection || 'maintain';
+    const seg = el('div', { class: 'ui-seg goal-dir', role: 'radiogroup', 'aria-label': 'Bodyweight direction' });
+    [['maintain', 'Hold'], ['cut', 'Cut'], ['gain', 'Gain']].forEach(([k, t]) => {
+      const b = el('button', { type: 'button', role: 'radio', class: k === dir ? 'on' : '', 'aria-checked': k === dir ? 'true' : 'false' }, t);
+      b.addEventListener('click', () => { dir = k; seg.querySelectorAll('button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on ? 'true' : 'false'); }); });
+      seg.appendChild(b);
+    });
+    sheet.appendChild(seg);
+    const save = el('button', { class: 'btn btn-primary btn-lg btn-block', type: 'button', style: 'margin-top:16px' }, 'Save goals');
+    save.addEventListener('click', () => { close(); saveGoals(v, dir); });
+    sheet.appendChild(save);
+  });
 }
 
-async function saveGoals() {
-  // Inputs are in display unit; convert back to kg before storing
-  const num = id => {
-    const v = document.getElementById(id).value;
-    return v ? displayToKg(Number(v)) : null;
-  };
+async function saveGoals(v, dir) {
+  if (!v) return;
+  const num = k => (Number(v[k]) > 0 ? displayToKg(Number(v[k])) : null);
   const patch = {
     athleteId: user.id,
-    squat: num('goalSq'),
-    bench: num('goalBn'),
-    deadlift: num('goalDl'),
-    total: num('goalTot'),
-    bodyweight: num('goalBw'),
-    bwDirection: document.getElementById('goalBwDir').value
+    squat: num('squat'),
+    bench: num('bench'),
+    deadlift: num('deadlift'),
+    total: num('total'),
+    bodyweight: num('bodyweight'),
+    bwDirection: dir || 'maintain'
   };
   Store.update(s => {
     let g = s.goals.find(x => x.athleteId === user.id);
@@ -7873,12 +8326,36 @@ async function saveGoals() {
     else s.goals.push({ id: user.id, ...patch });
   });
   await persistGoals(patch);
-  closeModal('goalsModal');
   toast('Goals saved');
   renderProgress();
   renderBodyweight();
 }
 
+function lifterGoalList(lastPt) {
+  const g = Store.get().goals.find(x => x.athleteId === user.id);
+  const u = unitLabel();
+  const rows = [];
+  if (g && window.LifterDaily) {
+    [['squat', 'Squat'], ['bench', 'Bench'], ['deadlift', 'Deadlift'], ['total', 'Total']].forEach(([k, label]) => {
+      const t = Number(g[k]);
+      if (!(t > 0)) return;
+      const now = k === 'total' ? (lastPt.total || 0) : (lastPt[k] || 0);
+      const lifted = k === 'total' ? ((bestSinglesTotal(user.id) || {}).kg || 0) : ((bestSingle(user.id, k) || {}).kg || 0);
+      const gap = LifterDaily.goalGap(t, now);
+      const done = lifted >= t;
+      const endTxt = done ? 'Lifted' : gap.reached ? 'In reach' : Math.round(kgToDisplay(gap.toGo)) + ' ' + u + ' to go';
+      const row = uiRow({ title: label, sub: 'Goal ' + exactW(t) + ' ' + u + ' · est. now ' + (now > 0 ? Math.round(kgToDisplay(now)) + ' ' + u : 'none yet'), subTone: done ? 'ok' : null,
+        endHtml: '<b>' + escHtml(endTxt) + '</b>', chevron: true, onClick: () => openGoalsModal() });
+      row.classList.add('lg-row');
+      row.querySelector('.ui-row-main').appendChild(el('span', { class: 'goal-bar' + (done ? ' done' : '') }, el('i', { style: 'width:' + Math.round((done ? 1 : gap.pct) * 100) + '%' })));
+      rows.push(row);
+    });
+  }
+  if (!rows.length) return uiList([uiRow({ title: 'No goals yet', sub: 'A target for each lift and your total', chevron: true, onClick: openGoalsModal })]);
+  const list = uiList(rows);
+  list.classList.add('goal-list', 'lg-goals');
+  return list;
+}
 function renderGoals(includeBw) {
   const g = Store.get().goals.find(x => x.athleteId === user.id);
   return uiGoalList(g, user.id, includeBw) ||
@@ -8453,6 +8930,23 @@ function renderProgOverview(area, logs) {
     el('span', {}, 'This week'),
     el('b', {}, wkSessions + (wkSessions === 1 ? ' session' : ' sessions') + ' · ' + wkLogs.length + (wkLogs.length === 1 ? ' set' : ' sets') + ' · ' + tonTxt)));
 
+  // The week looked back (training alone; a coached lifter's look-back is the check-in): last week's sessions, best
+  // sets and what moved, while this week is young (item 8).
+  if (!user.coachId && window.LifterDaily) {
+    const lb = LifterDaily.weekLookBack(logs, _addDaysISO(wk, -7), _addDaysISO);
+    if (lb.sessions) {
+      const bits = [lb.sessions + (lb.sessions === 1 ? ' session' : ' sessions')];
+      lb.best.forEach(bx => bits.push(LIFT_LABELS[bx.lift] + ' ' + exactW(bx.weight) + ' × ' + bx.reps));
+      const mv = lb.moved.filter(m => Math.abs(m.delta) >= 0.5).map(m => LIFT_LABELS[m.lift] + ' est. ' + (m.delta > 0 ? '+' : '−') + Math.round(kgToDisplay(Math.abs(m.delta))));
+      area.appendChild(el('div', { class: 'pg-week pg-lastweek' }, el('span', {}, 'Last week'), el('b', {}, bits.join(' · ') + (mv.length ? ' · ' + mv.join(', ') : ''))));
+    }
+  }
+  // WIDE-L10 (Goal-gradient, Miller): goals where progress is read first, one measure each (the estimate now, which
+  // says est.) and what is left: "15 kg to go". A goal reached on the bar says Lifted; past it on the estimate only,
+  // "In reach".
+  area.appendChild(el('h2', { class: 'pg-h' }, 'Goals'));
+  area.appendChild(lifterGoalList(lastPt));
+
   // Tools: each a name, its live line and its own icon. On a phone and in the app they are a two-column grid of tiles
   // (27 Nov, the owner: "it just feels like a list"); on a laptop the same buttons stay a list and the icon is not
   // shown (progress.css). Every entry stays here.
@@ -8656,106 +9150,142 @@ function renderProgHistory(area, logs) {
   const calCard = el('div', { class: 'ui-card cal-card' });
   area.appendChild(calCard);
   renderCalendarHeatmap(calCard, { athleteId: user.id, weeks: 16 });
+  calCard.addEventListener('click', (e) => { const c = e.target.closest && e.target.closest('.cal-cell[data-date]'); if (c && /\blvl-/.test(c.className)) openHistorySession(c.getAttribute('data-date')); });   // WIDE-L08: a day opens
 
-  area.appendChild(uiLabel('Goals', { action: { label: 'Edit', onClick: () => openGoalsModal() } }));
-  area.appendChild(renderGoals(false));
 
-  // Coach notes / journal feed.
-  renderNotesJournal(area);
-
+  // WIDE-L08 (Jakob, Miller): past training as SESSIONS (a day you trained), newest first, a filter by lift, each one
+  // opening its sets; WIDE-L09: a set with no RPE says so, with no estimate (it read "@ RPE 0 · 0 kg").
   if (logs.length) {
-    const sorted = [...logs].sort((a, b) => b.date.localeCompare(a.date));
-    area.appendChild(uiLabel('Recent sets'));
-    const list = el('div', { class: 'ui-list' });
+    const head = uiLabel('Sessions');
+    area.appendChild(head);
+    let lift = window._powaHistLift || 'all';
+    const seg = el('div', { class: 'ui-seg hist-seg', role: 'radiogroup', 'aria-label': 'Filter by lift' });
+    const host = el('div', {});
     const more = el('button', { class: 'ui-text-btn ui-more', type: 'button' }, 'Show more');
+    [['all', 'All'], ['squat', 'Squat'], ['bench', 'Bench'], ['deadlift', 'Deadlift'], ['other', 'Other']].forEach(([k, t]) => {
+      const b = el('button', { type: 'button', role: 'radio', class: k === lift ? 'on' : '', 'aria-checked': k === lift ? 'true' : 'false' }, t);
+      b.addEventListener('click', () => { lift = window._powaHistLift = k; seg.querySelectorAll('button').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-checked', on ? 'true' : 'false'); }); shown = 0; host.innerHTML = ''; add(10); });
+      seg.appendChild(b);
+    });
+    area.appendChild(seg);
+    area.appendChild(host);
+    area.appendChild(more);
+    const keep = (l) => lift === 'all' || (lift === 'other' ? !MAIN_LIFTS.includes(l.lift) : l.lift === lift);
     let shown = 0;
     const add = (n) => {
-      sorted.slice(shown, shown + n).forEach(l => {
-        const name = MAIN_LIFTS.includes(l.lift) ? ((l.variant && l.variant !== 'Competition' ? l.variant + ' ' : '') + LIFT_LABELS[l.lift]) : (l.exerciseName || LIFT_LABELS[l.lift]);
-        list.appendChild(uiRow({
-          title: name,
-          sub: fmtDateShort(l.date) + ' · ' + kgToDisplay(l.weight) + ' × ' + l.reps + ' @ RPE ' + l.rpe,
-          endHtml: '<b>' + Math.round(kgToDisplay(l.e1rmComp)) + '</b>' + unitLabel(),
+      const days = {};
+      logs.filter(keep).forEach(l => { const d = String(l.date || '').slice(0, 10); (days[d] || (days[d] = [])).push(l); });
+      const dates = Object.keys(days).sort().reverse();
+      const rows = dates.slice(shown, shown + n).map(d => {
+        const ls = days[d];
+        const names = [];
+        ls.forEach(l => { const nm = _histName(l); if (!names.includes(nm)) names.push(nm); });
+        const topE = ls.reduce((m, l) => Number(l.rpe) >= 1 && MAIN_LIFTS.includes(l.lift) ? Math.max(m, Number(l.e1rmComp) || 0) : m, 0);
+        const hurt = (Store.get().painReports || []).some(r => r.athleteId === user.id && String(r.day) === d);
+        return uiRow({
+          title: new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }),
+          sub: ls.length + (ls.length === 1 ? ' set' : ' sets') + ' · ' + names.slice(0, 2).join(', ') + (names.length > 2 ? ' +' + (names.length - 2) : '') + (hurt ? ' · something hurt' : ''),
+          endHtml: topE > 0 ? '<b>' + Math.round(kgToDisplay(topE)) + '</b>' + unitLabel() : '',
           chevron: true,
-          onClick: () => openEditLogModal(l.id)
-        }));
+          onClick: () => openHistorySession(d)
+        });
       });
-      shown = Math.min(sorted.length, shown + n);
-      more.style.display = shown < sorted.length ? '' : 'none';
+      if (rows.length) host.appendChild(uiList(rows));
+      else if (!shown) host.appendChild(el('p', { class: 'dim text-sm' }, 'No sessions with this lift yet.'));
+      shown = Math.min(dates.length, shown + n);
+      more.style.display = shown < dates.length ? '' : 'none';
     };
     more.addEventListener('click', () => add(20));
-    area.appendChild(list);
-    area.appendChild(more);
-    add(8);
+    add(10);
   }
+  // Coach notes / journal feed (under the sessions now: the sessions are what History is for).
+  renderNotesJournal(area);
 }
-
+function _histName(l) { return MAIN_LIFTS.includes(l.lift) ? ((l.variant && l.variant !== 'Competition' ? l.variant + ' ' : '') + LIFT_LABELS[l.lift]) : (l.exerciseName || LIFT_LABELS[l.lift] || 'Exercise'); }
+// One past session: its sets by exercise (tap one to fix or delete it), what hurt, the note.
+function openHistorySession(date) {
+  uiSheet(new Date(date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }), (sheet, close) => {
+    const ls = (Store.get().workoutLogs || []).filter(l => l.athleteId === user.id && String(l.date || '').slice(0, 10) === date);
+    const by = [];
+    ls.forEach(l => { const nm = _histName(l); let g = by.find(x => x.nm === nm); if (!g) by.push(g = { nm, ls: [] }); g.ls.push(l); });
+    by.forEach(g => {
+      sheet.appendChild(uiLabel(g.nm));
+      sheet.appendChild(uiList(g.ls.map((l, i) => uiRow({
+        title: (Number(l.weight) > 0 ? kgToDisplay(l.weight) + ' ' + unitLabel() + ' × ' : '') + l.reps,
+        sub: Number(l.rpe) >= 1 ? 'RPE ' + l.rpe : 'No RPE',
+        endHtml: Number(l.rpe) >= 1 && Number(l.e1rmComp) > 0 ? '<b>' + Math.round(kgToDisplay(l.e1rmComp)) + '</b>' + unitLabel() : '',
+        chevron: true,
+        onClick: () => { close(); setTimeout(() => openEditLogModal(l.id), 260); }
+      }))));
+    });
+    const pains = (Store.get().painReports || []).filter(r => r.athleteId === user.id && String(r.day) === date);
+    if (pains.length) { sheet.appendChild(uiLabel('Something hurt')); sheet.appendChild(uiList(pains.map(r => uiRow({ title: painReportText(r), sub: PAIN_PHASES[r.phase] || '' })))); }
+    const notes = (Store.get().sessionNotes || []).filter(n => n.athleteId === user.id && n.date === date && (n.note || n.coachComment));
+    notes.forEach(n => {
+      if (n.note) { sheet.appendChild(uiLabel('Your note')); sheet.appendChild(el('p', { class: 'ui-sheet-sub', style: 'white-space:pre-wrap' }, n.note)); }
+      if (n.coachComment) { sheet.appendChild(uiLabel('Your coach')); sheet.appendChild(el('p', { class: 'ui-sheet-sub', style: 'white-space:pre-wrap' }, n.coachComment)); }
+    });
+  });
+}
 // ===== EDIT LOGGED SET (fix typos without losing history) =====
-let _editLogId = null;
-function ensureEditLogModal() {
-  if (document.getElementById('editLogModal')) return;
-  const wrap = document.createElement('div');
-  wrap.innerHTML = '<div class="modal-backdrop" id="editLogModal">' +
-    '<div class="modal">' +
-      '<button class="modal-close" aria-label="Close" onclick="closeModal(\'editLogModal\')">&times;</button>' +
-      '<h3>Edit set</h3>' +
-      '<p class="dim text-sm mb-16">Fix a mis-typed weight, reps, or RPE. Your e1RM recalculates automatically.</p>' +
-      '<div class="flex gap-8">' +
-        '<div class="form-group" style="flex:1"><label id="elWeightLbl">Weight</label><input type="number" id="elWeight" step="0.5" min="0" inputmode="decimal"></div>' +
-        '<div class="form-group" style="flex:1"><label>Reps</label><input type="number" id="elReps" step="1" min="1"></div>' +
-        '<div class="form-group" style="flex:1"><label>RPE</label><input type="number" id="elRpe" step="0.5" min="1" max="10"></div>' +
-      '</div>' +
-      '<div class="flex gap-8 mt-16">' +
-        '<button class="btn btn-block" onclick="closeModal(\'editLogModal\')">Cancel</button>' +
-        '<button class="btn btn-primary btn-block" onclick="saveEditedLog()">Save</button>' +
-      '</div>' +
-    '</div></div>';
-  document.body.appendChild(wrap.firstChild);
-}
+// A sheet now (it was an old-style modal with 36 pt buttons, WIDE-L10/L23): weight and reps as boxes with − and +,
+// the RPE scale (none is allowed: no estimate then), Save, and Delete (WIDE-L05: History had no delete).
 function openEditLogModal(logId) {
-  ensureEditLogModal();
   const l = Store.get().workoutLogs.find(x => x.id === logId);
   if (!l) return;
-  _editLogId = logId;
-  // In the lifter's unit (the log is kg): a pound lifter typing 405 meant 405 lb.
-  document.getElementById('elWeight').value = Number(l.weight) > 0 ? kgToDisplay(l.weight, 2) : 0;
-  const lbl = document.getElementById('elWeightLbl'); if (lbl) lbl.textContent = 'Weight (' + unitLabel() + ')';
-  document.getElementById('elReps').value = l.reps;
-  document.getElementById('elRpe').value = l.rpe;
-  openModal('editLogModal');
+  let kgV = Number(kgToDisplay(Number(l.weight) || 0, 2)), reps = Number(l.reps) || 1, rpe = Number(l.rpe) >= 1 ? Number(l.rpe) : null;
+  uiSheet('Edit set · ' + _histName(l), (sheet, close) => {
+    sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, new Date(String(l.date).slice(0, 10) + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })));
+    sheet.appendChild(uiLabel('Weight'));
+    sheet.appendChild(uiStepper({ value: kgV, step: getUnit() === 'lbs' ? 5 : 2.5, min: 0, max: 1000, input: true, suffix: unitLabel(), label: 'weight', cls: 'bw-stepper', onChange: (v) => { kgV = v; } }));
+    sheet.appendChild(uiLabel('Reps'));
+    sheet.appendChild(uiStepper({ value: reps, step: 1, min: 1, max: 100, input: true, label: 'reps', cls: 'bw-stepper', onChange: (v) => { reps = Math.round(v); } }));
+    sheet.appendChild(uiRpeScale(rpe, (r) => { rpe = r; }, { cls: 'tx-rpe', empty: 'No RPE logged. Tap how hard it was', label: 'RPE' }));
+    const save = el('button', { class: 'btn btn-primary btn-lg btn-block', type: 'button', style: 'margin-top:16px' }, 'Save');
+    save.addEventListener('click', () => { if (!(reps >= 1)) { toast('Enter valid reps'); return; } close(); saveEditedLog(logId, { weight: kgV > 0 ? Math.round(displayToKg(kgV) * 1000) / 1000 : 0, reps, rpe }); });
+    sheet.appendChild(save);
+    const del = el('button', { class: 'ui-text-btn danger', type: 'button', style: 'display:block;margin:12px auto 0' }, 'Delete this set');
+    del.addEventListener('click', () => { close(); setTimeout(() => uiActionSheet('Delete this set?', [{ label: 'Delete', danger: true, onClick: () => deleteLoggedSet(logId) }]), 260); });
+    sheet.appendChild(del);
+  });
 }
-async function saveEditedLog() {
-  const l = Store.get().workoutLogs.find(x => x.id === _editLogId);
-  if (!l) { closeModal('editLogModal'); return; }
-  const shown = parseFloat(document.getElementById('elWeight').value);
-  const weight = isFinite(shown) && shown > 0 ? Math.round(displayToKg(shown) * 1000) / 1000 : shown;
-  const reps = parseInt(document.getElementById('elReps').value, 10);
-  const rpe = parseFloat(document.getElementById('elRpe').value);
-  if (!isFinite(weight) || weight < 0) return toast('Enter a valid weight');
-  if (!isFinite(reps) || reps < 1) return toast('Enter valid reps');
-  if (!isFinite(rpe) || rpe < 1 || rpe > 10) return toast('RPE must be 1–10');
-
-  const e1rm = calcE1RM(weight, reps, rpe);
-  const e1rmComp = MAIN_LIFTS.includes(l.lift) ? calcCompE1RM(weight, reps, rpe, l.lift, l.variant) : e1rm;
-  let updated = null;
+async function saveEditedLog(logId, v) {
+  let updated = null, pid = null;
   Store.update(s => {
-    const log = s.workoutLogs.find(x => x.id === _editLogId);
+    const log = s.workoutLogs.find(x => x.id === logId);
     if (!log) return;
-    log.weight = weight; log.reps = reps; log.rpe = rpe;
-    log.e1rm = e1rm; log.e1rmComp = e1rmComp;
+    const r = Number(v.rpe) >= 1 && Number(v.rpe) <= 10 ? Number(v.rpe) : 0;
+    log.weight = v.weight; log.reps = v.reps; log.rpe = r;
+    log.e1rm = r ? calcE1RM(v.weight, v.reps, r) : 0;
+    log.e1rmComp = !r ? 0 : MAIN_LIFTS.includes(log.lift) ? calcCompE1RM(v.weight, v.reps, r, log.lift, log.variant) : log.e1rm;
+    log.e1rmStored = log.e1rmComp;
+    // The program's set that logged it says the same.
+    (s.programs || []).filter(p => p.athleteId === user.id).forEach(p => (p.weeks || []).forEach(w => (w.days || []).forEach(d => (d.exercises || []).forEach(e => (e.sets || []).forEach(st => {
+      if (st.lastLogId === logId) { st.weight = v.weight; st.reps = v.reps; st.actualRpe = r || null; pid = p.id; }
+    })))));
     updated = log;
   });
-  closeModal('editLogModal');
   if (updated) {
-    // Replace server row: delete old, re-insert with same id.
-    // If offline, the insert lands in the offline queue and syncs later.
-    // Demo mode never touches the network (persistAddLog is already gated).
-    if (!window._demoMode) {
-      try { await DB.deleteLog(updated.id); } catch (e) { console.warn('edit: delete old log', e); }
-    }
-    persistAddLog(updated);
+    persistUpdateLog(updated);
+    if (pid) persistProgram(pid);
   }
   toast('Set updated');
+  renderProgress();
+}
+// Delete a logged set from History: the log row goes, and the program's set it came from is open again.
+function deleteLoggedSet(logId) {
+  let pid = null, gone = null;
+  Store.update(s => {
+    gone = s.workoutLogs.find(x => x.id === logId);
+    s.workoutLogs = s.workoutLogs.filter(x => x.id !== logId);
+    (s.programs || []).filter(p => p.athleteId === user.id).forEach(p => (p.weeks || []).forEach(w => (w.days || []).forEach(d => (d.exercises || []).forEach(e => (e.sets || []).forEach(st => {
+      if (st.lastLogId === logId) { st.completed = false; st.actualRpe = null; st.completedAt = null; st.lastLogId = null; pid = p.id; }
+    })))));
+  });
+  if (!gone) return;
+  persistDeleteLog(logId);
+  if (pid) persistProgram(pid);
+  toast('Set deleted');
   renderProgress();
 }
 
