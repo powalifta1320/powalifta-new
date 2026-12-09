@@ -373,6 +373,7 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
     ok('L23: "' + t + '": the chevron 8 px after the last word, centred on its line', m.gap >= 6 && m.gap <= 10 && m.dy <= 1, JSON.stringify(m));
   }
   await p.evaluate(() => renderToday());
+  ok('L23: one chevron on the title', await p.evaluate(() => [...document.querySelectorAll('.today-head .th-chev')].filter(e => e.getBoundingClientRect().width > 0).length) === 1);
   await tap(p, '[data-pane=today] .tdh-log', /Log set/, 600);
   await p.evaluate(() => openSessionPicker());
   await p.waitForTimeout(700);

@@ -1741,7 +1741,7 @@ function renderTodayHeader(cur, date, titleOverride) {
   {
     const words = tt.textContent, at = words.lastIndexOf(' ');
     const sib = tt.parentNode && tt.parentNode.querySelector(':scope > .th-chev');
-    if (sib) sib.hidden = true;
+    if (sib) sib.style.display = 'none';   // (an svg has no .hidden property)
     tt.innerHTML = escHtml(words.slice(0, at + 1)) + '<span class="th-last">' + escHtml(words.slice(at + 1)) +
       '<svg class="th-chev th-chev-in" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></span>';
   }
