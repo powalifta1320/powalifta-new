@@ -743,7 +743,9 @@ function renderCoachYou() {
       ] },
       { title: 'Settings', rows: settings.concat([{ label: 'Refer a lifter', onClick: () => openReferralSheet() }]) },
       { title: 'Help', rows: [
-        { label: 'Help & support', onClick: () => openAIAssistant('support') }
+        { label: 'Help & support', onClick: () => openAIAssistant('support') },
+        // NATIVE-12: the privacy policy and terms, one tap from You (in the app they open in Safari, openDoc), as on the lifter's You.
+        { label: 'Privacy and terms', onClick: () => { const a = document.createElement('a'); a.setAttribute('href', 'privacy.html'); if (openDoc(a)) window.open('privacy.html', '_blank', 'noopener'); } }
       ].concat(window.PowaFeedback ? PowaFeedback.youRows() : [], [
         { label: 'Replay the tour', onClick: () => window.replayCoachTour && window.replayCoachTour() }
       ]) },
