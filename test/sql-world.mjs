@@ -3,18 +3,19 @@
 // the request's claims as PostgREST sets them, Supabase's default grants, and the tables the files touch in the
 // columns production has. `as(db, who, sql, params)` runs one statement as PostgREST would: who = a uid, 'service' or
 // null (anon). `statusRow(db, n)` evaluates row n of sql/STATUS-check.sql.
-// Needs PGlite (not a repo dependency): PGLITE=/path/to/@electric-sql/pglite/dist/index.js. Without it the tests
-// say SKIP and exit 2 (not 0: a test that did not run is not a pass, audit TRUTH-32).
+// Needs PGlite (not a repo dependency): PGLITE=/path/to/@electric-sql/pglite/dist/index.js (or NODE_PATH). Without it
+// the suite prints NOT RUN through need.mjs and exits 3 (0 with POWA_ALLOW_SKIP=1), like every suite (TRUTH-32).
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { needPGlite } from './need.mjs';
 
 export const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf8');
 
-export async function loadPGlite() {
-  try { return (await import(process.env.PGLITE ? pathToFileURL(process.env.PGLITE).href : '@electric-sql/pglite')).PGlite; }
-  catch (e) { console.log('SKIP: PGlite not found (set PGLITE=/path/to/@electric-sql/pglite/dist/index.js). ' + e.message); process.exit(2); }
+// The suite's name for the NOT RUN line is its file name (leaderboard-truth-sql, …).
+export async function loadPGlite(who) {
+  return needPGlite(who || path.basename(process.argv[1] || 'sql-world', '.mjs').replace(/\.test$/, ''));
 }
 
 export const U = {

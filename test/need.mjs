@@ -18,7 +18,7 @@ import { pathToFileURL } from 'node:url';
 export const ALLOW_SKIP = process.env.POWA_ALLOW_SKIP === '1';
 export const NOT_RUN_EXIT = 3;
 
-const SETUP = {
+export const SETUP = {
   'playwright-core': 'set NODE_PATH to a node_modules that has playwright-core (on this Mac: NODE_PATH=~/powalifta-merge-wt/.pw/node_modules), or npm i -g playwright-core; a Chromium too: CHROME_PATH=…, or npx playwright install chromium',
   '@electric-sql/pglite': 'npm i @electric-sql/pglite in a folder outside the repo, then PGLITE=<that folder>/node_modules/@electric-sql/pglite/dist/index.js (or put that node_modules in NODE_PATH)',
   'puppeteer': 'not needed: the check uses playwright-core when it is there (see playwright-core); otherwise npm i -g puppeteer',
@@ -79,4 +79,13 @@ export async function needChromium(who) {
 export async function needPGlite(who) {
   const m = await need('@electric-sql/pglite', who, 'PGLITE');
   return m.PGlite || (m.default && m.default.PGlite);
+}
+
+// For a suite with a PGlite part: the PGlite class, or null after a non-fatal NOT RUN line for that part (end the
+// suite with exitFor(…) so the skipped part still decides the exit code).
+export async function maybePGlite(who, part) {
+  const m = await tryImport('@electric-sql/pglite', 'PGLITE');
+  if (m) return m.PGlite || (m.default && m.default.PGlite);
+  notRun(who, part + ' (@electric-sql/pglite is not installed)', SETUP['@electric-sql/pglite'], false);
+  return null;
 }

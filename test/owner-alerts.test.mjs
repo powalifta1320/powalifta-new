@@ -1,9 +1,10 @@
 // The owner's alerts (audit 9 Dec, TRUTH-06): supabase/functions/send-weekly-digest/owner-alerts.ts against a fake
-// client and Resend, plus sql/migration-owner-alerts-2026-12-09.sql in PGlite when PGLITE is set (STATUS row 71).
+// client and Resend, plus sql/migration-owner-alerts-2026-12-09.sql in PGlite when PGlite can be found (STATUS row 71; NOT RUN otherwise).
 // New club reports and waiting programs make ONE email to the admins; nothing new, no email; each thing is told once,
 // a resubmitted program again; a failed send marks nothing (retried next hour); without the table nothing is sent;
 // a dry run sends and marks nothing; the reporter's words are escaped and cut.
 // Run: node test/owner-alerts.test.mjs   (the SQL part needs PGLITE=/path/to/@electric-sql/pglite/dist/index.js)
+import { maybePGlite, exitFor } from './need.mjs';
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 console.error = () => {};
@@ -67,7 +68,7 @@ r = await A.runOwnerAlerts(db, 're_key', OPTS);
 ok(r.skipped && SENT.length === before && db.calls.length === 1, 'without the table: one read, nothing sent (no hourly repeats)');
 
 // ---- the migration, in PGlite
-if (process.env.PGLITE) {
+if (await maybePGlite('owner-alerts', 'the SQL part (the migration in PGlite)')) {
   const { world, run, as, statusRow, read } = await import('./sql-world.mjs');
   const pg = await world();
   ok(await statusRow(pg, 71) === false, 'row 71 false before');
@@ -76,7 +77,7 @@ if (process.env.PGLITE) {
   const u = await as(pg, '0000000a-0000-4000-8000-000000000001', `select * from public.owner_alerts_sent`);
   const s = await as(pg, 'service', `insert into public.owner_alerts_sent (kind, ref) values ('report', 'r1') returning kind`);
   ok(u.err && !s.err, 'signed-in users can\'t read it; the service role writes: ' + (u.err || 'read') + ' / ' + (s.err || 'ok'));
-} else console.log('(SQL part not run: PGLITE not set)');
+}
 
 console.log(`\nowner-alerts: ${pass} passed, ${fail} failed`);
-process.exit(fail ? 1 : 0);
+process.exit(exitFor(fail));
