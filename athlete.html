@@ -8963,8 +8963,11 @@ function renderProgOverview(area, logs) {
       ariaLabel: 'Estimated ' + (pick === 'total' ? 'total' : LIFT_LABELS[pick].toLowerCase()) + ' over the last 16 weeks', fmt: disp,
       label: (p) => escHtml(wkLabel(p.week)) + ' · <b>' + disp(p.value) + '</b>' + (p.pr && pick !== 'total' ? '<span class="sc-pr-tag">PR</span>' : '') +
         (p.top ? '<small>' + escHtml(formatWeight(p.top.weight) + ' × ' + p.top.reps + (p.top.rpe ? ' @ RPE ' + p.top.rpe : '')) + '</small>' : ''),
-      empty: pick === 'total' ? 'Your total shows up here once squat, bench and deadlift each have an estimate.'
+      // WALK2-F8: say what is actually missing. One week with all three estimated is a total, not yet a line.
+      empty: pick === 'total' ? (pts.length === 1 ? 'Your total is ' + disp(pts[0].value) + ' this week. The line starts once you have a second week to compare.'
+          : 'Your total shows up here once squat, bench and deadlift each have an estimate.')
         : unratedTopSet(pick) ? 'Your ' + LIFT_LABELS[pick].toLowerCase() + ' sets have no RPE, so there is no estimate to draw. Rate how hard a set was and your line starts here.'
+        : pts.length === 1 ? 'Your ' + LIFT_LABELS[pick].toLowerCase() + ' estimate is ' + disp(pts[0].value) + ' this week. The line starts once you have a second week to compare.'
         : 'Log ' + LIFT_LABELS[pick].toLowerCase() + ' for a few weeks and your line shows up here.'
     }));
     // Under the chart, one line (a lift's chart): this block against the last, and where meet day lands, each
