@@ -44,7 +44,7 @@
         { page: 'overview.html', title: 'This is a preview of the coach desk',
           body: 'Sam coaches 20 powerlifters. Everything here is example data, so click anything: nothing is saved. This tour takes about a minute.' },
         { page: 'overview.html', target: '.sec.need', title: 'Who needs you today, worst first',
-          body: 'Pain comes first, then missed sessions, meets and messages. In this preview every row has a fix ready: one click shows the change and the message to the lifter.' },
+          body: 'Pain comes first, then meets, then sets harder than written, then messages. In this preview every row has a fix ready: one click shows the change and the message to the lifter.' },
         { page: 'overview.html', target: '#charts', title: 'Your whole roster, this week',
           body: 'Health from their check-ins, sessions done, strength over four weeks, how hard training felt and the meets ahead. Click any of them for the names behind the number.' },
         { page: 'lifters.html', hash: 'id=demo-d2', target: '.card.tot', title: 'Every lifter, one page',

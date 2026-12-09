@@ -859,11 +859,14 @@ function maybeStartAthleteTour() {
   const laptop = !!(window.LifterSide && LifterSide.isLaptop());
   const inApp = document.documentElement.classList.contains('native');   // the app has no Goals button on Progress (styles.css)
   const tab = (id) => () => { const t = document.getElementById(id); if (t) t.click(); };
+  // TRUTH-24: a coached lifter whose coach hasn't written anything yet sees "Your coach is on it" on Train, not a session.
+  const noProgram = !solo && !getProgram();
   startTour('athlete', [
     {
       selector: '#tab-today',
       title: 'Today\'s session',
       body: solo ? 'Open this at the gym. Your session is here: weight, reps, RPE. Tap each set as you finish, log how it actually felt.'
+        : noProgram ? 'Your session shows up here once your coach writes your program: weight, reps, RPE. Then open it at the gym, tap each set as you finish and log how it actually felt.'
         : 'Open this at the gym. You\'ll see exactly what your coach prescribed: weight, reps, RPE. Tap each set as you finish, log how it actually felt.',
       before: tab('tab-today')
     },
