@@ -76,6 +76,7 @@ function loadDb(opts, me) {
     console: { log() {}, warn() {}, error() {} },
     location: { hash: '', pathname: '/coach.html', search: '', replace() {} },
     localStorage: { getItem: k => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k), key: i => [...store.keys()][i] || null, get length() { return store.size; } },
+    sessionStorage: (() => { const m = new Map(); return { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) }; })(),
     document: { visibilityState: 'visible', addEventListener() {} },
     crypto: webcrypto, Promise, Date, Math, JSON, Map, Set, Array, Object, String, Number, Error, RegExp, isFinite,
     setTimeout, clearTimeout, supabase: { createClient: () => client }
@@ -84,7 +85,7 @@ function loadDb(opts, me) {
   vm.createContext(sbx);
   vm.runInContext(fs.readFileSync(path.join(ROOT, 'd' + 'b.js'), 'utf8'), sbx, { filename: 'db-layer.js' });
   sbx.DB.getUserId = async () => me;
-  return { DB: sbx.DB, calls };
+  return { DB: sbx.DB, calls, sbx };
 }
 const coachProg = () => ({ id: 'p-coach-1', athleteId: LOU, coachId: COACH, name: 'Block 1', weeks: [{ number: 1, days: [] }] });
 
@@ -145,6 +146,19 @@ await t('F2: an older queued rating without weight or reps leaves them alone', a
   await DB.updateLog('log-2', { id: 'log-2', rpe: 8, e1rm: 150, e1rmComp: 150 });
   const c = calls.find(x => x.table === 'workout_logs' && x.op === 'update');
   ok(c && !('weight' in c.row) && !('reps' in c.row) && c.row.rpe === 8, 'payload: ' + JSON.stringify(c && c.row));
+});
+await t('N2: three shop reads at once before the Train like file: one asks with the new columns, the rest wait', async () => {
+  const { sbx } = loadDb({}, LOU);
+  sbx.__asked = [];
+  const build = (cols) => new Promise((r) => setTimeout(() => { sbx.__asked.push(cols); r(/seller/.test(cols) ? { data: null, error: { code: '42703', message: 'column marketplace_programs.seller does not exist' } } : { data: [], error: null }); }, 5));
+  sbx.__build = build;
+  await vm.runInContext('Promise.all([_mpSelect(__build), _mpSelect(__build), _mpSelect(__build)])', sbx);
+  const withCols = sbx.__asked.filter(c => /seller/.test(c)).length;
+  ok(withCols === 1, 'asked with the columns ' + withCols + ' times (was 3)');
+  ok(sbx.__asked.length === 4, 'one failed read, then three plain ones: ' + sbx.__asked.length);
+  sbx.__asked = [];
+  await vm.runInContext('_mpSelect(__build)', sbx);
+  ok(sbx.__asked.length === 1 && !/seller/.test(sbx.__asked[0]), 'remembered: the next read goes plain');
 });
 console.log(`\nprogram-save-truth: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

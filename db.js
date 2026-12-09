@@ -814,18 +814,28 @@ function _tlColsMissing(error) {
   return error.code === '42501' || /permission denied|42703|PGRST204/i.test(m) || /(seller|featured_lifter_id)/.test(m);
 }
 const _tlNotReady = (error) => !!error && /does not exist|could not find|schema cache|PGRST20[0-9]|42P01|42883|404/i.test(String(error.message || error.details || '') + ' ' + error.code + ' ' + (error.status || ''));
+let _tlProbe = null;
 async function _mpSelect(build) {
   // Known missing in this tab in the last 10 minutes: don't ask with them again (one failed read per visit at most).
   if (_tlCols === null) { try { const t = Number(sessionStorage.getItem('powa-tl-cols-missing')); if (t && Date.now() - t < 600000) _tlCols = false; } catch (e) { /* none */ } }
+  // WALK2-N2: the shop starts three reads at once. Only the first asks with the new columns; the others wait for its
+  // answer (they each asked, so each load made 3 failed requests before the migration).
+  if (_tlCols === null && _tlProbe) { try { await _tlProbe; } catch (e) { /* none */ } }
   if (_tlCols !== false) {
-    const res = await build(MP_COLS + ', seller, featured_lifter_id');
-    if (!res.error) { _tlCols = true; return res; }
-    if (!_tlColsMissing(res.error)) return res;
-    _tlCols = false;
-    try { sessionStorage.setItem('powa-tl-cols-missing', String(Date.now())); } catch (e) { /* none */ }
+    let settle = null;
+    if (_tlCols === null) _tlProbe = new Promise((r) => { settle = r; });
+    try {
+      const res = await build(MP_COLS + ', seller, featured_lifter_id');
+      if (!res.error) { _tlCols = true; return res; }
+      if (!_tlColsMissing(res.error)) return res;
+      _tlCols = false;
+      try { sessionStorage.setItem('powa-tl-cols-missing', String(Date.now())); } catch (e) { /* none */ }
+    } finally { if (settle) { settle(); _tlProbe = null; } }
   }
   return build(MP_COLS);
 }
+// WALK2-N2: the featured_lifters table, known missing in this tab (10 minutes, like the columns above): not asked again.
+function _flKnownMissing() { try { const t = Number(sessionStorage.getItem('powa-fl-missing')); return !!t && Date.now() - t < 600000; } catch (e) { return false; } }
 const _tlUuid = () => (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID()
   : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8); return v.toString(16); });
 
@@ -4752,8 +4762,13 @@ const DB = {
   // ============================================================
   // Public: the published lifters (public columns only; the agreement and the share are never granted).
   async listFeaturedLifters() {
+    if (_flKnownMissing()) return [];
     const { data, error } = await sb.from('featured_lifters').select(FL_PUBLIC_COLS).eq('is_published', true).order('name');
-    if (error) { if (!_tlNotReady(error)) console.warn('listFeaturedLifters', error); return []; }
+    if (error) {
+      if (!_tlNotReady(error)) console.warn('listFeaturedLifters', error);
+      else try { sessionStorage.setItem('powa-fl-missing', String(Date.now())); } catch (e) { /* none */ }
+      return [];
+    }
     return (data || []).map(mapDbFeaturedLifter);
   },
   // The public URL of a lifter's photo in the lifter-photos bucket (null without one).
