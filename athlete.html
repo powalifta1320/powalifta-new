@@ -250,8 +250,8 @@
 <div class="modal-backdrop" id="noteModal">
   <div class="modal">
     <button class="modal-close" aria-label="Close" onclick="closeModal('noteModal')">&times;</button>
-    <h3>Day complete · note for coach</h3>
-    <p class="dim text-sm mb-16">Optional. Your coach will see this with the session.</p>
+    <h3 id="noteModalTitle">Day complete · note for coach</h3>
+    <p class="dim text-sm mb-16" id="noteModalSub">Optional. Your coach will see this with the session.</p>
     <textarea id="noteText" placeholder="e.g. Bar speed was crisp, felt strong. Slight twinge in left hip on third set." style="min-height: 110px"></textarea>
     <div class="flex gap-8 mt-16">
       <button class="btn btn-block" onclick="closeModal('noteModal')">Skip</button>
@@ -575,6 +575,11 @@ bootstrap('athlete', () => {
   setLbl('tab-career', window.Career ? Career.icon() : ICONS.trophy, 'Career');
   document.getElementById('bwBtn').textContent = 'Log';
   document.getElementById('goalsBtn').innerHTML = ICONS.trophy + '<span>Goals</span>';
+  // LIFTER-08: the day's note says who reads it: the coach, or (training on your own) you, in your history.
+  if (_selfCoached) {
+    document.getElementById('noteModalTitle').textContent = 'Day complete · a note';
+    document.getElementById('noteModalSub').textContent = 'Optional. It stays with this session in your history.';
+  }
 
   // Five destinations, one job each: Train · Progress · Club · Coach (or Program
   // when self-coached) · You. Everything else is a sub-screen of one of those —
@@ -7641,7 +7646,8 @@ async function saveSessionNote() {
     Store.update(s => { s.sessionNotes.push(n); });
     // Said only when it's true: a note that didn't reach the server waits on this phone and goes when it can (8 Dec).
     const sent = await persistAddNote(n);
-    toast(sent === false ? 'Saved on this phone. It goes to your coach when you\'re back online.' : 'Note saved for coach');
+    toast(!user.coachId ? (sent === false ? 'Saved on this phone. It syncs when you\'re back online.' : 'Note saved')
+      : sent === false ? 'Saved on this phone. It goes to your coach when you\'re back online.' : 'Note saved for coach');
   }
   document.getElementById('noteText').value = '';
   closeModal('noteModal');
