@@ -2313,6 +2313,7 @@ function _inviteSent(at) {
 }
 
 function openAthleteProgram(athleteId) {
+  if (window.DeskProgram && DeskProgram.forLifter) DeskProgram.forLifter(athleteId);   // the laptop: their block, not the Programs overview
   document.querySelector('[data-tab="program"]').click();
   setTimeout(() => { document.getElementById('progAthlete').value = athleteId; loadProgram(); }, 50);
 }

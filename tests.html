@@ -9699,6 +9699,12 @@ test('the week sheet’s RPE or % cell: a % is the load, the rest the effort', (
   eq(DPg.stepEffort('70% @7', 1, { unit: 'kg' }), '72.5% @7', '↑ on a %: the % moves');
   eq(DPg.stepEffort('@8', -1, {}), '@7.5');
 });
+test('the overview’s due chip: the day before the week to write starts', () => {
+  const a = DPg.dueOf('2026-12-14', '2026-12-09'); eq(a.when, 'this', 'due Sunday 13th: this week'); assert(/^Due \S+$/.test(a.text) && a.tone === '', a.text);
+  const b = DPg.dueOf('2026-12-21', '2026-12-09'); eq(b.when, 'later', 'due the Sunday after: later');
+  const c = DPg.dueOf('2026-12-07', '2026-12-09'); eq(c.text, 'Due today', 'a week already started: due today'); eq(c.tone, 'warn');
+  eq(DPg.dueOf(null, '2026-12-09'), null, 'no start date: no due day');
+});
 test('"The block": each week’s top set and hard sets per lift', () => {
   const w1 = dpWeek(1, [dpDay('S', [dpEx('squat', [dpSet({ weight: 0, reps: 3, rpe: 8 }), dpSet({ weight: 155, reps: 5, rpe: 7 }), dpSet({ weight: 155, reps: 5, rpe: 6 })]),
     dpEx('squat', [dpSet({ weight: 170, reps: 4, rpe: 7 })], { variant: 'Paused' })]), dpDay('B', [dpEx('bench', [dpSet({ pct: 75, weight: 0, reps: 5, rpe: 8 })])])]);
