@@ -82,7 +82,7 @@ function world(o) {
         ls_customer_id: null, apple_original_transaction_id: null, billing_provider: null, subscription_period_end: null }, o.sam || {}),
       { id: ANA, email: 'ana@coach.test', subscription_tier: 'free', subscription_status: 'inactive', subscription_updated_at: null, ls_subscription_id: null, apple_original_transaction_id: null, billing_provider: null, subscription_period_end: null },
       { id: LIFTER, email: 'lifter@lift.test' }],
-    marketplace_programs: [{ id: 'mp1', coach_id: SAM, price_cents: 7900, ls_variant_id: '555', sold_count: 2 }],
+    marketplace_programs: [Object.assign({ id: 'mp1', coach_id: SAM, price_cents: 7900, ls_variant_id: '555', sold_count: 2, status: 'published' }, o.mp || {})],
     program_sales: (o.sales || []).slice(),
   } };
   globalThis.__W = W;
@@ -249,6 +249,58 @@ await t('marketplace: a refund voids the sale once and takes it off the count; a
   W2.db.marketplace_programs[0].sold_count = 0;
   await post(MKT, order('order_refunded', { orderId: 'ord-9', custom: {} }));
   eq(prog(W2).sold_count, 0, 'never below zero');
+});
+
+// ================================================================ Train like (TLX-02)
+const MKTMOD = await import('../supabase/functions/ls-marketplace-webhook/index.ts');
+const TL = '11100000-0000-4000-8000-000000000001';
+await t('marketplace: the split, coach and platform (pure)', async () => {
+  eq(MKTMOD.saleSplit(7900, { seller: 'coach' }), { seller: 'coach', featuredLifterId: null, platformFeeCents: 1580, coachPayoutCents: 6320, lifterPayoutCents: 0 });
+  eq(MKTMOD.saleSplit(7900, {}), { seller: 'coach', featuredLifterId: null, platformFeeCents: 1580, coachPayoutCents: 6320, lifterPayoutCents: 0 }, 'before the migration (no seller)');
+  eq(MKTMOD.saleSplit(4900, { seller: 'platform', featured_lifter_id: TL, lifter_share_pct: 20 }), { seller: 'platform', featuredLifterId: TL, platformFeeCents: 3920, coachPayoutCents: 0, lifterPayoutCents: 980 });
+  eq(MKTMOD.saleSplit(4900, { seller: 'platform', featured_lifter_id: TL, lifter_share_pct: 80 }).lifterPayoutCents, 3920, 'the owner types 80: 80');
+  eq(MKTMOD.saleSplit(4999, { seller: 'platform', featured_lifter_id: TL, lifter_share_pct: '33.3' }).lifterPayoutCents, 1665, 'a numeric string from Postgres, rounded to the cent');
+  eq(MKTMOD.saleSplit(4900, { seller: 'platform', featured_lifter_id: TL, lifter_share_pct: 0 }).lifterPayoutCents, 0, '0 is a share');
+  for (const bad of [null, undefined, '', -1, 101, 'x']) eq(MKTMOD.saleSplit(4900, { seller: 'platform', lifter_share_pct: bad }), null, 'no valid share: ' + bad);
+});
+await t('marketplace: the listing must be on sale and its checkout checked (pure)', async () => {
+  const R = MKTMOD.checkoutRefusal;
+  eq(R({ status: 'published', price_cents: 7900 }, false), null, 'before the checkout-check migration only the status counts');
+  eq(R({ status: 'unpublished', price_cents: 7900 }, false), 'listing not on sale');
+  eq(R({ status: 'pending_review', price_cents: 7900 }, false), 'listing not on sale');
+  eq(R({ status: 'published', price_cents: 7900, ls_test_mode: false, ls_price_cents: 7900 }, false), null, 'checked live at its price');
+  eq(R({ status: 'published', price_cents: 7900, ls_test_mode: null, ls_price_cents: null }, false), 'checkout not checked live');
+  eq(R({ status: 'published', price_cents: 7900, ls_test_mode: true, ls_price_cents: 7900 }, false), 'checkout not checked live', 'a live order on a test checkout');
+  eq(R({ status: 'published', price_cents: 7900, ls_test_mode: true, ls_price_cents: 7900 }, true), null, 'a tester\'s test order on a test checkout');
+  eq(R({ status: 'published', price_cents: 7900, ls_test_mode: false, ls_price_cents: 7999 }, false), 'checkout price differs from the listing');
+});
+await t('marketplace: an order for a listing not on sale makes no sale, answers 200 and tells the owner', async () => {
+  for (const mp of [{ status: 'unpublished' }, { ls_test_mode: true, ls_price_cents: 7900 }, { ls_test_mode: false, ls_price_cents: 7999 }]) {
+    const W = world({ mp });
+    const r = await post(MKT, order('order_created'));
+    eq(r.status, 200, JSON.stringify(mp)); ok(r.body.reason, 'a reason: ' + JSON.stringify(r.body));
+    eq(W.db.program_sales.length, 0, 'no sale'); eq(prog(W).sold_count, 2, 'not counted');
+    const log = (W.db.client_errors || [])[0];
+    ok(log && log.kind === 'mkt-refused' && /ord-1/.test(log.msg) && /mp1/.test(log.msg), 'a line for the owner: ' + JSON.stringify(log));
+  }
+  const W = world({ mp: { ls_test_mode: false, ls_price_cents: 7900 } });
+  eq((await post(MKT, order('order_created'))).body.coach_payout_cents, 6320, 'checked live: sold as before');
+  eq(W.db.program_sales.length, 1);
+  ok(!('seller' in W.db.program_sales[0]), 'a coach sale writes exactly the columns it did before');
+});
+await t('marketplace: a platform sale pays the lifter their share and no coach', async () => {
+  const W = world({ mp: { seller: 'platform', featured_lifter_id: TL, lifter_share_pct: 25 } });
+  const r = await post(MKT, order('order_created'));
+  eq(r.status, 200); eq([r.body.amount_cents, r.body.coach_payout_cents, r.body.lifter_payout_cents, r.body.platform_fee_cents], [7900, 0, 1975, 5925]);
+  const s = W.db.program_sales[0];
+  eq([s.seller, s.featured_lifter_id, s.lifter_payout_cents, s.coach_payout_cents, s.payout_status], ['platform', TL, 1975, 0, 'pending']);
+  eq(prog(W).sold_count, 3);
+  // a refund voids it the same way
+  await post(MKT, order('order_refunded', { eventId: 'evt-r', custom: {} }));
+  eq(W.db.program_sales[0].payout_status, 'cancelled');
+  const W2 = world({ mp: { seller: 'platform', featured_lifter_id: TL, lifter_share_pct: null } });
+  const r2 = await post(MKT, order('order_created'));
+  eq([r2.status, r2.body.reason], [200, 'platform listing has no lifter share']); eq(W2.db.program_sales.length, 0);
 });
 
 _log('payment-webhooks: ' + pass + ' passed, ' + fail + ' failed');

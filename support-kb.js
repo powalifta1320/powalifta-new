@@ -1345,11 +1345,25 @@ window.POWA_SUPPORT_KB = [
    "install a program",
    "marketplace",
    "my library",
+   "my programs",
    "program i bought",
    "sell a program"
   ],
-  "a": "Coaches sell training programs on the marketplace: as a lifter, go to You → Browse programs, tap a program, then tap its Buy for $… button, and Lemon Squeezy handles checkout. Once payment clears, the program lands in You → My library, where Install makes it your active program (this replaces your current one) and you can install it again later. Coaches list a program from You → Templates: tap Publish on a template, set your own price ($1 to $999, you keep 80% of each sale) and tap Submit for review, and it goes live once it's approved.",
-  "app": "In the iPhone app your program comes from your coach, or if you train on your own you write it yourself on the Program tab, or ask the assistant (**Ask** at the top) to draft one from your numbers."
+  "a": "Coaches sell training programs on the marketplace: as a lifter, go to You → Browse programs, tap a program, then tap its Buy for $… button, and Lemon Squeezy handles checkout. Once payment clears, the program lands in You → My programs. Nothing changes in the program you run now until you open it there and tap **Start this program**: anything you trained in the old one is kept as a past block, and you can undo right after. Coaches list a program from You → Templates: tap Publish on a template, set your own price ($1 to $999, you keep 80% of each sale) and tap Submit for review, and it goes live once it's approved.",
+  "app": "Programs you own are under You → My programs: open one and tap **Start this program** (your old program is kept as a past block, and you can undo). Your program otherwise comes from your coach, or if you train on your own you write it yourself on the Program tab, or ask the assistant (**Ask** at the top) to draft one from your numbers."
+ },
+ {
+  "id": "train-like",
+  "q": "What are Train like programs, and can I buy one if I have a coach?",
+  "t": [
+   "bought a program but i have a coach",
+   "featured lifter",
+   "lifter's program",
+   "program from a lifter",
+   "train like"
+  ],
+  "a": "Train like programs are written by well-known lifters and coaches and sold by POWALIFTA under their name, with their agreement: you find them first under You → Browse programs. What you buy lands in You → My programs and does not change your current program until you tap **Start this program**. With a coach you can still buy one and keep it: it won't replace your coach's program. Ask your coach about running it, or start it if you stop working with them. Weights are blank on purpose: reps and RPE come from the author, you choose the loads.",
+  "app": "Programs you own are under You → My programs. With a coach, a program you own won't replace your coach's program: ask your coach about running it, or start it if you stop working with them."
  },
  {
   "id": "contact",

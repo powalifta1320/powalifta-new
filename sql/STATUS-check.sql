@@ -345,6 +345,30 @@ with checks(n, migration, applied) as (values
         and has_column_privilege('anon', 'public.marketplace_programs', 'ls_test_mode', 'select')
         and has_column_privilege('anon', 'public.marketplace_programs', 'ls_price_cents', 'select')
         and has_column_privilege('authenticated', 'public.marketplace_programs', 'ls_test_mode', 'select')
-        and has_column_privilege('authenticated', 'public.marketplace_programs', 'ls_price_cents', 'select'))
+        and has_column_privilege('authenticated', 'public.marketplace_programs', 'ls_price_cents', 'select')),
+  (101, 'migration-train-like-2026-12-10.sql  ("Train like": featured lifters, platform listings and the lifter''s share; the agreement and the share never public; TLX-01)',
+        to_regclass('public.featured_lifters') is not null
+        and (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'marketplace_programs'
+          and column_name in ('seller', 'featured_lifter_id', 'lifter_share_pct')) = 3
+        and (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'program_sales'
+          and column_name in ('seller', 'featured_lifter_id', 'lifter_payout_cents')) = 3
+        and exists (select 1 from pg_trigger where tgname = 'mp_guard_platform_listing_trig')
+        and exists (select 1 from pg_trigger where tgname = 'featured_lifter_offsale_trig')
+        and exists (select 1 from pg_constraint where conname = 'featured_lifters_published_needs_agreement')
+        -- has_column_privilege (see row 100): the public reads the seller and the lifter, never the agreement or the share
+        and has_column_privilege('anon', 'public.marketplace_programs', 'seller', 'select')
+        and has_column_privilege('anon', 'public.marketplace_programs', 'featured_lifter_id', 'select')
+        and has_column_privilege('authenticated', 'public.marketplace_programs', 'seller', 'select')
+        and has_column_privilege('authenticated', 'public.marketplace_programs', 'featured_lifter_id', 'select')
+        and not has_column_privilege('anon', 'public.marketplace_programs', 'lifter_share_pct', 'select')
+        and not has_column_privilege('authenticated', 'public.marketplace_programs', 'lifter_share_pct', 'select')
+        and not has_column_privilege('anon', 'public.featured_lifters', 'agreement_on_file', 'select')
+        and not has_column_privilege('authenticated', 'public.featured_lifters', 'agreement_on_file', 'select')
+        and not has_column_privilege('anon', 'public.featured_lifters', 'agreement_note', 'select')
+        and not has_column_privilege('authenticated', 'public.featured_lifters', 'agreement_note', 'select')
+        and not has_column_privilege('anon', 'public.featured_lifters', 'share_pct', 'select')
+        and not has_column_privilege('authenticated', 'public.featured_lifters', 'share_pct', 'select')
+        and (to_regprocedure('public.powa_mfa_ok()') is null
+          or exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'featured_lifters' and policyname = 'powa_mfa_aal2')))
 )
 select n, migration, applied from checks order by n;

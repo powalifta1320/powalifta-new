@@ -3,7 +3,9 @@
 // marketplace program purchases.
 //
 // On order_created this function:
-//   1) Records a row in program_sales with an 80/20 coach/platform split
+//   1) Records a row in program_sales: a coach's listing 80/20 coach/platform; a platform ("Train like") listing
+//      by the listing's lifter_share_pct to the featured lifter (paid by hand), the rest to POWALIFTA. A listing
+//      that is not on sale, or whose checkout check fails, makes no sale: 200 + a client_errors line for the owner
 //   2) Increments sold_count on the marketplace_program
 //   (It does NOT clone the program — the buyer claims it from their dashboard
 //    via DB.claimPurchase, which rescales the weights to their own 1RMs.)
@@ -57,6 +59,40 @@ async function timingSafeEqual(a: string, b: string): Promise<boolean> {
   let diff = 0
   for (let i = 0; i < da.length; i++) diff |= da[i] ^ db[i]
   return diff === 0
+}
+
+// Who gets what from one sale, in USD cents (TLX-02). A coach's listing: the coach 80%, POWALIFTA 20%, as always.
+// A platform listing ("Train like", seller = 'platform'): POWALIFTA sold it, so no coach is paid; the featured lifter's
+// share is the listing's lifter_share_pct, typed per listing by the admin, and the rest stays with POWALIFTA. The
+// owner pays the lifter by hand (program_sales.lifter_payout_cents, payout_status as for a coach). A platform listing
+// without a share returns null: it cannot be sold (the database refuses to publish one, this is the second lock).
+// The same rule is in train-like.js (TrainLike.saleSplit) for the admin's manual delivery.
+export function saleSplit(totalCents: number, program: any): { seller: string, featuredLifterId: string | null, platformFeeCents: number, coachPayoutCents: number, lifterPayoutCents: number } | null {
+  const total = Math.max(0, Math.round(Number(totalCents) || 0))
+  if (program && program.seller === 'platform') {
+    const pct = program.lifter_share_pct
+    if (pct === null || pct === undefined || pct === '' || !Number.isFinite(Number(pct)) || Number(pct) < 0 || Number(pct) > 100) return null
+    const lifter = Math.round(total * Number(pct) / 100)
+    return { seller: 'platform', featuredLifterId: program.featured_lifter_id || null, platformFeeCents: total - lifter, coachPayoutCents: 0, lifterPayoutCents: lifter }
+  }
+  const fee = Math.round((total * PLATFORM_FEE_BPS) / 10000)
+  return { seller: 'coach', featuredLifterId: null, platformFeeCents: fee, coachPayoutCents: total - fee, lifterPayoutCents: 0 }
+}
+
+// Why a paid order must not become a sale even though it is signed and paid (TLX-02), or null when it may: the
+// listing is not on sale, or its checkout was not checked live at its own price (migration-marketplace-checkout-
+// check-2026-12-09.sql, the rule marketCheckoutState applies in the shop before showing Buy). Before that migration
+// runs the two columns are absent from the row and only the status counts. A tester's test-mode order may use a
+// checkout recorded as a test one.
+export function checkoutRefusal(program: any, testOrder: boolean): string | null {
+  if (!program) return 'no listing'
+  if (program.status !== 'published') return 'listing not on sale'
+  if (Object.prototype.hasOwnProperty.call(program, 'ls_test_mode')) {
+    const price = Number(program.price_cents)
+    if (program.ls_price_cents !== null && program.ls_price_cents !== undefined && Number(program.ls_price_cents) !== price) return 'checkout price differs from the listing'
+    if (!testOrder && (program.ls_test_mode !== false || program.ls_price_cents === null || program.ls_price_cents === undefined)) return 'checkout not checked live'
+  }
+  return null
 }
 
 function jsonResponse(status: number, body: any): Response {
@@ -213,9 +249,27 @@ Deno.serve(async (req) => {
       if (subtotalUsdCents < Number(program.price_cents || 0)) return jsonResponse(400, { error: 'amount below the program price' })
     }
 
-    // Split: coach 80%, platform 20%
-    const platformFeeCents = Math.round((totalCents * PLATFORM_FEE_BPS) / 10000)
-    const coachPayoutCents = totalCents - platformFeeCents
+    // Not on sale, or sold through a checkout nobody checked: no sale row (nothing to deliver, nobody to pay), but a
+    // 200 so Lemon Squeezy stops retrying, and a line in the error log (admin.html Logs) so the owner sees the paid
+    // order and refunds it or delivers it by hand (adminDeliverSale). TLX-02.
+    const refusal = checkoutRefusal(program, payload?.meta?.test_mode === true)
+      || (saleSplit(totalCents, program) ? null : 'platform listing has no lifter share')
+    if (refusal) {
+      console.warn('mkt-webhook: paid order refused', { lsOrderId, programId: program.id, refusal })
+      try {
+        await supabase.from('client_errors').insert({
+          kind: 'mkt-refused', ts: new Date().toISOString(), url: 'ls-marketplace-webhook',
+          msg: ('Paid order ' + lsOrderId + ' for listing ' + program.id + ' was not recorded: ' + refusal + '. Refund it in Lemon Squeezy or deliver it from admin (Marketplace, Deliver).').slice(0, 2000)
+        })
+      } catch (e) { console.error('mkt-webhook: could not record the refusal', (e as any)?.message) }
+      return jsonResponse(200, { ignored: event, reason: refusal, lsOrderId })
+    }
+
+    // Split: a coach's listing 80/20; a platform listing by the listing's lifter share (saleSplit)
+    const split = saleSplit(totalCents, program)!
+    const platformFeeCents = split.platformFeeCents
+    const coachPayoutCents = split.coachPayoutCents
+    const lifterPayoutCents = split.lifterPayoutCents
 
     // Insert the sale row (idempotent via ls_event_id unique constraint)
     const { data: saleRows, error: saleErr } = await supabase.from('program_sales').insert({
@@ -227,7 +281,10 @@ Deno.serve(async (req) => {
       coach_payout_cents: coachPayoutCents,
       payout_status: 'pending',
       ls_order_id: lsOrderId,
-      ls_event_id: lsEventId
+      ls_event_id: lsEventId,
+      // The Train like columns (migration-train-like-2026-12-10.sql) only on a platform sale: a coach sale inserts
+      // exactly what it did before, so it works whether or not that file has run.
+      ...(split.seller === 'platform' ? { seller: 'platform', featured_lifter_id: split.featuredLifterId, lifter_payout_cents: lifterPayoutCents } : {})
     }).select('id')
     if (saleErr) {
       // If we hit a UNIQUE violation, treat as already-processed (idempotent)
@@ -258,7 +315,8 @@ Deno.serve(async (req) => {
       program_id: program.id,
       amount_cents: totalCents,
       coach_payout_cents: coachPayoutCents,
-      platform_fee_cents: platformFeeCents
+      platform_fee_cents: platformFeeCents,
+      lifter_payout_cents: lifterPayoutCents
     })
   } catch (e) {
     // Keep stack/message in the logs only — never serialize internals to the caller.

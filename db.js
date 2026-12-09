@@ -728,6 +728,11 @@ function mapDbMarketplaceProgram(r) {
     lsTestMode: r.ls_test_mode == null ? null : !!r.ls_test_mode,
     lsPriceCents: r.ls_price_cents == null ? null : Number(r.ls_price_cents),
     programPayload: r.program_payload,
+    // Train like (migration-train-like-2026-12-10.sql): who sells it and under whose name. Before that file runs the
+    // columns are not read and every listing is a coach's, as before. lifterSharePct is the admin's only (never public).
+    seller: r.seller === 'platform' ? 'platform' : 'coach',
+    featuredLifterId: r.featured_lifter_id || null,
+    lifterSharePct: r.lifter_share_pct == null ? null : Number(r.lifter_share_pct),
     reference1RMs: r.reference_1rms || null,
     soldCount: r.sold_count || 0,
     createdAt: r.created_at,
@@ -763,9 +768,66 @@ function mapDbSale(r) {
     paidAt: r.paid_at,
     lsOrderId: r.ls_order_id,
     lsEventId: r.ls_event_id,
+    // Train like: a platform sale pays the featured lifter (lifterPayoutCents) and no coach.
+    seller: r.seller === 'platform' ? 'platform' : 'coach',
+    featuredLifterId: r.featured_lifter_id || null,
+    lifterPayoutCents: Number(r.lifter_payout_cents) || 0,
     createdAt: r.created_at
   };
 }
+
+// Featured lifter ("Train like", migration-train-like-2026-12-10.sql). The agreement and share fields come only
+// from the admin's read (admin_featured_lifters); the public read never has them.
+const FL_PUBLIC_COLS = 'id, slug, name, photo_path, headline, bio, best_squat, best_bench, best_deadlift, best_total, bests_unit, social_url, is_published, created_at, updated_at';
+function mapDbFeaturedLifter(r) {
+  const n = (v) => (v == null || v === '' ? null : Number(v));
+  return {
+    id: r.id, slug: r.slug, name: r.name || '', photoPath: r.photo_path || null,
+    headline: r.headline || '', bio: r.bio || '',
+    bests: { squat: n(r.best_squat), bench: n(r.best_bench), deadlift: n(r.best_deadlift), total: n(r.best_total), unit: r.bests_unit === 'lb' ? 'lb' : 'kg' },
+    socialUrl: r.social_url || null, isPublished: !!r.is_published,
+    agreementOnFile: r.agreement_on_file == null ? null : !!r.agreement_on_file,
+    agreementDate: r.agreement_date || null, agreementNote: r.agreement_note || '',
+    sharePct: r.share_pct == null ? null : Number(r.share_pct),
+    createdAt: r.created_at, updatedAt: r.updated_at
+  };
+}
+function mapJsFeaturedLifter(l) {
+  const n = (v) => (v == null || v === '' || !isFinite(Number(v)) ? null : Number(v));
+  const b = l.bests || {};
+  return {
+    slug: l.slug, name: l.name, photo_path: l.photoPath || null, headline: l.headline || null, bio: l.bio || null,
+    best_squat: n(b.squat), best_bench: n(b.bench), best_deadlift: n(b.deadlift), best_total: n(b.total), bests_unit: b.unit === 'lb' ? 'lb' : 'kg',
+    social_url: l.socialUrl || null, is_published: !!l.isPublished,
+    agreement_on_file: !!l.agreementOnFile, agreement_date: l.agreementDate || null, agreement_note: l.agreementNote || null,
+    share_pct: n(l.sharePct), updated_at: new Date().toISOString()
+  };
+}
+// The shop's reads ask for seller / featured_lifter_id too. Before the Train like file runs those columns are missing
+// (or not granted: 42501), so the read is asked again without them, once per page, and the shop is exactly as before.
+let _tlCols = null;
+// Quiet on purpose (no _missingCol / _isNotReady report): until the Train like file runs this is expected on every
+// shop visit, and TRUTH-28's report would fill client_errors with it.
+function _tlColsMissing(error) {
+  if (!error) return false;
+  const m = String(error.message || error.details || '') + ' ' + error.code;
+  return error.code === '42501' || /permission denied|42703|PGRST204/i.test(m) || /(seller|featured_lifter_id)/.test(m);
+}
+const _tlNotReady = (error) => !!error && /does not exist|could not find|schema cache|PGRST20[0-9]|42P01|42883|404/i.test(String(error.message || error.details || '') + ' ' + error.code + ' ' + (error.status || ''));
+async function _mpSelect(build) {
+  // Known missing in this tab in the last 10 minutes: don't ask with them again (one failed read per visit at most).
+  if (_tlCols === null) { try { const t = Number(sessionStorage.getItem('powa-tl-cols-missing')); if (t && Date.now() - t < 600000) _tlCols = false; } catch (e) { /* none */ } }
+  if (_tlCols !== false) {
+    const res = await build(MP_COLS + ', seller, featured_lifter_id');
+    if (!res.error) { _tlCols = true; return res; }
+    if (!_tlColsMissing(res.error)) return res;
+    _tlCols = false;
+    try { sessionStorage.setItem('powa-tl-cols-missing', String(Date.now())); } catch (e) { /* none */ }
+  }
+  return build(MP_COLS);
+}
+const _tlUuid = () => (typeof crypto !== 'undefined' && crypto.randomUUID) ? crypto.randomUUID()
+  : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8); return v.toString(16); });
 
 function mapDbReview(r) {
   return {
@@ -3893,15 +3955,17 @@ const DB = {
 
   // Public: list all published marketplace programs (anyone — signed in or not)
   async listPublishedPrograms({ tier, search } = {}) {
-    let q = sb.from('marketplace_programs').select(MP_COLS).eq('status', 'published').order('sold_count', { ascending: false });
-    if (tier) q = q.eq('tier', tier);
-    if (search) {
-      // Match title OR description so search isn't title-only. Sanitize the term
-      // for PostgREST's .or() grammar (commas/parens are separators there).
-      const term = String(search).replace(/[,()]/g, ' ').trim();
-      if (term) q = q.or('title.ilike.%' + term + '%,description.ilike.%' + term + '%');
-    }
-    const { data, error } = await q;
+    const { data, error } = await _mpSelect((cols) => {
+      let q = sb.from('marketplace_programs').select(cols).eq('status', 'published').order('sold_count', { ascending: false });
+      if (tier) q = q.eq('tier', tier);
+      if (search) {
+        // Match title OR description so search isn't title-only. Sanitize the term
+        // for PostgREST's .or() grammar (commas/parens are separators there).
+        const term = String(search).replace(/[,()]/g, ' ').trim();
+        if (term) q = q.or('title.ilike.%' + term + '%,description.ilike.%' + term + '%');
+      }
+      return q;
+    });
     if (error) { console.warn('listPublishedPrograms', error); return []; }
     return (data || []).map(mapDbMarketplaceProgram);
   },
@@ -3915,7 +3979,7 @@ const DB = {
 
   // Single program fetch for the buy page
   async getMarketplaceProgram(id) {
-    const { data, error } = await sb.from('marketplace_programs').select(MP_COLS).eq('id', id).limit(1);
+    const { data, error } = await _mpSelect((cols) => sb.from('marketplace_programs').select(cols).eq('id', id).limit(1));
     if (error) throw error;
     return (data && data[0]) ? mapDbMarketplaceProgram(data[0]) : null;
   },
@@ -3927,28 +3991,15 @@ const DB = {
     return res.rows.map(mapDbSale);
   },
 
-  // Buyer claims a program they've purchased. This is the manual fallback when the
-  // webhook hasn't auto-delivered. Verifies a sale exists for this buyer + program,
-  // then clones the program_payload into the buyer's `programs` table (replacing
-  // any existing program — single-program model, same as the webhook).
-  // Sets coach_id = buyer (self-coach) so the athlete RLS policy allows the insert.
-  //
-  // buyer1RMs (optional): { squat, bench, deadlift } in kg. If supplied AND the
-  // coach published their reference 1RMs, every exercise's weights are scaled by
-  // the per-lift ratio (squat exercises scale by squat ratio, etc.). Accessories
-  // use the average of the three ratios. Without buyer or reference 1RMs, weights
-  // are copied as-is.
-  async claimPurchase(marketplaceProgramId, buyer1RMs) {
+  // A program the lifter owns, ready to start: checks the sale (not refunded), reads the payload through
+  // get_marketplace_payload and gives back { name, weeks } with ids on every week, day, exercise and set and the
+  // weights blank (the author's choice: reps, RPE, tempo and notes are theirs, the weights are the lifter's).
+  // It WRITES NOTHING (TLX-04, the owner 9 Dec: "Installing a bought program should not delete a lifter's current
+  // program"): owning is the sale row; starting it is athlete.html's own path (preview, the old block kept as a past
+  // block, Undo). A coached lifter can own one too; starting it while coached is not offered there.
+  async ownedProgram(marketplaceProgramId) {
     const uid = await this.getUserId();
     if (!uid) throw new Error('Not signed in');
-    // A coached athlete runs their coach's program (which they can't delete), so installing a
-    // bought one would leave two. It stays in their library for when they train on their own.
-    {
-      const { data: me } = await sb.from('profiles').select('coach_id').eq('id', uid).limit(1);
-      if (me && me[0] && me[0].coach_id && me[0].coach_id !== uid) {
-        throw new Error('Your coach sets your program. You can install this one when you train on your own.');
-      }
-    }
 
     // Verify the buyer actually purchased this program — and that the sale
     // hasn't been refunded/voided (payout_status='cancelled' is set by the
@@ -3963,13 +4014,13 @@ const DB = {
     if (salesErr) throw salesErr;
     if (!sales || !sales.length) throw new Error('No purchase record found. Did the payment go through?');
 
-    // Fetch the program payload (must be published — buyer reads via public RLS)
-    const { data: progRows, error: progErr } = await sb.from('marketplace_programs')
-      .select(MP_COLS).eq('id', marketplaceProgramId).limit(1);
-    if (progErr) throw progErr;
-    if (!progRows || !progRows.length) throw new Error('Program not found or has been unpublished');
-    const mp = mapDbMarketplaceProgram(progRows[0]);
+    // The listing's title (public while it is on sale). A listing taken off sale later is still the buyer's: its
+    // payload comes through get_marketplace_payload (a buyer's right), and the name from the payload.
+    const { data: progRows } = await sb.from('marketplace_programs')
+      .select('id, title').eq('id', marketplaceProgramId).limit(1);
+    const mp = { title: progRows && progRows[0] ? progRows[0].title : null };
     mp.programPayload = await _marketplacePayload(marketplaceProgramId);
+    if (!mp.title) mp.title = (mp.programPayload && (mp.programPayload.name || mp.programPayload.title)) || 'Your program';
     if (!mp.programPayload || !mp.programPayload.weeks || !mp.programPayload.weeks.length) {
       throw new Error('Purchased program is empty (contact support).');
     }
@@ -4001,22 +4052,10 @@ const DB = {
       }))
     }));
 
-    // Replace any existing program (single-program model)
-    await sb.from('programs').delete().eq('athlete_id', uid);
-
-    // Insert as self-coached so the athlete RLS policy (athlete_id=uid AND coach_id=uid) allows it.
-    // Reuse the newId helper defined above.
-    const row = {
-      id: newId(),
-      athlete_id: uid,
-      coach_id: uid,
-      name: mp.title,
-      weeks: weeks,
-      updated_at: new Date().toISOString()
-    };
-    const { error: insErr } = await sb.from('programs').insert(row);
-    if (insErr) throw insErr;
-    return mapDbProgram(row);
+    // Nothing is deleted or written here: the caller starts it (or keeps it for later).
+    const out = { name: mp.title, weeks };
+    if (Array.isArray(mp.programPayload.setFields)) out.setFields = mp.programPayload.setFields;
+    return out;
   },
 
   // Sales — coach side: list every sale of my programs (earnings dashboard)
@@ -4532,6 +4571,24 @@ const DB = {
     if (error) { console.warn('listAllMarketplaceProgramsAdmin', error); const none = []; none.loadError = String(error.message || 'unknown error'); return none; }
     const rows = (data || []).map(mapDbMarketplaceProgram);
     rows.checkoutCheck = check;   // 'ok', or why the checkout check isn't shown ('missing' / 'denied'); admin.html says so
+    // Train like: who sells each listing, and the lifter's share (admin_listing_shares; never public). Read apart so
+    // the list above works the same with or without migration-train-like-2026-12-10.sql; rows.trainLike says which.
+    rows.trainLike = false;
+    {
+      const tl = await sb.from('marketplace_programs').select('id, seller, featured_lifter_id');
+      if (!tl.error) {
+        rows.trainLike = true;
+        const by = {}; (tl.data || []).forEach(r => { by[r.id] = r; });
+        const sh = await sb.rpc('admin_listing_shares');
+        const share = {}; ((sh && sh.data) || []).forEach(r => { share[r.id] = r.lifter_share_pct; });
+        rows.forEach(r => {
+          const t = by[r.id]; if (!t) return;
+          r.seller = t.seller === 'platform' ? 'platform' : 'coach';
+          r.featuredLifterId = t.featured_lifter_id || null;
+          r.lifterSharePct = share[r.id] == null ? null : Number(share[r.id]);
+        });
+      } else if (!_tlColsMissing(tl.error)) console.warn('listAllMarketplaceProgramsAdmin train like', tl.error);
+    }
     // The review queue needs the payloads: the RPC hands them to an admin.
     await Promise.all(rows.map(async r => { try { r.programPayload = await _marketplacePayload(r.id); } catch (e) { r.programPayload = null; } }));
     return rows;
@@ -4577,28 +4634,41 @@ const DB = {
     if (!profs || !profs.length) throw new Error('No POWALIFTA account with that email. Buyer must sign up first.');
     const buyerId = profs[0].id;
 
-    const { data: progs, error: pErr } = await sb.from('marketplace_programs')
-      .select(MP_COLS).eq('id', marketplaceProgramId).limit(1);
+    const { data: progs, error: pErr } = await _mpSelect((cols) => sb.from('marketplace_programs').select(cols).eq('id', marketplaceProgramId).limit(1));
     if (pErr) throw pErr;
     if (!progs || !progs.length) throw new Error('Marketplace program not found.');
     const prog = progs[0];
 
     const total = Number(amountCents) || prog.price_cents;
-    const fee = Math.round(total * 0.20);
-    const payout = total - fee;
+    // The webhook's split (ls-marketplace-webhook saleSplit, TLX-02): a coach's listing 80/20; a platform listing pays
+    // its featured lifter the listing's share (admin_listing_shares) and no coach. No share, no delivery.
+    let split;
+    if (prog.seller === 'platform') {
+      const sh = await sb.rpc('admin_listing_shares');
+      const row = ((sh && sh.data) || []).find(r => r.id === prog.id);
+      const pct = row ? Number(row.lifter_share_pct) : NaN;
+      if (!row || row.lifter_share_pct == null || !(pct >= 0 && pct <= 100)) throw new Error('Set the lifter\'s share on this listing first.');
+      const lifter = Math.round(total * pct / 100);
+      split = { fee: total - lifter, coach: 0, lifter };
+    } else {
+      const fee = Math.round(total * 0.20);
+      split = { fee, coach: total - fee, lifter: 0 };
+    }
     const eventKey = 'manual-' + (lsOrderId || Date.now()) + '-' + buyerId.slice(0, 8);
 
-    const { data, error } = await sb.from('program_sales').insert({
+    const saleRow = {
       marketplace_program_id: prog.id,
       buyer_id: buyerId,
       coach_id: prog.coach_id,
       amount_cents: total,
-      platform_fee_cents: fee,
-      coach_payout_cents: payout,
+      platform_fee_cents: split.fee,
+      coach_payout_cents: split.coach,
       payout_status: 'pending',
       ls_order_id: lsOrderId || null,
       ls_event_id: eventKey
-    }).select('*');
+    };
+    if (prog.seller === 'platform') Object.assign(saleRow, { seller: 'platform', featured_lifter_id: prog.featured_lifter_id, lifter_payout_cents: split.lifter });
+    const { data, error } = await sb.from('program_sales').insert(saleRow).select('*');
     if (error) {
       if (String(error.message || '').includes('duplicate')) {
         throw new Error('A sale already exists for this LS order ID.');
@@ -4634,6 +4704,98 @@ const DB = {
     }
     if (error) throw error;
     return { checkSaved: !!check };
+  },
+
+  // ============================================================
+  // TRAIN LIKE — featured lifters and the programs POWALIFTA sells under their name (TLX-03,
+  // migration-train-like-2026-12-10.sql). Every read copes with that file not having run: [] / notReady.
+  // ============================================================
+  // Public: the published lifters (public columns only; the agreement and the share are never granted).
+  async listFeaturedLifters() {
+    const { data, error } = await sb.from('featured_lifters').select(FL_PUBLIC_COLS).eq('is_published', true).order('name');
+    if (error) { if (!_tlNotReady(error)) console.warn('listFeaturedLifters', error); return []; }
+    return (data || []).map(mapDbFeaturedLifter);
+  },
+  // The public URL of a lifter's photo in the lifter-photos bucket (null without one).
+  lifterPhotoUrl(path) {
+    if (!path) return null;
+    try { return sb.storage.from('lifter-photos').getPublicUrl(path).data.publicUrl; } catch (e) { return null; }
+  },
+  // Admin: every lifter with the private columns (admin_featured_lifters). { rows, notReady, error }
+  async adminListFeaturedLifters() {
+    const { data, error } = await sb.rpc('admin_featured_lifters');
+    if (error) return { rows: [], notReady: _tlNotReady(error), error };
+    return { rows: (data || []).map(mapDbFeaturedLifter) };
+  },
+  // Admin: add (no id) or change a lifter. Asks for nothing back (the private columns aren't readable as a row).
+  async adminSaveFeaturedLifter(l) {
+    const row = mapJsFeaturedLifter(l);
+    if (l.id) {
+      const { error } = await sb.from('featured_lifters').update(row).eq('id', l.id);
+      if (error) throw error;
+      return l.id;
+    }
+    const id = _tlUuid();
+    const { error } = await sb.from('featured_lifters').insert(Object.assign({ id }, row));
+    if (error) {
+      if (/duplicate|unique/i.test(String(error.message || ''))) throw new Error('Another lifter already uses that web address (slug).');
+      throw error;
+    }
+    return id;
+  },
+  // Admin: a lifter's photo into the public lifter-photos bucket (2 MB, jpeg / png / webp, as the avatars bucket).
+  // A new file name each time so the new picture shows at once. → the storage path to save on the lifter.
+  async uploadLifterPhoto(file, lifterId) {
+    if (!file) throw new Error('No file given');
+    if (!lifterId) throw new Error('Save the lifter first');
+    if (file.size > 2 * 1024 * 1024) throw new Error('Image too large (max 2 MB)');
+    if (file.type && !/^image\/(jpeg|png|webp)$/.test(file.type)) throw new Error('Use a JPEG, PNG or WebP picture');
+    const ext = (String(file.name || '').split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+    const path = lifterId + '/photo-' + Date.now() + '.' + ext;
+    const { error } = await sb.storage.from('lifter-photos').upload(path, file, { upsert: false, cacheControl: '3600', contentType: file.type || undefined });
+    if (error) throw error;
+    return path;
+  },
+  // Admin: a new listing POWALIFTA sells under a featured lifter. coach_id is the admin (the table needs one); the
+  // shop never shows it and nobody is paid it. The database refuses status 'published' without the lifter's
+  // agreement on file, a published lifter and a share. → the new listing's id.
+  async adminCreateListing(m) {
+    const uid = await this.getUserId();
+    if (!uid) throw new Error('Not signed in');
+    const id = _tlUuid();
+    const row = {
+      id, coach_id: uid, title: m.title, description: m.description || null, tier: m.tier || 'block',
+      price_cents: Math.round(Number(m.priceCents)), week_count: Number(m.weekCount) || (m.programPayload && m.programPayload.weeks ? m.programPayload.weeks.length : 0),
+      status: m.status || 'pending_review', program_payload: m.programPayload,
+      seller: 'platform', featured_lifter_id: m.featuredLifterId, lifter_share_pct: m.lifterSharePct == null || m.lifterSharePct === '' ? null : Number(m.lifterSharePct),
+      ls_product_id: m.lsProductId || null, ls_variant_id: m.lsVariantId || null, ls_checkout_url: m.lsCheckoutUrl || null,
+      updated_at: new Date().toISOString()
+    };
+    if (m.category) row.category = m.category;
+    if (m.check) { row.ls_test_mode = !!m.check.testMode; row.ls_price_cents = m.check.priceCents == null ? null : Number(m.check.priceCents); }
+    let { error } = await sb.from('marketplace_programs').insert(row);
+    if (error && m.check && _missingCol(error, ['ls_test_mode', 'ls_price_cents'])) {
+      delete row.ls_test_mode; delete row.ls_price_cents;
+      ({ error } = await sb.from('marketplace_programs').insert(row));
+    }
+    if (error && row.category && _missingCol(error, ['category'])) { delete row.category; ({ error } = await sb.from('marketplace_programs').insert(row)); }
+    if (error) throw error;
+    return id;
+  },
+  // Admin: change any listing (words, price, program, lifter, share, checkout). Only the fields given are sent.
+  async adminUpdateListing(id, p) {
+    const row = { updated_at: new Date().toISOString() };
+    const map = { title: 'title', description: 'description', tier: 'tier', category: 'category', priceCents: 'price_cents', weekCount: 'week_count',
+      status: 'status', programPayload: 'program_payload', featuredLifterId: 'featured_lifter_id', lifterSharePct: 'lifter_share_pct',
+      lsProductId: 'ls_product_id', lsVariantId: 'ls_variant_id', lsCheckoutUrl: 'ls_checkout_url' };
+    Object.keys(map).forEach(k => { if (p[k] !== undefined) row[map[k]] = p[k] === '' ? null : p[k]; });
+    if (p.check) { row.ls_test_mode = !!p.check.testMode; row.ls_price_cents = p.check.priceCents == null ? null : Number(p.check.priceCents); }
+    let { error } = await sb.from('marketplace_programs').update(row).eq('id', id);
+    if (error && p.check && _missingCol(error, ['ls_test_mode', 'ls_price_cents'])) {
+      delete row.ls_test_mode; delete row.ls_price_cents;
+      ({ error } = await sb.from('marketplace_programs').update(row).eq('id', id));
+    }
+    if (error) throw error;
   },
 
   // ============================================================

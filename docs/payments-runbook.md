@@ -215,3 +215,40 @@ functions (`./deploy.sh functions`) so the server knows the new ids, then archiv
 - `program_sales.payout_status`: `pending` → `paid` (you mark paid when you remit) / `cancelled`
   (refund via `order_refunded`). LS as MoR pays POWALIFTA; POWALIFTA remits coach payouts
   out-of-band (no automated split — that's a manual/coach-earnings-dashboard workflow).
+
+## Train like (programs POWALIFTA sells under a featured lifter, 10 Dec 2026, TLX-01..08)
+
+- **What it is.** The owner sells programs written by well-known lifters and coaches through POWALIFTA's own
+  Lemon Squeezy checkout and pays each lifter their share by hand. A listing has `seller = 'platform'`, a
+  `featured_lifter_id` and `lifter_share_pct` (typed per listing in admin, 0 to 100, no default). Its `coach_id` is
+  the admin who made it (the column is NOT NULL); the shop never shows it and nobody is paid it.
+- **Split.** A coach's listing: coach 80%, POWALIFTA 20% (unchanged). A platform listing: the lifter gets
+  `lifter_share_pct` of the pre-tax, post-discount USD amount (`program_sales.lifter_payout_cents`), POWALIFTA the
+  rest (`platform_fee_cents`), `coach_payout_cents = 0`. Same `payout_status` flow: pending → paid (Payouts →
+  "Owed to <lifter>" → Mark selected as paid, after you sent the money) / cancelled (refund webhook).
+  The rule lives twice, kept equal by test/train-like.test.mjs: `saleSplit` in
+  supabase/functions/ls-marketplace-webhook/index.ts and `TrainLike.saleSplit` in train-like.js
+  (admin's Deliver manually uses the database layer's copy of the same rule).
+- **The webhook now refuses** (200 + a `client_errors` line, kind `mkt-refused`, shown in admin → Client errors)
+  a paid order for a listing that is not `published`, or whose checkout check fails (row 100's `ls_test_mode` /
+  `ls_price_cents`: a live order needs `ls_test_mode = false` and `ls_price_cents = price_cents`), or a platform
+  listing with no share. No sale row is made: refund it in Lemon Squeezy or use Deliver manually. Before row 100's
+  file runs the two columns are absent and only the status is checked.
+- **The agreement.** A lifter is shown on the website (`is_published`) only while `agreement_on_file` is true, and a
+  platform listing goes on sale only with a published lifter, the agreement and a share (database constraint and
+  trigger). Unpublishing a lifter takes their listings off sale. Record the date and where the signed copy is in
+  the lifter's Agreement note (admin only; never readable by the public or by signed-in users).
+- **To switch it on:** run `sql/migration-train-like-2026-12-10.sql` (STATUS row 101; it also makes the public
+  `lifter-photos` bucket, 2 MB, pictures only, admin-written). If `migration-security-2026-10-20.sql` is ever run
+  again after it, its grant block would also grant `lifter_share_pct`: row 101 then says false; run
+  `revoke select (lifter_share_pct) on public.marketplace_programs from anon, authenticated;`.
+  Then per lifter: admin → Lifters → Add a lifter (photo, agreement tick + date + note, usual share, Show on the
+  website). Per program: admin → Marketplace → New listing (lifter, share, program, price), create its Lemon
+  Squeezy product at that price, paste product / variant / checkout URL, tick Checkout is live and type its price
+  in cents, Status On sale. Deploy `ls-marketplace-webhook` again for the split and the refusals.
+- **Owning, not installing.** A sale row that isn't cancelled is ownership. Buying installs nothing and deletes
+  nothing: the program lands in My programs, and Start this program replaces the current one through the app's
+  own path (a trained program is kept as a past block; Undo). A lifter with a coach can buy and own, is warned
+  first, and isn't offered Start while coached.
+- **Not built:** Apple in-app purchase of programs (a later step). In the iPhone app My programs lists what is
+  owned with no price and no buy path; browsing and buying stay on the website.

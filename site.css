@@ -138,4 +138,5 @@ html.native body.site .bar { height: auto; min-height: calc(56px + env(safe-area
 /* The programs shop is linked only once it has three published programs (app.js siteProgramsReady). */
 [data-needs-programs] { display: none !important; }
 html.has-programs [data-needs-programs] { display: revert !important; }
+html.has-train-like [data-needs-programs] { display: revert !important; }   /* a published Train like lifter shows the band too (home.js) */
 

@@ -45,6 +45,7 @@
      (lifter-side.js / lifter-side.css). The pin is applied here, before the first paint, so a pinned sidebar never flashes folded. -->
 <script>try{if(!document.documentElement.classList.contains('native')){var v=localStorage.getItem('powa-lifter-side');if(v==='open'||(v!=='fold'&&window.matchMedia&&matchMedia('(hover: none) and (min-width: 1100px)').matches))document.documentElement.classList.add('ls-pinned');}}catch(e){}</script>
 <link rel="stylesheet" href="lifter-side.css">
+<link rel="stylesheet" href="train-like.css"><!-- TRAIN LIKE: My programs rows, the owned sheet, lifter cards in the shop pane (train-like.js) -->
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
 <script>/* Plausible counts a page by its path (utm_ tags kept): never its query or hash, which carry reset, sign-in and email tokens; an invite link counts as /j/ (sweep 2026-10-28 #13) */window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)};plausible('pageview',{u:location.origin+location.pathname.replace(/^\/j\/[^/]+/,'/j/')+(location.search.match(/[?&]utm_[a-z]+=[^&#]*/g)||[]).join('').replace(/^&/,'?')})</script><script defer data-domain="powalifta.com" src="https://plausible.io/js/script.manual.js"></script>
 <script defer src="error-log.js"></script>
@@ -195,7 +196,7 @@
     <!-- MY LIBRARY — every program the athlete has purchased -->
     <section data-pane="library" id="pane-library" role="tabpanel" aria-labelledby="tab-library" tabindex="0" class="hidden">
       <div class="dash-header">
-        <div><h2>My library</h2><p class="dim text-sm">Programs you've purchased from the marketplace. Install one as your active program any time.</p></div>
+        <div><h2>My programs</h2><p class="dim text-sm">Programs you own. Start one when you're ready: the program you run now is kept as a past block.</p></div>
       </div>
       <div id="libraryArea"></div>
     </section>
@@ -203,7 +204,7 @@
     <!-- BROWSE MARKETPLACE — published programs, inline -->
     <section data-pane="marketplace" id="pane-marketplace" role="tabpanel" aria-labelledby="tab-marketplace" tabindex="0" class="hidden">
       <div class="dash-header">
-        <div><h2>Marketplace</h2><p class="dim text-sm">Programs published by coaches. Buy one to add it to your library. Reps and RPE come from the coach; weights you set yourself.</p></div>
+        <div><h2>Marketplace</h2><p class="dim text-sm">Programs by coaches and lifters. What you buy lands in My programs. Reps and RPE come from the author; weights you set yourself.</p></div>
       </div>
       <div class="card mb-16" style="padding: 14px 18px;">
         <div class="flex gap-12" style="flex-wrap: wrap;">
@@ -367,6 +368,7 @@
 <script src="solo-builder.js"></script><!-- SOLO BUILDER: the phone builder's rules: set box limits, - / + steps, next week from this one (window.SoloBuilder) -->
 <script src="lifter-home.js"></script><!-- HOME: the lifter's desk on a laptop only (LifterHome: #tab-home, #pane-home); never on a phone or in the app -->
 <script src="lifter-side.js"></script><!-- THE SIDEBAR on a laptop: folds to a rail, opens under the pointer, the pin; Settings as a place (LifterSide); never on a phone or in the app -->
+<script src="train-like.js"></script><!-- TRAIN LIKE: featured lifters, the demo lifter, the coached note (window.TrainLike) -->
 <script>
 let user;
 // The full program's selected week number (survives re-renders) and its opened day ids. Up here because
@@ -576,7 +578,7 @@ bootstrap('athlete', () => {
   setLbl('tab-you', ICONS.user, 'You');
   setLbl('tab-bodyweight', ICONS.scale, 'Bodyweight');
   setLbl('tab-coach', ICONS.chat, _selfCoached ? 'Find a coach' : 'Coach');
-  setLbl('tab-library', ICONS.trophy, 'My library');
+  setLbl('tab-library', ICONS.trophy, 'My programs');
   setLbl('tab-marketplace', ICONS.bar, 'Marketplace');
   setLbl('tab-career', window.Career ? Career.icon() : ICONS.trophy, 'Career');
   document.getElementById('bwBtn').textContent = 'Log';
@@ -7474,9 +7476,9 @@ function renderAthleteYou() {
         window.IntakeUI ? ((r) => r && Object.assign(r, { icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg>' }))(IntakeUI.youRow()) : null,
         { label: 'Your wraps', value: wrapsRowValue(), onClick: () => openWrapsArchive() },
         { label: 'Rest and sets', value: restSettingsSummary(), onClick: (row, v) => openRestSettings(() => { v.textContent = restSettingsSummary(); }) },
-        // Programs bought on the web marketplace: web only. In the iPhone app they'd point at a
-        // purchase made outside the App Store (Apple 3.1.1); an installed one is just the program.
-        inShell ? null : { label: 'My library', onClick: go('library') },
+        // My programs: what you own, in the app too (owning and using only: no price, no buy, no link to buy; Apple
+        // 3.1.1). Browsing and buying stay web only for now (TLX-05). Shown in the app once you own something.
+        (inShell && !(Store.get().myPurchases || []).length) ? null : { label: 'My programs', value: ownedCountValue(), onClick: go('library') },
         inShell ? null : { label: 'Browse programs', onClick: go('marketplace') }
       ] },
       { title: 'Community', rows: [
@@ -9695,190 +9697,160 @@ function renderProgramTab() {
 window.renderProgramTab = renderProgramTab;
 
 // =========================================================
-// PURCHASE CLAIM — global banner above all tabs.
-// One-click install. Weights are stripped on install (buyer fills them in
-// during each session); reps, RPE, tempo, notes are preserved.
+// MY PROGRAMS + TRAIN LIKE (TLX-04..07, the owner 9 Dec 2026).
+// Buying a program OWNS it (a program_sales row); nothing is installed and nothing is deleted. From My programs
+// the lifter starts it through the app's own path: the preview, then _replaceSoloProgram (a trained program is kept
+// as a past block, the toast's Undo puts everything back). A lifter with a coach may buy and own one; starting it
+// is not offered while they train with a coach (one program per lifter): they read that it won't replace their
+// coach's program and can ask their coach. Nothing is sent to the coach.
+// In the iPhone app (Apple 3.1.1) My programs shows what is owned with no price, no buy button and no link to buy.
 // =========================================================
-let _pendingClaimProgram = null;
+function _isCoached() { return !!(user && user.coachId && user.coachId !== user.id); }
+function _myCoachName() {
+  const c = (Store.get().coaches || []).find(x => x.id === (user && user.coachId));
+  return c ? c.name : '';
+}
+// The sales that make ownership (a refunded one doesn't), newest first, one per program.
+function _ownedSales() {
+  const seen = new Set();
+  return (Store.get().myPurchases || []).filter(p => p.payoutStatus !== 'cancelled' && !seen.has(p.marketplaceProgramId) && seen.add(p.marketplaceProgramId));
+}
+function ownedCountValue() { const n = _ownedSales().length; return n ? String(n) : ''; }
+window.ownedCountValue = ownedCountValue;
+// A listing by id: the demo's own (in memory), the shop's cache, or the database (null when it is off sale: a
+// buyer still owns it and can start it, DB.ownedProgram reads its contents through their purchase).
+async function _mktListing(id) {
+  if (window._demoMode && window.TrainLike) {
+    const d = TrainLike.demoListings().find(p => p.id === id);
+    if (d) return d;
+  }
+  const c = (_marketplaceCache || []).find(p => p.id === id);
+  if (c) return c;
+  if (window._demoMode) return (Store.get().marketplacePrograms || []).find(p => p.id === id) || null;
+  try { return await DB.getMarketplaceProgram(id); } catch (e) { return null; }
+}
+const _TL_INFO = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
+function _coachedNoteEl(extra) {
+  const n = el('div', { class: 'tl-coached', role: 'note' });
+  n.innerHTML = _TL_INFO + '<span>' + escHtml(TrainLike.coachedNote(_myCoachName())) + (extra ? ' ' + escHtml(extra) : '') + '</span>';
+  return n;
+}
+function _authorLine(mp) {
+  if (!mp) return '';
+  const l = window.TrainLike ? TrainLike.lifterOf(mp) : null;
+  const coach = (Store.get().coaches || []).find(c => c.id === mp.coachId);
+  const who = l ? l.name : (mp.seller === 'platform' ? '' : (coach ? 'by ' + coach.name : 'by a POWALIFTA coach'));
+  return [who, mp.weekCount ? mp.weekCount + (mp.weekCount === 1 ? ' week' : ' weeks') : ''].filter(Boolean).join(' · ');
+}
 
+// "You own it" (Peak-end): the lifter's photo, the program, one crimson action. Opened once after a purchase
+// (renderGlobalClaimBanner), and from a My programs row. opts: { id, greeting }.
+function openOwnedSheet(mp, opts) {
+  opts = opts || {};
+  const id = opts.id || (mp && mp.id);
+  const coached = _isCoached();
+  const l = window.TrainLike && mp ? TrainLike.lifterOf(mp) : null;
+  const close = uiSheet(null, (sheet, close) => {
+    const veil = sheet.closest('.ui-sheet-veil'); if (veil) veil.setAttribute('aria-label', opts.greeting ? 'You own it' : ((mp && mp.title) || 'Your program'));
+    const box = el('div', { class: 'tl-own' });
+    if (l) box.insertAdjacentHTML('beforeend', TrainLike.portraitHtml(l, 'tl-own-pic'));
+    box.appendChild(el('p', { class: 'tl-own-k' }, opts.greeting ? 'You own it' : 'In My programs'));
+    box.appendChild(el('h3', { class: 'tl-own-name' }, (mp && mp.title) || 'A program you own'));
+    const line = _authorLine(mp);
+    box.appendChild(el('p', { class: 'tl-own-sub' }, (line ? line + '. ' : '') + 'Reps and RPE are written for you; you choose the weights.'));
+    if (coached) {
+      box.appendChild(_coachedNoteEl(TrainLike.coachedStart(_myCoachName())));
+      const go = el('button', { class: 'btn btn-primary btn-lg btn-block', type: 'button', id: 'tlOwnGo' }, opts.greeting ? 'See it in My programs' : 'Done');
+      go.addEventListener('click', () => { close(); if (opts.greeting) setTimeout(() => document.getElementById('tab-library')?.click(), 60); });
+      box.appendChild(go);
+    } else {
+      const go = el('button', { class: 'btn btn-primary btn-lg btn-block', type: 'button', id: 'tlOwnGo' }, 'Start this program');
+      go.addEventListener('click', () => { close(); setTimeout(() => startOwnedProgram(id), 60); });
+      box.appendChild(go);
+      const later = el('button', { class: 'ui-text-btn', type: 'button' }, opts.greeting ? 'Keep it for later' : 'Not now');
+      later.addEventListener('click', close);
+      box.appendChild(later);
+    }
+    sheet.appendChild(box);
+  }, { cls: 'tl-own-sheet' });
+  return close;
+}
+window.openOwnedSheet = openOwnedSheet;
+
+// Start a program you own: its contents (weights blank), the preview, then the app's own replace path.
+async function startOwnedProgram(id) {
+  if (_isCoached()) { openOwnedSheet(await _mktListing(id), { id }); return; }
+  let prog;
+  try {
+    if (window._demoMode) prog = TrainLike.programFrom(await _mktListing(id));
+    else prog = await DB.ownedProgram(id);
+  } catch (e) {
+    console.error('owned program', e);
+    toast(e && e.message ? e.message : 'Couldn\'t open this program. Try again.');
+    return;
+  }
+  if (!prog || !prog.weeks || !prog.weeks.length) { toast('This program has no weeks in it. Write to us and we\'ll sort it out.'); return; }
+  const cur = (Store.get().programs || []).find(p => p.athleteId === user.id);
+  openProgramPreview(prog, {
+    note: cur ? 'This replaces ' + (cur.name || 'your current program') + '. Anything you trained in it is kept as a past block, and you can undo right after.' : 'Weights are blank: you choose them as you go.',
+    startLabel: 'Start this program',
+    backLabel: 'Not now',
+    onStart: () => _replaceSoloProgram(prog, (prog.name || 'Your program') + ' is ready')
+  });
+}
+window.startOwnedProgram = startOwnedProgram;
+// (Kept for anything that still calls the old name: it starts, it never deletes.)
+window.installClaimedProgram = startOwnedProgram;
+
+// After a purchase: "You own it", once per sale, on the web only (the app shows what you own in My programs, with
+// no purchase moment; Apple 3.1.1). Only a sale from the last 7 days greets (an old one is simply in My programs).
 async function renderGlobalClaimBanner() {
-  const s = Store.get();
-  const purchases = s.myPurchases || [];
-  if (!purchases.length) return;
-
-  const existing = document.getElementById('globalClaimBanner');
-  if (existing) existing.remove();
-
-  const recent = purchases[0];
-  let mp;
-  try { mp = await DB.getMarketplaceProgram(recent.marketplaceProgramId); }
-  catch (e) { console.warn('claim banner: program lookup failed', e); return; }
-  if (!mp) return;
-
-  const myProg = s.programs.find(p => p.athleteId === user.id);
-  if (myProg && myProg.name === mp.title) return;
-
-  _pendingClaimProgram = mp;
-
-  const main = document.querySelector('main .container') || document.querySelector('main') || document.body;
-  const b = el('div', { id: 'globalClaimBanner', class: 'card mb-16', style: 'padding: 16px 20px; border: 1px solid rgba(242,194,91,0.55); background: var(--bg-1);' });   // gold as a hairline, never a dark tint
-  const row = el('div', { class: 'flex-between gap-16', style: 'flex-wrap: wrap; align-items: center;' });
-  const txt = el('div', { style: 'flex: 1 1 280px; min-width: 0' });
-  txt.appendChild(el('div', { style: 'font-weight: 700; font-size: 16px; margin-bottom: 4px;' }, '✨ You purchased: ' + mp.title));
-  const sub = el('div', { class: 'dim text-sm' }, 'Reps and RPE come from the coach. You pick your own weights. ');
-  const warn = el('span', { style: 'color: var(--red); font-weight:600' }, 'Installing will replace your current program.');
-  sub.appendChild(warn);
-  txt.appendChild(sub);
-  row.appendChild(txt);
-  const btn = el('button', { class: 'btn btn-primary', id: 'globalClaimBtn' }, 'Install program');
-  btn.addEventListener('click', () => installClaimedProgram(mp.id));
-  row.appendChild(btn);
-  b.appendChild(row);
-  main.prepend(b);
+  if (document.documentElement.classList.contains('native')) return;
+  const s = _ownedSales()[0];
+  if (!s || (s.createdAt && Date.now() - Date.parse(s.createdAt) > 7 * 86400000)) return;
+  const key = 'powa-owned-seen-' + s.id;
+  try { if (localStorage.getItem(key)) return; localStorage.setItem(key, '1'); } catch (e) { return; }
+  if (window.TrainLike) await TrainLike.loadLifters();
+  openOwnedSheet(await _mktListing(s.marketplaceProgramId), { id: s.marketplaceProgramId, greeting: true });
 }
 window.renderGlobalClaimBanner = renderGlobalClaimBanner;
 
-// One-click install — strip weights, clone program into the buyer's account
-async function installClaimedProgram(marketplaceProgramId) {
-  const btn = document.getElementById('globalClaimBtn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Installing…'; }
-  try {
-    const claimed = await DB.claimPurchase(marketplaceProgramId);
-    const claimedJs = { id: claimed.id, athleteId: claimed.athleteId, coachId: claimed.coachId, name: claimed.name, weeks: claimed.weeks || [] };
-    Store.update(s => { s.programs = s.programs.filter(p => p.athleteId !== user.id); s.programs.push(claimedJs); });
-    toast('Program installed: fill in weights as you train.');
-    const b = document.getElementById('globalClaimBanner'); if (b) b.remove();
-    _pendingClaimProgram = null;
-    // Rebuild dropdown + explicitly select the first day, then render
-    populateDaySelect();
-    autoSelectFirstIncompleteDay();
-    // Auto-jump to Today tab so the user sees the freshly installed program
-    document.getElementById('tab-today')?.click();
-    renderToday();
-    if (!document.querySelector('[data-pane="program"]')?.classList.contains('hidden')) {
-      renderProgramTab();
-    }
-    if (!document.querySelector('[data-pane="library"]')?.classList.contains('hidden')) {
-      renderLibrary();
-    }
-  } catch (e) {
-    console.error('install failed', e);
-    toast(e.message || 'Could not install. Try again or contact support');
-    if (btn) { btn.disabled = false; btn.textContent = 'Install program'; }
-  }
-}
-window.installClaimedProgram = installClaimedProgram;
-
 // =========================================================
-// MY LIBRARY — every program the athlete has purchased.
-// Shows each as a card with install/reinstall buttons. Clicking install
-// opens the same 1RM scaling modal so the program rescales to the buyer.
+// MY PROGRAMS — every program the lifter owns: a row each (the lifter's photo for a Train like program), the one
+// running now marked, a tap opens it (start it, or read why not while coached). No price anywhere.
 // =========================================================
-let _libPage = 1;
-const LIB_PER_PAGE = 6;
 async function renderLibrary() {
   const area = document.getElementById('libraryArea');
   if (!area) return;
-  area.innerHTML = '';
-  const s = Store.get();
-  const purchases = s.myPurchases || [];
-
-  if (!purchases.length) {
-    const e = el('div', { class: 'empty' });
-    const ic = el('div', { class: 'empty-icon' }); ic.innerHTML = ICONS.bar;
-    e.appendChild(ic);
-    e.appendChild(el('h3', {}, 'No purchased programs yet'));
-    // Apple 3.1.1: no marketplace route or purchase language inside the shell —
-    // the library still works, it just doesn't advertise where to go shopping.
-    const inShell = document.documentElement.classList.contains('native');
-    e.appendChild(el('p', {}, inShell
-      ? 'Programs you own land here. You can install one as your active program, then reinstall it later if you want.'
-      : 'When you buy a program from the marketplace it lands here. You can install it as your active program, then reinstall it later if you want.'));
-    if (!inShell) {
-      const browseBtn = el('button', { class: 'btn btn-primary mt-16' }, 'Browse marketplace →');
-      browseBtn.addEventListener('click', () => {
-        const tab = document.getElementById('tab-marketplace');
-        if (tab) tab.click();
-      });
-      e.appendChild(browseBtn);
-    }
-    area.appendChild(e);
+  const inShell = document.documentElement.classList.contains('native');
+  const owned = _ownedSales();
+  if (!owned.length) {
+    area.innerHTML = '';
+    area.appendChild(uiEmpty({
+      icon: ICONS.bar,
+      title: 'No programs yet',
+      text: inShell ? 'Programs you own show up here.' : 'Programs you buy land here. The program you run now stays until you start one.',
+      primary: inShell ? null : { label: 'Browse programs', onClick: () => document.getElementById('tab-marketplace')?.click() }
+    }));
     return;
   }
-
-  // Note about how installing works
-  const note = el('div', { class: 'card mb-16', style: 'padding: 14px 18px; background: var(--bg-2); border: 1px solid rgba(255,45,63,0.25);' });
-  note.appendChild(el('div', { class: 'dim text-sm' }, 'Installing a program replaces your current active program. You can reinstall any purchased program at any time. Your purchases never expire.'));
-  area.appendChild(note);
-
-  const myProg = s.programs.find(p => p.athleteId === user.id);
-  const activeName = myProg ? myProg.name : null;
-
-  // Group purchases by program (in case of duplicate buys, show once),
-  // then page the deduped list so we only fetch the current page's programs.
-  const seen = new Set();
-  const uniquePurchases = [];
-  for (const p of purchases) {
-    if (seen.has(p.marketplaceProgramId)) continue;
-    seen.add(p.marketplaceProgramId);
-    uniquePurchases.push(p);
-  }
-  const libPageCount = Math.max(1, Math.ceil(uniquePurchases.length / LIB_PER_PAGE));
-  if (_libPage > libPageCount) _libPage = libPageCount;
-  const libStart = (_libPage - 1) * LIB_PER_PAGE;
-  const pagePurchases = uniquePurchases.slice(libStart, libStart + LIB_PER_PAGE);
-
-  const grid = el('div', { class: 'template-grid' });
-  for (const p of pagePurchases) {
-    let mp;
-    try { mp = await DB.getMarketplaceProgram(p.marketplaceProgramId); }
-    catch (e) { console.warn('library: program lookup failed', e); continue; }
-    if (!mp) {
-      // Program was removed/unpublished — still show a degraded card
-      const card = el('div', { class: 'template-card' });
-      card.appendChild(el('div', { class: 'tpl-name' }, 'Program no longer available'));
-      card.appendChild(el('div', { class: 'tpl-meta dim text-xs' }, 'Purchased ' + (p.createdAt ? p.createdAt.slice(0, 10) : '')));
-      grid.appendChild(card);
-      continue;
-    }
-
-    const coach = s.coaches.find(c => c.id === p.coachId);
-    const isActive = activeName === mp.title;
-    const card = el('div', { class: 'template-card' });
-    card.appendChild(el('div', { class: 'flex-between mb-8', style: 'gap: 8px;' },
-      el('span', { class: 'tpl-name' }, mp.title),
-      isActive ? el('span', { class: 'badge badge-green' }, 'Active') : el('span', { class: 'badge' }, 'Available')
-    ));
-    card.appendChild(el('div', { class: 'tpl-meta' },
-      (coach ? 'by ' + coach.name : 'POWALIFTA coach') +
-      ' · ' + mp.weekCount + ' wk · paid $' + ((p.amountCents || 0) / 100).toFixed(2)
-    ));
-    if (mp.description) {
-      card.appendChild(el('p', { class: 'dim text-sm', style: 'margin: 10px 0; line-height: 1.5;' },
-        mp.description.slice(0, 140) + (mp.description.length > 140 ? '…' : '')
-      ));
-    }
-    card.appendChild(el('div', { class: 'faded text-xs', style: 'margin-bottom: 10px' }, 'Reps & RPE from coach · weights are yours to set'));
-
-    const actions = el('div', { class: 'tpl-actions' });
-    const installBtn = el('button',
-      { class: 'btn btn-sm ' + (isActive ? 'btn-ghost' : 'btn-primary') },
-      isActive ? 'Reinstall' : 'Install'
-    );
-    installBtn.addEventListener('click', () => {
-      if (isActive && !confirm('Reinstall ' + mp.title + '? This wipes any weights you\'ve already filled in for this program.')) return;
-      installClaimedProgram(mp.id);
-    });
-    actions.appendChild(installBtn);
-    card.appendChild(actions);
-    grid.appendChild(card);
-  }
-  area.appendChild(grid);
-  const libPager = buildPager(uniquePurchases.length, LIB_PER_PAGE, _libPage, function (pg) {
-    _libPage = pg; renderLibrary();
-    area.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-  if (libPager) area.appendChild(libPager);
+  if (window.TrainLike) await TrainLike.loadLifters();
+  const listings = await Promise.all(owned.map(p => _mktListing(p.marketplaceProgramId)));
+  const myProg = (Store.get().programs || []).find(p => p.athleteId === user.id);
+  area.innerHTML = '';
+  if (_isCoached()) { const n = _coachedNoteEl(); n.classList.add('tl-lib-note'); area.appendChild(n); }
+  area.appendChild(uiList(owned.map((p, i) => {
+    const mp = listings[i];
+    const l = mp && window.TrainLike ? TrainLike.lifterOf(mp) : null;
+    let lead = null;
+    if (l) { lead = el('span', {}); lead.innerHTML = TrainLike.portraitHtml(l, 'tl-row-pic'); lead = lead.firstChild; }
+    const running = !!(mp && myProg && myProg.name === mp.title);
+    const row = uiRow({ lead, title: (mp && mp.title) || 'A program you own', sub: _authorLine(mp) || null,
+      end: running ? 'Running' : null, chevron: true,
+      onClick: () => openOwnedSheet(mp, { id: p.marketplaceProgramId }) });
+    row.dataset.owned = p.marketplaceProgramId;
+    return row;
+  })));
 }
 window.renderLibrary = renderLibrary;
 
@@ -9886,64 +9858,42 @@ window.renderLibrary = renderLibrary;
 function updateLibraryBadge() {
   const tab = document.getElementById('tab-library');
   if (!tab || document.documentElement.classList.contains('native')) return;
-  const s = Store.get();
-  const purchases = s.myPurchases || [];
-  if (!purchases.length) return;
-  const myProg = s.programs.find(p => p.athleteId === user.id);
-  // Treat purchase as "new" if no active program matches the most recent purchase's title.
-  // Cheap heuristic — surface a 1 badge if there's anything to claim
-  let hasUnclaimed = false;
-  for (const p of purchases) {
-    // We don't know the program title without an extra fetch — defer to renderGlobalClaimBanner
-    hasUnclaimed = true; break;
-  }
-  if (!myProg) hasUnclaimed = true;
-  if (hasUnclaimed) {
-    const existing = tab.querySelector('.lib-badge');
-    if (existing) return;
-    const badge = document.createElement('span');
-    badge.className = 'lib-badge';
-    badge.textContent = String(purchases.length);
-    badge.style.cssText = 'background: var(--fill-3, rgba(255,255,255,0.1)); color: var(--text); border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 700; margin-left: 8px;';   // a count, in ink
-    tab.appendChild(badge);
-  }
+  const n = _ownedSales().length;
+  if (!n || tab.querySelector('.lib-badge')) return;
+  const badge = document.createElement('span');
+  badge.className = 'lib-badge';
+  badge.textContent = String(n);
+  badge.style.cssText = 'background: var(--fill-3, rgba(255,255,255,0.1)); color: var(--text); border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 700; margin-left: 8px;';   // a count, in ink
+  tab.appendChild(badge);
 }
 window.updateLibraryBadge = updateLibraryBadge;
 
-// Toast on dashboard load if there's an unclaimed purchase (once per session).
-function maybeShowPurchaseToast() {
-  if (document.documentElement.classList.contains('native')) return;   // web only (Apple 3.1.1)
-  const s = Store.get();
-  const purchases = s.myPurchases || [];
-  if (!purchases.length) return;
-  const seenKey = 'powa-toast-seen-' + user.id;
-  try {
-    if (sessionStorage.getItem(seenKey)) return;
-    sessionStorage.setItem(seenKey, '1');
-  } catch {}
-  setTimeout(() => {
-    toast('🎉 You have ' + purchases.length + ' purchased program' + (purchases.length === 1 ? '' : 's') + '. Check "My library" to install.');
-  }, 800);
-}
+// The old once-a-session toast ("Check My library to install") is replaced by the "You own it" sheet above.
+function maybeShowPurchaseToast() {}
 window.maybeShowPurchaseToast = maybeShowPurchaseToast;
 
 // =========================================================
-// MARKETPLACE BROWSE — inline in athlete dashboard.
-// Lists all published programs with category filter + search.
-// Click a program → opens detail with Buy button. Buy → LS checkout.
+// MARKETPLACE BROWSE — inline in athlete dashboard (web only).
+// Train like first (the featured lifters with a program on sale), then every program, with category + search.
+// Click a program → its detail: Buy (web checkout), or Start / why not when owned.
 // =========================================================
 // (Its state, _marketplaceCache, _marketplaceStats, _marketplaceDetailId, _athMktPage and ATH_MKT_PER_PAGE,
 // is declared next to `let user`: ?tab=marketplace draws this inside the demo's first render.)
+let _mpLifterFilter = null;
 
 async function renderMarketplace() {
   if (!_marketplaceCache) {
-    try { _marketplaceCache = await DB.listPublishedPrograms({}); }
-    catch (e) { console.error('marketplace load', e); _marketplaceCache = []; }
+    // The demo: the made-up lifter's one listing (train-like.js), nothing from the database, nothing sold.
+    if (window._demoMode && window.TrainLike) _marketplaceCache = TrainLike.demoListings().concat((Store.get().marketplacePrograms || []).filter(p => p.status === 'published'));
+    else {
+      try { _marketplaceCache = await DB.listPublishedPrograms({}); }
+      catch (e) { console.error('marketplace load', e); _marketplaceCache = []; }
+    }
     // Aggregate ratings per program in one batched query so each card can
     // show social proof. Non-fatal — cards just render without a badge.
     try {
-      const ids = (_marketplaceCache || []).map(p => p.id);
-      if (ids.length) {
+      const ids = (_marketplaceCache || []).filter(p => !p.demo).map(p => p.id);
+      if (ids.length && !window._demoMode) {
         const reviews = await DB.listReviewsForPrograms(ids);
         const byProg = {};
         reviews.forEach(r => { (byProg[r.marketplaceProgramId] = byProg[r.marketplaceProgramId] || []).push(r); });
@@ -9951,6 +9901,7 @@ async function renderMarketplace() {
       }
     } catch (e) { console.warn('marketplace reviews', e); }
   }
+  if (window.TrainLike) await TrainLike.loadLifters();
   // Wire up search/filter handlers once
   const search = document.getElementById('mpSearch');
   const cat = document.getElementById('mpCategory');
@@ -9964,8 +9915,30 @@ async function renderMarketplace() {
     cat._wired = true;
   }
   renderMarketplaceList();
+  // ?tl=<listing id> (the website's demo "Open in the app demo"): its detail, once.
+  const want = new URLSearchParams(location.search).get('tl');
+  if (want && !renderMarketplace._tlOpened && (_marketplaceCache || []).some(p => p.id === want)) { renderMarketplace._tlOpened = true; openMarketplaceDetail(want); }
 }
 window.renderMarketplace = renderMarketplace;
+
+// Train like, in the pane: a row per featured lifter with a program on sale; a tap shows only their programs.
+function _mpTrainLikeEl(progs) {
+  if (!window.TrainLike) return null;
+  const lifters = TrainLike.rowLifters(TrainLike.lifters(), progs);
+  if (!lifters.length) return null;
+  const n = TrainLike.countsFor(progs);
+  const wrap = el('div', { class: 'tl-pane-row', id: 'mpTrainLike' });
+  wrap.appendChild(uiLabel('Train like', _mpLifterFilter ? { action: { label: 'Show all', onClick: () => { _mpLifterFilter = null; _athMktPage = 1; renderMarketplaceList(); } } } : null));
+  wrap.appendChild(uiList(lifters.map(l => {
+    const lead = el('span', {}); lead.innerHTML = TrainLike.portraitHtml(l, 'tl-row-pic');
+    const r = uiRow({ lead: lead.firstChild, title: l.name, sub: l.headline || null,
+      end: n[l.id] + (n[l.id] === 1 ? ' program' : ' programs'), chevron: true,
+      onClick: () => { _mpLifterFilter = l.id; _athMktPage = 1; renderMarketplaceList(); } });
+    if (_mpLifterFilter === l.id) r.setAttribute('aria-current', 'true');
+    return r;
+  })));
+  return wrap;
+}
 
 function renderMarketplaceList() {
   const area = document.getElementById('marketplaceArea');
@@ -9973,11 +9946,14 @@ function renderMarketplaceList() {
   area.innerHTML = '';
   const search = (document.getElementById('mpSearch')?.value || '').toLowerCase().trim();
   const cat = document.getElementById('mpCategory')?.value || '';
-  const purchased = new Set((Store.get().myPurchases || []).map(p => p.marketplaceProgramId));
+  const purchased = new Set(_ownedSales().map(p => p.marketplaceProgramId));
 
-  let progs = (_marketplaceCache || []).filter(p => p.status === 'published');
+  const all = (_marketplaceCache || []).filter(p => p.status === 'published');
+  let progs = all;
   if (cat) progs = progs.filter(p => p.tier === cat);
   if (search) progs = progs.filter(p => p.title.toLowerCase().includes(search) || (p.description || '').toLowerCase().includes(search));
+  if (_mpLifterFilter) progs = progs.filter(p => p.featuredLifterId === _mpLifterFilter);
+  if (!cat && !search) { const row = _mpTrainLikeEl(all); if (row) { area.appendChild(row); area.appendChild(uiLabel(_mpLifterFilter ? 'Their programs' : 'All programs')); } }
 
   if (!progs.length) {
     const e = el('div', { class: 'empty' });
@@ -10001,7 +9977,7 @@ function renderMarketplaceList() {
   pageProgs.forEach(p => {
     const coach = coaches.find(c => c.id === p.coachId);
     const owned = purchased.has(p.id);
-    const card = el('div', { class: 'template-card', style: 'cursor: pointer' });
+    const card = el('div', { class: 'template-card', style: 'cursor: pointer', 'data-mp': p.id });
     card.addEventListener('click', () => openMarketplaceDetail(p.id));
     card.appendChild(el('div', { class: 'flex-between mb-8', style: 'gap: 8px;' },
       el('span', { class: 'tpl-name' }, p.title),
@@ -10011,10 +9987,11 @@ function renderMarketplaceList() {
               ? el('span', { class: 'badge' }, 'Program')
               : el('span', { class: 'badge' }, '$' + (p.priceCents / 100).toFixed(2))
     ));
-    card.appendChild(el('div', { class: 'tpl-meta' },
-      (coach ? 'by ' + coach.name : 'POWALIFTA coach') +
-      ' · ' + (TIER_LABEL[p.tier] || 'Program') + ' · ' + p.weekCount + ' wk · ' + p.soldCount + ' sold'
-    ));
+    const by = window.TrainLike ? TrainLike.byHtml(p, true) : null;
+    const meta = el('div', { class: 'tpl-meta' });
+    if (by) meta.innerHTML = by + '<span> · ' + escHtml((TIER_LABEL[p.tier] || 'Program') + ' · ' + p.weekCount + ' wk') + '</span>';
+    else meta.textContent = (coach ? 'by ' + coach.name : 'POWALIFTA coach') + ' · ' + (TIER_LABEL[p.tier] || 'Program') + ' · ' + p.weekCount + ' wk · ' + p.soldCount + ' sold';
+    card.appendChild(meta);
     const st = _marketplaceStats[p.id];
     if (st && st.count) {
       const rating = el('div', { class: 'mk-rating', style: 'margin-top: 8px;' });
@@ -10059,15 +10036,23 @@ function openMarketplaceDetail(programId) {
   const body = document.getElementById('mpDetailBody');
   body.innerHTML = '';
   const coach = (Store.get().coaches || []).find(c => c.id === p.coachId);
-  const owned = (Store.get().myPurchases || []).some(x => x.marketplaceProgramId === p.id);
+  const owned = _ownedSales().some(x => x.marketplaceProgramId === p.id);
   const TIER_LABEL = { short: 'Short cycle', block: 'Full block', premium: 'Premium' };
+  const coached = _isCoached();
 
   body.appendChild(el('div', { style: 'font-family:var(--font-display);font-stretch:var(--display-stretch);font-weight:800; font-size: 28px; text-transform: uppercase; letter-spacing: 0.02em; margin-bottom: 6px;' }, p.title));
-  body.appendChild(el('div', { class: 'dim text-sm mb-12' },
-    (coach ? 'by ' + coach.name : 'POWALIFTA coach') +
-    ' · ' + (TIER_LABEL[p.tier] || 'Program') +
-    ' · ' + p.weekCount + ' weeks · ' + p.soldCount + ' sold'
-  ));
+  const by = window.TrainLike ? TrainLike.byHtml(p, false) : null;
+  if (by) {
+    // Train like: the lifter with their photo (never the admin account the listing sits under).
+    const who = el('div', { class: 'mb-12' }); who.innerHTML = by; body.appendChild(who);
+    body.appendChild(el('div', { class: 'dim text-sm mb-12' }, (TIER_LABEL[p.tier] || 'Program') + ' · ' + p.weekCount + ' weeks' + (p.soldCount ? ' · ' + p.soldCount + ' sold' : '')));
+  } else {
+    body.appendChild(el('div', { class: 'dim text-sm mb-12' },
+      (coach ? 'by ' + coach.name : 'POWALIFTA coach') +
+      ' · ' + (TIER_LABEL[p.tier] || 'Program') +
+      ' · ' + p.weekCount + ' weeks · ' + p.soldCount + ' sold'
+    ));
+  }
 
   const dst = _marketplaceStats[p.id];
   if (dst && dst.count) {
@@ -10079,26 +10064,36 @@ function openMarketplaceDetail(programId) {
   }
 
   if (p.description) {
-    body.appendChild(el('div', { style: 'background: var(--bg-2); padding: 14px 18px; border-radius: 8px; border: 1px solid rgba(255,45,63,0.25); margin-bottom: 18px; white-space: pre-wrap; line-height: 1.6;' }, p.description));
+    body.appendChild(el('div', { style: 'background: var(--bg-2); padding: 14px 18px; border-radius: 8px; margin-bottom: 18px; white-space: pre-wrap; line-height: 1.6;' }, p.description));
   }
 
-  const note = el('div', { class: 'dim text-sm mb-16', style: 'padding: 12px 14px; background: var(--bg-2); border-radius: 8px;' },
-    'After purchase, the program lands in your My library tab. Reps, RPE, tempo, and notes come from the coach. Weights are blank: you choose them based on how each set feels.'
-  );
-  body.appendChild(note);
+  body.appendChild(el('div', { class: 'dim text-sm mb-16', style: 'padding: 12px 14px; background: var(--bg-2); border-radius: 8px;' },
+    'What you buy lands in My programs. Your current program stays as it is until you start this one. Reps, RPE, tempo and notes come from the author; weights are blank, you choose them as each set feels.'
+  ));
+  // A lifter with a coach may buy and own it; they read first that it won't replace their coach's program.
+  if (coached) body.appendChild(_coachedNoteEl(owned ? TrainLike.coachedStart(_myCoachName()) : ''));
 
   // Buy / owned button
   const actions = el('div', { class: 'flex gap-8', style: 'flex-wrap: wrap;' });
   if (owned) {
-    const installBtn = el('button', { class: 'btn btn-primary btn-lg' }, 'Install this program');
-    installBtn.addEventListener('click', () => {
+    if (!coached) {
+      const startBtn = el('button', { class: 'btn btn-primary btn-lg', id: 'mpStartBtn' }, 'Start this program');
+      startBtn.addEventListener('click', () => { closeModal('mpDetailModal'); startOwnedProgram(p.id); });
+      actions.appendChild(startBtn);
+    }
+    actions.appendChild(el('div', { class: 'badge badge-green', style: 'align-self: center; padding: 6px 12px;' }, 'Owned'));
+  } else if (p.demo || (window._demoMode && !p.lsCheckoutUrl)) {
+    // The demo: owning it is shown, nothing is charged (a made-up sale, in memory only).
+    const buyBtn = el('button', { class: 'btn btn-primary btn-lg', id: 'mpBuyBtn' }, 'Buy for $' + (p.priceCents / 100).toFixed(2) + ' (demo)');
+    buyBtn.addEventListener('click', () => {
+      Store.update(s => { s.myPurchases = [{ id: 'demo-sale-' + Date.now(), marketplaceProgramId: p.id, buyerId: user.id, coachId: p.coachId, amountCents: p.priceCents, payoutStatus: 'pending', createdAt: new Date().toISOString() }].concat(s.myPurchases || []); });
       closeModal('mpDetailModal');
-      installClaimedProgram(p.id);
+      renderMarketplaceList();
+      openOwnedSheet(p, { id: p.id, greeting: true });
     });
-    actions.appendChild(installBtn);
-    actions.appendChild(el('div', { class: 'badge badge-green', style: 'align-self: center; padding: 6px 12px;' }, '✓ Already owned'));
+    actions.appendChild(buyBtn);
   } else if (!p.lsCheckoutUrl) {
-    actions.appendChild(el('div', { class: 'dim' }, 'Not available for purchase yet. Admin needs to wire up checkout.'));
+    actions.appendChild(el('div', { class: 'dim' }, 'Not on sale right now. Check back soon.'));
   } else if (!document.documentElement.classList.contains('native')) {
     // Apple 3.1.1: the native shell renders no price and no checkout path at all.
     // (The Marketplace tab is hidden there too — this is defence in depth.)
