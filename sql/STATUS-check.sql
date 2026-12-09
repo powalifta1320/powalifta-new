@@ -269,6 +269,12 @@ with checks(n, migration, applied) as (values
         to_regprocedure('public.powa_invite_days()') is not null
         and position('powa_invite_live' in coalesce((select p.prosrc from pg_proc p where p.oid = to_regprocedure('public.claim_invite(text)')), '')) > 0
         and position('powa_invite_live' in coalesce((select p.prosrc from pg_proc p where p.oid = to_regprocedure('public.invite_preview(text)')), '')) > 0
-        and position('powa_invite_live' in coalesce((select p.prosrc from pg_proc p where p.oid = to_regprocedure('public.guard_invite_seats()')), '')) > 0)
+        and position('powa_invite_live' in coalesce((select p.prosrc from pg_proc p where p.oid = to_regprocedure('public.guard_invite_seats()')), '')) > 0),
+  (73, 'migration-db-hygiene-2026-12-09.sql  (every foreign key has an index, and session_notes has one coach read policy; audit 9 Dec PROD-22; false again later only if a new foreign key comes without an index: run it again)',
+        not exists (select 1 from pg_constraint c join pg_namespace n on n.oid = c.connamespace
+                     where c.contype = 'f' and n.nspname = 'public'
+                       and not exists (select 1 from pg_index i where i.indrelid = c.conrelid
+                                        and (string_to_array(i.indkey::text, ' ')::int2[])[1:cardinality(c.conkey)] = c.conkey::int2[]))
+        and not exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'session_notes' and policyname = 'notes_coach_read'))
 )
 select n, migration, applied from checks order by n;
