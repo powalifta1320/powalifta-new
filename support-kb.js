@@ -597,7 +597,7 @@ window.POWA_SUPPORT_KB = [
    "how is my max calculated",
    "one rep max"
   ],
-  "a": "Every working set you log (weight, reps, RPE) becomes an estimated 1-rep max: e1RM = weight ÷ (1 − ((reps − 1) + (10 − RPE)) × 0.0333). A single rep at RPE 10 returns exactly the weight you lifted, and a set of 5 at RPE 8 returns about 1.25 times the weight. Variants like paused squat are then scaled up so the number reflects your competition lift, and that is what the Progress chart plots."
+  "a": "Every working set you log (weight, reps, RPE) becomes an estimated 1-rep max: e1RM = weight ÷ (1 − ((reps − 1) + (10 − RPE)) × 0.0333). An RPE below 6 counts as 6, reps past 10 count half (no set counts as more than 12), and no set estimates more than 1.5 times the weight on the bar. A single rep at RPE 10 returns exactly the weight you lifted, and a set of 5 at RPE 8 returns about 1.25 times the weight. Variants like paused squat are then scaled up so the number reflects your competition lift, and that is what the Progress chart plots."
  },
  {
   "id": "competition-equivalent",

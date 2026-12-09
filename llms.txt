@@ -22,6 +22,6 @@ Built for the barbell. iPhone app on the App Store; Android in the browser (its 
 - [Exercise library](https://www.powalifta.com/exercises.html): cues and faults for the lifts and their variants
 
 ## Facts
-- e1RM: weight / (1 - ((reps - 1) + (10 - RPE)) * 0.0333)
+- e1RM: weight / (1 - ((reps - 1) + (10 - RPE)) * 0.0333), with RPE below 6 counted as 6, reps past 10 counted half (12 at most) and no set above 1.5 x the weight
 - Plans: Free (up to 3 lifters), Basic (4 to 10), Pro (11 to 25), Premium (26 or more)
 - Contact: powalifta1320@gmail.com
