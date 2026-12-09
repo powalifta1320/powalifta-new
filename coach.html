@@ -3518,7 +3518,7 @@ window.importSaveTemplate = importSaveTemplate;
 
 function openSheetImport(athleteId) {
   const ath = athleteId ? ((Store.get().athletes || []).find(a => a.id === athleteId) || {}) : null;
-  const first = ath ? (ath.name || 'athlete').split(' ')[0] : '';
+  const first = ath ? (ath.name || 'lifter').split(' ')[0] : '';
   uiSheet(ath ? 'Bring a program in' : 'Bring your program in', (sheet, close) => {
     // Program from a photo first (program-photo.js); pasting the text stays right under it.
     if (window.PhotoImport) {
