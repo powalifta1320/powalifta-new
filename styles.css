@@ -12608,6 +12608,9 @@ body.powa-app .dash-main .pg-grid tr.pg-day th { color: var(--text-3); }
 
 /* Train: a weight range under the load (2026-10-22) */
 .tx-hero .tx-range { margin-top: 8px; font-size: 13.5px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+/* LOOK-25: the range under the numbers, in the load row's own height (the bar picture sets it). */
+.tx-load-col { display: flex; flex-direction: column; min-width: 0; }
+.tx-hero .tx-load-col .tx-range { margin-top: 0; line-height: 18px; }
 
 /* Coach branding (2026-10-22): the coach's colour on the primary action and the Train screen's
    accent; their mark and team name above the day. */

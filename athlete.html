@@ -2054,7 +2054,14 @@ function buildTodayHero(cur) {
   presc.setAttribute('aria-label', 'Set ' + (next.si + 1) + ': change the weight or reps, warm-up and last time');
   presc.addEventListener('click', () => openSetSheet(next.ex, next.si));
   presc.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openSetSheet(next.ex, next.si); } });
-  load.appendChild(presc);
+  // LOOK-25: a range ("140–145 kg") sits under the numbers, inside the load row that the bar picture already makes
+  // tall, so an exercise with a range doesn't push Log set down (it moved 29.6 px from one exercise to the next).
+  const loadCol = el('div', { class: 'tx-load-col' });
+  loadCol.appendChild(presc);
+  if (!isCardio && Number(s.weightHi) > Number(planWeight(s)) && Number(planWeight(s)) > 0) {
+    loadCol.appendChild(el('div', { class: 'tx-range' }, wKg >= Number(s.weightHi) ? 'Top of the range' : 'Up to ' + formatWeight(s.weightHi)));
+  }
+  load.appendChild(loadCol);
   if (!isCardio && wKg > 0) {
     const bar = el('button', { class: 'tx-bar', type: 'button', 'aria-label': 'Plates: ' + plateSummaryText(wKg) });
     bar.innerHTML = uiBarbell(wKg, { from: _heroBarKg });
@@ -2063,10 +2070,6 @@ function buildTodayHero(cur) {
     load.appendChild(bar);
   }
   hero.appendChild(load);
-  // A range ("140–145 kg"): the bar shows where to start, this line how far to go.
-  if (!isCardio && Number(s.weightHi) > Number(planWeight(s)) && Number(planWeight(s)) > 0) {
-    hero.appendChild(el('div', { class: 'tx-range' }, wKg >= Number(s.weightHi) ? 'Top of the range' : 'Up to ' + formatWeight(s.weightHi)));
-  }
   const sfNow = isCardio ? null : setFieldsEl(setFieldBits(s), 'tx-sf');   // SET FIELDS hook: this set's tempo, pause, bands, columns
   if (sfNow) hero.appendChild(sfNow);
   if (smart) {
