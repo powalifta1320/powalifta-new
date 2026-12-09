@@ -378,11 +378,8 @@ html.desk .cl-bulk.is-key { animation: none; }   /* picked from the keys (X): no
   html.desk .dd-tl-d { grid-column: 2; grid-row: 2; padding-top: 0; }
 }
 
-/* The Training tile's four week labels collide under a 1440 window (the tile is ~200 px): the first and Now stay, each
-   column keeps its date in its tooltip. (1440 and up draw as before.) */
-@media (max-width: 1360px) {
-  html.desk .cl-page .t-training .cl-viz svg text.cl-axt:nth-of-type(2), html.desk .cl-page .t-training .cl-viz svg text.cl-axt:nth-of-type(3) { display: none; }
-}
+/* The Training tile's week labels that would touch are dropped where they are drawn (coach-lifters.js thinAxis, measured
+   at every width: the rule here hid two of them under 1360 only, and they still touched at 1440 with the side panel open). */
 
 /* ---------------------------------------------------------------- light */
 html.desk[data-theme="light"] .dd-rm.is-bar::after { background: color-mix(in srgb, var(--text) 36%, transparent); }

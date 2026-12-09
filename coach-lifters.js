@@ -795,6 +795,20 @@
     if (!w) return;
     el._w = w;
     try { el.innerHTML = DRAW[v.kind](v.data, w, v.h); } catch (e) { console.warn('CoachLifters viz', e); }
+    if (v.kind === 'cols') thinAxis(el);
+  }
+  // A column chart's week labels that would touch (a narrow Training tile: "Nov 16" ran into "Nov 23", 9 Dec scan) are
+  // measured as drawn: the first and the last (Now) stay, a middle one shows only with 4 px clear on both sides. Each
+  // column keeps its date in its tooltip.
+  function thinAxis(el) {
+    var t = Array.prototype.slice.call(el.querySelectorAll('text.cl-axt'));
+    if (t.length < 3) return;
+    var r = t.map(function (x) { return x.getBoundingClientRect(); });
+    var prev = r[0], end = r[r.length - 1];
+    for (var i = 1; i < t.length - 1; i++) {
+      if (r[i].left < prev.right + 4 || r[i].right > end.left - 4) t[i].style.display = 'none';
+      else prev = r[i];
+    }
   }
   function paint(root) {
     if (!root) return;
