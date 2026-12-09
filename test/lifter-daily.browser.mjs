@@ -95,6 +95,137 @@ const myLogs = (p) => p.evaluate(() => Store.get().workoutLogs.filter(l => l.ath
   await p.context().close();
 }
 
+// ---------- 2. the session's ending (coached and solo) ----------
+const logAll = async (p, rate) => {
+  for (let g = 0; g < 40; g++) {
+    const b = await visBtn(p, '[data-pane=today] .tdh-log', 'Log set'); if (!b) break;
+    await b.tap(); await p.waitForTimeout(450);
+    if (rate) { const a = await visBtn(p, '.tx-ask'); if (a) { await a.getByText(String(rate), { exact: true }).first().tap().catch(() => {}); await p.waitForTimeout(350); } }
+    for (let k = 0; k < 2; k++) { const m = await visBtn(p, '.pr-moment, .pr-toast'); if (m) { await p.mouse.click(10, 10); await p.waitForTimeout(400); } }
+  }
+};
+for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.html?demo=1&solo=1']]) {
+  const p = await page(url);
+  await logAll(p, 8);
+  await p.waitForTimeout(2600);   // the old note sheet came 0.26 to 1.3 s after the last set
+  ok(nm + ' L02: no note sheet on top of the summary', !(await p.evaluate(() => document.getElementById('noteModal').classList.contains('open'))));
+  await p.evaluate(() => document.scrollingElement.scrollTo(0, 0));
+  const txt = (await p.locator('[data-pane=today] .tx-hero.is-done').innerText()).replace(/\n+/g, ' | ');
+  ok(nm + ' L02: the week count is on the summary', /Session \d of \d this week · Week 3 of 4/.test(txt), txt.slice(0, 160));
+  ok(nm + ' L02: what is next', /Next \| Bench Day/.test(txt), txt.slice(0, 400));
+  ok(nm + ' L02: the note is asked inside the summary', await p.locator('[data-pane=today] .tx-hero.is-done textarea').count() === 1);
+  const prim = await p.evaluate(() => [...document.querySelectorAll('[data-pane=today] .btn-primary')].filter(e => e.getBoundingClientRect().height > 0).map(e => e.innerText.trim()));
+  ok(nm + ' L02: one crimson action, the next step', prim.length === 1 && prim[0] === (nm === 'coached' ? 'Send to coach' : 'Done'), prim.join('|'));
+  ok(nm + ' L02: the main lift and its top set', /Squat \| 1\d\d(\.\d)? × \d/.test(txt), txt.slice(0, 300));
+  await shot(p, 'L02-' + nm + '-end');
+  if (nm === 'solo') {
+    await p.locator('[data-pane=today] .tx-hero.is-done textarea').fill('Felt quick off the floor');
+    await tap(p, '[data-pane=today] .btn-primary', 'Done', 900);
+    ok('solo L02: Done keeps the note with the session', await p.evaluate(() => (Store.get().sessionNotes || []).some(n => n.athleteId === user.id && n.note === 'Felt quick off the floor')));
+    ok('solo L02: after Done the summary shows the note, no crimson left', (await p.locator('[data-pane=today] .tx-done-said').count()) === 1 && (await p.locator('[data-pane=today] .tx-hero.is-done .btn-primary').count()) === 0);
+    await shot(p, 'L02-solo-after-done');
+  }
+  ok(nm + ' no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+// ---------- 3. a coached lifter with no program can log ----------
+{
+  const p = await page('athlete.html?demo=1');
+  await p.evaluate(EMPTY);
+  await p.waitForTimeout(500);
+  const t = await p.locator('[data-pane=today]').innerText();
+  ok('L03: Train says the coach is on it and offers Log a session', /Your coach is on it/.test(t) && (await visBtn(p, '[data-pane=today] .btn-primary', 'Log a session')) != null, t.slice(0, 200));
+  await shot(p, 'L03-coached-empty');
+  await tap(p, '[data-pane=today] .btn-primary', 'Log a session');
+  await tap(p, '[data-pane=today] button', /Add exercise/);
+  await tap(p, '.ui-sheet-veil .ui-row', /^S\s*Comp(etition)? Squat$|^S\s*Squat$/);
+  const w0 = p.locator('[data-pane=today] input[id^=wt_]').first();
+  await w0.tap(); await p.keyboard.type('90'); await p.evaluate(() => document.activeElement.blur());
+  await tap(p, '[data-pane=today] .tdh-log', /Log set/);
+  ok('L03: the set is logged', (await myLogs(p)).includes('90x5'), (await myLogs(p)).join());
+  // The coach's program arrives: it is Train's, and the logged set stays in the logs.
+  await p.evaluate(() => { Store.update(s => { s.programs.push({ id: 'coach-prog', athleteId: user.id, coachId: user.coachId, name: 'Block 1', weeks: [{ id: 'w1', number: 1, days: [{ id: 'd1', name: 'Squat Day', exercises: [{ id: 'x1', lift: 'squat', variant: 'Competition', sets: [{ id: 's1', weight: 100, reps: 5, rpe: 7, completed: false }] }] }] }] }); }); populateDaySelect(); renderToday(); });
+  ok('L03: the coach\'s program becomes Train\'s; the logged set stays', await p.evaluate(() => getProgram().id === 'coach-prog' && Store.get().workoutLogs.some(l => l.athleteId === user.id && l.weight === 90)));
+  await shot(p, 'L03-coached-logged');
+  ok('L03 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+// ---------- 4. next week follows what was logged (solo, a program with loads) ----------
+{
+  const p = await page('athlete.html?demo=1&solo=1');
+  // Week 3: Bench and Deadlift days already done at their targets; Squat Day is today's.
+  await p.evaluate(() => { Store.update(s => { const pr = s.programs.find(x => x.athleteId === user.id); const w = pr.weeks.find(x => x.number === 3); w.days.filter(d => d.name !== 'Squat Day').forEach(d => d.exercises.forEach(e => e.sets.forEach(st => { st.completed = true; st.actualRpe = st.rpe || 7; st.completedAt = _addDaysISO(todayISO(), -1); }))); }); renderToday(); });
+  const w4before = await p.evaluate(() => { const w = getProgram().weeks.find(x => x.number === 4); return w.days.flatMap(d => d.exercises.filter(e => e.lift === 'squat' && (e.variant || 'Competition') === 'Competition').flatMap(e => e.sets.map(s => s.weight))); });
+  // Every squat set at its target or under: rate each a point under.
+  await logAll(p, 6);
+  // The set that ended the session had no question left to ask it on the card: the summary's quiet "Rate it".
+  ok('L02: the summary asks about the sets left unrated', (await p.locator('[data-pane=today] .tx-done-rate').count()) === 1);
+  await p.evaluate(() => { const cur = getCurrentDay(); LifterDaily.unratedSets(cur.day.exercises).forEach(u => rateLoggedSet({ exId: u.exId, si: u.si, weekId: cur.week.id, dayId: cur.day.id, logId: cur.day.exercises.find(e => e.id === u.exId).sets[u.si].lastLogId }, 6)); });
+  await p.waitForTimeout(400);
+  for (let k = 0; k < 3; k++) { if (await visBtn(p, '.pr-moment, .pr-toast')) { await p.mouse.click(8, 300); await p.waitForTimeout(500); } }
+  ok('L02: rating from the summary clears its ask', (await p.locator('[data-pane=today] .tx-done-rate').count()) === 0, await p.evaluate(() => JSON.stringify(LifterDaily.unratedSets(getCurrentDay().day.exercises))));
+  await p.evaluate(() => document.scrollingElement.scrollTo(0, 0));
+  const offer = await p.locator('[data-pane=today] .tx-done-nw').count();
+  ok('next week: the offer is on the summary', offer === 1, String(offer));
+  if (offer) {
+    const t = (await p.locator('[data-pane=today] .tx-done-nw').innerText()).replace(/\n+/g, ' | ');
+    ok('next week: squat moves up a step', /^Next week, from this one \| Squat \| [\d.]+ kg → [\d.]+ kg/.test(t), t);
+    await shot(p, 'next-week-offer');
+    await tap(p, '[data-pane=today] .tx-done-nw-go', 'Review next week', 900);
+    await shot(p, 'next-week-sheet');
+    await tap(p, '.ui-sheet-veil .btn-primary', 'Apply to next week', 900);
+    const w4after = await p.evaluate(() => { const w = getProgram().weeks.find(x => x.number === 4); return w.days.flatMap(d => d.exercises.filter(e => e.lift === 'squat' && (e.variant || 'Competition') === 'Competition').flatMap(e => e.sets.map(s => s.weight))); });
+    ok('next week: applied, every loaded squat set +2.5', w4after.every((v, i) => !(w4before[i] > 0) || Math.abs(v - w4before[i] - 2.5) < 0.01) && w4after.some((v, i) => v !== w4before[i]), w4before.join() + ' -> ' + w4after.join());
+    ok('next week: asked once (gone from the summary)', (await p.locator('[data-pane=today] .tx-done-nw').count()) === 0);
+    await tap(p, '.toast .ta-btn', 'Undo', 700);
+    const w4undo = await p.evaluate(() => { const w = getProgram().weeks.find(x => x.number === 4); return w.days.flatMap(d => d.exercises.filter(e => e.lift === 'squat' && (e.variant || 'Competition') === 'Competition').flatMap(e => e.sets.map(s => s.weight))); });
+    ok('next week: Undo puts the loads back', w4undo.join() === w4before.join(), w4undo.join());
+  }
+  ok('next week: no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+// ---------- 5. week x of y ----------
+{
+  const p = await page('athlete.html?demo=1&solo=1');
+  const eb = await p.locator('#todayEyebrow').innerText();
+  ok('Goal-gradient: Train\'s header says Week 3 of 4', /Week 3 of 4/.test(eb), eb);
+  const lab = await p.locator('[data-pane=today] .tx-sets-done').first().innerText();
+  ok('Goal-gradient: the session counts its sets', /^0 of \d+ sets$/.test(lab), lab);
+  await p.evaluate(EMPTY);
+  await tap(p, '[data-pane=today] button', /Log a session/);
+  const eb2 = await p.locator('#todayEyebrow').innerText();
+  ok('a training log has no week count', !/Week/.test(eb2), eb2);
+  await p.context().close();
+}
+
+// ---------- 6. the NOW card's numbers, warm-up and last time; a logged set edited where it was logged ----------
+{
+  const p = await page('athlete.html?demo=1');
+  await tap(p, '[data-pane=today] .tx-hero .tdh-presc', '', 900);
+  const st = (await p.locator('.ui-sheet-veil').last().innerText()).replace(/\n+/g, ' | ');
+  ok('L04: the NOW card\'s numbers open the set sheet', /Set 1 · /.test(st), st.slice(0, 120));
+  ok('L06: the first working set shows its warm-up ramp', /Warm-up/.test(st) && await p.locator('.ui-sheet-veil .warmup-row').count() >= 3, st.slice(0, 300));
+  ok('L06: and last time\'s sets', /Last time/.test(st), st.slice(0, 600));
+  await shot(p, 'L04-L06-set-sheet');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+  await p.evaluate(() => document.querySelectorAll('.ui-sheet-veil').forEach(v => v.remove()));
+  await tap(p, '[data-pane=today] .tdh-log', /Log set/);
+  const firstTick = p.locator('[data-pane=today] .tx-check.on').first();
+  await firstTick.scrollIntoViewIfNeeded(); await firstTick.tap(); await p.waitForTimeout(700);
+  ok('L05: a logged set offers Edit this set', await p.locator('.ui-sheet-veil', { hasText: 'Edit this set' }).count() === 1);
+  await tap(p, '.ui-sheet-veil button', 'Edit this set', 1100);
+  const reps = p.locator('.ui-sheet-veil input[id^=ss_reps]').last();
+  await reps.tap(); await p.keyboard.type('4'); await p.waitForTimeout(200);
+  await tap(p, '.ui-sheet-veil button', 'Save changes', 800);
+  const lg = await p.evaluate(() => { const c = getCurrentDay(); const st = c.day.exercises[0].sets[0]; const l = Store.get().workoutLogs.find(x => x.id === st.lastLogId); return [st.reps, l && l.reps].join(); });
+  ok('L05: the edit lands on the set and its log', lg === '4,4', lg);
+  ok('L04-L06 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 await b.close();
 process.exit(fail ? 1 : 0);

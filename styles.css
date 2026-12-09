@@ -10183,6 +10183,27 @@ html:not([data-theme="light"]) body.powa-app .tx-hero[class*="lift-"] {
 .tx-done-note { margin-top: 8px; font-size: var(--fs-meta, 13px); color: var(--text-3); }
 .tx-done-acts { display: grid; gap: 8px; margin-top: 16px; }
 .tx-done-acts .btn { width: 100%; justify-content: center; }
+/* WIDE-L02: the summary is the ending (lifter daily, 9 Dec). Every line starts on the card's 16 px column; one gap
+   of 12 between its parts, 4 inside one. */
+.tx-done-week { margin-top: 4px; font-size: var(--fs-meta, 13px); font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.tx-done-lift small { color: var(--ok, var(--green)); font-weight: 700; font-size: 12px; }
+.tx-done-lift.is-pr small { color: var(--pr, #f2c25b); }
+.tx-done-next { display: flex; align-items: baseline; gap: 8px; margin-top: 12px; font-size: var(--fs-sm, 14px); color: var(--text-2); }
+.tx-done-next > span { color: var(--text-3); font-size: var(--fs-meta, 13px); font-weight: 600; flex: none; }
+.tx-done-next > b { color: var(--text); font-weight: 600; min-width: 0; }
+body.powa-app .tx-hero.is-done .tx-done-rate { display: inline-flex; align-items: center; min-height: 44px; margin: 4px 0 -8px; padding: 0; font-size: var(--fs-sm, 14px); }
+.tx-done-said { margin-top: 12px; }
+.tx-done-said > span { display: block; font-size: var(--fs-meta, 13px); font-weight: 600; color: var(--text-3); }
+.tx-done-said > p { margin: 4px 0 0; font-size: var(--fs-sm, 14px); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+body.powa-app .tx-hero.is-done .tx-done-text { display: block; width: 100%; box-sizing: border-box; margin: 12px 0 0; min-height: 44px; }
+.tx-done-nw { margin-top: 12px; padding: 12px; border-radius: 12px; background: var(--fill-1); }
+.tx-done-nw-h { font-size: var(--fs-meta, 13px); font-weight: 600; color: var(--text-3); margin-bottom: 4px; }
+.tx-done-nw-row { display: flex; align-items: center; gap: 8px; min-height: 28px; font-size: var(--fs-sm, 14px); color: var(--text-2); }
+.tx-done-nw-row .tx-done-nw-l { flex: 1; min-width: 0; }
+.tx-done-nw-row b { color: var(--text); font-family: var(--font-num); font-variant-numeric: tabular-nums; font-weight: 700; }
+body.powa-app .tx-done-nw .tx-done-nw-go { width: 100%; margin-top: 8px; min-height: 44px; }
+.nw-stepper { margin: 4px 0 12px; }
+.ui-label .tx-sets-done { cursor: default; font-variant-numeric: tabular-nums; }
 
 /* -- Train: weigh-in row (in the day list) -------------------------------- */
 .tn-group .tx-weigh .tx-weigh-ic { background: rgba(50, 173, 230, 0.16); color: var(--bw); }
