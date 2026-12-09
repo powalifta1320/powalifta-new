@@ -786,7 +786,7 @@ window.POWA_SUPPORT_KB = [
    "request to join a club",
    "search clubs"
   ],
-  "a": "Open the Club tab and type in \"Search clubs or cities\". Public clubs have a Join button; private clubs show Request, which the club's owner or admin has to accept. While you wait the button says Requested; tap it and choose Cancel request to withdraw. Joining shares only your name, class, best lifts, DOTS and how often you train."
+  "a": "Open the Club tab and type in \"Search clubs or cities\". Public clubs have a Join button; private clubs show Request, which the club's owner or admin has to accept. While you wait the button says Requested; tap it and choose Cancel request to withdraw. Joining shares your name, any Instagram or TikTok handle you added, and the numbers behind the boards: best lifts and total, DOTS, latest bodyweight, sex category, and this week's sessions, tonnage, points, hard sets and PRs. Never your program, your full log or your messages."
  },
  {
   "id": "club-start-invite",
@@ -1113,7 +1113,7 @@ window.POWA_SUPPORT_KB = [
    "sync",
    "where is my data stored"
   ],
-  "a": "Your account and training data live in a secure cloud database run by Supabase, encrypted on the way there and at rest; passwords are hashed and we never see them. Log in with the same email and password on your phone at the gym and your laptop at home and you see the same programs, logs and charts. With no signal, a set you log is saved on your device and uploads by itself once you are back online (the Offline pill shows what is still waiting), but tapping You → Log out before then deletes those waiting sets. Your coach is not updated live: they see your new sets the next time their dashboard loads (a fresh open of the app or a page reload)."
+  "a": "Your account and training data live in a secure cloud database run by Supabase, encrypted on the way there and at rest; passwords are hashed and we never see them. Log in with the same email and password on your phone at the gym and your laptop at home and you see the same programs, logs and charts. With no signal, a set you log is saved on your device and uploads by itself once you are back online (the Offline pill shows what is still waiting), but tapping You → Log out before then deletes those waiting sets. Your coach doesn't have to reload: with POWALIFTA open, they see each set arrive as it uploads."
  },
  {
   "id": "data-sharing",
@@ -1258,7 +1258,7 @@ window.POWA_SUPPORT_KB = [
    "paid and got nothing",
    "refund"
   ],
-  "a": "Your rights under consumer law (including EU and UK law) always apply. Beyond those, a coach plan is not refunded for a monthly period that has already started (it stays on until that period ends), and a marketplace program can be refunded within 7 days of buying if you have not installed it yet. If you pay for your plan through the iPhone app, Apple handles the refund: request it at reportaproblem.apple.com. To ask for a refund, or if something went wrong such as a double charge or paying and getting nothing, email powalifta1320@gmail.com or WhatsApp +968 71518133 with the date and amount and we will make it right.",
+  "a": "Your rights under consumer law (including EU and UK law) always apply. Beyond those, a coach plan is not refunded for a monthly period that has already started (it stays on until that period ends), and a marketplace program is generally not refunded once it is delivered to your account, as the Terms say. If you pay for your plan through the iPhone app, Apple handles the refund: request it at reportaproblem.apple.com. To ask for a refund, or if something went wrong such as a double charge or paying and getting nothing, email powalifta1320@gmail.com or WhatsApp +968 71518133 with the date and amount and we will make it right.",
   "app": "Your rights under consumer law always apply. Apple handles refunds for in-app subscriptions, not us: go to reportaproblem.apple.com, sign in with your Apple ID, choose Request a refund and pick the POWALIFTA charge. If you paid but your plan did not switch on, go to You → Plan & billing → See plans and tap Restore Purchases. If you were charged twice or something else looks wrong, email powalifta1320@gmail.com or WhatsApp +968 71518133 with the date and amount and we will sort it out.",
   "esc": true
  },
