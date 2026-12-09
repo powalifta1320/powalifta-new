@@ -4024,7 +4024,22 @@ async function _keepAsPastBlock(raw) {
   try { await archiveProgramIfTrained(raw); } catch (e) { console.warn('keep past block', e); }
   return (Store.get().programBlocks || []).filter(b => !before.has(b.id)).map(b => b.id);
 }
+// Undo removes the past blocks a start had kept. A delete the server refuses puts its block back in the history and
+// says so (9 Dec audit TRUTH-34: it was swallowed, and the block came back on the next open with no word).
+// `removed` = the block objects as they were in the Store before the undo took them out.
+function _deleteKeptBlocks(ids, removed) {
+  if (window._demoMode || !DB.deleteProgramBlock) return;
+  (ids || []).forEach(id => {
+    DB.deleteProgramBlock(id).catch(e => {
+      console.error('undo past block', e);
+      const b = (removed || []).find(x => x.id === id);
+      if (b) Store.update(s => { if (!(s.programBlocks || []).some(x => x.id === id)) s.programBlocks = (s.programBlocks || []).concat([b]); });
+      toast('Couldn\'t remove a past block from your history. Delete it there, or try again later.');
+    });
+  });
+}
 function _restoreSoloProgram(prev, droppedId, keptBlocks, msg) {
+  const removedBlocks = (Store.get().programBlocks || []).filter(b => (keptBlocks || []).includes(b.id));
   Store.update(s => {
     s.programs = (s.programs || []).filter(p => p.athleteId !== user.id);
     if (prev) s.programs.push(prev);
@@ -4034,7 +4049,7 @@ function _restoreSoloProgram(prev, droppedId, keptBlocks, msg) {
     if (prev) persistProgram(prev.id);
     // The new program's save may still be on its way (persistProgram waits 350 ms): delete after it.
     else if (droppedId) setTimeout(() => { if (!(Store.get().programs || []).some(p => p.id === droppedId)) DB.deleteProgram(droppedId).catch(e => console.error('undo program', e)); }, 1500);
-    (keptBlocks || []).forEach(id => { if (DB.deleteProgramBlock) DB.deleteProgramBlock(id).catch(() => {}); });
+    _deleteKeptBlocks(keptBlocks, removedBlocks);
   }
   _refreshSoloViews(true);
   toast(msg);
@@ -4081,11 +4096,13 @@ async function _deleteSoloProgram() {
   _refreshSoloViews(true);
   window.scrollTo(0, 0);
   toastAction('Program deleted', 'Undo', () => {
+    const removedBlocks = (Store.get().programBlocks || []).filter(b => kept.includes(b.id));
     Store.update(s => {
       s.programs = (s.programs || []).filter(p => p.athleteId !== user.id).concat([prev]);
       if (kept.length) s.programBlocks = (s.programBlocks || []).filter(b => !kept.includes(b.id));
     });
-    if (!window._demoMode) { persistProgram(prev.id); kept.forEach(id => { if (DB.deleteProgramBlock) DB.deleteProgramBlock(id).catch(() => {}); }); }
+    if (!window._demoMode) persistProgram(prev.id);
+    _deleteKeptBlocks(kept, removedBlocks);
     _refreshSoloViews(true);
     toast('Your program is back');
   }, 8000);
@@ -6436,11 +6453,21 @@ function openOplSheet() {
           try { saved = await DB.addMeets(list); }
           catch (er) { console.error('addMeets', er); toast('Couldn\'t save them. Try again'); act.disabled = false; act.textContent = 'Bring in ' + fresh.length + (fresh.length === 1 ? ' meet' : ' meets'); return; }
         }
-        if (plannedIds.length && !window._demoMode && DB.deletePlannedMeet) for (const id of plannedIds) await DB.deletePlannedMeet(id).catch(() => null);
-        Store.update(s => { s.meets = (s.meets || []).filter(x => plannedIds.indexOf(x.id) < 0).concat(saved); });
+        // A plan whose delete the server refuses stays on screen beside its result, and the lifter is told
+        // (9 Dec audit TRUTH-34: it was swallowed, so the plan came back on the next open with no word).
+        const goneIds = [];
+        let planStuck = 0;
+        if (plannedIds.length && !window._demoMode && DB.deletePlannedMeet) {
+          for (const id of plannedIds) {
+            try { await DB.deletePlannedMeet(id); goneIds.push(id); }
+            catch (er) { console.error('deletePlannedMeet', er); planStuck++; }
+          }
+        } else goneIds.push(...plannedIds);
+        Store.update(s => { s.meets = (s.meets || []).filter(x => goneIds.indexOf(x.id) < 0).concat(saved); });
         _oplRemember(username, j.name || name || username);
         close();
-        toast(saved.length + (saved.length === 1 ? ' meet' : ' meets') + ' brought in from OpenPowerlifting');
+        toast(saved.length + (saved.length === 1 ? ' meet' : ' meets') + ' brought in from OpenPowerlifting' +
+          (planStuck ? '. Couldn\'t remove ' + (planStuck === 1 ? 'the plan for it' : planStuck + ' plans for them') + ': delete ' + (planStuck === 1 ? 'it' : 'them') + ' by hand' : ''));
         try { renderProgress(); } catch (e) {}
       });
       body.appendChild(act);
