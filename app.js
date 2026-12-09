@@ -12708,7 +12708,15 @@ async function toggleLeaderboard(btn) {
   try {
     if (on) { await DB.removeLeaderboardEntry(entry.userId); toast('Removed from the leaderboard'); }
     else { await DB.upsertLeaderboardEntry(entry); toast('Published: you’re on the board'); }
-  } catch (e) { console.error('leaderboard toggle', e); toast('Could not update the leaderboard'); return; }
+  } catch (e) {
+    console.error('leaderboard toggle', e);
+    // The board takes only what the log backs up (migration-leaderboard-truth-2026-12-09.sql): say what it wants.
+    const m = String((e && (e.message || e.details)) || '');
+    toast(/leaderboard_unbacked/.test(m)
+      ? (/weigh-in/.test(m) ? 'Log a weigh-in first: the board uses your latest one.' : 'Your board total comes from your logged squat, bench and deadlift. Log them and try again.')
+      : 'Could not update the leaderboard');
+    return;
+  }
   refreshLeaderboardButton(btn);
 }
 window.renderLeaderboard = renderLeaderboard;
