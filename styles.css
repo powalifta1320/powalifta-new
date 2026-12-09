@@ -10679,6 +10679,8 @@ body.powa-app .builder-aside .week-nav .week-tab.week-add { min-width: 44px; jus
   background: var(--bg-1); border-top: 1px solid var(--line); }
 .sb-keybar.on { display: flex; }
 html:not(.sb-kb-on) .sb-keybar { display: none; }
+@media (max-width: 900px) { html.sb-kb-on .sidebar { visibility: hidden; } }   /* the bar takes the tab bar's place while a box is being typed in */
+html.native.sb-kb-on .sidebar { visibility: hidden; }
 .sb-kb-btn { flex: none; width: 44px; height: 44px; border: 0; border-radius: var(--r-ctl); background: var(--fill-3); color: var(--text); font: inherit; font-size: 22px; font-weight: 600; -webkit-tap-highlight-color: transparent; }
 .sb-kb-btn:active, .sb-kb-next:active { background: var(--fill-4); }
 .sb-kb-msg { flex: 1; min-width: 0; text-align: center; font-size: var(--fs-meta, 13px); line-height: 1.3; color: var(--text-2); }

@@ -15698,12 +15698,16 @@ document.addEventListener('click', (e) => {
 }, true);
 
 // Same idea for every sheet: while a modal sheet or ui-sheet is still sliding up,
-// a click inside it is the late echo of the tap that opened it, not a choice.
+// a click inside it is the late echo of the tap that opened it, not a choice. A click whose finger went
+// down on the sheet itself after it appeared is a choice, and is taken (9 Dec audit WIDE-B04).
+var _sheetPress = { t: 0, el: null };
+document.addEventListener('pointerdown', (e) => { _sheetPress = { t: Date.now(), el: e.target }; }, true);
 document.addEventListener('click', (e) => {
   const t = e.target;
   if (!t || !t.closest) return;
   const m = t.closest('.modal-backdrop.open .modal, .ui-sheet');
   if (!m || typeof m.getAnimations !== 'function') return;
+  if (_sheetPress.el && m.contains(_sheetPress.el) && Date.now() - _sheetPress.t < 1500) return;
   const presenting = m.getAnimations().some(a => a.playState === 'running' && /SheetUp/.test(a.animationName || ''));
   if (!presenting) { m._presentAt = 0; return; }
   // Never more than 600 ms of real time: if the page stops painting (the animation
