@@ -520,9 +520,10 @@
     try { await DB.setUserMetadata(Object.assign({ user_type: userType }, choice.consent || {})); } catch (e) {}
     try { if (choice.unit === 'lbs' || choice.unit === 'kg') localStorage.setItem('powa-unit', choice.unit); } catch (e) {}
     // The welcome email, like the form sends. Not to Apple's private relay: it forwards only
-    // senders registered with Apple (runbook, Apple step 5).
+    // senders registered with Apple (runbook, Apple step 5). Awaited (at most 6 s, never throws): go() navigates,
+    // which would cancel the request (audit PROD-01).
     if (typeof window.sendWelcomeEmail === 'function' && ident.email && !ident.relayEmail) {
-      try { window.sendWelcomeEmail(ident.email, name, userType); } catch (e) {}
+      try { await window.sendWelcomeEmail(ident.email, name, userType); } catch (e) {}
     }
     return go(roleRoute(userType, { role: choice.role, linked: linked }), userType);
   }

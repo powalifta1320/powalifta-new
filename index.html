@@ -1560,11 +1560,13 @@ async function doSignup() {
   }
 }
 
-// Fire-and-forget welcome email (db.js DB.sendWelcome, the send-welcome Edge Function). An email sign-up no longer
-// calls it: db.js sends it once the account has a session (finishSignup). Apple / Google (social-auth.js) still do.
-// Failures are logged but never block signup.
+// The welcome email (db.js DB.sendWelcome, the send-welcome Edge Function). An email sign-up no longer
+// calls it: db.js sends it once the account has a session (finishSignup). Apple / Google (social-auth.js) still do,
+// and await what this returns before the page moves on: a navigation cancels the request (audit PROD-01). The
+// promise never rejects and settles within 6 s, so a failure never blocks sign-up.
 function sendWelcomeEmail(email, name, type) {
-  try { if (window.DB && DB.sendWelcome) DB.sendWelcome(email, name, type); } catch (e) { console.warn('welcome email setup failed', e); }
+  try { if (window.DB && DB.sendWelcome) return DB.sendWelcome(email, name, type); } catch (e) { console.warn('welcome email setup failed', e); }
+  return Promise.resolve(false);
 }
 
 // ===== The max calculator (the eighth question, "How does the app work out a max?") =====

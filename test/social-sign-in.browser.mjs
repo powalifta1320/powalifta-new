@@ -111,7 +111,8 @@ const mockDb = (user, profileRow) => `
   DB.signOut = async () => { window.__calls.signOut = true; };
   DB.signInWithIdToken = async (p, t, n, a) => { window.__idt = { p, t, n, a }; return { session: { user: ${JSON.stringify(user)} }, user: ${JSON.stringify(user)} }; };
   DB.setSession = async (t) => { window.__setSession = t; return { session: { user: ${JSON.stringify(user)}, access_token: t.access_token }, user: ${JSON.stringify(user)} }; };
-  window.sendWelcomeEmail = (e, n, t) => { window.__calls.welcome = { e, n, t }; };
+  // Resolves later, like the real request: the page must not move on until it has (audit PROD-01).
+  window.sendWelcomeEmail = (e, n, t) => { window.__calls.welcome = { e, n, t }; return new Promise((r) => setTimeout(() => { window.__calls.welcome.destAtSend = window.__dest || null; r(true); }, 200)); };
   SocialAuth._navigate = (u) => { window.__dest = u; };
 `;
 const googleUser = { id: 'u-google', email: 'jane@gmail.com', user_metadata: { name: 'Jane Doe', full_name: 'Jane Doe', picture: 'https://lh3.googleusercontent.com/a' }, app_metadata: { provider: 'google', providers: ['google'] } };
@@ -148,6 +149,7 @@ for (const [w, h, scale, sz] of SIZES) {
       ok(/16 or older/.test(await page.textContent('#sfErr')), 'web return (first time): Continue without the tick explains');
       await page.check('#sfAge');
       await page.click('#sfGo');
+      await wait(500);
       const handled = await page.evaluate(() => window.__handled);
       const r = await page.evaluate(() => ({ calls: window.__calls, dest: window.__dest, role: localStorage.getItem('powa-last-role') }));
       ok(handled === true, 'web return (first time): handleReturn took the visit over');
@@ -155,6 +157,7 @@ for (const [w, h, scale, sz] of SIZES) {
       ok(r.dest === 'coach.html' && r.role === 'coach', 'web return (first time): lands on coach.html, role remembered for the app shell');
       ok(r.calls.meta && r.calls.meta.user_type === 'coach' && r.calls.meta.age_16_plus === true && /^\d{4}-/.test(r.calls.meta.terms_accepted_at), 'web return (first time): role + 16+ consent written to the account metadata');
       ok(r.calls.welcome && r.calls.welcome.e === 'jane@gmail.com' && r.calls.welcome.t === 'coach', 'web return (first time): welcome email sent');
+      ok(r.calls.welcome && r.calls.welcome.destAtSend === null, 'web return (first time): the page waits for the welcome request before it moves on (PROD-01)');
       ok(!await page.locator('#socialFinishModal.open').count(), 'web return (first time): the modal closed');
     }
     ok(page.errors.length === 0, `web ${sz} ${theme}: no page errors` + (page.errors.length ? ' — ' + page.errors.join(' | ') : ''));
