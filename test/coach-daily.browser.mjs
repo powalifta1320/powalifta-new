@@ -6,6 +6,7 @@
 //      grid opens Bring a block in with it read (WIDE-C02).
 //   3. Today's jobs (Do first, then Your list) are on the first screen at 1440x900 and 1280x720 (WIDE-C03).
 //   4. a new coach's first run: no promise to type a lifter in; step 3 opens a place to write the block now (WIDE-C05).
+//   5. the coach puts a planned day on a date of its week; Today's Still to come reads it (WIDE-C04).
 //   Later sections are added below with the audit ids they prove.
 // Needs a static server on the repo root and playwright-core with a Chromium (test/README.md):
 //   python3 -m http.server 4750 --bind 127.0.0.1 &
@@ -150,7 +151,7 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   const p = await page('coach.html?demo=1&fresh=1');
   const t = await p.evaluate(() => (document.querySelector('.dk-gs') || {}).innerText || '');
   ok('C05 no promise to type a lifter in', !/type them in yourself/i.test(t) && /link, a QR code or an email/.test(t));
-  await click(p, 'button.dk-gs-row', 'first block', 800);
+  await click(p, 'button.dk-gs-row', 'first block', 1200);
   const sheet = await p.evaluate(() => (document.querySelector('.ui-sheet-veil') || {}).innerText || '');
   ok('C05 step 3 opens a place to write the block now (no "invite first" wall)', /Bring your program in/.test(sheet) && /Save as template/.test(sheet) && !/Invite a lifter first/i.test(sheet), sheet.slice(0, 60));
   await p.fill('.ui-sheet-veil textarea.imp-text', 'Week 1\nDay 1\nSquat 3x5 @7\nBench 4x5 @7');
@@ -158,6 +159,39 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   await click(p, '.ui-sheet-veil button', 'Save as template', 600);
   ok('C05 the block written before anyone joined is kept as a template', await p.evaluate(() => (Store.get().programTemplates || []).some(t => (t.payload.weeks || []).length === 1)));
   ok('C05 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+// ---------- 5. WIDE-C04: the coach puts a day on a date; Today's Still to come reads it ----------
+{
+  const p = await page('coach.html?demo=1#programs');
+  await click(p, 'button.po-card', 'Arjun Mehta');
+  await click(p, 'button.dk-seg-btn', 'Week', 600);
+  const before = await p.evaluate(() => { const a = Store.get().athletes.find(x => /Arjun/.test(x.name)); return JSON.stringify((Store.get().programs.find(x => x.athleteId === a.id).weeks || []).map(w => w.days.map(d => d.scheduledDate || '-'))); });
+  // the first day in this week with nothing lifted yet
+  const di = await p.evaluate(() => { const cards = [...document.querySelectorAll('.dp-day')].filter(c => c.offsetParent && !c.classList.contains('is-rest') && !/t-done|t-part/.test(c.className)); return cards.length ? cards[0].getAttribute('data-di') : null; });
+  ok('C04 a day not lifted yet is on screen', di != null, before);
+  await p.click('.dp-day[data-di="' + di + '"] .dp-day-more'); await p.waitForTimeout(300);
+  const menu = await p.evaluate(() => [...document.querySelectorAll('.dk-menu-item')].filter(e => e.offsetParent).map(e => e.innerText.trim()));
+  ok('C04 the day\'s menu offers a date', menu.some(t => /Put on a date|Move to another day/.test(t)), menu.join(' | '));
+  await click(p, '.dk-menu-item', 'Put on a date', 300);
+  const days = await p.evaluate(() => [...document.querySelectorAll('.dk-menu-item')].filter(e => e.offsetParent).map(e => e.innerText.trim()));
+  ok('C04 the seven days of its week are offered', days.length >= 7, days.join(' | '));
+  const todayItem = days.find(t => /\(today\)/.test(t)) || days[0];
+  await click(p, '.dk-menu-item', todayItem, 500);
+  const after = await p.evaluate((di) => { const a = Store.get().athletes.find(x => /Arjun/.test(x.name)); const pr = Store.get().programs.find(x => x.athleteId === a.id); return pr.weeks.map(w => (w.days[+di] || {}).scheduledDate || '').filter(Boolean); }, di);
+  ok('C04 saved on the day the lifter\'s pin uses (scheduledDate)', after.length >= 1, JSON.stringify(after));
+  const toast = await p.evaluate(() => (document.querySelector('.toast') || {}).innerText || '');
+  ok('C04 the toast says where it went, with Undo by key', / is on /.test(toast) && /undoes it/.test(toast), toast);
+  await shot(p, 'c04-after-dated-1440');
+  {
+    // The same field, on today (the week shown above may be next week): Today's Still to come reads it.
+    await p.evaluate((di) => { const a = Store.get().athletes.find(x => /Marcus/.test(x.name)); Store.update(s => { const pr = s.programs.find(x => x.athleteId === a.id); const wk = pr.weeks.find(w => w.days.some(d => !(d.exercises || []).some(e => (e.sets || []).some(x => x.completed)) && (d.exercises || []).length)); const d = wk.days.find(d => !(d.exercises || []).some(e => (e.sets || []).some(x => x.completed)) && (d.exercises || []).length); d.scheduledDate = todayISO(); }); }, di);
+    await p.evaluate(() => { location.hash = '#today'; }); await p.waitForTimeout(900);
+    const tt = await p.evaluate(() => (document.querySelector('.dd-day') || {}).innerText || '');
+    ok('C04 Today\'s Still to come names a lifter put on today (Marcus: not done, not usual today)', /Marcus/.test(tt.split('Still to come')[1] || ''), (tt.split('Still to come')[1] || '').slice(0, 120).replace(/\n/g, ' '));
+  }
+  ok('C04 no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();
 }
 

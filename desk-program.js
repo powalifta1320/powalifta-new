@@ -666,7 +666,7 @@
       if (!o.team && (a3.ex.sets || []).some(isLogged)) return 'logged';
       return isRest(to.D) ? 'rest' : '';
     }
-    if (/^(renameDay|removeDay|moveDay|dupDay|addEx|clearDay)$/.test(op.t)) return dayAt(weeks, op) ? '' : 'stale';
+    if (/^(renameDay|removeDay|moveDay|dupDay|addEx|clearDay|dateDay)$/.test(op.t)) return dayAt(weeks, op) ? '' : 'stale';
     // The Block view's new cell: into a day that's there and isn't a rest day.
     if (op.t === 'insertEx') { var di0 = dayAt(weeks, op); return !di0 ? 'stale' : isRest(di0.D) ? 'rest' : ''; }
     if (op.t === 'addDay' || op.t === 'addRest' || op.t === 'clearWeek') return (weeks || [])[op.wi] ? '' : 'stale';
@@ -742,6 +742,8 @@
         break;
       }
       case 'renameDay': dayAt(weeks, op).D.name = String(op.name || '').slice(0, 60); break;
+      // The day on a date (the same field the lifter's pin writes, athlete.html pinDayToDate: day.scheduledDate), or none.
+      case 'dateDay': { var dD = dayAt(weeks, op).D; if (isIso(op.date)) dD.scheduledDate = op.date; else delete dD.scheduledDate; break; }
       case 'removeDay': weeks[op.wi].days.splice(op.di, 1); break;
       case 'moveDay': if (!moveIn(weeks[op.wi].days, op.di, op.dir)) return false; break;
       case 'dupDay': { var d1 = dayAt(weeks, op).D, uidF = typeof uid === 'function' ? uid : String;
@@ -1671,14 +1673,14 @@
     if (!(d.rest && /^rest$/i.test(String(d.name || '').trim()))) idw.appendChild(badgeEl(s));   // a day named Rest says it once
     // its date and size as one unit, after the status
     var meta = E('span', { class: 'dp-day-meta' });
-    if (s.date) { var dt = E('span', { class: 'dp-day-date' }, fmtDay(s.date)); tip(dt, s.dateKind === 'done' ? 'The day it was lifted' : 'The day ' + first((athleteOf(aid) || {}).name) + ' pinned it to'); meta.appendChild(dt); }
+    if (s.date) { var dt = E('span', { class: 'dp-day-date' }, fmtDay(s.date)); tip(dt, s.dateKind === 'done' ? 'The day it was lifted' : 'The day it is on (set by you or ' + first((athleteOf(aid) || {}).name) + '). Change it in this day\'s ⋯'); meta.appendChild(dt); }
     if (!d.rest && s.sets) meta.appendChild(sumEl(s, aid));
     if (meta.firstChild) idw.appendChild(meta);
     hd.appendChild(idw);
     var more = E('button', { type: 'button', class: 'dp-day-more', 'aria-label': (d.name || 'Day') + ' options', 'aria-haspopup': 'menu', 'aria-expanded': 'false', html: IC.more });
     tip(more, 'Duplicate, move, rest day, clear');
     hold(more);
-    more.addEventListener('click', function (e) { e.stopPropagation(); if (commitOpen()) dkPopMenu(more, dayMenu(aid, wi, d.idx), { alignRight: true }); });
+    more.addEventListener('click', function (e) { e.stopPropagation(); if (commitOpen()) dkPopMenu(more, dayMenu(aid, wi, d.idx, env), { alignRight: true }); });
     hd.appendChild(more);
     card.appendChild(hd);
     if (d.rest) {
@@ -1692,10 +1694,13 @@
     card.appendChild(addExBtn({ aid: aid, wi: wi, di: d.idx, dayId: D.id, dayName: d.name || 'Day ' + (d.idx + 1), dayKey: d.key }));
     return card;
   }
-  function dayMenu(aid, wi, di) {
+  function dayMenu(aid, wi, di, env) {
     var prog = progOf(aid), W = prog.weeks[wi], D = W.days[di], items = [];
     var lg = (D.exercises || []).some(function (e) { return (e.sets || []).some(isLogged); });
     var rest = isRest(D), base = { wi: wi, di: di, dayId: D.id };
+    // The coach puts the day on a date of its week (WIDE-C04): Today's "Still to come" and the lifter's Train read it.
+    var st = env && env.starts && isIso(env.starts[wi]) ? env.starts[wi] : null;
+    if (!rest && st && !lg) items.push({ label: isIso(d10(D.scheduledDate)) ? 'Move to another day…' : 'Put on a date…', run: function () { openDayDate(aid, wi, di, st); } });
     items.push({ label: 'Duplicate', run: function () { run(Object.assign({ t: 'dupDay', label: 'Duplicate ' + (D.name || 'the day') }, base), { scope: 'all' }); } });
     if (di > 0) items.push({ label: 'Move up', run: function () { run(Object.assign({ t: 'moveDay', dir: -1, label: 'Move ' + (D.name || 'the day') }, base), { scope: 'all' }); } });
     if (di < W.days.length - 1) items.push({ label: 'Move down', run: function () { run(Object.assign({ t: 'moveDay', dir: 1, label: 'Move ' + (D.name || 'the day') }, base), { scope: 'all' }); } });
@@ -1712,6 +1717,24 @@
       say((D.name || 'Day') + ' removed. ' + undoKey() + ' brings it back');
     } });
     return items;
+  }
+
+  // The seven days of the week it is in, and No date: one click puts it there (Undo takes it back).
+  function openDayDate(aid, wi, di, st) {
+    var prog = progOf(aid), D = prog && prog.weeks[wi] && prog.weeks[wi].days[di];
+    if (!D) return;
+    var cur = isIso(d10(D.scheduledDate)) ? d10(D.scheduledDate) : '', today = typeof todayISO === 'function' ? todayISO() : '';
+    var items = [];
+    for (var k = 0; k < 7; k++) (function (iso) {
+      items.push({ label: fmtDay(iso) + (iso === today ? ' (today)' : ''), hint: iso === cur ? 'Now' : '', run: function () {
+        if (iso === cur) return;
+        var r = run({ t: 'dateDay', wi: wi, di: di, dayId: D.id, date: iso, label: (D.name || 'The day') + ' to ' + fmtDay(iso) }, { scope: 'all' });
+        if (r && r.ok) say((D.name || 'The day') + ' is on ' + fmtDay(iso) + '. ' + first((athleteOf(aid) || {}).name) + ' sees it on that day. ' + undoKey() + ' undoes it');
+      } });
+    })(isoAdd(st, k));
+    if (cur) items.push('-', { label: 'No date', run: function () { var r = run({ t: 'dateDay', wi: wi, di: di, dayId: D.id, date: null, label: 'Take ' + (D.name || 'the day') + ' off its date' }, { scope: 'all' }); if (r && r.ok) say((D.name || 'The day') + ' has no date now. ' + undoKey() + ' undoes it'); } });
+    var card = document.querySelector('.dp-day[data-di="' + di + '"] .dp-day-more') || document.activeElement;
+    dkPopMenu(card, items, { alignRight: true });
   }
 
   /* ---------- an exercise: its title row, its lines on the day's grid, + Set, the cue ---------- */

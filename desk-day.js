@@ -609,7 +609,7 @@
     var meet = T.meet.length ? '<span class="dd-tt-meet"><i aria-hidden="true">' + ic('trophy') + '</i>' + esc(plural(T.meet.length, 'lifter') + ' competing today: ' + mn.slice(0, 4).join(', ') + (mn.length > 4 ? ' +' + (mn.length - 4) : '')) + '</span>' : '';
     return '<div class="cl-sh dd-sh"><h2>Training today</h2><span class="dd-sh-m">' + esc(dateLong(T.today)) + '</span></div>' +
       '<div class="cl-card dd-tt' + (o.rise || '') + '"><div class="dd-tt-cols">' + cols + '</div>' +
-      '<p class="dd-foot">' + meet + '<span>Still to come counts a session pinned to today, or the day they have trained on 3 of the last 4 weeks.</span></p></div>';
+      '<p class="dd-foot">' + meet + '<span>Still to come counts a session put on today (by you in Programs, or by them), else the day they have trained on 3 of the last 4 weeks.</span></p></div>';
   }
   // This week: the next 7 days, a column a day.
   function agItemHtml(it) {
