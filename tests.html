@@ -9780,6 +9780,37 @@ test('↑ / ↓ steps and their limits', () => {
   eq(DPg.stepCell('f', 'tempo 3-1-0', 1), null, 'set fields don’t step');
   eq(DPg.stepCell('l', '', 1, { est: 102.5, show: (x) => x }), '102.5', 'RPE only: steps from what their max points to');
 });
+test('the week sheet’s RPE or % cell: a % is the load, the rest the effort', () => {
+  const ctx = { unit: 'kg', toKg: (v) => v, maxKg: 200, main: true };
+  const kg = { count: 3, g: { weight: 160, reps: 5, rpe: 7.5, rpeHi: null, rir: false, pct: null } };
+  let p = DPg.planEffort(kg, '@8', ctx).patch; eq(p.rpe, 8); eq(p.weight, undefined, 'an effort alone leaves a typed load');
+  p = DPg.planEffort(kg, '75%', ctx).patch; eq(p.pct, 75); eq(p.weight, 150, 'the load fills from the max'); eq(p.rpe, null, 'no effort typed: none');
+  p = DPg.planEffort(kg, '70-75% @7', ctx).patch; eq(p.pct, 70); eq(p.pctHi, 75); eq(p.rpe, 7);
+  p = DPg.planEffort(kg, '72,5%', ctx).patch; eq(p.pct, 72.5, 'a decimal comma');
+  const pc = { count: 3, g: { weight: 140, reps: 4, rpe: null, rir: false, pct: 70 } };
+  assert(DPg.planEffort(pc, '70%', ctx).none, 'the same %: nothing');
+  p = DPg.planEffort(pc, '8', ctx).patch; eq(p.rpe, 8); eq(p.pct, null, 'a % line typed without one goes back to RPE'); eq(p.weight, 0, 'its load from the % goes with it');
+  assert(DPg.planEffort(kg, 'heavy', ctx).error && DPg.planEffort(kg, '75% heavy', ctx).error, 'what doesn’t read says so');
+  eq(DPg.stepEffort('70% @7', 1, { unit: 'kg' }), '72.5% @7', '↑ on a %: the % moves');
+  eq(DPg.stepEffort('@8', -1, {}), '@7.5');
+});
+test('the overview’s due chip: the day before the week to write starts', () => {
+  const a = DPg.dueOf('2026-12-14', '2026-12-09'); eq(a.when, 'this', 'due Sunday 13th: this week'); assert(/^Due \S+$/.test(a.text) && a.tone === '', a.text);
+  const b = DPg.dueOf('2026-12-21', '2026-12-09'); eq(b.when, 'later', 'due the Sunday after: later');
+  const c = DPg.dueOf('2026-12-07', '2026-12-09'); eq(c.text, 'Due today', 'a week already started: due today'); eq(c.tone, 'warn');
+  eq(DPg.dueOf(null, '2026-12-09'), null, 'no start date: no due day');
+});
+test('"The block": each week’s top set and hard sets per lift', () => {
+  const w1 = dpWeek(1, [dpDay('S', [dpEx('squat', [dpSet({ weight: 0, reps: 3, rpe: 8 }), dpSet({ weight: 155, reps: 5, rpe: 7 }), dpSet({ weight: 155, reps: 5, rpe: 6 })]),
+    dpEx('squat', [dpSet({ weight: 170, reps: 4, rpe: 7 })], { variant: 'Paused' })]), dpDay('B', [dpEx('bench', [dpSet({ pct: 75, weight: 0, reps: 5, rpe: 8 })])])]);
+  const w2 = dpWeek(2, [dpDay('S', [dpEx('squat', [dpSet({ weight: 190, reps: 3, rpe: 8.5 })])])]);
+  const S = DPg.blockSum([w1, w2], { maxKg: (L) => L === 'bench' ? 100 : 200, estKg: (ex, g) => g.reps === 3 ? 182.5 : 0 });
+  eq(S.lifts.join(), 'squat,bench', 'only the lifts the block has, in order');
+  eq(S.weeks[0].squat.top, 182.5, 'the competition lift’s top set: an RPE-only top set from the max'); assert(S.weeks[0].squat.est, 'marked as an estimate');
+  eq(S.weeks[0].squat.hard, 3, 'hard sets: RPE 7 and up, every variant');
+  eq(S.weeks[0].bench.top, 75, 'a % from the max');
+  eq(S.weeks[1].squat.top, 190); assert(!S.weeks[1].squat.est); eq(S.weeks[1].bench, undefined, 'no bench that week');
+});
 test('one edit path: mutate keeps ids, carries rxOf, refuses what it must', () => {
   const mk = () => [dpWeek(1, [dpDay('Squat Day', [dpEx('squat', [dpSet({ id: 'a', weight: 185, reps: 3, rpe: 8.5, tempo: '3-1-0', pause: 2 }), dpSet({ id: 'b', weight: 160, reps: 5, rpe: 7.5, rpeHi: 8 }), dpSet({ id: 'c', weight: 160, reps: 5, rpe: 7.5, rpeHi: 8 })], { id: 'EX' })])])];
   let W = mk();

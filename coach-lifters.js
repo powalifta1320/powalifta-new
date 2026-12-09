@@ -3,9 +3,11 @@
    urgent jobs, the first fix in red), Your team (Roster in four lanes, Training, Effort, Strength, Meets,
    Where everyone is, the business line), then Your list (every other job, one list, tabs by kind).
    Lifters (laptop, desk.js deskRenderRoster hands over; ?oldroster=1 keeps the old board, the Calendar
-   stays its own mode): tabs (Check on, Meet soon, Pain, Quiet, All; a tab is a saved view with an
-   address), New lifters as one row, a view's picture, each row a face, a line and one number, beside one
-   lifter's summary (the total, the three lifts, training / effort / bodyweight tiles, the meet, their words).
+   stays its own mode), 9 Dec as the website's coach desk draws it (coach-preview/desk/lifters.html): a toolbar
+   (‹ n of N ›, List | Table | Calendar, the lifter's Contact, Message and the one crimson), the list (a view
+   menu, Add a lifter, the search, lanes that fold, rows of face, name, total, reason, change) beside one
+   lifter's page (face, name, three facts; Overview · Training · Progress · Meets · Notes), or everyone
+   compared (Table), or a new coach's first run with a faded Example. Its styles: desk-lifters.css.
    iPhone (html.native) and phone web: the Lifters tab is the team tiles, Do first and the groups; a lifter
    pushes in (section[data-pane="lifter"]). Wide screens (the iPhone Duo open, iPad, 700 px and up) show
    the list and the lifter side by side.
@@ -456,12 +458,9 @@
 
   /* ---------- the desk, v3 (2 Nov): Lifters' tabs, a view's line, the team's lanes and season, the business line ----------
      Pure over the rows (app.js deskRows, as dkAugment leaves them) and the data passed in: unit-tested in tests.html. */
-  // Lifters' tabs, in order. A tab is a saved view (app.js DESK_VIEWS) with an address, #roster?view=<key>; All is no view.
-  // New this month and Wins (the rail's other views) show as one more tab, with an ×, while one is chosen.
-  var TABS = [{ key: 'need', label: 'Need you' }, { key: 'meet', label: 'Meet soon' }, { key: 'pain', label: 'Pain' }, { key: 'quiet', label: 'Quiet' }, { key: null, label: 'All' }];
+  // A view is a saved list (app.js DESK_VIEWS) with an address, #roster?view=<key>; Everyone is no view.
   // #roster?view=check (the tab's first name) and ⌘K's Needs me land on Need you (app.js DESK_VIEW_ALIAS).
   function viewKey(k) { return typeof deskViewKey === 'function' ? deskViewKey(k) : (k === 'check' || k === 'needs' ? 'need' : k || null); }
-  var EXTRA_TABS = { 'new': 'New this month', wins: 'Wins' };
   var QUIETISH = /^(quiet|never|missed)$/;
   function quietView(r) { var st = r.status || {}; return st.ago == null ? !!st.program : st.ago >= 7; }
   function viewMatch(key, r, now) {
@@ -1566,62 +1565,153 @@
   }
 
   /* =====================================================================================
-     LIFTERS (laptop): the list beside the lifter.
+     LIFTERS (laptop, 9 Dec: the website's coach desk is the spec, coach-preview/desk/lifters.html). One window:
+       the toolbar   ‹ n of N ›, List | Table | Calendar; on the right the open lifter's Contact, Message and the screen's
+                     one crimson (their fix). Scrolled down the page, the lifter's name sits in it.
+       the list      never hides: the view's name and count as a menu (Everyone, Need you, Meet ≤ 8 wk, Pain, Quiet 7d+,
+                     New this month, Wins), Add a lifter, the search; the lanes (Need you, Peaking, On plan, Quiet) fold
+                     to a line; a row is the face, the name, the total e1RM, the reason in its kind's colour and the
+                     4-week change (inside a view, the view's own number). Program and Message on the row under the
+                     pointer and the open one. New lifters' row, a view's picture and several picked keep their places.
+       the page      the face and the name, three facts (the block, the bodyweight against the class, the meet), then
+                     Overview · Training · Progress · Meets · Notes. Flat sections on hairlines, no card in a card.
+       the table     everyone compared, one row each (Table), a click opens them in the list.
+     A coach with nobody yet gets the first-run: the steps, the one crimson (add a lifter) and a faded Example of the list
+     and a page beside it, labelled as one. Everything comes from the rows the desk already reads (desk.js dkRowsFresh).
      ===================================================================================== */
-  // The tabs (Check on · Meet soon · Pain · Quiet · All, each with its count; New this month or Wins as one more, with
-  // an ×, while the rail chose it). One control for Lifters and Today's list: .cl-tabs. key → data-tab (All: '').
-  // Roving focus (the ARIA tabs pattern): the chosen tab takes Tab, the arrows move along the row.
+  // Today's list tabs (a count in each, roving focus: the chosen tab takes Tab, the arrows move along the row).
   function tabBtn(key, label, count, on, extra) {
     return '<button type="button" class="cl-tab' + (on ? ' on' : '') + (extra ? ' is-extra' : '') + '" role="tab" aria-selected="' + (on ? 'true' : 'false') + '" tabindex="' + (on ? '0' : '-1') + '" data-tab="' + esc(key || '') + '"' +
       (extra ? ' aria-label="' + esc(label + ', ' + count + '. Clear it') + '"' : '') + '><span>' + esc(label) + '</span><em>' + count + '</em>' + (extra ? ic('x', 2.2) : '') + '</button>';
   }
-  function liftersTabsHtml(M) {
-    var C = M.counts || clTabCounts(M.rows), v = M.view;
-    var html = TABS.map(function (t) { return tabBtn(t.key, t.label, t.key ? C[t.key] : C.all, (v || null) === t.key); }).join('');
-    if (v && EXTRA_TABS[v]) html += tabBtn(v, EXTRA_TABS[v], C[v], true, true);
-    return '<div class="cl-tabs" role="tablist" aria-label="Show">' + html + '</div>';
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  var LF_MODE_KEY = 'powa-lifters-mode', LF_FOLD_KEY = 'powa-lifters-fold';
+  var LF_TABS = [['overview', 'Overview'], ['training', 'Training'], ['progress', 'Progress'], ['meets', 'Meets'], ['notes', 'Notes']];
+  var LF_IC = {
+    left: '<path d="m15 6-6 6 6 6"/>',
+    right: '<path d="m9 6 6 6-6 6"/>',
+    down: '<path d="m6 9 6 6 6-6"/>',
+    add: '<circle cx="10" cy="8" r="3.6"/><path d="M3.5 19.5a6.5 6.5 0 0 1 11.6-4"/><path d="M18.5 13.5v6M15.5 16.5h6"/>',
+    card: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="11" r="2"/><path d="M5.8 16a2.9 2.9 0 0 1 5.4 0M14 10h4M14 13.5h3"/>',
+    prog: '<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 9.5h16M9.5 9.5V20"/>',
+    msg: IC.msg
+  };
+  function lfIc(k, w) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (LF_IC[k] || IC[k] || '') + '</svg>'; }
+  function lfMode() { if (!S.mode) S.mode = lsGet(LF_MODE_KEY) === 'table' ? 'table' : 'list'; return S.mode; }
+  function lfFold() { if (!S.fold) { try { S.fold = JSON.parse(lsGet(LF_FOLD_KEY) || '{}') || {}; } catch (e) { S.fold = {}; } } return S.fold; }
+  function views() {
+    var list = typeof DESK_VIEWS !== 'undefined' ? DESK_VIEWS : [{ key: 'need', label: 'Need you' }, { key: 'meet', label: 'Meet soon' }, { key: 'pain', label: 'Pain' }, { key: 'quiet', label: 'Quiet' }, { key: 'new', label: 'New this month' }, { key: 'wins', label: 'Wins' }];
+    return [{ key: null, label: 'Everyone' }].concat(list);
   }
-  function deskHeadHtml(M) {
-    var cal = typeof dkSetRMode === 'function' && typeof dsPaintCalendar === 'function';
-    return '<header class="cl-head">' +
-      '<div class="cl-hrow"><h1 class="cl-h1">Lifters<span class="cl-h1n">' + M.rows.length + '</span></h1>' +
-        '<label class="cl-search">' + ic('search') + '<input class="cl-q" type="search" placeholder="Find a lifter" aria-label="Find a lifter" autocomplete="off" spellcheck="false" value="' + esc(S.q) + '"><kbd>/</kbd></label>' +
-        (cal ? '<button type="button" class="cl-ibtn cl-calbtn" data-cal aria-label="Calendar: every block and meet" data-tip="The season: every block and meet">' + ic('cal') + '</button>' : '') + '</div>' +
-      liftersTabsHtml(M) + '</header>';
+  function viewLabel(key) { var v = views().filter(function (x) { return (x.key || null) === (key || null); })[0]; return v ? v.label : 'Everyone'; }
+  // The colour of a row's reason (and the Also line's words): its kind, one colour a row at most.
+  var LF_KIND = { pain: 'pain', bw: 'bw', meet: 'meet', warn: 'warn', msg: 'msg' };
+  function lfKind(it) { return it ? LF_KIND[jobText(it).tone] || '' : ''; }
+  function kg0(v) { return Math.round(kgShow(v)); }
+  function signed(v, u) { var x = Math.round(kgShow(v) * 10) / 10; return (x > 0 ? '+' : x < 0 ? '−' : '') + num(Math.abs(x)) + (u ? ' ' + u : ''); }
+  function totalOf(r) { var v = r.total && r.total.values && r.total.values.length ? r.total.values[r.total.values.length - 1] : null; return Number(v) > 0 ? v : null; }
+  // The rows the list shows, in its order: a folded lane keeps its line and drops its rows (J and K skip them).
+  function orderOf(M) {
+    var ids = [], F = lfFold();
+    M.groups.forEach(function (g) { if (g.title && F[g.key]) return; g.rows.forEach(function (r) { ids.push(r.athlete.id); }); });
+    return ids;
   }
-  // A row: the face (its ring is the lifter's lane, pain in coral), the name, one line, the 4-week strength change.
-  // Inside a view the line answers the view's question (clViewLine). The whole line is the row's tooltip.
-  function deskRowHtml(r, o, M) {
-    var a = r.athlete, top = M ? clTopJob(r, M.jobs) : null, vn = M && M.view ? clViewNumber(r, M.view) : null, meetV = !!vn;
-    var n = vn || clNumber(r), nUnit = vn ? n.unit : (n.tone !== 'none' ? unit() : '');
-    var line = (M && M.view && clViewLine(r, M.view)) || clLine(r, top);
-    var ring = clRingOf(r), sel = o.sel === a.id, picked = !!S.picked[a.id], picking = pickCount() > 0;
-    // Several picked to message at once (the box over the face: on hover and focus, always while any are picked; X picks
-    // the focused row, Shift for a range). The option's checked state is the pick, independent of the one open.
-    return '<button type="button" class="cl-row' + (sel ? ' is-sel' : '') + (picked ? ' is-picked' : '') + '" data-id="' + esc(a.id) + '" role="option" aria-selected="' + (sel ? 'true' : 'false') + '"' + (picking ? ' aria-checked="' + picked + '"' : '') + ' tabindex="' + (sel ? '0' : '-1') + '" title="' + esc(a.name + ': ' + (meetV ? n.title + ' · ' : '') + line) + '">' +
+  function inGroup(M, id) { for (var i = 0; i < M.groups.length; i++) if (M.groups[i].rows.some(function (r) { return r.athlete.id === id; })) return M.groups[i]; return null; }
+  // The open lifter always shows: their lane unfolds.
+  function unfoldFor(M, id) { var g = id ? inGroup(M, id) : null; if (g && g.title && lfFold()[g.key]) { delete S.fold[g.key]; lsSet(LF_FOLD_KEY, JSON.stringify(S.fold)); } }
+
+  /* ---------- the toolbar ---------- */
+  function lfTbHtml(M, r, P) {
+    var rows = M.rows.length, mode = lfMode(), left = '', right = '';
+    if (rows) {
+      var i = r ? (S.order || []).indexOf(r.athlete.id) : -1, n = (S.order || []).length;
+      if (mode === 'list') left += '<span class="lf-pos"><button type="button" class="lf-ib" data-lf="prev" aria-label="Previous lifter" data-tip="Previous lifter" data-kbd="K"' + (n < 2 ? ' disabled' : '') + '>' + lfIc('left', 2.2) + '</button>' +
+        '<span class="lf-pos-n" aria-live="polite">' + (i >= 0 ? (i + 1) + ' of ' + n : n + (n === 1 ? ' lifter' : ' lifters')) + '</span>' +
+        '<button type="button" class="lf-ib" data-lf="next" aria-label="Next lifter" data-tip="Next lifter" data-kbd="J"' + (n < 2 ? ' disabled' : '') + '>' + lfIc('right', 2.2) + '</button></span>';
+      var cal = typeof dkSetRMode === 'function' && typeof dsPaintCalendar === 'function';
+      left += '<span class="dk-seg lf-mode" role="radiogroup" aria-label="Show">' + [['list', 'List'], ['table', 'Table']].concat(cal ? [['cal', 'Calendar']] : []).map(function (x) {
+        var on = x[0] === mode;
+        return '<button type="button" class="dk-seg-btn' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" tabindex="' + (on ? '0' : '-1') + '" data-lf="' + x[0] + '"' + (x[0] === 'cal' ? ' data-tip="The season: every block and meet"' : x[0] === 'table' ? ' data-tip="Everyone compared" data-kbd="V"' : ' data-kbd="V"') + '>' + x[1] + '</button>';
+      }).join('') + '</span>';
+    }
+    if (!rows) right = '<button type="button" class="dk-btn is-primary lf-b" data-lf="add">Add your first lifter…</button>';
+    else if (mode === 'table') {
+      var need = M.rows.filter(function (x) { return clLaneKey(x) === 'need'; }).length;
+      if (need) right = '<button type="button" class="dk-btn is-primary lf-b" data-lf="goneed">Go through the ' + need + ' who need you</button>';
+    } else if (r && P) {
+      var a = r.athlete, nm = first(a.name);
+      if (a.email || a.instagram) right += '<button type="button" class="dk-btn lf-b lf-ct" data-lf="contact" aria-haspopup="menu" aria-expanded="false" aria-label="Contact ' + esc(nm) + '" data-tip="Their email and Instagram">' + lfIc('card') + '<span>Contact ' + esc(nm) + '</span>' + lfIc('down', 2.2) + '</button>';
+      if (P.fix && P.fix.k !== 'msg') right += '<button type="button" class="dk-btn lf-b" data-lf="msg" data-kbd="R">Message</button>';
+      right += '<button type="button" class="dk-btn is-primary lf-b" data-lf="fix">' + esc(P.fix.label) + '</button>';
+    }
+    return '<div class="lf-tb" role="toolbar" aria-label="Lifters">' + '<div class="lf-tb-l">' + left + '</div>' +
+      '<p class="lf-tb-name" aria-hidden="true">' + (r && mode === 'list' ? esc(r.athlete.name) : '') + '</p>' + '<div class="lf-tb-r">' + right + '</div></div>';
+  }
+  function paintTb(wrap) {
+    var tb = wrap && wrap.querySelector('.lf-tb'); if (!tb) return;
+    var pg = wrap.querySelector('#clPage'), r = pg && pg._r && lfMode() === 'list' ? pg._r : null;
+    var had = document.activeElement && tb.contains(document.activeElement) ? document.activeElement.getAttribute('data-lf') : null;
+    tb.outerHTML = lfTbHtml(wrap._clM || model({ reuse: true }), r, pg ? pg._P : null);
+    if (had) { var b = wrap.querySelector('.lf-tb [data-lf="' + had + '"]'); if (b && !b.disabled) b.focus({ preventScroll: true }); }
+  }
+
+  /* ---------- the list ---------- */
+  function lfHeadHtml(M) {
+    var v = M.view, n = v ? (M.counts[v] != null ? M.counts[v] : M.inView.length) : M.rows.length, label = viewLabel(v);
+    return '<div class="lf-lhw"><div class="lf-lh' + (label.length > 12 ? ' is-long' : '') + '"><h2 class="lf-lh-t"><button type="button" class="lf-v" data-lf="views" aria-haspopup="menu" aria-expanded="false" aria-label="' + esc(label + ', ' + n + '. Show another list') + '">' +
+      '<span class="vt">' + esc(label) + '</span><span class="n">' + n + '</span>' + lfIc('down', 2.2) + '</button></h2>' +
+      '<button type="button" class="lf-ib lf-add" data-lf="add" aria-label="Add a lifter" data-tip="Add a lifter">' + lfIc('add') + '</button></div>' +
+      '<label class="dk-search lf-find">' + ic('search') + '<input class="cl-q" type="search" placeholder="Search lifters" aria-label="Search lifters" autocomplete="off" spellcheck="false" value="' + esc(S.q) + '"' + (M.rows.length ? '' : ' disabled') + '><kbd aria-hidden="true">/</kbd></label></div>';
+  }
+  // A row: the face, the name and the total on line one; the reason (its kind's colour) and the 4-week change under them.
+  // In Meet, Pain and Quiet the number is the view's own (the countdown, the score, the days quiet).
+  function lfRowHtml(r, M) {
+    var a = r.athlete, top = clTopJob(r, M.jobs), vn = M.view ? clViewNumber(r, M.view) : null;
+    var line = (M.view && clViewLine(r, M.view)) || clLine(r, top), kind = top ? lfKind(top) : '';
+    // Inside a view the line is the view's answer, and so is its colour: the meet gold (over the class blue), pain, quiet plain.
+    if (M.view === 'pain' && (r.reasons || []).some(function (x) { return x.type === 'pain'; })) kind = 'pain';
+    else if (M.view === 'meet' && r.meet) kind = r.bw && r.bw.over > 0 ? 'bw' : 'meet';
+    else if (M.view === 'quiet') kind = '';
+    var sel = S.sel === a.id, picked = !!S.picked[a.id], picking = pickCount() > 0;
+    var tv = '', nv = '';
+    if (vn) tv = vn.tone === 'none' ? '' : '<span class="lf-tv" title="' + esc(vn.title) + '"><b>' + esc(vn.text) + '</b>' + (vn.unit ? '<i>' + esc(vn.unit) + '</i>' : '') + '</span>';
+    else {
+      var t = totalOf(r), d = r.total ? r.total.delta : null;
+      if (t) tv = '<span class="lf-tv" title="Total e1RM"><b>' + kg0(t) + '</b><i>' + esc(unit()) + '</i></span>';
+      if (t && d != null) { var dv = Math.round(kgShow(d)); nv = '<span class="lf-nv' + (dv < 0 ? ' down' : '') + '" title="' + esc((dv > 0 ? '+' : '') + dv + ' ' + unit() + ' of total e1RM in four weeks') + '">' + (dv > 0 ? '+' : dv < 0 ? '−' : '') + Math.abs(dv) + ' ' + esc(unit()) + '</span>'; }
+    }
+    return '<div class="cl-row lf-r' + (sel ? ' is-sel' : '') + (picked ? ' is-picked' : '') + '" data-id="' + esc(a.id) + '" role="option" aria-selected="' + sel + '"' + (picking ? ' aria-checked="' + picked + '"' : '') + ' tabindex="' + (sel ? '0' : '-1') + '" title="' + esc(a.name + ': ' + (vn ? vn.title + ' · ' : '') + line) + '">' +
       '<span class="cl-pick" aria-hidden="true">' + ic('check', 3) + '</span>' +
-      '<span class="cl-face' + (ring ? ' ring-' + ring : '') + '">' + avHtml(a) + '</span>' +
-      '<span class="cl-main"><span class="cl-name">' + esc(a.name) + (r.live ? '<i class="cl-live" title="Training right now"></i>' : '') + '</span><span class="cl-line"><span class="cl-lt">' + esc(line) + '</span></span></span>' +
-      '<span class="cl-end"><span class="cl-n t-' + n.tone + '" title="' + esc(n.title) + '"><b>' + esc(n.text) + '</b>' + (nUnit ? '<small>' + esc(nUnit) + '</small>' : '') + '</span></span></button>';
+      '<span class="cl-face">' + avHtml(a) + '</span>' +
+      '<span class="lf-nm">' + esc(a.name) + (r.live ? '<i class="cl-live" title="Training right now"></i>' : '') + '</span>' + tv +
+      '<span class="lf-rs' + (kind ? ' k-' + kind : '') + '">' + esc(line) + '</span>' + nv +
+      '<span class="lf-ra"><button type="button" class="lf-ib" data-lf="rprog" tabindex="-1" aria-label="' + esc('Open ' + first(a.name) + '’s program') + '" data-tip="Their program" data-kbd="P">' + lfIc('prog') + '</button>' +
+      '<button type="button" class="lf-ib" data-lf="rmsg" tabindex="-1" aria-label="' + esc('Message ' + first(a.name)) + '" data-tip="Message" data-kbd="R">' + lfIc('msg') + '</button></span></div>';
   }
-  function deskGroupsHtml(M) {
+  function lfGroupsHtml(M) {
+    if (!M.rows.length) return '<p class="lf-none">No lifters yet. Everyone you coach will be listed here, the ones who need you first.</p>' + exampleListHtml();
     if (!M.groups.length) {
       if (S.q) {
         var all = M.rows.filter(function (r) { return String(r.athlete.name).toLowerCase().indexOf(S.q.toLowerCase()) >= 0; }).length;
-        return '<p class="cl-none">No one called “' + esc(S.q) + '”' + (M.view ? ' here' : '') + (M.view && all ? '. <button type="button" class="cl-link" data-tab="">Search everyone (' + all + ')</button>' : '') + '</p>';
+        return '<div class="lf-none"><p>Nobody called “' + esc(S.q) + '”' + (M.view ? ' in ' + esc(viewLabel(M.view)) : '') + '.</p>' + (M.view && all ? '<button type="button" class="dk-btn dk-btn-sm" data-tab="">Search everyone (' + all + ')</button>' : '<button type="button" class="dk-btn dk-btn-sm" data-lf="clearq">Clear the search</button>') + '</div>';
       }
-      return '<p class="cl-none">' + (M.view === 'pain' ? 'Nobody in pain.' : M.view === 'quiet' ? 'Nobody quiet for a week.' : M.view === 'meet' ? 'No meets in the next 8 weeks.' : M.view === 'need' ? 'Nobody needs you right now.' : 'No lifters here.') + '</p>';
+      return '<div class="lf-none"><p>' + (M.view === 'pain' ? 'Nobody in pain.' : M.view === 'quiet' ? 'Nobody quiet for a week.' : M.view === 'meet' ? 'No meets in the next 8 weeks.' : M.view === 'need' ? 'Nobody needs you right now.' : 'Nobody here right now.') + '</p><button type="button" class="dk-btn dk-btn-sm" data-tab="">Show everyone</button></div>';
     }
-    return M.groups.map(function (g, gi) {
-      return '<div class="cl-grp" data-grp="' + esc(g.key) + '">' + (g.title ? '<h2 class="cl-gh">' + esc(g.title) + ' <span>' + g.rows.length + '</span>' + (gi === 0 ? '<span class="cl-gh-end">4-week change</span>' : '') + '</h2>' : '') +
-        '<div class="cl-list">' + g.rows.map(function (r) { return deskRowHtml(r, { sel: S.sel }, M); }).join('') + '</div></div>';
+    var F = lfFold();
+    return M.groups.map(function (g) {
+      var shut = !!(g.title && F[g.key]);
+      var head = g.title ? '<button type="button" class="lf-gh" data-lf="fold" data-g="' + esc(g.key) + '" aria-expanded="' + !shut + '">' + esc(g.title) + ' <span class="n">' + g.rows.length + '</span>' + lfIc('down', 2.2) + '</button>' : '';
+      return '<div class="cl-grp lf-g' + (shut ? ' is-shut' : '') + '" data-grp="' + esc(g.key) + '" role="group" aria-label="' + esc((g.title || viewLabel(M.view)) + ', ' + g.rows.length) + '">' + head +
+        (shut ? '' : '<div class="cl-list">' + g.rows.map(function (r) { return lfRowHtml(r, M); }).join('') + '</div>') + '</div>';
     }).join('');
   }
-  /* A view's picture, small, at the top of its list: the faces on one track. Meet soon: the next 8 weeks, each face at
-     its meet. Quiet: days since the last session. Pain: the score out of 10 (a check-in with no score sits at its own
-     mark, before 0). Faces that would touch step up a tier; past two tiers they fold into "+n". */
+
+  /* ---------- a view's picture, small, at the top of its list ---------- */
+  /* Meet soon: the next 8 weeks, each face at its meet. Quiet: days since the last session. Pain: where it hurts and the
+     score. Faces that would touch step up a tier; past two tiers they fold into "+n". */
   function trackHtml(o) {
-    var W = 320, face = 26, marks = o.marks.slice().sort(function (a, b) { return a.x - b.x; });
+    var W = 280, face = 26, marks = o.marks.slice().sort(function (a, b) { return a.x - b.x; });
     var placed = [], tiers = [-1e9, -1e9];
     marks.forEach(function (m) {
       var px = m.x * W, t = px - tiers[0] >= face + 2 ? 0 : px - tiers[1] >= face + 2 ? 1 : -1;
@@ -1652,7 +1742,7 @@
       var parts = rows.map(function (r) { var pb = painBits(r.status || {}); return { r: r, t: pb ? pb.part + (pb.sev != null ? ' ' + pb.sev + '/10' : '') : 'On the check-in' }; });
       head = '<b>' + rows.length + '</b><span>in pain</span>';
       body = '<div class="cl-pchips">' + parts.map(function (x) {
-        return '<button type="button" class="cl-pchip" data-pick="' + esc(x.r.athlete.id) + '" title="' + esc(x.r.athlete.name + ': ' + x.t) + '"><span class="cl-face ring-pain">' + avHtml(x.r.athlete) + '</span><span>' + esc(x.t) + '</span></button>';
+        return '<button type="button" class="cl-pchip" data-pick="' + esc(x.r.athlete.id) + '" title="' + esc(x.r.athlete.name + ': ' + x.t) + '"><span class="cl-face">' + avHtml(x.r.athlete) + '</span><span>' + esc(x.t) + '</span></button>';
       }).join('') + '</div>';
       aria = rows.length + ' in pain: ' + parts.map(function (x) { return first(x.r.athlete.name) + ', ' + x.t; }).join('; ');
     } else {
@@ -1666,8 +1756,7 @@
   }
   // New lifters on the laptop: one slim row at the top of the list ("2 new lifters waiting · Jonas, Mia ›"). One
   // application opens its sheet straight away (clients-ui.js openLead); more, or a join request, open them as a list
-  // (coach.html newLiftersSheet: the same rows the phone shows, each line held to two). coach.html fillNewLifters
-  // draws it into .nl-slot, now and whenever the join requests come in.
+  // (coach.html newLiftersSheet). coach.html fillNewLifters draws it into .nl-slot, now and whenever the requests come in.
   function newLiftersRowHtml(reqs, apps) {
     reqs = reqs || []; apps = apps || [];
     var n = reqs.length + apps.length;
@@ -1678,52 +1767,360 @@
     return '<button type="button" class="cl-newl" data-newl aria-label="' + esc(what + ': ' + names.join(', ') + '. Read them') + '">' +
       '<span class="cl-stack">' + faces + '</span><span class="cl-newl-t"><b>' + esc(what) + '</b><span> · ' + esc(namesList(names.map(first), 3)) + '</span></span>' + ic('chev', 2.2) + '</button>';
   }
-  // The list side only, after a word on the lifter's page (an answer saved on a session, QA 8 Dec): its rows, tabs and
-  // counts and the rail's numbers redraw from fresh rows; the page, and where the coach is on it, stay.
+
+  /* ---------- the lifter's page ---------- */
+  // Their three facts, each a way to its tab: the block and the week, the bodyweight against the class, the meet.
+  function factsHtml(r) {
+    var st = r.status || {}, prog = st.program, w = st.week, out = [];
+    out.push('<button type="button" class="lf-fact" data-ptab="training">' + (prog ? esc(clip(prog.name, 32)) + (w && w.total ? ', week ' + (w.idx + 1) + ' of ' + w.total : '') : 'No block yet') + '</button>');
+    var bwKg = r.bw ? r.bw.bw : null, cls = r.bw ? r.bw.cls : (r.meet ? clsNum(r.meet.meet.weightClass) : null);
+    if (bwKg == null) { var D0 = clBw((Store.get() || {}).bodyweight, r.athlete.id, todayIso(), 42); if (D0.length) bwKg = D0[D0.length - 1].kg; }
+    if (bwKg != null) {
+      var t = num(kgShow(bwKg)) + ' ' + unit();
+      if (r.bw && r.bw.over > 0) t += ', ' + num(kgShow(r.bw.over)) + ' over the ' + clsText(cls) + ' ' + unit() + ' class';
+      else if (cls) t += ' in the ' + clsText(cls) + ' ' + unit() + ' class';
+      out.push('<button type="button" class="lf-fact' + (r.bw && r.bw.over > 0 ? ' is-warn' : '') + '" data-ptab="progress">' + esc(t) + '</button>');
+    }
+    if (r.meet && r.meet.days >= 0) {
+      var d = r.meet.days, m = r.meet.meet || {};
+      var when = d <= 0 ? 'today' : d === 1 ? 'tomorrow' : d < 21 ? 'in ' + d + ' days' : Math.round(d / 7) + ' weeks out';
+      out.push('<button type="button" class="lf-fact" data-ptab="meets">' + esc(clip(m.name || 'Meet', 30) + ', ' + when) + '</button>');
+    }
+    return '<div class="lf-facts">' + out.join('') + '</div>';
+  }
+  var ALSO_WORD = { meet: 'Meet', meetday: 'Meet', weight: 'Bodyweight', offpace: 'Bodyweight', pain: 'Pain', message: 'Their words', note: 'Their words', formcheck: 'Video', first: 'First session',
+    write: 'Block', unpub: 'Block', blockend: 'Block', blockdone: 'Block', noprogram: 'Block', busy: 'Week', checkin: 'Check-in', nocheckin: 'Check-in', readiness: 'Check-in',
+    overshoot: 'Effort', drift: 'Effort', quiet: 'Training', never: 'Training', missed: 'Training', stalling: 'Strength' };
+  // Needs you, flat: what it is, the two moves (the fix's crimson is the toolbar's), what it means, then the lifter's other
+  // open jobs on one line (each runs its own fix).
+  function needsHtml(r, M, top, fix, alt) {
+    var aid = r.athlete.id;
+    var jt = jobText(top.type === 'meetday' ? Object.assign({}, top, { forId: aid }) : top);
+    var title = jt.title, meter = '';
+    if (top.type === 'pain') {
+      var pb = painBits(r.status || {});
+      if (pb && pb.sev != null) meter = '<span class="cl-pmeter" role="img" aria-label="' + pb.sev + ' out of 10">' + [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (i) { return '<i' + (i <= pb.sev ? ' class="on"' : '') + '></i>'; }).join('') + '</span>';
+    }
+    var busy = top.type === 'busy' ? (jt.note ? '<p class="lf-nd-q">“' + esc(clip(jt.note, 160)) + '”</p>' : '') + '<button type="button" class="lf-link" data-busy-keep>Keep the week as written</button>' : '';
+    var others = M.jobs.filter(function (it) {
+      return !it.done && it.key !== top.key && (it.r ? it.r.athlete.id === aid : (it.rows || []).some(function (x) { return x.athlete.id === aid; }));
+    }).slice(0, 4);
+    var also = others.length ? '<div class="lf-also"><span class="lf-also-k">Also</span>' + others.map(function (it) {
+      var t = jobText(it.type === 'meetday' ? Object.assign({}, it, { forId: aid }) : it);
+      return '<button type="button" class="lf-also-b" data-fix="' + esc(it.key) + '" title="' + esc(fixForJob(it).label) + '"><b>' + esc(ALSO_WORD[it.type] || 'Also') + ':</b> ' + esc(t.short || t.title) + '</button>';
+    }).join('') + '</div>' : '';
+    return '<div class="lf-sec lf-nd k-' + (lfKind(top) || 'plain') + '" aria-labelledby="lfNdT"><p class="lf-nd-k">Needs you</p>' +
+      '<div class="lf-nd-g"><h2 class="lf-nd-t" id="lfNdT">' + esc(title) + '</h2>' + meter + '</div>' +
+      '<div class="lf-nd-a"><button type="button" class="dk-btn lf-b" data-act="fix">' + esc(fix.label) + '</button><button type="button" class="dk-btn is-quiet lf-b" data-act="alt">' + esc(alt.label) + '</button></div>' +
+      (jt.detail ? '<p class="lf-nd-m">' + detailHtml(jt) + '</p>' : '') + busy + also + '</div>';
+  }
+  // The meet's attempts on one line, inside three weeks of it and once any are set.
+  function attLineHtml(r, D) {
+    if (!r.meet || r.meet.days > 21 || r.meet.days < 0 || !window.DeskDay || !DeskDay.meetModel) return '';
+    var MP = null; try { MP = DeskDay.meetModel(r, D); } catch (e) { MP = null; }
+    if (!MP || !MP.set) return '';
+    var d = r.meet.days;
+    return '<div class="lf-sec lf-att" aria-label="Attempts"><p class="lf-att-t"><b>Attempts</b>' + esc(d <= 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days') + '</p><p class="lf-att-v">' + MP.lifts.map(function (L) {
+      return '<span class="lf-lc ' + LIFT_CLS[L.lift] + '"><em>' + LIFT[L.lift] + '</em> <b>' + (L.att ? L.att.map(function (k) { return k != null ? esc(wt(k)) : '–'; }).join(' / ') : 'not set') + '</b></span>';
+    }).join('') + '</p><button type="button" class="lf-link" data-ptab="meets">The meet plan</button></div>';
+  }
+  // Total and lifts: one section, the total's line beside it, the three lifts under a hairline.
+  function strengthHtml(r, D, o) {
+    var a = r.athlete, T = D.total, html = '';
+    if (T) {
+      var dTxt = T.delta != null ? signed(T.delta, unit()) + ' in 4 weeks' : '';
+      var xs = T.pts.map(function (p) { return daysBetween(T.pts[0].week, p.week); });
+      var line = { xs: xs, ys: T.pts.map(function (p) { return kgShow(p.value); }), color: 'var(--lf-hero)', area: true, dots: T.pts.map(function (p) { return !!p.pr; }), pad: { l: 4, r: 10, t: 14, b: 6 } };
+      var flagX = T.meetDate ? daysBetween(T.pts[0].week, T.meetDate) : null;
+      if (flagX != null && flagX > xs[xs.length - 1]) { line.flag = { x: flagX }; if (T.proj) line.proj = { x: flagX, y: kgShow(T.proj.value), label: 'about ' + Math.round(kgShow(T.proj.value)) }; }
+      var ctx = []; if (T.best) ctx.push('Best ever'); if (T.lastMeet) ctx.push('Last meet ' + kg0(T.lastMeet.total) + ' ' + unit());
+      html += '<div class="lf-hero"><div class="lf-hero-l"><p class="lf-k">Estimated max, total</p><p class="lf-hv">' + kg0(T.value) + '<span class="u">' + esc(unit()) + '</span></p>' +
+        (dTxt ? '<p class="lf-hc' + (T.delta > 0.5 ? ' is-up' : T.delta < -0.5 ? ' is-down' : '') + '">' + esc(dTxt) + '</p>' : '') + (ctx.length ? '<p class="lf-hx">' + esc(ctx.join(' · ')) + '</p>' : '') + deskCareerBtn(a, { desk: true }) + '</div>' +
+        '<div class="lf-hero-c"><p class="lf-cap">e1RM, the last 12 weeks' + (line.flag ? ' · ' + esc(clip(T.meetName, 22)) + ' ' + esc(dayMonth(T.meetDate)) : '') + '</p>' + viz('line', line, 104, 'lf-vz-hero') + '</div></div>';
+    } else {
+      html += '<div class="lf-hero is-empty"><div class="lf-hero-l"><p class="lf-k">Estimated max, total</p><p class="lf-hv">–</p><p class="lf-hx">Shows once squat, bench and deadlift are all logged.</p>' + deskCareerBtn(a, { desk: true }) + '</div></div>';
+    }
+    html += '<div class="lf-lifts">' + D.lifts.map(function (L) {
+      var d = L.delta;
+      var series = L.pts.length >= 2 ? viz('line', { xs: L.pts.map(function (p, i) { return i; }), ys: L.pts.map(function (p) { return kgShow(p.value); }), color: 'var(--lc)', area: true, small: true, pad: { l: 2, r: 5, t: 6, b: 3 } }, 34, 'lf-vz-lift') : '';
+      var topTxt = L.top ? wt(L.top.weight) + ' × ' + (L.top.reps || '?') + (L.top.rpe != null && L.top.rpe !== '' ? ' @' + num(L.top.rpe) : '') + (L.top.date ? ', ' + whenText(L.top.date) : '') : '';
+      return '<div class="lf-lift ' + LIFT_CLS[L.lift] + '"><p class="k">' + LIFT[L.lift] + '</p><p class="v">' + (L.e1 ? kg0(L.e1) + '<span class="u">' + esc(unit()) + '</span>' : '–') + '</p>' +
+        (d != null ? '<p class="c' + (d > 0.5 ? ' is-up' : d < -0.5 ? ' is-down' : '') + '">' + esc(signed(d, unit())) + ' in 4 weeks</p>' : '<p class="c">No trend yet</p>') +
+        '<p class="s">' + (topTxt ? (L.pr ? '<b>PR</b> ' : 'Top set ') + esc(topTxt) : 'Not logged yet') + '</p>' + series + '</div>';
+    }).join('') + '</div>';
+    return '<div class="lf-sec lf-str" aria-label="Strength">' + html + '</div>';
+  }
+  // This week, effort, bodyweight: one row of three, each opens its tab.
+  function tilesHtml(r, D) {
+    var st = r.status || {}, se = st.sessions || {}, prog = st.program, out = [];
+    if (prog && se.planned) {
+      var left = Math.max(0, se.planned - (se.done || 0));
+      out.push(['training', 'This week', '<b>' + (se.done || 0) + '</b><small>of ' + plural(se.planned, 'session') + '</small>', left ? plural(left, 'session') + ' to come' : 'Every session done', '']);
+    } else out.push(['training', 'This week', '<b>–</b>', prog ? 'Nothing planned this week' : 'No block running', '']);
+    if (D.effort.length) {
+      var lastN = D.effort.slice(-6), avgR = Math.round(lastN.reduce(function (s, x) { return s + x.d; }, 0) / lastN.length * 2) / 2;
+      out.push(['progress', 'Effort', Math.abs(avgR) < 0.5 ? '<b>On target</b>' : '<b>' + (avgR > 0 ? '+' : '−') + num(Math.abs(avgR)) + '</b><small>RPE</small>',
+        Math.abs(avgR) < 0.5 ? 'Within 0.5 of what you wrote' : avgR > 0 ? 'Heavier than you wrote' : 'Easier than you wrote', avgR >= 0.5 ? 'is-warn' : '']);
+    } else out.push(['progress', 'Effort', '<b>–</b>', 'No RPE logged yet', '']);
+    if (D.bw.length) {
+      var lastBw = D.bw[D.bw.length - 1], foot = '', warn = '';
+      if (r.bw && r.meet) { if (r.bw.over > 0) { foot = num(kgShow(r.bw.over)) + ' ' + unit() + ' over, ' + daysText(r.meet.days); warn = 'is-warn'; } else foot = num(kgShow(-r.bw.over)) + ' ' + unit() + ' under, ' + daysText(r.meet.days); }
+      else if (D.bw.length > 1) { var dd = Math.round((lastBw.kg - D.bw[0].kg) * 10) / 10; foot = signed(dd, unit()) + ' in ' + plural(Math.max(1, Math.round(daysBetween(D.bw[0].date, lastBw.date) / 7)), 'week'); }
+      else foot = 'Weighed in ' + whenText(lastBw.date);
+      out.push(['progress', 'Bodyweight', '<b>' + num(kgShow(lastBw.kg)) + '</b><small>' + esc(unit()) + '</small>', foot, warn]);
+    } else out.push(['progress', 'Bodyweight', '<b>–</b>', 'No weigh-ins yet', '']);
+    return '<div class="lf-sec lf-tiles" aria-label="This week">' + out.map(function (x) {
+      return '<button type="button" class="lf-tile" data-ptab="' + x[0] + '"><span class="k">' + x[1] + '</span><span class="v">' + x[2] + '</span><span class="w' + (x[4] ? ' ' + x[4] : '') + '">' + esc(x[3]) + '</span></button>';
+    }).join('') + '</div>';
+  }
+  function secHead(title, sub, end) { return '<div class="lf-sh"><h2>' + esc(title) + '</h2>' + (sub ? '<span class="sub">' + esc(sub) + '</span>' : '') + (end ? '<span class="grow"></span>' + end : '') + '</div>'; }
+  // Getting stronger: the three lifts' lines, then their numbers in a table.
+  function progressHtml(r, D, B) {
+    var a = r.athlete, html = '';
+    var lifts = D.lifts.filter(function (L) { return L.pts.length || L.e1; });
+    if (lifts.length) {
+      html += '<div class="lf-sec">' + secHead('Getting stronger?', 'Estimated max (e1RM) in ' + unit() + ', the last 8 weeks') +
+        '<div class="lf-prog3">' + D.lifts.map(function (L) {
+          return '<div class="' + LIFT_CLS[L.lift] + '"><p class="lf-lc"><em>' + LIFT[L.lift] + '</em></p>' + (L.pts.length >= 2 ? viz('line', { xs: L.pts.map(function (p, i) { return i; }), ys: L.pts.map(function (p) { return kgShow(p.value); }), color: 'var(--lc)', area: true, pad: { l: 2, r: 6, t: 10, b: 4 } }, 88, 'lf-vz-p') : '<p class="lf-dim">Not enough sets yet</p>') + '</div>';
+        }).join('') + '</div>' +
+        '<table class="lf-tbl"><thead><tr><th scope="col">Lift</th><th scope="col" class="n">Estimated max</th><th scope="col" class="n">In 4 weeks</th><th scope="col">The set behind it</th></tr></thead><tbody>' +
+        D.lifts.map(function (L) {
+          var topTxt = L.top ? wt(L.top.weight) + ' × ' + (L.top.reps || '?') + (L.top.rpe != null && L.top.rpe !== '' ? ' @' + num(L.top.rpe) : '') + (L.top.date ? ', ' + dateShort(L.top.date) : '') : '–';
+          return '<tr class="' + LIFT_CLS[L.lift] + '"><th scope="row" class="lf-lc"><em>' + LIFT[L.lift] + '</em>' + (L.pr ? ' <span class="lf-pr">PR</span>' : '') + '</th><td class="n lf-lv">' + (L.e1 ? kg0(L.e1) : '–') + '</td><td class="n">' + (L.delta != null ? esc(signed(L.delta)) : '–') + '</td><td>' + esc(topTxt) + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    // Training, effort and bodyweight as small pictures, flat, three across.
+    var wk = D.weeks, small = [];
+    small.push('<div class="lf-mini"><p class="k">Sessions</p><p class="w">' + esc(D.ring ? D.ring.text : 'The last 4 weeks') + '</p>' +
+      viz('cols', { vals: wk.map(function (x) { return x.done; }), track: wk.map(function (x) { return x.planned; }), labels: wk.map(function (x) { return x.current ? 'Now' : dayMonth(x.mon); }), hi: wk.length - 1, short: wk.map(function (x) { return !x.current && x.planned && x.done < x.planned; }), titles: wk.map(function (x) { return 'Week of ' + dayMonth(x.mon) + ': ' + x.done + (x.planned ? ' of ' + x.planned : ''); }), barW: 16 }, 64) + '</div>');
+    small.push('<div class="lf-mini"><p class="k">Effort</p><p class="w">' + (D.effort.length ? 'Top sets: felt against what you wrote' : 'No RPE logged yet') + '</p>' +
+      (D.effort.length ? viz('effort', { pts: D.effort.map(function (x) { return { d: x.d, title: dateShort(x.date) + ' · ' + (x.title ? x.title + ' ' : '') + '@' + num(x.felt) + ', you wrote ' + num(x.wrote) }; }) }, 64) : '') + '</div>');
+    if (D.bw.length) {
+      var clsKg = r.bw ? r.bw.cls : (r.meet ? clsNum(r.meet.meet.weightClass) : null);
+      var bwLine = { xs: D.bw.map(function (b) { return daysBetween(D.bw[0].date, b.date); }), ys: D.bw.map(function (b) { return kgShow(b.kg); }), color: 'var(--cl-bw)', area: false, small: true, pad: { l: 2, r: 4, t: 12, b: 4 } };
+      if (clsKg) bwLine.ref = { y: kgShow(clsKg), label: clsText(clsKg) };
+      small.push('<div class="lf-mini"><p class="k">Bodyweight</p><p class="w">The last 6 weeks' + (clsKg ? ', the ' + esc(clsText(clsKg)) + ' class dashed' : '') + '</p>' + viz('line', bwLine, 64) + '</div>');
+    } else small.push('<div class="lf-mini"><p class="k">Bodyweight</p><p class="w">No weigh-ins in 6 weeks</p></div>');
+    html += '<div class="lf-sec">' + secHead('Training', 'Sessions, effort and bodyweight') + '<div class="lf-minis">' + small.join('') + '</div></div>';
+    if (B && B.readiness) html += B.readiness;
+    var blk = window.BlockDNA && BlockDNA.linkInfo ? BlockDNA.linkInfo(a.id) : null, car = careerOf(a);
+    if (blk || car != null) html += '<div class="lf-sec lf-links">' + (car != null ? '<button type="button" class="lf-row-b" data-career><b>Career</b><span>' + esc(car) + '</span>' + ic('chev') + '</button>' : '') +
+      (blk ? '<button type="button" class="lf-row-b" data-blocks><b>Blocks</b><span>' + esc(blk.text) + '</span>' + ic('chev') + '</button>' : '') + '</div>';
+    return html;
+  }
+  function trainingHtml(r, B) {
+    var a = r.athlete, st = r.status || {}, prog = st.program, html = '';
+    if (B && B.week) html += B.week;
+    else html += '<div class="lf-sec">' + secHead(prog ? 'This week' : 'No block yet') + '<p class="lf-line2">' + (prog ? 'Nothing written for this week.' : 'Write their first block in Programs, from a template or from scratch.') + '</p></div>';
+    var blk = window.BlockDNA && BlockDNA.linkInfo ? BlockDNA.linkInfo(a.id) : null;
+    html += '<div class="lf-sec lf-links">' + '<button type="button" class="lf-row-b" data-prog><b>' + (prog ? 'The block' : 'Write a block') + '</b><span>' + esc(prog ? clip(prog.name, 40) + (st.week && st.week.total ? ' · ' + plural(st.week.total, 'week') : '') : 'Opens Programs') + '</span>' + ic('chev') + '</button>' +
+      (blk ? '<button type="button" class="lf-row-b" data-blocks><b>Blocks</b><span>' + esc(blk.text) + '</span>' + ic('chev') + '</button>' : '') +
+      '<button type="button" class="lf-row-b" data-go="all"><b>Everything</b><span>Every set, check-in and note on one page</span>' + ic('chev') + '</button></div>';
+    return html;
+  }
+  function meetsHtml(r, D, B) {
+    var a = r.athlete, html = '', t = todayIso();
+    if (B && B.meet) html += B.meet;
+    else if (r.meet && r.meet.days >= 0) html += '<div class="lf-sec">' + meetCardHtml(r, '') + '</div>';
+    else html += '<div class="lf-sec">' + secHead('No meet planned') + '<p class="lf-line2">Plan one and it counts down here: the attempts, the class against their bodyweight, the total their maxes point to.</p>' +
+      (typeof dsPlanMeet === 'function' ? '<div class="lf-acts"><button type="button" class="dk-btn lf-b" data-lf="planmeet">Plan a meet</button></div>' : '') + '</div>';
+    var past = (Store.get().meets || []).filter(function (m) {
+      return m.athleteId === a.id && m.date && String(m.date).slice(0, 10) <= t && (Number(m.squat) || 0) + (Number(m.bench) || 0) + (Number(m.deadlift) || 0) > 0;
+    }).sort(function (x, y) { return String(y.date).localeCompare(String(x.date)); });
+    if (past.length) {
+      var car = careerOf(a);
+      html += '<div class="lf-sec">' + secHead('Past meets', unit(), car != null ? '<button type="button" class="lf-link" data-career>Career</button>' : '') +
+        '<table class="lf-tbl"><thead><tr><th scope="col">Date</th><th scope="col">Meet</th><th scope="col" class="n l-sq">Squat</th><th scope="col" class="n l-be">Bench</th><th scope="col" class="n l-dl">Deadlift</th><th scope="col" class="n">Total</th><th scope="col">Class</th></tr></thead><tbody>' +
+        past.slice(0, 12).map(function (m) {
+          var tot = (Number(m.squat) || 0) + (Number(m.bench) || 0) + (Number(m.deadlift) || 0);
+          var cell = function (v, c) { return '<td class="n ' + c + ' lf-lv">' + (Number(v) > 0 ? esc(wt(v)) : '–') + '</td>'; };
+          return '<tr><td>' + esc(dateShort(m.date)) + '</td><td>' + esc(clip(m.name || 'Meet', 36)) + '</td>' + cell(m.squat, 'l-sq') + cell(m.bench, 'l-be') + cell(m.deadlift, 'l-dl') + '<td class="n"><b>' + esc(wt(tot)) + '</b></td><td>' + esc(m.weightClass ? clsText(m.weightClass) : '–') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+    }
+    return html;
+  }
+  function notesHtml(r) {
+    var a = r.athlete, rowsC = [];
+    if (a.email) rowsC.push('<div class="lf-kv"><span class="k">Email</span><a class="v" href="mailto:' + esc(a.email) + '">' + esc(a.email) + '</a><button type="button" class="dk-btn dk-btn-sm is-quiet lf-b" data-lf="copy" data-v="' + esc(a.email) + '">Copy</button></div>');
+    if (a.instagram) { var ig = String(a.instagram).replace(/^@/, ''); rowsC.push('<div class="lf-kv"><span class="k">Instagram</span><a class="v" href="https://instagram.com/' + esc(encodeURIComponent(ig)) + '" target="_blank" rel="noopener">@' + esc(ig) + '</a><button type="button" class="dk-btn dk-btn-sm is-quiet lf-b" data-lf="copy" data-v="@' + esc(ig) + '">Copy</button></div>'); }
+    var html = '<div class="lf-sec">' + secHead('Contact details') + (rowsC.length ? rowsC.join('') : '<p class="lf-line2">No email or Instagram on their profile yet.</p>') + '</div>';
+    html += '<div class="lf-sec lf-notes-slot"></div>';
+    if (window.ClientsUI) html += '<div class="lf-client">' + ClientsUI.sectionHtml(a.id, { phone: false, rise: null }) + '</div>';
+    return html;
+  }
+  // The page. → { html, fix, alt, top, mount(host) }
+  function pageHtml(r, M, o) {
+    o = o || {};
+    var a = r.athlete, D = clLifter(r);
+    var top = clTopJob(r, M.jobs), fix = fixForLifter(r, top), alt = altFor(r, fix);
+    var tab = S.tab || 'overview';
+    var head = '<header class="lf-head"><div class="lf-head-t">' + avHtml(a, 'lg') + '<h1 class="lf-name" id="clName" tabindex="-1">' + esc(a.name) + (r.live ? '<i class="cl-live" title="Training right now"></i>' : '') + '</h1>' +
+      '<button type="button" class="dk-btn is-quiet lf-b lf-every" data-go="all" data-tip="Every set, check-in and note on one page" data-kbd="↵">Everything</button></div>' + factsHtml(r) +
+      '<div class="lf-tabs" role="tablist" aria-label="' + esc(a.name) + '">' + LF_TABS.map(function (t) {
+        var on = t[0] === tab;
+        return '<button type="button" role="tab" class="lf-tab" id="lfTab-' + t[0] + '" aria-selected="' + on + '" aria-controls="lfPanel" tabindex="' + (on ? '0' : '-1') + '" data-ptab="' + t[0] + '">' + t[1] + '</button>';
+      }).join('') + '</div></header>';
+    var B = null;
+    if (window.DeskDay) { try { B = DeskDay.lifterBlocks(r, { D: D, rise: null, meetQuiet: !!(top && /^(meet|meetday)$/.test(top.type)) }); } catch (e) { console.warn('DeskDay', e); B = null; } }
+    var body = '';
+    if (tab === 'overview') {
+      if (top) body += needsHtml(r, M, top, fix, alt);
+      if (B && o.view === 'pain' && B.readiness) body += B.readiness;
+      if (B && o.view === 'meet' && B.meet) body += B.meet;
+      if (!(B && o.view === 'meet' && B.meet)) body += attLineHtml(r, D);
+      var anyLog = D.total || D.lifts.some(function (L) { return L.e1 > 0; }) || D.weeks.some(function (x) { return x.done > 0; }) || D.bw.length;
+      if (anyLog) body += strengthHtml(r, D, o) + tilesHtml(r, D);
+      else body += '<div class="lf-sec lf-nolog"><h2>Nothing logged yet</h2><p class="lf-line2">Once ' + esc(first(a.name)) + ' logs a session, their total, the three lifts, this week and their bodyweight show here.</p></div>';
+      if (B && B.history) body += B.history;
+      else if (D.words) body += '<div class="lf-sec">' + secHead('Their words') + '<p class="lf-nd-q">“' + esc(clip(D.words.text, 220)) + '”</p><p class="lf-line2">' + esc(whenText(D.words.when)) + ' · <button type="button" class="lf-link" data-reply>Reply</button></p></div>';
+    } else if (tab === 'training') body += trainingHtml(r, B);
+    else if (tab === 'progress') body += progressHtml(r, D, o.view === 'pain' ? null : B);
+    else if (tab === 'meets') body += meetsHtml(r, D, B);
+    else body += notesHtml(r);
+    return { html: head + '<div class="lf-pnl" id="lfPanel" role="tabpanel" aria-labelledby="lfTab-' + tab + '">' + body + '</div>', fix: fix, alt: alt, top: top,
+      mount: function (host) {
+        var slot = host.querySelector('.lf-notes-slot');
+        if (slot && typeof dkNotesBox === 'function') { try { var nb = dkNotesBox(a.id); nb.classList.add('is-page'); slot.appendChild(nb); } catch (e) { console.warn('notes', e); } }
+      } };
+  }
+
+  /* ---------- a coach with nobody yet: the steps, and a faded example of what lands here ---------- */
+  // The list as it will look, faded and labelled: no names, no numbers, only the kinds of line a coach will read.
+  function exampleListHtml() {
+    var ex = [['Pain on the check-in', 'pain'], ['Meet in 3 weeks', 'meet'], ['Wrote you', 'msg'], ['Bench felt harder than written', 'warn'], ['Week 2 of 4', ''], ['Week 3 of 4', '']];
+    return '<div class="lf-ex lf-ex-side" aria-hidden="true" inert><p class="lf-ex-tag">Example</p><div class="lf-ex-in"><p class="lf-ex-k">Need you</p>' + ex.map(function (x, i) {
+      return (i === 4 ? '<p class="lf-ex-k">On plan</p>' : '') + '<div class="lf-r lf-x-r"><span class="cl-face"><span class="ui-av av-h' + (i + 2) + '"></span></span><span class="lf-nm"><i class="lf-x-bar" style="width:' + (104 - (i % 3) * 14) + 'px"></i></span>' +
+        '<span class="lf-rs' + (x[1] ? ' k-' + x[1] : '') + '">' + esc(x[0]) + '</span></div>';
+    }).join('') + '</div></div>';
+  }
+  function firstRunHtml() {
+    return '<div class="lf-first">' +
+      '<h2 class="lf-name lf-first-h" id="clName" tabindex="-1">Your lifters</h2>' +
+      '<p class="lf-first-p">Each lifter gets a page here: what needs you, their training, how they are getting stronger and their meets. Three steps to the first one:</p>' +
+      '<ol class="lf-steps"><li><b>Add a lifter.</b> Send them a link with the red button, top right. They land here the moment they sign up.</li>' +
+      '<li><b>They log their sets</b> on their phone. Every set, note and check-in shows on their page.</li>' +
+      '<li><b>Write their first block</b> in Programs, from a template or from scratch, and send week 1.</li></ol>' +
+      '<div class="lf-acts"><button type="button" class="dk-btn is-quiet lf-b" data-lf="import">Bring a program in</button></div>' +
+      // The example: faded, labelled, out of the tab order and the screen reader's way. No names, no numbers.
+      '<div class="lf-ex" aria-hidden="true" inert><p class="lf-ex-tag">Example: a lifter’s page</p><div class="lf-ex-in">' +
+        '<div class="lf-ex-page"><div class="lf-head-t"><span class="ui-av lg av-h2"></span><i class="lf-x-bar is-h"></i></div>' +
+          '<div class="lf-ex-tabs"><span class="on">Overview</span><span>Training</span><span>Progress</span><span>Meets</span><span>Notes</span></div>' +
+          '<p class="lf-nd-k">Needs you</p><p class="lf-ex-t">Pain on the check-in</p><div class="lf-nd-a"><span class="dk-btn lf-b">Safe openers</span><span class="dk-btn is-quiet lf-b">Other options</span></div>' +
+          '<div class="lf-ex-lifts"><span class="l-sq"><em>Squat</em><i class="lf-x-bar"></i></span><span class="l-be"><em>Bench</em><i class="lf-x-bar"></i></span><span class="l-dl"><em>Deadlift</em><i class="lf-x-bar"></i></span></div>' +
+          '<div class="lf-ex-lifts is-plain"><span><em>This week</em><i class="lf-x-bar"></i></span><span><em>Effort</em><i class="lf-x-bar"></i></span><span><em>Bodyweight</em><i class="lf-x-bar"></i></span></div></div>' +
+      '</div></div></div>';
+  }
+
+  /* ---------- the table: everyone compared ---------- */
+  var TBL_COLS = [
+    { k: 'name', t: 'Lifter', v: function (x) { return String(x.r.athlete.name).toLowerCase(); } },
+    { k: 'status', t: 'Status' },
+    { k: 'week', t: 'Week', n: true, v: function (x) { return x.wk ? x.wk.idx + 1 : -1; } },
+    { k: 'done', t: 'This week', n: true, v: function (x) { return x.se && x.se.planned ? (x.se.done || 0) / x.se.planned : -1; } },
+    { k: 'squat', t: 'Squat', n: true, cls: 'l-sq', v: function (x) { return x.e.squat || 0; } },
+    { k: 'bench', t: 'Bench', n: true, cls: 'l-be', v: function (x) { return x.e.bench || 0; } },
+    { k: 'deadlift', t: 'Deadlift', n: true, cls: 'l-dl', v: function (x) { return x.e.deadlift || 0; } },
+    { k: 'total', t: 'Total', n: true, v: function (x) { return x.tot || 0; } },
+    { k: 'delta', t: '4 weeks', n: true, v: function (x) { return x.d == null ? -1e9 : x.d; } },
+    { k: 'meet', t: 'Next meet', v: function (x) { return x.r.meet ? x.r.meet.days : 1e6; } }
+  ];
+  function tableHtml(M) {
+    var ids = [], t = todayIso(), rows = [];
+    M.groups.forEach(function (g) { g.rows.forEach(function (r) { if (ids.indexOf(r.athlete.id) < 0) { ids.push(r.athlete.id); rows.push(r); } }); });
+    var data = rows.map(function (r, i) {
+      var logs = typeof rosterLogsFor === 'function' ? rosterLogsFor(r.athlete.id) : [];
+      var e = {};
+      LIFTS.forEach(function (L) { var pts = typeof strengthSeries === 'function' ? strengthSeries(logs, L, { weeks: 8, today: t }) : []; var lp = pts[pts.length - 1]; e[L] = lp ? lp.value : (typeof bestE1RM === 'function' ? bestE1RM(r.athlete.id, L) : 0); });
+      var top = clTopJob(r, M.jobs);
+      return { i: i, r: r, e: e, tot: totalOf(r), d: r.total ? r.total.delta : null, wk: r.status && r.status.week && r.status.week.total ? r.status.week : null, se: r.status ? r.status.sessions : null, top: top, line: clLine(r, top), kind: top ? lfKind(top) : '' };
+    });
+    var s = S.tsort, col = s ? TBL_COLS.filter(function (c) { return c.k === s.key; })[0] : null;
+    if (col && col.v) data.sort(function (a, b) { var x = col.v(a), y = col.v(b); return (x < y ? -1 : x > y ? 1 : 0) * s.dir || a.i - b.i; });
+    var th = TBL_COLS.map(function (c) {
+      var on = col && col.k === c.k;
+      return '<th scope="col" class="' + (c.n ? 'n ' : '') + (c.cls || '') + '"' + (on ? ' aria-sort="' + (s.dir > 0 ? 'ascending' : 'descending') + '"' : '') + '>' + (c.v ? '<button type="button" data-lf="tsort" data-k="' + c.k + '">' + c.t + (on ? (s.dir > 0 ? ' ↑' : ' ↓') : '') + '</button>' : c.t) + '</th>';
+    }).join('');
+    var tr = data.map(function (x) {
+      var r = x.r, a = r.athlete, m = r.meet;
+      var cell = function (v, c) { return '<td class="n ' + c + ' lf-lv">' + (v > 0 ? kg0(v) : '–') + '</td>'; };
+      return '<tr data-tid="' + esc(a.id) + '" tabindex="-1"><th scope="row"><span class="lf-tn">' + avHtml(a) + '<b>' + esc(a.name) + '</b></span></th>' +
+        '<td class="lf-ts' + (x.kind ? ' k-' + x.kind : '') + '">' + esc(x.top ? x.line : '') + '</td>' +
+        '<td class="n">' + (x.wk ? (x.wk.idx + 1) + ' of ' + x.wk.total : '–') + '</td>' +
+        '<td class="n">' + (x.se && x.se.planned ? (x.se.done || 0) + ' of ' + x.se.planned : '–') + '</td>' +
+        cell(x.e.squat, 'l-sq') + cell(x.e.bench, 'l-be') + cell(x.e.deadlift, 'l-dl') +
+        '<td class="n"><b>' + (x.tot ? kg0(x.tot) : '–') + '</b></td>' +
+        '<td class="n' + (x.d != null && x.d < -0.5 ? ' is-down' : '') + '">' + (x.d != null && x.tot ? (function (v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v); })(Math.round(kgShow(x.d))) : '–') + '</td>' +
+        '<td>' + (m && m.days >= 0 ? esc(clip(m.meet.name || 'Meet', 26)) + ' <span class="lf-dim">' + esc(daysText(m.days)) + '</span>' : '') + '</td></tr>';
+    }).join('');
+    return '<div class="lf-tv-h"><h2 class="lf-tv-t" tabindex="-1">' + esc(viewLabel(M.view)) + '</h2><span>' + plural(data.length, 'lifter') + ', estimated max (e1RM) in ' + esc(unit()) + '</span></div>' +
+      (data.length ? '<div class="lf-tw"><table class="lf-tbl lf-all"><thead><tr>' + th + '</tr></thead><tbody>' + tr + '</tbody></table></div>' : '<p class="lf-line2">Nobody here.</p>');
+  }
+  function paintTable(wrap) {
+    var host = wrap.querySelector('#clTable'); if (!host) return;
+    host.innerHTML = tableHtml(wrap._clM);
+  }
+
+  /* ---------- drawing it ---------- */
+  // The list side only, after a word on the lifter's page (an answer saved on a session, QA 8 Dec): its rows, its head's
+  // count and the rail's numbers redraw from fresh rows; the page, and where the coach is on it, stay.
   function repaintSide() {
     var wrap = document.querySelector('#rosterArea .cl-desk'); if (!wrap) return;
     if (typeof dkRowsFresh === 'function') dkRowsFresh();
     var M = model(); wrap._clM = M;
-    var head = wrap.querySelector('.cl-side > .cl-head'), groups = wrap.querySelector('.cl-groups'), vs = wrap.querySelector('.cl-vslot');
-    if (head && !(document.activeElement && head.contains(document.activeElement))) head.outerHTML = deskHeadHtml(M);
+    S.order = orderOf(M);
+    var head = wrap.querySelector('.lf-lhw'), groups = wrap.querySelector('.cl-groups'), vs = wrap.querySelector('.cl-vslot');
+    if (head && !(document.activeElement && head.contains(document.activeElement))) head.outerHTML = lfHeadHtml(M);
     if (vs) vs.innerHTML = viewPicHtml(M);
-    if (groups) groups.innerHTML = deskGroupsHtml(M);
-    paint(wrap);
+    if (groups) groups.innerHTML = lfGroupsHtml(M);
+    paint(wrap.querySelector('.cl-side'));
+    paintPicks(wrap, { quiet: true });
+    paintTb(wrap);
+    if (lfMode() === 'table') paintTable(wrap);
     if (typeof dkPaintRail === 'function') dkPaintRail();
   }
   function renderDesk(area) {
     var M = model();
     var old = area.querySelector('.cl-desk'); if (old) old.remove();
     area.classList.add('cl-on');
-    // Picks hold across tabs and redraws while their lifters are on the roster.
+    // Picks hold across views and redraws while their lifters are on the roster.
     Object.keys(S.picked).forEach(function (id) { if (!M.rows.some(function (r) { return r.athlete.id === id; })) delete S.picked[id]; });
     S.deskOn = true;
     if (typeof _dk !== 'undefined' && _dk.rsel && rowOf(_dk.rsel)) S.sel = _dk.rsel;
-    var ids = []; M.groups.forEach(function (g) { g.rows.forEach(function (r) { ids.push(r.athlete.id); }); });
-    if (!S.sel || ids.indexOf(S.sel) < 0) S.sel = ids[0] || null;
+    unfoldFor(M, S.sel);
+    var ids = orderOf(M);
+    if (!S.sel || !inGroup(M, S.sel)) S.sel = ids[0] || null;
     S.order = ids;
-    var wrap = node('div', { class: 'cl-desk cl-root' });
-    wrap.innerHTML = '<div class="cl-side">' + deskHeadHtml(M) +
-      '<div class="cl-scroll">' +
-        // New lifters (coach.html fillNewLifters: applications and join requests, night C review M5): one row, on top.
-        '<div class="nl-slot"></div>' +
-        '<div class="cl-vslot">' + viewPicHtml(M) + '</div>' +
-        '<div class="cl-groups" role="listbox" aria-label="Lifters">' + deskGroupsHtml(M) + '</div></div>' +
+    var table = lfMode() === 'table' && M.rows.length;
+    var wrap = node('div', { class: 'cl-desk cl-root lf' + (table ? ' is-table' : '') + (M.rows.length ? '' : ' is-first') });
+    // The page's title where every desk page has it (desk-shell.css "THE FRAME"): the window's top left, over the list;
+    // the toolbar's controls and the one crimson sit on its line, over the page.
+    wrap.innerHTML = '<div class="lf-title"><h1 class="dk-h1">Lifters</h1></div><div class="lf-tb"></div>' +
+      '<div class="cl-side lf-side">' + lfHeadHtml(M) +
+        '<div class="cl-scroll lf-scroll">' +
+          // New lifters (coach.html fillNewLifters: applications and join requests): one row, on top.
+          '<div class="nl-slot"></div>' +
+          '<div class="cl-vslot">' + viewPicHtml(M) + '</div>' +
+          '<div class="cl-groups" role="listbox" aria-label="Lifters">' + lfGroupsHtml(M) + '</div></div>' +
         '<div class="cl-bulk" role="region" aria-label="Picked lifters" hidden></div><p class="dk-nil" aria-live="polite" id="clPickSay"></p></div>' +
-      '<div class="cl-page" id="clPage"></div>';
+      '<div class="cl-page lf-page" id="clPage" tabindex="-1"></div>' +
+      '<div class="lf-table" id="clTable"></div>';
     area.appendChild(wrap);
     if (typeof fillNewLifters === 'function') { try { fillNewLifters(wrap.querySelector('.nl-slot')); } catch (e) {} }
     wrap._clM = M;
     wire(wrap, { desk: true });
-    paint(wrap);
+    var pg = wrap.querySelector('#clPage');
+    pg.addEventListener('scroll', function () { wrap.classList.toggle('is-scrolled', pg.scrollTop > 132); }, { passive: true });
+    paint(wrap.querySelector('.cl-side'));
     paintPage(wrap, true);
+    if (table) paintTable(wrap);
     paintPicks(wrap, { quiet: true });
     // A lane on Today that opens All at its group (On plan): the list starts there.
     if (S.toGroup) { var tg = wrap.querySelector('.cl-grp[data-grp="' + S.toGroup + '"]'), sc0 = wrap.querySelector('.cl-scroll'); S.toGroup = null; if (tg && sc0) sc0.scrollTop = tg.offsetTop - sc0.offsetTop - 4; }
+    var selRow = wrap.querySelector('.cl-row.is-sel'); if (selRow) selRow.scrollIntoView({ block: 'nearest' });
     if (!S.keysOn) { S.keysOn = true; document.addEventListener('keydown', onKey, true); }
   }
-  // A tab (or the rail's view) chosen on Lifters: the address says it (#roster?view=pain), the list and its picture
-  // redraw, and the lifter stays on the page while they are in the new list (else the list's first).
+  // A view chosen on Lifters (the head's menu, the rail's views): the address says it (#roster?view=pain), the list and
+  // its picture redraw, and the lifter stays on the page while they are in the new list (else the list's first).
   function setView(key, o) {
     key = viewKey(key) || null;
     var wrap = document.querySelector('#rosterArea .cl-desk');
@@ -1732,18 +2129,19 @@
     if (typeof dkSetHash === 'function') dkSetHash('roster', {});
     var M = model();
     wrap._clM = M;
-    var ids = []; M.groups.forEach(function (g) { g.rows.forEach(function (r) { ids.push(r.athlete.id); }); });
+    unfoldFor(M, S.sel);
+    var ids = orderOf(M);
     S.order = ids;
-    var keep = S.sel && ids.indexOf(S.sel) >= 0;
-    if (!keep) S.sel = ids[0] || S.sel;
-    var tabs = wrap.querySelector('.cl-head .cl-tabs'); if (tabs) tabs.outerHTML = liftersTabsHtml(M);
-    // The bar was drawn again: focus stays on the tab chosen (a click, Enter or an arrow on the old one).
-    if (o && o.focus) { var nt = wrap.querySelector('.cl-head .cl-tab[data-tab="' + (key || '') + '"]'); if (nt) nt.focus({ preventScroll: true }); }
+    if (!(S.sel && inGroup(M, S.sel))) S.sel = ids[0] || S.sel;
+    var head = wrap.querySelector('.lf-lhw'); if (head) head.outerHTML = lfHeadHtml(M);
+    if (o && o.focus) { var vb = wrap.querySelector('.lf-v'); if (vb) vb.focus({ preventScroll: true }); }
     var vs = wrap.querySelector('.cl-vslot'); if (vs) vs.innerHTML = viewPicHtml(M);
-    var g = wrap.querySelector('.cl-groups'); if (g) g.innerHTML = deskGroupsHtml(M);
+    var g = wrap.querySelector('.cl-groups'); if (g) g.innerHTML = lfGroupsHtml(M);
     var sc = wrap.querySelector('.cl-scroll'); if (sc) sc.scrollTop = 0;
-    paint(wrap);
+    paint(wrap.querySelector('.cl-side'));
+    paintPicks(wrap, { quiet: true });
     paintPage(wrap, false);
+    if (lfMode() === 'table') paintTable(wrap);
     if (typeof dkPaintRail === 'function') { try { dkPaintRail(); } catch (e) {} }
   }
   function nextOf(id) {
@@ -1754,19 +2152,45 @@
   }
   function paintPage(wrap, firstPaint) {
     var host = wrap.querySelector('#clPage'); if (!host) return;
-    var r = S.sel ? rowOf(S.sel) : null;
-    if (!r) { host.innerHTML = '<p class="cl-none">Pick a lifter</p>'; return; }
-    var P = summaryHtml(r, wrap._clM, { rise: !!firstPaint, desk: true, view: wrap._clM ? wrap._clM.view : null, next: nextOf(r.athlete.id) });
-    host.innerHTML = '<div class="cl-pg' + (firstPaint ? '' : ' is-swap') + '">' + P.html + '</div>';
+    var M = wrap._clM, r = S.sel ? rowOf(S.sel) : null;
+    if (!M.rows.length) { host.innerHTML = '<div class="cl-pg lf-pg">' + firstRunHtml() + '</div>'; host._P = null; host._r = null; paintTb(wrap); return; }
+    if (!r) { host.innerHTML = '<div class="cl-pg lf-pg"><p class="lf-line2 lf-pick">Pick a lifter from the list.</p></div>'; host._P = null; host._r = null; paintTb(wrap); return; }
+    var P = pageHtml(r, M, { view: M.view });
+    host.innerHTML = '<div class="cl-pg lf-pg' + (firstPaint ? '' : ' is-swap') + '">' + P.html + '</div>';
     host._P = P; host._r = r;
+    if (P.mount) P.mount(host);
     host.scrollTop = 0;
+    wrap.classList.remove('is-scrolled');
     paint(host);
+    paintTb(wrap);
     if (typeof _dk !== 'undefined') { _dk.rsel = r.athlete.id; try { if (typeof dkSyncCtx === 'function') dkSyncCtx(); if (typeof dkPaintCard === 'function') dkPaintCard(); } catch (e) {} }
+  }
+  // A tab on the lifter's page: the panel redraws under the same header, which stays in view.
+  function setTab(key, o) {
+    o = o || {};
+    if (!LF_TABS.some(function (t) { return t[0] === key; })) key = 'overview';
+    S.tab = key;
+    var wrap = document.querySelector('#rosterArea .cl-desk'); if (!wrap) return;
+    var host = wrap.querySelector('#clPage'), r = host && host._r;
+    if (!r) return;
+    var keep = host.scrollTop, P = pageHtml(r, wrap._clM, { view: wrap._clM.view });
+    host.querySelector('.lf-pg').innerHTML = P.html;
+    host._P = P;
+    if (P.mount) P.mount(host);
+    var tabs = host.querySelector('.lf-tabs');
+    host.scrollTop = tabs ? Math.min(keep, Math.max(0, tabs.offsetTop - 8)) : 0;
+    paint(host);
+    paintTb(wrap);
+    if (o.focus) { var t = host.querySelector('#lfTab-' + key); if (t) t.focus({ preventScroll: true }); }
   }
   function select(id, opts) {
     opts = opts || {};
     var wrap = document.querySelector('#rosterArea .cl-desk, #rosterArea .cl-phone.is-wide'); if (!wrap) return;
     S.sel = id;
+    if (wrap.classList.contains('cl-desk') && wrap._clM && inGroup(wrap._clM, id) && lfFold()[(inGroup(wrap._clM, id) || {}).key]) {
+      unfoldFor(wrap._clM, id); S.order = orderOf(wrap._clM);
+      var g = wrap.querySelector('.cl-groups'); if (g) { g.innerHTML = lfGroupsHtml(wrap._clM); paintPicks(wrap, { quiet: true }); }
+    }
     wrap.querySelectorAll('.cl-row').forEach(function (b) {
       var on = b.dataset.id === id;
       b.classList.toggle('is-sel', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1;
@@ -1779,6 +2203,82 @@
     var i = ids.indexOf(S.sel), n = i < 0 ? 0 : Math.max(0, Math.min(ids.length - 1, i + step));
     select(ids[n], { key: true });
   }
+  function setMode(m) {
+    var wrap = document.querySelector('#rosterArea .cl-desk');
+    if (m === 'cal') { if (typeof dkSetRMode === 'function') dkSetRMode('calendar'); return; }
+    S.mode = m === 'table' ? 'table' : 'list';
+    lsSet(LF_MODE_KEY, S.mode === 'table' ? 'table' : null);
+    if (!wrap) return;
+    wrap.classList.toggle('is-table', S.mode === 'table');
+    if (S.mode === 'table') paintTable(wrap);
+    paintTb(wrap);
+    var b = wrap.querySelector('.lf-seg [data-lf="' + S.mode + '"]'); if (b) b.focus({ preventScroll: true });
+  }
+  // The head's view menu: every view with its count (the same list as the rail's "Lifters who").
+  function viewsMenu(anchor) {
+    var wrap = document.querySelector('#rosterArea .cl-desk'), M = wrap && wrap._clM; if (!M || typeof dkPopMenu !== 'function') return;
+    var cur = M.view || null;
+    dkPopMenu(anchor, views().map(function (v) {
+      var n = v.key ? M.counts[v.key] : M.rows.length;
+      return { label: v.label, hint: String(n == null ? '' : n), check: (v.key || null) === cur, run: function () { setView(v.key, { focus: true }); } };
+    }));
+  }
+  function contactMenu(anchor, r) {
+    if (!r || typeof dkPopMenu !== 'function') return;
+    var a = r.athlete, items = [], ig = a.instagram ? String(a.instagram).replace(/^@/, '') : '';
+    if (a.email) items.push({ label: 'Email ' + a.email, run: function () { location.href = 'mailto:' + a.email; } }, { label: 'Copy the email', run: function () { copyText(a.email); } });
+    if (ig) items.push({ label: 'Instagram @' + ig, run: function () { window.open('https://instagram.com/' + encodeURIComponent(ig), '_blank', 'noopener'); } });
+    items.push('-', { label: 'Message in POWALIFTA', run: function () { message(r, ''); } });
+    dkPopMenu(anchor, items, { alignRight: true });
+  }
+  function copyText(v) {
+    var done = function () { if (typeof toast === 'function') toast('Copied'); };
+    try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(v).then(done, function () {}); return; } } catch (e) {}
+  }
+  // The toolbar's and the page's own buttons (data-lf). → true when handled.
+  function lfClick(e, wrap) {
+    var b = e.target.closest('[data-lf]'); if (!b || !wrap.contains(b) || b.disabled) return false;
+    var k = b.getAttribute('data-lf'), pg = wrap.querySelector('#clPage'), r = pg && pg._r, row = b.closest('.cl-row[data-id]');
+    e.preventDefault();
+    if (row && (k === 'rprog' || k === 'rmsg')) {
+      e.stopPropagation();
+      var rr = rowOf(row.dataset.id); if (!rr) return true;
+      if (k === 'rprog') { if (typeof openAthleteProgram === 'function') openAthleteProgram(rr.athlete.id); }
+      else { if (S.sel !== rr.athlete.id) select(rr.athlete.id); message(rr, ''); }
+      return true;
+    }
+    if (k === 'prev') move(-1);
+    else if (k === 'next') move(1);
+    else if (k === 'list' || k === 'table' || k === 'cal') setMode(k);
+    else if (k === 'views') viewsMenu(b);
+    else if (k === 'add') { if (typeof openInviteModal === 'function') openInviteModal(); }
+    else if (k === 'import') { if (typeof openSheetImport === 'function') openSheetImport(null); }
+    else if (k === 'contact') contactMenu(b, r);
+    else if (k === 'msg') { if (r) message(r, ''); }
+    else if (k === 'fix') { if (r && pg._P) run(r, pg._P.fix, b); }
+    else if (k === 'goneed') { S.mode = 'list'; lsSet(LF_MODE_KEY, null); wrap.classList.remove('is-table'); setView('need'); var f = wrap.querySelector('.cl-row'); if (f) select(f.dataset.id, { key: true }); }
+    else if (k === 'fold') {
+      var gk = b.getAttribute('data-g'), F = lfFold();
+      if (F[gk]) delete F[gk]; else F[gk] = 1;
+      lsSet(LF_FOLD_KEY, Object.keys(F).length ? JSON.stringify(F) : null);
+      var M = wrap._clM; S.order = orderOf(M);
+      var g = wrap.querySelector('.cl-groups'); if (g) g.innerHTML = lfGroupsHtml(M);
+      paint(g); paintPicks(wrap, { quiet: true }); paintTb(wrap);
+      var nb = wrap.querySelector('.lf-gh[data-g="' + gk + '"]'); if (nb) nb.focus({ preventScroll: true });
+    }
+    else if (k === 'clearq') { S.q = ''; var q = wrap.querySelector('.cl-q'); if (q) { q.value = ''; q.focus(); } repaintList(wrap, { desk: true }); }
+    else if (k === 'planmeet') { if (r && typeof dsPlanMeet === 'function') dsPlanMeet(r.athlete.id); }
+    else if (k === 'copy') copyText(b.getAttribute('data-v') || '');
+    else if (k === 'tsort') {
+      var key = b.getAttribute('data-k'), s = S.tsort;
+      S.tsort = s && s.key === key ? (s.dir > 0 ? { key: key, dir: -1 } : null) : { key: key, dir: key === 'name' || key === 'meet' || key === 'status' ? 1 : -1 };
+      paintTable(wrap);
+      var nb2 = wrap.querySelector('[data-lf="tsort"][data-k="' + key + '"]'); if (nb2) nb2.focus({ preventScroll: true });
+    }
+    else return false;
+    return true;
+  }
+
   /* ---------- several lifters picked (Lifters, the laptop): message them at once ---------- */
   function pickCount() { return Object.keys(S.picked).filter(function (k) { return S.picked[k]; }).length; }
   function pickedIds() { return (S.order || []).filter(function (id) { return S.picked[id]; }).concat(Object.keys(S.picked).filter(function (id) { return S.picked[id] && (S.order || []).indexOf(id) < 0; })); }
@@ -1815,8 +2315,8 @@
       else {
         var names = ids.map(function (id) { var r = rowOf(id); return r ? first(r.athlete.name) : null; }).filter(Boolean);
         bar.innerHTML = '<span class="cl-bulk-t"><b>' + n + ' picked</b><span>' + esc(namesList(names, 3)) + '</span></span>' +
-          '<button type="button" class="cl-btn cl-bulk-msg" data-bulk="msg">' + ic('msg') + 'Message ' + (n === 1 ? esc(names[0] || '1') : n) + '</button>' +
-          '<button type="button" class="cl-ibtn cl-bulk-x" data-bulk="clear" aria-label="Clear the picks" data-tip="Clear the picks" data-kbd="Esc">' + ic('x', 2.2) + '</button>';
+          '<button type="button" class="dk-btn lf-b cl-bulk-msg" data-bulk="msg">Message ' + (n === 1 ? esc(names[0] || '1') : n) + '</button>' +
+          '<button type="button" class="dk-btn is-quiet lf-b cl-bulk-x" data-bulk="clear" data-tip="Clear the picks" data-kbd="Esc">Clear</button>';
         if (bar.hidden) bar.classList.toggle('is-key', !!S.pickKey);
         bar.hidden = false;
       }
@@ -1833,23 +2333,44 @@
   function typing(t) { return typeof _dkTyping === 'function' ? _dkTyping(t) : !!(t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)); }
   function onKey(e) {
     if (!S.deskOn || !isDeskNow() || typeof _dk === 'undefined' || _dk.screen !== 'roster') return;
-    if (!document.querySelector('#rosterArea .cl-desk') || document.querySelector('[data-pane="athlete"]:not(.hidden)')) return;
+    var wrap = document.querySelector('#rosterArea .cl-desk');
+    if (!wrap || document.querySelector('[data-pane="athlete"]:not(.hidden)')) return;
+    if (document.querySelector('.dk-menu, .dk-modal, .dk-veil, .ui-sheet')) return;
     var k = e.key, low = String(k).toLowerCase(), t = e.target;
     if (typing(t)) {
       if (!(t.classList && t.classList.contains('cl-q'))) return;
-      if (k === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (t.value) { t.value = ''; S.q = ''; refresh(); } else t.blur(); }
+      if (k === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (t.value) { t.value = ''; S.q = ''; repaintList(wrap, { desk: true }); } else t.blur(); }
       else if (k === 'Enter' || k === 'ArrowDown') { e.preventDefault(); e.stopImmediatePropagation(); t.blur(); if (S.order && S.order.length) select(S.order[0], { key: true }); }
       return;
     }
     if (e.metaKey || e.ctrlKey || e.altKey) return;
+    // The page's tabs: the arrows move along them (the ARIA tabs pattern).
+    if (t.classList && t.classList.contains('lf-tab') && (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'Home' || k === 'End')) {
+      var keys = LF_TABS.map(function (x) { return x[0]; }), i = keys.indexOf(S.tab || 'overview');
+      var n = k === 'Home' ? 0 : k === 'End' ? keys.length - 1 : (i + (k === 'ArrowRight' ? 1 : -1) + keys.length) % keys.length;
+      e.preventDefault(); e.stopImmediatePropagation(); setTab(keys[n], { focus: true }); return;
+    }
+    if (low === 'v' && !e.shiftKey && wrap._clM && wrap._clM.rows.length) { e.preventDefault(); e.stopImmediatePropagation(); setMode(lfMode() === 'table' ? 'list' : 'table'); return; }
+    if (lfMode() === 'table' && wrap._clM && wrap._clM.rows.length) {
+      var trs = [].slice.call(wrap.querySelectorAll('#clTable tbody tr')), at = trs.indexOf(t.closest ? t.closest('tr') : null);
+      if (low === 'j' || k === 'ArrowDown' || low === 'k' || k === 'ArrowUp') { e.preventDefault(); e.stopImmediatePropagation(); var to = trs[Math.max(0, Math.min(trs.length - 1, at < 0 ? 0 : at + (low === 'j' || k === 'ArrowDown' ? 1 : -1)))]; if (to) to.focus(); return; }
+      if (k === 'Enter' && at >= 0) { e.preventDefault(); e.stopImmediatePropagation(); openFromTable(wrap, trs[at].getAttribute('data-tid')); return; }
+      if (k === '/' || low === 'x' || low === 'p' || low === 'r' || low === 'm' || low === 'n') { e.preventDefault(); e.stopImmediatePropagation(); }
+      return;
+    }
     if (low === 'x' && S.sel) { pickToggle(S.sel, { range: e.shiftKey, key: true }); e.preventDefault(); e.stopImmediatePropagation(); return; }
-    if (k === 'Escape' && pickCount() && !document.querySelector('.dk-modal, .dk-veil, .ui-sheet, .dk-menu')) { pickClear(); e.preventDefault(); e.stopImmediatePropagation(); return; }
+    if (k === 'Escape' && pickCount()) { pickClear(); e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (low === 'j' || k === 'ArrowDown') move(1);
     else if (low === 'k' || k === 'ArrowUp') move(-1);
-    else if (k === '/') { var q = document.querySelector('#rosterArea .cl-q'); if (!q) return; q.focus(); q.select(); }
-    else if (k === 'Enter' && S.sel && (!/^(BUTTON|A|INPUT)$/.test(t.tagName) || (t.classList && t.classList.contains('cl-row')))) openAll(S.sel);
+    else if (k === '/') { var q = wrap.querySelector('.cl-q'); if (!q || q.disabled) return; q.focus(); q.select(); }
+    else if (k === 'Enter' && S.sel && (!/^(BUTTON|A|INPUT)$/.test(t.tagName))) openAll(S.sel);
     else return;
     e.preventDefault(); e.stopImmediatePropagation();
+  }
+  function openFromTable(wrap, id) {
+    if (!id) return;
+    S.mode = 'list'; lsSet(LF_MODE_KEY, null); wrap.classList.remove('is-table');
+    select(id, { key: true });
   }
 
   /* =====================================================================================
@@ -1922,7 +2443,7 @@
     if (!rowOf(id)) { if (typeof dkRowsFresh === 'function') dkRowsFresh(); if (!rowOf(id)) return; }
     S.sel = id;
     if (isDeskNow()) {
-      if (document.querySelector('#rosterArea .cl-desk') && typeof _dk !== 'undefined' && _dk.screen === 'roster') select(id);
+      if (document.querySelector('#rosterArea .cl-desk') && typeof _dk !== 'undefined' && _dk.screen === 'roster') select(id, { force: true });
       else if (typeof deskGo === 'function') { if (typeof _dk !== 'undefined') _dk.rsel = id; deskGo('roster'); }
       return;
     }
@@ -1983,6 +2504,10 @@
       var t = e.target, b;
       // The day's desk (desk-day.js): its blocks on Today and on a lifter's page handle their own clicks.
       if ((o.today || o.desk) && window.DeskDay && DeskDay.onClick(e, host, ddCtx(host, t, o))) return;
+      // Lifters' own buttons (the toolbar, the list's head and lanes, a row's two moves, the page's tabs, the table).
+      if (o.desk && lfClick(e, host)) return;
+      if (o.desk && (b = t.closest('[data-ptab]'))) { e.preventDefault(); setTab(b.getAttribute('data-ptab'), { focus: b.classList.contains('lf-tab') }); return; }
+      if (o.desk && (b = t.closest('#clTable tr[data-tid]')) && !t.closest('a, button')) { e.preventDefault(); openFromTable(host, b.getAttribute('data-tid')); return; }
       // Several lifters picked: the box over a face (Shift for a range), ⌘ or Ctrl-click a row, Shift-click a row; the bar.
       if (o.desk && (b = t.closest('[data-bulk]'))) { e.preventDefault(); if (b.getAttribute('data-bulk') === 'msg') bulkMessage(); else pickClear(); return; }
       if (o.desk && (b = t.closest('.cl-row[data-id]')) && (t.closest('.cl-pick') || e.shiftKey || e.metaKey || e.ctrlKey)) {
@@ -2072,7 +2597,16 @@
       if (o.today) { S.yl = tk; S.ylAll = false; paintYourList(host, { focus: true }); }
       else setView(to.classList.contains('is-extra') ? tk : tk, { focus: true });
     });
-    var q = host.querySelector('.cl-q');
+    // The desk's search is drawn again with its head (a view chosen, a count changed): it listens from the host.
+    if (o.desk) {
+      var tq = null;
+      host.addEventListener('input', function (e) {
+        var qi = e.target;
+        if (!qi || !qi.classList || !qi.classList.contains('cl-q')) return;
+        S.q = qi.value; clearTimeout(tq); tq = setTimeout(function () { repaintList(host, o); }, 60);
+      });
+    }
+    var q = o.desk ? null : host.querySelector('.cl-q');
     if (q) {
       var tm = null;
       q.addEventListener('input', function () { S.q = q.value; clearTimeout(tm); tm = setTimeout(function () { repaintList(host, o); }, 60); });
@@ -2084,9 +2618,10 @@
     if (!g) return;
     host._clM = M;
     var ids = []; M.groups.forEach(function (gr) { gr.rows.forEach(function (r) { ids.push(r.athlete.id); }); });
-    if (o.desk || o.wide) S.order = ids;
-    g.innerHTML = o.desk ? deskGroupsHtml(M) : groupsHtml(M, o.wide ? { sel: S.sel } : { phone: true });
+    if (o.desk) S.order = orderOf(M); else if (o.wide) S.order = ids;
+    g.innerHTML = o.desk ? lfGroupsHtml(M) : groupsHtml(M, o.wide ? { sel: S.sel } : { phone: true });
     paint(g);
+    if (o.desk) { paintPicks(host, { quiet: true }); paintTb(host); if (lfMode() === 'table') paintTable(host); }
   }
   function refresh() {
     if (isDeskNow()) {
@@ -2115,6 +2650,9 @@
     clRing: clRing, clTier: clTier, clJobs: clJobs, clTopJob: clTopJob, clTeam: clTeam, clWeeks: clWeeks, clEffort: clEffort, clBw: clBw,
     clGroups: clGroups, clGroupKey: clGroupKey, clLine: clLine, clNumber: clNumber, clWords: clWords, jobText: jobText, toWriteOf: toWriteOf,
     // the desk, v3 (2 Nov): Lifters' tabs and views, New lifters' row, the team's lanes and season, the business line
-    setView: setView, newLiftersRowHtml: newLiftersRowHtml, clTabCounts: clTabCounts, clViewLine: clViewLine, clViewNumber: clViewNumber, clMeetNumber: clMeetNumber, clLanes: clLanes, clLaneKey: clLaneKey, clRingOf: clRingOf,
+    setView: setView, newLiftersRowHtml: newLiftersRowHtml,
+    // the desk, 9 Dec (the website's lifters.html): the lifter page's tab ('overview' | 'training' | 'progress' | 'meets' |
+    // 'notes'), set before a lifter is opened (desk-day.js reviewSession: the session is on Overview), or shown now
+    pageTab: function (k, now) { S.tab = LF_TABS.some(function (t) { return t[0] === k; }) ? k : 'overview'; if (now) setTab(S.tab); }, setTab: setTab, clTabCounts: clTabCounts, clViewLine: clViewLine, clViewNumber: clViewNumber, clMeetNumber: clMeetNumber, clLanes: clLanes, clLaneKey: clLaneKey, clRingOf: clRingOf,
     clSeason: clSeason, clBusiness: clBusiness };
 })();

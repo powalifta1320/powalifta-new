@@ -181,6 +181,8 @@ function dsPaintTeamList(list, teams, cur) {
   var s = Store.get(), me = _dsMe();
   list.innerHTML = '';
   var head = el('div', { class: 'dk-list-head dp-list-head' });
+  // the page's title, at the top of its list column as on every list page
+  head.appendChild(el('div', { class: 'dk-title-row' }, el('h1', { class: 'dk-h1' }, 'Teams')));
   var tabs = el('div', { class: 'dp-tabs', role: 'tablist', 'aria-label': 'Programs' });
   var aths = (s.athletes || []).filter(function (a) { return a.coachId === me; }).length;
   var tpls = (s.programTemplates || []).filter(function (t) { return t.coachId === me; }).length;
@@ -199,6 +201,8 @@ function dsPaintTeamList(list, teams, cur) {
   nb.appendChild(el('span', {}, 'New team'));
   nb.addEventListener('click', function () { dsNewTeam(null); });
   if (teams.length) box.appendChild(nb);
+  // no team yet: what this list holds once there is one (faded and labelled Example)
+  if (!teams.length && typeof dkExample === 'function') box.appendChild(dsExTeamRows());
   list.appendChild(box);
   if (teams.length && teams.length < 4) list.appendChild(el('p', { class: 'ds-tlist-note' }, 'A team is one block for many lifters: write it once, and each lifter gets their own loads from their own maxes.'));
 }
@@ -332,7 +336,8 @@ function dsTeamHead(team, members, preview) {
     // Their own adjustments can still go back to the team's version: one quiet way in.
     if (nAdj) act.appendChild(dkBtn(nAdj + ' adjusted by you', { cls: 'is-quiet dp-tool', title: 'Keep them, or give a lifter the team’s version again', onClick: function () { dsPushPreview(team); } }));
   }
-  row.appendChild(act);
+  // the one crimson (or the state in its place) at the head's top right, before ⋯, as on every page
+  tools.insertBefore(act, more);
   head.appendChild(row);
   return head;
 }
@@ -848,7 +853,7 @@ function dsAddMembers(team) {
   dsTeams().forEach(function (t) { (t.members || []).forEach(function (m) { on[m.athleteId] = t; }); });
   var people = (Store.get().athletes || []).filter(function (a) { return a.coachId === me && !(on[a.id] && on[a.id].id === team.id); })
     .sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); })
-    .map(function (a) { var t = on[a.id]; return { id: a.id, name: a.name || 'Athlete', avatarUrl: a.avatarUrl, off: !!t, note: t ? 'On ' + (t.name || 'another team') : (dkProgOf(a.id) ? 'Their program is kept as a past block at the push' : 'No program yet') }; });
+    .map(function (a) { var t = on[a.id]; return { id: a.id, name: a.name || 'Lifter', avatarUrl: a.avatarUrl, off: !!t, note: t ? 'On ' + (t.name || 'another team') : (dkProgOf(a.id) ? 'Their program is kept as a past block at the push' : 'No program yet') }; });
   dsPickDialog({ title: 'Add lifters to ' + (team.name || 'the team'), lead: 'They get the team’s program with their own loads at the next push.', people: people, go: 'Add', none: 'Everyone on your roster is on a team.',
     run: async function (ids) {
       var r = window.DB && DB.addTeamMembers && !_dsDemo() ? await DB.addTeamMembers(team, ids).catch(function () { return null; }) : { added: ids, refused: [] };
@@ -964,7 +969,7 @@ function dsNewTeam(fromAid, pick) {
   var on = {};
   dsTeams().forEach(function (t) { (t.members || []).forEach(function (m) { on[m.athleteId] = t; }); });
   var people = (Store.get().athletes || []).filter(function (a) { return a.coachId === me; }).sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); })
-    .map(function (a) { var t = on[a.id]; return { id: a.id, name: a.name || 'Athlete', avatarUrl: a.avatarUrl, off: !!t, on: !t && (picked ? picked.indexOf(a.id) >= 0 : a.id === src.athleteId), note: t ? 'On ' + (t.name || 'another team') : '' }; });
+    .map(function (a) { var t = on[a.id]; return { id: a.id, name: a.name || 'Lifter', avatarUrl: a.avatarUrl, off: !!t, on: !t && (picked ? picked.indexOf(a.id) >= 0 : a.id === src.athleteId), note: t ? 'On ' + (t.name || 'another team') : '' }; });
   dsPickDialog({ title: 'New team', lead: 'One program, every lifter on their own loads. Their edits stay theirs; logged sets are never rewritten.', top: top, people: people, go: 'Make the team',
     run: async function (ids) {
       var p = (Store.get().programs || []).find(function (x) { return x.id === sel.value; }) || src;
@@ -987,19 +992,88 @@ function dsNewTeam(fromAid, pick) {
       toast(team.name + ' is ready. Push to give everyone their loads');
     } });
 }
-// No team yet: what a team is, in one line, and the way to make one. A team starts from one lifter's block, so before
-// there is a block the button says what comes first (write one, or invite a lifter), never a dead end.
+// No team yet: what a team is, in one line, and the way to make one, beside an example of a team in use (9 Dec: "even
+// if there's no data, don't just make it disgustingly plain"). A team starts from one lifter's block, so before there
+// is a block the crimson says what comes first (write one, or add a lifter), never a dead end.
 function dsTeamsEmpty() {
   var me = _dsMe(), s = Store.get();
   var aths = (s.athletes || []).filter(function (a) { return a.coachId === me; });
   var progs = (s.programs || []).filter(function (p) { var a = dsAthlete(p.athleteId); return a && a.coachId === me && (p.weeks || []).length; });
-  var line = 'Write one block for many lifters; each gets their own loads.';
   var primary = progs.length ? { label: 'New team', onClick: function () { dsNewTeam(null); } }
     : aths.length ? { label: 'Write a block first', onClick: function () { openAthleteProgram(aths[0].id); } }
-    : { label: 'Invite a lifter', onClick: function () { openInviteModal(); } };
+    : { label: typeof dkExFirstLifter === 'function' ? dkExFirstLifter() : 'Add your first lifter…', onClick: function () { openInviteModal(); } };
   var box = el('div', { class: 'ds-tempty' });
-  box.appendChild(uiEmpty({ icon: DS_IC.team, title: 'Teams', text: line + (progs.length ? '' : aths.length ? ' A team starts from one lifter’s block.' : ' A team starts from one lifter’s block: invite a lifter, then write theirs.'), primary: primary }));
+  if (typeof dkExample !== 'function') {
+    box.appendChild(uiEmpty({ icon: DS_IC.team, title: 'Teams', text: 'Write one block for many lifters; each gets their own loads.', primary: primary }));
+    return box;
+  }
+  var top = el('div', { class: 'dk-ehead' });
+  top.appendChild(dkExCap('A team, once it has lifters'));
+  top.appendChild(dkEmptyActs(primary));
+  box.appendChild(top);
+  box.appendChild(el('p', { class: 'dk-page-sub dk-pempty-line' }, 'Write one block for many lifters: each gets their own loads from their own maxes.' + (progs.length ? '' : aths.length ? ' A team starts from one lifter’s block.' : ' A team starts from one lifter’s block: add a lifter, then write theirs.')));
+  box.appendChild(dkExample('A team, once it has lifters', dsExTeam(), 'is-fade', { noCap: true }));
   return box;
+}
+// The example team: its head as the Teams page draws it (dsTeamHead's pieces) and each lifter's loads (dsLoadRows'
+// rows): one week written once as a % of each max, three lifters, three loads each.
+function dsExTeam() {
+  var P = DK_EX_PEOPLE;
+  var wrap = el('div', { class: 'ds-ex' });
+  var head = el('div', { class: 'dp-head ds-thead' });
+  var who = el('div', { class: 'dp-who' });
+  who.appendChild(el('b', { class: 'dp-name' }, 'Meet team'));
+  who.appendChild(el('p', { class: 'dp-sub' }, 'Strength · week 2 of 4 · Spring Open in 5 weeks'));
+  head.appendChild(el('div', { class: 'dp-head-a' }, who));
+  wrap.appendChild(head);
+  var sec = el('div', { class: 'ds-sec ds-loads' });
+  var hd = el('div', { class: 'ds-sec-head' });
+  hd.appendChild(el('h2', { class: 'ds-sec-title' }, 'Each lifter’s loads'));
+  hd.appendChild(el('p', { class: 'ds-sec-sub' }, 'Week 2, from each lifter’s own max, rounded to their plates.'));
+  sec.appendChild(hd);
+  var cols = [['squat', 'Squat 3×4 77.5%'], ['bench', 'Bench 4×4 75%'], ['deadlift', 'Deadlift 3×3 80%']];
+  var maxes = [[180, 110, 215], [150, 95, 190], [205, 130, 240]];
+  var card = el('div', { class: 'ds-lcard' });
+  card.style.setProperty('--ds-n', String(cols.length));
+  P.forEach(function (p, i) {
+    var li = el('div', { class: 'ds-lrow' });
+    var w = el('div', { class: 'ds-lwho' });
+    var face = el('span', { class: 'dk-avw' });
+    face.appendChild(dkAv(p));
+    w.appendChild(face);
+    w.appendChild(el('span', { class: 'ds-lname' }, p.name));
+    li.appendChild(w);
+    var chips = el('div', { class: 'ds-lchips' });
+    cols.forEach(function (c, ci) {
+      var pct = [0.775, 0.75, 0.8][ci], kg = Math.round(maxes[i][ci] * pct / 2.5) * 2.5;
+      var chip = el('span', { class: 'ds-lchip lift-' + c[0] });
+      chip.appendChild(el('i', { class: 'dk-lift-dot', 'aria-hidden': 'true' }));
+      chip.appendChild(el('span', { class: 'ds-lchip-l' }, c[1]));
+      var ld = _dsLoad(kg);
+      chip.appendChild(el('span', { class: 'ds-lchip-v' }, ld ? ld.n : String(kgToDisplay(kg)), el('small', {}, ' ' + (ld ? ld.u : unitLabel()))));
+      chips.appendChild(chip);
+    });
+    li.appendChild(chips);
+    card.appendChild(li);
+  });
+  sec.appendChild(card);
+  wrap.appendChild(sec);
+  return wrap;
+}
+// The Teams list before there is a team: one example team row, as dsTeamRow draws it.
+function dsExTeamRows() {
+  var rows = el('div', { class: 'dk-ex-rows' });
+  var r = el('div', { class: 'dp-lrow ds-trow has-stat is-sel' });
+  var faces = el('span', { class: 'ds-faces', 'aria-hidden': 'true' });
+  DK_EX_PEOPLE.slice(0, 2).forEach(function (p) { faces.appendChild(dkAv(p, 'is-sm')); });
+  faces.appendChild(el('span', { class: 'ds-faces-n' }, '+1'));
+  r.appendChild(faces);
+  r.appendChild(el('span', { class: 'dp-lmain' }, el('span', { class: 'dp-lname' }, 'Meet team'), el('span', { class: 'dp-lline' }, 'Strength · week 2 of 4')));
+  var st = el('span', { class: 'dp-lstat ds-tmeet', html: DS_IC.flag });
+  st.appendChild(el('span', {}, fmtDateShort(_addDaysISO(todayISO(), 35))));
+  r.appendChild(st);
+  rows.appendChild(r);
+  return dkExample('Your teams', rows, 'is-list');
 }
 // The builder's Team button: their team's page, or a new team from this block.
 window.deskBuilderTeam = function (aid) {
@@ -1370,7 +1444,7 @@ function dsPlanMeet(aid, opts) {
       cb.addEventListener('change', function () { picked[a.id] = cb.checked; paintCount(); });
       lab.appendChild(cb);
       lab.appendChild(dkAv(a, 'is-sm'));
-      lab.appendChild(el('span', { class: 'ds-pick-n' }, a.name || 'Athlete'));
+      lab.appendChild(el('span', { class: 'ds-pick-n' }, a.name || 'Lifter'));
       var p = dkProgOf(a.id);
       lab.appendChild(el('span', { class: 'ds-pick-note' }, p ? (p.name || 'Program') + (_isoDay(p.meetDate) && p.meetDate >= todayISO() ? ' · counts to ' + fmtDateShort(p.meetDate) : '') : 'No program'));
       whoList.appendChild(lab);

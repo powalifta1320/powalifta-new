@@ -347,6 +347,14 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-bs-scroll' + suf, page: C, mode: 'web', theme, eval: BS(theme, 'demo-a1', "const a = document.getElementById('programArea'); if (a) a.scrollTop = 620") });
 for (const [w, h] of [[1280, 720], [1100, 800]]) screens.push({ name: 'w-bs-' + w, page: C, mode: 'web', w, h, eval: BS('dark', 'demo-a1') });
 screens.push({ name: 'w-bs-railmin', page: C, mode: 'web', eval: "if (!document.documentElement.classList.contains('rail-min')) dkToggleRail(); " + BS('dark', 'demo-a1') });
+// The Programs overview (9 Dec, what Programs opens on): the cards, a filter, the search, a brand-new coach's starters.
+const PO = (theme, js) => (theme === 'light' ? "applyTheme('light'); " : '') + "deskGo('programs'); " + (js ? "new Promise(r => setTimeout(() => { " + js + "; setTimeout(() => r(true), 300); }, 300))" : '');
+for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
+  { name: 'w-po' + suf, page: C, mode: 'web', theme, eval: PO(theme) },
+  { name: 'w-po-mine' + suf, page: C, mode: 'web', theme, eval: PO(theme, "document.querySelectorAll('.po-f .dk-seg-btn')[2].click()") },
+  { name: 'w-po-rest' + suf, page: C, mode: 'web', theme, eval: PO(theme, "const b = document.querySelector('.po-g[data-group=\"rest\"] .po-gh'); if (b) b.click(); document.getElementById('programArea').scrollTop = 900") },
+  { name: 'w-po-fresh' + suf, page: F, mode: 'web', theme, eval: PO(theme) });
+for (const [w, h] of [[1280, 720], [1100, 800]]) screens.push({ name: 'w-po-' + w, page: C, mode: 'web', w, h, eval: PO('dark') });
 // The desk's Last week report (coach.html at laptop width), dark and light.
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push({ name: 'w-report' + suf, page: C, mode: 'web', theme, eval: 'CoachReportUI.open()' });
 // Imports on the desk (coach.html at laptop width): the intake, a client list, a lifter's history, a guide, dark and light.

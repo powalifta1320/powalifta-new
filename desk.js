@@ -1080,9 +1080,24 @@ function dkMeMenu(anchor) {
 
 // ---------- the side card: the thread or private notes, on demand ----------
 function dkBuildCtx() {
+  dkBuildFrame();
   if (document.getElementById('deskCtx')) return;
   var ctx = el('aside', { class: 'dk-ctx', id: 'deskCtx', 'aria-label': 'Details', hidden: '' });
   document.body.appendChild(ctx);
+}
+// The window every desk page sits in (desk-shell.css "THE FRAME"): one fixed layer over the page that paints the room
+// round the window and in its four corners and draws its edge, so no pane in it ever shows a square corner or runs past
+// its edge. Paint only: it takes no pointer and holds no words. A list column's head takes the window's material only
+// while rows pass under it (.is-scrolled, set here for every list: scroll events are caught on their way down).
+function dkBuildFrame() {
+  if (document.querySelector('.dk-frame')) return;
+  document.body.appendChild(el('div', { class: 'dk-frame', 'aria-hidden': 'true' }));
+  document.addEventListener('scroll', function (e) {
+    var t = e.target;
+    if (!t || !t.classList || !t.classList.contains('dk-list')) return;
+    var on = t.scrollTop > 2;
+    if (t.classList.contains('is-scrolled') !== on) t.classList.toggle('is-scrolled', on);
+  }, { capture: true, passive: true });
 }
 function dkCtxHost() { return document.getElementById('deskCtx'); }
 function dkCtxReady() { return document.documentElement.classList.contains('ctx-show'); }
@@ -1785,9 +1800,9 @@ function deskRenderRoster(area) {
   area.classList.remove('cl-on', 'is-list', 'is-sheet', 'is-board', 'is-cal', 'has-bulk');
   var rows = _dk.rows;
   var mode = dkRMode();
-  // Lifters (coach-lifters.js) draws the roster: the list beside one lifter's page. The Calendar
-  // keeps its own mode; ?oldroster=1 shows the old board and list.
-  if (rows.length && window.CoachLifters && mode !== 'calendar' && !/\boldroster=1\b/.test(location.search)) { CoachLifters.renderDesk(area); dkPaintRail(); dkSyncCtx(); return; }
+  // Lifters (coach-lifters.js) draws the roster: the list beside one lifter's page, and a coach's first-run with nobody
+  // yet (9 Dec, as the website's lifters.html). The Calendar keeps its own mode; ?oldroster=1 shows the old board and list.
+  if (window.CoachLifters && mode !== 'calendar' && !/\boldroster=1\b/.test(location.search)) { CoachLifters.renderDesk(area); dkPaintRail(); dkSyncCtx(!rows.length); return; }
   if (window.CoachLifters) CoachLifters.offDesk();
   area.classList.remove('is-list', 'is-sheet', 'is-board', 'is-cal', 'has-bulk');
   if (!rows.length) { area.appendChild(dkRosterEmpty()); dkPaintRail(); dkSyncCtx(true); return; }
@@ -4117,6 +4132,7 @@ function deskBuilderFrame() {
     sec.insertBefore(list, sec.firstChild);
   }
   dkPaintPbList();
+  if (dkWpOn() && DeskProgram.overview && DeskProgram.overview(sec)) { _dk.pbInfo = null; dkSyncCtx(); return true; }   // the overview (desk-program.js)
   if (_dk.pbMode === 'templates') { _dk.pbInfo = null; dkPaintTemplate(); return true; }
   var aid = dkPbAthleteId(), prog = aid ? dkProgOf(aid) : null;
   // The picked exercise survives a repaint of the same block (the inspector stays on it).
@@ -5672,12 +5688,15 @@ function dkPaintTemplate() {
   var tpls = (Store.get().programTemplates || []).filter(function (t) { return t.coachId === me; });
   var tpl = tpls.find(function (t) { return t.id === _dk.pbTpl; }) || tpls[0];
   if (!tpl) {
-    var em = el('div', { class: 'dk-pbempty' });
-    em.appendChild(el('h2', { class: 'dk-h2' }, 'No templates yet'));
-    em.appendChild(el('p', {}, 'Save any lifter’s block as a template (Templates in its tools), or bring one in from a photo or a paste. Then hand it to anyone, or a whole team, with their own loads.'));
-    var acts = el('div', { class: 'dk-actions' });
-    acts.appendChild(dkBtn('Bring a block in', { primary: true, onClick: function () { openSheetImport(null); } }));
-    em.appendChild(acts);
+    // No template yet: the head (an example's caption on the title's line, the crimson at the right), one line, and an
+    // example template in the builder's own grid.
+    var em = el('div', { class: 'dk-pempty' });
+    var top = el('div', { class: 'dk-ehead' });
+    top.appendChild(dkExCap('A template, ready to hand out'));
+    top.appendChild(dkEmptyActs({ label: 'Bring a template in', onClick: function () { openSheetImport(null); } }));
+    em.appendChild(top);
+    em.appendChild(el('p', { class: 'dk-page-sub dk-pempty-line' }, 'Save any lifter’s block as a template, or bring one in from a photo or a paste. Then hand it to anyone, or a whole team, each on their own loads.'));
+    em.appendChild(dkExample('A template, ready to hand out', dkExBlock(false), 'is-fade', { noCap: true }));
     area.appendChild(em);
     return;
   }
@@ -5770,26 +5789,181 @@ function deskRenderMessages(area) {
   dkOpenThread(_dk.msgSel, { keepList: true });
   return true;
 }
-// Messages before anyone has joined, as the website shows a new coach's (coach-preview/desk/messages.html?fresh=1):
-// the threads column, empty, beside one calm card that says what will happen and holds the screen's one crimson.
+// ---------- a page before it has anything in it: an example of it in use (9 Dec) ----------
+// The owner, 9 Dec: "even if there's no data, don't just make it disgustingly plain". A brand-new coach's empty page
+// shows what it looks like once used: drawn with the page's own components and made-up lifters (the same three the
+// Lifters example uses), faded, labelled Example, and out of reach (inert: no focus, no clicks, never read as the
+// coach's own). Beside it the page's real head: its title, one line, and its one crimson at the top right.
+var DK_EX_PEOPLE = [{ id: 'ex-maya', name: 'Maya Chen' }, { id: 'ex-leo', name: 'Leo Grant' }, { id: 'ex-sam', name: 'Sam Ortiz' }];
+function dkExFirstLifter() { var n = 0; try { n = ((Store.get().athletes) || []).filter(function (a) { return a.coachId === _dkCoachMeId(); }).length; } catch (e) {} return n ? 'Add a lifter…' : 'Add your first lifter…'; }
+// The example's region: an "Example" tag and what it shows, then the faded, inert copy of the page.
+function dkExCap(caption) {
+  var cap = el('div', { class: 'dk-ex-cap', 'aria-hidden': 'true' });
+  cap.appendChild(el('span', { class: 'dk-ex-tag' }, 'Example'));
+  cap.appendChild(el('span', { class: 'dk-ex-what' }, caption));
+  return cap;
+}
+// opts.noCap: the caption sits in the page's head row instead (dkExCap), on the title's line.
+function dkExample(caption, body, cls, opts) {
+  var wrap = el('div', { class: 'dk-ex' + (cls ? ' ' + cls : ''), role: 'img', 'aria-label': 'Example: ' + caption });
+  if (!(opts && opts.noCap)) wrap.appendChild(dkExCap(caption));
+  var b = el('div', { class: 'dk-ex-body', 'aria-hidden': 'true' });
+  b.inert = true;
+  b.appendChild(body);
+  wrap.appendChild(b);
+  return wrap;
+}
+// A page's actions when it has nothing yet: the crimson at the top right (and at most one quiet button before it).
+function dkEmptyActs(primary, quiet) {
+  var acts = el('div', { class: 'dk-ehead-acts' });
+  if (quiet) acts.appendChild(dkBtn(quiet.label, { cls: 'is-quiet', onClick: quiet.onClick }));
+  if (primary) acts.appendChild(dkBtn(primary.label, { primary: true, onClick: primary.onClick }));
+  return acts;
+}
+// Programs, nobody to program for yet (coach.html loadProgram): the head with its crimson (bring the program in, kept
+// as a template) and an example of a lifter's block in the builder's own grid (desk-program.js .bg-t): three weeks,
+// a day per main lift, RPE climbing week to week.
+function deskProgramsEmpty(area, tplN) {
+  if (!area) return false;
+  var box = el('div', { class: 'dk-pempty' });
+  var top = el('div', { class: 'dk-ehead' });
+  top.appendChild(dkExCap('A lifter’s block, as you write it'));
+  top.appendChild(tplN
+    ? dkEmptyActs({ label: dkExFirstLifter(), onClick: function () { openInviteModal(); } }, { label: tplN === 1 ? 'See your template' : 'See your ' + tplN + ' templates', onClick: function () { _dk.pbMode = 'templates'; deskGo('programs'); } })
+    : dkEmptyActs({ label: 'Bring your program in', onClick: function () { openSheetImport(null); } }, { label: dkExFirstLifter(), onClick: function () { openInviteModal(); } }));
+  box.appendChild(top);
+  box.appendChild(el('p', { class: 'dk-page-sub dk-pempty-line' }, tplN
+    ? 'Your program is saved as a template. Once a lifter joins, open them here and apply it in one tap.'
+    : 'Bring it in from a photo, a screenshot or your spreadsheet and keep it as a template. A lifter gets it in one tap when they join.'));
+  box.appendChild(dkExample('A lifter’s block, as you write it', dkExBlock(true), 'is-fade', { noCap: true }));
+  area.appendChild(box);
+  return true;
+}
+// The example block: a lifter's (or, lifter false, a template's) three weeks in the builder's own grid.
+function dkExBlock(lifter) {
+  var ex = el('div', { class: 'dk-pex' });
+  var who = el('div', { class: 'dk-pex-who' });
+  if (lifter) who.appendChild(dkAv(DK_EX_PEOPLE[0]));
+  who.appendChild(el('div', {}, el('b', { class: 'dp-name' }, lifter ? DK_EX_PEOPLE[0].name : 'Strength block'), el('p', { class: 'dp-sub' }, lifter ? 'Strength block · week 2 of 3 · 3 days a week' : '3 weeks · 3 days a week · 38 sets')));
+  ex.appendChild(who);
+  var weeks = lifter ? [['Week 1', 'Done'], ['Week 2', 'Now'], ['Week 3', '']] : [['Week 1', ''], ['Week 2', ''], ['Week 3', '']];
+  var days = [
+    ['Squat Day', [['squat', 'S', 'Squat', [['3×5', '140', '@7'], ['3×4', '147.5', '@7.5'], ['3×3', '155', '@8']]], ['acc', '', 'Paused squat', [['3×4', '115', '@7'], ['3×4', '120', '@7'], ['3×3', '125', '@7.5']]]]],
+    ['Bench Day', [['bench', 'B', 'Bench', [['4×5', '85', '@7'], ['4×4', '90', '@7.5'], ['4×3', '95', '@8']]]]],
+    ['Deadlift Day', [['deadlift', 'D', 'Deadlift', [['3×4', '170', '@7'], ['3×3', '180', '@7.5'], ['2×3', '187.5', '@8']]]]]
+  ];
+  var t = el('table', { class: 'bg-t' });
+  var cg = el('colgroup');
+  cg.appendChild(el('col', { class: 'bg-col-ex' }));
+  weeks.forEach(function () { cg.appendChild(el('col')); });
+  t.appendChild(cg);
+  var hr = el('tr');
+  hr.appendChild(el('th', { class: 'bg-corner' }, el('span', {}, 'Exercise')));
+  weeks.forEach(function (w, i) {
+    var th = el('th', { class: 'bg-wk' + (lifter && i === 1 ? ' is-now' : '') });
+    var tp = el('div', { class: 'bg-wk-top' }, el('span', { class: 'bg-wk-n' }, w[0]));
+    if (w[1]) tp.appendChild(el('span', { class: 'bg-wk-st' + (lifter && i === 1 ? ' is-now' : '') }, w[1]));
+    th.appendChild(tp);
+    th.appendChild(el('div', { class: 'bg-wk-meta' }, ['@7', '@7.5', '@8'][i] + ' top sets'));
+    hr.appendChild(th);
+  });
+  t.appendChild(el('thead', {}, hr));
+  var tb = el('tbody');
+  days.forEach(function (d) {
+    tb.appendChild(el('tr', { class: 'bg-day' }, el('th', { colspan: String(weeks.length + 1) }, el('div', { class: 'bg-day-in' }, el('span', { class: 'bg-day-n' }, d[0])))));
+    d[1].forEach(function (x) {
+      var tr = el('tr', { class: 'bg-row' });
+      var th = el('th', { class: 'bg-ex' });
+      th.appendChild(el('span', { class: 'bg-tile lift-' + x[0] }, x[1]));
+      th.appendChild(el('span', { class: 'bg-ex-name' }, el('b', {}, x[2])));
+      tr.appendChild(th);
+      x[3].forEach(function (c, i) {
+        var td = el('td', { class: 'bg-c' + (lifter && i === 1 ? ' is-now' : '') });
+        td.appendChild(el('div', { class: 'bg-rx' }, el('div', { class: 'bg-ln' }, el('b', { class: 'bg-sr' }, c[0]), el('span', { class: 'bg-ld' }, String(kgToDisplay(Number(c[1])))), el('span', { class: 'bg-sub' }, unitLabel()), el('span', { class: 'bg-ef' }, c[2]))));
+        tr.appendChild(td);
+      });
+      tb.appendChild(tr);
+    });
+  });
+  t.appendChild(tb);
+  ex.appendChild(el('div', { class: 'dp dk-bxv is-block' }, el('div', { class: 'bg' }, el('div', { class: 'bg-scroll' }, t))));
+  return ex;
+}
+// Programs' list before anyone has joined: three example lifters, as the list draws them (desk-program.js paintRows).
+function dkExPbRows() {
+  var lane = el('div', { class: 'dk-ex-rows' });
+  [[DK_EX_PEOPLE[0], 'Week 3 to write', true], [DK_EX_PEOPLE[1], 'Strength · week 2 of 4'], [DK_EX_PEOPLE[2], 'Peak · week 1 of 3']].forEach(function (x) {
+    var row = el('div', { class: 'dp-lrow' + (x[2] ? ' is-sel' : '') });
+    row.appendChild(dkAv(x[0], 'is-sm'));
+    row.appendChild(el('span', { class: 'dp-lmain' }, el('span', { class: 'dp-lname' }, x[0].name), el('span', { class: x[2] ? 'dp-lstat is-write' : 'dp-lline' }, x[1])));
+    lane.appendChild(row);
+  });
+  return dkExample('Your lifters', lane, 'is-list');
+}
+// A made-up thread row, drawn as the real one (dkPaintMsgList).
+function dkExMsgRow(p, when, prev, opts) {
+  opts = opts || {};
+  var row = el('div', { class: 'dk-qrow dk-msg-row' + (opts.sel ? ' is-sel' : '') + (opts.unread ? ' is-unread' : '') });
+  var avw = el('span', { class: 'dk-avw' });
+  avw.appendChild(dkAv(p));
+  if (opts.unread) avw.appendChild(el('span', { class: 'dk-unread-dot' }));
+  row.appendChild(avw);
+  var main = el('div', { class: 'dk-qmain' });
+  main.appendChild(el('div', { class: 'dk-qtop' }, el('span', { class: 'dk-qname' }, p.name), el('span', { class: 'dk-qago' }, when)));
+  main.appendChild(el('div', { class: 'dk-msg-prev' }, prev));
+  row.appendChild(main);
+  return row;
+}
+// Messages before anyone has joined: the list column with the page's title and three example threads, and beside it
+// an example conversation (a lifter's PR, their note, the coach's reply), as the real thread draws them.
 function dkMsgEmpty(area) {
-  var invited = (function () { try { var r = coachSetupSteps(); return !!(r[1] && r[1].done); } catch (e) { return false; } })();
+  var M = DK_EX_PEOPLE;
   var list = el('div', { class: 'dk-list dk-msge-list' });
   var head = el('div', { class: 'dk-list-head' });
-  head.appendChild(el('h2', { class: 'dk-msge-h' }, 'Threads', el('span', { class: 'dk-msge-n' }, '0')));
-  var sw = el('label', { class: 'dk-search dk-search-wide' });
-  sw.insertAdjacentHTML('beforeend', DK_IC.search);
-  sw.appendChild(el('input', { type: 'search', placeholder: 'Search names and messages', 'aria-label': 'Search names and messages', disabled: '' }));
-  head.appendChild(sw);
+  head.appendChild(el('div', { class: 'dk-title-row' }, el('h1', { class: 'dk-h1' }, 'Messages')));
+  head.appendChild(el('p', { class: 'dk-page-sub' }, 'Your lifters write to you from their app. Their PRs, voice notes and form checks land here.'));
   list.appendChild(head);
-  var centre = el('div', { class: 'dk-msge-centre' });
-  var card = el('div', { class: 'dk-msge-card', role: 'region', 'aria-labelledby': 'dkMsgeH' });
-  card.appendChild(el('div', { class: 'dk-msge-card-h' }, el('h1', { id: 'dkMsgeH', class: 'dk-msge-title' }, 'Messages')));
-  card.appendChild(el('p', { class: 'dk-msge-body' }, invited ? 'No messages yet. Your lifters write to you from their app once they join.' : 'No messages yet. Lifters write to you from their app.'));
-  var foot = el('div', { class: 'dk-msge-foot' });
-  foot.appendChild(dkBtn(invited ? 'Add a lifter…' : 'Add your first lifter…', { primary: true, onClick: function () { openInviteModal(); } }));
-  card.appendChild(foot);
-  centre.appendChild(card);
+  var lane = el('div', { class: 'dk-lane' });
+  lane.appendChild(dkExMsgRow(M[0], '18:40', 'Moved like an opener. Try 175 next week?', { sel: true }));
+  lane.appendChild(dkExMsgRow(M[1], '2h', 'Can I move Friday to Saturday this week?', { unread: true }));
+  lane.appendChild(dkExMsgRow(M[2], '1d', 'You: Good. Same again next week.'));
+  list.appendChild(dkExample('Threads', lane, 'is-list'));
+  var centre = el('div', { class: 'dk-msg-centre dk-msge-centre' });
+  var top = el('div', { class: 'dk-ehead is-pane' });
+  top.appendChild(dkExCap('A conversation, once a lifter joins'));
+  top.appendChild(dkEmptyActs({ label: dkExFirstLifter(), onClick: function () { openInviteModal(); } }));
+  centre.appendChild(top);
+  var th = el('div', { class: 'dk-msge-thread' });
+  var mh = el('div', { class: 'dk-msg-head' });
+  mh.appendChild(dkAv(M[0]));
+  mh.appendChild(el('div', { class: 'dk-ctx-title' }, el('b', {}, M[0].name), el('span', {}, 'Strength · week 2 of 4')));
+  th.appendChild(mh);
+  var box = el('div', { class: 'dk-thread' });
+  var thr = el('div', { class: 'msg-thread' });
+  var msgs = el('div', { class: 'msg-list' });
+  thr.appendChild(msgs);
+  msgs.appendChild(el('div', { class: 'msg-daysep' }, 'Tuesday'));
+  var card = el('div', { class: 'msg-card lift-squat is-pr' });
+  var ct = el('div', { class: 'mc-top' });
+  ct.appendChild(el('div', { class: 'mc-id' }, el('div', { class: 'mc-kind' }, 'New PR'), el('div', { class: 'mc-title' }, el('span', { class: 'lift-dot lift-squat', 'aria-hidden': 'true' }), 'Competition Squat')));
+  if (typeof uiBarbell === 'function') ct.appendChild(el('span', { class: 'mc-bar', html: uiBarbell(172.5) }));
+  card.appendChild(ct);
+  card.appendChild(el('div', { class: 'mc-nums', html: '<b>' + kgToDisplay(172.5) + '</b><small>' + unitLabel() + '</small><i>×</i><b>1</b><span class="mc-rpe" style="--rc:' + rpeColor(8) + '">RPE 8</span>' }));
+  card.appendChild(el('div', { class: 'mc-e1' }, 'e1RM ' + formatWeight(185)));
+  var bubble = function (mine, body, time, isCard) {
+    var r = el('div', { class: 'msg-row ' + (mine ? 'mine' : 'theirs') });
+    var b = el('div', { class: 'msg-bubble' + (isCard ? ' is-card' : '') });
+    b.appendChild(isCard ? body : el('div', { class: 'msg-body' }, body));
+    b.appendChild(el('div', { class: 'msg-meta' }, time));
+    r.appendChild(b);
+    return r;
+  };
+  msgs.appendChild(bubble(false, card, '18:38', true));
+  msgs.appendChild(bubble(false, 'Moved like an opener. Try 175 next week?', '18:40'));
+  msgs.appendChild(bubble(true, 'That’s what I wanted to see. 175 next week, same back-offs.', '19:02'));
+  box.appendChild(thr);
+  th.appendChild(box);
+  centre.appendChild(dkExample('A conversation, once a lifter joins', th, 'is-thread', { noCap: true }));
   area.appendChild(list);
   area.appendChild(centre);
 }
