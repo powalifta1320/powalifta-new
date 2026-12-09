@@ -324,6 +324,9 @@ h4 { font-size: 1.05rem; letter-spacing: 0.04em; }
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   border-bottom: 1px solid var(--line);
 }
+/* The dashboards' bar is filled by renderNav after the page paints: hold its height so the page doesn't drop 66 px
+   under it (9 Dec audit LOOK-27: CLS 0.22-0.26 on every lifter screen at 768 and up). */
+@media (min-width: 701px) { html:not(.native) body.powa-app #nav.nav:empty { min-height: 66px; } }
 .nav-inner {
   max-width: 1240px;
   margin: 0 auto;
