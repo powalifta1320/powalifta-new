@@ -261,6 +261,9 @@ with checks(n, migration, applied) as (values
         exists (select 1 from pg_trigger where tgname = 'profiles_text_guard')
         and exists (select 1 from pg_trigger where tgname = 'club_members_text_guard')
         and exists (select 1 from pg_trigger where tgname = 'club_posts_text_mask')
-        and exists (select 1 from pg_trigger where tgname = 'clubs_text_mask'))
+        and exists (select 1 from pg_trigger where tgname = 'clubs_text_mask')),
+  (71, 'migration-owner-alerts-2026-12-09.sql  (what the owner has been told about: new club reports and marketplace submissions are emailed to the admins every hour by send-weekly-digest; run before deploying it; audit 9 Dec TRUTH-06)',
+        to_regclass('public.owner_alerts_sent') is not null
+        and coalesce(not has_table_privilege('authenticated', to_regclass('public.owner_alerts_sent'), 'select'), false))
 )
 select n, migration, applied from checks order by n;

@@ -16,6 +16,7 @@ let pass = 0, fail = 0;
 const t = async (name, fn) => { try { await fn(); pass++; } catch (e) { fail++; console.log('FAIL', name, '-', e.message); } };
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((m || '') + ' expected ' + JSON.stringify(b) + ' got ' + JSON.stringify(a)); };
 const ok = (v, m) => { if (!v) throw new Error(m || 'not ok'); };
+const OWNER_ALERT_TABLES = ['owner_alerts_sent', 'club_reports', 'marketplace_programs'];   // owner-alerts.ts, every run
 
 // ---------------------------------------------------------------- the fakes
 const FAKE_SUPABASE = `
@@ -221,7 +222,9 @@ await t('a Tuesday with an empty body does nothing', async () => {
   reset();
   const r = await call({ today: '2026-10-27' });
   eq([r.status, r.json.jobs], [200, []]);
-  eq(globalThis.__DB.calls.length, 0);
+  // Only the owner's alerts step reads (owner-alerts.ts, every run): nothing new, so nothing is sent.
+  eq(globalThis.__DB.calls.filter(c => !OWNER_ALERT_TABLES.includes(c.t)).length, 0);
+  eq([r.json.ownerAlerts, SENT.length], [{ reports: 0, listings: 0, sent: 0 }, 0]);
 });
 
 // ---------------------------------------------------------------- the Monday report
@@ -462,7 +465,7 @@ await t('hourly: nobody due is two small reads (the coaches, their picks) and no
   const r = await hourly('2026-11-01T12:00:00Z');
   eq(r.json.jobs, ['coach-report']);
   eq([r.json['coach-report'].coaches, r.json['coach-report'].due, r.json['coach-report'].emails], [5, 0, 0]);
-  eq(db.reads.map(x => x.t + ':' + x.cols), ['profiles:id', 'email_preferences:user_id, weekly_digest, unsub_token, push_alerts, report_day, report_hour, tz, report_sent_week']);
+  eq(db.reads.filter(x => !OWNER_ALERT_TABLES.includes(x.t)).map(x => x.t + ':' + x.cols), ['profiles:id', 'email_preferences:user_id, weekly_digest, unsub_token, push_alerts, report_day, report_hour, tz, report_sent_week']);
   eq([db.calls.filter(c => c.op === 'rpc').length, db.writes.length, SENT.length, globalThis.__PUSH.length], [0, 0, 0, 0]);
 });
 await t('hourly over Sunday 1 Nov and Monday 2 Nov: each coach once, at their own hour where they are, the week their pick gives', async () => {
