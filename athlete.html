@@ -5022,7 +5022,10 @@ function renderMeetPlan() {
   area.appendChild(warmWrap);
 
   const bw = latestBodyweight(user.id);
-  let totalLine = 'Projected total (all thirds): ' + kgToDisplay(plan.total) + ' ' + unitLabel();
+  // A total is all three lifts (LIFTER-03).
+  const missing = ['squat', 'bench', 'deadlift'].filter(l => !plan.lifts[l]);
+  let totalLine = missing.length ? 'No projected total until ' + missing.map(l => LIFT_LABELS[l].toLowerCase()).join(' and ') + (missing.length === 1 ? ' has' : ' have') + ' a plan.'
+    : 'Projected total (all thirds): ' + kgToDisplay(plan.total) + ' ' + unitLabel();
   area.appendChild(el('p', { class: 'mt-16', style: 'font-weight: 700;' }, totalLine));
   if (bw) area.appendChild(el('p', { class: 'dim text-sm' }, 'At ' + kgToDisplay(bw, 1) + ' ' + unitLabel() + ' bodyweight: check your DOTS with the calculator on the home page.'));
 }
@@ -5163,10 +5166,16 @@ function openMeetSheet() {
         body.appendChild(c);
       });
       const bw = latestBodyweight(user.id);
+      // A total is all three lifts (LIFTER-03): with a lift missing, say which instead of a total of one or two.
+      const missing = ['squat', 'bench', 'deadlift'].filter(l => !plan.lifts[l]);
+      if (missing.length) {
+        body.appendChild(el('p', { class: 'pm-note' }, 'No plan for ' + missing.map(l => LIFT_LABELS[l].toLowerCase()).join(' or ') + ' yet: log ' + (missing.length === 1 ? 'it' : 'them') + ' with how hard each set was. The totals show once all three have a plan.'));
+        return;
+      }
       const openTotal = lifts.reduce((a, l) => a + plan.lifts[l].attempts[0], 0);
       const cells = [{ value: Math.round(kgToDisplay(openTotal)), unit: unitLabel(), label: 'Opening total' },
                      { value: Math.round(kgToDisplay(plan.total)), unit: unitLabel(), label: 'Projected total' }];
-      if (bw && lifts.length === 3) cells.push({ value: dotsScore(plan.total, bw, getSexPref()).toFixed(1), label: 'DOTS' });
+      if (bw) cells.push({ value: dotsScore(plan.total, bw, getSexPref()).toFixed(1), label: 'DOTS' });
       const st = uiStats(cells);
       st.classList.add('meet-totals');
       body.appendChild(st);
@@ -5861,7 +5870,8 @@ function _meetNew() {
   const plan = getMeetPlan(getMeetStrategy());
   const lifts = {};
   MEET_ORDER.forEach(l => {
-    const a = plan.lifts[l] ? plan.lifts[l].attempts : [60, 65, 70];
+    // LIFTER-04: a lift with no plan (no estimate, no coach's plan) starts empty, never an invented 60 kg opener.
+    const a = plan.lifts[l] ? plan.lifts[l].attempts : [0, 0, 0];
     lifts[l] = { plan: a.slice(), attempts: a.map(kg => ({ kg, lights: [null, null, null], result: null })) };
   });
   return { v: 1, date: todayISO(), lifts, cur: { lift: 'squat', i: 0 }, ahead: 12, done: false, coach: !!plan.coach };
@@ -5961,10 +5971,9 @@ function openMeetMode() {
       : el('div', { class: 'mm-title' }, 'Meet day'));
     // Before the first attempt there's no total yet: show the planned one (each lift's top planned
     // attempt), or nothing; never a lone "–" over "Total".
-    const plannedTotal = ['squat', 'bench', 'deadlift'].reduce((a, l) => {
-      const kgs = ((st.lifts && st.lifts[l] && st.lifts[l].attempts) || []).map(t => Number(t.kg) || 0);
-      return a + (kgs.length ? Math.max(...kgs) : 0);
-    }, 0);
+    // A total is all three lifts (LIFTER-03/04): a lift with no attempt set means no planned total.
+    const topOf = (l) => { const kgs = ((st.lifts && st.lifts[l] && st.lifts[l].attempts) || []).map(t => Number(t.kg) || 0); return kgs.length ? Math.max(...kgs) : 0; };
+    const plannedTotal = ['squat', 'bench', 'deadlift'].every(l => topOf(l) > 0) ? ['squat', 'bench', 'deadlift'].reduce((a, l) => a + topOf(l), 0) : 0;
     if (stand.taken || stand.total) head.appendChild(el('div', { class: 'mm-total' }, el('b', {}, stand.total ? formatWeight(stand.total) : '–'), el('span', {}, stand.taken ? stand.made + ' of ' + stand.taken + ' made' : 'Total')));
     else if (plannedTotal > 0) head.appendChild(el('div', { class: 'mm-total' }, el('b', {}, formatWeight(plannedTotal)), el('span', {}, 'Planned')));
     else head.appendChild(el('div', { class: 'mm-total', 'aria-hidden': 'true' }));
@@ -5994,7 +6003,7 @@ function openMeetMode() {
     body.appendChild(el('div', { class: 'mm-att-label' }, LIFT_LABELS[L] + ' · ' + MEET_ATT_NAMES[i] + ' · attempt ' + (i + 1) + ' of 3'));
     // THE BOUNCER (app.js bouncerOpener): an opener past 95% of your best heavy set this
     // month is a max, not an opener. Once per lift per meet; needs a heavy set to compare.
-    if (i === 0 && !A.result && !st.lifts[L].bounced) {
+    if (i === 0 && !A.result && !st.lifts[L].bounced && A.kg > 0) {
       st.lifts[L].bounced = true; _meetSave(st);
       // The planner builds on this same reference (app.js recentHeavyRef + meetAttempts).
       const ref = recentHeavyRef(Store.get().workoutLogs || [], user.id, L, todayISO());
@@ -6018,6 +6027,21 @@ function openMeetMode() {
     }
     const att = st.lifts[L].attempts;
     if (i === 2 && att[0].result === 'no' && att[1].result === 'no' && !A.result) body.appendChild(el('div', { class: 'mm-warn' }, 'Make this one to stay in the meet'));
+    if (!(A.kg > 0) && !A.result) {
+      // LIFTER-04: no plan for this lift: the lifter writes the attempt, nothing is made up.
+      body.appendChild(el('p', { class: 'mm-warn' }, 'No plan for ' + LIFT_LABELS[L].toLowerCase() + ' yet. Write the weight you will hand in.'));
+      const inp = el('input', { type: 'number', inputmode: 'decimal', min: '0', step: unit === 'lbs' ? '5' : '2.5', class: 'mm-kg-in', placeholder: unitLabel(), 'aria-label': LIFT_LABELS[L] + ' ' + MEET_ATT_NAMES[i] + ' in ' + unitLabel() });
+      const set = el('button', { class: 'btn btn-primary btn-lg btn-block mm-next', type: 'button' }, 'Set the attempt');
+      set.addEventListener('click', () => {
+        const kg = roundMeet(displayToKg(Number(inp.value)), unit);
+        if (!(kg > 0)) { toast('Write the weight first'); inp.focus(); return; }
+        A.kg = kg; if (!(st.lifts[L].plan[i] > 0)) st.lifts[L].plan[i] = kg;
+        hapticTick(); paint();
+      });
+      body.appendChild(el('div', { class: 'mm-weight' }, inp, el('small', {}, unitLabel())));
+      body.appendChild(set);
+      return body;
+    }
     body.appendChild(el('div', { class: 'mm-weight' }, el('b', {}, String(kgToDisplay(A.kg))), el('small', {}, unitLabel())));
     if (!A.result) {
       const adj = el('div', { class: 'mm-adj' });
@@ -6197,9 +6221,10 @@ async function shareMeetCard() {
   lines.push({ l: 'Strategy', r: plan.label });
   const canvas = await generateShareCard({
     tag: 'MEET-DAY PLAN',
-    big: String(Math.round(kgToDisplay(plan.total))),
-    bigUnit: unitLabel().toUpperCase(),
-    sub: 'Projected total',
+    // A total is all three lifts (LIFTER-03): a partial plan's card leads with no total.
+    big: Object.keys(plan.lifts).length === 3 ? String(Math.round(kgToDisplay(plan.total))) : '–',
+    bigUnit: Object.keys(plan.lifts).length === 3 ? unitLabel().toUpperCase() : '',
+    sub: Object.keys(plan.lifts).length === 3 ? 'Projected total' : 'Total once all three lifts have a plan',
     lines: lines
   });
   await shareCardFromCanvas(canvas, 'powalifta-meet-plan.png', 'My meet-day plan · built on powalifta.com');
@@ -6560,7 +6585,9 @@ window.sharePRCard = sharePRCard;
 function openLifterCardView() {
   const sex = getSexPref();
   const bw = latestBodyweight(user.id);
-  const total = currentTotal(user.id);
+  // LIFTER-12: the same total You shows (the best singles once all three exist, else the e1RM total), named for what it is.
+  const singles = bestSinglesTotal(user.id);
+  const total = singles ? singles.kg : currentTotal(user.id);
   const dots = (bw && total > 0) ? dotsScore(total, bw, sex) : 0;
   const cls = bw ? liftersClass(bw, sex, targetClassOf(user.id)) : null;
   const prs = getLifetimePRs(user.id) || {};
@@ -6577,7 +6604,7 @@ function openLifterCardView() {
   if (user.avatarUrl) av.innerHTML = '<img src="' + escHtml(user.avatarUrl) + '" alt="">';
   card.appendChild(el('div', { class: 'lc-who' }, av, el('div', { class: 'lc-id' }, el('div', { class: 'lc-name' }, user.name || 'Lifter'), club ? el('div', { class: 'lc-club' }, club) : null)));
   const big = el('div', { class: 'lc-big' });
-  big.appendChild(el('div', { class: 'lc-total' }, el('b', {}, total > 0 ? String(Math.round(kgToDisplay(total))) : '–'), el('small', {}, unitLabel() + ' total')));
+  big.appendChild(el('div', { class: 'lc-total' }, el('b', {}, total > 0 ? (singles ? exactW(total) : String(Math.round(kgToDisplay(total)))) : '–'), el('small', {}, unitLabel() + (singles ? ' total' : ' e1RM total'))));
   big.appendChild(el('div', { class: 'lc-dots' }, el('b', {}, dots > 0 ? dots.toFixed(1) : '–'), el('small', {}, 'DOTS')));
   card.appendChild(big);
   // Stronger than X% (night C): the total's line under the number, each lift's share under its own.
@@ -7521,7 +7548,7 @@ function openLoadFinder() {
     sheet.appendChild(out);
     function paint() {
       const e1 = bestE1RM(user.id, lift);
-      if (!e1) { out.innerHTML = '<p class="pm-note">Log a ' + LIFT_LABELS[lift].toLowerCase() + ' set first. The finder works from your best e1RM.</p>'; return; }
+      if (!e1) { out.innerHTML = '<p class="pm-note">' + (unratedTopSet(lift) ? 'Your ' + LIFT_LABELS[lift].toLowerCase() + ' sets have no RPE yet, so there is no estimate to work from. Rate how hard a set was when you log it.' : 'Log a ' + LIFT_LABELS[lift].toLowerCase() + ' set first. The finder works from your best e1RM.') + '</p>'; return; }
       // THE LIE DETECTOR: ask for the RPE the bar will agree with, from the max your heavy
       // sets imply (your best e1RM may itself come from an under-called set).
       const dr = rpeCorrectOn() ? rpeDrift(Store.get().workoutLogs.filter(l => l.athleteId === user.id), lift) : null;
@@ -7936,7 +7963,8 @@ function _progTotalSeries(logs) {
       if ((l.e1rmComp || 0) > best[l.lift]) best[l.lift] = l.e1rmComp;
       byDate[l.date] = { squat: best.squat, bench: best.bench, deadlift: best.deadlift };
     });
-  return Object.keys(byDate).sort().map(d => Object.assign({ date: d }, byDate[d], { total: byDate[d].squat + byDate[d].bench + byDate[d].deadlift }));
+  // A total is all three lifts (LIFTER-03): 0 until each has an estimate.
+  return Object.keys(byDate).sort().map(d => { const x = byDate[d]; return Object.assign({ date: d }, x, { total: x.squat && x.bench && x.deadlift ? x.squat + x.bench + x.deadlift : 0 }); });
 }
 
 // CURRENT STRENGTH: progCurrentAt / progCurrentWeeks live in app.js (unit-tested in tests.html).
@@ -8034,6 +8062,18 @@ function openStrongerSheet() {
 }
 window.openStrongerSheet = openStrongerSheet;
 
+// LIFTER-02: a set logged without an RPE is a logged set, it just has no estimate (the 20 Nov rule). The heaviest such
+// set of a lift, when the lift has no estimate at all, so the screen can say "logged, no RPE" instead of "not logged".
+function unratedTopSet(lift) {
+  let top = null;
+  (Store.get().workoutLogs || []).forEach(l => {
+    if (l.athleteId !== user.id || l.lift !== lift || !(Number(l.weight) > 0)) return;
+    if (Number(l.e1rmComp) > 0) { top = false; return; }
+    if (top !== false && (!top || Number(l.weight) > Number(top.weight))) top = l;
+  });
+  return top || null;
+}
+
 // OVERVIEW — "am I getting stronger?" in one screen: the total, the three lifts,
 // one chart, this week. Everything else lives in the other sub-tabs.
 function renderProgOverview(area, logs) {
@@ -8075,8 +8115,16 @@ function renderProgOverview(area, logs) {
   } else {
     // Nothing lifted yet as a single of each: the estimate leads, and says it is one.
     head.appendChild(el('div', { class: 'pg-k' }, 'Estimated total'));
-    head.appendChild(el('div', { class: 'pg-big is-est', html: '<b>' + Math.round(kgToDisplay(total)) + '</b><small>' + u + ' est.</small>' }));
-    head.appendChild(el('div', { class: 'pg-meta', html: (moveHtml ? moveHtml + ' · ' : '') + (dots > 0 ? dots.toFixed(1) + ' DOTS est. · ' : '') + 'from training, until you lift a single of each' }));
+    if (total > 0) {
+      head.appendChild(el('div', { class: 'pg-big is-est', html: '<b>' + Math.round(kgToDisplay(total)) + '</b><small>' + u + ' est.</small>' }));
+      head.appendChild(el('div', { class: 'pg-meta', html: (moveHtml ? moveHtml + ' · ' : '') + (dots > 0 ? dots.toFixed(1) + ' DOTS est. · ' : '') + 'from training, until you lift a single of each' }));
+    } else {
+      // LIFTER-03: a total is all three lifts. Until each has an estimate, say which are missing, never one lift's number.
+      const missing = ['squat', 'bench', 'deadlift'].filter(l => !(lastPt[l] > 0)).map(l => LIFT_LABELS[l].toLowerCase());
+      head.appendChild(el('div', { class: 'pg-big is-est', html: '<b>–</b>' }));
+      head.appendChild(el('div', { class: 'pg-meta' }, missing.length === 3 ? 'A total needs an estimate for squat, bench and deadlift. Log each with how hard it was.'
+        : 'Still needs ' + missing.join(' and ') + '. A total is all three lifts.'));
+    }
     head.appendChild(pct);
   }
   ov.appendChild(head);
@@ -8133,7 +8181,9 @@ function renderProgOverview(area, logs) {
       ariaLabel: 'Estimated ' + (pick === 'total' ? 'total' : LIFT_LABELS[pick].toLowerCase()) + ' over the last 16 weeks', fmt: disp,
       label: (p) => escHtml(wkLabel(p.week)) + ' · <b>' + disp(p.value) + '</b>' + (p.pr && pick !== 'total' ? '<span class="sc-pr-tag">PR</span>' : '') +
         (p.top ? '<small>' + escHtml(formatWeight(p.top.weight) + ' × ' + p.top.reps + (p.top.rpe ? ' @ RPE ' + p.top.rpe : '')) + '</small>' : ''),
-      empty: pick === 'total' ? 'Log the three lifts for a few weeks and your total shows up here.' : 'Log ' + LIFT_LABELS[pick].toLowerCase() + ' for a few weeks and your line shows up here.'
+      empty: pick === 'total' ? 'Your total shows up here once squat, bench and deadlift each have an estimate.'
+        : unratedTopSet(pick) ? 'Your ' + LIFT_LABELS[pick].toLowerCase() + ' sets have no RPE, so there is no estimate to draw. Rate how hard a set was and your line starts here.'
+        : 'Log ' + LIFT_LABELS[pick].toLowerCase() + ' for a few weeks and your line shows up here.'
     }));
     // Under the chart, one line (a lift's chart): this block against the last, and where meet day lands, each
     // figure an estimate and saying so.
@@ -8172,7 +8222,7 @@ function renderProgOverview(area, logs) {
     const under = now && (lastPt.best[lift] || 0) - now >= 0.5;
     const name = el('span', { class: 'pg-lname', role: 'cell' },
       el('b', {}, el('i', { class: 'tx-dot', style: '--lc:' + liftColors()[lift], 'aria-hidden': 'true' }), LIFT_LABELS[lift]),
-      el('small', {}, !now ? 'Not logged yet' : pr ? (under ? 'Best est. ' + Math.round(kgToDisplay(lastPt.best[lift])) + ' from ' : '') + exactW(pr.weight) + ' × ' + pr.reps + ' @ ' + pr.rpe : ''));
+      el('small', {}, !now ? ((t) => t ? exactW(t.weight) + ' × ' + t.reps + ' logged, no RPE so no estimate' : 'Not logged yet')(unratedTopSet(lift)) : pr ? (under ? 'Best est. ' + Math.round(kgToDisplay(lastPt.best[lift])) + ' from ' : '') + exactW(pr.weight) + ' × ' + pr.reps + ' @ ' + pr.rpe : ''));
     const lifted = el('span', { class: 'pg-lnum' + (one ? '' : ' is-none'), role: 'cell', html: one ? '<b>' + exactW(one.kg) + '</b>' + (one.source === 'meet' ? '<small>meet</small>' : '') : '–' });
     const est = el('span', { class: 'pg-lnum', role: 'cell', html: now ? '<b>' + Math.round(kgToDisplay(now)) + '</b>' +
       (d ? '<small class="' + (d > 0 ? 'ui-up' : 'ui-flat') + '">' + (d > 0 ? '+' : '−') + Math.abs(d) + '</small>' : '') : '–' });

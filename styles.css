@@ -10808,6 +10808,8 @@ html.meet-mode-open, html.meet-mode-open body { overflow: hidden; }
 .mm-weight { display: flex; align-items: baseline; gap: 6px; margin-top: 6px; }
 .mm-weight b { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 64px; font-weight: 750; letter-spacing: -0.03em; line-height: 1; }
 .mm-weight small { font-size: 18px; font-weight: 650; color: var(--text-3); }
+/* LIFTER-04: a lift with no plan: the lifter writes the attempt here */
+.meet-mode .mm-weight input.mm-kg-in { width: 6ch; min-height: 64px; font-family: var(--font-num); font-size: 44px; font-weight: 750; line-height: 1.1; background: var(--bg-2); color: var(--text); border: 1px solid var(--line-2); border-radius: 14px; padding: 4px 12px; }
 .mm-adj { display: flex; align-items: center; gap: 14px; margin-top: 10px; font-size: var(--fs-meta, 13px); color: var(--text-3); }
 .mm-adj-btn { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--fill-2); color: var(--text); font-size: 24px; font-weight: 600; line-height: 1; transition: transform var(--t-press) var(--ease-out-quint); }
 .mm-adj-btn:active { transform: scale(0.92); }

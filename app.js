@@ -12196,7 +12196,9 @@ function bestSinglesTotal(athleteId) {
 }
 
 function currentTotal(athleteId) {
-  return ['squat', 'bench', 'deadlift'].reduce((sum, lift) => sum + bestE1RM(athleteId, lift), 0);
+  // A total is all three lifts (LIFTER-03): with one or two estimated, there is no total yet (0).
+  const v = ['squat', 'bench', 'deadlift'].map(lift => bestE1RM(athleteId, lift) || 0);
+  return v.every(x => x > 0) ? v[0] + v[1] + v[2] : 0;
 }
 
 // CURRENT STRENGTH (19 Nov; moved here from athlete.html 20 Nov so it is unit-tested). A running best can only rise,
@@ -12221,8 +12223,10 @@ function progCurrentAt(logs, day) {
     const from = _addDaysISO(end, -CUR_WINDOW_DAYS + 1);
     mine.forEach(l => { if (l.lift === L && l.date >= from && l.date <= end && Number(l.e1rmComp) > cur[L]) cur[L] = Number(l.e1rmComp); });
   });
-  return { squat: cur.squat, bench: cur.bench, deadlift: cur.deadlift, total: cur.squat + cur.bench + cur.deadlift,
-    best: best, bestTotal: best.squat + best.bench + best.deadlift };
+  // A total is all three lifts (LIFTER-03): until each has an estimate, total and bestTotal are 0.
+  const all3 = lifts.every(L => cur[L] > 0);
+  return { squat: cur.squat, bench: cur.bench, deadlift: cur.deadlift, total: all3 ? cur.squat + cur.bench + cur.deadlift : 0,
+    best: best, bestTotal: all3 ? best.squat + best.bench + best.deadlift : 0 };
 }
 // The total's chart: current strength at the end of each of the last `weeks` weeks (strengthSeries' shape). Pure.
 function progCurrentWeeks(logs, weeks, today) {

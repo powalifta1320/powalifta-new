@@ -263,6 +263,7 @@ group('best e1RM & total');
   test('bestE1RM picks the max for the athlete', () => eq(bestE1RM('ath1', 'squat'), 120));
   test('foreign athlete logs are excluded', () => eq(bestE1RM('ath1', 'squat') !== 999, true));
   test('currentTotal sums best SBD (120+80+150=350)', () => eq(currentTotal('ath1'), 350));
+  test('currentTotal: a lifter with only a squat estimate has no total (LIFTER-03)', () => eq(currentTotal('other'), 0));
   resetState();
 })();
 
@@ -5710,9 +5711,16 @@ test('weigh-in date: tomorrow is refused, today and the past are fine', () => {
     eq(wk.map(p => p.week).join(','), '2026-10-26,2026-11-02,2026-11-09,2026-11-16', 'four Monday weeks');
     eq(wk.map(p => p.value).join(','), '590,600,600,600', 'a lighter week inside the window doesn\'t pull it down yet');
     eq(wk.map(p => p.pr).join(','), 'false,true,false,false', 'a PR only when it beats every earlier week');
-    const drop = progCurrentWeeks([L('squat', '2026-09-01', 220), L('squat', '2026-11-18', 180)], 12, '2026-11-20');
-    eq(drop[drop.length - 1].value, 180, 'six weeks after the peak, current falls to what is being lifted now');
-    eq(drop.some(p => p.value === 220), true, 'and the peak weeks still show it');
+    // (LIFTER-03: a total is all three lifts, so bench and deadlift sit beside the squat that moves.)
+    const drop = progCurrentWeeks([L('squat', '2026-09-01', 220), L('bench', '2026-09-01', 140), L('deadlift', '2026-09-01', 250), L('squat', '2026-11-18', 180)], 12, '2026-11-20');
+    eq(drop[drop.length - 1].value, 570, 'six weeks after the peak, current falls to what is being lifted now');
+    eq(drop.some(p => p.value === 610), true, 'and the peak weeks still show it');
+    // LIFTER-03: one or two lifts are not a total.
+    const one = progCurrentAt([L('bench', '2026-11-10', 99)], '2026-11-20');
+    eq(one.bench, 99, 'the bench estimate itself is kept');
+    eq(one.total + '|' + one.bestTotal, '0|0', 'one lift: no total');
+    eq(progCurrentAt([L('bench', '2026-11-10', 99), L('squat', '2026-11-10', 150)], '2026-11-20').total, 0, 'two lifts: no total');
+    eq(progCurrentWeeks([L('bench', '2026-11-10', 99)], 4, '2026-11-20').length, 0, 'one lift: no weeks on the total chart');
   }
 });
 test('sleep row: last night when it has sleep, else the latest night that does, else none', () => {

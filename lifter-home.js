@@ -410,11 +410,13 @@
     var sum = el('div', { class: 'lh-prog-sum' });
     sum.appendChild(title('progress', 'Progress'));   // the tile's name leads it, as on the other three
     var tv = el('p', { class: 'lh-total', 'aria-describedby': 'lh-total-k' });
-    tv.appendChild(document.createTextNode(String(Math.round(disp(lastPt.total)))));
-    tv.appendChild(el('small', {}, un));
+    var missing = MAIN.filter(function (l) { return !(lastPt[l] > 0); });   // LIFTER-03: a total is all three lifts
+    tv.appendChild(document.createTextNode(missing.length ? '–' : String(Math.round(disp(lastPt.total)))));
+    if (!missing.length) tv.appendChild(el('small', {}, un));
     tv.appendChild(el('span', { class: 'lh-total-k', id: 'lh-total-k' }, 'Estimated total'));
     sum.appendChild(tv);
-    sum.appendChild(el('p', { class: 'lh-chg' }, base ? lhChangeWords(disp(lastPt.total) - disp(base.pt.total), un, span) : ''));
+    sum.appendChild(el('p', { class: 'lh-chg' }, missing.length ? 'Still needs ' + missing.map(function (l) { return LIFT_LABELS[l].toLowerCase(); }).join(' and ') + '. A total is all three lifts.'
+      : base && base.pt.total > 0 ? lhChangeWords(disp(lastPt.total) - disp(base.pt.total), un, span) : ''));
     var lifts = el('div', { class: 'lh-lifts', role: 'group', 'aria-label': 'Show one lift on the chart' });
     var lc = typeof liftColors === 'function' ? liftColors() : {};   // the chart's own colours (the light theme's are darker)
     MAIN.forEach(function (lift) {
