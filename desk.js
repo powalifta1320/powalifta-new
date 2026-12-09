@@ -6407,7 +6407,7 @@ function dkFirstRun() {
     if (more.getAttribute('aria-expanded') === 'true') { closeDkMenus(); return; }
     var team = dkCoachStyle() === 'team';
     var items = [
-      { label: 'I coach a team on one plan', check: team, run: function () { dkSetCoachStyle(team ? 'solo' : 'team'); } },
+      { label: team ? 'I coach each lifter on their own program' : 'I coach a team on one plan', run: function () { dkSetCoachStyle(team ? 'solo' : 'team'); } },
       raw[0] && !raw[0].done ? { label: 'Paste a block you already wrote', run: raw[0].onClick } : null,
       raw[2] ? { label: raw[2].done ? 'Your photo and a line' : 'Add your photo and a line', run: raw[2].onClick } : null,
       '-',
