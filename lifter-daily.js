@@ -133,12 +133,34 @@
     return { kind: 'up', why: 'All ' + reps + ' reps hit, rated RPE ' + span(rLo, rHi) + (tLo === tHi && rHi <= tHi
       ? ', at or under the ' + tHi + ' written' : ' against ' + span(tLo, tHi) + ' written, each set at or under its own'), top: top };
   }
+  // REV-L03: a week the program marks lighter, deload, taper, test or meet. The flags the shelf (program-shelf.js
+  // weeksOf: kind, deload, test) and the app's generators (deload, meet) write, then older programs by their words:
+  // the week's label or a day's name ("· lighter week", "· deload", "openers", "Meet or test day").
+  function isLighterWeek(w) {
+    if (!w) return false;
+    if (w.deload || w.taper || w.test || w.meet) return true;
+    if (/^(lighter|light|deload|taper|test|meet|recovery)$/i.test(String(w.kind || '').trim())) return true;
+    return /\b(deload|light(er)?|taper|recovery|test|meet|openers?)\b/i.test(String(w.label || w.name || '') + ' ' + ((w.days || []).map(function (d) { return (d && d.name) || ''; }).join(' ')));
+  }
+  // Next week starts on the coming Monday; it is one of the last two weeks before the meet when the meet is under
+  // 14 days after that Monday (a meet this week counts too). meetDate / today: 'YYYY-MM-DD' (today defaults to now).
+  function nearMeet(meetDate, today) {
+    var m = String(meetDate || '').slice(0, 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(m)) return false;
+    var t = String(today || '').slice(0, 10);
+    var td = /^\d{4}-\d{2}-\d{2}$/.test(t) ? new Date(t + 'T12:00:00Z') : new Date(Date.UTC(new Date().getFullYear(), new Date().getMonth(), new Date().getDate(), 12));
+    var md = new Date(m + 'T12:00:00Z');
+    var dow = (td.getUTCDay() + 6) % 7;                          // Monday 0
+    var nextMon = new Date(td.getTime() + (7 - dow) * 86400000);
+    var toMeet = Math.round((md - td) / 86400000), fromNext = Math.round((md - nextMon) / 86400000);
+    return toMeet >= 0 && fromNext < 14;
+  }
   function nextWeekCalls(o) {
     o = o || {};
     var step = num(o.stepKg) || 2.5, out = [], seen = {};
     var next = o.nextWeek;
     if (!o.week || !next) return out;
-    var light = /\b(deload|light|taper|recovery|test)\b/i.test(String(next.label || next.name || '') + ' ' + ((next.days || []).map(function (d) { return d.name || ''; }).join(' ')));
+    if (isLighterWeek(next) || nearMeet(o.meetDate, o.today)) return out;   // REV-L03: written lighter, or the last two weeks before a meet
     ((o.week.days || [])).forEach(function (d) {
       (d.exercises || []).forEach(function (e) {
         if (MAIN.indexOf(e.lift) < 0) return;
@@ -150,7 +172,7 @@
         var nextTop = 0;
         (next.days || []).forEach(function (nd) { (nd.exercises || []).forEach(function (ne) { if (exKey(ne) === key) (ne.sets || []).forEach(function (s) { nextTop = Math.max(nextTop, planOf(s)); }); }); });
         if (!(nextTop > 0)) return;                       // nothing with a load next week to move
-        if (light || (v.top > 0 && nextTop < v.top * 0.95)) return;   // a lighter week stays as written
+        if (v.top > 0 && nextTop < v.top * 0.95) return;   // a lighter week stays as written
         var pv = o.prevWeek ? weekVerdict(o.prevWeek, key) : null;
         var dir = v.kind === 'up' ? 'up' : 'hold', why = v.why;
         if (v.kind === 'hold' && pv && (pv.over || /short|skipped/.test(pv.why)) && (v.over || /short|skipped/.test(v.why))) { dir = 'down'; why = 'Over the plan two weeks running'; }
@@ -172,8 +194,10 @@
         if (!dl) return;
         (e.sets || []).forEach(function (s, si) {
           if (s.completed || !(num(s.weight) > 0)) return;
-          undo.push({ dayId: d.id, exId: e.id, si: si, weight: s.weight });
+          undo.push({ dayId: d.id, exId: e.id, si: si, weight: s.weight, weightHi: s.weightHi });
           s.weight = Math.max(0, Math.round((num(s.weight) + dl) * 1000) / 1000);
+          // REV-L07: a range moves as one (140-142.5 up 5 is 145-147.5, never 145-142.5); low never above high.
+          if (num(s.weightHi) > 0) s.weightHi = Math.max(s.weight, Math.round((num(s.weightHi) + dl) * 1000) / 1000);
         });
       });
     });
@@ -183,7 +207,7 @@
     (undo || []).forEach(function (u) {
       ((nextWeek && nextWeek.days) || []).forEach(function (d) {
         if (String(d.id) !== String(u.dayId)) return;
-        (d.exercises || []).forEach(function (e) { if (String(e.id) === String(u.exId) && e.sets[u.si] && !e.sets[u.si].completed) e.sets[u.si].weight = u.weight; });
+        (d.exercises || []).forEach(function (e) { if (String(e.id) === String(u.exId) && e.sets[u.si] && !e.sets[u.si].completed) { e.sets[u.si].weight = u.weight; if ('weightHi' in u) e.sets[u.si].weightHi = u.weightHi; } });
       });
     });
   }
@@ -238,7 +262,7 @@
 
   var api = { carry: carry, lastSession: lastSession, weekOf: weekOf, sessionOf: sessionOf, setsDone: setsDone,
     sessionBests: sessionBests, unratedSets: unratedSets, weekVerdict: weekVerdict, nextWeekCalls: nextWeekCalls,
-    applyCalls: applyCalls, undoCalls: undoCalls, hintFrom: hintFrom, goalGap: goalGap, weekLookBack: weekLookBack };
+    applyCalls: applyCalls, undoCalls: undoCalls, isLighterWeek: isLighterWeek, nearMeet: nearMeet, hintFrom: hintFrom, goalGap: goalGap, weekLookBack: weekLookBack };
   root.LifterDaily = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

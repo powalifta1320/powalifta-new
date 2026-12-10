@@ -13029,6 +13029,57 @@ group('lifter daily (lifter-daily.js)');
     LD.undoCalls(nx, u);
     eq(nx.days[0].exercises[0].sets.map(s => s.weight).join(), '142.5,130,0');
   });
+  test('REV-L07 next week: a load range moves as one (low never above high), and undo puts both back', () => {
+    const nx = wk(2, [{ weight: 140, weightHi: 142.5, reps: 5, rpe: 8 }, { weight: 140, weightHi: 142.5, reps: 5, rpe: 8 }]);
+    const u = LD.applyCalls(nx, [{ key: 'squat|Competition', deltaKg: 5 }]);
+    eq(nx.days[0].exercises[0].sets.map(s => s.weight + '-' + s.weightHi).join(), '145-147.5,145-147.5');
+    LD.undoCalls(nx, u);
+    eq(nx.days[0].exercises[0].sets.map(s => s.weight + '-' + s.weightHi).join(), '140-142.5,140-142.5');
+    const dn = wk(3, [{ weight: 100, weightHi: 102.5, reps: 5 }]);
+    LD.applyCalls(dn, [{ key: 'squat|Competition', deltaKg: -2.5 }]);
+    eq(dn.days[0].exercises[0].sets[0].weight + '-' + dn.days[0].exercises[0].sets[0].weightHi, '97.5-100');
+    const flat = wk(4, [{ weight: 100, reps: 5 }]);
+    LD.applyCalls(flat, [{ key: 'squat|Competition', deltaKg: 2.5 }]);
+    assert(!(flat.days[0].exercises[0].sets[0].weightHi > 0), 'no range: none made');
+  });
+  test('REV-L03 next week: never raised into a lighter, deload, taper, test or meet week, by flag or by name', () => {
+    const up = (nx) => LD.nextWeekCalls({ week: wk(1, [done(140, 5, 7)]), nextWeek: nx, stepKg: 2.5 }).filter(c => c.dir === 'up').length;
+    eq(up(wk(2, [plan(142.5)])), 1, 'a normal week still goes up');
+    eq(up(Object.assign(wk(2, [plan(142.5)]), { kind: 'Taper', deload: true })), 0, 'shelf taper');
+    eq(up(Object.assign(wk(2, [plan(142.5)]), { kind: 'Taper' })), 0, 'kind alone');
+    eq(up(Object.assign(wk(2, [plan(142.5)]), { kind: 'Lighter' })), 0, 'lighter');
+    eq(up(Object.assign(wk(2, [plan(142.5)]), { test: true })), 0, 'test');
+    eq(up(Object.assign(wk(2, [plan(142.5)]), { meet: true })), 0, 'meet week');
+    eq(up(wk(2, [plan(142.5)], 'Squat · lighter week')), 0, '"lighter week" in a day name (an older program)');
+    eq(up(wk(2, [plan(142.5)], 'Squat opener')), 0, 'openers');
+    eq(up(wk(2, [plan(142.5)], 'Lightning squat')), 1, 'a word that only starts like "light" is not one');
+  });
+  test('REV-L03 next week: the last two weeks before a meet are never raised', () => {
+    const up = (meetDate, today) => LD.nextWeekCalls({ week: wk(1, [done(140, 5, 7)]), nextWeek: wk(2, [plan(142.5)]), stepKg: 2.5, meetDate, today }).filter(c => c.dir === 'up').length;
+    // today Wed 2026-12-09: next week starts Mon 12-14
+    eq(up('2026-12-27', '2026-12-09'), 0, 'meet 13 days after next Monday');
+    eq(up('2026-12-12', '2026-12-09'), 0, 'meet this week');
+    eq(up('2026-12-28', '2026-12-09'), 1, 'meet 14 days after next Monday: next week is the third-last');
+    eq(up('2026-12-01', '2026-12-09'), 1, 'a meet already past');
+    eq(up('', '2026-12-09'), 1, 'no meet');
+    eq(LD.nearMeet('2026-12-20', '2026-12-14'), true, 'on a Monday, next week is the one after');
+  });
+  test('REV-L03 every shelf program, every option: no raise into a lighter, taper or test week', () => {
+    let checked = 0;
+    ['first8', 'base', 'volume', 'peak'].forEach(id => PowaShelf.daysOf(PowaShelf.get(id)).forEach(days => [[100, 70, 120], [180, 120, 220], [250, 170, 300]].forEach(m => {
+      const prog = PowaShelf.build(id, { days, e1rms: { squat: m[0], bench: m[1], deadlift: m[2] } });
+      prog.weeks.forEach((w, wi) => {
+        const nx = prog.weeks[wi + 1];
+        if (!nx || !(nx.deload || nx.test || /lighter|taper|test/i.test(nx.kind || ''))) return;
+        const done1 = JSON.parse(JSON.stringify(w));
+        done1.days.forEach(d => d.exercises.forEach(e => e.sets.forEach(s => { s.completed = true; s.actualRpe = s.rpe; })));
+        const ups = LD.nextWeekCalls({ week: done1, nextWeek: nx, stepKg: 2.5 }).filter(c => c.dir === 'up');
+        checked++;
+        eq(ups.length, 0, id + ' ' + days + 'd week ' + (wi + 2) + ' (' + nx.kind + ')');
+      });
+    })));
+    assert(checked >= 20, 'checked ' + checked + ' lighter weeks');
+  });
   test('the progression hint reads sessions (top set a day), skips unrated sets', () => {
     const L = (d, w, rpe) => ({ date: d, weight: w, reps: 5, rpe });
     eq(LD.hintFrom([L('2026-12-01', 100, 6), L('2026-12-01', 90, 6), L('2026-12-01', 90, 6)], 100, 8), null, 'three sets on one day are one session');

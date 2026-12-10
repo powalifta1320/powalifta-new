@@ -2329,7 +2329,12 @@ function _nextWeekCtx(cur) {
   const wi = prog.weeks.findIndex(w => String(w.id) === String(cur.week.id));
   const nextWeek = wi >= 0 ? prog.weeks[wi + 1] : null;
   if (!nextWeek) return null;
-  const calls = LifterDaily.nextWeekCalls({ week: cur.week, prevWeek: prog.weeks[wi - 1] || null, nextWeek, stepKg: loadStepKg(getUnit() === 'lbs' ? 'lbs' : 'kg') });
+  // REV-L03: the next meet (the date set on Meet day, or a planned meet): its last two weeks are never raised.
+  const t = todayISO();
+  let md = ''; try { md = localStorage.getItem('powa-meet-date') || ''; } catch (e) {}
+  const meetDate = [md].concat((Store.get().meets || []).filter(m => m.athleteId === user.id && isPlannedMeet(m) && m.date).map(m => String(m.date).slice(0, 10)))
+    .filter(d => d && d >= t).sort()[0] || '';
+  const calls = LifterDaily.nextWeekCalls({ week: cur.week, prevWeek: prog.weeks[wi - 1] || null, nextWeek, stepKg: loadStepKg(getUnit() === 'lbs' ? 'lbs' : 'kg'), meetDate, today: t });
   return calls.some(c => c.dir !== 'hold') ? { prog, nextWeek, calls } : null;
 }
 function nextWeekOffer(cur) {
