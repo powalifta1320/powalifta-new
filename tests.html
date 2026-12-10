@@ -13199,6 +13199,19 @@ group('the coach dates a day, a sheet pasted into the grid (desk-program.js, WID
     eq('scheduledDate' in w[0].days[0], false);
     eq(DP.mutate(w, { t: 'dateDay', wi: 0, di: 0, dayId: 'gone', date: '2026-12-12' }), false, 'a day that moved is refused');
   });
+  test('REV-C05: one day per date; a date another day holds is refused unless they swap', () => {
+    const w = [{ number: 1, days: [{ id: 'd1', name: 'Day 1', scheduledDate: '2026-12-14', exercises: [] }, { id: 'd2', name: 'Day 2', scheduledDate: '2026-12-16', exercises: [] }] },
+      { number: 2, days: [{ id: 'd3', name: 'Day 1', exercises: [] }] }];
+    eq(DP.dateClash(w, 'd2', '2026-12-14').D.id, 'd1'); eq(DP.dateClash(w, 'd1', '2026-12-14'), null);
+    eq(DP.mutate(w, { t: 'dateDay', wi: 0, di: 1, dayId: 'd2', date: '2026-12-14' }), false, 'refused: Day 1 is on it (the lifter pinned it)');
+    eq(w[0].days[1].scheduledDate, '2026-12-16'); eq(w[0].days[0].scheduledDate, '2026-12-14');
+    eq(DP.mutate(w, { t: 'dateDay', wi: 1, di: 0, dayId: 'd3', date: '2026-12-14' }), false, 'a day of another week too');
+    eq(DP.mutate(w, { t: 'dateDay', wi: 0, di: 1, dayId: 'd2', date: '2026-12-14', swap: { dayId: 'd1', date: '2026-12-16' } }), true);
+    eq(w[0].days[1].scheduledDate, '2026-12-14'); eq(w[0].days[0].scheduledDate, '2026-12-16');
+    eq(DP.mutate(w, { t: 'dateDay', wi: 1, di: 0, dayId: 'd3', date: '2026-12-16', swap: { dayId: 'd1', date: null } }), true);
+    eq('scheduledDate' in w[0].days[0], false, 'the other day to no date');
+    eq(DP.mutate(w, { t: 'dateDay', wi: 0, di: 0, dayId: 'd1', date: '2026-12-14', swap: { dayId: 'zz', date: null } }), false, 'a swap with the wrong day is refused');
+  });
   test('a whole sheet pasted into the grid is told apart from cells', () => {
     eq(DP.sheetLike('Exercise\tWeek 1\tWeek 2\nSquat\t3x5 @7\t3x5 @8'), true);
     eq(DP.sheetLike('Squat\t3x5 @7\t3x5 @8\nBench\t4x5 @7\t4x5 @8'), true);

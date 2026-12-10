@@ -3308,3 +3308,5 @@ html.desk #deskMeets.dk-meets, html.desk #deskMeets .md-screen { max-width: none
 
 /* A cell read but odd ("20x20"): marked for a look, still saved (REV-C02). */
 html.desk body.powa-app input.is-check:not(.is-bad), html.desk body.powa-app textarea.is-check:not(.is-bad) { box-shadow: inset 0 0 0 1.5px var(--warn) !important; }
+/* Two days on one date (REV-C05). */
+.dp-day-date.is-clash { color: var(--warn); }
