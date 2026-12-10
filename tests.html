@@ -6099,7 +6099,19 @@ test('weigh-in date: tomorrow is refused, today and the past are fine', () => {
   {
     const keep = Store.get();
     Store.set(Object.assign({}, keep, { athletes: [{ id: 'ath-lou', name: 'Lou Reyes' }] }));
-    eq(programSlotTakenText({ athleteId: 'ath-lou' }, {}), 'Lou already has a program of their own, so yours wasn\'t saved and Lou doesn\'t see it. Saving over it needs a database update that isn\'t on yet.');
+    eq(programSlotTakenText({ athleteId: 'ath-lou' }, { notReady: true }), 'Lou already has a program of their own, so yours wasn\'t saved and Lou doesn\'t see it. Saving over it needs a database update that isn\'t on yet.');
+    // REV-C07: the update is named only when it is the reason; a lifter who just left is said as that.
+    eq(programSlotTakenText({ athleteId: 'ath-lou' }, {}), 'Lou already has a program of their own, so yours wasn\'t saved and Lou doesn\'t see it.');
+    eq(programSlotTakenText({ athleteId: 'ath-lou' }, { notYourLifter: true }), 'Lou is not your lifter any more, so the server refused this save. Nothing reached Lou.');
+    const R = (e) => programRefusalText({ athleteId: 'ath-lou' }, e);
+    eq(R({ code: '42501', message: 'new row violates row-level security policy' }), 'Lou is not your lifter any more, so the server refused this save. Nothing reached Lou.');
+    eq(R({ status: 403, message: 'permission denied' }), 'Lou is not your lifter any more, so the server refused this save. Nothing reached Lou.');
+    assert(/lifter limit is reached/.test(R({ code: 'P0001', message: 'Athlete limit reached for your plan' })), 'seat limit');
+    assert(/^Lou's block was replaced on another device/.test(R({ blockReplaced: true })), 'replaced elsewhere');
+    eq(R({ code: '23514', message: 'check constraint "weeks_shape" failed' }), 'The server refused this save: check constraint "weeks_shape" failed. Nothing was saved.');
+    // Truly offline or busy: '' (queued, said as No connection).
+    eq(R(new TypeError('Failed to fetch')), ''); eq(R({ message: 'TypeError: Load failed' }), ''); eq(R({ status: 503, message: 'busy' }), ''); eq(R({ code: '08006', message: 'x' }), ''); eq(R({ status: 504, code: '57014', message: 'canceling statement due to statement timeout' }), '');
+    eq(R({ message: 'Could not save the program: it kept changing. Try again' }), '');
     assert(/can't be kept as a past block yet/.test(programSlotTakenText({ athleteId: 'ath-lou' }, { needsArchive: true })), 'needs_archive says why');
     assert(/^This lifter /.test(programSlotTakenText({ athleteId: 'nobody' }, {})), 'no name: "This lifter"');
     assert(!/Saved/.test(programSlotTakenText({ athleteId: 'ath-lou' }, {})), 'never says Saved');

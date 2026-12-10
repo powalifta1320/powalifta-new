@@ -3430,18 +3430,13 @@ function persistProgram(programId) { if (typeof window.deskOnPersist === 'functi
     catch (e) {
       ok = false;
       console.error('persistProgram', e);
-      // WALK2-F1: the lifter's one program slot holds their own program and the server can't make room yet. Retrying
-      // can't help, so it is not queued as "no connection": the coach is told what happened, and the save state says
-      // so (the desk's "Saved" line reads it). Their block stays on this screen; saving again retries.
-      if (DB.isSlotTaken && DB.isSlotTaken(e)) {
-        refused = true;
-        _progSaveWhy[programId] = programSlotTakenText(prog, e);
-        toast(_progSaveWhy[programId]);
-      } else {
-      // The copy carries the version it was edited from, so the replay can merge instead of overwrite.
-      _enqueueOutbox('program', Object.assign({}, prog, { _base: (DB.programBase && DB.programBase(prog.id)) || prog._base || null }), 'program:' + prog.id);
-      _askCodeIfRefused(e).then((asked) => { if (!asked) toast('No connection: saved on this device, will sync'); });   // two-factor turned on elsewhere: the code instead
-      }
+      // WALK2-F1, REV-C07: a refusal a retry can't fix (the slot is the lifter's own, the lifter left, the block was
+      // replaced elsewhere, the server said no) is not queued as "no connection": the true reason is said and the
+      // save state carries it (the desk's "Saved" line reads it). The work stays on this screen; saving again retries.
+      // Otherwise the copy is queued with the version it was edited from, so the replay can merge instead of overwrite.
+      if (DB.isSlotTaken && DB.isSlotTaken(e)) e.slotTaken = true;
+      const f = await _programSaveFailed(prog, e);
+      if (f.refused) { refused = true; _progSaveWhy[programId] = f.why; }
     } finally {
       if (!--_progSaving[programId]) delete _progSaving[programId];
     }
@@ -3476,8 +3471,43 @@ function programSlotTakenText(prog, e) {
   if (me && prog && prog.athleteId === me.id) return 'This program wasn\'t saved: your account already has one (from another device or your coach). Reload to see it.';
   const a = ((typeof Store !== 'undefined' && Store.get().athletes) || []).find(x => x && prog && x.id === prog.athleteId);
   const name = a && a.name ? String(a.name).trim().split(/\s+/)[0] : 'This lifter';
+  if (e && e.notYourLifter) return name + ' is not your lifter any more, so the server refused this save. Nothing reached ' + name + '.';
   if (e && e.needsArchive) return name + ' has training logged in a program of their own, and it can\'t be kept as a past block yet, so yours wasn\'t saved. Nothing reached ' + name + '.';
-  return name + ' already has a program of their own, so yours wasn\'t saved and ' + name + ' doesn\'t see it. Saving over it needs a database update that isn\'t on yet.';
+  return name + ' already has a program of their own, so yours wasn\'t saved and ' + name + ' doesn\'t see it.' + (e && e.notReady ? ' Saving over it needs a database update that isn\'t on yet.' : '');
+}
+// REV-C07: why a program save was refused for good, in true words, or '' when a retry may work (no connection, a
+// timeout, the server busy). Pure: tested. The two-factor code (an aal1 session) is asked before this is said.
+function programRefusalText(prog, e) {
+  if (!e) return '';
+  const code = String(e.code || ''), msg = String(e.message || ''), status = Number(e.status) || 0;
+  const me = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+  const own = !!(me && prog && prog.athleteId === me.id);
+  const a = ((typeof Store !== 'undefined' && Store.get().athletes) || []).find(x => x && prog && x.id === prog.athleteId);
+  const name = a && a.name ? String(a.name).trim().split(/\s+/)[0] : 'This lifter';
+  if (e.slotTaken) return programSlotTakenText(prog, e);
+  if (e.blockReplaced) return own ? 'This program was replaced on another device since you opened it, so this edit wasn\'t saved. Reload to see it.'
+    : name + '\'s block was replaced on another device since you opened it, so this edit wasn\'t saved. Reload to see the new one.';
+  if (/athlete.?limit|lifter.?limit|seat limit|roster limit/i.test(msg)) return 'Your plan\'s lifter limit is reached, so the server refused this save. Nothing reached ' + name + '.';
+  if (writeRefusedByPolicy(e)) return own ? 'The server refused this save: this account can\'t change this program any more. Reload to see it.'
+    : name + ' is not your lifter any more, so the server refused this save. Nothing reached ' + name + '.';
+  if (status >= 500 || status === 408 || status === 429 || /^(08|53|57|58)/.test(code)) return '';
+  if (!code && !status) return '';   // a fetch that never got an answer
+  if (/failed to fetch|network|timed? ?out|offline|load failed/i.test(msg)) return '';
+  return 'The server refused this save' + (msg ? ': ' + msg.slice(0, 140) : '') + '. Nothing was saved.';
+}
+// A program save that failed: queued when a retry may work (and said as "No connection"), refused with its true reason
+// when it can't (REV-C07). → { queued, refused, why }.
+async function _programSaveFailed(prog, e) {
+  const queue = () => _enqueueOutbox('program', Object.assign({}, prog, { _base: (DB.programBase && DB.programBase(prog.id)) || prog._base || null }), 'program:' + prog.id);
+  const fixed = programRefusalText(prog, e);
+  if (!fixed) { queue(); toast('No connection: saved on this device, will sync'); return { queued: true }; }
+  if (!e.slotTaken && !e.blockReplaced && writeRefusedByPolicy(e)) {
+    queue();   // an aal1 session of a two-factor account: the code is asked in place, then the queue goes up
+    if (await _askCodeIfRefused(e)) return { queued: true };
+    _writeOutbox(_readOutbox().filter(x => x.key !== 'program:' + prog.id)); _releaseQueueIfEmpty();
+  }
+  toast(fixed);
+  return { refused: true, why: fixed };
 }
 // One program saved now (not after the typing pause), with the same truthful outcome as persistProgram: saved, queued
 // for when the connection is back, or refused with the reason (WALK2-F1: the coach paths said "Saved on this device"
@@ -3494,16 +3524,15 @@ async function saveProgramNow(prog) {
     return { ok: true, tookSlot: !!(r && r.tookSlot) };
   } catch (e) {
     console.error('saveProgramNow', e);
-    if (DB.isSlotTaken && DB.isSlotTaken(e)) {
-      _progSaveWhy[prog.id] = programSlotTakenText(prog, e);
+    if (DB.isSlotTaken && DB.isSlotTaken(e)) e.slotTaken = true;
+    const f = await _programSaveFailed(prog, e);
+    if (f.refused) {
+      _progSaveWhy[prog.id] = f.why;
       _progSaveSay(prog.id, 'refused');
-      toast(_progSaveWhy[prog.id]);
-      return { ok: false, refused: true };
+      return { ok: false, refused: true, why: f.why };
     }
-    _enqueueOutbox('program', Object.assign({}, prog, { _base: (DB.programBase && DB.programBase(prog.id)) || prog._base || null }), 'program:' + prog.id);
     _progSaveSay(prog.id, 'failed');
-    _askCodeIfRefused(e).then((asked) => { if (!asked) toast('No connection: saved on this device, will sync'); });
-    return { ok: false };
+    return { ok: false, queued: true };
   }
 }
 window.saveProgramNow = saveProgramNow;
@@ -4725,8 +4754,9 @@ async function flushOutbox() {
         failed.push(e);
         continue;
       }
-      if (e.kind === 'program' && DB.isSlotTaken && DB.isSlotTaken(err)) {
-        e.why = programSlotTakenText(e.payload, err);
+      if (e.kind === 'program' && ((DB.isSlotTaken && DB.isSlotTaken(err)) || programRefusalText(e.payload, err))) {
+        if (DB.isSlotTaken && DB.isSlotTaken(err)) err.slotTaken = true;
+        e.why = programRefusalText(e.payload, err);
         if ((attempts[e.key] || 0) < _MAX_OUTBOX_ATTEMPTS) refusedWhy = e.why;
         attempts[e.key] = _MAX_OUTBOX_ATTEMPTS;
         failed.push(e);
