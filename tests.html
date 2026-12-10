@@ -11980,6 +11980,31 @@ group('swap an exercise (app.js swapApply)');
   });
 })();
 
+group('the coach\'s Duplicate week copies the plan (app.js duplicateWeek, REV-L02 on the coach side)');
+(() => {
+  test('extra sets and PR attempts stay on their day; planned reps and loads are copied, never what happened', () => {
+    const saved = JSON.parse(JSON.stringify(Store.get()));
+    try {
+      const sets = [
+        { id: 'a', weight: 152.5, plannedWeight: 150, reps: 3, plannedReps: 5, rpe: 8, completed: true, actualRpe: 9, completedAt: '2026-12-01', skipped: false, cx: { Bar: 'SSB' } },
+        { id: 'b', weight: 150, reps: 5, rpe: 8, skipped: true },
+        { id: 'c', weight: 160, reps: 1, rpe: 9.5, extra: true, completed: true },
+        { id: 'd', weight: 180, reps: 1, rpe: 10, attempt: true, missed: true }
+      ];
+      seed({ programs: [{ id: 'pdw2', athleteId: 'ath2', coachId: 'co2', name: 'Block', weeks: [{ id: 'w1', number: 1, days: [{ id: 'd1', name: 'Day 1', exercises: [{ id: 'e1', lift: 'squat', variant: 'Competition', sets }] }] }] }], programTemplates: [] });
+      duplicateWeek('pdw2', 0);
+      const p = Store.get().programs.find(x => x.id === 'pdw2');
+      const c = p.weeks[1].days[0].exercises[0].sets;
+      eq(c.length, 2, 'the extra set and the attempt are not copied');
+      eq(c.map(s => s.weight + 'x' + s.reps).join(), '150x5,150x5', 'the planned load and reps');
+      assert(c.every(s => !s.completed && !s.skipped && !s.missed && !s.extra && !s.attempt && s.actualRpe == null), 'nothing that happened on the day');
+      eq(c[0].cx && c[0].cx.Bar, 'SSB', 'the coach\'s own columns copied');
+      assert(c[0].cx !== sets[0].cx, '... as a copy, never shared');
+      eq(p.weeks[0].days[0].exercises[0].sets.length, 4, 'the week it came from keeps its four sets');
+    } finally { Store.set(saved); }
+  });
+})();
+
 group('the meet on the weigh-in (app.js meetWeighLine)');
 (() => {
   const L = (o) => meetWeighLine(Object.assign({ unit: 'kg', slope: 0 }, o));

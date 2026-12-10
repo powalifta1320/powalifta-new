@@ -10925,9 +10925,11 @@ function duplicateWeek(programId, weekIdx) {
         exercises: d.exercises.map(ex => ({
           id: uid('ex'),
           lift: ex.lift, variant: ex.variant, exerciseName: ex.exerciseName, note: ex.note,
-          sets: ex.sets.map(set => ({
+          // REV-L02: the plan only, as SoloBuilder.planCopy: a set added on the day (an extra set, a PR attempt) stays on
+          // its day, and the reps are the planned ones, never what happened.
+          sets: ex.sets.filter(set => set && !set.extra && !set.attempt).map(set => ({
             id: uid('set'),
-            weight: planWeight(set), reps: set.reps, rpe: set.rpe, tempo: set.tempo || '',
+            weight: planWeight(set), reps: set.plannedReps != null && set.plannedReps !== '' ? set.plannedReps : set.reps, rpe: set.rpe, tempo: set.tempo || '',
             completed: false, actualRpe: null, completedAt: null, note: '', ...rxOf(set)
           }))
         }))
