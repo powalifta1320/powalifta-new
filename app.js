@@ -17640,6 +17640,11 @@ function parsePrescription(str, unit, opts) {
     flag('"' + m[2].replace(/\s+/g, '') + '" is a change from another set or week, not a load. Write the load itself, like 3x5 142.5kg', ['load']);
     blank(new RegExp(CHANGE.source, 'ig'));
   }
+  // "3x5 @140": a load after the @ (an RPE stops at 10), in the coach's unit (REV-C02).
+  if ((m = s.match(/(^|\s)@\s*(\d{2,3}(?:\.\d+)?)(?![\d.\/\-–]|\s*(?:%|\/|[-–]|to\b|rir\b|kgs?\b|lbs?\b))/i)) && +m[2] >= 20) {
+    kg = +m[2] * uf;
+    s = s.replace(m[0], m[1] + ' '.repeat(m[0].length - m[1].length));
+  }
   // More than one load or RPE in one part ("75/80/85%", "@7-8-9"): one per set? one per week?
   if ((m = s.match(/\d+(?:\.\d+)?\s*%?\s*\/\s*\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)*\s*(?:%|kgs?|lbs?)/i))) {
     flag('"' + m[0].replace(/\s+/g, '') + '" is more than one load. Give each its own part, like 1x5 75%, 1x5 80%, 1x5 85%', ['load']);
@@ -17647,13 +17652,28 @@ function parsePrescription(str, unit, opts) {
   }
   if ((m = s.match(/(?:@\s*rpe\s*|\brpe\s*@?\s*|@\s*)\d{1,2}(?:\.5)?(?:\s*[-–]\s*\d{1,2}(?:\.5)?){2,}/i))) flag('"' + m[0].replace(/\s+/g, '') + '" is more than one RPE. Give each its own part, like 1x3 @7, 1x3 @8, 1x3 @9', ['rpe']);
   else if ((m = s.match(/(?:@\s*rpe\s*|\brpe\s*@?\s*|@\s*)(\d{1,2}(?:\.\d+)?)(?!\d|\.\d|\s*(?:kg|lb|%|rir)|\s*(?:-|–|to)\s*\d)/i)) && (+m[1] > 10 || (+m[1] < 5 && +m[1] > 0) || (+m[1] * 2) % 1)) flag('RPE ' + m[1] + ' isn\'t on the scale the app reads (5 to 10, in halves)', ['rpe']);
-  // Three numbers ("3x5x140", "140x5x3"): sets x reps x load, or load x reps x sets.
-  if ((m = s.match(/(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+)\s*[x×*]\s*(\d+(?:\.\d+)?)(?:\s*(kgs?|lbs?))?/i))) {
-    const a = +m[1], b = +m[2], c = +m[3], f = m[4] ? (/lb/i.test(m[4]) ? KG_PER_LB : 1) : uf;
-    if (c >= 20 && a < 20 && b < 50) { sets = a; reps = b; kg = c * f; }
-    else if (a >= 20 && c < 20 && b < 50) { kg = a * f; reps = b; sets = c; }
+  // Three numbers ("3x5x140", "140x5x3", "140kg x5 x3"): sets x reps x load, or load x reps x sets.
+  if ((m = s.match(/(\d+(?:\.\d+)?)(?:\s*(kgs?|lbs?))?\s*[x×*]\s*(\d+)\s*[x×*]\s*(\d+(?:\.\d+)?)(?:\s*(kgs?|lbs?))?/i))) {
+    const a = +m[1], b = +m[3], c = +m[4], fa = m[2] ? (/lb/i.test(m[2]) ? KG_PER_LB : 1) : uf, f = m[5] ? (/lb/i.test(m[5]) ? KG_PER_LB : 1) : uf;
+    if (!m[2] && c >= 20 && a < 20 && b < 50) { sets = a; reps = b; kg = c * f; }
+    else if (!m[5] && (a >= 20 || m[2]) && c < 20 && b < 50) { kg = a * fa; reps = b; sets = c; }
     else flag('"' + m[0].replace(/\s+/g, '') + '" is three numbers. Write sets x reps and the load, like 3x5 140kg', ['sets', 'reps', 'load']);
-    s = s.replace(/\d+(?:\.\d+)?\s*[x×*]\s*\d+\s*[x×*]\s*\d+(?:\.\d+)?(?:\s*(?:kgs?|lbs?))?/i, (x) => ' '.repeat(x.length));
+    s = s.replace(/\d+(?:\.\d+)?(?:\s*(?:kgs?|lbs?))?\s*[x×*]\s*\d+\s*[x×*]\s*\d+(?:\.\d+)?(?:\s*(?:kgs?|lbs?))?/i, (x) => ' '.repeat(x.length));
+  }
+  // Load x reps (REV-C02, 10 Dec): how lifters and many sheets write one set. The rule: sets are 1 to 20 and
+  // reps 1 to 50, so a number next to the "x" with a unit on it ("140kg x5", "5x140kg"), or a bare one
+  // over 30 before it ("140x5") or over 50 after it ("5x140") with a small number on the other side, is
+  // the load: one set of those reps at it. "3x5 @140" is 3x5 at 140 (an RPE stops at 10).
+  if (sets == null) {
+    const unitF = (u) => (u ? (/lb/i.test(u) ? KG_PER_LB : 1) : uf);
+    const gone = (x) => { s = s.replace(x, ' '.repeat(x.length)); };
+    if ((m = s.match(/(\d+(?:\.\d+)?)\s*(kgs?|lbs?)\s*[x×*]\s*(\d+)(?![\d.])/i))) { kg = +m[1] * unitF(m[2]); reps = +m[3]; sets = 1; gone(m[0]); }
+    else if ((m = s.match(/(\d+)\s*[x×*]\s*(\d+(?:\.\d+)?)\s*(kgs?|lbs?)\b/i))) { reps = +m[1]; kg = +m[2] * unitF(m[3]); sets = 1; gone(m[0]); }
+    else if ((m = s.match(/(^|[^\d.])(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)(?![\d.%+]|\s*(?:[-–(]|to\b|s\b|secs?\b|seconds?\b|m\b|mins?\b|minutes?\b|"))/i))) {
+      const a = +m[2], b = +m[3];
+      if (a > 30 && b >= 1 && b <= 20 && b % 1 === 0) { kg = a * uf; reps = b; sets = 1; gone(m[0].slice(m[1].length)); }
+      else if (b > 50 && a >= 1 && a <= 20 && a % 1 === 0) { reps = a; kg = b * uf; sets = 1; gone(m[0].slice(m[1].length)); }
+    }
   }
   // What the scheme says that one rep count can't: a range, a time, a cluster, "as many as you can".
   const SCH = '(\\d+)\\s*(?:x|×|\\*|sets?\\s*(?:of|x)?)\\s*';
@@ -17717,7 +17737,18 @@ function parsePrescription(str, unit, opts) {
     const bits = left.match(/\S*\d\S*/g);
     if (bits) flag('"' + bits.join(' ') + '" wasn\'t read. Write it as sets x reps with a load, an RPE or a %, like 3x5 140kg @8', []);
   }
-  return { sets, reps, rpe, rpeHi, rir, kg, kgHi, pct, pctHi, fields: sf.fields, doubt };
+  // Hard limits (REV-C02): never saved, the cell or line is marked. More than 20 sets, more than 50 reps,
+  // a load over 600 kg (1,320 lb). `check`: a reading that is possible but odd ("20x20"), kept and marked.
+  const ut = unit === 'lbs' ? 'lb' : 'kg';
+  const check = [];
+  if (sets > 20) flag('"' + sets + 'x' + reps + '" reads as ' + sets + ' sets, more than 20. If ' + sets + ' is the load, write 1x' + reps + ' ' + sets + ut, ['sets']);
+  if (reps > 50) flag(reps + ' reps is more than 50. If ' + reps + ' is the load, write 1x' + (sets || 1) + ' ' + reps + ut, ['sets', 'reps']);
+  if (kg > 600 || kgHi > 600) flag('That load is more than 600 kg (1,320 lb). Check the number', ['load']);
+  if (!doubt.length && sets > 0 && reps > 0 && (reps > 30 || (sets > 10 && reps >= 10))) {
+    const ld = reps > 30 ? reps : sets, rp = reps > 30 ? sets : reps;
+    check.push('Read as ' + sets + ' sets of ' + reps + ': check. If ' + ld + ' is the load, write 1x' + rp + ' ' + ld + ut);
+  }
+  return { sets, reps, rpe, rpeHi, rir, kg, kgHi, pct, pctHi, fields: sf.fields, doubt, check };
 }
 // A back-off's load from its top set: 10% lighter than 85% is 76.5% (then that % of the max), 10%
 // lighter than 180 kg is 162.5 kg (to the lifter's own jump). → { pct } or { kg } or {} (the top set
@@ -17755,12 +17786,20 @@ function gridCellText(ex) {
 // Parts start at a comma, a semicolon, a "+", "then" or "&" followed by sets x reps:
 // "1x3 @8, 3x3 -10%", "1x1 @8 + 4x3 -8%", "1x2 @8 then 3x3 @7".
 function gridSplitParts(text) {
-  return String(text || '').split(/\s*(?:[,;+&]|\bthen\b)\s*(?=\d+\s*(?:x|×|\*|sets?\b))/i).map(s => s.trim()).filter(Boolean);
+  return String(text || '').split(/\s*(?:[,;+&]|\bthen\b)\s*(?=\d+(?:\.\d+)?\s*(?:kgs?|lbs?)?\s*(?:x|×|\*|sets?\b))/i).map(s => s.trim()).filter(Boolean);
 }
 // Text → sets, or null when a part doesn't read (each part needs "sets x reps") or the reader isn't
 // sure of it (parsePrescription doubt). gridCellProblem says why, in words for the coach.
 function gridParseCell(text, athleteId, lift, prog) { const r = gridReadCell(text, athleteId, lift, prog); return r.why ? null : r.sets; }
 function gridCellProblem(text, athleteId, lift, prog) { return gridReadCell(text, athleteId, lift, prog).why; }
+// A cell read and saved but odd ("20x20": 20 sets of 20, or 20 kg for 20?): the box is marked and the
+// coach told, so it's never accepted without a word (REV-C02). → the words, or ''.
+function gridCheckSay(inp, text, athleteId, lift, prog) {
+  const ck = gridReadCell(text, athleteId, lift, prog).check || '';
+  if (inp && inp.classList) { inp.classList.toggle('is-check', !!ck); if (ck) inp.title = ck; }
+  if (ck && typeof toast === 'function') toast(ck);
+  return ck;
+}
 // → { sets, why } (why '' when every part reads).
 function gridReadCell(text, athleteId, lift, prog) {
   const parts = gridSplitParts(text);
@@ -17768,9 +17807,11 @@ function gridReadCell(text, athleteId, lift, prog) {
   const maxKg = MAIN_LIFTS.includes(lift) ? programMaxKg(prog, athleteId, lift) : 0;
   const cols = prog ? programSetFields(prog).cols : [];
   let top = null;
+  const check = [];
   for (const part of parts) {
     const p = parsePrescription(part, getUnit(), { cols });
     if (p.doubt.length) return { sets: null, why: p.doubt[0].why };
+    (p.check || []).forEach(c => check.push(c));
     if (!(p.sets > 0) || !(p.reps > 0)) return { sets: null, why: 'Each part needs sets x reps, like 3x5 @8 or 1x3 180, 3x5 75%' };
     // A back-off ("3x3 -10%") from the first part, the top set: its load, or the words after an RPE top set.
     const off = p.fields && p.fields.off;
@@ -17796,7 +17837,8 @@ function gridReadCell(text, athleteId, lift, prog) {
       out.push(s);
     }
   }
-  return { sets: out, why: '' };
+  // check: read, saved, and marked for the coach to look at ("Read as 20 sets of 20: check", REV-C02).
+  return { sets: out, why: '', check: check.join('. ') };
 }
 function parseProgramSheet(text, opts) {
   opts = opts || {};
@@ -17835,6 +17877,9 @@ function parseProgramSheet(text, opts) {
       lastEx = target;
     }
     const doubt = (p.doubt || []).slice();
+    // Hard limits, whichever column the numbers came from (REV-C02).
+    if (p.sets > 20 && !doubt.some(d => (d.drop || []).indexOf('sets') >= 0)) doubt.push({ why: p.sets + ' sets is more than 20', drop: ['sets'] });
+    if (p.reps > 50 && !doubt.some(d => (d.drop || []).indexOf('reps') >= 0)) doubt.push({ why: p.reps + ' reps is more than 50', drop: ['sets', 'reps'] });
     // A back-off ("-10%") from this exercise's top set, the first one written for it on the day.
     const off = p.fields && p.fields.off;
     if (off) {
@@ -17872,6 +17917,7 @@ function parseProgramSheet(text, opts) {
       target.sets.push(st);
     }
     if (note) target.note = (target.note ? target.note + ' · ' : '') + note;
+    if (!doubt.length && p.check && p.check.length) unsure.push({ week: wk.number, day: day.name, exercise: day.exercises.indexOf(target), text: String(raw || name).replace(/\t+/g, ' · ').replace(/\s+/g, ' ').trim().slice(0, 160), why: p.check.join('. '), check: true });
   };
 
   const delim = lines.some(l => l.includes('\t')) ? '\t' : (lines.some(l => l.includes(',')) ? ',' : null);
@@ -18005,7 +18051,7 @@ function parseProgramSheet(text, opts) {
         reps: scheme.reps || parseInt(get('reps'), 10) || 0,
         rpe: scheme.rpe, rpeHi: scheme.rpeHi, rir: scheme.rir,
         kg: scheme.kg, kgHi: scheme.kgHi,
-        pct: pctCol || scheme.pct, pctHi: scheme.pctHi, doubt: scheme.doubt
+        pct: pctCol || scheme.pct, pctHi: scheme.pctHi, doubt: scheme.doubt, check: scheme.check
       };
       const raw = [name, base, lv, pcv ? pcv + (/%/.test(pcv) ? '' : '%') : '', rv ? (header.rir ? rv + ' RIR' : '@' + rv.replace(/^@\s*/, '')) : ''].filter(Boolean).join(' ');
       // A % column with a range ("70-75").
@@ -18049,9 +18095,12 @@ function parseProgramSheet(text, opts) {
       const line = raw.replace(/^[\s•\-*–]+/, '').trim();
       let m;
       if ((m = line.match(/^(?:week|wk)\s*(\d+)\b/i))) { ensureWeek(+m[1]); const after = line.slice(m[0].length).replace(/^[\s:–\-,|]+/, ''); if (DAY_RE.test(after)) ensureDay(after.replace(/[:\s]+$/, '')); return; }
-      const idx = line.search(/(\d+)\s*(?:x|×|\*|sets?\s*(?:of|x)?)\s*(\d+)/i);
+      let idx = line.search(/(\d+(?:\.\d+)?)(?:\s*(?:kgs?|lbs?))?\s*(?:x|×|\*|sets?\s*(?:of|x)?)\s*(\d+)/i);
       const p = parsePrescription(line, unit);
       if (idx >= 0 && (p.sets != null || p.doubt.length)) {
+        // "Squat 140 3x5", "Squat 140kg 3x5": the load written before the scheme belongs to it (REV-C02).
+        const lead = line.slice(0, idx).match(/\s(\d{2,3}(?:\.\d+)?\s*(?:kgs?|lbs?)?)\s*$/i);
+        if (lead) idx -= lead[0].length - 1;
         const name = line.slice(0, idx).replace(/[\s:–\-,|@]+$/, '').trim();
         if (!name) { warnings.push(raw.trim()); return; }
         // "Squat 1x3 @8, 3x3 -10%": every part, not only the first (the back-offs were lost, 19 Nov).

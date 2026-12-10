@@ -5239,6 +5239,7 @@ function dkBxCommit(box, inp, noHistory) {
   var parsed = text ? gridParseCell(text, o.aid, ex.lift, prog) : [];
   if (parsed == null) { inp.classList.add('is-bad'); dkTip(inp.parentNode, gridCellProblem(text, o.aid, ex.lift, prog) || 'Each part needs sets x reps, like 3x5 @8 or 1x3 180, 3x5 75%'); return false; }
   inp.classList.remove('is-bad');
+  if (text) gridCheckSay(inp, text, o.aid, ex.lift, prog);
   if (!noHistory) dkPbRemember(prog, exTitle(ex) + ', week ' + (prog.weeks[W].number || W + 1));
   Store.update(function (s) {
     var p = s.programs.find(function (x) { return x.id === prog.id; });
@@ -5411,6 +5412,7 @@ function dkBxAddRow(box, wi, di) {
     var sets = rx ? gridParseCell(rx, o.aid, me.lift, prog) : [];
     if (sets == null) { inp.classList.add('is-bad'); dkTip(row, gridCellProblem(rx, o.aid, me.lift, prog) || 'The sets need sets x reps, like 3x5 @8'); return; }
     inp.classList.remove('is-bad');
+    if (rx) gridCheckSay(inp, rx, o.aid, me.lift, prog);
     dkPbRemember(prog, 'Add ' + name);
     var ex = newExercise(me.lift, me.variant, me.exerciseName);
     ex.sets = sets;

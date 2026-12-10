@@ -2146,6 +2146,7 @@
         if (!ex) return true;
         var parsed = inp.value.trim() ? gridParseCell(inp.value.trim(), aid, ex.lift, prog) : [];
         if (parsed == null) { bad(inp, gridCellProblem(inp.value.trim(), aid, ex.lift, prog) || 'Each part needs sets x reps, like 3x5 @8 or 1x3 180, 3x5 75%'); return false; }
+        if (inp.value.trim()) gridCheckSay(inp, inp.value.trim(), aid, ex.lift, prog);
         op = { t: 'sets', wi: wi, di: d.idx, ei: x.idx, exId: x.key, sets: parsed, label: x.title + ', week ' + d.weekN };
       } else {
         var prog2 = progOf(aid);
@@ -2731,7 +2732,10 @@
     if (!text) return ex ? runMany(bgOps(prog, [{ r: r, c: c, sets: null }]), 'Clear ' + row.title + ', week ' + wn(prog, c)) : { ok: true, same: true };
     var rd = gridReadCell(text, S.aid, row.lift, prog);
     if (rd.why) return { ok: false, why: rd.why };
-    return runMany(bgOps(prog, [{ r: r, c: c, sets: rd.sets }]), row.title + ', week ' + wn(prog, c));
+    var res = runMany(bgOps(prog, [{ r: r, c: c, sets: rd.sets }]), row.title + ', week ' + wn(prog, c));
+    // Read and saved, but odd ("20x20"): said under the sheet with the cell's name (REV-C02).
+    if (rd.check && res && res.ok !== false) res.check = row.title + ', week ' + wn(prog, c) + ': ' + rd.check;
+    return res;
   }
   // The open cell: a box over it with the line as text. Enter writes it and goes down, Tab across, Esc leaves it as it was.
   // A line the reader isn't sure of stays open, marked, with the reason under the sheet.
@@ -2763,7 +2767,7 @@
         return false;
       }
       if (res && res.same) leave();
-      if (!(res && res.ok === false && !res.why)) bgMsg(null);
+      if (!(res && res.ok === false && !res.why)) bgMsg(res && res.check ? res.check : null);
       return true;
     };
     ta.addEventListener('input', function () { grow(); if (ta.classList.contains('is-bad')) { ta.classList.remove('is-bad'); ta.removeAttribute('aria-invalid'); } });
@@ -3278,6 +3282,7 @@
       if (typed.rx) {
         sets = team ? dsParseMaster(typed.rx, me.lift) : gridParseCell(typed.rx, ctx.aid, me.lift, prog);
         if (sets == null) { inp.classList.add('is-bad'); say(gridCellProblem(typed.rx, team ? null : ctx.aid, me.lift, team ? null : prog) || 'The sets need sets x reps, like 3x5 @8'); return; }
+        if (!team) gridCheckSay(inp, typed.rx, ctx.aid, me.lift, prog);
       }
       var ex = newExercise(me.lift, me.variant, me.exerciseName);
       ex.sets = sets;

@@ -3305,3 +3305,6 @@ html.desk .cl-today .cl-yl .cl-tabs { margin-left: 0; margin-right: 0; }
 /* WIDE-C19 (9 Dec): Meets runs to the same right edge as Today, Lifters, Programs and Clients (it stopped at 1,116 of
    1,440, a quarter of the window empty). Messages keeps its centred thread: a conversation reads at a measure. */
 html.desk #deskMeets.dk-meets, html.desk #deskMeets .md-screen { max-width: none; }
+
+/* A cell read but odd ("20x20"): marked for a look, still saved (REV-C02). */
+html.desk body.powa-app input.is-check:not(.is-bad), html.desk body.powa-app textarea.is-check:not(.is-bad) { box-shadow: inset 0 0 0 1.5px var(--warn) !important; }

@@ -3820,6 +3820,7 @@ function buildProgramGrid(prog, athleteId, opts) {
     const parsed = text ? _gridParse(text, athleteId, proto ? proto.lift : '', prog) : [];
     if (parsed == null) { inp.classList.add('is-bad'); inp.title = gridCellProblem(text, athleteId, proto ? proto.lift : '', prog) || 'Each part needs sets x reps, like 3x5 @8'; return; }
     inp.classList.remove('is-bad'); inp.removeAttribute('title');
+    if (text) gridCheckSay(inp, text, athleteId, proto ? proto.lift : '', prog);
     if (!noHistory) { undo.push([{ inp, prev: inp.dataset.orig }]); paintUndo(); }
     Store.update(s => {
       const p = s.programs.find(x => x.id === prog.id);
