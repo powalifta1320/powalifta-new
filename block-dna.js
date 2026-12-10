@@ -684,7 +684,7 @@
     // Ticked oldest first: a third tick lets go of the older of the two, so ticking the block running now
     // sets it against the last one.
     var state = { ids: pairIds(items, opts.pair).reverse(), aid: aid };
-    if (isDeskNow()) openDesk(aid, items, state, opts); else openSheet(aid, items, state);
+    if (isDeskNow()) openDesk(aid, items, state, opts); else openSheet(aid, items, state, opts);
   }
   function openDesk(aid, items, state, opts) {
     var old = document.querySelector('.bd-veil');
@@ -747,11 +747,15 @@
     veil._close = close;
     ensureWeeks(items, function () { if (veil.isConnected) { items = listFor(aid); scale(); paint(false); } });
   }
-  function openSheet(aid, items, state) {
+  // opts.pageAction(item, close): the lifter's own Blocks (athlete.html): what a block's page offers in place of
+  // Use for another lifter (a node, or null for none). With it every block has its page.
+  function openSheet(aid, items, state, opts) {
+    opts = opts || {};
     if (typeof uiSheet !== 'function') return;
+    var pageAction = typeof opts.pageAction === 'function' ? opts.pageAction : null;
     var a = athleteOf(aid);
     uiSheet('Blocks', function (sheet, close) {
-      sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, a.name + (items.length >= 2 ? ' · tap two to compare' : '')));
+      sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, (opts.sub || a.name) + (items.length >= 2 ? ' · tap two to compare' : '')));
       var list = el('div', { class: 'bd-plist', role: 'group', 'aria-label': 'Blocks to compare' }), cmp = el('div', { class: 'bd-pcmp' }), said = el('p', { class: 'bd-vh', role: 'status' });
       sheet.appendChild(list); sheet.appendChild(cmp); sheet.appendChild(said);
       var max, rpe;
@@ -763,7 +767,7 @@
       };
       scale();
       var paint = function (swap) {
-        list.innerHTML = items.map(function (it) { return pickHtml(it, state.ids.indexOf(it.dna.id) >= 0, { max: max, rpe: rpe, tips: 'title', detail: !!window.ReuseBlock }); }).join('');
+        list.innerHTML = items.map(function (it) { return pickHtml(it, state.ids.indexOf(it.dna.id) >= 0, { max: max, rpe: rpe, tips: 'title', detail: !!(pageAction || window.ReuseBlock) }); }).join('');
         cmp.innerHTML = compareHtml(items, state.ids, { phone: true, tips: 'title' });
         if (swap) { swapIn(cmp); said.textContent = statusText(items, state.ids); }
       };
@@ -814,9 +818,15 @@
             page.appendChild(tl);
           }
         }
-        var use = el('button', { type: 'button', class: 'btn btn-primary btn-lg btn-block bd-puse' }, 'Use for another lifter…');
-        use.addEventListener('click', function () { close(); setTimeout(function () { ReuseBlock.open({ aid: aid, block: it.block }); }, 230); });
-        page.appendChild(use);
+        if (pageAction) {
+          var act = null;
+          try { act = pageAction(it, close); } catch (e) { act = null; }
+          if (act) page.appendChild(act);
+        } else if (window.ReuseBlock) {
+          var use = el('button', { type: 'button', class: 'btn btn-primary btn-lg btn-block bd-puse' }, 'Use for another lifter…');
+          use.addEventListener('click', function () { close(); setTimeout(function () { ReuseBlock.open({ aid: aid, block: it.block }); }, 230); });
+          page.appendChild(use);
+        }
         page.hidden = false;
         sheet.scrollTop = 0;
         if (!reducedMotion() && page.animate) page.animate([{ opacity: 0.45, transform: 'translateX(24px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' });

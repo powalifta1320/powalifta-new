@@ -153,8 +153,9 @@ const built = () => ({ id: 'p-new-' + Math.random().toString(36).slice(2, 8), at
     tellMovedPrograms();
   });
   await p.waitForFunction(() => window.__seen.length === 1, null, { timeout: 5000 });
-  const t = await p.locator('.toast').first().textContent();
+  const t = await p.locator('.toast .ta-msg').first().textContent();
   ok('4. the lifter\'s note', t === 'Your coach Nina sent you a program. Your own program "Base" is in your past blocks.', t);
+  ok('4. the note opens the past blocks (See it)', await p.locator('.toast .ta-btn', { hasText: 'See it' }).count() === 1);
   ok('4. marked seen once', JSON.stringify(await p.evaluate(() => window.__seen)) === '["blk-own-1"]');
   if (SHOTS) await p.screenshot({ path: SHOTS + '/4-lifter-note.png' });
   await ctx.close();

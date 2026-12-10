@@ -4,6 +4,8 @@
 //   L. the lifter's laptop builder "Start it" (LifterProgram.replace) keeps the trained program as a past block first and
 //      changes nothing when that save fails (REV-L01 on the laptop).
 //   O. the lifter's Not synced yet sheet: "Open and re-apply by hand" on a parked program change opens their program.
+//   P. the lifter's past blocks: "Use this program again" on a block made from their own program (no coach: the
+//      preview, then started with the current one kept and Undo; with a coach: not offered, the page says why).
 //   S. uiStepper's number box reads a decimal comma (82,5 is 82.5), on the lifter's and the coach's pages.
 // Run: python3 -m http.server 4862 --bind 127.0.0.1 &  BASE=http://127.0.0.1:4862 CHROME_PATH=… node test/review-followups.browser.mjs
 import { needChromium } from './need.mjs';
@@ -133,6 +135,69 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 393, height: 852 }]) {
   const r = await p.evaluate(() => ({ sel: (document.getElementById('tab-program') || {}).getAttribute && document.getElementById('tab-program').getAttribute('aria-selected'), pane: !!document.querySelector('#pane-program.active, [data-pane="program"].active, #pane-program:not([hidden])') }));
   ok('O Open goes to the lifter\'s program', r.sel === 'true', JSON.stringify(r));
   ok('O no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+// ---------- P: Use this program again ----------
+const seedOwnBlock = () => {
+  const me = getCurrentUser();
+  const wk = (n) => ({ id: 'bw' + n, number: n, days: [{ id: 'bd' + n, name: 'Day 1', exercises: [{ id: 'be' + n, lift: 'squat', variant: 'Competition', sets: [
+    { id: 's' + n + 'a', weight: 120 + n * 5, plannedWeight: 120 + n * 5, reps: 5, plannedReps: 5, rpe: 7, completed: n === 1, completedAt: n === 1 ? '2026-11-02' : null },
+    { id: 's' + n + 'x', weight: 160, reps: 1, rpe: 9, extra: true, completed: n === 1 }] }] }] });
+  Store.update(s => { s.programBlocks = (s.programBlocks || []).concat([{ id: 'blk-own-1', athleteId: me.id, coachId: null, name: 'Base', weeks: [wk(1), wk(2)], maxes: { squat: 180 }, stats: { sets: 4, done: 2, sessions: 1 }, startedOn: '2026-11-02', endedOn: '2026-11-02', createdAt: '2026-11-20T10:00:00Z' }]); });
+  return me.id;
+};
+for (const [tag, url, vp, nat] of [['solo phone', 'athlete.html?demo=1&solo=1', { width: 393, height: 852 }, true], ['solo laptop', 'athlete.html?demo=1&solo=1', { width: 1440, height: 900 }, false]]) {
+  const p = await page(url, vp, nat);
+  await p.evaluate(seedOwnBlock);
+  const before = await p.evaluate(() => { const me = getCurrentUser(); const cur = Store.get().programs.find(x => x.athleteId === me.id); return { name: cur && cur.name, blocks: Store.get().programBlocks.length }; });
+  await p.evaluate(() => openPastBlocks());
+  const info = p.locator('.bd-sheet [data-bd-open="blk-own-1"]');
+  await info.waitFor();
+  ok('P ' + tag + ': the past blocks list the lifter\'s own block', true);
+  await info.click();
+  const use = p.locator('.bd-sheet .bd-page button', { hasText: 'Use this program again' });
+  await use.waitFor();
+  if (SHOTS) await p.screenshot({ path: SHOTS + '/past-block-' + tag.replace(' ', '-') + '.png' });
+  await use.click();
+  const go = p.locator('.pv-sheet .pv-go');
+  await go.waitFor();
+  const pv = await p.evaluate(() => ({ title: (document.querySelector('.pv-sheet .ui-sheet-title, .pv-sheet h2, .pv-sheet .ui-sheet-h') || {}).textContent || '', go: document.querySelector('.pv-sheet .pv-go').textContent }));
+  ok('P ' + tag + ': the preview first', /Replace my program|Start this program/.test(pv.go), JSON.stringify(pv));
+  await go.click();
+  await p.waitForFunction(() => { const t = document.querySelector('.toast .ta-msg'); return t && /your program again/.test(t.textContent); }, null, { timeout: 8000 });
+  const after = await p.evaluate(() => {
+    const me = getCurrentUser(); const cur = Store.get().programs.find(x => x.athleteId === me.id);
+    const sets = cur.weeks[0].days[0].exercises[0].sets;
+    return { name: cur.name, weeks: cur.weeks.length, sets: sets.map(s => s.weight + 'x' + s.reps + (s.completed ? 'done' : '') + (s.extra ? 'extra' : '')).join(','), blocks: Store.get().programBlocks.length };
+  });
+  ok('P ' + tag + ': started from week 1 as written (no logged or extra sets)', after.name === 'Base' && after.weeks === 2 && after.sets === '125x5', JSON.stringify(after));
+  ok('P ' + tag + ': the program it replaced is kept as a past block', after.blocks === before.blocks + 1, before.blocks + ' -> ' + after.blocks);
+  await p.locator('.toast .ta-btn', { hasText: 'Undo' }).click();
+  await p.waitForTimeout(300);
+  const undone = await p.evaluate(() => { const me = getCurrentUser(); const cur = Store.get().programs.find(x => x.athleteId === me.id); return { name: cur && cur.name, blocks: Store.get().programBlocks.length }; });
+  ok('P ' + tag + ': Undo puts the old program back', undone.name === before.name && undone.blocks === before.blocks, JSON.stringify(undone));
+  ok('P ' + tag + ': no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+{
+  const p = await page('athlete.html?demo=1', { width: 393, height: 852 }, true);
+  await p.evaluate(seedOwnBlock);
+  // You: the Past blocks row opens the same list
+  const row = await p.evaluate(() => { document.getElementById('tab-you') && document.getElementById('tab-you').click(); return true; });
+  await p.waitForTimeout(400);
+  const youRow = p.locator('#pane-you button, #pane-you .ui-row', { hasText: 'Past blocks' }).first();
+  ok('P coached: You lists Past blocks', row && await youRow.count() === 1);
+  await youRow.click();
+  const info = p.locator('.bd-sheet [data-bd-open="blk-own-1"]');
+  await info.waitFor();
+  await info.click();
+  await p.locator('.bd-sheet .bd-page').waitFor();
+  const r = await p.evaluate(() => ({ btn: !!Array.from(document.querySelectorAll('.bd-sheet .bd-page button')).find(b => /Use this program again/.test(b.textContent)), line: (document.querySelector('.bd-sheet .pb-coached') || {}).textContent || '' }));
+  ok('P coached: no start offered', !r.btn);
+  ok('P coached: says whose program is the current one', /^You train with \S+: their program is your current one\.$/.test(r.line), r.line);
+  if (SHOTS) await p.screenshot({ path: SHOTS + '/past-block-coached.png' });
+  ok('P coached: no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();
 }
 

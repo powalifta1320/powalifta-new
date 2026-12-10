@@ -33,6 +33,7 @@
 <link rel="stylesheet" href="solo-start.css"><!-- SOLO START: log without a program, the block preview, the exercise picker (solo-start.js) -->
 <link rel="stylesheet" href="train.css"><!-- TRAIN v10: the session screen's own small system; replaces the Train rules in styles.css (last on purpose) -->
 <link rel="stylesheet" href="progress.css"><!-- PROGRESS v2: Overview in Train v10's system (sections, hairline ledgers, lifted before estimated) -->
+<link rel="stylesheet" href="block-dna.css"><!-- BLOCKS: the past blocks sheet and a block's page (block-dna.js; the coach side has these rules in coach-ui.css) -->
 <link rel="stylesheet" href="you.css"><!-- YOU v2: no hero card, figures on one line, plain rows, real switches (#youArea.you-flat) -->
 <link rel="stylesheet" href="club.css"><!-- CLUB v2: off its cards, posts on hairlines, the board a ledger (#clubArea.club-flat) -->
 <link rel="stylesheet" href="lifter-program.css"><!-- PROGRAM BUILDER on a laptop: the coach desk's editor in solo mode (lifter-program.js) -->
@@ -436,7 +437,7 @@ async function tellMovedPrograms() {
   try { notes = await DB.movedBlockNotes(); } catch (e) { return; }
   notes.forEach((n, i) => setTimeout(() => {
     const coach = n.coachName && n.coachName !== 'Your coach' ? ' ' + String(n.coachName).trim().split(/\s+/)[0] : '';
-    toast('Your coach' + coach + ' sent you a program. Your own program "' + String(n.name || 'Program').slice(0, 60) + '" is in your past blocks.', 8000);
+    toastAction('Your coach' + coach + ' sent you a program. Your own program "' + String(n.name || 'Program').slice(0, 60) + '" is in your past blocks.', 'See it', () => openPastBlocks(), 8000);
     DB.markMovedBlockSeen(n.id);
   }, 1200 + i * 8500));
 }
@@ -4815,10 +4816,57 @@ function blockReviewEl(prog) {
   try { past = (BlockDNA.listFor(user.id) || []).filter(x => x.kind === 'past'); } catch (e) { past = []; }
   if (past.length) {
     const cmp = el('button', { class: 'ts-link', type: 'button' }, 'Compare with your last block');
-    cmp.addEventListener('click', () => { try { BlockDNA.open(user.id); } catch (e) { toast('Could not open the blocks'); } });
+    cmp.addEventListener('click', () => openPastBlocks(cmp));
     box.appendChild(cmp);
   }
   return box;
+}
+// YOUR PAST BLOCKS (lead's decision, 10 Dec review follow-up). Every block kept for this lifter, in block-dna.js's
+// Blocks sheet; each block opens its own page. A block made from the lifter's OWN program (no coach on it: one they
+// wrote or started, or one their coach's program moved out of the slot, REV-S01) offers "Use this program again":
+// a lifter with no coach starts it through the preview and _replaceSoloProgram (the current one kept as a past block
+// first, Undo). A lifter with a coach is not offered a start: the page says whose program is the current one.
+function pastBlockIsOwn(b) { return !!(b && user && b.athleteId === user.id && (!b.coachId || b.coachId === user.id)); }
+function pastBlocksOf() { return (Store.get().programBlocks || []).filter(b => b && user && b.athleteId === user.id); }
+function openPastBlocks(from) {
+  if (!window.BlockDNA) return;
+  const n = pastBlocksOf().length;
+  try { BlockDNA.open(user.id, { from, sub: n === 1 ? '1 past block' : n + ' past blocks', pageAction: pastBlockAction }); }
+  catch (e) { console.warn('past blocks', e); toast('Could not open the blocks'); }
+}
+function pastBlockAction(it, close) {
+  if (!it || it.kind !== 'past' || !pastBlockIsOwn(it.block)) return null;
+  if (user.coachId) {
+    const coach = (Store.get().coaches || []).find(c => c.id === user.coachId);
+    const first = coach && coach.name ? String(coach.name).trim().split(/\s+/)[0] : 'your coach';
+    return el('p', { class: 'bd-psub pb-coached' }, 'You train with ' + first + ': their program is your current one.');
+  }
+  const b = el('button', { type: 'button', class: 'btn btn-primary btn-lg btn-block bd-puse' }, 'Use this program again');
+  b.addEventListener('click', () => { close(); setTimeout(() => useBlockAgain(it.block), 230); });
+  return b;
+}
+// A past block as a new program: its plan from week 1, as written (what happened on the day stays in the history).
+// Pure over the weeks: tested.
+function blockAgainWeeks(weeks) {
+  return (weeks || []).map((w, wi) => ({ id: uid('wk'), number: w.number || wi + 1, days: (w.days || []).map(dayAsWritten).map(d => ({ id: uid('day'), name: d.name, exercises: (d.exercises || []).map(e => ({
+    id: uid('ex'), lift: e.lift, variant: e.variant || '', exerciseName: e.exerciseName || '', note: e.note || '',
+    sets: (e.sets || []).filter(s => s && !s.extra && !s.attempt).map(s => Object.assign(newSet(planWeight(s), s.plannedReps != null && s.plannedReps !== '' ? s.plannedReps : s.reps, s.rpe, s.tempo), rxOf(s)))
+  })) })) }));
+}
+async function useBlockAgain(block) {
+  if (user.coachId) { toast('Your coach manages your program'); return; }
+  let weeks = Array.isArray(block.weeks) ? block.weeks : null;
+  if (!weeks && !window._demoMode && DB.getProgramBlockWeeks) weeks = await DB.getProgramBlockWeeks(block.id).catch(() => null);
+  if (!weeks || !weeks.length) { toast('This block didn\'t open. Check the connection and try again.'); return; }
+  const prog = { id: uid('prog'), name: block.name || 'Program', athleteId: user.id, coachId: user.id, weeks: blockAgainWeeks(weeks), maxes: block.maxes || null };
+  const had = !!getProgram() && !SoloStart.isEmptyProgram(getProgram());
+  openProgramPreview(prog, {
+    sub: 'From week 1, as you wrote it.',
+    startLabel: had ? 'Replace my program' : 'Start this program',
+    backLabel: 'Back',
+    note: (had ? 'This replaces your current program, which is kept as a past block. ' : '') + 'Every set you logged stays in your history.',
+    onStart: () => _replaceSoloProgram(prog, (prog.name || 'Your program') + ' is your program again')
+  });
 }
 // WIDE-L13 (Miller): the words follow the chosen date, and a day that isn't today has a visible way back.
 function restWord(date) { return date === todayISO() ? 'Resting today? Mark a rest day' : 'Rested that day? Mark it a rest day'; }
@@ -7649,6 +7697,7 @@ function renderAthleteYou() {
         { label: 'Lifter card', value: 'Share', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.2a3.6 3.6 0 0 1 6.4 0M14.5 10h3.5M14.5 13.5h3.5"/></svg>', onClick: () => openLifterCardView() },   // was the hero's second button
         selfCoached ? null : { label: 'Full program', onClick: go('program') },
         { label: 'Career', value: careerRowValue(), onClick: go('career') },
+        (window.BlockDNA && pastBlocksOf().length) ? { label: 'Past blocks', value: String(pastBlocksOf().length), icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 7.5l9 4.5 9-4.5z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/></svg>', onClick: (row) => openPastBlocks(row) } : null,   // every kept block; your own can be used again
         { label: 'Goals', onClick: () => openGoalsModal() },
         window.IntakeUI ? ((r) => r && Object.assign(r, { icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9zM9 12h6M9 16h4"/></svg>' }))(IntakeUI.youRow()) : null,
         { label: 'Your wraps', value: wrapsRowValue(), onClick: () => openWrapsArchive() },
