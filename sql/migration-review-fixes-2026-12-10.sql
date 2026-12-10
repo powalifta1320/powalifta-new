@@ -430,6 +430,6 @@ $$;
   end if;
 end $do$;
 
--- @@NEXT@@
-
 commit;
+
+-- Check: run sql/STATUS-check.sql, row 103 says true.

@@ -298,7 +298,8 @@ async function s02(db, L) {
 }
 {
   const db = await world(TABLES());
-  ok(!(await run(db, COLGRANT(OLD('sql/migration-security-2026-10-20.sql')))) && !(await run(db, OLD('sql/migration-train-like-2026-12-10.sql'))), 'S02: the live grants and the old train-like file load');
+  ok(!(await run(db, COLGRANT(OLD('sql/migration-security-2026-10-20.sql')))) && !(await run(db, OLD('sql/migration-train-like-2026-12-10.sql')))
+    && !(await run(db, read('sql/migration-leaderboard.sql'))) && !(await run(db, OLD('sql/migration-leaderboard-truth-2026-12-09.sql'))), 'S02: the live grants, the old train-like and leaderboard files load');
   await seedMarket(db);
   const leak = await as(db, U.B, `select amount_cents, platform_fee_cents, lifter_payout_cents from public.program_sales`);
   ok(!leak.err && leak.rows[0].lifter_payout_cents === 3000, 'S02 before: the buyer reads the lifter\'s payout (the fault)');
@@ -312,7 +313,8 @@ async function s02(db, L) {
 }
 {
   const db = await world(TABLES());
-  ok(!(await run(db, COLGRANT(read('sql/migration-security-2026-10-20.sql')))) && !(await run(db, read('sql/migration-train-like-2026-12-10.sql'))), 'S02: the corrected files load (fresh)');
+  ok(!(await run(db, COLGRANT(read('sql/migration-security-2026-10-20.sql')))) && !(await run(db, read('sql/migration-train-like-2026-12-10.sql')))
+    && !(await run(db, read('sql/migration-leaderboard.sql'))) && !(await run(db, read('sql/migration-leaderboard-truth-2026-12-09.sql'))), 'S02: the corrected files load (fresh)');
   ok(!(await run(db, FILE)), 'S02: and the review-fixes file');
   await seedMarket(db);
   await s02(db, 'S02 fresh');

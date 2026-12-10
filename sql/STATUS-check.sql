@@ -406,6 +406,9 @@ with checks(n, migration, applied) as (values
         and to_regprocedure('public.admin_sales()') is not null
         -- REV-S05: the lifter's share is still not public (re-running migration-security-2026-10-20.sql keeps it so)
         and case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'marketplace_programs' and column_name = 'lifter_share_pct')
-                 then not has_column_privilege('anon', 'public.marketplace_programs', 'lifter_share_pct', 'select') else false end)
+                 then not has_column_privilege('anon', 'public.marketplace_programs', 'lifter_share_pct', 'select') else false end
+        -- the board: a set without an RPE counts at RPE 10 (review, suspected and confirmed)
+        and exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = 'powa_board_total'
+          and p.prosrc like '%between 1 and 10%'))
 )
 select n, migration, applied from checks order by n;
