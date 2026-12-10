@@ -3425,7 +3425,8 @@ function persistProgram(programId) { if (typeof window.deskOnPersist === 'functi
     _progSaving[programId] = (_progSaving[programId] || 0) + 1;   // the live merge reads this too
     _progSaveSay(programId, 'saving');
     let ok = true, refused = false;
-    try { await DB.upsertProgram(prog); }
+    const t0 = Date.now();
+    try { await DB.upsertProgram(prog); _supersedeQueuedProgram(programId, t0); }
     catch (e) {
       ok = false;
       console.error('persistProgram', e);
@@ -3485,7 +3486,9 @@ async function saveProgramNow(prog) {
   if (window._demoMode || !prog || !prog.id) return { ok: true };
   _progSaveSay(prog.id, 'saving');
   try {
+    const t0 = Date.now();
     const r = await DB.upsertProgram(prog);
+    _supersedeQueuedProgram(prog.id, t0);
     delete _progSaveWhy[prog.id];
     _progSaveSay(prog.id, 'saved');
     return { ok: true, tookSlot: !!(r && r.tookSlot) };
@@ -3504,6 +3507,21 @@ async function saveProgramNow(prog) {
   }
 }
 window.saveProgramNow = saveProgramNow;
+// REV-L04: a save of the whole program that landed carries every edit this page made before it started, so a copy of
+// the same program queued earlier in this page's life is superseded and dropped: its replay would put the old value
+// back. A copy queued before this page opened (its edits aren't in this page's program) or one parked for the user to
+// decide (REV-C10) stays.
+const _PAGE_T0 = Date.now();
+function _supersedeQueuedProgram(id, startedAt) {
+  if (!id) return;
+  const key = 'program:' + id;
+  const q = _readOutbox();
+  const keep = q.filter(e => !(e && e.key === key && !e.parked && e.ts >= _PAGE_T0 && e.ts <= startedAt));
+  if (keep.length === q.length) return;
+  _writeOutbox(keep);
+  const a = _readOutboxAttempts(); if (!keep.some(e => e.key === key)) { delete a[key]; _writeOutboxAttempts(a); }
+  _releaseQueueIfEmpty(); _refreshConnBanner();
+}
 // Send every waiting program save now (the app is being left: 9 Dec audit WIDE-B30).
 function flushProgramSaves() {
   Object.keys(_persistTimers).forEach(k => {
@@ -3552,8 +3570,12 @@ function _mergeV(b, m, t) {
   if (b !== _NOBASE) { if (_deq(b, m)) return t; if (_deq(b, t)) return m; }
   if (Array.isArray(m) && Array.isArray(t)) return _mergeA(Array.isArray(b) ? b : _NOBASE, m, t);
   if (_isPlainObj(m) && _isPlainObj(t)) return _mergeO(_isPlainObj(b) ? b : _NOBASE, m, t);
-  return m;   // both changed one value: this device's edit wins (never silently: it's what the user just did)
+  // Both changed one value: this device's edit wins when it is what the user just did (a live save). A replay of a
+  // queued copy (_mergeHow.theirsWins, REV-C10) keeps the newer saved value and lists the clash for the user to decide.
+  if (_mergeHow) { _mergeHow.conflicts.push({ mine: m, theirs: t }); if (_mergeHow.theirsWins) return t; }
+  return m;
 }
+let _mergeHow = null;
 function _mergeO(b, m, t) {
   const out = {};
   const keys = Object.keys(m).concat(Object.keys(t).filter(k => !(k in m)));
@@ -3616,10 +3638,68 @@ function _mergeA(b, m, t) {
   return out;
 }
 // base / mine / theirs: { name, weeks, maxes }. base null = unknown (keeps everything either side has).
-function mergeProgramVersions(base, mine, theirs) {
+// opts (REV-C10): { theirsWins, conflicts: [] } — a clash keeps theirs and is listed in opts.conflicts.
+function mergeProgramVersions(base, mine, theirs, opts) {
   const pick = (p) => ({ name: (p && p.name) || '', weeks: (p && p.weeks) || [], maxes: (p && p.maxes) || null });
-  const out = _mergeV(base ? pick(base) : _NOBASE, pick(mine), pick(theirs));
-  return JSON.parse(JSON.stringify(out));
+  const prev = _mergeHow;
+  _mergeHow = opts ? { theirsWins: !!opts.theirsWins, conflicts: opts.conflicts || [] } : null;
+  try {
+    const out = _mergeV(base ? pick(base) : _NOBASE, pick(mine), pick(theirs));
+    return JSON.parse(JSON.stringify(out));
+  } finally { _mergeHow = prev; }
+}
+// A queued program copy meeting the server's on replay (REV-C10, REV-L04). → { action, merged, conflicts }:
+//   'send'      the block is as it was when the change was made (same rev): it goes as made;
+//   'merge'     the same block changed elsewhere, no value changed on both: both kept;
+//   'conflict'  a value changed on both: the newer saved one is kept in `merged`, the user decides;
+//   'replaced'  the lifter's block is another one now (no week in common, or the row is gone): never merged.
+// Pure: tested.
+function programReplayPlan(queued, server) {
+  const base = queued && queued._base;
+  const ids = (p) => ((p && p.weeks) || []).map(w => w && w.id).filter(x => x != null && x !== '').map(String);
+  if (!server) return { action: base && ids(base).length ? 'replaced' : 'send', conflicts: [] };
+  const ref = ids(base || queued), sv = ids(server);
+  if (ref.length && sv.length && !ref.some(id => sv.indexOf(id) >= 0)) return { action: 'replaced', conflicts: [] };
+  if (typeof queued.rev === 'number' && typeof server.rev === 'number' && server.rev === queued.rev) return { action: 'send', conflicts: [] };
+  const conflicts = [];
+  const merged = mergeProgramVersions(base || null, queued, server, { theirsWins: true, conflicts });
+  return { action: conflicts.length ? 'conflict' : 'merge', merged, conflicts };
+}
+// What a parked change was, as lines a person can re-apply by hand: "Squat, week 2: 3x5 105kg → 3x5 110kg". Pure.
+function programChangeLines(base, mine) {
+  const out = [];
+  const cell = (ex) => { try { return gridCellText(ex) || '(empty)'; } catch (e) { return ''; } };
+  const nm = (ex) => (ex && (ex.exerciseName || ((typeof LIFT_LABELS !== 'undefined' && LIFT_LABELS[ex.lift]) || ex.lift || 'Exercise') + (ex.variant && ex.variant !== 'Competition' ? ' (' + ex.variant + ')' : ''))) || 'Exercise';
+  const exOf = (p) => { const m = new Map(); ((p && p.weeks) || []).forEach((w, wi) => ((w && w.days) || []).forEach((d, di) => ((d && d.exercises) || []).forEach(ex => { if (ex && ex.id != null) m.set(String(ex.id), { ex, wk: (w.number || wi + 1), day: d.name || 'Day ' + (di + 1) }); }))); return m; };
+  const b = exOf(base), m = exOf(mine);
+  m.forEach((v, id) => {
+    const o = b.get(id);
+    const now = cell(v.ex);
+    if (!o) out.push(nm(v.ex) + ', week ' + v.wk + ', ' + v.day + ': added ' + now);
+    else if (cell(o.ex) !== now) out.push(nm(v.ex) + ', week ' + v.wk + ', ' + v.day + ': ' + cell(o.ex) + ' → ' + now);
+  });
+  b.forEach((v, id) => { if (!m.has(id)) out.push(nm(v.ex) + ', week ' + v.wk + ', ' + v.day + ': removed'); });
+  if (!base) return out.length ? out : ['The whole block as it was on this device'];
+  return out;
+}
+// The outbox's program replay: never a queued value over a newer saved one, never into another block (REV-C10).
+async function _replayProgram(p) {
+  const server = await DB.getProgramRow(p.id);   // offline: throws, the queue tries again later
+  const plan = programReplayPlan(p, server);
+  if (plan.action === 'send' || (p._force && plan.action === 'conflict')) return DB.upsertProgram(p);   // _force: the user chose theirs over mine
+  if (plan.action === 'merge') {
+    const r = await DB.upsertProgram(Object.assign({}, p, { name: plan.merged.name, weeks: plan.merged.weeks, maxes: plan.merged.maxes, rev: server.rev,
+      _base: { name: server.name, weeks: server.weeks, maxes: server.maxes, startsOn: server.startsOn, meetDate: server.meetDate } }));
+    if (typeof pullProgram === 'function') pullProgram(p.id).catch(() => {});
+    return r;
+  }
+  const lines = programChangeLines(p._base, p);
+  const e = new Error(plan.action === 'replaced'
+    ? 'Not sent: the block was replaced since this change was made, so it was kept out of the new one.'
+    : 'Not sent: ' + plan.conflicts.length + (plan.conflicts.length === 1 ? ' value was' : ' values were') + ' changed on another device too since. The newer one is kept.');
+  e.parked = plan.action;
+  e.lines = lines;
+  throw e;
 }
 // Logging a set: the patch is that set's logged fields (null = remove), applied the same way here
 // as the RPC applies it on the server.
@@ -4585,7 +4665,7 @@ const _MAX_OUTBOX_ATTEMPTS = 5;
 const _OUTBOX_DISPATCH = {
   bw:         (p) => DB.upsertBw(p),
   goals:      (p) => DB.upsertGoals(p),
-  program:    (p) => DB.upsertProgram(p),
+  program:    (p) => _replayProgram(p),
   programSet: (p) => _sendProgramSet(p.programId, p.path, p.patch, true),
   pain:       (p) => sendPainReport(p),
   rest:       (p) => DB.upsertRest(p),
@@ -4637,6 +4717,14 @@ async function flushOutbox() {
       // "stuck" (the Not synced yet sheet names it) and keeps being tried at every send; the count stops there.
       // WALK2-F1: a refusal no retry can fix (the lifter's program slot is held by their own program) is stuck at
       // once, with the reason, so the Not synced yet sheet says what failed and offers Try again / Remove.
+      // REV-C10: a queued program change that no longer fits the lifter's block is parked at once, with what it was.
+      if (e.kind === 'program' && err && err.parked) {
+        e.why = msg; e.parked = err.parked; e.lines = err.lines || [];
+        if ((attempts[e.key] || 0) < _MAX_OUTBOX_ATTEMPTS) refusedWhy = msg;
+        attempts[e.key] = _MAX_OUTBOX_ATTEMPTS;
+        failed.push(e);
+        continue;
+      }
       if (e.kind === 'program' && DB.isSlotTaken && DB.isSlotTaken(err)) {
         e.why = programSlotTakenText(e.payload, err);
         if ((attempts[e.key] || 0) < _MAX_OUTBOX_ATTEMPTS) refusedWhy = e.why;
@@ -4766,6 +4854,46 @@ function openUnsyncedSheet() {
     const day = (d) => { const x = new Date(String(d) + 'T12:00:00'); return isNaN(x) ? String(d || '') : x.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }); };
     sheet.appendChild(uiList(logs.map(l => uiRow({ title: stuckLogText(l, u).replace(/^[^,]*, /, ''), sub: day(l.date) }))
       .concat(changes.map(c => uiRow({ title: stuckChangeText(c, u), sub: c.why ? String(c.why) : c.ts ? 'Made ' + new Date(c.ts).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : '' })))));
+    // A parked program change (REV-C10): what it was, line by line, and the choice: Discard, Open and re-apply by
+    // hand, or (a clash with a newer value) send this device's values over it.
+    changes.filter(c => c.parked).forEach(c => {
+      const box = el('div', { class: 'unsynced-parked', style: 'margin-top:12px' });
+      box.appendChild(el('p', { class: 'dim', style: 'margin:0 0 6px' }, stuckChangeText(c, u) + ' was:'));
+      const ul = el('ul', { style: 'margin:0 0 8px;padding-left:18px' });
+      (c.lines || []).slice(0, 12).forEach(t => ul.appendChild(el('li', {}, String(t))));
+      if ((c.lines || []).length > 12) ul.appendChild(el('li', {}, '…and ' + (c.lines.length - 12) + ' more (Copy as text has them all)'));
+      box.appendChild(ul);
+      const gone = (say) => {
+        _writeOutbox(_readOutbox().filter(e => e.key !== c.key));
+        const b = _readOutboxAttempts(); delete b[c.key]; _writeOutboxAttempts(b);
+        _releaseQueueIfEmpty(); _refreshConnBanner(); close(); if (say) toast(say);
+      };
+      const disc = el('button', { type: 'button', class: 'btn btn-block', style: 'margin-top:6px' }, 'Discard this change');
+      disc.addEventListener('click', () => { if (confirm('Discard this change? It never reached the server.')) gone('Discarded'); });
+      const open = el('button', { type: 'button', class: 'btn btn-block', style: 'margin-top:6px' }, 'Open and re-apply by hand');
+      open.addEventListener('click', () => {
+        const txt = (c.lines || []).join('\n');
+        try { navigator.clipboard.writeText(txt).catch(() => {}); } catch (e) {}
+        const p = c.payload || {};
+        gone('The lines are copied: re-apply them on the block');
+        try {
+          if (window.DeskProgram && typeof window.DeskProgram.forLifter === 'function' && p.athleteId) window.DeskProgram.forLifter(p.athleteId);
+          else if (typeof window.openProgramFor === 'function' && p.athleteId) window.openProgramFor(p.athleteId);
+        } catch (e) {}
+      });
+      box.appendChild(disc); box.appendChild(open);
+      if (c.parked === 'conflict') {
+        const mine = el('button', { type: 'button', class: 'btn btn-ghost btn-block', style: 'margin-top:6px' }, 'Send mine over the newer values');
+        mine.addEventListener('click', () => {
+          const q = _readOutbox().map(e => (e.key === c.key ? Object.assign({}, e, { parked: undefined, why: undefined, payload: Object.assign({}, e.payload, { _force: true }) }) : e));
+          _writeOutbox(q);
+          const b = _readOutboxAttempts(); b[c.key] = 0; _writeOutboxAttempts(b);
+          close(); toast('Sending'); flushOutbox();
+        });
+        box.appendChild(mine);
+      }
+      sheet.appendChild(box);
+    });
     const again = el('button', { type: 'button', class: 'btn btn-primary btn-block', style: 'margin-top:14px' }, 'Try again now');
     again.addEventListener('click', () => {
       const a = _readLogAttempts(); logs.forEach(l => { a[l.id] = 0; }); _writeLogAttempts(a);
@@ -4774,7 +4902,7 @@ function openUnsyncedSheet() {
     });
     const copy = el('button', { type: 'button', class: 'btn btn-block', style: 'margin-top:10px' }, 'Copy as text');
     copy.addEventListener('click', () => {
-      const txt = logs.map(l => stuckLogText(l, u)).concat(changes.map(c => stuckChangeText(c, u))).join('\n');
+      const txt = logs.map(l => stuckLogText(l, u)).concat(changes.map(c => stuckChangeText(c, u) + ((c.lines || []).length ? ':\n  ' + c.lines.join('\n  ') : ''))).join('\n');
       try { navigator.clipboard.writeText(txt).then(() => toast('Copied'), () => toast('Copy did not work here')); } catch (e) { toast('Copy did not work here'); }
     });
     const drop = el('button', { type: 'button', class: 'btn btn-ghost btn-block', style: 'margin-top:10px' }, 'Remove from this phone');

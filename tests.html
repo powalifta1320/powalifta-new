@@ -3068,6 +3068,52 @@ test('merge: key order and null vs missing are not changes', () => {
   const m = mergeProgramVersions(base, mine, theirs);
   eq(JSON.stringify(m.weeks[0].days[0].exercises[0].sets[1]), JSON.stringify(_set(base, 0, 0, 1)));
 });
+// REV-C10 / REV-L04 (10 Dec): a queued copy replayed into a replaced block grafted the old weeks in; on a plain clash
+// the hours-old queued value won; a later save that landed never cleared the queued copy (queued 105, saved 110 → 105).
+test('replay: same block unchanged sends as made; changed elsewhere merges, the newer value wins a clash; another block never merges', () => {
+  const base = Object.assign(_mp(), { rev: 4 });
+  const q = Object.assign(_cl(base), { _base: _cl(base) });
+  _set(q, 0, 0, 1).weight = 175;                                            // the queued edit
+  // 1. same block, unchanged since: sent as made
+  let r = programReplayPlan(q, Object.assign(_cl(base), { rev: 4 }));
+  eq(r.action, 'send');
+  // 2. same block, changed elsewhere on another value: both kept
+  const s2 = Object.assign(_cl(base), { rev: 6 }); _set(s2, 0, 1, 0).weight = 115;
+  r = programReplayPlan(q, s2);
+  eq(r.action, 'merge'); eq(_set(r.merged, 0, 0, 1).weight, 175); eq(_set(r.merged, 0, 1, 0).weight, 115);
+  // 3. same block, the same value changed elsewhere: the newer saved one is kept and the clash is listed (the user decides)
+  const s3 = Object.assign(_cl(base), { rev: 6 }); _set(s3, 0, 0, 1).weight = 165;
+  r = programReplayPlan(q, s3);
+  eq(r.action, 'conflict'); eq(r.conflicts.length, 1); eq(_set(r.merged, 0, 0, 1).weight, 165);
+  eq(_set(mergeProgramVersions(base, q, s3), 0, 0, 1).weight, 175, 'a live save (no opts) still keeps what the user just did');
+  // 4. another block (a template applied on the phone: new week ids): never merged
+  const tpl = { name: 'Template', rev: 7, weeks: [{ id: 'tw1', number: 1, days: [{ id: 'td1', name: 'A', exercises: [{ id: 'te1', lift: 'squat', sets: [{ id: 'ts1', weight: 60, reps: 5, rpe: 7 }] }] }] }] };
+  r = programReplayPlan(q, tpl);
+  eq(r.action, 'replaced'); eq(r.merged, undefined);
+  // 5. the row is gone (archived, replaced by another program): never re-inserted
+  eq(programReplayPlan(q, null).action, 'replaced');
+  eq(programReplayPlan(Object.assign(_cl(base), { _base: null }), null).action, 'send', 'a new program made offline still goes up');
+  // what it was, to re-apply by hand
+  const lines = programChangeLines(q._base, q);
+  eq(lines.length, 1); assert(/^Squat, week 1, Squat day: .*170kg.*→.*175kg/.test(lines[0]), lines[0]);
+});
+test('replay: a save that landed drops the copy queued before it in this page; a parked or older-page copy stays (REV-L04)', () => {
+  const keep = _readOutbox(), keepA = _readOutboxAttempts();
+  try {
+    _writeOutbox([]);
+    const t = Date.now();
+    _writeOutbox([
+      { key: 'program:P1', kind: 'program', payload: { id: 'P1', weeks: [] }, ts: t - 5 },                    // queued (105), then saved (110)
+      { key: 'program:P2', kind: 'program', payload: { id: 'P2', weeks: [] }, ts: t - 5, parked: 'replaced' },
+      { key: 'program:P3', kind: 'program', payload: { id: 'P3', weeks: [] }, ts: _PAGE_T0 - 1000 },          // from before this page opened
+      { key: 'bw:x', kind: 'bw', payload: {}, ts: t - 5 }]);
+    _supersedeQueuedProgram('P1', t); _supersedeQueuedProgram('P2', t); _supersedeQueuedProgram('P3', t);
+    eq(_readOutbox().map(e => e.key).join(','), 'program:P2,program:P3,bw:x');
+    _writeOutbox([{ key: 'program:P1', kind: 'program', payload: { id: 'P1' }, ts: t + 50 }]);               // queued after the save started
+    _supersedeQueuedProgram('P1', t);
+    eq(_readOutbox().length, 1, 'a newer queued copy stays');
+  } finally { _writeOutbox(keep); _writeOutboxAttempts(keepA); }
+});
 test('set patches: path, patch, apply', () => {
   const p = _mp();
   const wk = p.weeks[0], d = wk.days[0], e = d.exercises[0];
