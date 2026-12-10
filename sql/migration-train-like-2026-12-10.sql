@@ -286,3 +286,6 @@ commit;
 --     and privilege_type = 'SELECT';                                                    -- 0
 --   select id, public, file_size_limit from storage.buckets where id = 'lifter-photos'; -- lifter-photos | true | 2097152
 --   Then run sql/STATUS-check.sql: row 101 says true.
+
+-- every foreign key has an index (row 73): the sales column's, added 10 Dec after the first run of this file
+create index if not exists program_sales_lifter_idx on public.program_sales (featured_lifter_id);
