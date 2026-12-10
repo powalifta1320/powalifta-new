@@ -325,4 +325,29 @@ async function s02(db, L) {
   ok(r.err && /permission denied/i.test(r.err), 'S02: the corrected train-like file alone keeps the payout private');
 }
 
+// ================= REV-S09: sql/fix-expired-ls-test-plans-2026-12-09.sql (not applied; the owner runs it) =================
+{
+  const FIX = read('sql/fix-expired-ls-test-plans-2026-12-09.sql');
+  const STEP2 = FIX.slice(FIX.indexOf('-- ====================================================================================================== STEP 2'), FIX.indexOf('-- ====================================================================================================== STEP 3'));
+  const mk = async () => {
+    const db = await world();
+    await db.exec(`alter table public.profiles add column email text, add column subscription_status text, add column ls_subscription_id text,
+      add column billing_provider text, add column subscription_updated_at timestamptz, add column apple_original_transaction_id text;
+      update public.profiles set ls_subscription_id = 'sub-' || left(id::text, 4), subscription_status = 'expired', subscription_tier = 'pro',
+        subscription_updated_at = '2026-08-07' where id in ('${U.C}', '${U.ADMIN}', '${U.D}');`);
+    return db;
+  };
+  let db = await mk();
+  const whole = await run(db, FIX);
+  const n0 = (await db.query(`select count(*)::int n from public.profiles where subscription_tier = 'pro'`)).rows[0].n;
+  ok(whole && /type step 1''s would_change|type step 1's would_change/.test(whole) && n0 === 3, 'S09: the whole file pasted at once changes nothing (step 2 waits for the count): ' + (whole || 'it ran'));
+  const cnt = (await db.query(FIX.slice(FIX.indexOf('select count(*) as would_change'), FIX.indexOf(';', FIX.indexOf('select count(*) as would_change'))))).rows[0].would_change;
+  ok(Number(cnt) === 2, 'S09: step 1 counts 2, the admin left out: ' + cnt);
+  const wrong = await run(db, STEP2.replace('v_expected int := null;', 'v_expected int := 6;'));
+  ok(wrong && /would change 2 rows, not the 6/.test(wrong) && (await db.query(`select count(*)::int n from public.profiles where subscription_tier = 'pro'`)).rows[0].n === 3, 'S09: a count that differs raises and changes nothing: ' + (wrong || 'it ran'));
+  const right = await run(db, STEP2.replace('v_expected int := null;', 'v_expected int := 2;'));
+  const after = (await db.query(`select id, subscription_tier from public.profiles where ls_subscription_id is not null order by id`)).rows;
+  ok(!right && after.find(r => r.id === U.ADMIN).subscription_tier === 'pro' && after.filter(r => r.subscription_tier === 'free').length === 2, 'S09: the right count moves the two coaches, never the admin: ' + (right || JSON.stringify(after)));
+}
+
 done();

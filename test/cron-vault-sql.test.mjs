@@ -44,4 +44,20 @@ ok(c.err && /No cron job named powa-weekly-digest/.test(c.err), 'no job: it stop
 db = new PGlite(); await db.exec(STUBS + job('<CRON_SECRET>'));
 const d = await runFile(db);
 ok(d.err && /Could not find the secret/.test(d.err) && (await db.query(`select count(*)::int n from vault.secrets`)).rows[0].n === 0, 'a placeholder is not a secret: nothing changed');
+
+// REV-S09 (review 10 Dec): another value already in Vault stops it (the job would send the wrong token); the same value goes on.
+db = new PGlite(); await db.exec(STUBS + job(SECRET) + `select vault.create_secret('${'e'.repeat(40)}', 'powa_cron_secret', 'an old try');`);
+const e = await runFile(db);
+const je = (await db.query(`select command from cron.job`)).rows[0].command;
+ok(e.err && /already in Vault with another value/.test(e.err) && je.includes(SECRET) && !e.err.includes(SECRET), 'another Vault value: it stops, the job unchanged, the message holds no secret: ' + (e.err || 'it ran'));
+db = new PGlite(); await db.exec(STUBS + job(SECRET) + `select vault.create_secret('${SECRET}', 'powa_cron_secret', 'the same');`);
+const f = await runFile(db);
+ok(!f.err && /vault\.decrypted_secrets/.test((await db.query(`select command from cron.job`)).rows[0].command), 'the same value already there: it goes on: ' + (f.err || 'ok'));
+db = new PGlite(); await db.exec(STUBS + job(SECRET).replace('send-weekly-digest', 'send-weekly-digest-v2'));
+const g = await runFile(db);
+ok(g.err && /another URL/.test(g.err) && (await db.query(`select count(*)::int n from vault.secrets`)).rows[0].n === 0, 'a job with another URL: it stops, nothing changed');
+db = new PGlite(); await db.exec(STUBS + job(SECRET).replace(`'{}'::jsonb`, `'{"dry":1}'::jsonb`));
+const h = await runFile(db);
+ok(h.err && /another body/.test(h.err), 'a job with another body: it stops');
+ok(/ROTATE AFTERWARDS/.test(FILE) && /delete from cron\.job_run_details/.test(FILE), 'the header says to rotate the secret and clear the old run history');
 done();
