@@ -116,6 +116,25 @@ const built = () => ({ id: 'p-new-' + Math.random().toString(36).slice(2, 8), at
   ok('1b. the coach\'s program does not stay on the screen as if sent', await p.evaluate(() => !Store.get().programs.some(x => x.athleteId === window.__aid)));
   await p.context().close();
 }
+// 5: Ask AI Insert goes through the same review and the same question (merge of REV-C08 and REV-S01), above the panel
+{
+  const p = await page();
+  const first = await p.evaluate(() => window.__first);
+  await p.evaluate(() => { window.__ai = window.__applyAIProgram({ name: 'AI block', weeks: [{ number: 1, days: [{ name: 'Day 1', exercises: [{ lift: 'squat', sets: [{ weight: 100, reps: 5, rpe: 7 }] }] }] }] }, { athleteId: window.__aid }); });
+  const go = p.locator('.dk-modal .is-primary, .tf-sheet .rb-go').first();
+  await go.waitFor();
+  ok('5. Ask AI: the review first, nothing saved', JSON.stringify(await p.evaluate(() => window.__calls)) === '[]');
+  await go.click();
+  const sheet = p.locator('.ui-sheet-veil.is-over-ai .ui-sheet');
+  await sheet.waitFor();
+  const title = (await sheet.locator('.ui-sheet-title').textContent()) || '';
+  ok('5. Ask AI: the lifter\'s own program is asked about, above the assistant\'s panel', title === first + ' has their own program "Base".', title);
+  await sheet.locator('button', { hasText: 'Send' }).click();
+  const r = await p.evaluate(() => window.__ai);
+  ok('5. Ask AI: sent after Send, with the slot taken', r && r.ok === true && JSON.stringify(await p.evaluate(() => window.__calls)) === '[["upsert",false],["upsert",true]]', JSON.stringify(r));
+  ok('no page errors (5)', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
 // 4: the lifter is told on their next open, once, in plain words
 {
   const ctx = await b.newContext({ viewport: { width: 393, height: 852 }, serviceWorkers: 'block' });
