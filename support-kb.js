@@ -477,6 +477,19 @@ window.POWA_SUPPORT_KB = [
   "app": "In Programs, tap ⋯ → Start the next block (it's the red button once a block is finished). Pick the same block heavier (every week again, main lifts +2.5 kg or +2.5% on % sets), a template, a pasted spreadsheet or a block built from a goal. The block you replace is kept with everything they logged: open the lifter from the Lifters tab and tap **Blocks** to see every block with what it did for their e1RM, and tap two to compare them."
  },
  {
+  "id": "lifter-past-blocks",
+  "q": "Where is my old program? Can I use it again?",
+  "t": [
+   "my old program",
+   "my past blocks",
+   "use my program again",
+   "get my program back",
+   "coach replaced my program",
+   "where did my program go"
+  ],
+  "a": "Go to You → Past blocks. Every block you finished or replaced is there, and so is your own program if your coach's program took its place. Tap ⓘ on a block to open it. If you train without a coach, a block made from your own program has Use this program again: you see it first, then it starts from week 1 as written, your current program is kept as a past block, and Undo puts it back. If you have a coach, their program is your current one, so your own stays readable there."
+ },
+ {
   "id": "coach-branding",
   "q": "Can my athletes see my team's logo and colour?",
   "t": [
