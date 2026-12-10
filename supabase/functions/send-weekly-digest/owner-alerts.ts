@@ -12,7 +12,7 @@
 // Pure parts (ownerAlertEmail, pendingAlerts) are tested in test/owner-alerts.test.mjs with a fake client.
 
 const SITE = 'https://www.powalifta.com';
-const DAY_MS = 86400000;
+const DAY_MS = 86400000;   // club reports: the last 14 days
 
 // deno-lint-ignore no-explicit-any
 type Admin = any;
@@ -57,15 +57,25 @@ export function ownerAlertEmail(reports: Report[], listings: Listing[]): { subje
 
 export async function runOwnerAlerts(admin: Admin, apiKey: string, opts: { dryRun?: boolean; from: string; now?: number }) {
   const now = opts.now || Date.now();
-  const sentRes = await admin.from('owner_alerts_sent').select('kind, ref').gte('sent_at', new Date(now - 60 * DAY_MS).toISOString()).limit(1000);
-  if (sentRes.error) return { skipped: 'owner_alerts_sent missing: run sql/migration-owner-alerts-2026-12-09.sql' };
+  // The table first: without it nothing is sent (it couldn't remember what it told).
+  const probe = await admin.from('owner_alerts_sent').select('kind, ref').limit(1);
+  if (probe.error) return { skipped: 'owner_alerts_sent missing: run sql/migration-owner-alerts-2026-12-09.sql' };
   const [rep, lst] = await Promise.all([
     admin.from('club_reports').select('id, club_name, reason, created_at, post_id').gte('created_at', new Date(now - 14 * DAY_MS).toISOString()).order('created_at').limit(200),
     admin.from('marketplace_programs').select('id, title, created_at, updated_at').eq('status', 'pending_review').order('created_at').limit(200),
   ]);
   if (rep.error) console.error('owner alerts: club_reports', rep.error.message);
   if (lst.error) console.error('owner alerts: marketplace_programs', lst.error.message);
-  const todo = pendingAlerts(rep.data || [], lst.data || [], sentRes.data || []);
+  // What was already told about THESE reports and listings, however long ago (REV-S04, review 10 Dec: a 60-day window
+  // made a listing waiting longer than that new again, every hour, for ever). Read by ref, in pieces of 100.
+  const refs = (rep.data || []).map((r: Report) => r.id).concat((lst.data || []).map((l: Listing) => listingRef(l)));
+  const sent: { kind: string; ref: string }[] = [];
+  for (let i = 0; i < refs.length; i += 100) {
+    const part = await admin.from('owner_alerts_sent').select('kind, ref').in('ref', refs.slice(i, i + 100));
+    if (part.error) { console.error('owner alerts: owner_alerts_sent', part.error.message); return { reports: 0, listings: 0, sent: 0, error: 'could not read what was told' }; }
+    sent.push(...(part.data || []));
+  }
+  const todo = pendingAlerts(rep.data || [], lst.data || [], sent);
   if (!todo.reports.length && !todo.listings.length) return { reports: 0, listings: 0, sent: 0 };
   const mail = ownerAlertEmail(todo.reports, todo.listings);
   if (opts.dryRun) return { reports: todo.reports.length, listings: todo.listings.length, sent: 0, preview: { subject: mail.subject, text: mail.text } };
@@ -84,7 +94,8 @@ export async function runOwnerAlerts(admin: Admin, apiKey: string, opts: { dryRu
   });
   if (!res.ok) { console.error('owner alerts: Resend', res.status); return { reports: todo.reports.length, listings: todo.listings.length, sent: 0, error: 'send failed ' + res.status }; }
   const rows = todo.reports.map((r) => ({ kind: 'report', ref: r.id })).concat(todo.listings.map((l) => ({ kind: 'listing', ref: listingRef(l) })));
-  const ins = await admin.from('owner_alerts_sent').insert(rows);
+  // An upsert that skips rows already there: one old row can't make the whole write fail (and the email repeat).
+  const ins = await admin.from('owner_alerts_sent').upsert(rows, { onConflict: 'kind,ref', ignoreDuplicates: true });
   if (ins.error) console.error('owner alerts: could not mark as told', ins.error.message);
   return { reports: todo.reports.length, listings: todo.listings.length, sent: to.length };
 }

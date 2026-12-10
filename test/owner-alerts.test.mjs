@@ -19,14 +19,23 @@ function fake(t) {
   class Q {
     constructor(n) { this.n = n; this.f = []; this.op = 'select'; }
     select() { return this; } gte(c, v) { this.f.push(r => String(r[c]) >= String(v)); return this; } eq(c, v) { this.f.push(r => r[c] === v); return this; }
-    order() { return this; } limit() { return this; }
+    in(c, v) { this.f.push(r => v.includes(r[c])); return this; }
+    order() { return this; } limit(n) { this.lim = n; return this; }
     insert(rows) { this.op = 'insert'; this.rows = rows; return this; }
+    upsert(rows, o) { this.op = 'upsert'; this.rows = rows; this.ignore = !!(o && o.ignoreDuplicates); return this; }
     then(res, rej) { return Promise.resolve().then(() => this.run()).then(res, rej); }
     run() {
       calls.push(this.n + ':' + this.op);
       if (!t[this.n]) return { data: null, error: { message: "Could not find the table 'public." + this.n + "'" } };
-      if (this.op === 'insert') { this.rows.forEach(r => t[this.n].push(Object.assign({ sent_at: new Date().toISOString() }, r))); return { error: null }; }
-      return { data: t[this.n].filter(r => this.f.every(f => f(r))), error: null };
+      if (this.op === 'insert' || this.op === 'upsert') {
+        // owner_alerts_sent's primary key (kind, ref): a plain multi-row insert that meets one old row fails whole.
+        const dup = (r) => t[this.n].some(x => x.kind === r.kind && x.ref === r.ref);
+        if (this.op === 'insert' && this.rows.some(dup)) return { error: { message: 'duplicate key value violates unique constraint "owner_alerts_sent_pkey"' } };
+        this.rows.filter(r => !dup(r)).forEach(r => t[this.n].push(Object.assign({ sent_at: new Date().toISOString() }, r)));
+        return { error: null };
+      }
+      const hit = t[this.n].filter(r => this.f.every(f => f(r)));
+      return { data: this.lim ? hit.slice(0, this.lim) : hit, error: null };
     }
   }
   return { calls, from: (n) => new Q(n), auth: { admin: { async getUserById(id) { return { data: { user: { email: id === 'own' ? 'Owner@Example.com' : null } } }; } } } };
@@ -66,6 +75,25 @@ ok(SENT.length === before && t.owner_alerts_sent.length === 0 && r.preview && /1
 t = T(); delete t.owner_alerts_sent; db = fake(t);
 r = await A.runOwnerAlerts(db, 're_key', OPTS);
 ok(r.skipped && SENT.length === before && db.calls.length === 1, 'without the table: one read, nothing sent (no hourly repeats)');
+
+// ---- REV-S04 (review 10 Dec): a listing told 61 days ago and still waiting is not told again, hour after hour
+{
+  const t2 = T(); t2.club_reports = [];
+  t2.owner_alerts_sent.push({ kind: 'listing', ref: 'm1@2026-05-11T00:00:00Z', sent_at: new Date(now - 61 * 86400000).toISOString() });
+  const db2 = fake(t2), n0 = SENT.length;
+  let r2 = await A.runOwnerAlerts(db2, 're_key', OPTS);
+  ok(r2.sent === 0 && SENT.length === n0, 'told 61 days ago: no email: ' + JSON.stringify(r2));
+  r2 = await A.runOwnerAlerts(db2, 're_key', Object.assign({}, OPTS, { now: now + 3600000 }));
+  ok(r2.sent === 0 && SENT.length === n0, 'and not the hour after either');
+  // a new report in the same run as an old told listing: the report is told once and marked (the upsert skips the old row)
+  t2.club_reports.push({ id: 'r9', club_name: 'Iron Temple', reason: 'spam', created_at: '2026-12-09T11:00:00Z' });
+  t2.owner_alerts_sent[0].ref = 'stale';   // as if the told row were not found by this run
+  t2.owner_alerts_sent.push({ kind: 'listing', ref: 'm1@2026-05-11T00:00:00Z', sent_at: new Date(now - 61 * 86400000).toISOString() });
+  r2 = await A.runOwnerAlerts(db2, 're_key', OPTS);
+  ok(r2.reports === 1 && r2.listings === 0 && t2.owner_alerts_sent.some(x => x.ref === 'r9'), 'the new report is told and marked: ' + JSON.stringify(r2));
+  r2 = await A.runOwnerAlerts(db2, 're_key', OPTS);
+  ok(r2.sent === 0, 'and not again');
+}
 
 // ---- the migration, in PGlite
 if (await maybePGlite('owner-alerts', 'the SQL part (the migration in PGlite)')) {
