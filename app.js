@@ -13630,12 +13630,21 @@ function _sheetSwallowEarlyClicks(veil) {
   // Over a full-screen mode (Lift mode, meet mode, the commands drill, the year wrap, the coach's weekly-notes
   // deck, all at z-index 150) a sheet opens above it, not invisibly underneath (Plate math from Lift mode).
   if (document.querySelector('.lift-mode, .meet-mode, .cmd-mode, .wrap-mode, .wnd')) veil.style.zIndex = '155';
-  let pressed = false;
-  const press = () => { pressed = true; };
+  // Review 10 Dec (lifter, suspected 2 and 3): a press anywhere on the sheet let every later click through, and a
+  // pointer click with no press was taken after 400 ms, so the finger-up of a long press held about a second (the
+  // press that OPENED the sheet) reached the row under it. Now a pointer click (detail > 0) is taken only when its
+  // own press started on that same control after the sheet opened; a click with no pointer (keyboard, a script)
+  // keeps the 400 ms rule. A quick real tap is still taken (WIDE-B04). A menu's destructive row is never its first
+  // row (uiActionSheet), where the second tap of a double tap on ⋯ would land.
+  let pressEl = null;
+  const press = (e) => { pressEl = e.target; };
+  const hitOf = (n) => (n && n.nodeType === 1 ? (n.closest('label') || n.closest('button, a, [role=button], [role=switch], [role=radio], .ui-row, input, select, textarea') || n) : null);
   veil.addEventListener('pointerdown', press, true);
   veil.addEventListener('touchstart', press, { capture: true, passive: true });
   veil.addEventListener('click', (e) => {
-    if (!pressed && Date.now() - openedAt < 400) { e.stopPropagation(); e.preventDefault(); }
+    const age = Date.now() - openedAt, t = e.target;
+    const own = !!pressEl && (!pressEl.isConnected || pressEl === t || (t && t.nodeType === 1 && (t.contains(pressEl) || (pressEl.nodeType === 1 && pressEl.contains(t)))) || hitOf(pressEl) === hitOf(t));
+    if ((e.detail > 0 && !own) || (!pressEl && age < 400)) { e.stopPropagation(); e.preventDefault(); }
   }, true);
 }
 
@@ -13859,7 +13868,9 @@ function uiActionSheet(title, actions, opts) {
     setTimeout(() => veil.remove(), 200);
   };
   const onKey = (e) => { if (e.key === 'Escape' && _sheetIsTop(veil, e)) close(); };
-  actions.filter(Boolean).forEach(a => {
+  // Review 10 Dec: in a menu, a destructive row never sits first (the first safe row moves above it).
+  if (!plain && acts.length > 1 && acts[0].danger) { const i = acts.findIndex(a => !a.danger); if (i > 0) acts.unshift(acts.splice(i, 1)[0]); }
+  acts.forEach(a => {
     const b = el('button', { type: 'button', class: a.danger ? 'danger' : '' });
     b.innerHTML = (a.icon || '') + '<span>' + escHtml(a.label) + '</span>';
     b.addEventListener('click', () => { close(); a.onClick && a.onClick(); });

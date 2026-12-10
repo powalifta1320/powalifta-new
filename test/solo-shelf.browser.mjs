@@ -146,8 +146,38 @@ for (const theme of ['dark', 'light']) {
     await p.waitForTimeout(500);
     ok('the preview replaces, with one crimson action', await p.locator('.pv-sheet .btn-primary', { hasText: 'Replace my program' }).count() === 1 && await p.locator('.pv-sheet .btn-primary').count() === 1);
     await shot(p, 'phone-dark-8-next-block-preview');
+    // REV-L01: the past block's save is stubbed (the real archiveProgramIfTrained, with the demo's short cut off for
+    // the call and DB.addProgramBlock answering after `ms`): a failed save changes nothing and says so, with Try again.
+    await p.evaluate(() => {
+      window.__realArchive = window.__realArchive || archiveProgramIfTrained;
+      window.__stubKeep = (mode, ms) => {
+        window.archiveProgramIfTrained = async (prog, o) => {
+          const dm = window._demoMode, add = DB.addProgramBlock;
+          window._demoMode = false;
+          DB.addProgramBlock = async (b) => { await new Promise(r => setTimeout(r, ms || 0)); return mode === 'fail' ? { ok: false, error: { message: 'Failed to fetch' } } : { ok: true, block: Object.assign({}, b) }; };
+          try { return await window.__realArchive(prog, o); } finally { window._demoMode = dm; DB.addProgramBlock = add; }
+        };
+      };
+      window.__mine = () => { const pr = Store.get().programs.find(x => x.athleteId === user.id); return { id: pr && pr.id, shelf: pr && pr.shelf, done: pr ? pr.weeks.reduce((n, w) => n + w.days.reduce((m, d) => m + d.exercises.reduce((k, e) => k + e.sets.filter(s => s.completed).length, 0), 0), 0) : 0, blocks: (Store.get().programBlocks || []).filter(x => x.athleteId === user.id).length }; };
+      window.__stubKeep('fail', 50);
+    });
+    const before = await p.evaluate(() => window.__mine());
     await clickText(p, '.pv-sheet .pv-go', 'Replace my program');
+    await p.waitForTimeout(700);
+    const failed = await p.evaluate(() => ({ m: window.__mine(), toast: (document.querySelector('.toast') || {}).textContent || '' }));
+    ok('REV-L01: block save fails: the old program stays, every logged set in it', failed.m.shelf === 'base' && failed.m.id === before.id && failed.m.done === before.done && failed.m.done > 0, JSON.stringify(failed.m));
+    ok('REV-L01: block save fails: no past block left behind', failed.m.blocks === 0, failed.m.blocks);
+    ok('REV-L01: block save fails: says nothing was changed, with Try again', /Couldn't save your current program to your history, so nothing was changed\./.test(failed.toast) && /Try again/.test(failed.toast), failed.toast);
+    await shot(p, 'phone-dark-8b-block-save-failed');
+    // Try again while the save is slow: the lifter is told it is on its way, a second start is refused, then it lands.
+    await p.evaluate(() => window.__stubKeep('ok', 1500));
+    await p.locator('.toast .ta-btn', { hasText: 'Try again' }).first().click();
     await p.waitForTimeout(900);
+    const mid = await p.evaluate(async () => ({ m: window.__mine(), toast: (document.querySelector('.toast') || {}).textContent || '', second: await _replaceSoloProgram({ name: 'x', weeks: [] }, 'x') }));
+    ok('REV-L01: slow save: still the old program while it saves, and it says so', mid.m.shelf === 'base' && /Saving your current program to your history/.test(mid.toast), mid.toast);
+    ok('REV-L01: slow save: a second start meanwhile is refused', mid.second === false, String(mid.second));
+    await p.waitForTimeout(1600);
+    await p.evaluate(() => { window.archiveProgramIfTrained = window.__realArchive; });
     const after = await p.evaluate(() => ({ shelf: Store.get().programs.find(x => x.athleteId === user.id).shelf, blocks: (Store.get().programBlocks || []).filter(x => x.athleteId === user.id).map(x => x.name),
       sq: Store.get().programs.find(x => x.athleteId === user.id).weeks[0].days[0].exercises[0].sets[0] }));
     ok('Build muscle installed', after.shelf === 'volume', after.shelf);
@@ -160,6 +190,26 @@ for (const theme of ['dark', 'light']) {
     await p.waitForTimeout(700);
     const back = await p.evaluate(() => ({ shelf: Store.get().programs.find(x => x.athleteId === user.id).shelf, blocks: (Store.get().programBlocks || []).filter(x => x.athleteId === user.id).length }));
     ok('Undo puts the old program back and drops the past block it made', back.shelf === 'base' && back.blocks === 0, JSON.stringify(back));
+    // REV-L01: Delete program, the same rule: no saved past block, no delete.
+    await p.evaluate(() => window.__stubKeep('fail', 50));
+    const b4 = await p.evaluate(() => window.__mine());
+    await p.evaluate(() => confirmDeleteSoloProgram());
+    await p.waitForTimeout(600);
+    await clickText(p, '.pv-sheet .pv-go', 'Delete program');
+    await p.waitForTimeout(700);
+    const df = await p.evaluate(() => ({ m: window.__mine(), toast: (document.querySelector('.toast') || {}).textContent || '' }));
+    ok('REV-L01: delete with the block save failing: the program stays', df.m.id === b4.id && df.m.done === b4.done && df.m.blocks === 0, JSON.stringify(df.m));
+    ok('REV-L01: delete failing says nothing was changed, with Try again', /nothing was changed/.test(df.toast) && /Try again/.test(df.toast), df.toast);
+    await p.evaluate(() => window.__stubKeep('ok', 30));
+    await p.locator('.toast .ta-btn', { hasText: 'Try again' }).first().click();
+    await p.waitForTimeout(900);
+    const dd = await p.evaluate(() => window.__mine());
+    ok('REV-L01: Try again once the save works: deleted, the block kept', !dd.id && dd.blocks === 1, JSON.stringify(dd));
+    await p.locator('.toast .ta-btn', { hasText: 'Undo' }).first().click();
+    await p.waitForTimeout(700);
+    const du = await p.evaluate(() => window.__mine());
+    ok('REV-L01: Undo after the delete puts the program back and drops the block', du.id === b4.id && du.done === b4.done && du.blocks === 0, JSON.stringify(du));
+    await p.evaluate(() => { window.archiveProgramIfTrained = window.__realArchive; });
     ok('no page errors (next block)', p.errs.length === 0, p.errs.join(' | '));
   }
   await p.context().close();

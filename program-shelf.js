@@ -40,7 +40,12 @@
     rpeTolerance: 1,           // a set's RPE against its load by the app's formula: within 1 RPE (or one plate step)
     maxWeeksWithoutDeload: 5,  // a lighter week (deload or taper) at least every 6th week; a test week counts
     deloadMaxRpe: 8,           // no set in a lighter week above RPE 8
-    weekJump: { rpe: 1, loadPct: 0.075, sets: 4 }   // week to week: top RPE +1, top load +7.5% of the max, +4 sets a pattern
+    weekJump: { rpe: 1, loadPct: 0.075, sets: 4 },  // week to week: top RPE +1, top load +7.5% of the max, +4 sets a pattern
+    // REV-L05: one main-lift set on its own. Reps 1 to 30; a set of 8 or more is never past RPE 9 or 85% of the max;
+    // a % of the max from 30 to 105; a set the app's own RPE chart can't place (reps plus reps in reserve past 21,
+    // where the chart would go under 30%) or a % no lifter can do for those reps (over the chart's RPE 10 for
+    // them, within the tolerance) is refused.
+    set: { repsMin: 1, repsMax: 30, hardReps: 8, hardRpe: 9, hardPct: 0.85, pctMin: 30, pctMax: 105, chartMax: 21 }
   };
   // The shelf's own frequencies (mainstream practice), days a week per main lift.
   var SHELF_FREQ = { squat: [2, 3], bench: [2, 4], deadlift: [1, 2] };
@@ -319,7 +324,39 @@
     if (wk.test || wk.meet) return true;
     return (wk.days || []).some(function (d) { return (d.exercises || []).some(function (e) { return (e.sets || []).some(function (s) { return s && s.test; }); }); });
   }
+  // REV-L06: the shape of a program before anything is read from it. → where it is damaged ('Week 2, day 1'), or ''.
+  function damagedAt(program) {
+    var isObj = function (x) { return !!x && typeof x === 'object' && !Array.isArray(x); };
+    if (program == null) return '';   // nothing at all: "no weeks" (checkProgramUnsafe)
+    if (!isObj(program)) return 'the program itself';
+    if (program.weeks == null) return '';
+    if (!Array.isArray(program.weeks)) return 'its weeks';
+    for (var w = 0; w < program.weeks.length; w++) {
+      var wk = program.weeks[w], at = 'Week ' + (w + 1);
+      if (!isObj(wk)) return at;
+      if (wk.days != null && !Array.isArray(wk.days)) return at + ', its days';
+      for (var d = 0; d < (wk.days || []).length; d++) {
+        var day = wk.days[d], dat = at + ', day ' + (d + 1);
+        if (!isObj(day)) return dat;
+        if (day.exercises != null && !Array.isArray(day.exercises)) return dat + ', its exercises';
+        for (var e = 0; e < (day.exercises || []).length; e++) {
+          var ex = day.exercises[e], eat = dat + ', exercise ' + (e + 1);
+          if (!isObj(ex)) return eat;
+          if (ex.sets != null && !Array.isArray(ex.sets)) return eat + ', its sets';
+          for (var k = 0; k < (ex.sets || []).length; k++) if (!isObj(ex.sets[k])) return eat + ', set ' + (k + 1);
+        }
+      }
+    }
+    return '';
+  }
+  function damaged(where) { return [{ code: 'damaged', week: null, day: null, msg: 'This program\'s data is damaged: ' + where + '.' }]; }
+  // Never throws: a malformed program is one problem, 'damaged', saying where.
   function checkProgram(program, opts) {
+    var at = damagedAt(program);
+    if (at) return damaged(at);
+    try { return checkProgramUnsafe(program, opts); } catch (e) { return damaged('somewhere in it (' + String((e && e.message) || e).slice(0, 80) + ')'); }
+  }
+  function checkProgramUnsafe(program, opts) {
     opts = opts || {};
     var exp = opts.experience === 'new' ? 'beginner' : (LEVELS.indexOf(opts.experience) >= 0 ? opts.experience : 'intermediate');
     var e1 = opts.e1rms || {};
@@ -330,6 +367,24 @@
     var weeks = (program && program.weeks) || [];
     if (!weeks.length) { out.push({ code: 'empty', week: null, day: null, msg: 'The program has no weeks.' }); return out; }
     var where = function (w, d) { return 'Week ' + (w + 1) + (d == null ? '' : ', day ' + (d + 1)); };
+    // REV-L05: one main-lift set on its own (LIMITS.set). → false when the set can't be read any further.
+    var L = LIMITS.set;
+    var setChecks = function (ex, s, reps, rpe, w, d) {
+      var lift = ex.lift, at = where(w, d) + ': ' + lift + ' ';
+      var r = Number(s.reps);
+      if (s.reps == null || s.reps === '' || !isFinite(r) || r < L.repsMin || Math.floor(r) !== r) { add('bad-reps', w, d, at + 'set of ' + (s.reps == null || s.reps === '' ? 'no' : String(s.reps).slice(0, 12)) + ' reps (a set is ' + L.repsMin + ' to ' + L.repsMax + ' whole reps).'); return false; }
+      if (r > L.repsMax) add('reps-range', w, d, at + 'set of ' + r + ' reps (limit ' + L.repsMax + ').');
+      var mult = multOf(lift, ex.variant), max = Number(e1[lift]) || 0, w8 = Number(s.plannedWeight > 0 ? s.plannedWeight : s.weight) || 0;
+      var pct = s.pct == null || s.pct === '' ? null : Number(s.pct);
+      if (pct != null && !(pct > 0)) { add('bad-set', w, d, at + 'set at ' + String(s.pct).slice(0, 12) + '% of the max.'); pct = null; }
+      if (pct != null && (pct < L.pctMin || pct > L.pctMax)) add('pct-range', w, d, at + 'set at ' + pct + '% of the max (' + L.pctMin + ' to ' + L.pctMax + ').');
+      // Of the competition max. The empty bar is never too heavy (a light max puts every set on it).
+      var share = pct != null ? pct / 100 : (w8 > bar + 0.01 && max > 0 ? w8 * mult / max : null);
+      if (r >= L.hardReps && !s.test && (rpe != null && rpe > L.hardRpe || share != null && share > L.hardPct + 1e-9)) add('reps-heavy', w, d, at + r + ' reps at ' + (rpe != null && rpe > L.hardRpe ? 'RPE ' + rpe : Math.round(share * 100) + '% of the max') + ' (a set of ' + L.hardReps + ' or more stays at RPE ' + L.hardRpe + ' and ' + Math.round(L.hardPct * 100) + '% or under).');
+      if (rpe != null && (r - 1) + (10 - rpe) > L.chartMax) add('reps-chart', w, d, at + r + ' reps at RPE ' + rpe + ' is past what the RPE chart can place.');
+      if (pct != null && rpe == null && pct / 100 > pctOf(r, 10) + 0.0333 * tol + 1e-9) add('pct-reps', w, d, at + r + ' reps at ' + pct + '% can\'t be done (about ' + Math.round(pctOf(r, 10) * 100) + '% is a true max for ' + r + ').');
+      return true;
+    };
 
     // Per week: sets per pattern, total sets, each main lift's top intensity (share of its max) and top RPE.
     var stats = weeks.map(function (wk, w) {
@@ -349,6 +404,10 @@
             if (pat !== 'other') dayPat[pat] = (dayPat[pat] || 0) + 1;
             var reps = Number(s.reps) || 0, rpe = s.rpe == null || s.rpe === '' ? null : Number(s.rpe);
             var w8 = Number(s.plannedWeight > 0 ? s.plannedWeight : s.weight) || 0;
+            if (rpe != null && !isFinite(rpe)) { add('bad-set', w, d, where(w, d) + ': an RPE that is not a number (' + String(s.rpe).slice(0, 12) + ').'); rpe = null; }
+            var rawW = s.plannedWeight > 0 ? s.plannedWeight : s.weight;
+            if (rawW != null && rawW !== '' && !(Number(rawW) >= 0)) add('bad-set', w, d, where(w, d) + ': a load that is not a number of kilos (' + String(rawW).slice(0, 12) + ').');
+            if (main && setChecks(ex, s, reps, rpe, w, d) === false) reps = 0;   // unreadable reps: nothing reads them below
             if (rpe != null) {
               if (rpe < LIMITS.rpeMin) add('rpe-low', w, d, where(w, d) + ': RPE ' + rpe + ' is under the scale (6 to 10).');
               if (rpe > (s.test || testWeek ? LIMITS.rpeMaxTest : LIMITS.rpeMax)) add('rpe-high', w, d, where(w, d) + ': RPE ' + rpe + (s.test || testWeek ? ' is past 10.' : ' outside a test (limit ' + LIMITS.rpeMax + ').'));
@@ -366,8 +425,9 @@
             if (planned != null && !(st.topP[ex.lift] >= planned)) st.topP[ex.lift] = planned;
             if (rpe != null && !s.test && !(st.rpe[ex.lift] >= rpe)) st.rpe[ex.lift] = rpe;
             // The label must match the load by the app's own chart.
+            // A load over the max is a problem unless the set is a test or an attempt (REV-L05: it was only read with an RPE).
+            if (w8 > 0 && max > 0 && w8 > eV + 0.01 && (!(s.test || s.attempt) || rpe != null && reps)) add('over-max', w, d, where(w, d) + ': ' + w8 + ' kg on ' + ex.lift + ' is over the max of ' + Math.round(eV * 10) / 10 + ' kg.');
             if (w8 > 0 && max > 0 && rpe != null && reps) {
-              if (w8 > eV + 0.01) add('over-max', w, d, where(w, d) + ': ' + w8 + ' kg on ' + ex.lift + ' is over the max of ' + Math.round(eV * 10) / 10 + ' kg.');
               var want = eV * pctOf(reps, rpe);
               var ok = Math.abs(w8 - want) <= Math.max(step, eV * 0.0333 * tol) || (want < bar && w8 <= bar + 0.01);
               if (!ok) add('rpe-load', w, d, where(w, d) + ': ' + reps + ' reps at ' + w8 + ' kg is not RPE ' + rpe + ' (that RPE is about ' + Math.round(want) + ' kg).');

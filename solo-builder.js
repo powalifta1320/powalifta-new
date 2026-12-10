@@ -98,6 +98,19 @@
   }
   function isMain(lift) { return MAIN.indexOf(lift) >= 0; }
 
+  // REV-L02: the PLAN of a week's sets, for "Copy to the next week": a set added on the day (an extra set, a PR
+  // attempt, made or missed) is not part of the plan, and what happened on the day (done, felt RPE, a missed or
+  // skipped set, the reps or load changed on the day) is never copied. Each copy is the set as written: its planned
+  // load and reps, then the prescription fields. mk(weight, reps, rpe, tempo, set) builds a fresh set (in the app:
+  // newSet + rxOf, as nextBlockWeeks does).
+  function planCopy(sets, mk) {
+    return (sets || []).filter(function (s) { return s && !s.extra && !s.attempt; }).map(function (s) {
+      var w = s.plannedWeight != null ? s.plannedWeight : s.weight;
+      var r = s.plannedReps != null && s.plannedReps !== '' ? s.plannedReps : s.reps;
+      return mk(w, r, s.rpe, s.tempo, s);
+    });
+  }
+
   // Set blocks (groupSets in the shared library) split where logged sets meet open ones, so a logged set is
   // never edited along with the sets still to do. → [{ ...block, startIdx, count, done }]
   function splitByDone(blocks, sets) {
@@ -175,7 +188,7 @@
 
   var api = {
     LIMITS: LIMITS, RULES: RULES, parseNum: parseNum, checkField: checkField, stepField: stepField, renumberWeeks: renumberWeeks,
-    progressSets: progressSets, isMain: isMain, splitByDone: splitByDone, loggedCount: loggedCount, exKey: exKey, matchPrev: matchPrev,
+    progressSets: progressSets, planCopy: planCopy, isMain: isMain, splitByDone: splitByDone, loggedCount: loggedCount, exKey: exKey, matchPrev: matchPrev,
     looseFilter: looseFilter, tipKey: tipKey, kgToUnit: kgToUnit
   };
   root.SoloBuilder = api;

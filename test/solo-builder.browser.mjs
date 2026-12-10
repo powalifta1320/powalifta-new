@@ -136,6 +136,28 @@ const tapRow = async (page, title) => page.locator('.aex-list .ui-row').filter({
   ok('Copy week + one load step: squat 142.5/127.5, the row unchanged, weeks 1,2 (B08)', cp.sq === '142.5,127.5,127.5' && cp.row === 60 && cp.nums === '1,2', JSON.stringify(cp));
   await page.locator('#fullProgram .pb-ex-toggle').first().tap();
   ok('last week\'s numbers under the row in week 2', /Week 1: 1 × 5 · 140 kg · RPE 8/.test(await page.locator('#fullProgram .sb-prev').first().textContent()));
+  // REV-L02: a missed PR attempt and an extra set on the day, a set lifted for fewer reps than planned: the copy is
+  // the plan (the attempt and the extra set stay on their day; the short set goes over as written, open).
+  const l02 = await page.evaluate(() => {
+    Store.update((s) => {
+      const p = s.programs.find((x) => x.athleteId === user.id);
+      const e = p.weeks[0].days[0].exercises[0];
+      e.sets[0] = Object.assign(e.sets[0], { reps: 3, plannedReps: 5, completed: true, actualRpe: 9, completedAt: '2026-12-01', cx: { Bar: 'SSB' } });
+      e.sets.push({ id: 'xa', weight: 200, reps: 1, rpe: null, attempt: true, extra: true, missed: true, skipped: true, completed: false });
+      e.sets.push({ id: 'xe', weight: 100, reps: 8, rpe: 7, extra: true, completed: true, actualRpe: 7, completedAt: '2026-12-01' });
+    });
+    const n = sbProg().weeks.length;
+    sbAddWeek(sbProg().weeks[0].id, 'same');
+    const p = sbProg(), src = p.weeks[0].days[0].exercises[0].sets[0], c = p.weeks[1].days[0].exercises[0].sets;
+    const out = { weeks: p.weeks.length - n, n: c.length, first: c[0].weight + 'x' + c[0].reps + '@' + c[0].rpe, open: c.every((s) => !s.completed && !s.actualRpe && !s.missed && !s.skipped && !s.extra && !s.attempt && s.plannedReps == null),
+      cx: c[0].cx && c[0].cx.Bar, cxShared: c[0].cx === src.cx };
+    // put week 1 back as it was for the checks below
+    Store.update((s) => { const q = s.programs.find((x) => x.athleteId === user.id); q.weeks.splice(1, 1); SoloBuilder.renumberWeeks(q.weeks); const e = q.weeks[0].days[0].exercises[0]; e.sets = e.sets.filter((x) => !x.extra); Object.assign(e.sets[0], { reps: 5, completed: false, actualRpe: null, completedAt: null }); delete e.sets[0].plannedReps; delete e.sets[0].cx; });
+    renderSelfBuilder();
+    return out;
+  });
+  ok('REV-L02: Copy to the next week copies the plan: 3 sets, no attempt or extra set, all open', l02.weeks === 1 && l02.n === 3 && l02.open, JSON.stringify(l02));
+  ok('REV-L02: a set lifted short goes over as planned (140 x 5 @ 8), its own columns copied, not shared', l02.first === '140x5@8' && l02.cx === 'SSB' && !l02.cxShared, JSON.stringify(l02));
   // a copy of week 1 lands after week 1, numbers close up after a delete (B09)
   await page.evaluate(() => { sbAddWeek(sbProg().weeks[0].id, 'rpe'); });
   const ins = await page.evaluate(() => sbProg().weeks.map((w) => w.number + ':' + w.days[0].exercises[0].sets[0].rpe).join());

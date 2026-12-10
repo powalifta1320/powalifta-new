@@ -157,7 +157,7 @@
            moved there, so these ids + logBodyweight() stay exactly as they were). -->
       <div class="bw-log" id="bwLog">
         <input type="date" id="bwDate" aria-label="Weigh-in date">
-        <input type="number" id="bwWeight" step="0.1" inputmode="decimal" placeholder="82.5" aria-label="Weight">
+        <input type="text" data-dec="1" autocomplete="off" id="bwWeight" inputmode="decimal" placeholder="82.5" aria-label="Weight">
         <button class="btn btn-primary" onclick="logBodyweight()" id="bwBtn"></button>
       </div>
       <div id="bwArea"></div>
@@ -231,7 +231,7 @@
     <p class="dim text-sm mb-16">Per side breakdown for a 20kg bar.</p>
     <div class="form-group">
       <label>Target weight (kg)</label>
-      <input type="number" id="plateTarget" step="0.5" placeholder="100">
+      <input type="text" data-dec="1" autocomplete="off" inputmode="decimal" id="plateTarget" placeholder="100">
     </div>
     <div class="form-group">
       <label>Bar</label>
@@ -268,19 +268,19 @@
     <h3>Set your goals</h3>
     <p class="dim text-sm mb-16">All in kg. Leave blank to skip a goal.</p>
     <div class="form-row-3">
-      <div class="form-group"><label for="goalSq">Squat goal</label><input type="number" id="goalSq" step="2.5" placeholder="200"></div>
-      <div class="form-group"><label for="goalBn">Bench goal</label><input type="number" id="goalBn" step="2.5" placeholder="140"></div>
-      <div class="form-group"><label for="goalDl">Deadlift goal</label><input type="number" id="goalDl" step="2.5" placeholder="240"></div>
+      <div class="form-group"><label for="goalSq">Squat goal</label><input type="text" data-dec="1" autocomplete="off" inputmode="decimal" id="goalSq" placeholder="200"></div>
+      <div class="form-group"><label for="goalBn">Bench goal</label><input type="text" data-dec="1" autocomplete="off" inputmode="decimal" id="goalBn" placeholder="140"></div>
+      <div class="form-group"><label for="goalDl">Deadlift goal</label><input type="text" data-dec="1" autocomplete="off" inputmode="decimal" id="goalDl" placeholder="240"></div>
     </div>
     <div class="form-group">
       <label for="goalTot">Total goal</label>
-      <input type="number" id="goalTot" step="5" placeholder="600">
+      <input type="text" data-dec="1" autocomplete="off" inputmode="decimal" id="goalTot" placeholder="600">
       <p class="faded text-xs" style="margin-top:4px">Sum of squat + bench + deadlift e1RMs (comp equivalent).</p>
     </div>
     <div class="form-row">
       <div class="form-group">
         <label for="goalBw">Bodyweight goal</label>
-        <input type="number" id="goalBw" step="0.5" placeholder="82.5">
+        <input type="text" data-dec="1" autocomplete="off" inputmode="decimal" id="goalBw" placeholder="82.5">
       </div>
       <div class="form-group">
         <label for="goalBwDir">Direction</label>
@@ -2344,7 +2344,12 @@ function _nextWeekCtx(cur) {
   const wi = prog.weeks.findIndex(w => String(w.id) === String(cur.week.id));
   const nextWeek = wi >= 0 ? prog.weeks[wi + 1] : null;
   if (!nextWeek) return null;
-  const calls = LifterDaily.nextWeekCalls({ week: cur.week, prevWeek: prog.weeks[wi - 1] || null, nextWeek, stepKg: loadStepKg(getUnit() === 'lbs' ? 'lbs' : 'kg') });
+  // REV-L03: the next meet (the date set on Meet day, or a planned meet): its last two weeks are never raised.
+  const t = todayISO();
+  let md = ''; try { md = localStorage.getItem('powa-meet-date') || ''; } catch (e) {}
+  const meetDate = [md].concat((Store.get().meets || []).filter(m => m.athleteId === user.id && isPlannedMeet(m) && m.date).map(m => String(m.date).slice(0, 10)))
+    .filter(d => d && d >= t).sort()[0] || '';
+  const calls = LifterDaily.nextWeekCalls({ week: cur.week, prevWeek: prog.weeks[wi - 1] || null, nextWeek, stepKg: loadStepKg(getUnit() === 'lbs' ? 'lbs' : 'kg'), meetDate, today: t });
   return calls.some(c => c.dir !== 'hold') ? { prog, nextWeek, calls } : null;
 }
 function nextWeekOffer(cur) {
@@ -3493,7 +3498,7 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
       const cf = shownKg > 0 ? null : carryFor(ex, si);
       if (cf || set.seed) sub0 = carryWord(cf || { from: set.seed });
       const wInp = el('input', {
-        type: 'number', step: '0.5', min: '0', inputmode: 'decimal', class: 'tx-w-input' + (cf ? ' is-carry' : ''), id: 'wt_' + ex.id + '_' + si, placeholder: '–',
+        type: 'text', 'data-dec': '1', inputmode: 'decimal', autocomplete: 'off', class: 'tx-w-input' + (cf ? ' is-carry' : ''), id: 'wt_' + ex.id + '_' + si, placeholder: '–',
         'aria-label': 'Set ' + (si + 1) + ' weight (' + unitLabel() + ')' + (cf ? ', ' + carryWord(cf).toLowerCase() : ''), value: (shownKg > 0 ? kgToDisplay(shownKg) : cf ? kgToDisplay(cf.kg) : '')
       });
       const selAll = (inp) => inp.addEventListener('focus', () => { setTimeout(() => { try { inp.select(); } catch (e) {} }, 0); });   // WIDE-L15: 5 then 5 is 5, not 55
@@ -3506,14 +3511,17 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
       wInp.addEventListener('change', (e) => {
         delete _smartLoad[ex.id + '_' + si];   // a typed load beats the suggestion
         _readyLoad[ex.id + '_' + si] = null;   // …and today's readiness discount
-        const display = Number(e.target.value);
+        const pl = parseLoadInput(e.target.value);
+        if (String(e.target.value).trim() && !(pl && pl.lo > 0)) return;   // not a weight: Log set says so, nothing is written
+        const display = pl ? pl.lo : 0;
         const kg = (display > 0) ? displayToKg(display) : 0;
         Store.update(s => {
           const p = s.programs.find(p => p.athleteId === user.id);
           const wk = p.weeks.find(w => w.id === cur.week.id);
           const d = wk.days.find(dd => dd.id === cur.day.id);
           const e2 = d.exercises.find(e3 => e3.id === ex.id);
-          if (e2 && e2.sets[si]) { _writeSetLoad(e2.sets[si], kg); delete e2.sets[si].seed; }
+          // Review 10 Dec: a box that loses focus as its set is logged (the row redraws) never writes over the logged load.
+          if (e2 && e2.sets[si] && !e2.sets[si].completed) { _writeSetLoad(e2.sets[si], kg); delete e2.sets[si].seed; }
         });
         persistProgram(prog.id);
       });
@@ -4000,7 +4008,7 @@ function openSetSheet(ex, si) {
         const id = 'ss_' + label.toLowerCase() + '_' + ex.id + '_' + si;
         w.appendChild(el('label', { class: 'ss-step-lbl', for: id }, label + (unit ? ' (' + unit + ')' : '')));
         const row = el('div', { class: 'ss-step-row' });
-        const val = el('input', { type: 'number', id, class: 'ss-step-val ss-step-in', inputmode: mode, step: 'any', min: String(min), 'aria-label': label + (unit ? ' in ' + unit : ''), placeholder: '–', value: get() > 0 ? String(toShow(get())) : '' });
+        const val = el('input', Object.assign(mode === 'decimal' ? { 'data-dec': '1' } : {}, { type: mode === 'decimal' ? 'text' : 'number', autocomplete: 'off', id, class: 'ss-step-val ss-step-in', inputmode: mode, step: 'any', min: String(min), 'aria-label': label + (unit ? ' in ' + unit : ''), placeholder: '–', value: get() > 0 ? String(toShow(get())) : '' }));
         val.addEventListener('input', () => {
           const n = Number(val.value);
           apply(val.value !== '' && isFinite(n) && n >= 0 ? Math.min(max, fromShow(n)) : 0);
@@ -4367,10 +4375,11 @@ function _shelfPreview(prog, r, o) {
     onStart: async () => {
       if (prog.shelf === 'first8' && !_hasOwnLogs()) setSimpleEffort(true);   // new lifters log "reps left"
       _saveTypedMaxes(r.typed); _setupTyped = {};
-      await _replaceSoloProgram(prog, 'Your ' + prog.weeks.length + '-week program is ready');
-      // LIFTER-11: the laptop builder shows the maxes these loads came from (lifter-program.js reads them).
-      const p = (Store.get().programs || []).find(x => x.athleteId === user.id);
-      if (p) try { localStorage.setItem('powa-solo-maxes:' + p.id, JSON.stringify(Object.assign({}, prog.maxes))); } catch (e) {}
+      await _replaceSoloProgram(prog, 'Your ' + prog.weeks.length + '-week program is ready', () => {
+        // LIFTER-11: the laptop builder shows the maxes these loads came from (lifter-program.js reads them).
+        const p = (Store.get().programs || []).find(x => x.athleteId === user.id);
+        if (p) try { localStorage.setItem('powa-solo-maxes:' + p.id, JSON.stringify(Object.assign({}, prog.maxes))); } catch (e) {}
+      });
     }
   });
 }
@@ -4503,11 +4512,16 @@ function openProgramPreview(prog, o) {
 // Put a new program in place of the lifter's own (or none), keeping its row id when there is one.
 // A program with sets logged in it is kept as a past block first (app.js archiveProgramIfTrained);
 // the toast's Undo puts back exactly what was there, past block and all.
-async function _replaceSoloProgram(prog, msg) {
-  if (user.coachId) { toast('Your coach manages your program'); return; }
+// REV-L01: the old program is never replaced unless its past block is confirmed saved. A failed save (no signal, a
+// server error) changes nothing and says so, with Try again. → true once started; onStarted runs then (Try again too).
+async function _replaceSoloProgram(prog, msg, onStarted) {
+  if (user.coachId) { toast('Your coach manages your program'); return false; }
+  if (window._soloSwapBusy) { toast(SOLO_KEEPING_MSG); return false; }
   const raw = Store.get().programs.find(p => p.athleteId === user.id) || null;
   const prev = raw ? JSON.parse(JSON.stringify(raw)) : null;
-  const kept = await _keepAsPastBlock(raw);
+  const keep = await _keepAsPastBlock(raw);
+  if (!keep.ok) { _soloKeepFailed(() => _replaceSoloProgram(prog, msg, onStarted)); return false; }
+  const kept = keep.ids;
   const next = Object.assign({}, prog, { id: prev ? prev.id : (prog.id || uid('prog')), athleteId: user.id, coachId: user.id });
   if (prev && prev.rev != null) next.rev = prev.rev;
   Store.update(s => { s.programs = (s.programs || []).filter(p => p.athleteId !== user.id).concat([next]); });
@@ -4518,13 +4532,29 @@ async function _replaceSoloProgram(prog, msg) {
   _refreshSoloViews(true);
   window.scrollTo(0, 0);
   toastAction(msg, 'Undo', () => _restoreSoloProgram(prev, next.id, kept, prev ? 'Your old program is back' : 'Undone. No program yet'), 8000);
+  if (onStarted) try { onStarted(); } catch (e) { console.warn('program started', e); }
+  return true;
 }
-// Archive a trained program as a past block. → the ids of the blocks it made (for Undo).
+const SOLO_KEEPING_MSG = 'Saving your current program to your history…';
+// Archive a trained program as a past block. → { ok, ids }: ok = nothing needed keeping, or the block is saved (ids =
+// the blocks it made, for Undo). ok false = a program with training whose block did not save: the caller stops.
 async function _keepAsPastBlock(raw) {
-  if (!raw || typeof archiveProgramIfTrained !== 'function') return [];
+  if (!raw || typeof archiveProgramIfTrained !== 'function') return { ok: true, ids: [] };
   const before = new Set((Store.get().programBlocks || []).map(b => b.id));
-  try { await archiveProgramIfTrained(raw); } catch (e) { console.warn('keep past block', e); }
-  return (Store.get().programBlocks || []).filter(b => !before.has(b.id)).map(b => b.id);
+  const made = () => (Store.get().programBlocks || []).filter(b => !before.has(b.id)).map(b => b.id);
+  window._soloSwapBusy = true;
+  const slow = setTimeout(() => toast(SOLO_KEEPING_MSG), 700);
+  let r = null;
+  try { r = await archiveProgramIfTrained(raw); } catch (e) { console.warn('keep past block', e); }
+  finally { clearTimeout(slow); window._soloSwapBusy = false; }
+  if ((r && r.kept) || !programHasTraining(raw)) return { ok: true, ids: made() };
+  // Not kept: take back anything the attempt left in the Store (a throw skips archiveProgramIfTrained's own clean-up).
+  const left = made();
+  if (left.length) Store.update(s => { s.programBlocks = (s.programBlocks || []).filter(b => !left.includes(b.id)); });
+  return { ok: false, ids: [] };
+}
+function _soloKeepFailed(retry) {
+  toastAction('Couldn\'t save your current program to your history, so nothing was changed.', 'Try again', retry, 10000);
 }
 // Undo removes the past blocks a start had kept. A delete the server refuses puts its block back in the history and
 // says so (9 Dec audit TRUTH-34: it was swallowed, and the block came back on the next open with no word).
@@ -4587,8 +4617,11 @@ window.confirmDeleteSoloProgram = confirmDeleteSoloProgram;
 async function _deleteSoloProgram() {
   const raw = Store.get().programs.find(p => p.athleteId === user.id);
   if (!raw) return;
+  if (window._soloSwapBusy) { toast(SOLO_KEEPING_MSG); return; }
   const prev = JSON.parse(JSON.stringify(raw));
-  const kept = await _keepAsPastBlock(raw);
+  const keep = await _keepAsPastBlock(raw);   // REV-L01: no saved past block, no delete
+  if (!keep.ok) { _soloKeepFailed(_deleteSoloProgram); return; }
+  const kept = keep.ids;
   Store.update(s => { s.programs = (s.programs || []).filter(p => p.athleteId !== user.id); });
   if (!window._demoMode) DB.deleteProgram(prev.id).catch(e => console.error('delete program', e));
   _setupMode = null; _setupOpen = false;
@@ -5172,6 +5205,15 @@ window.addEventListener('powa:live', (e) => {
   if (old) old.remove();
   area.insertBefore(el('p', { class: 'live-note', role: 'status' }, 'This session was just updated.'), area.firstChild);
 });
+// Review 10 Dec (suspected 1): a weight box (data-dec, a text box with the decimal keypad) takes a decimal comma as a
+// point while it is typed, so "102,5" reads 102.5 everywhere it is read (a number box on a comma phone could empty it).
+document.addEventListener('input', (e) => {
+  const t = e.target;
+  if (!t || t.tagName !== 'INPUT' || !t.hasAttribute('data-dec') || String(t.value).indexOf(',') < 0) return;
+  const at = t.selectionStart;
+  t.value = String(t.value).replace(/,/g, '.');
+  try { if (at != null) t.setSelectionRange(at, at); } catch (err) { /* not a text box */ }
+}, true);
 async function toggleSet(exerciseId, setIndex, checked, opts) {
   const cur = getCurrentDay();
   if (!cur) return;
@@ -5204,7 +5246,25 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
     const writes = liftWritesLoad(ex, set);
     if (writes) {
       const wIn = document.getElementById('wt_' + exerciseId + '_' + setIndex);
-      const display = Number(wIn?.value);
+      // Review 10 Dec (suspected 1): the box is read as typed ("102,5" is 102.5, as the document-wide data-dec rule
+      // writes it). An empty box never logs a load the lifter can't see: the carried load goes back INTO the box and
+      // the set waits for the next tap; text that isn't a weight is said, not logged.
+      if (wIn) {
+        const txt = String(wIn.value || '').trim();
+        const pl = txt ? parseLoadInput(txt) : null;
+        if (txt && !(pl && pl.lo > 0 && pl.hi == null)) { toast('Type the weight as a number, like 102.5'); try { wIn.focus(); } catch (e) {} return; }
+        if (!txt) {
+          const c = carryFor(ex, setIndex);
+          const back = c && c.kg > 0 ? c.kg : Number(set.weight) > 0 ? loadKg(Number(set.weight)) : 0;   // the carry, or the set's own load
+          if (back > 0) {
+            wIn.value = String(kgToDisplay(back)); if (c) wIn.classList.add('is-carry');
+            wIn.dispatchEvent(new Event('input', { bubbles: true }));
+            toast(formatWeight(back) + ' is in the box. Check it, then log the set.');
+            return;
+          }
+        }
+      }
+      const display = wIn ? (parseLoadInput(String(wIn.value || '')) || {}).lo || 0 : NaN;
       if (display > 0) set.weight = displayToKg(display);
       else if (Number(set.weight) > 0) set.weight = loadKg(Number(set.weight));   // no box (Lift mode): the load it showed
       else { const c = carryFor(ex, setIndex); if (c) { set.weight = c.kg; if (c.reps && !(opts && opts.reps)) set.reps = c.reps; } }   // WIDE-L01: the load it showed
@@ -5996,9 +6056,10 @@ function openFirstMeetSheet() {
         startLabel: had ? 'Replace my program' : 'Start this meet plan',
         note: had ? 'This replaces your current program. Every set you logged stays in your history.' : '',
         onStart: () => {
-          try { localStorage.setItem('powa-meet-date', date); } catch (e) {}
           _saveTypedMaxes(r.typed);
-          _replaceSoloProgram(prog, 'Your ' + w + '-week meet plan is ready. Meet mode opens on meet day');
+          _replaceSoloProgram(prog, 'Your ' + w + '-week meet plan is ready. Meet mode opens on meet day', () => {
+            try { localStorage.setItem('powa-meet-date', date); } catch (e) {}
+          });
         }
       }), 220);
     });
@@ -6775,7 +6836,7 @@ function openMeetMode() {
     if (!(A.kg > 0) && !A.result) {
       // LIFTER-04: no plan for this lift: the lifter writes the attempt, nothing is made up.
       body.appendChild(el('p', { class: 'mm-warn' }, 'No plan for ' + LIFT_LABELS[L].toLowerCase() + ' yet. Write the weight you will hand in.'));
-      const inp = el('input', { type: 'number', inputmode: 'decimal', min: '0', step: unit === 'lbs' ? '5' : '2.5', class: 'mm-kg-in', placeholder: unitLabel(), 'aria-label': LIFT_LABELS[L] + ' ' + MEET_ATT_NAMES[i] + ' in ' + unitLabel() });
+      const inp = el('input', { type: 'text', 'data-dec': '1', inputmode: 'decimal', autocomplete: 'off', class: 'mm-kg-in', placeholder: unitLabel(), 'aria-label': LIFT_LABELS[L] + ' ' + MEET_ATT_NAMES[i] + ' in ' + unitLabel() });
       const set = el('button', { class: 'btn btn-primary btn-lg btn-block mm-next', type: 'button' }, 'Set the attempt');
       set.addEventListener('click', () => {
         const kg = roundMeet(displayToKg(Number(inp.value)), unit);
@@ -7184,12 +7245,12 @@ function ensureMeetResultModal() {
       '</div>' +
       '<div class="meet-form-row">' +
         '<div class="form-group"><label for="mrClass">Weight class</label><input id="mrClass" type="text" maxlength="20" placeholder="83kg"></div>' +
-        '<div class="form-group"><label for="mrBw">Bodyweight (' + u + ')</label><input id="mrBw" type="number" step="0.1" inputmode="decimal"></div>' +
+        '<div class="form-group"><label for="mrBw">Bodyweight (' + u + ')</label><input id="mrBw" type="text" data-dec="1" autocomplete="off" inputmode="decimal"></div>' +
       '</div>' +
       '<div class="meet-form-row meet-form-lifts">' +
-        '<div class="form-group"><label for="mrSquat">Squat (' + u + ')</label><input id="mrSquat" type="number" step="0.5" inputmode="decimal"></div>' +
-        '<div class="form-group"><label for="mrBench">Bench (' + u + ')</label><input id="mrBench" type="number" step="0.5" inputmode="decimal"></div>' +
-        '<div class="form-group"><label for="mrDead">Deadlift (' + u + ')</label><input id="mrDead" type="number" step="0.5" inputmode="decimal"></div>' +
+        '<div class="form-group"><label for="mrSquat">Squat (' + u + ')</label><input id="mrSquat" type="text" data-dec="1" autocomplete="off" inputmode="decimal"></div>' +
+        '<div class="form-group"><label for="mrBench">Bench (' + u + ')</label><input id="mrBench" type="text" data-dec="1" autocomplete="off" inputmode="decimal"></div>' +
+        '<div class="form-group"><label for="mrDead">Deadlift (' + u + ')</label><input id="mrDead" type="text" data-dec="1" autocomplete="off" inputmode="decimal"></div>' +
       '</div>' +
       '<div class="form-group"><label for="mrNotes">Notes</label><textarea id="mrNotes" rows="2" maxlength="280" placeholder="9/9 day, new total PR"></textarea></div>' +
       '<button class="btn btn-primary btn-block mt-8" onclick="saveMeetResult()">Save meet</button>' +
@@ -10303,7 +10364,7 @@ window.__applyAIProgram = function (program) {
     startLabel: had ? 'Replace my program' : 'Start this program',
     backLabel: 'Not now',
     note: had ? 'This replaces your current program. Every set you logged stays in your history.' : '',
-    onStart: async () => { await _replaceSoloProgram(prog, 'Your ' + prog.weeks.length + '-week program is ready'); res({ ok: true }); }
+    onStart: () => _replaceSoloProgram(prog, 'Your ' + prog.weeks.length + '-week program is ready', () => res({ ok: true }))
   }));
 };
 
@@ -11039,7 +11100,8 @@ function sbAddWeek(srcId, rule) {
       if (at < 0) return;
       const src = p.weeks[at];
       const stepKg = loadStepKg(_sbUnit());
-      const cloneSets = (sets, lift) => SoloBuilder.progressSets(sets.map(set => { const c = { ...set, id: uid('set'), completed: false, actualRpe: null, completedAt: null, lastLogId: null, note: '', weight: planWeight(set) }; delete c.plannedWeight; delete c.plannedReps; delete c.skipped; return c; }), rule, { main: MAIN_LIFTS.includes(lift), stepKg });
+      // REV-L02: the plan only (no extra sets or PR attempts, nothing of what happened on the day).
+      const cloneSets = (sets, lift) => SoloBuilder.progressSets(SoloBuilder.planCopy(sets, (w, r, rpe, t, s) => Object.assign(newSet(w, r, rpe, t), rxOf(s))), rule, { main: MAIN_LIFTS.includes(lift), stepKg });
       const cloneDay = d => ({ id: uid('day'), name: d.name, exercises: d.exercises.map(ex => ({ id: uid('ex'), lift: ex.lift, variant: ex.variant || '', exerciseName: ex.exerciseName || '', note: ex.note || '', sets: cloneSets(ex.sets, ex.lift) })) });
       // A swap on a day (a pin squat for the squat) was for that day only: the new week is the lifts as written.
       const w = { id: uid('wk'), number: at + 2, days: src.days.map(dayAsWritten).map(cloneDay) };
