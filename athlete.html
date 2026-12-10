@@ -4509,6 +4509,12 @@ function openProgramPreview(prog, o) {
   }, { cls: 'pv-sheet' });
 }
 
+// The Not synced yet sheet's "Open and re-apply by hand" on a parked program change (REV-C10): the lifter's own program
+// opens (the Program tab: the builder, or the full program when coached). Another account's program: nothing to open.
+window.openProgramFor = function (athleteId) {
+  if (!user || athleteId !== user.id) return;
+  const t = document.getElementById('tab-program'); if (t) t.click();
+};
 // Put a new program in place of the lifter's own (or none), keeping its row id when there is one.
 // A program with sets logged in it is kept as a past block first (app.js archiveProgramIfTrained);
 // the toast's Undo puts back exactly what was there, past block and all.

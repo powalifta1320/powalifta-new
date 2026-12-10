@@ -3,6 +3,7 @@
 //   D. the coach's template review: a program whose data is damaged can't be sent (REV-L06 on the coach side).
 //   L. the lifter's laptop builder "Start it" (LifterProgram.replace) keeps the trained program as a past block first and
 //      changes nothing when that save fails (REV-L01 on the laptop).
+//   O. the lifter's Not synced yet sheet: "Open and re-apply by hand" on a parked program change opens their program.
 //   S. uiStepper's number box reads a decimal comma (82,5 is 82.5), on the lifter's and the coach's pages.
 // Run: python3 -m http.server 4862 --bind 127.0.0.1 &  BASE=http://127.0.0.1:4862 CHROME_PATH=… node test/review-followups.browser.mjs
 import { needChromium } from './need.mjs';
@@ -25,7 +26,7 @@ async function page(url, vp, native) {
       ['desk', 'lifter', 'solo', 'coach'].forEach(k => localStorage.setItem('powa-demo-tour-seen-' + k, '1'));
       localStorage.setItem('powa-daily-quiet', '1'); sessionStorage.setItem('powa-demo-bar', 'hidden');
     } catch (e) { /* none */ }
-    if (nat) document.documentElement.classList.add('native');
+    if (nat) { const add = () => { if (!document.documentElement) return false; document.documentElement.classList.add('native', 'native-ios'); return true; }; if (!add()) { const mo = new MutationObserver(() => { if (add()) mo.disconnect(); }); mo.observe(document, { childList: true }); } }
     document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '*,*::before,*::after{transition:none!important;animation-duration:0s!important;animation-delay:0s!important}'; document.head.appendChild(st); });
   }, !!native);
   const p = await ctx.newPage();
@@ -109,6 +110,29 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 393, height: 852 }]) {
   });
   ok('L a saved past block: the new block starts', good.r && good.r.ok === true && good.name === 'Fresh block' && good.blocks === 1, JSON.stringify(good));
   ok('L no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+// ---------- O: a parked program change opens the lifter's own program ----------
+{
+  const p = await page('athlete.html?demo=1&solo=1', { width: 393, height: 852 }, true);
+  await p.evaluate(() => {
+    const me = getCurrentUser();
+    const prog = Store.get().programs.find(x => x.athleteId === me.id);
+    _claimQueue();
+    const key = 'program:' + prog.id;
+    _writeOutbox([{ key, kind: 'program', payload: { id: prog.id, athleteId: me.id, name: prog.name, weeks: [] }, ts: Date.now(), parked: 'replaced', why: 'Not sent', lines: ['Squat, week 1, Day 1: 3x5 170kg → 3x5 175kg'] }]);
+    const a = _readOutboxAttempts(); a[key] = 99; _writeOutboxAttempts(a);
+    document.getElementById('tab-today').click();
+    openUnsyncedSheet();
+  });
+  const btn = p.locator('.ui-sheet button', { hasText: 'Open and re-apply by hand' });
+  await btn.waitFor();
+  await btn.click();
+  await p.waitForTimeout(500);
+  const r = await p.evaluate(() => ({ sel: (document.getElementById('tab-program') || {}).getAttribute && document.getElementById('tab-program').getAttribute('aria-selected'), pane: !!document.querySelector('#pane-program.active, [data-pane="program"].active, #pane-program:not([hidden])') }));
+  ok('O Open goes to the lifter\'s program', r.sel === 'true', JSON.stringify(r));
+  ok('O no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();
 }
 
