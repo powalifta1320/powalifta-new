@@ -2376,6 +2376,48 @@ group('program shelf (program-shelf.js)');
     acc.weeks[0].days[0].name = 'Accessory day';
     eq(S.checkProgram(acc).length, 0);
   });
+  test('REV-L05 the checker refuses clearly bad sets: 5x10 at 110%, 5x30 @8, 0 reps, 500 kg on a 100 kg max', () => {
+    const one = (lift, sets, e1) => S.checkProgram({ weeks: [{ number: 1, days: [{ name: 'A', exercises: [{ lift, variant: 'Competition', sets }] }] }] }, { e1rms: e1 || {} });
+    const codes = (p) => p.map(x => x.code);
+    const ten = one('squat', Array.from({ length: 5 }, () => ({ weight: 198, reps: 10, rpe: null, pct: 110 })), { squat: 180 });
+    ['pct-range', 'reps-heavy', 'pct-reps', 'over-max'].forEach(c => assert(codes(ten).includes(c), c + ': ' + codes(ten).join()));
+    assert(codes(one('squat', [{ weight: 198, reps: 10, rpe: null }], { squat: 180 })).includes('over-max'), 'over the max with no RPE');
+    assert(codes(one('deadlift', Array.from({ length: 5 }, () => ({ reps: 30, rpe: 8 })))).includes('reps-chart'), '5x30 @8');
+    assert(codes(one('deadlift', [{ reps: 31, rpe: 6, pct: 40 }])).includes('reps-range'), '31 reps');
+    const zero = one('squat', [{ weight: 500, reps: 0, rpe: 9 }], { squat: 100 });
+    assert(codes(zero).includes('bad-reps') && codes(zero).includes('over-max'), codes(zero).join());
+    ['', null, -3, 'x', 2.5].forEach(r => assert(codes(one('bench', [{ reps: r, rpe: 7 }])).includes('bad-reps'), 'reps ' + r));
+    assert(codes(one('bench', [{ reps: 5, rpe: 7, weight: -20 }])).includes('bad-set'), 'a negative load');
+    assert(codes(one('bench', [{ reps: 8, rpe: 9.5, test: false }])).includes('reps-heavy'), '8 reps past RPE 9');
+    assert(codes(one('bench', [{ reps: 8, rpe: null, pct: 87 }])).includes('reps-heavy'), '8 reps at 87%');
+    assert(codes(one('bench', [{ reps: 3, rpe: null, pct: 25 }])).includes('pct-range'), '25%');
+    // sensible sets stay clean
+    eq(one('squat', [{ weight: 0, reps: 5, rpe: null, pct: 75 }]).length, 0, '5 at 75%');
+    eq(one('squat', [{ weight: 0, reps: 20, rpe: 9 }]).length, 0, 'a 20-rep set at RPE 9 is placeable');
+    eq(one('squat', [{ weight: 180, reps: 1, rpe: null, attempt: true }], { squat: 175 }).filter(x => x.code === 'over-max').length, 0, 'an attempt may go past the max');
+  });
+  test('REV-L06 the checker never throws: damaged data is one problem saying where; random garbage never throws', () => {
+    eq(S.checkProgram({ weeks: 'x' })[0].msg, 'This program\'s data is damaged: its weeks.');
+    eq(S.checkProgram({ weeks: [{ days: [{ exercises: [{ lift: 'squat', sets: [null] }] }] }] })[0].msg, 'This program\'s data is damaged: Week 1, day 1, exercise 1, set 1.');
+    eq(S.checkProgram(null)[0].code, 'empty');
+    let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    const junk = (depth) => {
+      const r = rnd();
+      if (depth > 4 || r < 0.15) return [null, undefined, 0, -1, 'abc', '', true, NaN, 1e9, '5'][Math.floor(rnd() * 10)];
+      if (r < 0.45) return Array.from({ length: Math.floor(rnd() * 4) }, () => junk(depth + 1));
+      const o = {}; ['weeks', 'days', 'exercises', 'sets', 'lift', 'reps', 'rpe', 'pct', 'weight', 'name', 'deload', 'test', 'variant', 'plannedWeight', 'attempt']
+        .forEach(k => { if (rnd() < 0.4) o[k] = k === 'lift' ? ['squat', 'bench', 'deadlift', 'x', 3][Math.floor(rnd() * 5)] : junk(depth + 1); });
+      return o;
+    };
+    let n = 0;
+    for (let i = 0; i < 3000; i++) {
+      const p = rnd() < 0.5 ? { weeks: junk(1) } : junk(0);
+      let out; try { out = S.checkProgram(p, rnd() < 0.5 ? { e1rms: { squat: 150, bench: junk(3), deadlift: 'x' } } : junk(1)); } catch (e) { assert(false, 'threw on ' + JSON.stringify(p).slice(0, 200) + ': ' + e.message); }
+      assert(Array.isArray(out), 'an array');
+      n++;
+    }
+    eq(n, 3000);
+  });
   test('140 / 90 / 180 kg: week 1 of the strength base reads like a coach wrote it', () => {
     const p = S.build('base', { days: 4, e1rms: { squat: 140, bench: 90, deadlift: 180 }, stepKg: 2.5, barKg: 20 });
     const sq = p.weeks[0].days[0].exercises[0].sets;
