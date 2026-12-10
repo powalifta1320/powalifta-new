@@ -743,7 +743,15 @@
       }
       case 'renameDay': dayAt(weeks, op).D.name = String(op.name || '').slice(0, 60); break;
       // The day on a date (the same field the lifter's pin writes, athlete.html pinDayToDate: day.scheduledDate), or none.
-      case 'dateDay': { var dD = dayAt(weeks, op).D; if (isIso(op.date)) dD.scheduledDate = op.date; else delete dD.scheduledDate; break; }
+      // One day per date (REV-C05): the lifter's Train opens the first day on a date, so a date another day holds
+      // is refused unless the op says where that day goes (op.swap: { dayId, date }, date null = no date).
+      case 'dateDay': { var dD = dayAt(weeks, op).D;
+        if (isIso(op.date)) {
+          var cl = dateClash(weeks, dD.id, op.date);
+          if (cl && !(op.swap && String(op.swap.dayId) === String(cl.D.id))) return false;
+          if (cl) { if (isIso(op.swap.date) && op.swap.date !== op.date) cl.D.scheduledDate = op.swap.date; else delete cl.D.scheduledDate; }
+          dD.scheduledDate = op.date;
+        } else delete dD.scheduledDate; break; }
       case 'removeDay': weeks[op.wi].days.splice(op.di, 1); break;
       case 'moveDay': if (!moveIn(weeks[op.wi].days, op.di, op.dir)) return false; break;
       case 'dupDay': { var d1 = dayAt(weeks, op).D, uidF = typeof uid === 'function' ? uid : String;
@@ -1708,7 +1716,14 @@
     if (!(d.rest && /^rest$/i.test(String(d.name || '').trim()))) idw.appendChild(badgeEl(s));   // a day named Rest says it once
     // its date and size as one unit, after the status
     var meta = E('span', { class: 'dp-day-meta' });
-    if (s.date) { var dt = E('span', { class: 'dp-day-date' }, fmtDay(s.date)); tip(dt, s.dateKind === 'done' ? 'The day it was lifted' : 'The day it is on (set by you or ' + first((athleteOf(aid) || {}).name) + '). Change it in this day\'s ⋯'); meta.appendChild(dt); }
+    if (s.date) {
+      var dt = E('span', { class: 'dp-day-date' }, fmtDay(s.date));
+      // Two days on one date (made before REV-C05, or two devices' edits): the lifter's Train opens only the first.
+      var dc = s.dateKind === 'pinned' && progOf(aid) ? dateClash(progOf(aid).weeks, D.id, s.date) : null;
+      if (dc) { dt.classList.add('is-clash'); dt.textContent = fmtDay(s.date) + ' · ' + (dc.D.name || 'another day') + ' too'; }
+      tip(dt, s.dateKind === 'done' ? 'The day it was lifted' : dc ? (dc.D.name || 'Another day') + ' is on this date too. ' + first((athleteOf(aid) || {}).name) + '\'s Train opens only one of them: move one in its ⋯' : 'The day it is on (set by you or ' + first((athleteOf(aid) || {}).name) + '). Change it in this day\'s ⋯');
+      meta.appendChild(dt);
+    }
     if (!d.rest && s.sets) meta.appendChild(sumEl(s, aid));
     if (meta.firstChild) idw.appendChild(meta);
     hd.appendChild(idw);
@@ -1757,17 +1772,40 @@
     return items;
   }
 
-  // The seven days of the week it is in, and No date: one click puts it there (Undo takes it back).
+  // The other day of the program on a date, or null: { wi, di, D } (REV-C05).
+  function dateClash(weeks, dayId, iso) {
+    var hit = null;
+    (weeks || []).forEach(function (W, wi) { ((W && W.days) || []).forEach(function (D, di) { if (!hit && D && String(D.id) !== String(dayId) && d10(D.scheduledDate) === iso) hit = { wi: wi, di: di, D: D }; }); });
+    return hit;
+  }
+  // The seven days of the week it is in, and No date: one click puts it there (Undo takes it back). A date another
+  // day already holds says so, and picking it asks: swap the two, or pick another date (REV-C05).
   function openDayDate(aid, wi, di, st) {
     var prog = progOf(aid), D = prog && prog.weeks[wi] && prog.weeks[wi].days[di];
     if (!D) return;
     var cur = isIso(d10(D.scheduledDate)) ? d10(D.scheduledDate) : '', today = typeof todayISO === 'function' ? todayISO() : '';
     var items = [];
     for (var k = 0; k < 7; k++) (function (iso) {
-      items.push({ label: fmtDay(iso) + (iso === today ? ' (today)' : ''), hint: iso === cur ? 'Now' : '', run: function () {
+      var cl = dateClash(prog.weeks, D.id, iso);
+      items.push({ label: fmtDay(iso) + (iso === today ? ' (today)' : ''), hint: iso === cur ? 'Now' : cl ? (cl.D.name || 'A day') + ' is on it' : '', run: function () {
         if (iso === cur) return;
-        var r = run({ t: 'dateDay', wi: wi, di: di, dayId: D.id, date: iso, label: (D.name || 'The day') + ' to ' + fmtDay(iso) }, { scope: 'all' });
-        if (r && r.ok) say((D.name || 'The day') + ' is on ' + fmtDay(iso) + '. ' + first((athleteOf(aid) || {}).name) + ' sees it on that day. ' + undoKey() + ' undoes it');
+        var nm = D.name || 'The day', who = first((athleteOf(aid) || {}).name);
+        if (cl) {
+          var other = cl.D.name || 'The other day';
+          var card0 = document.querySelector('.dp-day[data-di="' + di + '"] .dp-day-more') || document.activeElement;
+          say(other + ' is already on ' + fmtDay(iso) + '. ' + who + '\'s Train opens one day per date: swap them, or pick another date');
+          dkPopMenu(card0, [
+            { label: 'Swap: ' + other + ' goes to ' + (cur ? fmtDay(cur) : 'no date'), run: function () {
+              var r2 = run({ t: 'dateDay', wi: wi, di: di, dayId: D.id, date: iso, swap: { dayId: cl.D.id, date: cur || null }, label: nm + ' and ' + other + ' swap dates' }, { scope: 'all' });
+              if (r2 && r2.ok) say(nm + ' is on ' + fmtDay(iso) + ', ' + other + (cur ? ' on ' + fmtDay(cur) : ' has no date now') + '. ' + undoKey() + ' undoes it');
+            } },
+            { label: 'Pick another date…', run: function () { openDayDate(aid, wi, di, st); } }
+          ], { alignRight: true });
+          return;
+        }
+        var r = run({ t: 'dateDay', wi: wi, di: di, dayId: D.id, date: iso, label: nm + ' to ' + fmtDay(iso) }, { scope: 'all' });
+        if (r && r.ok) say(nm + ' is on ' + fmtDay(iso) + '. ' + who + ' sees it on that day. ' + undoKey() + ' undoes it');
+        else say(nm + ' was not moved: another day is on ' + fmtDay(iso));
       } });
     })(isoAdd(st, k));
     if (cur) items.push('-', { label: 'No date', run: function () { var r = run({ t: 'dateDay', wi: wi, di: di, dayId: D.id, date: null, label: 'Take ' + (D.name || 'the day') + ' off its date' }, { scope: 'all' }); if (r && r.ok) say((D.name || 'The day') + ' has no date now. ' + undoKey() + ' undoes it'); } });
@@ -2146,6 +2184,7 @@
         if (!ex) return true;
         var parsed = inp.value.trim() ? gridParseCell(inp.value.trim(), aid, ex.lift, prog) : [];
         if (parsed == null) { bad(inp, gridCellProblem(inp.value.trim(), aid, ex.lift, prog) || 'Each part needs sets x reps, like 3x5 @8 or 1x3 180, 3x5 75%'); return false; }
+        if (inp.value.trim()) gridCheckSay(inp, inp.value.trim(), aid, ex.lift, prog);
         op = { t: 'sets', wi: wi, di: d.idx, ei: x.idx, exId: x.key, sets: parsed, label: x.title + ', week ' + d.weekN };
       } else {
         var prog2 = progOf(aid);
@@ -2731,7 +2770,10 @@
     if (!text) return ex ? runMany(bgOps(prog, [{ r: r, c: c, sets: null }]), 'Clear ' + row.title + ', week ' + wn(prog, c)) : { ok: true, same: true };
     var rd = gridReadCell(text, S.aid, row.lift, prog);
     if (rd.why) return { ok: false, why: rd.why };
-    return runMany(bgOps(prog, [{ r: r, c: c, sets: rd.sets }]), row.title + ', week ' + wn(prog, c));
+    var res = runMany(bgOps(prog, [{ r: r, c: c, sets: rd.sets }]), row.title + ', week ' + wn(prog, c));
+    // Read and saved, but odd ("20x20"): said under the sheet with the cell's name (REV-C02).
+    if (rd.check && res && res.ok !== false) res.check = row.title + ', week ' + wn(prog, c) + ': ' + rd.check;
+    return res;
   }
   // The open cell: a box over it with the line as text. Enter writes it and goes down, Tab across, Esc leaves it as it was.
   // A line the reader isn't sure of stays open, marked, with the reason under the sheet.
@@ -2763,7 +2805,7 @@
         return false;
       }
       if (res && res.same) leave();
-      if (!(res && res.ok === false && !res.why)) bgMsg(null);
+      if (!(res && res.ok === false && !res.why)) bgMsg(res && res.check ? res.check : null);
       return true;
     };
     ta.addEventListener('input', function () { grow(); if (ta.classList.contains('is-bad')) { ta.classList.remove('is-bad'); ta.removeAttribute('aria-invalid'); } });
@@ -3278,6 +3320,7 @@
       if (typed.rx) {
         sets = team ? dsParseMaster(typed.rx, me.lift) : gridParseCell(typed.rx, ctx.aid, me.lift, prog);
         if (sets == null) { inp.classList.add('is-bad'); say(gridCellProblem(typed.rx, team ? null : ctx.aid, me.lift, team ? null : prog) || 'The sets need sets x reps, like 3x5 @8'); return; }
+        if (!team) gridCheckSay(inp, typed.rx, ctx.aid, me.lift, prog);
       }
       var ex = newExercise(me.lift, me.variant, me.exerciseName);
       ex.sets = sets;
@@ -3927,7 +3970,8 @@
       }) }; }) };
     }), setFields: null } };
     Store.update(function (st) { st.programTemplates = st.programTemplates || []; st.programTemplates.push(t); });
-    if (typeof persistAddTemplate === 'function') persistAddTemplate(t);
+    // REV-C09: said as saved only once the server has it; a failure takes it off again (persistAddTemplate) and says so.
+    if (typeof persistAddTemplate === 'function') Promise.resolve(persistAddTemplate(t)).then(function (ok) { if (!ok) { say('That template didn’t save. Try again'); if (typeof loadProgram === 'function') loadProgram(); } });
     say(s.name + ' is yours: a template. Change it, then assign it to a lifter');
     _dk.pbMode = 'templates'; _dk.pbTpl = t.id; S.over = false;
     if (typeof deskGo === 'function') deskGo('programs');
@@ -4271,6 +4315,6 @@
     listStatus: listStatus, crimson: crimson, pendingSuggestions: pendingSuggestions, seedAccessories: seedAccessories, isRest: isRest,
     gapTone: gapTone, gapWord: gapWord, setTone: setTone, dayMinutes: dayMinutes, daySummary: daySummary, weekEffort: weekEffort, stripModel: stripModel,
     pickerItems: pickerItems, pickerSearch: pickerSearch, splitTyped: splitTyped, normQ: normQ,
-    blockRows: blockRows, deloadSets: deloadSets, tsvParse: tsvParse, sheetLike: bgSheetLike, planEffort: planEffort, stepEffort: stepEffort, blockSum: blockSum, dueOf: dueOf
+    blockRows: blockRows, deloadSets: deloadSets, tsvParse: tsvParse, sheetLike: bgSheetLike, dateClash: dateClash, planEffort: planEffort, stepEffort: stepEffort, blockSum: blockSum, dueOf: dueOf
   };
 })();

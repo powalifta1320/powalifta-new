@@ -3125,6 +3125,52 @@ test('merge: key order and null vs missing are not changes', () => {
   const m = mergeProgramVersions(base, mine, theirs);
   eq(JSON.stringify(m.weeks[0].days[0].exercises[0].sets[1]), JSON.stringify(_set(base, 0, 0, 1)));
 });
+// REV-C10 / REV-L04 (10 Dec): a queued copy replayed into a replaced block grafted the old weeks in; on a plain clash
+// the hours-old queued value won; a later save that landed never cleared the queued copy (queued 105, saved 110 → 105).
+test('replay: same block unchanged sends as made; changed elsewhere merges, the newer value wins a clash; another block never merges', () => {
+  const base = Object.assign(_mp(), { rev: 4 });
+  const q = Object.assign(_cl(base), { _base: _cl(base) });
+  _set(q, 0, 0, 1).weight = 175;                                            // the queued edit
+  // 1. same block, unchanged since: sent as made
+  let r = programReplayPlan(q, Object.assign(_cl(base), { rev: 4 }));
+  eq(r.action, 'send');
+  // 2. same block, changed elsewhere on another value: both kept
+  const s2 = Object.assign(_cl(base), { rev: 6 }); _set(s2, 0, 1, 0).weight = 115;
+  r = programReplayPlan(q, s2);
+  eq(r.action, 'merge'); eq(_set(r.merged, 0, 0, 1).weight, 175); eq(_set(r.merged, 0, 1, 0).weight, 115);
+  // 3. same block, the same value changed elsewhere: the newer saved one is kept and the clash is listed (the user decides)
+  const s3 = Object.assign(_cl(base), { rev: 6 }); _set(s3, 0, 0, 1).weight = 165;
+  r = programReplayPlan(q, s3);
+  eq(r.action, 'conflict'); eq(r.conflicts.length, 1); eq(_set(r.merged, 0, 0, 1).weight, 165);
+  eq(_set(mergeProgramVersions(base, q, s3), 0, 0, 1).weight, 175, 'a live save (no opts) still keeps what the user just did');
+  // 4. another block (a template applied on the phone: new week ids): never merged
+  const tpl = { name: 'Template', rev: 7, weeks: [{ id: 'tw1', number: 1, days: [{ id: 'td1', name: 'A', exercises: [{ id: 'te1', lift: 'squat', sets: [{ id: 'ts1', weight: 60, reps: 5, rpe: 7 }] }] }] }] };
+  r = programReplayPlan(q, tpl);
+  eq(r.action, 'replaced'); eq(r.merged, undefined);
+  // 5. the row is gone (archived, replaced by another program): never re-inserted
+  eq(programReplayPlan(q, null).action, 'replaced');
+  eq(programReplayPlan(Object.assign(_cl(base), { _base: null }), null).action, 'send', 'a new program made offline still goes up');
+  // what it was, to re-apply by hand
+  const lines = programChangeLines(q._base, q);
+  eq(lines.length, 1); assert(/^Squat, week 1, Squat day: .*170kg.*→.*175kg/.test(lines[0]), lines[0]);
+});
+test('replay: a save that landed drops the copy queued before it in this page; a parked or older-page copy stays (REV-L04)', () => {
+  const keep = _readOutbox(), keepA = _readOutboxAttempts();
+  try {
+    _writeOutbox([]);
+    const t = Date.now();
+    _writeOutbox([
+      { key: 'program:P1', kind: 'program', payload: { id: 'P1', weeks: [] }, ts: t - 5 },                    // queued (105), then saved (110)
+      { key: 'program:P2', kind: 'program', payload: { id: 'P2', weeks: [] }, ts: t - 5, parked: 'replaced' },
+      { key: 'program:P3', kind: 'program', payload: { id: 'P3', weeks: [] }, ts: _PAGE_T0 - 1000 },          // from before this page opened
+      { key: 'bw:x', kind: 'bw', payload: {}, ts: t - 5 }]);
+    _supersedeQueuedProgram('P1', t); _supersedeQueuedProgram('P2', t); _supersedeQueuedProgram('P3', t);
+    eq(_readOutbox().map(e => e.key).join(','), 'program:P2,program:P3,bw:x');
+    _writeOutbox([{ key: 'program:P1', kind: 'program', payload: { id: 'P1' }, ts: t + 50 }]);               // queued after the save started
+    _supersedeQueuedProgram('P1', t);
+    eq(_readOutbox().length, 1, 'a newer queued copy stays');
+  } finally { _writeOutbox(keep); _writeOutboxAttempts(keepA); }
+});
 test('set patches: path, patch, apply', () => {
   const p = _mp();
   const wk = p.weeks[0], d = wk.days[0], e = d.exercises[0];
@@ -3822,6 +3868,70 @@ test('prescriptions: a back-off is from the top set, and a doubt never becomes a
     ['3x1 Hold: 60s', '1x5 AMRAP: yes', '4x4 @8 Cluster: 2+2', '3x8 @7'].forEach(t => eq(cell(t).why, '', t));
     ['3x5 @8', '4x6 70-75%', '3x8 2 RIR', '3x5 RIR 1-2', '3x5 140-145kg', '3x5 225lb', '4x3 160 @8 tempo 3-1-0 paused 2s + chains 20kg', '3x5 @7-8', '5 sets of 5 @7', '3x5 140 @8 tempo 3-1-0 · Bar: SSB', '@ 180kg']
       .forEach(t => eq(parsePrescription(t, 'kg').doubt.length, 0, t));
+  });
+});
+// REV-C02 (10 Dec): "140x5" was 20 sets of 5 with no load, "5x140" 5 sets of 140 reps, saved without a word.
+// The rule: sets 1-20, reps 1-50; a number with a unit beside the x, or a bare one over 30 before it / over 50
+// after it with a small one on the other side, is the load. Odd but possible ("20x20") is kept and marked;
+// past the limits (sets > 20, reps > 50, load > 600 kg / 1,320 lb) never saves.
+test('prescriptions: load x reps is a load, the limits refuse, an odd one is marked (REV-C02)', () => {
+  _sfUnit('kg', () => {
+    const P = (t, u) => parsePrescription(t, u || 'kg');
+    const is = (t, sets, reps, kg, u) => { const p = P(t, u); eq(p.doubt.length, 0, t + ' no doubt'); eq(p.sets, sets, t + ' sets'); eq(p.reps, reps, t + ' reps'); if (kg == null) eq(p.kg, null, t + ' no load'); else close(p.kg, kg, 0.01); };
+    is('140x5', 1, 5, 140); is('140x5 @8', 1, 5, 140); is('142.5x3', 1, 3, 142.5); is('5x140', 1, 5, 140); is('100x3', 1, 3, 100);
+    is('140kg x5', 1, 5, 140); is('140 kg x 5', 1, 5, 140); is('5x140kg', 1, 5, 140); is('5 x 140 kg', 1, 5, 140);
+    is('315lb x5', 1, 5, 315 * KG_PER_LB); is('315x5', 1, 5, 315 * KG_PER_LB, 'lbs');
+    is('140x5x3', 3, 5, 140); is('3x5x140', 3, 5, 140); is('140kg x5 x3', 3, 5, 140); is('3x5 @140', 3, 5, 140); is('140 3x5', 3, 5, 140); is('3x5 140', 3, 5, 140);
+    eq(P('140x5 @8').rpe, 8); eq(P('3x5 @140 tempo 3-1-0').fields.tempo, '3-1-0');
+    is('3x5', 3, 5, null); is('10x10', 10, 10, null); is('5x30', 5, 30, null);
+    eq(P('10x10').check.length, 0); eq(P('3x5 140kg').check.length, 0);
+    // Odd but possible: read as written, marked.
+    ['20x20', '3x40', '15x12', '12x10 60kg'].forEach(t => { const p = P(t); eq(p.doubt.length, 0, t); assert(p.check.length === 1 && /: check/.test(p.check[0]), t + ' is marked'); });
+    assert(/Read as 20 sets of 20: check\. If 20 is the load, write 1x20 20kg/.test(P('20x20').check[0]), P('20x20').check[0]);
+    // Past the limits: refused with the cell marked, never saved.
+    const cell = (t) => gridReadCell(t, null, 'squat', { weeks: [] });
+    ['25x5', '30x60', '21x3', '3x5 700kg', '1x1 650', '3x5 @11', '3x5 @0.5'].forEach(t => { const r = cell(t); assert(r.sets === null && !!r.why, t + ' refused: ' + r.why); });
+    assert(/1x5 25kg/.test(cell('25x5').why), 'the reason says how to write it');
+    const g = cell('140x5'); eq(g.why, ''); eq(g.sets.length, 1); eq(g.sets[0].weight, 140); eq(g.sets[0].reps, 5); eq(gridCellText({ sets: g.sets }), '1x5 140kg');
+    const g2 = cell('20x20'); eq(g2.why, ''); eq(g2.sets.length, 20); assert(/: check/.test(g2.check), 'the grid marks it');
+    eq(cell('3x5 @8').check, '');
+  });
+  _sfUnit('lbs', () => {
+    assert(gridReadCell('3x5 1400lb', null, 'squat', null).sets === null, 'over 1,320 lb refused');
+    const r = gridReadCell('315x5', null, 'squat', null); eq(r.sets.length, 1); eq(gridCellText({ sets: r.sets }), '1x5 315lb');
+  });
+});
+test('prescriptions: every form the grid writes reads back as written (REV-C02)', () => {
+  ['kg', 'lbs'].forEach(u => _sfUnit(u, () => {
+    const loads = u === 'kg' ? [0, 20, 60, 142.5, 300, 600] : [0, 45, 135, 315, 1320];
+    let n = 0;
+    [1, 2, 5, 10, 12, 20].forEach(count => [1, 3, 5, 10, 12, 20, 30, 50].forEach(reps => loads.forEach(ld => [null, 8, 7.5].forEach(rpe => {
+      const kg = u === 'lbs' ? ld * KG_PER_LB : ld;
+      const sets = Array.from({ length: count }, () => newSet(kg, reps, rpe));
+      const txt = gridCellText({ sets });
+      const r = gridReadCell(txt, null, 'squat', { weeks: [] });
+      eq(r.why, '', txt); eq(gridCellText({ sets: r.sets }), txt, 'round trip ' + txt); n++;
+    }))));
+    const more = [[{ pct: 75, weight: 0, reps: 5 }], [{ pct: 70, pctHi: 75, weight: 0, reps: 3 }], [{ weight: 100, weightHi: 110, reps: 5, rpe: 8 }], [{ weight: 100, reps: 8, rpe: 8, rir: true }]];
+    more.forEach(sets => { const txt = gridCellText({ sets }); const r = gridReadCell(txt, null, 'squat', { weeks: [] }); eq(r.why, '', txt); eq(gridCellText({ sets: r.sets }), txt, txt); });
+    assert(n > 500, 'forms tried: ' + n);
+  }));
+});
+test('import: load x reps lines and cells, the limits and the marks (REV-C02)', () => {
+  _sfUnit('kg', () => {
+    const r = parseProgramSheet('Day 1\nSquat 140x5\nBench 140 3x5\nDeadlift 180kg x3\nLeg press 20x20\nRow 25x5', { unit: 'kg' });
+    const ex = r.weeks[0].days[0].exercises;
+    eq(ex[0].sets.length, 1); eq(ex[0].sets[0].weight, 140); eq(ex[0].sets[0].reps, 5);
+    eq(ex[1].lift, 'bench'); eq(ex[1].sets.length, 3); eq(ex[1].sets[0].weight, 140);
+    eq(ex[2].sets[0].weight, 180); eq(ex[2].sets[0].reps, 3);
+    eq(ex[3].sets.length, 20); assert(r.unsure.some(u => u.check && /20 sets of 20/.test(u.why)), 'the odd line is listed');
+    eq(ex.length, 4); assert(r.unsure.some(u => u.exercise === -1 && /25 sets/.test(u.why)), 'past the limit: left out and listed');
+    const w = parseProgramSheet('Exercise\tWeek 1\tWeek 2\nSquat\t3x5 @7\t140x5\nBench\t5x100kg\t3x5x100', { unit: 'kg' });
+    const sq2 = w.weeks[1].days[0].exercises[0].sets;
+    eq(sq2.length, 1); eq(sq2[0].weight, 140); eq(sq2[0].reps, 5);
+    eq(w.weeks[0].days[0].exercises[1].sets[0].weight, 100); eq(w.weeks[0].days[0].exercises[1].sets.length, 1); eq(w.weeks[1].days[0].exercises[1].sets.length, 3);
+    const c = parseProgramSheet('Exercise,Sets,Reps,Load\nSquat,30,5,140\nBench,3,5,100', { unit: 'kg' });
+    eq(c.weeks[0].days[0].exercises.length, 1); eq(c.weeks[0].days[0].exercises[0].lift, 'bench'); assert(c.unsure.some(u => /more than 20/.test(u.why)), 'a Sets column past 20 is listed');
   });
 });
 test('import: every part of a line, and a doubt is listed with the coach\'s words kept', () => {
@@ -6046,7 +6156,19 @@ test('weigh-in date: tomorrow is refused, today and the past are fine', () => {
   {
     const keep = Store.get();
     Store.set(Object.assign({}, keep, { athletes: [{ id: 'ath-lou', name: 'Lou Reyes' }] }));
-    eq(programSlotTakenText({ athleteId: 'ath-lou' }, {}), 'Lou already has a program of their own, so yours wasn\'t saved and Lou doesn\'t see it. Saving over it needs a database update that isn\'t on yet.');
+    eq(programSlotTakenText({ athleteId: 'ath-lou' }, { notReady: true }), 'Lou already has a program of their own, so yours wasn\'t saved and Lou doesn\'t see it. Saving over it needs a database update that isn\'t on yet.');
+    // REV-C07: the update is named only when it is the reason; a lifter who just left is said as that.
+    eq(programSlotTakenText({ athleteId: 'ath-lou' }, {}), 'Lou already has a program of their own, so yours wasn\'t saved and Lou doesn\'t see it.');
+    eq(programSlotTakenText({ athleteId: 'ath-lou' }, { notYourLifter: true }), 'Lou is not your lifter any more, so the server refused this save. Nothing reached Lou.');
+    const R = (e) => programRefusalText({ athleteId: 'ath-lou' }, e);
+    eq(R({ code: '42501', message: 'new row violates row-level security policy' }), 'Lou is not your lifter any more, so the server refused this save. Nothing reached Lou.');
+    eq(R({ status: 403, message: 'permission denied' }), 'Lou is not your lifter any more, so the server refused this save. Nothing reached Lou.');
+    assert(/lifter limit is reached/.test(R({ code: 'P0001', message: 'Athlete limit reached for your plan' })), 'seat limit');
+    assert(/^Lou's block was replaced on another device/.test(R({ blockReplaced: true })), 'replaced elsewhere');
+    eq(R({ code: '23514', message: 'check constraint "weeks_shape" failed' }), 'The server refused this save: check constraint "weeks_shape" failed. Nothing was saved.');
+    // Truly offline or busy: '' (queued, said as No connection).
+    eq(R(new TypeError('Failed to fetch')), ''); eq(R({ message: 'TypeError: Load failed' }), ''); eq(R({ status: 503, message: 'busy' }), ''); eq(R({ code: '08006', message: 'x' }), ''); eq(R({ status: 504, code: '57014', message: 'canceling statement due to statement timeout' }), '');
+    eq(R({ message: 'Could not save the program: it kept changing. Try again' }), '');
     assert(/can't be kept as a past block yet/.test(programSlotTakenText({ athleteId: 'ath-lou' }, { needsArchive: true })), 'needs_archive says why');
     assert(/^This lifter /.test(programSlotTakenText({ athleteId: 'nobody' }, {})), 'no name: "This lifter"');
     assert(!/Saved/.test(programSlotTakenText({ athleteId: 'ath-lou' }, {})), 'never says Saved');
@@ -13210,6 +13332,26 @@ group('the spreadsheets coaches have, pasted (parseProgramSheet, WIDE-C02)');
     const b = P('Week\tDay\tExercise\tSets\tReps\tLoad\tRPE\n1\t1\tSquat\t3\t5\t140\t7\n1\t2\tBench\t4\t5\t100\t7\n2\t1\tSquat\t3\t5\t142.5\t7.5\n2\t2\tBench\t4\t5\t102.5\t7.5');
     eq(shape(b), 'W1:Day 1=Competition squat 3x5|Day 2=Competition bench 4x5 / W2:Day 1=Competition squat 3x5|Day 2=Competition bench 4x5');
   });
+  test('REV-C03: an exercise with its weeks blank is not a day; a Notes row is left out and said', () => {
+    const r = P('Exercise\tWeek 1\tWeek 2\nDay 1\t\t\nSquat\t3x5 @7\t3x5 @8\nLeg press\t\t\nBench\t4x5 @7\t4x5 @8\nNotes\tgo light\tfeel it out\nDeadlift\t3x3 @8\t\nUpper\t\t\nOHP\t3x8 @7\t3x8 @7');
+    eq(shape(r), 'W1:Day 1=Competition squat 3x5+Competition bench 4x5+Competition deadlift 3x3|Upper=Overhead press 3x8 / W2:Day 1=Competition squat 3x5+Competition bench 4x5|Upper=Overhead press 3x8');
+    assert(r.warnings.some(w => /^Leg press: nothing written/.test(w)), r.warnings.join(' | '));
+    assert(r.warnings.some(w => /^Notes row left out/.test(w)), 'the Notes row is said');
+    const d = P('Exercise\tWeek 1\tWeek 2\nMonday\t\t\nSquat\t3x5\t3x5\nHeavy day\t\t\nBench\t3x5\t3x5\nLower:\t\t\nRDL\t3x8\t3x8');
+    eq(d.weeks[0].days.map(x => x.name).join(','), 'Monday,Heavy day,Lower');
+  });
+  test('REV-C04: a semicolon CSV with decimal commas (a German Excel export)', () => {
+    const r = P('Exercise;Week 1;Week 2;Week 3\nTag 1;;;\nKniebeuge squat;3x5 72,5%;3x5 75%;3x4 77,5%\nBench;4x5 @7,5;4x5 @8;4x4 @8,5\nDeadlift;3x3 142,5kg;3x3 145kg;2x3 150kg');
+    eq(r.layout, 'weeks-across'); eq(r.stats.weeks, 3);
+    const w1 = r.weeks[0].days[0].exercises;
+    eq(w1[0].sets.length, 3); eq(w1[0].sets[0].pct, 72.5); eq(r.weeks[2].days[0].exercises[0].sets[0].pct, 77.5);
+    eq(w1[1].sets[0].rpe, 7.5); eq(r.weeks[2].days[0].exercises[1].sets[0].rpe, 8.5);
+    eq(w1[2].sets[0].weight, 142.5);
+    const c = P('Week;Day;Exercise;Sets;Reps;Load;RPE\n1;1;Squat;3;5;142,5;7,5\n2;1;Squat;3;5;145;8');
+    eq(c.layout, 'columns'); eq(c.stats.weeks, 2); eq(c.weeks[0].days[0].exercises[0].sets[0].weight, 142.5); eq(c.weeks[0].days[0].exercises[0].sets[0].rpe, 7.5);
+    eq(P('Day 1\nSquat 1x3 @8; 3x3 -10%').layout, 'lines', 'a lone semicolon in a line is still a part');
+    eq(P('Exercise\tWeek 1\nSquat\t1x3 @8,3x5 75%').weeks[0].days[0].exercises[0].sets.length, 4, 'a comma before a scheme still splits parts');
+  });
   test('the importer\'s own sample grid (import-core SAMPLES.grid) reads through the paste box too', () => {
     const r = P(ImportCore.SAMPLES.grid.text);
     eq(r.stats.weeks, 4); eq(r.weeks[0].days.length, 2); eq(r.weeks[0].days[0].exercises[0].sets.length, 4);
@@ -13227,6 +13369,19 @@ group('the coach dates a day, a sheet pasted into the grid (desk-program.js, WID
     eq(DP.mutate(w, { t: 'dateDay', wi: 0, di: 0, dayId: 'd1', date: null }), true);
     eq('scheduledDate' in w[0].days[0], false);
     eq(DP.mutate(w, { t: 'dateDay', wi: 0, di: 0, dayId: 'gone', date: '2026-12-12' }), false, 'a day that moved is refused');
+  });
+  test('REV-C05: one day per date; a date another day holds is refused unless they swap', () => {
+    const w = [{ number: 1, days: [{ id: 'd1', name: 'Day 1', scheduledDate: '2026-12-14', exercises: [] }, { id: 'd2', name: 'Day 2', scheduledDate: '2026-12-16', exercises: [] }] },
+      { number: 2, days: [{ id: 'd3', name: 'Day 1', exercises: [] }] }];
+    eq(DP.dateClash(w, 'd2', '2026-12-14').D.id, 'd1'); eq(DP.dateClash(w, 'd1', '2026-12-14'), null);
+    eq(DP.mutate(w, { t: 'dateDay', wi: 0, di: 1, dayId: 'd2', date: '2026-12-14' }), false, 'refused: Day 1 is on it (the lifter pinned it)');
+    eq(w[0].days[1].scheduledDate, '2026-12-16'); eq(w[0].days[0].scheduledDate, '2026-12-14');
+    eq(DP.mutate(w, { t: 'dateDay', wi: 1, di: 0, dayId: 'd3', date: '2026-12-14' }), false, 'a day of another week too');
+    eq(DP.mutate(w, { t: 'dateDay', wi: 0, di: 1, dayId: 'd2', date: '2026-12-14', swap: { dayId: 'd1', date: '2026-12-16' } }), true);
+    eq(w[0].days[1].scheduledDate, '2026-12-14'); eq(w[0].days[0].scheduledDate, '2026-12-16');
+    eq(DP.mutate(w, { t: 'dateDay', wi: 1, di: 0, dayId: 'd3', date: '2026-12-16', swap: { dayId: 'd1', date: null } }), true);
+    eq('scheduledDate' in w[0].days[0], false, 'the other day to no date');
+    eq(DP.mutate(w, { t: 'dateDay', wi: 0, di: 0, dayId: 'd1', date: '2026-12-14', swap: { dayId: 'zz', date: null } }), false, 'a swap with the wrong day is refused');
   });
   test('a whole sheet pasted into the grid is told apart from cells', () => {
     eq(DP.sheetLike('Exercise\tWeek 1\tWeek 2\nSquat\t3x5 @7\t3x5 @8'), true);

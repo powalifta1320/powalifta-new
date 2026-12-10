@@ -1516,7 +1516,9 @@
         var name = inp.value.trim();
         if (!name) { inp.focus(); return; }
         go.setAttribute('aria-busy', 'true');
-        Promise.resolve(saveProgramAsTemplate(prog, name)).then(function () {
+        Promise.resolve(saveProgramAsTemplate(prog, name)).then(function (t) {
+          // REV-C09: null = the server didn't take it (persistAddTemplate said why): the sheet stays, Save template again.
+          if (!t) { go.removeAttribute('aria-busy'); return; }
           close();
           if (typeof toastAction === 'function') toastAction('Saved as a template', 'See it', toTemplates); else if (typeof toast === 'function') toast('Template saved');
         }, function () { go.removeAttribute('aria-busy'); if (typeof toast === 'function') toast('That didn’t save. Try again'); });
@@ -1634,7 +1636,7 @@
     var w = cpDeleteProgramWords(prog, a.name, typeof programHasTraining === 'function' && programHasTraining(prog));
     return openDeleteSheet(Object.assign(w, {
       face: a.name ? { name: a.name, avatarUrl: a.avatarUrl } : null,
-      onGo: async function () { if (typeof deleteProgram !== 'function') return false; await deleteProgram({ confirmed: true, athleteId: aid }); return true; }
+      onGo: async function () { if (typeof deleteProgram !== 'function') return false; return (await deleteProgram({ confirmed: true, athleteId: aid })) !== false; }
     }));
   }
   // Delete template from a template's sheet: asked over it (Keep goes back to it), and both close on Delete.
@@ -1643,7 +1645,8 @@
     return openDeleteSheet(Object.assign(w, {
       onGo: async function () {
         Store.update(function (s) { s.programTemplates = (s.programTemplates || []).filter(function (x) { return x.id !== t.id; }); });
-        if (typeof persistDeleteTemplate === 'function') persistDeleteTemplate(t.id);
+        // REV-C09: the sheet closes only once the server has deleted it; a refusal puts it back and says so.
+        if (typeof persistDeleteTemplate === 'function') return !!(await persistDeleteTemplate(t.id, t));
         return true;
       },
       onDone: onDone

@@ -2743,7 +2743,8 @@ function dkSetAthletes(p, redraw) {
     rv.addEventListener('click', async function () {
       if (!rv.dataset.armed) { rv.dataset.armed = '1'; rv.querySelector('.dk-btn-l').textContent = 'Revoke?'; setTimeout(function () { if (rv.isConnected) { delete rv.dataset.armed; rv.querySelector('.dk-btn-l').textContent = 'Revoke'; } }, 2600); return; }
       Store.update(function (s) { s.invites = s.invites.filter(function (x) { return x.code !== i.code; }); });
-      if (typeof persistDeleteInvite === 'function') { try { await persistDeleteInvite(i.code); } catch (e) {} }
+      // REV-C09: a revoke the server didn't take puts the invite back (persistDeleteInvite) and says so.
+      if (typeof persistDeleteInvite === 'function') { try { if (await persistDeleteInvite(i.code, i)) toast('Invite ' + i.code + ' revoked'); } catch (e) {} }
       if (redraw) redraw();
     });
     acts.appendChild(rv);
@@ -5239,6 +5240,7 @@ function dkBxCommit(box, inp, noHistory) {
   var parsed = text ? gridParseCell(text, o.aid, ex.lift, prog) : [];
   if (parsed == null) { inp.classList.add('is-bad'); dkTip(inp.parentNode, gridCellProblem(text, o.aid, ex.lift, prog) || 'Each part needs sets x reps, like 3x5 @8 or 1x3 180, 3x5 75%'); return false; }
   inp.classList.remove('is-bad');
+  if (text) gridCheckSay(inp, text, o.aid, ex.lift, prog);
   if (!noHistory) dkPbRemember(prog, exTitle(ex) + ', week ' + (prog.weeks[W].number || W + 1));
   Store.update(function (s) {
     var p = s.programs.find(function (x) { return x.id === prog.id; });
@@ -5411,6 +5413,7 @@ function dkBxAddRow(box, wi, di) {
     var sets = rx ? gridParseCell(rx, o.aid, me.lift, prog) : [];
     if (sets == null) { inp.classList.add('is-bad'); dkTip(row, gridCellProblem(rx, o.aid, me.lift, prog) || 'The sets need sets x reps, like 3x5 @8'); return; }
     inp.classList.remove('is-bad');
+    if (rx) gridCheckSay(inp, rx, o.aid, me.lift, prog);
     dkPbRemember(prog, 'Add ' + name);
     var ex = newExercise(me.lift, me.variant, me.exerciseName);
     ex.sets = sets;
@@ -5765,7 +5768,7 @@ function dkPaintTemplate() {
   del.addEventListener('click', async function () {
     if (!confirm('Delete template "' + (tpl.name || 'Template') + '"?')) return;
     Store.update(function (s) { s.programTemplates = s.programTemplates.filter(function (x) { return x.id !== tpl.id; }); });
-    await persistDeleteTemplate(tpl.id);
+    if (!(await persistDeleteTemplate(tpl.id, tpl))) { loadProgram(); return; }   // still on the server: still here (REV-C09)
     _dk.pbTpl = null;
     loadProgram();
   });

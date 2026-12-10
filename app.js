@@ -3425,22 +3425,19 @@ function persistProgram(programId) { if (typeof window.deskOnPersist === 'functi
     _progSaving[programId] = (_progSaving[programId] || 0) + 1;   // the live merge reads this too
     _progSaveSay(programId, 'saving');
     let ok = true, refused = false;
-    try { await upsertProgramAsking(prog, { auto: true }); }
+    const t0 = Date.now();
+    try { await upsertProgramAsking(prog, { auto: true }); _supersedeQueuedProgram(programId, t0); }
     catch (e) {
       ok = false;
       console.error('persistProgram', e);
-      // WALK2-F1: the lifter's one program slot holds their own program and the server can't make room yet. Retrying
-      // can't help, so it is not queued as "no connection": the coach is told what happened, and the save state says
-      // so (the desk's "Saved" line reads it). Their block stays on this screen; saving again retries.
-      if (DB.isSlotTaken && DB.isSlotTaken(e)) {
-        refused = true;
-        _progSaveWhy[programId] = programSlotTakenText(prog, e);
-        if (!e.quiet) toast(_progSaveWhy[programId]);
-      } else {
-      // The copy carries the version it was edited from, so the replay can merge instead of overwrite.
-      _enqueueOutbox('program', Object.assign({}, prog, { _base: (DB.programBase && DB.programBase(prog.id)) || prog._base || null }), 'program:' + prog.id);
-      _askCodeIfRefused(e).then((asked) => { if (!asked) toast('No connection: saved on this device, will sync'); });   // two-factor turned on elsewhere: the code instead
-      }
+      // WALK2-F1, REV-C07: a refusal a retry can't fix (the slot is the lifter's own and the coach said Cancel or the
+      // server can't make room, the lifter left, the block was replaced elsewhere, the server said no) is not queued as
+      // "no connection": the true reason is said (not again after a Cancel on a typing-pause save: e.quiet) and the
+      // save state carries it (the desk's "Saved" line reads it). The work stays on this screen; saving again retries.
+      // Otherwise the copy is queued with the version it was edited from, so the replay can merge instead of overwrite.
+      if (DB.isSlotTaken && DB.isSlotTaken(e)) e.slotTaken = true;
+      const f = await _programSaveFailed(prog, e);
+      if (f.refused) { refused = true; _progSaveWhy[programId] = f.why; }
     } finally {
       if (!--_progSaving[programId]) delete _progSaving[programId];
     }
@@ -3475,36 +3472,72 @@ function programSlotTakenText(prog, e) {
   if (me && prog && prog.athleteId === me.id) return 'This program wasn\'t saved: your account already has one (from another device or your coach). Reload to see it.';
   const a = ((typeof Store !== 'undefined' && Store.get().athletes) || []).find(x => x && prog && x.id === prog.athleteId);
   const name = a && a.name ? String(a.name).trim().split(/\s+/)[0] : 'This lifter';
+  if (e && e.notYourLifter) return name + ' is not your lifter any more, so the server refused this save. Nothing reached ' + name + '.';
   if (e && e.needsArchive) return name + ' has training logged in a program of their own, and it can\'t be kept as a past block yet, so yours wasn\'t saved. Nothing reached ' + name + '.';
   // REV-S01: the coach was asked and said Cancel, or no one was there to ask (a queued save).
   const own = e && e.ownName ? ' "' + String(e.ownName).slice(0, 60) + '"' : '';
   if (e && e.declined) return 'Not sent. ' + name + ' keeps their own program' + own + '.';
   if (e && e.needsConfirm) return name + ' has their own program' + own + ', so yours wasn\'t sent. Save it again to choose.';
-  return name + ' already has a program of their own, so yours wasn\'t saved and ' + name + ' doesn\'t see it. Saving over it needs a database update that isn\'t on yet.';
+  return name + ' already has a program of their own, so yours wasn\'t saved and ' + name + ' doesn\'t see it.' + (e && e.notReady ? ' Saving over it needs a database update that isn\'t on yet.' : '');
+}
+// REV-C07: why a program save was refused for good, in true words, or '' when a retry may work (no connection, a
+// timeout, the server busy). Pure: tested. The two-factor code (an aal1 session) is asked before this is said.
+function programRefusalText(prog, e) {
+  if (!e) return '';
+  const code = String(e.code || ''), msg = String(e.message || ''), status = Number(e.status) || 0;
+  const me = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+  const own = !!(me && prog && prog.athleteId === me.id);
+  const a = ((typeof Store !== 'undefined' && Store.get().athletes) || []).find(x => x && prog && x.id === prog.athleteId);
+  const name = a && a.name ? String(a.name).trim().split(/\s+/)[0] : 'This lifter';
+  if (e.slotTaken) return programSlotTakenText(prog, e);
+  if (e.blockReplaced) return own ? 'This program was replaced on another device since you opened it, so this edit wasn\'t saved. Reload to see it.'
+    : name + '\'s block was replaced on another device since you opened it, so this edit wasn\'t saved. Reload to see the new one.';
+  if (/athlete.?limit|lifter.?limit|seat limit|roster limit/i.test(msg)) return 'Your plan\'s lifter limit is reached, so the server refused this save. Nothing reached ' + name + '.';
+  if (writeRefusedByPolicy(e)) return own ? 'The server refused this save: this account can\'t change this program any more. Reload to see it.'
+    : name + ' is not your lifter any more, so the server refused this save. Nothing reached ' + name + '.';
+  if (status >= 500 || status === 408 || status === 429 || /^(08|53|57|58)/.test(code)) return '';
+  if (!code && !status) return '';   // a fetch that never got an answer
+  if (/failed to fetch|network|timed? ?out|offline|load failed/i.test(msg)) return '';
+  return 'The server refused this save' + (msg ? ': ' + msg.slice(0, 140) : '') + '. Nothing was saved.';
+}
+// A program save that failed: queued when a retry may work (and said as "No connection"), refused with its true reason
+// when it can't (REV-C07). → { queued, refused, why }.
+async function _programSaveFailed(prog, e) {
+  const queue = () => _enqueueOutbox('program', Object.assign({}, prog, { _base: (DB.programBase && DB.programBase(prog.id)) || prog._base || null }), 'program:' + prog.id);
+  const fixed = programRefusalText(prog, e);
+  if (!fixed) { queue(); toast('No connection: saved on this device, will sync'); return { queued: true }; }
+  if (!e.slotTaken && !e.blockReplaced && writeRefusedByPolicy(e)) {
+    queue();   // an aal1 session of a two-factor account: the code is asked in place, then the queue goes up
+    if (await _askCodeIfRefused(e)) return { queued: true };
+    _writeOutbox(_readOutbox().filter(x => x.key !== 'program:' + prog.id)); _releaseQueueIfEmpty();
+  }
+  if (!e.quiet) toast(fixed);   // e.quiet: a typing-pause save after the coach said Cancel (REV-S01)
+  return { refused: true, why: fixed };
 }
 // One program saved now (not after the typing pause), with the same truthful outcome as persistProgram: saved, queued
 // for when the connection is back, or refused with the reason (WALK2-F1: the coach paths said "Saved on this device"
 // without queueing it, or nothing at all). Resolves { ok, refused, tookSlot }.
-async function saveProgramNow(prog) {
+async function saveProgramNow(prog, opts) {
   if (window._demoMode || !prog || !prog.id) return { ok: true };
   _progSaveSay(prog.id, 'saving');
   try {
-    const r = await upsertProgramAsking(prog);
+    const t0 = Date.now();
+    const r = await upsertProgramAsking(prog, { sheetOpts: opts && opts.sheetOpts });
+    _supersedeQueuedProgram(prog.id, t0);
     delete _progSaveWhy[prog.id];
     _progSaveSay(prog.id, 'saved');
     return { ok: true, tookSlot: (r && r.tookSlot) || null };
   } catch (e) {
     console.error('saveProgramNow', e);
-    if (DB.isSlotTaken && DB.isSlotTaken(e)) {
-      _progSaveWhy[prog.id] = programSlotTakenText(prog, e);
+    if (DB.isSlotTaken && DB.isSlotTaken(e)) e.slotTaken = true;
+    const f = await _programSaveFailed(prog, e);
+    if (f.refused) {
+      _progSaveWhy[prog.id] = f.why;
       _progSaveSay(prog.id, 'refused');
-      toast(_progSaveWhy[prog.id]);
-      return { ok: false, refused: true };
+      return { ok: false, refused: true, why: f.why };
     }
-    _enqueueOutbox('program', Object.assign({}, prog, { _base: (DB.programBase && DB.programBase(prog.id)) || prog._base || null }), 'program:' + prog.id);
     _progSaveSay(prog.id, 'failed');
-    _askCodeIfRefused(e).then((asked) => { if (!asked) toast('No connection: saved on this device, will sync'); });
-    return { ok: false };
+    return { ok: false, queued: true };
   }
 }
 window.saveProgramNow = saveProgramNow;
@@ -3513,7 +3546,7 @@ window.saveProgramNow = saveProgramNow;
 // their past blocks." Send saves again with { takeSlot }; Cancel refuses the save (e.declined). One question at a
 // time per lifter: a save made while it is open waits for the same answer. Nothing moves before Send.
 const _slotAsking = {};
-function askTakeSlot(prog, e) {
+function askTakeSlot(prog, e, sheetOpts) {
   const aid = prog && prog.athleteId;
   if (_slotAsking[aid]) return _slotAsking[aid];
   const a = ((typeof Store !== 'undefined' && Store.get().athletes) || []).find(x => x && x.id === aid);
@@ -3521,7 +3554,7 @@ function askTakeSlot(prog, e) {
   const own = e && e.ownName ? ' "' + String(e.ownName).slice(0, 60) + '"' : '';
   _slotAsking[aid] = new Promise((resolve) => {
     uiActionSheet(name + ' has their own program' + own + '.', [{ label: 'Send', onClick: () => resolve(true) }],
-      { sub: 'Sending yours moves theirs to their past blocks.', onClose: () => setTimeout(() => resolve(false), 0) });
+      Object.assign({}, sheetOpts || {}, { sub: 'Sending yours moves theirs to their past blocks.', onClose: () => setTimeout(() => resolve(false), 0) }));
   }).finally(() => { delete _slotAsking[aid]; });
   return _slotAsking[aid];
 }
@@ -3529,18 +3562,34 @@ window.askTakeSlot = askTakeSlot;
 // DB.upsertProgram, asking first when the lifter's own program holds the slot. Resolves as DB.upsertProgram does
 // ({ tookSlot: { blockId, ownName } } when the coach said Send); throws e.declined when they said Cancel.
 // opts.auto (the typing-pause save): after a Cancel it doesn't ask again (e.quiet); a save the coach makes does.
+// opts.sheetOpts: the question's sheet options (Ask AI's insert passes { veilCls: 'is-over-ai' }: above its panel).
 const _slotDeclined = {};
 async function upsertProgramAsking(prog, opts) {
   try { return await DB.upsertProgram(prog); }
   catch (e) {
     if (!(e && e.needsConfirm)) throw e;
     if (opts && opts.auto && _slotDeclined[prog.athleteId]) { e.declined = true; e.quiet = true; throw e; }
-    if (!(await askTakeSlot(prog, e))) { _slotDeclined[prog.athleteId] = true; e.declined = true; throw e; }
+    if (!(await askTakeSlot(prog, e, opts && opts.sheetOpts))) { _slotDeclined[prog.athleteId] = true; e.declined = true; throw e; }
     delete _slotDeclined[prog.athleteId];
     return DB.upsertProgram(prog, { takeSlot: true });
   }
 }
 window.upsertProgramAsking = upsertProgramAsking;
+// REV-L04: a save of the whole program that landed carries every edit this page made before it started, so a copy of
+// the same program queued earlier in this page's life is superseded and dropped: its replay would put the old value
+// back. A copy queued before this page opened (its edits aren't in this page's program) or one parked for the user to
+// decide (REV-C10) stays.
+const _PAGE_T0 = Date.now();
+function _supersedeQueuedProgram(id, startedAt) {
+  if (!id) return;
+  const key = 'program:' + id;
+  const q = _readOutbox();
+  const keep = q.filter(e => !(e && e.key === key && !e.parked && e.ts >= _PAGE_T0 && e.ts <= startedAt));
+  if (keep.length === q.length) return;
+  _writeOutbox(keep);
+  const a = _readOutboxAttempts(); if (!keep.some(e => e.key === key)) { delete a[key]; _writeOutboxAttempts(a); }
+  _releaseQueueIfEmpty(); _refreshConnBanner();
+}
 // Send every waiting program save now (the app is being left: 9 Dec audit WIDE-B30).
 function flushProgramSaves() {
   Object.keys(_persistTimers).forEach(k => {
@@ -3589,8 +3638,12 @@ function _mergeV(b, m, t) {
   if (b !== _NOBASE) { if (_deq(b, m)) return t; if (_deq(b, t)) return m; }
   if (Array.isArray(m) && Array.isArray(t)) return _mergeA(Array.isArray(b) ? b : _NOBASE, m, t);
   if (_isPlainObj(m) && _isPlainObj(t)) return _mergeO(_isPlainObj(b) ? b : _NOBASE, m, t);
-  return m;   // both changed one value: this device's edit wins (never silently: it's what the user just did)
+  // Both changed one value: this device's edit wins when it is what the user just did (a live save). A replay of a
+  // queued copy (_mergeHow.theirsWins, REV-C10) keeps the newer saved value and lists the clash for the user to decide.
+  if (_mergeHow) { _mergeHow.conflicts.push({ mine: m, theirs: t }); if (_mergeHow.theirsWins) return t; }
+  return m;
 }
+let _mergeHow = null;
 function _mergeO(b, m, t) {
   const out = {};
   const keys = Object.keys(m).concat(Object.keys(t).filter(k => !(k in m)));
@@ -3653,10 +3706,68 @@ function _mergeA(b, m, t) {
   return out;
 }
 // base / mine / theirs: { name, weeks, maxes }. base null = unknown (keeps everything either side has).
-function mergeProgramVersions(base, mine, theirs) {
+// opts (REV-C10): { theirsWins, conflicts: [] } — a clash keeps theirs and is listed in opts.conflicts.
+function mergeProgramVersions(base, mine, theirs, opts) {
   const pick = (p) => ({ name: (p && p.name) || '', weeks: (p && p.weeks) || [], maxes: (p && p.maxes) || null });
-  const out = _mergeV(base ? pick(base) : _NOBASE, pick(mine), pick(theirs));
-  return JSON.parse(JSON.stringify(out));
+  const prev = _mergeHow;
+  _mergeHow = opts ? { theirsWins: !!opts.theirsWins, conflicts: opts.conflicts || [] } : null;
+  try {
+    const out = _mergeV(base ? pick(base) : _NOBASE, pick(mine), pick(theirs));
+    return JSON.parse(JSON.stringify(out));
+  } finally { _mergeHow = prev; }
+}
+// A queued program copy meeting the server's on replay (REV-C10, REV-L04). → { action, merged, conflicts }:
+//   'send'      the block is as it was when the change was made (same rev): it goes as made;
+//   'merge'     the same block changed elsewhere, no value changed on both: both kept;
+//   'conflict'  a value changed on both: the newer saved one is kept in `merged`, the user decides;
+//   'replaced'  the lifter's block is another one now (no week in common, or the row is gone): never merged.
+// Pure: tested.
+function programReplayPlan(queued, server) {
+  const base = queued && queued._base;
+  const ids = (p) => ((p && p.weeks) || []).map(w => w && w.id).filter(x => x != null && x !== '').map(String);
+  if (!server) return { action: base && ids(base).length ? 'replaced' : 'send', conflicts: [] };
+  const ref = ids(base || queued), sv = ids(server);
+  if (ref.length && sv.length && !ref.some(id => sv.indexOf(id) >= 0)) return { action: 'replaced', conflicts: [] };
+  if (typeof queued.rev === 'number' && typeof server.rev === 'number' && server.rev === queued.rev) return { action: 'send', conflicts: [] };
+  const conflicts = [];
+  const merged = mergeProgramVersions(base || null, queued, server, { theirsWins: true, conflicts });
+  return { action: conflicts.length ? 'conflict' : 'merge', merged, conflicts };
+}
+// What a parked change was, as lines a person can re-apply by hand: "Squat, week 2: 3x5 105kg → 3x5 110kg". Pure.
+function programChangeLines(base, mine) {
+  const out = [];
+  const cell = (ex) => { try { return gridCellText(ex) || '(empty)'; } catch (e) { return ''; } };
+  const nm = (ex) => (ex && (ex.exerciseName || ((typeof LIFT_LABELS !== 'undefined' && LIFT_LABELS[ex.lift]) || ex.lift || 'Exercise') + (ex.variant && ex.variant !== 'Competition' ? ' (' + ex.variant + ')' : ''))) || 'Exercise';
+  const exOf = (p) => { const m = new Map(); ((p && p.weeks) || []).forEach((w, wi) => ((w && w.days) || []).forEach((d, di) => ((d && d.exercises) || []).forEach(ex => { if (ex && ex.id != null) m.set(String(ex.id), { ex, wk: (w.number || wi + 1), day: d.name || 'Day ' + (di + 1) }); }))); return m; };
+  const b = exOf(base), m = exOf(mine);
+  m.forEach((v, id) => {
+    const o = b.get(id);
+    const now = cell(v.ex);
+    if (!o) out.push(nm(v.ex) + ', week ' + v.wk + ', ' + v.day + ': added ' + now);
+    else if (cell(o.ex) !== now) out.push(nm(v.ex) + ', week ' + v.wk + ', ' + v.day + ': ' + cell(o.ex) + ' → ' + now);
+  });
+  b.forEach((v, id) => { if (!m.has(id)) out.push(nm(v.ex) + ', week ' + v.wk + ', ' + v.day + ': removed'); });
+  if (!base) return out.length ? out : ['The whole block as it was on this device'];
+  return out;
+}
+// The outbox's program replay: never a queued value over a newer saved one, never into another block (REV-C10).
+async function _replayProgram(p) {
+  const server = await DB.getProgramRow(p.id);   // offline: throws, the queue tries again later
+  const plan = programReplayPlan(p, server);
+  if (plan.action === 'send' || (p._force && plan.action === 'conflict')) return DB.upsertProgram(p);   // _force: the user chose theirs over mine
+  if (plan.action === 'merge') {
+    const r = await DB.upsertProgram(Object.assign({}, p, { name: plan.merged.name, weeks: plan.merged.weeks, maxes: plan.merged.maxes, rev: server.rev,
+      _base: { name: server.name, weeks: server.weeks, maxes: server.maxes, startsOn: server.startsOn, meetDate: server.meetDate } }));
+    if (typeof pullProgram === 'function') pullProgram(p.id).catch(() => {});
+    return r;
+  }
+  const lines = programChangeLines(p._base, p);
+  const e = new Error(plan.action === 'replaced'
+    ? 'Not sent: the block was replaced since this change was made, so it was kept out of the new one.'
+    : 'Not sent: ' + plan.conflicts.length + (plan.conflicts.length === 1 ? ' value was' : ' values were') + ' changed on another device too since. The newer one is kept.');
+  e.parked = plan.action;
+  e.lines = lines;
+  throw e;
 }
 // Logging a set: the patch is that set's logged fields (null = remove), applied the same way here
 // as the RPC applies it on the server.
@@ -4409,8 +4520,10 @@ async function persistDeleteLog(id) {
   // A failed delete waits in the outbox like any other change, so an undone set never keeps counting on the server.
   try { await DB.deleteLog(id); } catch (e) { console.error('deleteLog', e); _enqueueOutbox('deleteLog', { id }, 'dlog:' + id); }
 }
-async function persistAddInvite(inv)      { if (window._demoMode) return; try { await DB.addInvite(inv); } catch (e) { console.error('addInvite', e); toast('Could not save invite'); } }
-async function persistDeleteInvite(code)  { if (window._demoMode) return; try { await DB.deleteInvite(code); } catch (e) { console.error('deleteInvite', e); } }
+// The coach-side saves below answer true / false (REV-C09): a caller says "saved" only on true. A failed add takes the
+// item off the screen again (it isn't on the server); a failed delete puts it back (it still is), when given the item.
+async function persistAddInvite(inv)      { if (window._demoMode) return true; try { await DB.addInvite(inv); return true; } catch (e) { console.error('addInvite', e); try { Store.update(s => { s.invites = (s.invites || []).filter(i => i.code !== inv.code); }); } catch (x) {} toast(/limit|seat|athlete/i.test(String((e && e.message) || '')) ? 'Your plan is full: upgrade to invite more' : 'Could not save the invite. Try again'); return false; } }
+async function persistDeleteInvite(code, inv) { if (window._demoMode) return true; try { await DB.deleteInvite(code); return true; } catch (e) { console.error('deleteInvite', e); if (inv) { try { Store.update(s => { if (!(s.invites || []).some(i => i.code === code)) (s.invites = s.invites || []).push(inv); }); } catch (x) {} } toast('Could not revoke ' + code + ': the link still works. Try again'); return false; } }
 // → true when the note reached the server; false when it waits in the outbox (it used to be dropped, 8 Dec).
 async function persistAddNote(n)          { if (window._demoMode) return true; try { await DB.addNote(n); return true; } catch (e) { console.error('addNote', e); _enqueueOutbox('note', n, 'note:' + n.id); return false; } }
 async function persistGoals(g)            { if (window._demoMode) return; try { await DB.upsertGoals(g); } catch (e) { console.error('goals', e); _enqueueOutbox('goals', g, 'goals:' + (g.athleteId || g.id || 'me')); if (!(await _askCodeIfRefused(e))) toast('No connection: saved on this device, will sync'); } }
@@ -4418,8 +4531,8 @@ async function persistBw(b)               { try { if (window.PowaHealthJS) PowaH
                                            if (window._demoMode) return; try { await DB.upsertBw(b); } catch (e) { console.error('bw', e); _enqueueOutbox('bw', b, 'bw:' + (b.athleteId || '') + ':' + (b.date || '')); if (!(await _askCodeIfRefused(e))) toast('No connection: saved on this device, will sync'); } }
 async function persistRest(r)             { if (window._demoMode) return; try { await DB.upsertRest(r); } catch (e) { console.error('rest', e); _enqueueOutbox('rest', r, 'rest:' + (r.athleteId || '') + ':' + (r.date || '')); _askCodeIfRefused(e); } }
 async function persistDeleteRest(aid, d)  { if (window._demoMode) return; try { await DB.deleteRest(aid, d); } catch (e) { console.error('rest del', e); _enqueueOutbox('deleteRest', { athleteId: aid, date: d }, 'rest:' + aid + ':' + d); } }
-async function persistAddTemplate(t)      { if (window._demoMode) return; try { await DB.addTemplate(t); } catch (e) { console.error('template', e); toast('Could not save template'); } }
-async function persistDeleteTemplate(id)  { if (window._demoMode) return; try { await DB.deleteTemplate(id); } catch (e) { console.error('template del', e); } }
+async function persistAddTemplate(t)      { if (window._demoMode) return true; try { await DB.addTemplate(t); return true; } catch (e) { console.error('template', e); try { Store.update(s => { s.programTemplates = (s.programTemplates || []).filter(x => x.id !== t.id); }); } catch (x) {} toast('Could not save the template' + (programRefusalText(null, e) ? ': the server refused it' : ': no connection') + '. Try again'); return false; } }
+async function persistDeleteTemplate(id, t) { if (window._demoMode) return true; try { await DB.deleteTemplate(id); return true; } catch (e) { console.error('template del', e); if (t) { try { Store.update(s => { if (!(s.programTemplates || []).some(x => x.id === id)) (s.programTemplates = s.programTemplates || []).push(t); }); } catch (x) {} } toast('Could not delete the template: it is still there. Try again'); return false; } }
 
 // =========================================================
 // OFFLINE SNAPSHOT
@@ -4622,7 +4735,7 @@ const _MAX_OUTBOX_ATTEMPTS = 5;
 const _OUTBOX_DISPATCH = {
   bw:         (p) => DB.upsertBw(p),
   goals:      (p) => DB.upsertGoals(p),
-  program:    (p) => DB.upsertProgram(p),
+  program:    (p) => _replayProgram(p),
   programSet: (p) => _sendProgramSet(p.programId, p.path, p.patch, true),
   pain:       (p) => sendPainReport(p),
   rest:       (p) => DB.upsertRest(p),
@@ -4674,8 +4787,17 @@ async function flushOutbox() {
       // "stuck" (the Not synced yet sheet names it) and keeps being tried at every send; the count stops there.
       // WALK2-F1: a refusal no retry can fix (the lifter's program slot is held by their own program) is stuck at
       // once, with the reason, so the Not synced yet sheet says what failed and offers Try again / Remove.
-      if (e.kind === 'program' && DB.isSlotTaken && DB.isSlotTaken(err)) {
-        e.why = programSlotTakenText(e.payload, err);
+      // REV-C10: a queued program change that no longer fits the lifter's block is parked at once, with what it was.
+      if (e.kind === 'program' && err && err.parked) {
+        e.why = msg; e.parked = err.parked; e.lines = err.lines || [];
+        if ((attempts[e.key] || 0) < _MAX_OUTBOX_ATTEMPTS) refusedWhy = msg;
+        attempts[e.key] = _MAX_OUTBOX_ATTEMPTS;
+        failed.push(e);
+        continue;
+      }
+      if (e.kind === 'program' && ((DB.isSlotTaken && DB.isSlotTaken(err)) || programRefusalText(e.payload, err))) {
+        if (DB.isSlotTaken && DB.isSlotTaken(err)) err.slotTaken = true;
+        e.why = programRefusalText(e.payload, err);
         if ((attempts[e.key] || 0) < _MAX_OUTBOX_ATTEMPTS) refusedWhy = e.why;
         attempts[e.key] = _MAX_OUTBOX_ATTEMPTS;
         failed.push(e);
@@ -4803,6 +4925,46 @@ function openUnsyncedSheet() {
     const day = (d) => { const x = new Date(String(d) + 'T12:00:00'); return isNaN(x) ? String(d || '') : x.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }); };
     sheet.appendChild(uiList(logs.map(l => uiRow({ title: stuckLogText(l, u).replace(/^[^,]*, /, ''), sub: day(l.date) }))
       .concat(changes.map(c => uiRow({ title: stuckChangeText(c, u), sub: c.why ? String(c.why) : c.ts ? 'Made ' + new Date(c.ts).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }) : '' })))));
+    // A parked program change (REV-C10): what it was, line by line, and the choice: Discard, Open and re-apply by
+    // hand, or (a clash with a newer value) send this device's values over it.
+    changes.filter(c => c.parked).forEach(c => {
+      const box = el('div', { class: 'unsynced-parked', style: 'margin-top:12px' });
+      box.appendChild(el('p', { class: 'dim', style: 'margin:0 0 6px' }, stuckChangeText(c, u) + ' was:'));
+      const ul = el('ul', { style: 'margin:0 0 8px;padding-left:18px' });
+      (c.lines || []).slice(0, 12).forEach(t => ul.appendChild(el('li', {}, String(t))));
+      if ((c.lines || []).length > 12) ul.appendChild(el('li', {}, '…and ' + (c.lines.length - 12) + ' more (Copy as text has them all)'));
+      box.appendChild(ul);
+      const gone = (say) => {
+        _writeOutbox(_readOutbox().filter(e => e.key !== c.key));
+        const b = _readOutboxAttempts(); delete b[c.key]; _writeOutboxAttempts(b);
+        _releaseQueueIfEmpty(); _refreshConnBanner(); close(); if (say) toast(say);
+      };
+      const disc = el('button', { type: 'button', class: 'btn btn-block', style: 'margin-top:6px' }, 'Discard this change');
+      disc.addEventListener('click', () => { if (confirm('Discard this change? It never reached the server.')) gone('Discarded'); });
+      const open = el('button', { type: 'button', class: 'btn btn-block', style: 'margin-top:6px' }, 'Open and re-apply by hand');
+      open.addEventListener('click', () => {
+        const txt = (c.lines || []).join('\n');
+        try { navigator.clipboard.writeText(txt).catch(() => {}); } catch (e) {}
+        const p = c.payload || {};
+        gone('The lines are copied: re-apply them on the block');
+        try {
+          if (window.DeskProgram && typeof window.DeskProgram.forLifter === 'function' && p.athleteId) window.DeskProgram.forLifter(p.athleteId);
+          else if (typeof window.openProgramFor === 'function' && p.athleteId) window.openProgramFor(p.athleteId);
+        } catch (e) {}
+      });
+      box.appendChild(disc); box.appendChild(open);
+      if (c.parked === 'conflict') {
+        const mine = el('button', { type: 'button', class: 'btn btn-ghost btn-block', style: 'margin-top:6px' }, 'Send mine over the newer values');
+        mine.addEventListener('click', () => {
+          const q = _readOutbox().map(e => (e.key === c.key ? Object.assign({}, e, { parked: undefined, why: undefined, payload: Object.assign({}, e.payload, { _force: true }) }) : e));
+          _writeOutbox(q);
+          const b = _readOutboxAttempts(); b[c.key] = 0; _writeOutboxAttempts(b);
+          close(); toast('Sending'); flushOutbox();
+        });
+        box.appendChild(mine);
+      }
+      sheet.appendChild(box);
+    });
     const again = el('button', { type: 'button', class: 'btn btn-primary btn-block', style: 'margin-top:14px' }, 'Try again now');
     again.addEventListener('click', () => {
       const a = _readLogAttempts(); logs.forEach(l => { a[l.id] = 0; }); _writeLogAttempts(a);
@@ -4811,7 +4973,7 @@ function openUnsyncedSheet() {
     });
     const copy = el('button', { type: 'button', class: 'btn btn-block', style: 'margin-top:10px' }, 'Copy as text');
     copy.addEventListener('click', () => {
-      const txt = logs.map(l => stuckLogText(l, u)).concat(changes.map(c => stuckChangeText(c, u))).join('\n');
+      const txt = logs.map(l => stuckLogText(l, u)).concat(changes.map(c => stuckChangeText(c, u) + ((c.lines || []).length ? ':\n  ' + c.lines.join('\n  ') : ''))).join('\n');
       try { navigator.clipboard.writeText(txt).then(() => toast('Copied'), () => toast('Copy did not work here')); } catch (e) { toast('Copy did not work here'); }
     });
     const drop = el('button', { type: 'button', class: 'btn btn-ghost btn-block', style: 'margin-top:10px' }, 'Remove from this phone');
@@ -17714,6 +17876,11 @@ function parsePrescription(str, unit, opts) {
     flag('"' + m[2].replace(/\s+/g, '') + '" is a change from another set or week, not a load. Write the load itself, like 3x5 142.5kg', ['load']);
     blank(new RegExp(CHANGE.source, 'ig'));
   }
+  // "3x5 @140": a load after the @ (an RPE stops at 10), in the coach's unit (REV-C02).
+  if ((m = s.match(/(^|\s)@\s*(\d{2,3}(?:\.\d+)?)(?![\d.\/\-–]|\s*(?:%|\/|[-–]|to\b|rir\b|kgs?\b|lbs?\b))/i)) && +m[2] >= 20) {
+    kg = +m[2] * uf;
+    s = s.replace(m[0], m[1] + ' '.repeat(m[0].length - m[1].length));
+  }
   // More than one load or RPE in one part ("75/80/85%", "@7-8-9"): one per set? one per week?
   if ((m = s.match(/\d+(?:\.\d+)?\s*%?\s*\/\s*\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)*\s*(?:%|kgs?|lbs?)/i))) {
     flag('"' + m[0].replace(/\s+/g, '') + '" is more than one load. Give each its own part, like 1x5 75%, 1x5 80%, 1x5 85%', ['load']);
@@ -17721,13 +17888,28 @@ function parsePrescription(str, unit, opts) {
   }
   if ((m = s.match(/(?:@\s*rpe\s*|\brpe\s*@?\s*|@\s*)\d{1,2}(?:\.5)?(?:\s*[-–]\s*\d{1,2}(?:\.5)?){2,}/i))) flag('"' + m[0].replace(/\s+/g, '') + '" is more than one RPE. Give each its own part, like 1x3 @7, 1x3 @8, 1x3 @9', ['rpe']);
   else if ((m = s.match(/(?:@\s*rpe\s*|\brpe\s*@?\s*|@\s*)(\d{1,2}(?:\.\d+)?)(?!\d|\.\d|\s*(?:kg|lb|%|rir)|\s*(?:-|–|to)\s*\d)/i)) && (+m[1] > 10 || (+m[1] < 5 && +m[1] > 0) || (+m[1] * 2) % 1)) flag('RPE ' + m[1] + ' isn\'t on the scale the app reads (5 to 10, in halves)', ['rpe']);
-  // Three numbers ("3x5x140", "140x5x3"): sets x reps x load, or load x reps x sets.
-  if ((m = s.match(/(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+)\s*[x×*]\s*(\d+(?:\.\d+)?)(?:\s*(kgs?|lbs?))?/i))) {
-    const a = +m[1], b = +m[2], c = +m[3], f = m[4] ? (/lb/i.test(m[4]) ? KG_PER_LB : 1) : uf;
-    if (c >= 20 && a < 20 && b < 50) { sets = a; reps = b; kg = c * f; }
-    else if (a >= 20 && c < 20 && b < 50) { kg = a * f; reps = b; sets = c; }
+  // Three numbers ("3x5x140", "140x5x3", "140kg x5 x3"): sets x reps x load, or load x reps x sets.
+  if ((m = s.match(/(\d+(?:\.\d+)?)(?:\s*(kgs?|lbs?))?\s*[x×*]\s*(\d+)\s*[x×*]\s*(\d+(?:\.\d+)?)(?:\s*(kgs?|lbs?))?/i))) {
+    const a = +m[1], b = +m[3], c = +m[4], fa = m[2] ? (/lb/i.test(m[2]) ? KG_PER_LB : 1) : uf, f = m[5] ? (/lb/i.test(m[5]) ? KG_PER_LB : 1) : uf;
+    if (!m[2] && c >= 20 && a < 20 && b < 50) { sets = a; reps = b; kg = c * f; }
+    else if (!m[5] && (a >= 20 || m[2]) && c < 20 && b < 50) { kg = a * fa; reps = b; sets = c; }
     else flag('"' + m[0].replace(/\s+/g, '') + '" is three numbers. Write sets x reps and the load, like 3x5 140kg', ['sets', 'reps', 'load']);
-    s = s.replace(/\d+(?:\.\d+)?\s*[x×*]\s*\d+\s*[x×*]\s*\d+(?:\.\d+)?(?:\s*(?:kgs?|lbs?))?/i, (x) => ' '.repeat(x.length));
+    s = s.replace(/\d+(?:\.\d+)?(?:\s*(?:kgs?|lbs?))?\s*[x×*]\s*\d+\s*[x×*]\s*\d+(?:\.\d+)?(?:\s*(?:kgs?|lbs?))?/i, (x) => ' '.repeat(x.length));
+  }
+  // Load x reps (REV-C02, 10 Dec): how lifters and many sheets write one set. The rule: sets are 1 to 20 and
+  // reps 1 to 50, so a number next to the "x" with a unit on it ("140kg x5", "5x140kg"), or a bare one
+  // over 30 before it ("140x5") or over 50 after it ("5x140") with a small number on the other side, is
+  // the load: one set of those reps at it. "3x5 @140" is 3x5 at 140 (an RPE stops at 10).
+  if (sets == null) {
+    const unitF = (u) => (u ? (/lb/i.test(u) ? KG_PER_LB : 1) : uf);
+    const gone = (x) => { s = s.replace(x, ' '.repeat(x.length)); };
+    if ((m = s.match(/(\d+(?:\.\d+)?)\s*(kgs?|lbs?)\s*[x×*]\s*(\d+)(?![\d.])/i))) { kg = +m[1] * unitF(m[2]); reps = +m[3]; sets = 1; gone(m[0]); }
+    else if ((m = s.match(/(\d+)\s*[x×*]\s*(\d+(?:\.\d+)?)\s*(kgs?|lbs?)\b/i))) { reps = +m[1]; kg = +m[2] * unitF(m[3]); sets = 1; gone(m[0]); }
+    else if ((m = s.match(/(^|[^\d.])(\d+(?:\.\d+)?)\s*[x×*]\s*(\d+(?:\.\d+)?)(?![\d.%+]|\s*(?:[-–(]|to\b|s\b|secs?\b|seconds?\b|m\b|mins?\b|minutes?\b|"))/i))) {
+      const a = +m[2], b = +m[3];
+      if (a > 30 && b >= 1 && b <= 20 && b % 1 === 0) { kg = a * uf; reps = b; sets = 1; gone(m[0].slice(m[1].length)); }
+      else if (b > 50 && a >= 1 && a <= 20 && a % 1 === 0) { reps = a; kg = b * uf; sets = 1; gone(m[0].slice(m[1].length)); }
+    }
   }
   // What the scheme says that one rep count can't: a range, a time, a cluster, "as many as you can".
   const SCH = '(\\d+)\\s*(?:x|×|\\*|sets?\\s*(?:of|x)?)\\s*';
@@ -17791,7 +17973,18 @@ function parsePrescription(str, unit, opts) {
     const bits = left.match(/\S*\d\S*/g);
     if (bits) flag('"' + bits.join(' ') + '" wasn\'t read. Write it as sets x reps with a load, an RPE or a %, like 3x5 140kg @8', []);
   }
-  return { sets, reps, rpe, rpeHi, rir, kg, kgHi, pct, pctHi, fields: sf.fields, doubt };
+  // Hard limits (REV-C02): never saved, the cell or line is marked. More than 20 sets, more than 50 reps,
+  // a load over 600 kg (1,320 lb). `check`: a reading that is possible but odd ("20x20"), kept and marked.
+  const ut = unit === 'lbs' ? 'lb' : 'kg';
+  const check = [];
+  if (sets > 20) flag('"' + sets + 'x' + reps + '" reads as ' + sets + ' sets, more than 20. If ' + sets + ' is the load, write 1x' + reps + ' ' + sets + ut, ['sets']);
+  if (reps > 50) flag(reps + ' reps is more than 50. If ' + reps + ' is the load, write 1x' + (sets || 1) + ' ' + reps + ut, ['sets', 'reps']);
+  if (kg > 600 || kgHi > 600) flag('That load is more than 600 kg (1,320 lb). Check the number', ['load']);
+  if (!doubt.length && sets > 0 && reps > 0 && (reps > 30 || (sets > 10 && reps >= 10))) {
+    const ld = reps > 30 ? reps : sets, rp = reps > 30 ? sets : reps;
+    check.push('Read as ' + sets + ' sets of ' + reps + ': check. If ' + ld + ' is the load, write 1x' + rp + ' ' + ld + ut);
+  }
+  return { sets, reps, rpe, rpeHi, rir, kg, kgHi, pct, pctHi, fields: sf.fields, doubt, check };
 }
 // A back-off's load from its top set: 10% lighter than 85% is 76.5% (then that % of the max), 10%
 // lighter than 180 kg is 162.5 kg (to the lifter's own jump). → { pct } or { kg } or {} (the top set
@@ -17829,12 +18022,20 @@ function gridCellText(ex) {
 // Parts start at a comma, a semicolon, a "+", "then" or "&" followed by sets x reps:
 // "1x3 @8, 3x3 -10%", "1x1 @8 + 4x3 -8%", "1x2 @8 then 3x3 @7".
 function gridSplitParts(text) {
-  return String(text || '').split(/\s*(?:[,;+&]|\bthen\b)\s*(?=\d+\s*(?:x|×|\*|sets?\b))/i).map(s => s.trim()).filter(Boolean);
+  return String(text || '').split(/\s*(?:[,;+&]|\bthen\b)\s*(?=\d+(?:\.\d+)?\s*(?:kgs?|lbs?)?\s*(?:x|×|\*|sets?\b))/i).map(s => s.trim()).filter(Boolean);
 }
 // Text → sets, or null when a part doesn't read (each part needs "sets x reps") or the reader isn't
 // sure of it (parsePrescription doubt). gridCellProblem says why, in words for the coach.
 function gridParseCell(text, athleteId, lift, prog) { const r = gridReadCell(text, athleteId, lift, prog); return r.why ? null : r.sets; }
 function gridCellProblem(text, athleteId, lift, prog) { return gridReadCell(text, athleteId, lift, prog).why; }
+// A cell read and saved but odd ("20x20": 20 sets of 20, or 20 kg for 20?): the box is marked and the
+// coach told, so it's never accepted without a word (REV-C02). → the words, or ''.
+function gridCheckSay(inp, text, athleteId, lift, prog) {
+  const ck = gridReadCell(text, athleteId, lift, prog).check || '';
+  if (inp && inp.classList) { inp.classList.toggle('is-check', !!ck); if (ck) inp.title = ck; }
+  if (ck && typeof toast === 'function') toast(ck);
+  return ck;
+}
 // → { sets, why } (why '' when every part reads).
 function gridReadCell(text, athleteId, lift, prog) {
   const parts = gridSplitParts(text);
@@ -17842,9 +18043,11 @@ function gridReadCell(text, athleteId, lift, prog) {
   const maxKg = MAIN_LIFTS.includes(lift) ? programMaxKg(prog, athleteId, lift) : 0;
   const cols = prog ? programSetFields(prog).cols : [];
   let top = null;
+  const check = [];
   for (const part of parts) {
     const p = parsePrescription(part, getUnit(), { cols });
     if (p.doubt.length) return { sets: null, why: p.doubt[0].why };
+    (p.check || []).forEach(c => check.push(c));
     if (!(p.sets > 0) || !(p.reps > 0)) return { sets: null, why: 'Each part needs sets x reps, like 3x5 @8 or 1x3 180, 3x5 75%' };
     // A back-off ("3x3 -10%") from the first part, the top set: its load, or the words after an RPE top set.
     const off = p.fields && p.fields.off;
@@ -17870,7 +18073,8 @@ function gridReadCell(text, athleteId, lift, prog) {
       out.push(s);
     }
   }
-  return { sets: out, why: '' };
+  // check: read, saved, and marked for the coach to look at ("Read as 20 sets of 20: check", REV-C02).
+  return { sets: out, why: '', check: check.join('. ') };
 }
 function parseProgramSheet(text, opts) {
   opts = opts || {};
@@ -17909,6 +18113,9 @@ function parseProgramSheet(text, opts) {
       lastEx = target;
     }
     const doubt = (p.doubt || []).slice();
+    // Hard limits, whichever column the numbers came from (REV-C02).
+    if (p.sets > 20 && !doubt.some(d => (d.drop || []).indexOf('sets') >= 0)) doubt.push({ why: p.sets + ' sets is more than 20', drop: ['sets'] });
+    if (p.reps > 50 && !doubt.some(d => (d.drop || []).indexOf('reps') >= 0)) doubt.push({ why: p.reps + ' reps is more than 50', drop: ['sets', 'reps'] });
     // A back-off ("-10%") from this exercise's top set, the first one written for it on the day.
     const off = p.fields && p.fields.off;
     if (off) {
@@ -17946,9 +18153,15 @@ function parseProgramSheet(text, opts) {
       target.sets.push(st);
     }
     if (note) target.note = (target.note ? target.note + ' · ' : '') + note;
+    if (!doubt.length && p.check && p.check.length) unsure.push({ week: wk.number, day: day.name, exercise: day.exercises.indexOf(target), text: String(raw || name).replace(/\t+/g, ' · ').replace(/\s+/g, ' ').trim().slice(0, 160), why: p.check.join('. '), check: true });
   };
 
-  const delim = lines.some(l => l.includes('\t')) ? '\t' : (lines.some(l => l.includes(',')) ? ',' : null);
+  // The delimiter from the text (REV-C04): tabs (Sheets), semicolons (Excel where a comma is the decimal
+  // mark: "Squat;3x5 72,5%;3x5 75%"), or commas. A semicolon sheet has two or more on most lines.
+  const semiRows = lines.filter(l => (l.match(/;/g) || []).length >= 2).length;
+  const delim = lines.some(l => l.includes('\t')) ? '\t' : (semiRows >= 2 && semiRows >= lines.length * 0.6 ? ';' : (lines.some(l => l.includes(',')) ? ',' : null));
+  // Where the comma isn't the delimiter, "72,5" is 72.5 ("1x3 @8,3x5" stays two parts).
+  if (delim === ';' || delim === '\t') for (let i = 0; i < lines.length; i++) lines[i] = lines[i].replace(/(\d),(\d{1,3})(?![\d,]|\s*[x×*]\s*\d)/g, '$1.$2');
   let header = null, hi = -1;
   if (delim) {
     for (let i = 0; i < Math.min(lines.length, 6) && !header; i++) {
@@ -17986,6 +18199,7 @@ function parseProgramSheet(text, opts) {
   // says it guessed (out.layout 'weeks-across-guessed'). Tabs or commas.
   const DAY_LINE = /^(day\s*\d+\b.*|(mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?|sun)(day)?\b.*|session\s*\d+.*)$/i;
   const WEEK_CELL = /^(?:week|wk|w)\s*\.?\s*#?\s*(\d{1,2})\b/i;
+  const DAY_WORD = /^((upper|lower|push|pull|legs|full[\s-]?body|heavy|light|medium|volume|intensity|strength|hypertrophy|power|speed|technique|recovery|accessor(y|ies)|main|session|workout|training)(\s+(body|day|session|[a-d1-9]))?|.*\b(day|session|workout)(\s+[a-z0-9]{1,2})?)$/i;
   const isRx = (t) => { t = String(t || '').trim(); if (!t || /^[\d.,]+$/.test(t)) return false; const p = parsePrescription(t, unit); return p.sets > 0 && p.reps > 0; };
   let across = null;
   if (delim && !header) {
@@ -18017,10 +18231,15 @@ function parseProgramSheet(text, opts) {
       const name = String(c[across.ex] || '').trim();
       const cellsOf = across.weeks.map(w => ({ n: w.n, t: String(c[w.ci] || '').trim() }));
       const filled = cellsOf.filter(x => x.t);
+      // A "Notes" row isn't an exercise: left out, and the preview says so (REV-C03).
+      if (/^(notes?|comments?|cues?|remarks?)\b/i.test(name)) { if (filled.length) warnings.push('Notes row left out: ' + line.replace(/\t+/g, ' · ').trim()); return; }
       if (!filled.length) {
-        // A heading row: "Day 1", "Monday", "Lower:" (the day for every week), or a stray "Week 2" line.
-        if (name && (DAY_LINE.test(name) || /:$/.test(name) || !/\d+\s*x\s*\d+/i.test(name))) { if (!WEEK_CELL.test(name)) dayName = name.replace(/[:\s]+$/, ''); return; }
-        if (name) warnings.push(line.trim());
+        // A heading row: "Day 1", "Monday", "Lower:", "Upper", "Heavy day" (the day for every week), or a stray
+        // "Week 2" line. Any other name with its week cells empty is an exercise with nothing written yet: it is
+        // not a day (REV-C03: "Leg press" with blank weeks took every exercise after it into a day of its name).
+        if (WEEK_CELL.test(name)) return;
+        if (name && (DAY_LINE.test(name) || /:$/.test(name) || DAY_WORD.test(name))) { dayName = name.replace(/[:\s]+$/, ''); return; }
+        if (name) warnings.push(name + ': nothing written in any week, left out');
         return;
       }
       if (!name) { warnings.push(line.trim()); return; }
@@ -18079,7 +18298,7 @@ function parseProgramSheet(text, opts) {
         reps: scheme.reps || parseInt(get('reps'), 10) || 0,
         rpe: scheme.rpe, rpeHi: scheme.rpeHi, rir: scheme.rir,
         kg: scheme.kg, kgHi: scheme.kgHi,
-        pct: pctCol || scheme.pct, pctHi: scheme.pctHi, doubt: scheme.doubt
+        pct: pctCol || scheme.pct, pctHi: scheme.pctHi, doubt: scheme.doubt, check: scheme.check
       };
       const raw = [name, base, lv, pcv ? pcv + (/%/.test(pcv) ? '' : '%') : '', rv ? (header.rir ? rv + ' RIR' : '@' + rv.replace(/^@\s*/, '')) : ''].filter(Boolean).join(' ');
       // A % column with a range ("70-75").
@@ -18123,9 +18342,12 @@ function parseProgramSheet(text, opts) {
       const line = raw.replace(/^[\s•\-*–]+/, '').trim();
       let m;
       if ((m = line.match(/^(?:week|wk)\s*(\d+)\b/i))) { ensureWeek(+m[1]); const after = line.slice(m[0].length).replace(/^[\s:–\-,|]+/, ''); if (DAY_RE.test(after)) ensureDay(after.replace(/[:\s]+$/, '')); return; }
-      const idx = line.search(/(\d+)\s*(?:x|×|\*|sets?\s*(?:of|x)?)\s*(\d+)/i);
+      let idx = line.search(/(\d+(?:\.\d+)?)(?:\s*(?:kgs?|lbs?))?\s*(?:x|×|\*|sets?\s*(?:of|x)?)\s*(\d+)/i);
       const p = parsePrescription(line, unit);
       if (idx >= 0 && (p.sets != null || p.doubt.length)) {
+        // "Squat 140 3x5", "Squat 140kg 3x5": the load written before the scheme belongs to it (REV-C02).
+        const lead = line.slice(0, idx).match(/\s(\d{2,3}(?:\.\d+)?\s*(?:kgs?|lbs?)?)\s*$/i);
+        if (lead) idx -= lead[0].length - 1;
         const name = line.slice(0, idx).replace(/[\s:–\-,|@]+$/, '').trim();
         if (!name) { warnings.push(raw.trim()); return; }
         // "Squat 1x3 @8, 3x3 -10%": every part, not only the first (the back-offs were lost, 19 Nov).

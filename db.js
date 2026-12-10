@@ -2611,6 +2611,11 @@ const DB = {
       if (res.error && _isRevConflict(res.error) && tries <= 5) {
         const theirs = await this.getProgramRow(prog.id);
         if (!theirs) throw res.error;
+        // The block was replaced on another device (a template, an import: no week in common): this copy is never
+        // merged into the new one (REV-C10). The caller says so; nothing is queued.
+        if (typeof programReplayPlan === 'function' && base && programReplayPlan({ _base: base, weeks: mine.weeks }, theirs).action === 'replaced') {
+          const e = new Error('The block was replaced on another device'); e.blockReplaced = true; throw e;
+        }
         const m = typeof mergeProgramVersions === 'function' ? mergeProgramVersions(base, mine, theirs) : mine;
         mine = Object.assign({}, mine, { name: m.name, weeks: m.weeks, maxes: m.maxes, rev: theirs.rev }, _mergeProgDates(base, mine, theirs));
         base = { name: theirs.name, weeks: theirs.weeks, maxes: theirs.maxes, startsOn: _isoOrNull(theirs.startsOn), meetDate: _isoOrNull(theirs.meetDate) };
@@ -2656,6 +2661,8 @@ const DB = {
         e.needsArchive = !!(st && st.status === 'needs_archive');
         e.needsConfirm = !!(own && own.status === 'lifter_own' && !(opts && opts.takeSlot));
         e.ownName = (own && own.name) || '';
+        // REV-C07: the lifter left this coach (the release trigger made the row theirs): not a missing update.
+        e.notYourLifter = !!(rpcErr && (String(rpcErr.code || '') === '42501' || /not your lifter/i.test(String(rpcErr.message || ''))));
         throw e;
       }
       if (insertRes.error) throw insertRes.error;
