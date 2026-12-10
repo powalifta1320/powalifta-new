@@ -13161,6 +13161,26 @@ group('the spreadsheets coaches have, pasted (parseProgramSheet, WIDE-C02)');
     const b = P('Week\tDay\tExercise\tSets\tReps\tLoad\tRPE\n1\t1\tSquat\t3\t5\t140\t7\n1\t2\tBench\t4\t5\t100\t7\n2\t1\tSquat\t3\t5\t142.5\t7.5\n2\t2\tBench\t4\t5\t102.5\t7.5');
     eq(shape(b), 'W1:Day 1=Competition squat 3x5|Day 2=Competition bench 4x5 / W2:Day 1=Competition squat 3x5|Day 2=Competition bench 4x5');
   });
+  test('REV-C03: an exercise with its weeks blank is not a day; a Notes row is left out and said', () => {
+    const r = P('Exercise\tWeek 1\tWeek 2\nDay 1\t\t\nSquat\t3x5 @7\t3x5 @8\nLeg press\t\t\nBench\t4x5 @7\t4x5 @8\nNotes\tgo light\tfeel it out\nDeadlift\t3x3 @8\t\nUpper\t\t\nOHP\t3x8 @7\t3x8 @7');
+    eq(shape(r), 'W1:Day 1=Competition squat 3x5+Competition bench 4x5+Competition deadlift 3x3|Upper=Overhead press 3x8 / W2:Day 1=Competition squat 3x5+Competition bench 4x5|Upper=Overhead press 3x8');
+    assert(r.warnings.some(w => /^Leg press: nothing written/.test(w)), r.warnings.join(' | '));
+    assert(r.warnings.some(w => /^Notes row left out/.test(w)), 'the Notes row is said');
+    const d = P('Exercise\tWeek 1\tWeek 2\nMonday\t\t\nSquat\t3x5\t3x5\nHeavy day\t\t\nBench\t3x5\t3x5\nLower:\t\t\nRDL\t3x8\t3x8');
+    eq(d.weeks[0].days.map(x => x.name).join(','), 'Monday,Heavy day,Lower');
+  });
+  test('REV-C04: a semicolon CSV with decimal commas (a German Excel export)', () => {
+    const r = P('Exercise;Week 1;Week 2;Week 3\nTag 1;;;\nKniebeuge squat;3x5 72,5%;3x5 75%;3x4 77,5%\nBench;4x5 @7,5;4x5 @8;4x4 @8,5\nDeadlift;3x3 142,5kg;3x3 145kg;2x3 150kg');
+    eq(r.layout, 'weeks-across'); eq(r.stats.weeks, 3);
+    const w1 = r.weeks[0].days[0].exercises;
+    eq(w1[0].sets.length, 3); eq(w1[0].sets[0].pct, 72.5); eq(r.weeks[2].days[0].exercises[0].sets[0].pct, 77.5);
+    eq(w1[1].sets[0].rpe, 7.5); eq(r.weeks[2].days[0].exercises[1].sets[0].rpe, 8.5);
+    eq(w1[2].sets[0].weight, 142.5);
+    const c = P('Week;Day;Exercise;Sets;Reps;Load;RPE\n1;1;Squat;3;5;142,5;7,5\n2;1;Squat;3;5;145;8');
+    eq(c.layout, 'columns'); eq(c.stats.weeks, 2); eq(c.weeks[0].days[0].exercises[0].sets[0].weight, 142.5); eq(c.weeks[0].days[0].exercises[0].sets[0].rpe, 7.5);
+    eq(P('Day 1\nSquat 1x3 @8; 3x3 -10%').layout, 'lines', 'a lone semicolon in a line is still a part');
+    eq(P('Exercise\tWeek 1\nSquat\t1x3 @8,3x5 75%').weeks[0].days[0].exercises[0].sets.length, 4, 'a comma before a scheme still splits parts');
+  });
   test('the importer\'s own sample grid (import-core SAMPLES.grid) reads through the paste box too', () => {
     const r = P(ImportCore.SAMPLES.grid.text);
     eq(r.stats.weeks, 4); eq(r.weeks[0].days.length, 2); eq(r.weeks[0].days[0].exercises[0].sets.length, 4);

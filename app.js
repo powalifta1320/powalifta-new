@@ -17920,7 +17920,12 @@ function parseProgramSheet(text, opts) {
     if (!doubt.length && p.check && p.check.length) unsure.push({ week: wk.number, day: day.name, exercise: day.exercises.indexOf(target), text: String(raw || name).replace(/\t+/g, ' · ').replace(/\s+/g, ' ').trim().slice(0, 160), why: p.check.join('. '), check: true });
   };
 
-  const delim = lines.some(l => l.includes('\t')) ? '\t' : (lines.some(l => l.includes(',')) ? ',' : null);
+  // The delimiter from the text (REV-C04): tabs (Sheets), semicolons (Excel where a comma is the decimal
+  // mark: "Squat;3x5 72,5%;3x5 75%"), or commas. A semicolon sheet has two or more on most lines.
+  const semiRows = lines.filter(l => (l.match(/;/g) || []).length >= 2).length;
+  const delim = lines.some(l => l.includes('\t')) ? '\t' : (semiRows >= 2 && semiRows >= lines.length * 0.6 ? ';' : (lines.some(l => l.includes(',')) ? ',' : null));
+  // Where the comma isn't the delimiter, "72,5" is 72.5 ("1x3 @8,3x5" stays two parts).
+  if (delim === ';' || delim === '\t') for (let i = 0; i < lines.length; i++) lines[i] = lines[i].replace(/(\d),(\d{1,3})(?![\d,]|\s*[x×*]\s*\d)/g, '$1.$2');
   let header = null, hi = -1;
   if (delim) {
     for (let i = 0; i < Math.min(lines.length, 6) && !header; i++) {
@@ -17958,6 +17963,7 @@ function parseProgramSheet(text, opts) {
   // says it guessed (out.layout 'weeks-across-guessed'). Tabs or commas.
   const DAY_LINE = /^(day\s*\d+\b.*|(mon|tues?|wed(nes)?|thu(rs)?|fri|sat(ur)?|sun)(day)?\b.*|session\s*\d+.*)$/i;
   const WEEK_CELL = /^(?:week|wk|w)\s*\.?\s*#?\s*(\d{1,2})\b/i;
+  const DAY_WORD = /^((upper|lower|push|pull|legs|full[\s-]?body|heavy|light|medium|volume|intensity|strength|hypertrophy|power|speed|technique|recovery|accessor(y|ies)|main|session|workout|training)(\s+(body|day|session|[a-d1-9]))?|.*\b(day|session|workout)(\s+[a-z0-9]{1,2})?)$/i;
   const isRx = (t) => { t = String(t || '').trim(); if (!t || /^[\d.,]+$/.test(t)) return false; const p = parsePrescription(t, unit); return p.sets > 0 && p.reps > 0; };
   let across = null;
   if (delim && !header) {
@@ -17989,10 +17995,15 @@ function parseProgramSheet(text, opts) {
       const name = String(c[across.ex] || '').trim();
       const cellsOf = across.weeks.map(w => ({ n: w.n, t: String(c[w.ci] || '').trim() }));
       const filled = cellsOf.filter(x => x.t);
+      // A "Notes" row isn't an exercise: left out, and the preview says so (REV-C03).
+      if (/^(notes?|comments?|cues?|remarks?)\b/i.test(name)) { if (filled.length) warnings.push('Notes row left out: ' + line.replace(/\t+/g, ' · ').trim()); return; }
       if (!filled.length) {
-        // A heading row: "Day 1", "Monday", "Lower:" (the day for every week), or a stray "Week 2" line.
-        if (name && (DAY_LINE.test(name) || /:$/.test(name) || !/\d+\s*x\s*\d+/i.test(name))) { if (!WEEK_CELL.test(name)) dayName = name.replace(/[:\s]+$/, ''); return; }
-        if (name) warnings.push(line.trim());
+        // A heading row: "Day 1", "Monday", "Lower:", "Upper", "Heavy day" (the day for every week), or a stray
+        // "Week 2" line. Any other name with its week cells empty is an exercise with nothing written yet: it is
+        // not a day (REV-C03: "Leg press" with blank weeks took every exercise after it into a day of its name).
+        if (WEEK_CELL.test(name)) return;
+        if (name && (DAY_LINE.test(name) || /:$/.test(name) || DAY_WORD.test(name))) { dayName = name.replace(/[:\s]+$/, ''); return; }
+        if (name) warnings.push(name + ': nothing written in any week, left out');
         return;
       }
       if (!name) { warnings.push(line.trim()); return; }
