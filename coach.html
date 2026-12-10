@@ -2296,7 +2296,7 @@ function _paintRosterInvites() {
           { label: 'Copy the link', icon: ICONS.copy, onClick: () => { _copyText(_inviteMessage() + ' ' + url).then(() => toast('Invite link copied')).catch(() => toast(url)); } },
           { label: 'Revoke', icon: ICONS.trash, danger: true, onClick: async () => {
             Store.update(s => { s.invites = s.invites.filter(x => x.code !== i.code); });
-            await persistDeleteInvite(i.code);
+            if (await persistDeleteInvite(i.code, i)) toast('Invite ' + i.code + ' revoked');
             renderRoster();
           } }
         ]);
@@ -3028,8 +3028,9 @@ function _newInvite(email) {
   return out;
 }
 function _dropInvite(code) {
+  const inv = (Store.get().invites || []).find(i => i.code === code);
   Store.update(s => { s.invites = s.invites.filter(i => i.code !== code); });
-  persistDeleteInvite(code);
+  persistDeleteInvite(code, inv).then(ok => { if (!ok) { try { renderRoster(); } catch (e) {} } });
   try { renderRoster(); } catch (e) {}
 }
 function _inviteMessage() {
@@ -3127,7 +3128,7 @@ async function generateInvite() {
   const code = generateInviteCode();
   const inv = { code, coachId: user.id, email, used: false, createdAt: Date.now() };
   Store.update(s => { s.invites.push(inv); });
-  await persistAddInvite(inv);
+  if (!(await persistAddInvite(inv))) return;   // not on the server: no code to hand out (REV-C09)
   document.getElementById('inviteCodeDisplay').textContent = code;
   document.getElementById('inviteResult').classList.remove('hidden');
   document.getElementById('copyCodeBtn').innerHTML = ICONS.copy + '<span>Copy code</span>';
@@ -3509,7 +3510,12 @@ async function importSaveTemplate(weeks, name, setFields, forAthlete) {
       exercises: d.exercises.map(ex => ({ lift: ex.lift, variant: ex.variant, exerciseName: ex.exerciseName, note: ex.note,
         sets: ex.sets.map(x => ({ weight: x.weight, reps: x.reps, rpe: x.rpe, ...rxOf(x) })) })) })) })), setFields: setFields || null } };
   Store.update(st => { st.programTemplates = st.programTemplates || []; st.programTemplates.push(t); });
-  try { await persistAddTemplate(t); } catch (e) { console.error(e); }
+  // REV-C09: "Saved" only once the server has it. A failure keeps the pasted block in the toast's Try again.
+  if (!(await persistAddTemplate(t))) {
+    toastAction('Could not save the template. Your block is kept here', 'Try again', () => importSaveTemplate(weeks, name, setFields, forAthlete), 12000);
+    [renderTemplates, renderRoster].forEach(fn => { try { fn(); } catch (e) {} });
+    return null;
+  }
   toast(forAthlete ? 'Saved as a template' : 'Saved. Lifters get it in one tap when they join');
   // The checklist, the builder and the templates list all read the templates.
   [renderTemplates, renderRoster, loadProgram].forEach(fn => { try { fn(); } catch (e) {} });
@@ -4363,8 +4369,19 @@ async function deleteProgram(opts) {
   if (trained) await archiveProgramIfTrained(cur);
   const pid = progIdForAthlete(aid);
   Store.update(s => { s.programs = s.programs.filter(p => p.athleteId !== aid); });
-  if (pid && !window._demoMode) await DB.deleteProgram(pid).catch(e => console.error(e));
+  // REV-C09 (the same habit): a delete the server didn't take puts the program back on screen and says so.
+  if (pid && !window._demoMode) {
+    try { await DB.deleteProgram(pid); }
+    catch (e) {
+      console.error(e);
+      if (cur) Store.update(s => { if (!s.programs.some(p => p.id === cur.id)) s.programs.push(cur); });
+      toast('Could not delete the program: ' + (programRefusalText(cur, e) ? 'the server refused it' : 'no connection') + '. It is still there. Try again');
+      activeWeekIdx = 0; loadProgram();
+      return false;
+    }
+  }
   activeWeekIdx = 0; loadProgram();
+  return true;
 }
 function addWeek() {
   const aid = document.getElementById('progAthlete').value;
@@ -4709,7 +4726,7 @@ function renderTemplates() {
       const pub = el('button', { class: 'btn btn-sm btn-ghost', onclick: () => openPublishModal(t), title: 'List this template on the marketplace for solo lifters to buy' }, '↗ Publish');
       actions.appendChild(pub);
     }
-    const del = el('button', { class: 'btn btn-sm btn-danger', onclick: async () => { if (confirm('Delete template "' + t.name + '"?')) { Store.update(s => { s.programTemplates = s.programTemplates.filter(x => x.id !== t.id); }); await persistDeleteTemplate(t.id); renderTemplates(); }}});
+    const del = el('button', { class: 'btn btn-sm btn-danger', onclick: async () => { if (confirm('Delete template "' + t.name + '"?')) { Store.update(s => { s.programTemplates = s.programTemplates.filter(x => x.id !== t.id); }); await persistDeleteTemplate(t.id, t); renderTemplates(); }}});
     del.innerHTML = ICONS.trash;
     del.setAttribute('aria-label', 'Delete ' + t.name);
     actions.appendChild(del);
@@ -5002,7 +5019,8 @@ function openSaveTemplate(prog) {
 async function confirmSaveTemplate() {
   const name = document.getElementById('tplName').value.trim();
   if (!name) return toast('Enter a name');
-  await saveProgramAsTemplate(_saveTplTarget, name);
+  // REV-C09: the modal stays open with the name typed when the save fails (Save again tries again).
+  if (!(await saveProgramAsTemplate(_saveTplTarget, name))) return;
   closeModal('saveTplModal');
   toast('Template saved');
 }
@@ -5032,7 +5050,7 @@ async function saveProgramAsTemplate(prog, name) {
     })), setFields: prog.setFields || null, reference1RMs: templateRefMaxes(prog) }
   };
   Store.update(s => { s.programTemplates = s.programTemplates || []; s.programTemplates.push(tpl); });
-  await persistAddTemplate(tpl);
+  if (!(await persistAddTemplate(tpl))) return null;   // REV-C09: not on the server; the callers don't say saved
   return tpl;
 }
 window.saveProgramAsTemplate = saveProgramAsTemplate;
@@ -5165,7 +5183,10 @@ function templateReviewFor(tpl, aid, fallback) {
 async function applyTemplateToLifters(tpl, ids, opts) {
   opts = opts || {};
   if (!tpl || !ids || !ids.length) return;
-  if (!window.TemplateFit) return commitTemplateToLifters(tpl, ids.map(aid => buildProgramFromTemplate(tpl, aid)), opts);
+  if (!window.TemplateFit) {
+    if (opts.ai) { toast('The review didn\'t load, so nothing was sent. Reload and try again'); if (opts.onDone) opts.onDone(false); return; }   // REV-C08: never unseen
+    return commitTemplateToLifters(tpl, ids.map(aid => buildProgramFromTemplate(tpl, aid)), opts);
+  }
   if (opts.beforeToast) { opts.beforeToast(); opts = Object.assign({}, opts, { beforeToast: null }); }   // the picker closes; the review takes over
   await refreshIntakesFor(ids);
   openTemplateReview(tpl, ids, opts);
@@ -5184,7 +5205,10 @@ async function refreshIntakesFor(ids) {
 function openTemplateReview(tpl, ids, opts) {
   const ref = TemplateFit.refMaxes(tpl);
   const ask = !ref && TemplateFit.hasKgLoads(tpl.payload.weeks);   // someone else's kilos and nothing to scale them by
-  let fallback = 'clear';
+  const ai = !!(opts && opts.ai);   // REV-C08: written by the assistant for this lifter: its kilos as written, each one shown
+  let fallback = ai ? 'keep' : 'clear';
+  let finished = false;
+  const done = (sent) => { if (finished) return; finished = true; if (opts && opts.onDone) { try { opts.onDone(sent); } catch (e) {} } };
   const firstOf = (n) => String(n || 'them').trim().split(/\s+/)[0];
   const kgTxt = (kg) => kg > 0 ? formatWeight(kg) : 'no load';
   const who = ids.length === 1 ? firstOf(((Store.get().athletes || []).find(a => a.id === ids[0]) || {}).name) : ids.length + ' lifters';
@@ -5197,7 +5221,8 @@ function openTemplateReview(tpl, ids, opts) {
   const lead = el('p', { class: desk ? 'ds-pv-sub' : 'ui-sheet-sub' });
   const paint = () => {
     reviews = ids.map(aid => templateReviewFor(tpl, aid, fallback));
-    lead.textContent = ref ? 'Loads worked out from each lifter\'s own maxes. Nothing is sent until you send it.'
+    lead.textContent = ai ? 'The assistant wrote these loads. Check them against ' + who + '\'s maxes. Nothing is sent until you send it.'
+      : ref ? 'Loads worked out from each lifter\'s own maxes. Nothing is sent until you send it.'
       : ask ? 'This template was saved without the maxes it was written for, so its kilos can\'t be worked out for anyone else. Nothing is sent until you send it.'
       : 'Loads by % and RPE, worked out from each lifter\'s maxes. Nothing is sent until you send it.';
     body.innerHTML = '';
@@ -5225,14 +5250,34 @@ function openTemplateReview(tpl, ids, opts) {
       card.appendChild(head);
       const lines = el('div', { class: 'rb-tops' });
       const dot = (lift) => el('i', { class: 'rb-dot' + (lift === 'squat' ? ' l-sq' : lift === 'bench' ? ' l-be' : lift === 'deadlift' ? ' l-dl' : ''), 'aria-hidden': 'true' });
-      if (!r.changes.length) lines.appendChild(el('p', { class: 'rb-line is-quiet' }, ask && fallback === 'keep' ? 'Every load as written' : 'No load changes'));
-      r.changes.slice(0, 8).forEach(c => {
+      // The assistant's block: every exercise's loads as it wrote them (its heaviest, and the weeks), so the coach sees
+      // the numbers before they reach the lifter.
+      if (ai && fallback === 'keep') {
+        const top = {};
+        r.prog.weeks.forEach((W, wi) => (W.days || []).forEach(d => (d.exercises || []).forEach(e => {
+          const kg = Math.max.apply(null, (e.sets || []).map(s => Number(planWeight(s)) || 0).concat([0]));
+          const k = _tplExName(e);
+          if (!top[k]) top[k] = { lift: e.lift, kg: 0, weeks: [] };
+          if (kg > top[k].kg) top[k].kg = kg;
+          if (kg > 0 && top[k].weeks.indexOf(W.number || wi + 1) < 0) top[k].weeks.push(W.number || wi + 1);
+        })));
+        const ks = Object.keys(top);
+        if (!ks.length) lines.appendChild(el('p', { class: 'rb-line is-quiet' }, 'No exercises'));
+        ks.slice(0, 10).forEach(k => {
+          const ln = el('p', { class: 'rb-line tf-ch' });
+          ln.appendChild(dot(top[k].lift));
+          ln.appendChild(el('span', {}, k + ': ' + (top[k].kg > 0 ? 'up to ' + kgTxt(top[k].kg) + ' (week' + (top[k].weeks.length > 1 ? 's ' + top[k].weeks.join(', ') : ' ' + top[k].weeks[0]) + ')' : 'by RPE, no load')));
+          lines.appendChild(ln);
+        });
+        if (ks.length > 10) lines.appendChild(el('p', { class: 'rb-line is-quiet' }, 'and ' + (ks.length - 10) + ' more exercises'));
+      } else if (!r.changes.length) lines.appendChild(el('p', { class: 'rb-line is-quiet' }, ask && fallback === 'keep' ? 'Every load as written' : 'No load changes'));
+      if (!(ai && fallback === 'keep')) r.changes.slice(0, 8).forEach(c => {
         const ln = el('p', { class: 'rb-line tf-ch' });
         ln.appendChild(dot(c.lift));
         ln.appendChild(el('span', {}, c.name + ': ' + kgTxt(c.from) + ' → ' + (c.to > 0 ? kgTxt(c.to) : 'by RPE') + (c.sets > 1 ? ' (' + c.sets + ' sets)' : '')));
         lines.appendChild(ln);
       });
-      if (r.changes.length > 8) lines.appendChild(el('p', { class: 'rb-line is-quiet' }, 'and ' + (r.changes.length - 8) + ' more exercises the same way'));
+      if (!(ai && fallback === 'keep') && r.changes.length > 8) lines.appendChild(el('p', { class: 'rb-line is-quiet' }, 'and ' + (r.changes.length - 8) + ' more exercises the same way'));
       card.appendChild(lines);
       const ml = ['squat', 'bench', 'deadlift'].filter(l => r.max[l] > 0).map(l => l.charAt(0).toUpperCase() + l.slice(1) + ' ' + formatWeight(Math.round(r.max[l])));
       card.appendChild(el('p', { class: 'rb-note' }, (ml.length ? firstOf(r.athlete.name) + '\'s maxes: ' + ml.join(', ') : 'No maxes for ' + firstOf(r.athlete.name) + ' yet: % sets go by RPE until there is one') + (r.hasProg ? '. Replaces the current block; anything logged in it is kept in past blocks.' : '')));
@@ -5249,7 +5294,7 @@ function openTemplateReview(tpl, ids, opts) {
     body.appendChild(list);
   };
   paint();
-  const send = () => commitTemplateToLifters(tpl, reviews.map(r => Object.assign(r.prog, { startsOn })), opts);
+  const send = () => { finished = true; return commitTemplateToLifters(tpl, reviews.map(r => Object.assign(r.prog, { startsOn })), opts); };
   const title = (tpl.name || 'Template') + ' for ' + who;
   const goLabel = 'Send to ' + who;
   if (desk && typeof dkBtn === 'function') {
@@ -5259,7 +5304,7 @@ function openTemplateReview(tpl, ids, opts) {
     box.appendChild(lead);
     box.appendChild(body);
     const row = el('div', { class: 'dk-modal-actions' });
-    const close = () => { document.removeEventListener('keydown', onKey, true); veil.remove(); };
+    const close = () => { document.removeEventListener('keydown', onKey, true); veil.remove(); setTimeout(() => done(false), 0); };
     const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } };
     row.appendChild(dkBtn('Cancel', { onClick: close }));
     row.appendChild(dkBtn(goLabel, { primary: true, onClick: () => { close(); send(); } }));
@@ -5279,7 +5324,7 @@ function openTemplateReview(tpl, ids, opts) {
       const back = el('button', { type: 'button', class: 'ui-text-btn rb-back' }, 'Cancel');
       back.addEventListener('click', close);
       sheet.appendChild(back);
-    }, { cls: 'rb-sheet tf-sheet cl-root' });
+    }, Object.assign({ cls: 'rb-sheet tf-sheet cl-root', onClose: () => setTimeout(() => done(false), 0) }, (opts && opts.sheetOpts) || {}));
   }
 }
 // Save the reviewed programs, then a toast with Undo (their block as it was, and no new past block).
@@ -5297,17 +5342,18 @@ async function commitTemplateToLifters(tpl, built, opts) {
     built.forEach(p => s.programs.push(p));
   });
 
-  let failed = 0, refusedWhy = '';
+  let failed = 0, queued = 0, refusedWhy = '';
   const refusedIds = [];
   if (!window._demoMode) {
     for (const prog of built) {
-      try { await DB.upsertProgram(prog); }
-      catch (e) {
-        console.error('apply template →', prog.athleteId, e); failed++;
-        // WALK2-F1: their one program slot is held by their own program and the server can't make room yet. Nothing
-        // reached them, so the block doesn't stay on this screen as if it had.
-        if (DB.isSlotTaken && DB.isSlotTaken(e)) { refusedIds.push(prog.athleteId); refusedWhy = programSlotTakenText(prog, e); }
-      }
+      // saveProgramNow: saved, queued for the connection (said so), or refused with the true reason (REV-C06, REV-C07).
+      const r = await saveProgramNow(prog);
+      if (r.ok) continue;
+      failed++;
+      // WALK2-F1: refused (their slot holds their own program, they left, the server said no). Nothing reached them,
+      // so the block doesn't stay on this screen as if it had.
+      if (r.refused) { refusedIds.push(prog.athleteId); refusedWhy = r.why || refusedWhy; }
+      else queued++;
     }
   }
   if (refusedIds.length) Store.update(s => {
@@ -5315,29 +5361,47 @@ async function commitTemplateToLifters(tpl, built, opts) {
     ids.forEach((aid, i) => { if (refusedIds.includes(aid) && before[i]) s.programs.push(before[i]); });
   });
   if (opts.beforeToast) opts.beforeToast();
-  const undo = async () => {
+  // Undo says what the server answered (REV-C06): put back, waiting for the connection (saved on this device and
+  // queued), or not put back for these lifters (the template stays on their screen, as on the server), with Try again.
+  const nameOf = (aid) => String((((Store.get().athletes || []).find(a => a.id === aid)) || {}).name || 'A lifter').trim().split(/\s+/)[0];
+  const undo = async (only) => {
+    const todo = ids.map((aid, i) => i).filter(i => !only || only.includes(i));
     Store.update(s => {
-      ids.forEach((aid, i) => {
+      todo.forEach(i => {
+        const aid = ids[i];
         const at = s.programs.findIndex(p => p.athleteId === aid);
-        if (before[i]) { const cur = at >= 0 ? s.programs[at] : null; const back = Object.assign(before[i], cur && cur.rev != null ? { rev: cur.rev } : {}); if (at >= 0) s.programs[at] = back; else s.programs.push(back); }
+        if (before[i]) { const cur = at >= 0 ? s.programs[at] : null; const back = Object.assign(JSON.parse(JSON.stringify(before[i])), cur && cur.rev != null ? { rev: cur.rev } : {}); if (at >= 0) s.programs[at] = back; else s.programs.push(back); }
         else if (at >= 0) s.programs.splice(at, 1);
       });
-      if (kept.length) s.programBlocks = (s.programBlocks || []).filter(b => !kept.includes(b.id));
+      if (!only && kept.length) s.programBlocks = (s.programBlocks || []).filter(b => !kept.includes(b.id));
     });
-    if (!window._demoMode) {
-      for (let i = 0; i < ids.length; i++) {
-        try {
-          if (before[i]) await DB.upsertProgram(Store.get().programs.find(p => p.athleteId === ids[i]));
-          else await DB.deleteProgram(built[i].id);
-        } catch (e) { console.error('undo template →', ids[i], e); }
+    if (window._demoMode) { toast('Put back as it was'); return; }
+    const notBack = [], waiting = [];
+    for (const i of todo) {
+      if (before[i]) {
+        const r = await saveProgramNow(Store.get().programs.find(p => p.athleteId === ids[i]));
+        if (r.refused) notBack.push(i); else if (!r.ok) waiting.push(i);
+      } else {
+        try { await DB.deleteProgram(built[i].id); }
+        catch (e) {
+          console.error('undo template →', ids[i], e);
+          notBack.push(i);
+          Store.update(s => { if (!s.programs.some(p => p.athleteId === ids[i])) s.programs.push(built[i]); });   // still on the server: still on screen
+        }
       }
-      for (const id of kept) { try { if (DB.deleteProgramBlock) await DB.deleteProgramBlock(id); } catch (e) {} }
     }
-    toast('Put back as it was');
+    let blocksLeft = 0;
+    if (!only) for (const id of kept) { try { if (DB.deleteProgramBlock) { const r = await DB.deleteProgramBlock(id); if (r && r.ok === false) blocksLeft++; } } catch (e) { blocksLeft++; } }
+    if (!notBack.length && !waiting.length) { toast(blocksLeft ? 'Put back. ' + blocksLeft + ' past block' + (blocksLeft === 1 ? '' : 's') + ' made by the send could not be removed' : 'Put back as it was'); return; }
+    const names = (list) => list.map(i => nameOf(ids[i])).join(', ');
+    if (notBack.length) toastAction('Not put back for ' + names(notBack) + ': they still have ' + (tpl.name || 'the template') + (waiting.length ? '. ' + names(waiting) + ': saved on this device, goes up when you\'re back online' : ''), 'Try again', () => undo(notBack), 9000);
+    else toast('Put back on this device: ' + names(waiting) + ' get' + (waiting.length === 1 ? 's' : '') + ' it back when you\'re back online');
   };
   if (failed && refusedIds.length === built.length && built.length === 1) toast(refusedWhy);
-  else if (failed) toast('Applied to ' + (built.length - failed) + ' of ' + built.length + ' – ' + failed + ' failed' + (refusedWhy ? '. ' + refusedWhy : ''));
-  else toastAction(built.length === 1 ? (tpl.name || 'Template') + ' sent' : ((tpl.name || 'Template') + ' sent to ' + built.length + ' ' + noun), 'Undo', undo, 7000);
+  else if (failed && queued === failed && built.length === 1) toast('No connection: ' + (tpl.name || 'the template') + ' is saved on this device and goes to ' + nameOf(ids[0]) + ' when you\'re back online');
+  else if (failed) toast('Sent to ' + (built.length - failed) + ' of ' + built.length + (queued ? '. ' + queued + ' waiting for the connection (saved on this device)' : '') + (refusedIds.length ? '. Not sent to ' + refusedIds.map(nameOf).join(', ') + (refusedWhy ? ': ' + refusedWhy : '') : ''));
+  else toastAction(built.length === 1 ? (tpl.name || 'Template') + ' sent' : ((tpl.name || 'Template') + ' sent to ' + built.length + ' ' + noun), 'Undo', () => undo(), 7000);
+  if (opts.onDone) { try { opts.onDone(failed - queued < built.length); } catch (e) {} }
 
   // Jump to the builder focused on the first athlete we just assigned.
   const firstId = ids[0];
@@ -5362,21 +5426,13 @@ window.__applyAIProgram = function (program, opts) {
   const over = { veilCls: 'is-over-ai' };   // the sheets sit above the assistant's panel
   const firstOf = (a) => String(a.name || 'them').trim().split(/\s+/)[0];
   return new Promise(resolve => {
+    // REV-C08: nothing the assistant wrote reaches a lifter before the coach has seen its numbers. The block goes through
+    // the template review (its loads, each one over the lifter's max, the program check's warnings, one crimson Send),
+    // then the send says what the server answered and offers Undo, exactly as a template does.
     const insertFor = (a) => {
-      const existing = getProgramForAthlete(a.id);
-      const go = async () => {
-        await archiveProgramIfTrained(existing);   // their logged training stays as a past block
-        const prog = Object.assign({}, program, { id: existing ? existing.id : (program.id || uid('prog')), athleteId: a.id, coachId: user.id,
-          weeks: weeksWithoutDrafts(JSON.parse(JSON.stringify(program.weeks))), maxes: existing ? existing.maxes || null : null });   // a copy never carries a draft flag
-        Store.update(s => { s.programs = s.programs.filter(p => p.athleteId !== a.id); s.programs.push(prog); });
-        const saved = await saveProgramNow(prog);   // WALK2-F1: refused or queued, said as it is
-        if (saved.ok) toast('Program inserted for ' + firstOf(a));
-        document.querySelector('[data-tab="program"]').click();
-        setTimeout(() => { document.getElementById('progAthlete').value = a.id; activeWeekIdx = 0; loadProgram(); }, 60);
-        resolve({ ok: true, athleteId: a.id });
-      };
-      if (existing) uiActionSheet('Replace ' + firstOf(a) + '\'s program?', [{ label: 'Replace it', danger: true, onClick: go }], over);
-      else go();
+      const tpl = { id: 'ai-' + Date.now(), name: program.name || 'Program from Ask AI', ai: true,
+        payload: { weeks: weeksWithoutDrafts(JSON.parse(JSON.stringify(program.weeks))), setFields: program.setFields || null } };   // a copy never carries a draft flag
+      applyTemplateToLifters(tpl, [a.id], { ai: true, sheetOpts: over, onDone: (sent) => resolve(sent ? { ok: true, athleteId: a.id } : { ok: false }) });
     };
     const named = opts.athleteId ? roster.find(a => a.id === opts.athleteId) : null;
     if (named) { insertFor(named); return; }

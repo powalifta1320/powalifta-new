@@ -4481,8 +4481,10 @@ async function persistDeleteLog(id) {
   // A failed delete waits in the outbox like any other change, so an undone set never keeps counting on the server.
   try { await DB.deleteLog(id); } catch (e) { console.error('deleteLog', e); _enqueueOutbox('deleteLog', { id }, 'dlog:' + id); }
 }
-async function persistAddInvite(inv)      { if (window._demoMode) return; try { await DB.addInvite(inv); } catch (e) { console.error('addInvite', e); toast('Could not save invite'); } }
-async function persistDeleteInvite(code)  { if (window._demoMode) return; try { await DB.deleteInvite(code); } catch (e) { console.error('deleteInvite', e); } }
+// The coach-side saves below answer true / false (REV-C09): a caller says "saved" only on true. A failed add takes the
+// item off the screen again (it isn't on the server); a failed delete puts it back (it still is), when given the item.
+async function persistAddInvite(inv)      { if (window._demoMode) return true; try { await DB.addInvite(inv); return true; } catch (e) { console.error('addInvite', e); try { Store.update(s => { s.invites = (s.invites || []).filter(i => i.code !== inv.code); }); } catch (x) {} toast(/limit|seat|athlete/i.test(String((e && e.message) || '')) ? 'Your plan is full: upgrade to invite more' : 'Could not save the invite. Try again'); return false; } }
+async function persistDeleteInvite(code, inv) { if (window._demoMode) return true; try { await DB.deleteInvite(code); return true; } catch (e) { console.error('deleteInvite', e); if (inv) { try { Store.update(s => { if (!(s.invites || []).some(i => i.code === code)) (s.invites = s.invites || []).push(inv); }); } catch (x) {} } toast('Could not revoke ' + code + ': the link still works. Try again'); return false; } }
 // → true when the note reached the server; false when it waits in the outbox (it used to be dropped, 8 Dec).
 async function persistAddNote(n)          { if (window._demoMode) return true; try { await DB.addNote(n); return true; } catch (e) { console.error('addNote', e); _enqueueOutbox('note', n, 'note:' + n.id); return false; } }
 async function persistGoals(g)            { if (window._demoMode) return; try { await DB.upsertGoals(g); } catch (e) { console.error('goals', e); _enqueueOutbox('goals', g, 'goals:' + (g.athleteId || g.id || 'me')); if (!(await _askCodeIfRefused(e))) toast('No connection: saved on this device, will sync'); } }
@@ -4490,8 +4492,8 @@ async function persistBw(b)               { try { if (window.PowaHealthJS) PowaH
                                            if (window._demoMode) return; try { await DB.upsertBw(b); } catch (e) { console.error('bw', e); _enqueueOutbox('bw', b, 'bw:' + (b.athleteId || '') + ':' + (b.date || '')); if (!(await _askCodeIfRefused(e))) toast('No connection: saved on this device, will sync'); } }
 async function persistRest(r)             { if (window._demoMode) return; try { await DB.upsertRest(r); } catch (e) { console.error('rest', e); _enqueueOutbox('rest', r, 'rest:' + (r.athleteId || '') + ':' + (r.date || '')); _askCodeIfRefused(e); } }
 async function persistDeleteRest(aid, d)  { if (window._demoMode) return; try { await DB.deleteRest(aid, d); } catch (e) { console.error('rest del', e); _enqueueOutbox('deleteRest', { athleteId: aid, date: d }, 'rest:' + aid + ':' + d); } }
-async function persistAddTemplate(t)      { if (window._demoMode) return; try { await DB.addTemplate(t); } catch (e) { console.error('template', e); toast('Could not save template'); } }
-async function persistDeleteTemplate(id)  { if (window._demoMode) return; try { await DB.deleteTemplate(id); } catch (e) { console.error('template del', e); } }
+async function persistAddTemplate(t)      { if (window._demoMode) return true; try { await DB.addTemplate(t); return true; } catch (e) { console.error('template', e); try { Store.update(s => { s.programTemplates = (s.programTemplates || []).filter(x => x.id !== t.id); }); } catch (x) {} toast('Could not save the template' + (programRefusalText(null, e) ? ': the server refused it' : ': no connection') + '. Try again'); return false; } }
+async function persistDeleteTemplate(id, t) { if (window._demoMode) return true; try { await DB.deleteTemplate(id); return true; } catch (e) { console.error('template del', e); if (t) { try { Store.update(s => { if (!(s.programTemplates || []).some(x => x.id === id)) (s.programTemplates = s.programTemplates || []).push(t); }); } catch (x) {} } toast('Could not delete the template: it is still there. Try again'); return false; } }
 
 // =========================================================
 // OFFLINE SNAPSHOT

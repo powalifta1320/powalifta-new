@@ -3970,7 +3970,8 @@
       }) }; }) };
     }), setFields: null } };
     Store.update(function (st) { st.programTemplates = st.programTemplates || []; st.programTemplates.push(t); });
-    if (typeof persistAddTemplate === 'function') persistAddTemplate(t);
+    // REV-C09: said as saved only once the server has it; a failure takes it off again (persistAddTemplate) and says so.
+    if (typeof persistAddTemplate === 'function') Promise.resolve(persistAddTemplate(t)).then(function (ok) { if (!ok) { say('That template didn’t save. Try again'); if (typeof loadProgram === 'function') loadProgram(); } });
     say(s.name + ' is yours: a template. Change it, then assign it to a lifter');
     _dk.pbMode = 'templates'; _dk.pbTpl = t.id; S.over = false;
     if (typeof deskGo === 'function') deskGo('programs');

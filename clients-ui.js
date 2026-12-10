@@ -137,7 +137,9 @@
       afterChange();
       if (then) then();
       if (!window._demoMode && window.DB && DB.deleteClientPayment && !/^tmp-/.test(String(pay.id))) {
-        DB.deleteClientPayment(pay).then(function (res) { if (!res || !res.ok) toast('Couldn’t delete it on the server. Check your connection.'); });
+        // Not deleted on the server: it comes back on screen, so the ledger shows what is really kept.
+        var back = function () { Store.update(function (s) { if (!(s.clientPayments || []).some(function (x) { return x.id === pay.id; })) s.clientPayments = [pay].concat(s.clientPayments || []); }); afterChange(); toast('Couldn’t delete it: it is still in the ledger. Try again'); };
+        DB.deleteClientPayment(pay).then(function (res) { if (!res || !res.ok) back(); }, back);
       }
     } }]);
   }

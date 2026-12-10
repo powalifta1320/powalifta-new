@@ -859,7 +859,9 @@ function dsAddMembers(team) {
       var r = window.DB && DB.addTeamMembers && !_dsDemo() ? await DB.addTeamMembers(team, ids).catch(function () { return null; }) : { added: ids, refused: [] };
       var added = (r && r.added) || [];
       Store.update(function (s) { var t = (s.teams || []).find(function (x) { return x.id === team.id; }); if (t) added.forEach(function (a) { if (!(t.members || []).some(function (m) { return m.athleteId === a; })) (t.members = t.members || []).push({ athleteId: a, programId: null, pushedRev: null, pushedAt: null }); }); });
-      toast(added.length ? _dsLifters(added.length) + ' added. Push to give them the program' : 'Nobody was added');
+      // The server's answer, as it is: nothing reached it (Try again), or who it took and who it turned down.
+      var refusedN = (r && r.refused && r.refused.length) || 0;
+      toast(!r ? 'Could not add them: nothing reached the server. Try again' : added.length ? _dsLifters(added.length) + ' added. Push to give them the program' + (refusedN ? '. ' + _dsLifters(refusedN) + ' could not be added' : '') : 'Nobody was added' + (refusedN ? ': the server turned ' + (refusedN === 1 ? 'them' : 'all ' + refusedN) + ' down' : ''));
       dsRenderTeams(); dkPaintSubnav(true);
     } });
 }
@@ -979,6 +981,7 @@ function dsNewTeam(fromAid, pick) {
       var r = await _dsSaveTeam(team);
       if (!r.ok) { toast('Could not make the team. Try again'); return; }
       team = Object.assign(team, r.team || {}, { members: [] });
+      var want = ids.length;
       if (!_dsDemo() && window.DB && DB.addTeamMembers) { var ar = await DB.addTeamMembers(team, ids).catch(function () { return null; }); ids = (ar && ar.added) || []; }
       team.members = ids.map(function (a) { return { athleteId: a, programId: a === p.athleteId ? p.id : null, pushedRev: null, pushedAt: null }; });
       Store.update(function (s) {
@@ -989,7 +992,7 @@ function dsNewTeam(fromAid, pick) {
       _ds.team = team.id; _ds.wk = null;
       deskGo('teams');
       dkPaintSubnav(true);
-      toast(team.name + ' is ready. Push to give everyone their loads');
+      toast(team.name + ' is ready' + (ids.length < want ? ' with ' + _dsLifters(ids.length) + ': ' + _dsLifters(want - ids.length) + ' could not be added. Add them again from the team' : '. Push to give everyone their loads'));
     } });
 }
 // No team yet: what a team is, in one line, and the way to make one, beside an example of a team in use (9 Dec: "even
