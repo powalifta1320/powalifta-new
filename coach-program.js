@@ -1284,7 +1284,7 @@
     var open = function () {
       if (val.querySelector('input')) return;
       var cur = st.getValue(), done = false;
-      var inp = el('input', { type: 'number', inputmode: 'decimal', step: 'any', min: '0', class: 'st-input cp-type', 'aria-label': label, placeholder: '0' });
+      var inp = el('input', { type: 'text', 'data-dec': '1', autocomplete: 'off', inputmode: 'decimal', class: 'st-input cp-type', 'aria-label': label, placeholder: '0' });   /* a decimal comma reads (review 10 Dec, suspected 1) */
       inp.value = cur > 0 ? String(cur) : '';
       val.innerHTML = '';
       val.appendChild(inp);
@@ -1293,8 +1293,8 @@
       var commit = function () {
         if (done) return;
         done = true;
-        var n = Number(inp.value);
-        if (inp.value !== '' && isFinite(n) && n >= 0) { st.setValue(n); if (st.getValue() !== cur) onSet(st.getValue()); } else st.setValue(cur);
+        var t = String(inp.value).trim().replace(/,/g, '.'), n = Number(t);
+        if (t !== '' && isFinite(n) && n >= 0) { st.setValue(n); if (st.getValue() !== cur) onSet(st.getValue()); } else st.setValue(cur);
       };
       inp.addEventListener('blur', commit);
       inp.addEventListener('keydown', function (e) {

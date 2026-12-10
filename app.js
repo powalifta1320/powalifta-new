@@ -16585,10 +16585,17 @@ function uiStepper(opts) {
   let val, inp = null;
   if (opts.input) {
     val = el('label', { class: 'st-val' });
-    inp = el('input', { type: 'number', inputmode: 'decimal', step: String(step), class: 'st-input', 'aria-label': opts.label || 'Value' });
+    // Review 10 Dec (suspected 1, as the lifter's weight boxes): a text box with the decimal keypad, not a number box,
+    // so a comma-decimal phone's "82,5" is never read as empty; the comma becomes a point as it is typed.
+    inp = el('input', { type: 'text', 'data-dec': '1', autocomplete: 'off', inputmode: 'decimal', class: 'st-input', 'aria-label': opts.label || 'Value' });
     val.appendChild(inp);
     if (opts.suffix) val.appendChild(el('small', {}, opts.suffix));
-    inp.addEventListener('input', () => { const n = Number(inp.value); if (inp.value !== '' && isFinite(n)) { v = n; syncBtns(); if (opts.onChange) opts.onChange(v); } });
+    inp.addEventListener('input', () => {
+      if (inp.value.indexOf(',') >= 0) { const at = inp.selectionStart; inp.value = inp.value.replace(/,/g, '.'); try { inp.setSelectionRange(at, at); } catch (e) { /* not a text box */ } }
+      const t = inp.value.trim(), n = Number(t);
+      if (t !== '' && isFinite(n)) { v = n; syncBtns(); if (opts.onChange) opts.onChange(v); }
+    });
+    inp.addEventListener('keydown', (e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); bump(e.key === 'ArrowUp' ? step : -step); } });   // as the number box did
     inp.addEventListener('blur', () => { v = clamp(v); paint(); });
   } else {
     val = el('span', { class: 'st-val', 'aria-live': 'polite' });

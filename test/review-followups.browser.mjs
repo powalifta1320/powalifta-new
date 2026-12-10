@@ -3,6 +3,7 @@
 //   D. the coach's template review: a program whose data is damaged can't be sent (REV-L06 on the coach side).
 //   L. the lifter's laptop builder "Start it" (LifterProgram.replace) keeps the trained program as a past block first and
 //      changes nothing when that save fails (REV-L01 on the laptop).
+//   S. uiStepper's number box reads a decimal comma (82,5 is 82.5), on the lifter's and the coach's pages.
 // Run: python3 -m http.server 4862 --bind 127.0.0.1 &  BASE=http://127.0.0.1:4862 CHROME_PATH=… node test/review-followups.browser.mjs
 import { needChromium } from './need.mjs';
 import fs from 'node:fs';
@@ -108,6 +109,28 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 393, height: 852 }]) {
   });
   ok('L a saved past block: the new block starts', good.r && good.r.ok === true && good.name === 'Fresh block' && good.blocks === 1, JSON.stringify(good));
   ok('L no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+// ---------- S: the stepper box reads a decimal comma ----------
+for (const url of ['athlete.html?demo=1', 'coach.html?demo=1']) {
+  const p = await page(url, { width: 393, height: 852 });
+  await p.evaluate(() => {
+    window.__got = [];
+    const st = uiStepper({ input: true, value: 80, step: 0.5, min: 20, max: 300, label: 'Bodyweight', onChange: (n) => window.__got.push(n) });
+    st.id = 'tstStep'; document.body.appendChild(st);
+  });
+  const box = p.locator('#tstStep .st-input');
+  await box.fill('');
+  await box.pressSequentially('82,5');
+  const r = await p.evaluate(() => ({ last: window.__got[window.__got.length - 1], shown: document.querySelector('#tstStep .st-input').value, type: document.querySelector('#tstStep .st-input').type, mode: document.querySelector('#tstStep .st-input').inputMode }));
+  ok('S (' + url + ') 82,5 is read as 82.5', r.last === 82.5 && r.shown === '82.5', JSON.stringify(r));
+  ok('S (' + url + ') a text box with the decimal keypad', r.type === 'text' && r.mode === 'decimal');
+  await box.press('ArrowUp');
+  ok('S (' + url + ') the arrow keys still step', await p.evaluate(() => window.__got[window.__got.length - 1]) === 83);
+  await box.blur();
+  ok('S (' + url + ') blur shows the value with its step\'s decimals', await box.inputValue() === '83.0', await box.inputValue());
+  ok('S (' + url + ') no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();
 }
 
