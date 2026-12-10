@@ -4352,10 +4352,11 @@ function _shelfPreview(prog, r, o) {
     onStart: async () => {
       if (prog.shelf === 'first8' && !_hasOwnLogs()) setSimpleEffort(true);   // new lifters log "reps left"
       _saveTypedMaxes(r.typed); _setupTyped = {};
-      await _replaceSoloProgram(prog, 'Your ' + prog.weeks.length + '-week program is ready');
-      // LIFTER-11: the laptop builder shows the maxes these loads came from (lifter-program.js reads them).
-      const p = (Store.get().programs || []).find(x => x.athleteId === user.id);
-      if (p) try { localStorage.setItem('powa-solo-maxes:' + p.id, JSON.stringify(Object.assign({}, prog.maxes))); } catch (e) {}
+      await _replaceSoloProgram(prog, 'Your ' + prog.weeks.length + '-week program is ready', () => {
+        // LIFTER-11: the laptop builder shows the maxes these loads came from (lifter-program.js reads them).
+        const p = (Store.get().programs || []).find(x => x.athleteId === user.id);
+        if (p) try { localStorage.setItem('powa-solo-maxes:' + p.id, JSON.stringify(Object.assign({}, prog.maxes))); } catch (e) {}
+      });
     }
   });
 }
@@ -4488,11 +4489,16 @@ function openProgramPreview(prog, o) {
 // Put a new program in place of the lifter's own (or none), keeping its row id when there is one.
 // A program with sets logged in it is kept as a past block first (app.js archiveProgramIfTrained);
 // the toast's Undo puts back exactly what was there, past block and all.
-async function _replaceSoloProgram(prog, msg) {
-  if (user.coachId) { toast('Your coach manages your program'); return; }
+// REV-L01: the old program is never replaced unless its past block is confirmed saved. A failed save (no signal, a
+// server error) changes nothing and says so, with Try again. → true once started; onStarted runs then (Try again too).
+async function _replaceSoloProgram(prog, msg, onStarted) {
+  if (user.coachId) { toast('Your coach manages your program'); return false; }
+  if (window._soloSwapBusy) { toast(SOLO_KEEPING_MSG); return false; }
   const raw = Store.get().programs.find(p => p.athleteId === user.id) || null;
   const prev = raw ? JSON.parse(JSON.stringify(raw)) : null;
-  const kept = await _keepAsPastBlock(raw);
+  const keep = await _keepAsPastBlock(raw);
+  if (!keep.ok) { _soloKeepFailed(() => _replaceSoloProgram(prog, msg, onStarted)); return false; }
+  const kept = keep.ids;
   const next = Object.assign({}, prog, { id: prev ? prev.id : (prog.id || uid('prog')), athleteId: user.id, coachId: user.id });
   if (prev && prev.rev != null) next.rev = prev.rev;
   Store.update(s => { s.programs = (s.programs || []).filter(p => p.athleteId !== user.id).concat([next]); });
@@ -4503,13 +4509,29 @@ async function _replaceSoloProgram(prog, msg) {
   _refreshSoloViews(true);
   window.scrollTo(0, 0);
   toastAction(msg, 'Undo', () => _restoreSoloProgram(prev, next.id, kept, prev ? 'Your old program is back' : 'Undone. No program yet'), 8000);
+  if (onStarted) try { onStarted(); } catch (e) { console.warn('program started', e); }
+  return true;
 }
-// Archive a trained program as a past block. → the ids of the blocks it made (for Undo).
+const SOLO_KEEPING_MSG = 'Saving your current program to your history…';
+// Archive a trained program as a past block. → { ok, ids }: ok = nothing needed keeping, or the block is saved (ids =
+// the blocks it made, for Undo). ok false = a program with training whose block did not save: the caller stops.
 async function _keepAsPastBlock(raw) {
-  if (!raw || typeof archiveProgramIfTrained !== 'function') return [];
+  if (!raw || typeof archiveProgramIfTrained !== 'function') return { ok: true, ids: [] };
   const before = new Set((Store.get().programBlocks || []).map(b => b.id));
-  try { await archiveProgramIfTrained(raw); } catch (e) { console.warn('keep past block', e); }
-  return (Store.get().programBlocks || []).filter(b => !before.has(b.id)).map(b => b.id);
+  const made = () => (Store.get().programBlocks || []).filter(b => !before.has(b.id)).map(b => b.id);
+  window._soloSwapBusy = true;
+  const slow = setTimeout(() => toast(SOLO_KEEPING_MSG), 700);
+  let r = null;
+  try { r = await archiveProgramIfTrained(raw); } catch (e) { console.warn('keep past block', e); }
+  finally { clearTimeout(slow); window._soloSwapBusy = false; }
+  if ((r && r.kept) || !programHasTraining(raw)) return { ok: true, ids: made() };
+  // Not kept: take back anything the attempt left in the Store (a throw skips archiveProgramIfTrained's own clean-up).
+  const left = made();
+  if (left.length) Store.update(s => { s.programBlocks = (s.programBlocks || []).filter(b => !left.includes(b.id)); });
+  return { ok: false, ids: [] };
+}
+function _soloKeepFailed(retry) {
+  toastAction('Couldn\'t save your current program to your history, so nothing was changed.', 'Try again', retry, 10000);
 }
 // Undo removes the past blocks a start had kept. A delete the server refuses puts its block back in the history and
 // says so (9 Dec audit TRUTH-34: it was swallowed, and the block came back on the next open with no word).
@@ -4572,8 +4594,11 @@ window.confirmDeleteSoloProgram = confirmDeleteSoloProgram;
 async function _deleteSoloProgram() {
   const raw = Store.get().programs.find(p => p.athleteId === user.id);
   if (!raw) return;
+  if (window._soloSwapBusy) { toast(SOLO_KEEPING_MSG); return; }
   const prev = JSON.parse(JSON.stringify(raw));
-  const kept = await _keepAsPastBlock(raw);
+  const keep = await _keepAsPastBlock(raw);   // REV-L01: no saved past block, no delete
+  if (!keep.ok) { _soloKeepFailed(_deleteSoloProgram); return; }
+  const kept = keep.ids;
   Store.update(s => { s.programs = (s.programs || []).filter(p => p.athleteId !== user.id); });
   if (!window._demoMode) DB.deleteProgram(prev.id).catch(e => console.error('delete program', e));
   _setupMode = null; _setupOpen = false;
@@ -5981,9 +6006,10 @@ function openFirstMeetSheet() {
         startLabel: had ? 'Replace my program' : 'Start this meet plan',
         note: had ? 'This replaces your current program. Every set you logged stays in your history.' : '',
         onStart: () => {
-          try { localStorage.setItem('powa-meet-date', date); } catch (e) {}
           _saveTypedMaxes(r.typed);
-          _replaceSoloProgram(prog, 'Your ' + w + '-week meet plan is ready. Meet mode opens on meet day');
+          _replaceSoloProgram(prog, 'Your ' + w + '-week meet plan is ready. Meet mode opens on meet day', () => {
+            try { localStorage.setItem('powa-meet-date', date); } catch (e) {}
+          });
         }
       }), 220);
     });
@@ -10288,7 +10314,7 @@ window.__applyAIProgram = function (program) {
     startLabel: had ? 'Replace my program' : 'Start this program',
     backLabel: 'Not now',
     note: had ? 'This replaces your current program. Every set you logged stays in your history.' : '',
-    onStart: async () => { await _replaceSoloProgram(prog, 'Your ' + prog.weeks.length + '-week program is ready'); res({ ok: true }); }
+    onStart: () => _replaceSoloProgram(prog, 'Your ' + prog.weeks.length + '-week program is ready', () => res({ ok: true }))
   }));
 };
 
