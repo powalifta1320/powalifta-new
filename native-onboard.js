@@ -289,7 +289,7 @@
         var nm = name.value.trim();
         if (!st.role) { err.textContent = 'Pick how you\'ll use POWALIFTA.'; haptic('error'); return; }
         if (nm.length < 2) { err.textContent = 'Add your name to keep going.'; haptic('error'); name.focus(); return; }
-        if (typeof filterUserText === 'function' && !filterUserText(nm).ok) { err.textContent = 'Please choose a different name.'; haptic('error'); name.focus(); return; }
+        if (typeof filterNameText === 'function' && !filterNameText(nm).ok) { err.textContent = 'Please choose a different name.'; haptic('error'); name.focus(); return; }
         if (ageBox && !ageBox.checked) { err.textContent = 'Please confirm you\'re 16 or older.'; haptic('error'); return; }
         haptic('light');
         busy(go, true, 'One moment…');
@@ -405,7 +405,7 @@
     var next2 = h('button', { class: 'nw-btn nw-btn-primary', type: 'button', text: 'Continue' });
     function go2() {
       if (name.value.trim().length < 2) { err2.textContent = 'Add your name to keep going.'; haptic('error'); name.focus(); return; }
-      if (typeof filterUserText === 'function' && !filterUserText(name.value).ok) { err2.textContent = 'Please choose a different name.'; haptic('error'); name.focus(); return; }
+      if (typeof filterNameText === 'function' && !filterNameText(name.value).ok) { err2.textContent = 'Please choose a different name.'; haptic('error'); name.focus(); return; }
       err2.textContent = '';
       haptic('light');
       api.go(2);

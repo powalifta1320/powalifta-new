@@ -16728,12 +16728,17 @@ function uiInstagramChip(handle, opts) {
 // "Niger" and "Scunthorpe" pass. An entry ending in * matches any ending.
 // sql/migration-content-filter.sql enforces the same BLOCKED list on club text server-side.
 const FILTER_BLOCKED = [
-  'nigg*', 'sandnigg*', 'niga', 'nigas', 'fagg*', 'fag', 'fags', 'retard*', 'tranny', 'trannies', 'kike', 'kikes',
+  'nigger', 'niggers', 'niggerish', 'nigga', 'niggas', 'niggaz', 'niggah', 'niggahs', 'nigguh', 'sandnigg*', 'niga', 'nigas',
+  'faggot', 'faggots', 'faggotry', 'faggy', 'faggit', 'faggits', 'fag', 'fags', 'retard*', 'tranny', 'trannies', 'kike', 'kikes',
   'spic', 'spics', 'chink', 'chinks', 'gook', 'gooks', 'wetback*', 'paki', 'pakis', 'raghead*', 'towelhead*',
-  'coon', 'coons', 'beaner*', 'cunt*', 'slut*', 'whore*', 'porn*', 'nudes', 'onlyfans', 'blowjob*',
+  'coon', 'coons', 'beaner*', 'cunt', 'cunts', 'cunty', 'cunting', 'slut', 'sluts', 'slutty', 'sluttish', 'whore', 'whores',
+  'whored', 'whoring', 'whorish', 'porn', 'porns', 'porno', 'pornos', 'pornhub', 'pornstar*', 'pornograph*', 'nudes', 'onlyfans', 'blowjob*',
   'handjob*', 'dildo*', 'cum', 'cumshot*', 'rape', 'raped', 'rapes', 'raping', 'rapist', 'rapists', 'pedo',
   'pedos', 'pedophil*', 'paedo', 'paedos', 'paedophil*', 'molest*', 'kys'
 ];
+// Words on the list above that are also people's real names ("Kike" is Enrique in Spanish, Coon is a surname): a
+// name, a handle or a club display name is never refused for them; posts, bios and club text still are (REV-S03).
+const FILTER_NAME_OK = ['kike', 'kikes', 'coon', 'coons'];
 const FILTER_PHRASES = ['kill yourself', 'kill urself', 'kill your self', 'hang yourself', 'neck yourself', 'heil hitler', 'sieg heil'];
 const FILTER_MASKED = [
   'fuck*', 'motherfuck*', 'fck', 'fcking', 'fuk', 'fuks', 'fukin*', 'fking', 'shit*', 'bullshit*', 'shite', 'bitch*',
@@ -16741,9 +16746,11 @@ const FILTER_MASKED = [
   'prick', 'pricks', 'pussy', 'pussies', 'tits', 'titties', 'cock', 'cocks'
 ];
 const FILTER_MSG = 'That has a word we don\'t allow on POWALIFTA. Please change it.';
-// "fuck" → f+u+c+k+ so stretched spellings match too; "nigg*" → n+i+g+g+[a-z]* (two g's: "Niger" passes).
+// "fuck" → f+u+c+k+ so stretched spellings match too; "retard*" → r+e+t+a+r+d+[a-z]*. A slur that begins real
+// surnames is listed in full, never as a stem: "Nigg", "Faggin", "Faggioli", "Slutskaya" pass (REV-S03).
 const _filterWord = (w) => w.replace(/\*$/, '').split('').map((ch) => ch + '+').join('') + (/\*$/.test(w) ? '[a-z]*' : '');
 const _FILTER_BLOCK_RE = new RegExp('^(?:' + FILTER_BLOCKED.map(_filterWord).join('|') + ')$');
+const _FILTER_NAME_BLOCK_RE = new RegExp('^(?:' + FILTER_BLOCKED.filter((w) => !FILTER_NAME_OK.includes(w)).map(_filterWord).join('|') + ')$');
 const _FILTER_MASK_RE = new RegExp('^(?:' + FILTER_MASKED.map(_filterWord).join('|') + ')$');
 const _FILTER_PHRASE_RES = FILTER_PHRASES.map((ph) => new RegExp(' ' + ph.split(' ').map(_filterWord).join(' ') + ' '));
 const _FILTER_LEET = { '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '@': 'a', '$': 's' };
@@ -16784,6 +16791,14 @@ function filterUserText(text) {
   if (_FILTER_PHRASE_RES.some((r) => r.test(line))) return { ok: false };
   return { ok: true, text: _filterMaskWords(s, words, (n) => _FILTER_MASK_RE.test(n)) };
 }
+// A name, handle or club display name: { ok } with the same whole-word rules, minus the words that are real names
+// (FILTER_NAME_OK). Never starred: "Dick" is a name.
+function filterNameText(text) {
+  const { words } = _filterScan(text);
+  if (words.some((w) => w.n && _FILTER_NAME_BLOCK_RE.test(w.n))) return { ok: false };
+  const line = ' ' + words.map((w) => w.n).filter(Boolean).join(' ') + ' ';
+  return { ok: !_FILTER_PHRASE_RES.some((r) => r.test(line)) };
+}
 // For showing text written before the filter (or that got past it): blocked and masked words both starred.
 function maskUserText(text) {
   const { s, words } = _filterScan(text);
@@ -16794,7 +16809,7 @@ function maskUserText(text) {
 function checkUserText(values, opts) {
   const out = [];
   for (const v of values) {
-    const r = filterUserText(v);
+    const r = opts && opts.name ? filterNameText(v) : filterUserText(v);
     if (!r.ok) { toast(FILTER_MSG); return null; }
     out.push(opts && opts.name ? String(v == null ? '' : v) : r.text);
   }

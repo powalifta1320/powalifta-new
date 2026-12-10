@@ -8,12 +8,26 @@
 -- refused and everyday swearing is starred. This makes the database refuse the
 -- same BLOCKED words too, so posting straight to the API can't get round it.
 -- The pattern below is GENERATED from FILTER_BLOCKED + FILTER_PHRASES in app.js
--- (every letter may repeat; whole words only, so "Scunthorpe" or "Niger" pass).
--- Change the list there, then regenerate this pattern.
+-- (every letter may repeat; whole words only, so "Scunthorpe" or "Niger" pass;
+-- accents dropped first, so a "ï" can't slip a word past; a slur that begins real surnames is
+-- listed in full, never as a stem, so "Nigg", "Faggin" and "Slutskaya" pass: review 10 Dec, REV-S03).
+-- Change the list there, then regenerate this pattern (sql/migration-review-fixes-2026-12-10.sql
+-- carries the same functions for a database that already ran this file).
 --
 -- RUN AFTER migration-clubs.sql + migration-clubs-social.sql. Idempotent: safe to re-run.
 -- ============================================================
 begin;
+
+create or replace function public.powa_text_fold(t text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $fn$
+  -- Accents dropped (both cases, one character for one), lower case, number swaps undone (the same reading as app.js
+  -- _filterNorm). One character for one, so powa_text_mask can star in place.
+  select translate(lower(translate(t, 'àÀáÁâÂãÃäÄåÅāĀăĂąĄçÇćĆĉĈčČďĎđĐèÈéÉêÊëËēĒĕĔėĖęĘěĚĝĜğĞġĠģĢĥĤìÌíÍîÎïÏĩĨīĪĭĬįĮıIĵĴķĶĺĹļĻľĽłŁñÑńŃņŅňŇòÒóÓôÔõÕöÖøØōŌŏŎőŐŕŔřŘśŚŝŜşŞšŠţŢťŤùÙúÚûÛüÜũŨūŪŭŬůŮűŰųŲŵŴýÝÿŸŷŶźŹżŻžŽ', 'aaaaaaaaaaaaaaaaaaccccccccddddeeeeeeeeeeeeeeeeeegggggggghhiiiiiiiiiiiiiiiiiijjkkllllllllnnnnnnnnoooooooooooooooooorrrrssssssssttttuuuuuuuuuuuuuuuuuuuuwwyyyyyyzzzzzz')), '013457@$', 'oieastas');
+$fn$;
 
 create or replace function public.powa_text_blocked(t text)
 returns boolean
@@ -21,7 +35,7 @@ language sql
 immutable
 set search_path = public
 as $fn$
-  select coalesce(translate(lower(t), '013457@$', 'oieastas') ~ '\m(?:(?:n+i+g+g+[a-z]*|s+a+n+d+n+i+g+g+[a-z]*|n+i+g+a+|n+i+g+a+s+|f+a+g+g+[a-z]*|f+a+g+|f+a+g+s+|r+e+t+a+r+d+[a-z]*|t+r+a+n+n+y+|t+r+a+n+n+i+e+s+|k+i+k+e+|k+i+k+e+s+|s+p+i+c+|s+p+i+c+s+|c+h+i+n+k+|c+h+i+n+k+s+|g+o+o+k+|g+o+o+k+s+|w+e+t+b+a+c+k+[a-z]*|p+a+k+i+|p+a+k+i+s+|r+a+g+h+e+a+d+[a-z]*|t+o+w+e+l+h+e+a+d+[a-z]*|c+o+o+n+|c+o+o+n+s+|b+e+a+n+e+r+[a-z]*|c+u+n+t+[a-z]*|s+l+u+t+[a-z]*|w+h+o+r+e+[a-z]*|p+o+r+n+[a-z]*|n+u+d+e+s+|o+n+l+y+f+a+n+s+|b+l+o+w+j+o+b+[a-z]*|h+a+n+d+j+o+b+[a-z]*|d+i+l+d+o+[a-z]*|c+u+m+|c+u+m+s+h+o+t+[a-z]*|r+a+p+e+|r+a+p+e+d+|r+a+p+e+s+|r+a+p+i+n+g+|r+a+p+i+s+t+|r+a+p+i+s+t+s+|p+e+d+o+|p+e+d+o+s+|p+e+d+o+p+h+i+l+[a-z]*|p+a+e+d+o+|p+a+e+d+o+s+|p+a+e+d+o+p+h+i+l+[a-z]*|m+o+l+e+s+t+[a-z]*|k+y+s+)|k+i+l+l+\s+y+o+u+r+s+e+l+f+|k+i+l+l+\s+u+r+s+e+l+f+|k+i+l+l+\s+y+o+u+r+\s+s+e+l+f+|h+a+n+g+\s+y+o+u+r+s+e+l+f+|n+e+c+k+\s+y+o+u+r+s+e+l+f+|h+e+i+l+\s+h+i+t+l+e+r+|s+i+e+g+\s+h+e+i+l+)\M', false);
+  select coalesce(public.powa_text_fold(t) ~ '\m(?:(?:n+i+g+g+e+r+|n+i+g+g+e+r+s+|n+i+g+g+e+r+i+s+h+|n+i+g+g+a+|n+i+g+g+a+s+|n+i+g+g+a+z+|n+i+g+g+a+h+|n+i+g+g+a+h+s+|n+i+g+g+u+h+|s+a+n+d+n+i+g+g+[a-z]*|n+i+g+a+|n+i+g+a+s+|f+a+g+g+o+t+|f+a+g+g+o+t+s+|f+a+g+g+o+t+r+y+|f+a+g+g+y+|f+a+g+g+i+t+|f+a+g+g+i+t+s+|f+a+g+|f+a+g+s+|r+e+t+a+r+d+[a-z]*|t+r+a+n+n+y+|t+r+a+n+n+i+e+s+|k+i+k+e+|k+i+k+e+s+|s+p+i+c+|s+p+i+c+s+|c+h+i+n+k+|c+h+i+n+k+s+|g+o+o+k+|g+o+o+k+s+|w+e+t+b+a+c+k+[a-z]*|p+a+k+i+|p+a+k+i+s+|r+a+g+h+e+a+d+[a-z]*|t+o+w+e+l+h+e+a+d+[a-z]*|c+o+o+n+|c+o+o+n+s+|b+e+a+n+e+r+[a-z]*|c+u+n+t+|c+u+n+t+s+|c+u+n+t+y+|c+u+n+t+i+n+g+|s+l+u+t+|s+l+u+t+s+|s+l+u+t+t+y+|s+l+u+t+t+i+s+h+|w+h+o+r+e+|w+h+o+r+e+s+|w+h+o+r+e+d+|w+h+o+r+i+n+g+|w+h+o+r+i+s+h+|p+o+r+n+|p+o+r+n+s+|p+o+r+n+o+|p+o+r+n+o+s+|p+o+r+n+h+u+b+|p+o+r+n+s+t+a+r+[a-z]*|p+o+r+n+o+g+r+a+p+h+[a-z]*|n+u+d+e+s+|o+n+l+y+f+a+n+s+|b+l+o+w+j+o+b+[a-z]*|h+a+n+d+j+o+b+[a-z]*|d+i+l+d+o+[a-z]*|c+u+m+|c+u+m+s+h+o+t+[a-z]*|r+a+p+e+|r+a+p+e+d+|r+a+p+e+s+|r+a+p+i+n+g+|r+a+p+i+s+t+|r+a+p+i+s+t+s+|p+e+d+o+|p+e+d+o+s+|p+e+d+o+p+h+i+l+[a-z]*|p+a+e+d+o+|p+a+e+d+o+s+|p+a+e+d+o+p+h+i+l+[a-z]*|m+o+l+e+s+t+[a-z]*|k+y+s+)|k+i+l+l+\s+y+o+u+r+s+e+l+f+|k+i+l+l+\s+u+r+s+e+l+f+|k+i+l+l+\s+y+o+u+r+\s+s+e+l+f+|h+a+n+g+\s+y+o+u+r+s+e+l+f+|n+e+c+k+\s+y+o+u+r+s+e+l+f+|h+e+i+l+\s+h+i+t+l+e+r+|s+i+e+g+\s+h+e+i+l+)\M', false);
 $fn$;
 
 create or replace function public.powa_club_text_guard()

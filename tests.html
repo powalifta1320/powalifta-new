@@ -1681,6 +1681,17 @@ test('content filter: names are only ever blocked, never starred; server refusal
   eq(filterErrorText({ message: 'content_blocked' }), FILTER_MSG);
   eq(filterErrorText({ message: 'duplicate key' }), '');
 });
+test('content filter: real names pass as names, slurs are still whole words (REV-S03)', () => {
+  ['Kike Hernández', 'Irina Slutskaya', 'Federico Faggin', 'Marco Faggioli', 'Hans Nigg', 'Carleton Coon', 'Anna Niggli',
+   'Jens Niggemann', 'Vitaly Slutsky', 'Carlo Fagioli', 'Andrea Spicer', 'Lucy Cummings', 'Siobhán Ní Bhriain', 'Søren Kierkegaard',
+   'Zoë Saldaña', 'Małgorzata Kowalska', 'Çağla Yılmaz', 'Ngozi Okonjo-Iweala', 'Oluwaseun Adeyemi', 'Priya Raghunathan',
+   'Mohammed Al-Rashid', 'Hiroshi Tanaka', 'Nguyễn Thị Hoa', 'Dmitri Kuntsevich', 'Rapeepat Sukprasert', 'Pedro Pedrosa',
+   'kike.hernandez', 'carleton_coon'].forEach((n) => eq(filterNameText(n).ok, true, n));
+  eq(checkUserText(['Kike Hernández'], { name: true })[0], 'Kike Hernández');
+  ['n1gger', 'Faggot Jones', 'slut', 'Rapist', 'kys now', 'pornhub', 'Nïgga', 'sieg heil'].forEach((n) => eq(filterNameText(n).ok, false, n));
+  ['kike', 'coons', 'nïgger', 'faggots', 'sluts', 'cunt'].forEach((t) => eq(filterUserText(t).ok, false, t));   // posts: the full list
+  eq(filterUserText('Faggin and Slutskaya pulled heavy').ok, true);
+});
 test('starter program: 3 full-body days of 3 x 5, light, climbing, never below the bar', () => {
   const p = generateStarterProgram({ weeks: 8, bodyweightKg: 80, sex: 'male', unit: 'kg' });
   eq(p.weeks.length, 8); eq(p.starter, true);
