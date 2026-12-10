@@ -5162,20 +5162,31 @@ function _tplExName(e) {
 // their max, and the program checker's problems (program-shelf.js checkProgram: warnings, the coach may override).
 function templateReviewFor(tpl, aid, fallback) {
   const a = (Store.get().athletes || []).find(x => x.id === aid) || { id: aid, name: 'Lifter' };
-  const prog = buildProgramFromTemplate(tpl, aid, { fallback });
   const max = templateLifterMaxes(aid);
-  const ref = TemplateFit.refMaxes(tpl);
-  const changes = TemplateFit.changes(tpl.payload.weeks, prog.weeks, _tplExName);
-  const over = TemplateFit.overMax(prog.weeks, max, typeof multiplierFor === 'function' ? multiplierFor : null, _tplExName);
+  const hasProg0 = Store.get().programs.some(p => p.athleteId === aid);
+  let prog, ref, changes, over;
+  try {
+    prog = buildProgramFromTemplate(tpl, aid, { fallback });
+    ref = TemplateFit.refMaxes(tpl);
+    changes = TemplateFit.changes(tpl.payload.weeks, prog.weeks, _tplExName);
+    over = TemplateFit.overMax(prog.weeks, max, typeof multiplierFor === 'function' ? multiplierFor : null, _tplExName);
+  } catch (e) {
+    // Its weeks can't even be read (a day or exercise that isn't one): damaged, never sent (REV-L06).
+    console.warn('templateReviewFor', e);
+    return { athlete: a, prog: null, max, ref: null, changes: [], over: [], hasProg: hasProg0, damaged: true,
+      problems: [{ code: 'damaged', msg: 'This program\'s data is damaged, so it can\'t be read.' }] };
+  }
   let problems = [];
   try {
     if (window.PowaShelf && PowaShelf.checkProgram) {
       const e1 = {}; ['squat', 'bench', 'deadlift'].forEach(l => { if (max[l] > 0) e1[l] = max[l]; });
       problems = PowaShelf.checkProgram(prog, { e1rms: e1, stepKg: loadStepKg(getUnit() === 'lbs' ? 'lbs' : 'kg') }).filter(p => p.code !== 'over-max');   // over-max is listed above, lift by lift
     }
-  } catch (e) { problems = []; }
+  } catch (e) { problems = [{ code: 'damaged', msg: 'Couldn\'t check this program.' }]; }
   const hasProg = Store.get().programs.some(p => p.athleteId === aid);
-  return { athlete: a, prog, max, ref, changes, over, problems, hasProg };
+  // A program whose data is damaged (or that couldn't be checked) is never sent: the review blocks Send (REV-L06).
+  const damaged = problems.some(p => p && p.code === 'damaged');
+  return { athlete: a, prog, max, ref, changes, over, problems, hasProg, damaged };
 }
 // Apply a template to these lifters, after the coach has seen what each one gets (WIDE-C01): the loads worked
 // out for them, anything over their max, the checker's warnings. One crimson action sends; Undo puts back what
@@ -5203,8 +5214,8 @@ async function refreshIntakesFor(ids) {
   Store.update(s => { s.intakes = (s.intakes || []).filter(i => !ids.includes(i.athleteId)).concat(rows.filter(i => i && ids.includes(i.athleteId))); });
 }
 function openTemplateReview(tpl, ids, opts) {
-  const ref = TemplateFit.refMaxes(tpl);
-  const ask = !ref && TemplateFit.hasKgLoads(tpl.payload.weeks);   // someone else's kilos and nothing to scale them by
+  let ref = null, ask = false;
+  try { ref = TemplateFit.refMaxes(tpl); ask = !ref && TemplateFit.hasKgLoads(tpl.payload.weeks); } catch (e) { /* damaged: the review says so and blocks Send */ }   // ask: someone else's kilos and nothing to scale them by
   const ai = !!(opts && opts.ai);   // REV-C08: written by the assistant for this lifter: its kilos as written, each one shown
   let fallback = ai ? 'keep' : 'clear';
   let finished = false;
@@ -5252,7 +5263,7 @@ function openTemplateReview(tpl, ids, opts) {
       const dot = (lift) => el('i', { class: 'rb-dot' + (lift === 'squat' ? ' l-sq' : lift === 'bench' ? ' l-be' : lift === 'deadlift' ? ' l-dl' : ''), 'aria-hidden': 'true' });
       // The assistant's block: every exercise's loads as it wrote them (its heaviest, and the weeks), so the coach sees
       // the numbers before they reach the lifter.
-      if (ai && fallback === 'keep') {
+      if (ai && fallback === 'keep' && r.prog) {
         const top = {};
         r.prog.weeks.forEach((W, wi) => (W.days || []).forEach(d => (d.exercises || []).forEach(e => {
           const kg = Math.max.apply(null, (e.sets || []).map(s => Number(planWeight(s)) || 0).concat([0]));
@@ -5289,12 +5300,18 @@ function openTemplateReview(tpl, ids, opts) {
       const kinds = {}; r.problems.forEach(p => { if (r.over.length && p.code === 'rpe-load') return; (kinds[p.code] = kinds[p.code] || []).push(p); });
       Object.keys(kinds).slice(0, 3).forEach(k => warn(kinds[k][0].msg + (kinds[k].length > 1 ? ' And ' + (kinds[k].length - 1) + ' more like it.' : '')));
       if (Object.keys(kinds).length > 3) warn('The program check flagged ' + (Object.keys(kinds).length - 3) + ' more kinds of thing');
+      if (r.damaged) { const x = el('p', { class: 'rb-warn tf-warn tf-block' }); x.appendChild(el('i', { class: 'rb-wdot', 'aria-hidden': 'true' })); x.appendChild(el('span', {}, 'This can\'t be sent until its data is fixed.')); card.appendChild(x); }
       list.appendChild(card);
     });
     body.appendChild(list);
+    syncGo();
   };
+  // Send waits for every lifter's copy to pass the damaged-data check (REV-L06): a damaged program never goes out.
+  let goBtn = null;
+  const blocked = () => reviews.some(r => r.damaged);
+  function syncGo() { if (goBtn) { goBtn.disabled = blocked(); goBtn.setAttribute('aria-disabled', String(blocked())); } }
   paint();
-  const send = () => { finished = true; return commitTemplateToLifters(tpl, reviews.map(r => Object.assign(r.prog, { startsOn })), opts); };
+  const send = () => { if (blocked()) return; finished = true; return commitTemplateToLifters(tpl, reviews.map(r => Object.assign(r.prog, { startsOn })), opts); };
   const title = (tpl.name || 'Template') + ' for ' + who;
   const goLabel = 'Send to ' + who;
   if (desk && typeof dkBtn === 'function') {
@@ -5307,7 +5324,9 @@ function openTemplateReview(tpl, ids, opts) {
     const close = () => { document.removeEventListener('keydown', onKey, true); veil.remove(); setTimeout(() => done(false), 0); };
     const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } };
     row.appendChild(dkBtn('Cancel', { onClick: close }));
-    row.appendChild(dkBtn(goLabel, { primary: true, onClick: () => { close(); send(); } }));
+    goBtn = dkBtn(goLabel, { primary: true, onClick: () => { if (blocked()) return; close(); send(); } });
+    row.appendChild(goBtn);
+    syncGo();
     box.appendChild(row);
     veil.appendChild(box);
     veil.addEventListener('mousedown', (e) => { if (e.target === veil) close(); });
@@ -5319,8 +5338,9 @@ function openTemplateReview(tpl, ids, opts) {
       sheet.appendChild(lead);
       sheet.appendChild(body);
       const go = el('button', { type: 'button', class: 'btn btn-primary btn-lg btn-block rb-go' }, goLabel);
-      go.addEventListener('click', () => { close(); send(); });
+      go.addEventListener('click', () => { if (blocked()) return; close(); send(); });
       sheet.appendChild(go);
+      goBtn = go; syncGo();
       const back = el('button', { type: 'button', class: 'ui-text-btn rb-back' }, 'Cancel');
       back.addEventListener('click', close);
       sheet.appendChild(back);

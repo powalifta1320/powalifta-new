@@ -1,0 +1,79 @@
+// The 10 Dec review's follow-ups, joined on `next` (notes: ~/powalifta-audit-2026-12-09/fixes/join-3.md), in a real
+// browser on the demos (no network: Supabase, Plausible and Google Fonts are refused).
+//   D. the coach's template review: a program whose data is damaged can't be sent (REV-L06 on the coach side).
+// Run: python3 -m http.server 4862 --bind 127.0.0.1 &  BASE=http://127.0.0.1:4862 CHROME_PATH=… node test/review-followups.browser.mjs
+import { needChromium } from './need.mjs';
+import fs from 'node:fs';
+const chromium = await needChromium('review-followups');
+const BASE = (process.env.BASE || 'http://127.0.0.1:4862').replace(/\/$/, '');
+const SHOTS = process.env.SHOTS || '';
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+let pass = 0, fail = 0;
+const ok = (name, cond, extra) => { if (cond) pass++; else fail++; console.log((cond ? 'ok   ' : 'FAIL ') + name + (extra != null && extra !== '' ? '  (' + extra + ')' : '')); };
+
+async function page(url, vp, native) {
+  const ctx = await b.newContext({ viewport: vp, serviceWorkers: 'block', colorScheme: 'dark' });
+  await ctx.route(/supabase\.co|plausible\.io|127\.0\.0\.1:54321|localhost:54321|fonts\.g(oogleapis|static)\.com/, (r) => r.abort('blockedbyclient'));
+  await ctx.addInitScript((nat) => {
+    try {
+      localStorage.setItem('powa-consent', 'essential');
+      ['athlete', 'coach'].forEach(k => localStorage.setItem('powa-tour-' + k + '-done', '1'));
+      ['desk', 'lifter', 'solo', 'coach'].forEach(k => localStorage.setItem('powa-demo-tour-seen-' + k, '1'));
+      localStorage.setItem('powa-daily-quiet', '1'); sessionStorage.setItem('powa-demo-bar', 'hidden');
+    } catch (e) { /* none */ }
+    if (nat) document.documentElement.classList.add('native');
+    document.addEventListener('DOMContentLoaded', () => { const st = document.createElement('style'); st.textContent = '*,*::before,*::after{transition:none!important;animation-duration:0s!important;animation-delay:0s!important}'; document.head.appendChild(st); });
+  }, !!native);
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(8000);
+  p.errs = [];
+  p.on('pageerror', (e) => p.errs.push(e.message.slice(0, 300)));
+  await p.goto(BASE + '/' + url, { waitUntil: 'load', timeout: 45000 });
+  await p.waitForFunction(() => typeof Store !== 'undefined' && Store.get(), null, { timeout: 30000 });
+  await p.waitForTimeout(1200);
+  return p;
+}
+
+// ---------- D: a damaged program is never sent from the template review ----------
+for (const vp of [{ width: 1440, height: 900 }, { width: 393, height: 852 }]) {
+  const p = await page('coach.html?demo=1', vp);
+  const tag = 'D (' + vp.width + ')';
+  const res = await p.evaluate(() => {
+    const aid = Store.get().athletes[0].id;
+    const bad = { id: 't-bad', name: 'Bad', payload: { weeks: [{ number: 1, days: [{ name: 'D1', exercises: [null, { lift: 'squat', sets: 'x' }] }] }] } };
+    const r = templateReviewFor(bad, aid, 'keep');
+    window.__sent = 0; window.commitTemplateToLifters = () => { window.__sent++; };
+    openTemplateReview(bad, [aid], {});
+    return { damaged: r.damaged };
+  });
+  ok(tag + ' the review marks the program damaged', res.damaged === true);
+  const btn = p.locator('.dk-modal .is-primary, .tf-sheet .rb-go').first();
+  await btn.waitFor();
+  ok(tag + ' Send is disabled', await btn.isDisabled());
+  ok(tag + ' says why', /can't be sent until its data is fixed/.test((await p.locator('.tf-block').first().textContent()) || ''));
+  await btn.click({ force: true }).catch(() => {});
+  await p.waitForTimeout(200);
+  ok(tag + ' nothing sent', await p.evaluate(() => window.__sent) === 0);
+  if (SHOTS) await p.screenshot({ path: SHOTS + '/damaged-' + vp.width + '.png' });
+  // A healthy template still sends.
+  const sent = await p.evaluate(async () => {
+    document.querySelectorAll('.dk-veil, .ui-sheet-veil').forEach(x => x.remove());
+    const aid = Store.get().athletes[0].id;
+    const good = { id: 't-good', name: 'Good', payload: { weeks: [{ number: 1, days: [{ name: 'D1', exercises: [{ lift: 'squat', sets: [{ weight: 100, reps: 5, rpe: 7 }] }] }] }] } };
+    openTemplateReview(good, [aid], {});
+    return true;
+  });
+  const go = p.locator('.dk-modal .is-primary, .tf-sheet .rb-go').first();
+  await go.waitFor();
+  ok(tag + ' a healthy program: Send enabled', sent && !(await go.isDisabled()));
+  await go.click();
+  await p.waitForTimeout(200);
+  ok(tag + ' a healthy program: sent', await p.evaluate(() => window.__sent) === 1);
+  ok(tag + ' no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+await b.close();
+console.log(`\nreview-followups: ${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
