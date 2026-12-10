@@ -2569,7 +2569,8 @@ const DB = {
   // (another device, the coach, the lifter's set log), the server says powa_rev_conflict; we fetch
   // the new copy, merge both edits (app.js mergeProgramVersions) and save again. Never a silent
   // overwrite. Before the migration (no rev column) it's the old plain save.
-  async upsertProgram(prog) {
+  // opts.takeSlot: the coach said Send to moving their lifter's own program to past blocks (REV-S01).
+  async upsertProgram(prog, opts) {
     if (!prog || !prog.id) return;
     const sentJson = _progSnap(prog);
     let base = prog._base || this.programBase(prog.id);
@@ -2606,24 +2607,36 @@ const DB = {
       if (insertRes.error && !_noProgramRev && _missingCol(insertRes.error, ['rev'])) { _noProgramRev = true; continue; }
       if (insertRes.error && !_noProgramDates && _missingCol(insertRes.error, ['starts_on', 'meet_date'])) { _noProgramDates = true; continue; }
       // WALK2-F1: the lifter's one program slot holds a program of their own (a training log, a shelf or bought
-      // program, a block kept from an old coach), which their coach can't see. The coach's program takes the slot:
-      // coach_take_program_slot keeps what was logged as the lifter's past block, then this insert goes again. Before
-      // migration-coach-takes-slot runs (or for anyone but the lifter's coach) the save is refused for good, as
-      // e.slotTaken: never queued as "no connection", never said as saved.
+      // program, a block kept from an old coach), which their coach can't see. REV-S01 (review 10 Dec): nothing is
+      // moved until the coach says Send. Without opts.takeSlot this only asks the server what is there
+      // (coach_program_slot: its name, nothing else) and throws e.needsConfirm + e.ownName for the coach's question;
+      // with it (the coach said Send), coach_take_program_slot keeps the lifter's program as their own past block
+      // (all of it, theirs only) and this insert goes again; tookSlot.blockId is what an Undo gives back. Before
+      // migration-review-fixes-2026-12-10 runs (no coach_program_slot) nothing is taken: the save is refused for good,
+      // as e.slotTaken (the first take-slot function dropped an unlogged program with no copy). Never queued as "no
+      // connection", never said as saved.
       if (insertRes.error && _isSlotTaken(insertRes.error)) {
         const uidNow = await this.getUserId();
-        let st = null, rpcErr = null;
+        let st = null, rpcErr = null, own = null;
         if (!slotTried && uidNow && mine.coachId === uidNow && mine.athleteId !== uidNow) {
           slotTried = true;
-          const t = await sb.rpc('coach_take_program_slot', { p_athlete: mine.athleteId });
-          rpcErr = t.error || null;
-          st = rpcErr ? null : ((Array.isArray(t.data) ? t.data[0] : t.data) || {});
-          if (st && (st.status === 'taken' || st.status === 'free')) { tookSlot = { blockId: st.block_id || null }; continue; }
+          const q = await sb.rpc('coach_program_slot', { p_athlete: mine.athleteId });
+          rpcErr = q.error || null;
+          own = rpcErr ? null : ((Array.isArray(q.data) ? q.data[0] : q.data) || {});
+          if (own && (own.status === 'free' || own.status === 'mine')) continue;   // it changed meanwhile: insert again
+          if (own && own.status === 'lifter_own' && opts && opts.takeSlot) {
+            const t = await sb.rpc('coach_take_program_slot', { p_athlete: mine.athleteId });
+            rpcErr = t.error || null;
+            st = rpcErr ? null : ((Array.isArray(t.data) ? t.data[0] : t.data) || {});
+            if (st && (st.status === 'taken' || st.status === 'free')) { tookSlot = { blockId: st.block_id || null, ownName: own.name || '' }; continue; }
+          }
         }
         const e = new Error('The lifter already has a program of their own');
         e.slotTaken = true;
         e.notReady = !!(rpcErr && _isNotReady(rpcErr));
         e.needsArchive = !!(st && st.status === 'needs_archive');
+        e.needsConfirm = !!(own && own.status === 'lifter_own' && !(opts && opts.takeSlot));
+        e.ownName = (own && own.name) || '';
         throw e;
       }
       if (insertRes.error) throw insertRes.error;
@@ -2644,6 +2657,26 @@ const DB = {
   },
   // WALK2-F1: a save refused because the lifter's one program slot is taken (programs.athlete_id is unique).
   isSlotTaken(e) { return !!(e && (e.slotTaken || _isSlotTaken(e))); },
+  // REV-C01: the coach's Undo after taking the slot: their program leaves it and the lifter's own goes back as it was
+  // (coach_give_back_program_slot). → { status: 'restored' | 'gone' | 'slot_taken' | 'logged' | 'error' }.
+  async giveBackProgramSlot(blockId) {
+    if (!blockId) return { status: 'gone' };
+    const { data, error } = await sb.rpc('coach_give_back_program_slot', { p_block: blockId });
+    if (error) { console.warn('giveBackProgramSlot', error); return { status: 'error', error }; }
+    return (Array.isArray(data) ? data[0] : data) || { status: 'error' };
+  },
+  // REV-S01: the lifter's own programs their coach moved to past blocks, not yet told: [{ id, name, coachName }].
+  // Before the migration: [] (nothing was moved that way).
+  async movedBlockNotes() {
+    const { data, error } = await sb.rpc('lifter_moved_blocks');
+    if (error) { if (!_isNotReady(error)) console.warn('movedBlockNotes', error); return []; }
+    return (data || []).map(r => ({ id: r.id, name: r.name || 'Program', coachName: r.coach_name || 'Your coach' }));
+  },
+  async markMovedBlockSeen(id) {
+    const { error } = await sb.rpc('lifter_moved_block_seen', { p_block: id });
+    if (error) console.warn('markMovedBlockSeen', error);
+    return !error;
+  },
   async getProgramRow(id) {
     const { data, error } = await sb.from('programs').select('*').in('id', [id]).limit(1);
     if (error) throw error;
@@ -3713,14 +3746,14 @@ const DB = {
             if (again) { next.push(again); continue; }
           }
         }
-        // WALK2-F1: a first team program refused because the lifter's one slot holds their own program (their coach
-        // can't see it, so the plan said create): make room once (coach_take_program_slot keeps what they logged as a
-        // past block) and send that row again. Without the function it stays 'denied'.
-        if (x.status === 'denied' && row && row.action === 'create' && !(meta[x.athlete_id] && meta[x.athlete_id].slotTried) && round < 3) {
+        // WALK2-F1 / REV-S01: a first team program refused because the lifter's one slot holds their own program
+        // (their coach can't see it, so the plan said create). A team push never moves it: the coach is told its name
+        // (coach_program_slot) and sends from the lifter's own page, where they are asked first.
+        if (x.status === 'denied' && row && row.action === 'create' && !(meta[x.athlete_id] && meta[x.athlete_id].slotTried)) {
           meta[x.athlete_id] = Object.assign({}, meta[x.athlete_id], { slotTried: true });
-          const t = await sb.rpc('coach_take_program_slot', { p_athlete: x.athlete_id });
-          const st = t.error ? null : ((Array.isArray(t.data) ? t.data[0] : t.data) || {});
-          if (st && (st.status === 'taken' || st.status === 'free')) { next.push(row); continue; }
+          const q = await sb.rpc('coach_program_slot', { p_athlete: x.athlete_id });
+          const own = q.error ? null : ((Array.isArray(q.data) ? q.data[0] : q.data) || {});
+          if (own && own.status === 'lifter_own') { results.push(Object.assign({}, x, meta[x.athlete_id], { status: 'lifter_own', own_name: own.name || '' })); continue; }
         }
         const out = Object.assign({}, x, meta[x.athlete_id] || {});
         if ((x.status === 'updated' || x.status === 'created') && row) {

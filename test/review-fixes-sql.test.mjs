@@ -5,11 +5,59 @@
 // files is checked to end the same.
 // Run: PGLITE=/path/to/@electric-sql/pglite/dist/index.js node test/review-fixes-sql.test.mjs
 import { execFileSync } from 'node:child_process';
+import { isDeepStrictEqual } from 'node:util';
 import { world, run, as, statusRow, counter, read, ROOT, U, CLUB_TABLES } from './sql-world.mjs';
 const { ok, done } = counter('review-fixes-sql');
 const FILE = read('sql/migration-review-fixes-2026-12-10.sql');
 // A file as the live database ran it (before this review's fixes).
 const OLD = (rel) => execFileSync('git', ['show', 'd7960d3:' + rel], { cwd: ROOT, encoding: 'utf8' });
+
+// The live programs and program_blocks tables with their live policies (as test/coach-takes-slot-sql.test.mjs has them).
+const PROGRAMS = `
+  create table public.programs (id uuid primary key default gen_random_uuid(), athlete_id uuid not null, coach_id uuid not null,
+    name text not null, weeks jsonb not null default '[]'::jsonb, updated_at timestamptz default now(), maxes jsonb, rev bigint not null default 0,
+    starts_on date, meet_date date, constraint programs_athlete_id_key unique (athlete_id));
+  alter table public.programs enable row level security;
+  create function public.is_current_coach_of(p_athlete uuid) returns boolean language sql stable security definer set search_path = public as $$
+    select exists (select 1 from public.profiles p where p.id = p_athlete and p.coach_id is not null and p.coach_id = auth.uid()) $$;
+  create policy programs_admin_all on public.programs to authenticated using ((select public.is_admin())) with check ((select public.is_admin()));
+  create policy programs_athlete_delete_own on public.programs for delete to authenticated
+    using (athlete_id = (select auth.uid()) and (coach_id is null or coach_id = (select auth.uid())));
+  create policy programs_athlete_insert on public.programs for insert to authenticated
+    with check (athlete_id = (select auth.uid()) and (coach_id is null or coach_id = (select auth.uid())
+      or coach_id = (select p.coach_id from public.profiles p where p.id = (select auth.uid()))));
+  create policy programs_athlete_read on public.programs for select to authenticated using (athlete_id = (select auth.uid()));
+  create policy programs_athlete_update on public.programs for update to authenticated using (athlete_id = (select auth.uid())) with check (athlete_id = (select auth.uid()));
+  create policy programs_coach_live on public.programs to authenticated
+    using (coach_id = (select auth.uid()) and public.is_current_coach_of(athlete_id))
+    with check (coach_id = (select auth.uid()) and public.is_current_coach_of(athlete_id));
+  create function public.guard_program_coach() returns trigger language plpgsql set search_path = public as $$
+  begin
+    if current_user not in ('anon', 'authenticated') then return new; end if;
+    if auth.uid() is not null and old.athlete_id = auth.uid() and new.coach_id is distinct from old.coach_id then new.coach_id := old.coach_id; end if;
+    return new;
+  end $$;
+  create trigger programs_guard_coach before update on public.programs for each row execute function public.guard_program_coach();
+`;
+const BLOCKS = `
+  create table public.program_blocks (id uuid primary key default gen_random_uuid(), athlete_id uuid not null, coach_id uuid,
+    name text not null default 'Block', weeks jsonb not null default '[]'::jsonb, maxes jsonb, stats jsonb, started_on date, ended_on date,
+    created_at timestamptz not null default now());
+  alter table public.program_blocks enable row level security;
+  create policy program_blocks_read on public.program_blocks for select to authenticated using (athlete_id = (select auth.uid())
+    or exists (select 1 from public.profiles p where p.id = program_blocks.athlete_id and p.coach_id = (select auth.uid())));
+  create policy program_blocks_insert on public.program_blocks for insert to authenticated with check (
+    (coach_id = (select auth.uid()) and exists (select 1 from public.profiles p where p.id = program_blocks.athlete_id and p.coach_id = (select auth.uid())))
+    or (athlete_id = (select auth.uid()) and (coach_id is null or coach_id = (select auth.uid()))));
+  create policy program_blocks_delete on public.program_blocks for delete to authenticated using (
+    (coach_id = (select auth.uid()) and exists (select 1 from public.profiles p where p.id = program_blocks.athlete_id and p.coach_id = (select auth.uid())))
+    or (athlete_id = (select auth.uid()) and (coach_id is null or coach_id = (select auth.uid()))));
+`;
+// A training log with one logged bench set and one open set (what "Log a session" writes), and a coach's block.
+const LOG_WEEKS = JSON.stringify([{ number: 1, days: [{ name: 'Wed 10 Dec', log: true, exercises: [{ lift: 'bench', sets: [
+  { weight: 80, reps: 5, completed: true, completedAt: '2026-12-10T18:02:00Z', actualRpe: 7 }, { weight: 80, reps: 5, completed: false }] }] }] }]);
+const COACH_WEEKS = JSON.stringify([{ number: 1, days: [{ name: 'Day 1', exercises: [{ lift: 'bench', sets: [{ weight: 100, reps: 5, rpe: 7 }] }] }] }]);
+const TABLES = () => CLUB_TABLES + PROGRAMS + BLOCKS;
 
 // ================= REV-S03: real names at sign-up, whole words, accents =================
 // At least 40 real names from many countries: each must sign up (the profile INSERT the sign-up trigger makes, no JWT)
@@ -68,7 +116,7 @@ async function s03(db, label) {
 const CLUB = '00000c1b-0000-4000-8000-000000000001';
 {
   // The live database: the old filter files, then the review fixes.
-  const db = await world(CLUB_TABLES);
+  const db = await world(TABLES());
   await db.exec(`insert into public.clubs (id, name) values ('${CLUB}', 'Iron Temple');`);
   ok(!(await run(db, OLD('sql/migration-content-filter.sql'))) && !(await run(db, OLD('sql/migration-content-filter-names-2026-12-09.sql'))), 'S03: old filter files load');
   await db.query(`insert into auth.users values ('5e3b0000-0000-4000-8000-000000000000', 'k@example.com')`);
@@ -83,10 +131,102 @@ const CLUB = '00000c1b-0000-4000-8000-000000000001';
 }
 {
   // A fresh database from the corrected files ends the same.
-  const db = await world(CLUB_TABLES);
+  const db = await world(TABLES());
   await db.exec(`insert into public.clubs (id, name) values ('${CLUB}', 'Iron Temple');`);
   ok(!(await run(db, read('sql/migration-content-filter.sql'))) && !(await run(db, read('sql/migration-content-filter-names-2026-12-09.sql'))), 'S03: corrected filter files load');
   await s03(db, 'S03 fresh');
+}
+
+// ================= REV-S01 / S06 / C01: the lifter's own program is kept, private, told, and given back on Undo ==========
+const COACH = U.C, LOU = U.A, SOLO = U.B, STRANGER = U.D;
+const OWN = JSON.stringify([{ number: 1, days: [{ name: 'Day 1', exercises: [{ lift: 'squat', sets: [{ weight: 120, reps: 5, completed: false }] }] }] }]);
+const SOLD = JSON.stringify([{ number: 1, days: [{ name: 'Day 1', exercises: [{ lift: 'bench', sets: [{ weight: 90, reps: 5, completed: true, completedAt: '2026-12-08T10:00:00Z' }, { weight: 90, reps: 5 }] }] }] }]);
+const INFO = `select public.coach_program_slot($1) as r`, TAKE = `select public.coach_take_program_slot($1) as r`, BACK = `select public.coach_give_back_program_slot($1) as r`;
+const SAVE = `insert into public.programs (id, athlete_id, coach_id, name, weeks) values (gen_random_uuid(), $1, $2, 'Coach block', $3::jsonb)`;
+const R = (x) => x.rows && x.rows[0] && x.rows[0].r;
+async function seedS01(db) {
+  await db.exec(`update public.profiles set coach_id = '${COACH}' where id in ('${LOU}', '${SOLO}')`);
+  // Lou built his own 1-week program and logged nothing; Tom bought one and logged a set of it.
+  await db.exec(`insert into public.programs (id, athlete_id, coach_id, name, weeks, maxes) values ('0000aa01-0000-4000-8000-000000000001', '${LOU}', '${LOU}', 'Base', '${OWN}', '{"squat":150}')`);
+  await db.exec(`insert into public.programs (athlete_id, coach_id, name, weeks) values ('${SOLO}', '${SOLO}', 'Bought: Peaking block', '${SOLD}')`);
+}
+{
+  const db = await world(TABLES());
+  await seedS01(db);
+  ok(!(await run(db, OLD('sql/migration-coach-takes-slot-2026-12-10.sql'))), 'S01: the old take-slot file loads');
+  const t0 = await as(db, COACH, TAKE, [LOU]);
+  const lost = (await db.query(`select (select count(*) from public.programs where athlete_id = $1)::int p, (select count(*) from public.program_blocks where athlete_id = $1)::int b`, [LOU])).rows[0];
+  ok(R(t0) && R(t0).status === 'taken' && lost.p === 0 && lost.b === 0, 'S01 before: Lou\'s unlogged program is deleted with no copy (the fault): ' + JSON.stringify(lost));
+  await as(db, COACH, TAKE, [SOLO]);
+  const peek = await as(db, COACH, `select name from public.program_blocks where athlete_id = $1`, [SOLO]);
+  ok(peek.rows && peek.rows.length === 1, 'S06 before: the new coach reads Tom\'s bought program in his history (the fault)');
+}
+{
+  const db = await world(TABLES());
+  await seedS01(db);
+  ok(!(await run(db, OLD('sql/migration-coach-takes-slot-2026-12-10.sql'))), 'S01: the old take-slot file loads (live)');
+  const r1 = await run(db, FILE), r2 = await run(db, FILE);
+  ok(!r1 && !r2, 'S01: the review-fixes file runs twice on it: ' + (r1 || r2 || 'ok'));
+  await s01(db, 'S01 live+fix');
+}
+{
+  const db = await world(TABLES());
+  await seedS01(db);
+  ok(!(await run(db, read('sql/migration-coach-takes-slot-2026-12-10.sql'))), 'S01: the corrected take-slot file loads (fresh)');
+  await s01(db, 'S01 fresh');
+}
+async function s01(db, L) {
+  // Nobody but the lifter's current coach asks or acts.
+  for (const [who, m] of [[null, 'anon'], [LOU, 'the lifter'], [STRANGER, 'a stranger']]) {
+    const r = await as(db, who, INFO, [LOU]);
+    ok(r.err && /permission denied|not your lifter|Not signed in/i.test(r.err), `${L}: ${m} can't ask about Lou's slot: ` + (r.err || 'it ran'));
+  }
+  // The question moves nothing and says only the name.
+  const q = await as(db, COACH, INFO, [LOU]);
+  ok(!q.err && R(q).status === 'lifter_own' && R(q).name === 'Base' && Object.keys(R(q)).length === 2, `${L}: the coach is told "Base" is there: ` + (q.err || JSON.stringify(R(q))));
+  ok((await db.query(`select count(*)::int n from public.programs where athlete_id = $1`, [LOU])).rows[0].n === 1, `${L}: asking moved nothing`);
+  // Send: an unlogged program is kept too, the lifter's only.
+  const t = await as(db, COACH, TAKE, [LOU]);
+  ok(!t.err && R(t).status === 'taken' && R(t).block_id, `${L}: the slot is taken: ` + (t.err || JSON.stringify(R(t))));
+  const blk = (await db.query(`select name, weeks, coach_id, lifter_only, moved_by from public.program_blocks where athlete_id = $1`, [LOU])).rows;
+  ok(blk.length === 1 && blk[0].name === 'Base' && isDeepStrictEqual(blk[0].weeks, JSON.parse(OWN)) && blk[0].coach_id === null && blk[0].lifter_only && blk[0].moved_by === COACH,
+    `${L}: Lou's unlogged program is kept whole as his past block: ` + JSON.stringify(blk.map(b => [b.name, b.coach_id, b.lifter_only])));
+  const cSees = await as(db, COACH, `select name from public.program_blocks where athlete_id = $1`, [LOU]);
+  ok(!cSees.err && cSees.rows.length === 0, `${L}: the coach can't read it (S06)`);
+  const lSees = await as(db, LOU, `select name from public.program_blocks`);
+  ok(!lSees.err && lSees.rows.length === 1, `${L}: Lou reads it`);
+  // Tom's bought, logged program: kept whole, never the coach's to read.
+  const t2 = await as(db, COACH, TAKE, [SOLO]);
+  ok(!t2.err && R(t2).status === 'taken', `${L}: Tom's slot is taken`);
+  const tSees = await as(db, COACH, `select name from public.program_blocks where athlete_id = $1`, [SOLO]);
+  ok(!tSees.err && tSees.rows.length === 0, `${L}: the coach can't read Tom's bought program (S06)`);
+  // The lifter is told once.
+  const n1 = await as(db, LOU, `select * from public.lifter_moved_blocks()`);
+  ok(!n1.err && n1.rows.length === 1 && n1.rows[0].name === 'Base' && n1.rows[0].coach_name === 'Nina Park', `${L}: Lou's note: ` + (n1.err || JSON.stringify(n1.rows)));
+  const nOther = await as(db, COACH, `select * from public.lifter_moved_blocks()`);
+  ok(!nOther.err && nOther.rows.length === 0, `${L}: the coach gets no lifter notes`);
+  // The four columns are the functions' only: the API can't forge a moved block.
+  const forge = await as(db, LOU, `insert into public.program_blocks (athlete_id, name, moved_by, moved_row) values ($1, 'x', $2, '{}'::jsonb)`, [LOU, COACH]);
+  ok(forge.err && /permission denied/i.test(forge.err), `${L}: a moved block can't be written through the API: ` + (forge.err || 'accepted'));
+  // The coach's program goes in; Undo gives Lou his own back exactly and removes the coach's.
+  ok(!(await as(db, COACH, SAVE, [LOU, COACH, COACH_WEEKS])).err, `${L}: the coach's save lands`);
+  const bad = await as(db, STRANGER, BACK, [R(t).block_id]);
+  ok(bad.err && /not your lifter/.test(bad.err), `${L}: a stranger can't undo it`);
+  const back = await as(db, COACH, BACK, [R(t).block_id]);
+  ok(!back.err && R(back).status === 'restored', `${L}: Undo: ` + (back.err || JSON.stringify(R(back))));
+  const now = (await db.query(`select id::text, coach_id, name, weeks, maxes from public.programs where athlete_id = $1`, [LOU])).rows;
+  ok(now.length === 1 && now[0].id === '0000aa01-0000-4000-8000-000000000001' && now[0].coach_id === LOU && now[0].name === 'Base'
+    && isDeepStrictEqual(now[0].weeks, JSON.parse(OWN)) && now[0].maxes && now[0].maxes.squat === 150, `${L}: Lou has his own program back, as it was: ` + JSON.stringify(now));
+  ok((await db.query(`select count(*)::int n from public.program_blocks where athlete_id = $1`, [LOU])).rows[0].n === 0, `${L}: the kept copy is gone with the Undo`);
+  // Undo when the lifter already trained on the coach's program: nothing changes, and it says so.
+  await as(db, COACH, SAVE, [SOLO, COACH, JSON.stringify([{ number: 1, days: [{ name: 'Day 1', exercises: [{ lift: 'bench', sets: [{ weight: 100, reps: 5, completed: true }] }] }] }])]);
+  const tb = await as(db, COACH, BACK, [R(t2).block_id]);
+  ok(!tb.err && R(tb).status === 'logged' && (await db.query(`select coach_id from public.programs where athlete_id = $1`, [SOLO])).rows[0].coach_id === COACH,
+    `${L}: Undo after Tom logged on the coach's program changes nothing: ` + (tb.err || JSON.stringify(R(tb))));
+  const seen = await as(db, SOLO, `select public.lifter_moved_block_seen($1)`, [R(t2).block_id]);
+  const n2 = await as(db, SOLO, `select * from public.lifter_moved_blocks()`);
+  ok(!seen.err && !n2.err && n2.rows.length === 0, `${L}: told once: ` + (seen.err || n2.err || n2.rows.length));
+  ok(await statusRow(db, 102) === true, `${L}: row 102 true`);
 }
 
 done();

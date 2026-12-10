@@ -427,6 +427,20 @@ function subscribeCoachMessages() {
   });
 }
 
+// REV-S01 (review 10 Dec): when a coach's program took the lifter's slot, their own program went to their past blocks
+// (theirs only). On the next open they are told, once: "Your coach Nina sent you a program. Your own program 'Base' is
+// in your past blocks." Marked seen when shown. Before the migration there are none.
+async function tellMovedPrograms() {
+  if (window._demoMode || !user || typeof DB.movedBlockNotes !== 'function') return;
+  let notes = [];
+  try { notes = await DB.movedBlockNotes(); } catch (e) { return; }
+  notes.forEach((n, i) => setTimeout(() => {
+    const coach = n.coachName && n.coachName !== 'Your coach' ? ' ' + String(n.coachName).trim().split(/\s+/)[0] : '';
+    toast('Your coach' + coach + ' sent you a program. Your own program "' + String(n.name || 'Program').slice(0, 60) + '" is in your past blocks.', 8000);
+    DB.markMovedBlockSeen(n.id);
+  }, 1200 + i * 8500));
+}
+
 // Opt-in push toggle in the sidebar foot. Hidden unless the browser supports
 // Web Push and we're on a real (non-demo) account. Reflects live state and
 // flips between subscribe / unsubscribe. Until a VAPID key is set in app.js,
@@ -729,6 +743,7 @@ bootstrap('athlete', () => {
   initModalA11y();
   wireNotifToggle();
   subscribeCoachMessages();
+  tellMovedPrograms();
 
   // When the user switches the program day dropdown:
   //   1) If the day is explicitly pinned to a date → jump to that date.

@@ -3425,7 +3425,7 @@ function persistProgram(programId) { if (typeof window.deskOnPersist === 'functi
     _progSaving[programId] = (_progSaving[programId] || 0) + 1;   // the live merge reads this too
     _progSaveSay(programId, 'saving');
     let ok = true, refused = false;
-    try { await DB.upsertProgram(prog); }
+    try { await upsertProgramAsking(prog, { auto: true }); }
     catch (e) {
       ok = false;
       console.error('persistProgram', e);
@@ -3435,7 +3435,7 @@ function persistProgram(programId) { if (typeof window.deskOnPersist === 'functi
       if (DB.isSlotTaken && DB.isSlotTaken(e)) {
         refused = true;
         _progSaveWhy[programId] = programSlotTakenText(prog, e);
-        toast(_progSaveWhy[programId]);
+        if (!e.quiet) toast(_progSaveWhy[programId]);
       } else {
       // The copy carries the version it was edited from, so the replay can merge instead of overwrite.
       _enqueueOutbox('program', Object.assign({}, prog, { _base: (DB.programBase && DB.programBase(prog.id)) || prog._base || null }), 'program:' + prog.id);
@@ -3476,6 +3476,10 @@ function programSlotTakenText(prog, e) {
   const a = ((typeof Store !== 'undefined' && Store.get().athletes) || []).find(x => x && prog && x.id === prog.athleteId);
   const name = a && a.name ? String(a.name).trim().split(/\s+/)[0] : 'This lifter';
   if (e && e.needsArchive) return name + ' has training logged in a program of their own, and it can\'t be kept as a past block yet, so yours wasn\'t saved. Nothing reached ' + name + '.';
+  // REV-S01: the coach was asked and said Cancel, or no one was there to ask (a queued save).
+  const own = e && e.ownName ? ' "' + String(e.ownName).slice(0, 60) + '"' : '';
+  if (e && e.declined) return 'Not sent. ' + name + ' keeps their own program' + own + '.';
+  if (e && e.needsConfirm) return name + ' has their own program' + own + ', so yours wasn\'t sent. Save it again to choose.';
   return name + ' already has a program of their own, so yours wasn\'t saved and ' + name + ' doesn\'t see it. Saving over it needs a database update that isn\'t on yet.';
 }
 // One program saved now (not after the typing pause), with the same truthful outcome as persistProgram: saved, queued
@@ -3485,10 +3489,10 @@ async function saveProgramNow(prog) {
   if (window._demoMode || !prog || !prog.id) return { ok: true };
   _progSaveSay(prog.id, 'saving');
   try {
-    const r = await DB.upsertProgram(prog);
+    const r = await upsertProgramAsking(prog);
     delete _progSaveWhy[prog.id];
     _progSaveSay(prog.id, 'saved');
-    return { ok: true, tookSlot: !!(r && r.tookSlot) };
+    return { ok: true, tookSlot: (r && r.tookSlot) || null };
   } catch (e) {
     console.error('saveProgramNow', e);
     if (DB.isSlotTaken && DB.isSlotTaken(e)) {
@@ -3504,6 +3508,39 @@ async function saveProgramNow(prog) {
   }
 }
 window.saveProgramNow = saveProgramNow;
+// REV-S01 (review 10 Dec): the lifter's own program is never moved without the coach saying so. A coach's save that
+// meets it asks once, in the app's own sheet: "<Lifter> has their own program '<name>'. Sending yours moves theirs to
+// their past blocks." Send saves again with { takeSlot }; Cancel refuses the save (e.declined). One question at a
+// time per lifter: a save made while it is open waits for the same answer. Nothing moves before Send.
+const _slotAsking = {};
+function askTakeSlot(prog, e) {
+  const aid = prog && prog.athleteId;
+  if (_slotAsking[aid]) return _slotAsking[aid];
+  const a = ((typeof Store !== 'undefined' && Store.get().athletes) || []).find(x => x && x.id === aid);
+  const name = a && a.name ? String(a.name).trim().split(/\s+/)[0] : 'This lifter';
+  const own = e && e.ownName ? ' "' + String(e.ownName).slice(0, 60) + '"' : '';
+  _slotAsking[aid] = new Promise((resolve) => {
+    uiActionSheet(name + ' has their own program' + own + '.', [{ label: 'Send', onClick: () => resolve(true) }],
+      { sub: 'Sending yours moves theirs to their past blocks.', onClose: () => setTimeout(() => resolve(false), 0) });
+  }).finally(() => { delete _slotAsking[aid]; });
+  return _slotAsking[aid];
+}
+window.askTakeSlot = askTakeSlot;
+// DB.upsertProgram, asking first when the lifter's own program holds the slot. Resolves as DB.upsertProgram does
+// ({ tookSlot: { blockId, ownName } } when the coach said Send); throws e.declined when they said Cancel.
+// opts.auto (the typing-pause save): after a Cancel it doesn't ask again (e.quiet); a save the coach makes does.
+const _slotDeclined = {};
+async function upsertProgramAsking(prog, opts) {
+  try { return await DB.upsertProgram(prog); }
+  catch (e) {
+    if (!(e && e.needsConfirm)) throw e;
+    if (opts && opts.auto && _slotDeclined[prog.athleteId]) { e.declined = true; e.quiet = true; throw e; }
+    if (!(await askTakeSlot(prog, e))) { _slotDeclined[prog.athleteId] = true; e.declined = true; throw e; }
+    delete _slotDeclined[prog.athleteId];
+    return DB.upsertProgram(prog, { takeSlot: true });
+  }
+}
+window.upsertProgramAsking = upsertProgramAsking;
 // Send every waiting program save now (the app is being left: 9 Dec audit WIDE-B30).
 function flushProgramSaves() {
   Object.keys(_persistTimers).forEach(k => {
@@ -19289,6 +19326,7 @@ function teamPushReport(plan, results) {
     else if (r.status === 'departed' || r.status === 'not_member') text = who + ' is no longer on your roster: not changed';
     else if (r.status === 'stale') text = who + ' changed while publishing: not changed, try again';
     else if (r.status === 'needs_archive') text = who + ' has logged training in their current program: not changed until past blocks can be kept';
+    else if (r.status === 'lifter_own') text = who + ' has their own program' + (r.own_name ? ' "' + String(r.own_name).slice(0, 60) + '"' : '') + ': not changed. Send yours from ' + who + '\'s page';
     else text = who + ': not changed';
     return { athleteId: r.athlete_id, status: r.status, text };
   });

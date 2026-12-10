@@ -382,9 +382,17 @@ with checks(n, migration, applied) as (values
         -- has_function_privilege (see row 100): any signed-in caller may run it (it checks the coach itself), anon never
         and has_function_privilege('authenticated', 'public.coach_take_program_slot(uuid)', 'execute')
         and not has_function_privilege('anon', 'public.coach_take_program_slot(uuid)', 'execute')),
-  (103, 'migration-review-fixes-2026-12-10.sql  (the 10 Dec review: real names never refused at sign-up, whole-word filter (REV-S03); after rows 70 and 100-102)',
+  (103, 'migration-review-fixes-2026-12-10.sql  (the 10 Dec review: real names never refused at sign-up, whole-word filter (REV-S03); a lifter''s own program always kept, theirs only, the coach asks first and Undo gives it back (REV-S01, S06); after rows 70 and 100-102)',
         exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = 'powa_name_blocked')
         and exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = 'powa_profile_text_guard'
-          and p.prosrc like '%tg_op = ''UPDATE'' and new.name is distinct from old.name and public.powa_name_blocked%'))
+          and p.prosrc like '%tg_op = ''UPDATE'' and new.name is distinct from old.name and public.powa_name_blocked%')
+        -- REV-S01/S06: the lifter's program is always kept, readable by the lifter only; the coach asks first, Undo gives it back
+        and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'program_blocks' and column_name = 'lifter_only')
+        and to_regprocedure('public.coach_program_slot(uuid)') is not null
+        and has_function_privilege('authenticated', 'public.coach_program_slot(uuid)', 'execute')
+        and to_regprocedure('public.coach_give_back_program_slot(uuid)') is not null
+        and has_function_privilege('authenticated', 'public.coach_give_back_program_slot(uuid)', 'execute')
+        and to_regprocedure('public.lifter_moved_blocks()') is not null
+        and not has_column_privilege('authenticated', 'public.program_blocks', 'moved_row', 'insert'))
 )
 select n, migration, applied from checks order by n;

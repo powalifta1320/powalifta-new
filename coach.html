@@ -5298,9 +5298,10 @@ async function commitTemplateToLifters(tpl, built, opts) {
 
   let failed = 0, refusedWhy = '';
   const refusedIds = [];
+  const took = {};   // REV-C01: lifters whose own program moved to their past blocks (the coach said Send): what Undo gives back
   if (!window._demoMode) {
     for (const prog of built) {
-      try { await DB.upsertProgram(prog); }
+      try { const r = await (window.upsertProgramAsking || DB.upsertProgram.bind(DB))(prog); if (r && r.tookSlot) took[prog.athleteId] = r.tookSlot; }
       catch (e) {
         console.error('apply template →', prog.athleteId, e); failed++;
         // WALK2-F1: their one program slot is held by their own program and the server can't make room yet. Nothing
@@ -5323,16 +5324,24 @@ async function commitTemplateToLifters(tpl, built, opts) {
       });
       if (kept.length) s.programBlocks = (s.programBlocks || []).filter(b => !kept.includes(b.id));
     });
+    const notBack = [];
     if (!window._demoMode) {
       for (let i = 0; i < ids.length; i++) {
         try {
           if (before[i]) await DB.upsertProgram(Store.get().programs.find(p => p.athleteId === ids[i]));
+          else if (took[ids[i]]) {
+            // REV-C01: their own program goes back as their current one and the coach's leaves (one server step); if
+            // the server refuses, the coach's stays (they never end with no program) and the toast says so.
+            const g = await DB.giveBackProgramSlot(took[ids[i]].blockId);
+            if (!g || g.status !== 'restored') { notBack.push(i); Store.update(s => { if (!s.programs.some(p => p.athleteId === ids[i])) s.programs.push(built[i]); }); }
+          }
           else await DB.deleteProgram(built[i].id);
         } catch (e) { console.error('undo template →', ids[i], e); }
       }
       for (const id of kept) { try { if (DB.deleteProgramBlock) await DB.deleteProgramBlock(id); } catch (e) {} }
     }
-    toast('Put back as it was');
+    if (!notBack.length) toast(Object.keys(took).length ? 'Put back as it was: their own program is back' : 'Put back as it was');
+    else toast('Not undone for ' + notBack.map(i => String((Store.get().athletes.find(a => a.id === ids[i]) || {}).name || 'a lifter').trim().split(/\s+/)[0]).join(', ') + ': your program stays, and their own is in their past blocks.', 6000);
   };
   if (failed && refusedIds.length === built.length && built.length === 1) toast(refusedWhy);
   else if (failed) toast('Applied to ' + (built.length - failed) + ' of ' + built.length + ' – ' + failed + ' failed' + (refusedWhy ? '. ' + refusedWhy : ''));

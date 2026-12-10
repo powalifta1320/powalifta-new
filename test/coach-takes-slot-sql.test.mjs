@@ -3,7 +3,7 @@
 // migration-rls-perf-2026-10-28.sql, programs_coach_live, guard_program_coach) and program_blocks with its live
 // policies: a coach's save for a lifter who has their own program (a training log, a shelf or bought program, a block
 // kept from an old coach) is refused 23505 "programs_athlete_id_key", exactly as walk 2 saw; the coach can't see,
-// change or delete that row. coach_take_program_slot keeps what was logged as a past block (the lifter's, no coach),
+// change or delete that row. coach_take_program_slot keeps the program as a past block (the lifter's, no coach, readable by the lifter only),
 // removes the row, and the coach's insert then lands; it does nothing for anyone but the lifter's current coach, is
 // a no-op on the coach's own program, never drops logged training without program_blocks, and runs twice.
 // Run: PGLITE=/path/to/@electric-sql/pglite/dist/index.js node test/coach-takes-slot-sql.test.mjs
@@ -106,7 +106,8 @@ ok(blk[0] && blk[0].stats.sets === 2 && blk[0].stats.done === 1 && blk[0].stats.
 const louSees = await as(db, LOU, `select name from public.program_blocks`);
 ok(!louSees.err && louSees.rows.length === 1, 'Lou sees his past block');
 const coachSees = await as(db, COACH, `select name from public.program_blocks`);
-ok(!coachSees.err && coachSees.rows.length === 1, 'his coach sees it in his history');
+// REV-S06 (review 10 Dec): the lifter's own program, kept, is the lifter's to read: never the new coach's.
+ok(!coachSees.err && coachSees.rows.length === 0, 'his new coach does not read his own kept program: ' + (coachSees.err || coachSees.rows.length));
 const coachDelBlk = await as(db, COACH, `delete from public.program_blocks`);
 ok(!coachDelBlk.err && coachDelBlk.n === 0, 'the coach can\'t delete the lifter\'s own past block');
 ok((await db.query(`select count(*)::int n from public.workout_logs where athlete_id = $1`, [LOU])).rows[0].n === 1, 'the logged set in workout_logs is untouched');
@@ -120,12 +121,13 @@ const mine = await as(db, COACH, TAKE, [LOU]);
 ok(!mine.err && mine.rows[0].r.status === 'mine' && (await db.query(`select count(*)::int n from public.programs where athlete_id = $1`, [LOU])).rows[0].n === 1,
   'on the coach\'s own program it does nothing: ' + JSON.stringify(mine.rows && mine.rows[0]));
 
-// (a)/(d) a solo lifter with a program and nothing logged joins: no past block, the row goes.
+// (a)/(d) a solo lifter with a program and nothing logged joins: it is kept as a past block too (REV-S01, review
+// 10 Dec: a lifter's program is never deleted without them choosing; the first version dropped it).
 await db.exec(`insert into public.programs (athlete_id, coach_id, name, weeks) values ('${OTHER}', '${OTHER}', 'Strength base', '[{"number":1,"days":[{"name":"Day 1","exercises":[{"lift":"squat","sets":[{"weight":120,"reps":5,"completed":false}]}]}]}]')`);
 await db.exec(`update public.profiles set coach_id = '${COACH}' where id = '${OTHER}'`);
 const fresh = await as(db, COACH, TAKE, [OTHER]);
-ok(!fresh.err && fresh.rows[0].r.status === 'taken' && fresh.rows[0].r.block_id == null, 'an untrained program of their own: no past block, room made');
-ok((await db.query(`select count(*)::int n from public.program_blocks where athlete_id = $1`, [OTHER])).rows[0].n === 0, 'no empty past block written');
+ok(!fresh.err && fresh.rows[0].r.status === 'taken' && fresh.rows[0].r.block_id, 'an untrained program of their own: kept as a past block, room made');
+ok((await db.query(`select count(*)::int n from public.program_blocks where athlete_id = $1 and name = 'Strength base' and lifter_only`, [OTHER])).rows[0].n === 1, 'the untrained program is kept, the lifter\'s only');
 const free = await as(db, COACH, TAKE, [OTHER]);
 ok(!free.err && free.rows[0].r.status === 'free', 'nothing there: free');
 

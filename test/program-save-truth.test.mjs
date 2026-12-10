@@ -1,8 +1,9 @@
 // The database layer's program save and log update under Node, on a stub client (QA walk 2, 10 Dec).
 // WALK2-F1: a coach's save for a lifter whose one program slot holds the lifter's own program (409 duplicate key
-// "programs_athlete_id_key") asks coach_take_program_slot once and saves again; without that function it is refused for
-// good (e.slotTaken), never retried as "no connection"; the lifter's own save never calls it. The team push does the
-// same for a first team program refused 'denied'.
+// "programs_athlete_id_key") asks coach_program_slot what is there and is refused with e.needsConfirm (REV-S01: nothing
+// moves until the coach says Send); with { takeSlot } it calls coach_take_program_slot once and saves again; without
+// the functions it is refused for good (e.slotTaken), never retried as "no connection"; the lifter's own save never
+// calls them. A team push never takes the slot: 'lifter_own' with the program's name.
 // WALK2-F2: updateLog sends the edited weight and reps with the RPE and the estimates; an older queued rating (no
 // weight or reps in it) leaves them as they are.
 // Run: node test/program-save-truth.test.mjs
@@ -50,6 +51,10 @@ function stub(opts) {
     },
     rpc(name, args) {
       calls.push({ rpc: name, args });
+      if (name === 'coach_program_slot') {   // REV-S01: what is there, moving nothing
+        if (opts.noRpc) return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.coach_program_slot(p_athlete) in the schema cache' } });
+        return Promise.resolve({ data: lifterRow ? { status: 'lifter_own', name: 'Base' } : { status: 'free' }, error: null });
+      }
       if (name === 'coach_take_program_slot') {
         if (opts.noRpc) return Promise.resolve({ data: null, error: { code: 'PGRST202', message: 'Could not find the function public.coach_take_program_slot(p_athlete) in the schema cache' } });
         if (opts.rpcStatus === 'needs_archive') return Promise.resolve({ data: { status: 'needs_archive' }, error: null });
@@ -89,27 +94,36 @@ function loadDb(opts, me) {
 }
 const coachProg = () => ({ id: 'p-coach-1', athleteId: LOU, coachId: COACH, name: 'Block 1', weeks: [{ number: 1, days: [] }] });
 
-await t('F1: without the function, the coach\'s save is refused for good, not queued as offline', async () => {
+await t('F1: without the functions, the coach\'s save is refused for good, not queued as offline, and nothing is taken', async () => {
   const { DB, calls } = loadDb({ noRpc: true }, COACH);
   let err = null;
   try { await DB.upsertProgram(coachProg()); } catch (e) { err = e; }
-  ok(err && err.slotTaken === true && err.notReady === true, 'refused as slotTaken + notReady: ' + (err && err.message));
+  ok(err && err.slotTaken === true && err.notReady === true && !err.needsConfirm, 'refused as slotTaken + notReady: ' + (err && err.message));
   ok(DB.isSlotTaken(err), 'DB.isSlotTaken says so');
-  ok(calls.filter(c => c.rpc === 'coach_take_program_slot').length === 1, 'asked once');
+  ok(calls.filter(c => c.rpc === 'coach_program_slot').length === 1, 'asked once');
+  ok(!calls.some(c => c.rpc === 'coach_take_program_slot'), 'REV-S01: the first take-slot function (it dropped an unlogged program) is never called');
   ok(calls.filter(c => c.op === 'insert').length === 1, 'one insert, no retry loop');
 });
-await t('F1: with the function, the slot is taken and the save lands', async () => {
+await t('REV-S01: the first save only asks; nothing moves until the coach says Send', async () => {
   const { DB, calls } = loadDb({}, COACH);
-  const r = await DB.upsertProgram(coachProg());
-  ok(r && r.tookSlot && r.tookSlot.blockId === 'b1', 'tookSlot with the kept block: ' + JSON.stringify(r));
+  let err = null;
+  try { await DB.upsertProgram(coachProg()); } catch (e) { err = e; }
+  ok(err && err.slotTaken && err.needsConfirm && err.ownName === 'Base', 'needsConfirm with the program\'s name: ' + (err && JSON.stringify(err)));
+  ok(!calls.some(c => c.rpc === 'coach_take_program_slot'), 'nothing taken before Send');
+});
+await t('REV-S01: after Send ({ takeSlot }), the slot is taken and the save lands', async () => {
+  const { DB, calls } = loadDb({}, COACH);
+  const r = await DB.upsertProgram(coachProg(), { takeSlot: true });
+  ok(r && r.tookSlot && r.tookSlot.blockId === 'b1' && r.tookSlot.ownName === 'Base', 'tookSlot with the kept block: ' + JSON.stringify(r));
   const rpc = calls.find(c => c.rpc === 'coach_take_program_slot');
   ok(rpc && rpc.args.p_athlete === LOU, 'asked for the lifter');
+  ok(calls.filter(c => c.rpc === 'coach_take_program_slot').length === 1, 'taken once');
   ok(calls.filter(c => c.op === 'insert').length === 2, 'inserted again after');
 });
 await t('F1: the function says needs_archive: refused, with that reason', async () => {
   const { DB } = loadDb({ rpcStatus: 'needs_archive' }, COACH);
   let err = null;
-  try { await DB.upsertProgram(coachProg()); } catch (e) { err = e; }
+  try { await DB.upsertProgram(coachProg(), { takeSlot: true }); } catch (e) { err = e; }
   ok(err && err.slotTaken && err.needsArchive && !err.notReady, 'needsArchive: ' + (err && JSON.stringify(err)));
 });
 await t('F1: the lifter\'s own save never asks for the coach\'s function', async () => {
@@ -125,11 +139,11 @@ await t('F1: any other insert error is not called slot taken', async () => {
   ok(!DB.isSlotTaken({ code: '23505', message: 'duplicate key value violates unique constraint "programs_pkey"', details: 'Key (id)=(x) already exists.' }), 'a primary key clash is not slot taken');
   ok(DB.isSlotTaken(DUP), 'the athlete_id key is');
 });
-await t('F1: a first team program refused denied makes room once and goes again', async () => {
+await t('REV-S01: a first team program refused denied never takes the slot: the coach is told the program\'s name', async () => {
   const { DB, calls } = loadDb({}, COACH);
   const res = await DB.pushTeamPrograms({ id: 'g1', rev: 1 }, [{ athleteId: LOU, action: 'create', weeks: [], name: 'Team' }], null, null);
-  ok(res.results.length === 1 && res.results[0].status === 'created', 'created on the second round: ' + JSON.stringify(res.results));
-  ok(calls.filter(c => c.rpc === 'push_group_programs').length === 2 && calls.some(c => c.rpc === 'coach_take_program_slot'), 'took the slot between the rounds');
+  ok(res.results.length === 1 && res.results[0].status === 'lifter_own' && res.results[0].own_name === 'Base', 'lifter_own: ' + JSON.stringify(res.results));
+  ok(!calls.some(c => c.rpc === 'coach_take_program_slot'), 'nothing taken');
   const { DB: DB2 } = loadDb({ noRpc: true }, COACH);
   const res2 = await DB2.pushTeamPrograms({ id: 'g1', rev: 1 }, [{ athleteId: LOU, action: 'create', weeks: [], name: 'Team' }], null, null);
   ok(res2.results.length === 1 && res2.results[0].status === 'denied', 'without the function it stays denied: ' + JSON.stringify(res2.results));
