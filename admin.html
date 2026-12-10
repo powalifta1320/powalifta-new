@@ -1836,7 +1836,10 @@ function renderAdminPayouts() {
   // refund webhook) are excluded everywhere below — they aren't owed to anyone,
   // earn no platform fee, and shouldn't pad the sales count. Without this filter
   // a cancelled sale would fall into the `else` below and show as money "paid".
-  const liveSales = sales.filter(s => s.payoutStatus !== 'cancelled');
+  // REV-S07: a tester's test-mode order (test_mode) is no sale and owes nobody: left out everywhere below.
+  const liveSales = sales.filter(s => s.payoutStatus !== 'cancelled' && !s.testMode);
+  // REV-S08: refunded after the money went out (cancelled, with paid_at): still paid, and now to recover.
+  const recover = sales.filter(s => s.payoutStatus === 'cancelled' && s.paidAt && !s.testMode);
 
   // Group sales by coach
   const byCoach = new Map();
@@ -1851,7 +1854,9 @@ function renderAdminPayouts() {
 
   // Top stats
   const totalPending = liveSales.filter(s => s.payoutStatus === 'pending').reduce((sum, s) => sum + AdminTL.owed(s), 0);
-  const totalPaid    = liveSales.filter(s => s.payoutStatus === 'paid').reduce((sum, s) => sum + AdminTL.owed(s), 0);
+  const totalPaid    = liveSales.filter(s => s.payoutStatus === 'paid').reduce((sum, s) => sum + AdminTL.owed(s), 0)
+    + recover.reduce((sum, s) => sum + AdminTL.owed(s), 0);
+  const totalRecover = recover.reduce((sum, s) => sum + AdminTL.owed(s), 0);
   const totalPlatform = liveSales.reduce((sum, s) => sum + s.platformFeeCents, 0);
 
   const tiles = el('div', { class: 'stat-grid' });
@@ -1859,14 +1864,27 @@ function renderAdminPayouts() {
     { label: 'Pending payouts',  val: '$' + (totalPending / 100).toFixed(2),  feat: true },
     { label: 'Lifetime paid',    val: '$' + (totalPaid / 100).toFixed(2) },
     { label: 'POWALIFTA fees',   val: '$' + (totalPlatform / 100).toFixed(2) },
-    { label: 'Total sales',      val: String(sales.length) }
-  ].forEach(t => {
+    { label: 'Total sales',      val: String(sales.filter(s => !s.testMode).length) }
+  ].concat(recover.length ? [{ label: 'Refunded after payout: to recover', val: '$' + (totalRecover / 100).toFixed(2) }] : []).forEach(t => {
     const tile = el('div', { class: 'stat-tile' + (t.feat ? ' featured' : '') });
     tile.appendChild(el('div', { class: 'stat-label' }, t.label));
     tile.appendChild(el('div', { class: 'stat-value' }, t.val));
     tiles.appendChild(tile);
   });
   area.appendChild(tiles);
+  // REV-S08: each sale refunded after its payout, and who the money is to be recovered from.
+  if (recover.length) {
+    area.appendChild(el('h3', { style: 'margin: 28px 0 14px; font-size: 1.3rem;' }, 'Refunded after payout'));
+    recover.forEach(s => {
+      const program = (cache.marketplace || []).find(mp => mp.id === s.marketplaceProgramId);
+      const payee = AdminTL.payeeName(AdminTL.payeeKey(s));
+      const coach = (cache.profiles || []).find(p => p.id === s.coachId);
+      const who = payee ? payee.name : coach ? coach.name : 'the payee';
+      area.appendChild(el('div', { class: 'faded text-sm', style: 'padding: 8px 12px; background: var(--bg-2); border-radius: 6px; margin-bottom: 4px;' },
+        (program ? program.title : '(program deleted)') + ': $' + (AdminTL.owed(s) / 100).toFixed(2) + ' paid ' + fmtDate(String(s.paidAt).slice(0, 10)) +
+        ', refunded' + (s.refundedAt ? ' ' + fmtDate(String(s.refundedAt).slice(0, 10)) : '') + '. To recover from ' + who + '.'));
+    });
+  }
 
   // Per-coach payout queues
   area.appendChild(el('h3', { style: 'margin: 28px 0 14px; font-size: 1.3rem;' }, 'Pending payouts'));

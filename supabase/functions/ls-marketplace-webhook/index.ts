@@ -167,8 +167,9 @@ Deno.serve(async (req) => {
     // work even when the refund event carries no checkout custom_data.
     if (event === 'order_refunded') {
       if (!lsOrderId) return jsonResponse(400, { error: 'refund has no order id' })
+      // '*': test_mode and refunded_at only exist once migration-review-fixes-2026-12-10.sql has run.
       const { data: saleRows, error: findErr } = await supabase.from('program_sales')
-        .select('id, marketplace_program_id, payout_status')
+        .select('*')
         .eq('ls_order_id', lsOrderId).limit(1)
       if (findErr) { console.error('mkt-webhook: sale lookup failed', findErr.message); return jsonResponse(500, { error: 'internal error' }) }
       const sale = saleRows?.[0]
@@ -176,17 +177,36 @@ Deno.serve(async (req) => {
       if (sale.payout_status === 'cancelled') {
         return jsonResponse(200, { refund: true, alreadyVoided: true, sale_id: sale.id })
       }
-      const { error: voidErr } = await supabase.from('program_sales')
-        .update({ payout_status: 'cancelled' }).eq('id', sale.id)
+      // REV-S08 (review 10 Dec): paid_at is never cleared, and refunded_at says when, so a sale refunded after its
+      // payout stays in the books as money to recover (admin Payouts); before the migration only paid_at keeps it.
+      const now = new Date().toISOString()
+      let { error: voidErr } = await supabase.from('program_sales')
+        .update({ payout_status: 'cancelled', refunded_at: now }).eq('id', sale.id)
+      if (voidErr && /refunded_at/.test(String(voidErr.message || ''))) {
+        ({ error: voidErr } = await supabase.from('program_sales').update({ payout_status: 'cancelled' }).eq('id', sale.id))
+      }
       if (voidErr) { console.error('mkt-webhook: void failed', voidErr.message); return jsonResponse(500, { error: 'internal error' }) }
-      // Decrement sold_count (floor at 0) so the listing's social proof stays honest.
-      const { data: progRow } = await supabase.from('marketplace_programs')
-        .select('sold_count').eq('id', sale.marketplace_program_id).limit(1)
-      const cur = Number(progRow?.[0]?.sold_count) || 0
-      await supabase.from('marketplace_programs')
-        .update({ sold_count: Math.max(0, cur - 1), updated_at: new Date().toISOString() })
-        .eq('id', sale.marketplace_program_id)
-      return jsonResponse(200, { refund: true, voided_sale_id: sale.id })
+      const afterPayout = sale.payout_status === 'paid'
+      if (afterPayout) {
+        const owed = (Number(sale.coach_payout_cents) || 0) + (Number(sale.lifter_payout_cents) || 0)
+        try {
+          await supabase.from('client_errors').insert({
+            kind: 'mkt-refund-after-payout', ts: now, url: 'ls-marketplace-webhook',
+            msg: ('Order ' + lsOrderId + ' was refunded after its payout of $' + (owed / 100).toFixed(2) + ' was sent (sale ' + sale.id + '): recover it from the ' +
+              (sale.seller === 'platform' ? 'featured lifter' : 'coach') + '. Admin, Payouts lists it.').slice(0, 2000)
+          })
+        } catch (e) { console.error('mkt-webhook: could not record the refund after payout', (e as any)?.message) }
+      }
+      // Decrement sold_count (floor at 0) so the listing's social proof stays honest. A test sale never counted.
+      if (sale.test_mode !== true) {
+        const { data: progRow } = await supabase.from('marketplace_programs')
+          .select('sold_count').eq('id', sale.marketplace_program_id).limit(1)
+        const cur = Number(progRow?.[0]?.sold_count) || 0
+        await supabase.from('marketplace_programs')
+          .update({ sold_count: Math.max(0, cur - 1), updated_at: now })
+          .eq('id', sale.marketplace_program_id)
+      }
+      return jsonResponse(200, { refund: true, voided_sale_id: sale.id, ...(afterPayout ? { refundedAfterPayout: true } : {}) })
     }
     // ---- Purchase path (order_created) ------------------------------------
 
@@ -271,8 +291,13 @@ Deno.serve(async (req) => {
     const coachPayoutCents = split.coachPayoutCents
     const lifterPayoutCents = split.lifterPayoutCents
 
+    // REV-S07 (review 10 Dec): a tester's test-mode order (allowed while LS_ALLOW_TEST is set) is marked test_mode:
+    // the buyer gets the program, nobody is owed a payout, and it is not counted as a sale (admin Payouts, earnings
+    // and sold_count leave it out). Before migration-review-fixes-2026-12-10.sql runs there is no column: the row goes
+    // in as before and a line in the error log tells the owner not to pay it.
+    const testOrder = payload?.meta?.test_mode === true
     // Insert the sale row (idempotent via ls_event_id unique constraint)
-    const { data: saleRows, error: saleErr } = await supabase.from('program_sales').insert({
+    const saleRow: any = {
       marketplace_program_id: program.id,
       buyer_id: buyerId,
       coach_id: program.coach_id,
@@ -284,8 +309,16 @@ Deno.serve(async (req) => {
       ls_event_id: lsEventId,
       // The Train like columns (migration-train-like-2026-12-10.sql) only on a platform sale: a coach sale inserts
       // exactly what it did before, so it works whether or not that file has run.
-      ...(split.seller === 'platform' ? { seller: 'platform', featured_lifter_id: split.featuredLifterId, lifter_payout_cents: lifterPayoutCents } : {})
-    }).select('id')
+      ...(split.seller === 'platform' ? { seller: 'platform', featured_lifter_id: split.featuredLifterId, lifter_payout_cents: lifterPayoutCents } : {}),
+      ...(testOrder ? { test_mode: true } : {})
+    }
+    let { data: saleRows, error: saleErr } = await supabase.from('program_sales').insert(saleRow).select('id')
+    let testUnmarked = false
+    if (saleErr && testOrder && /test_mode/.test(String(saleErr.message || ''))) {
+      delete saleRow.test_mode
+      testUnmarked = true;
+      ({ data: saleRows, error: saleErr } = await supabase.from('program_sales').insert(saleRow).select('id'))
+    }
     if (saleErr) {
       // If we hit a UNIQUE violation, treat as already-processed (idempotent)
       if (String(saleErr.message || '').includes('duplicate key')) {
@@ -294,12 +327,22 @@ Deno.serve(async (req) => {
       console.error('mkt-webhook: record sale failed', saleErr.message); return jsonResponse(500, { error: 'internal error' })
     }
     const saleId = saleRows?.[0]?.id
+    if (testUnmarked) {
+      try {
+        await supabase.from('client_errors').insert({
+          kind: 'mkt-test-sale', ts: new Date().toISOString(), url: 'ls-marketplace-webhook',
+          msg: ('Test-mode order ' + lsOrderId + ' was recorded as sale ' + saleId + ' without a test mark (run migration-review-fixes-2026-12-10.sql). It is NOT owed to anyone: do not pay it out.').slice(0, 2000)
+        })
+      } catch (e) { console.error('mkt-webhook: could not record the test sale', (e as any)?.message) }
+    }
 
-    // Bump sold_count on the listing
-    await supabase.from('marketplace_programs').update({
-      sold_count: (program.sold_count || 0) + 1,
-      updated_at: new Date().toISOString()
-    }).eq('id', program.id)
+    // Bump sold_count on the listing (a test order is not a sale)
+    if (!testOrder) {
+      await supabase.from('marketplace_programs').update({
+        sold_count: (program.sold_count || 0) + 1,
+        updated_at: new Date().toISOString()
+      }).eq('id', program.id)
+    }
 
     // NOTE: we intentionally do NOT clone the program here anymore.
     // The buyer claims it from their dashboard via DB.claimPurchase(programId, buyer1RMs).
@@ -316,7 +359,8 @@ Deno.serve(async (req) => {
       amount_cents: totalCents,
       coach_payout_cents: coachPayoutCents,
       platform_fee_cents: platformFeeCents,
-      lifter_payout_cents: lifterPayoutCents
+      lifter_payout_cents: lifterPayoutCents,
+      ...(testOrder ? { test_mode: true } : {})
     })
   } catch (e) {
     // Keep stack/message in the logs only — never serialize internals to the caller.

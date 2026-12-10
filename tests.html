@@ -2668,7 +2668,8 @@ const _paProfiles = [
 const _paSales = [
   { amountCents: 5000, platformFeeCents: 1000, payoutStatus: 'paid',      createdAt: _ago(3) },
   { amountCents: 3000, platformFeeCents: 600,  payoutStatus: 'pending',   createdAt: _ago(40) },
-  { amountCents: 9999, platformFeeCents: 2000, payoutStatus: 'cancelled', createdAt: _ago(2) } // refund — excluded
+  { amountCents: 9999, platformFeeCents: 2000, payoutStatus: 'cancelled', createdAt: _ago(2) }, // refund — excluded
+  { amountCents: 7900, platformFeeCents: 1580, payoutStatus: 'pending', testMode: true, createdAt: _ago(1) } // REV-S07: a tester's test order — excluded
 ];
 test('MRR counts billing-live paid subs (active/on_trial/status-absent), skips free + cancelled', () => {
   const a = computePlatformAnalytics(_paProfiles, _paSales, { now: _paNow });

@@ -33,6 +33,9 @@ class Q {
     const W = globalThis.__W;
     W.calls.push(this.t + ':' + this.op);
     if (W.down === this.t) return { data: null, error: { message: 'connection refused' } };
+    // A database the newest migration hasn't reached: writing a column it doesn't have fails as PostgREST says it.
+    const gone = (this.op === 'insert' || this.op === 'update') && (W.noCols || []).find(k => this.patch && k in this.patch);
+    if (gone) return { data: null, error: { message: "Could not find the '" + gone + "' column of '" + this.t + "' in the schema cache" } };
     const rows = W.db[this.t] || (W.db[this.t] = []);
     if (this.op === 'insert') {
       for (const k of UNIQUE[this.t] || []) if (rows.some(r => r[k] === this.patch[k])) return { data: null, error: { message: 'duplicate key value violates unique constraint "' + this.t + '_' + k + '_key"' } };
@@ -76,7 +79,7 @@ async function post(h, body, o) {
 const SAM = 'c0000000-0000-4000-8000-0000000000c1', ANA = 'c0000000-0000-4000-8000-0000000000c2', LIFTER = 'a0000000-0000-4000-8000-0000000000a1';
 function world(o) {
   o = o || {};
-  const W = { calls: [], down: o.down || null, db: {
+  const W = { calls: [], down: o.down || null, noCols: o.noCols || null, db: {
     profiles: [
       Object.assign({ id: SAM, email: 'sam@coach.test', subscription_tier: 'free', subscription_status: 'inactive', subscription_updated_at: null, ls_subscription_id: null,
         ls_customer_id: null, apple_original_transaction_id: null, billing_provider: null, subscription_period_end: null }, o.sam || {}),
@@ -301,6 +304,52 @@ await t('marketplace: a platform sale pays the lifter their share and no coach',
   const W2 = world({ mp: { seller: 'platform', featured_lifter_id: TL, lifter_share_pct: null } });
   const r2 = await post(MKT, order('order_created'));
   eq([r2.status, r2.body.reason], [200, 'platform listing has no lifter share']); eq(W2.db.program_sales.length, 0);
+});
+
+// ================================================================ review 10 Dec (REV-S07, REV-S08)
+await t('REV-S07: a tester\'s test-mode order is marked test: the program is theirs, nobody is owed, not counted as a sale', async () => {
+  ENV.LS_ALLOW_TEST = '1'; ENV.LS_TEST_EMAILS = 'lifter@lift.test';
+  try {
+    let W = world({ mp: { ls_test_mode: true, ls_price_cents: 7900 } });
+    const r = await post(MKT, order('order_created', { meta: { test_mode: true } }));
+    eq(r.status, 200); eq(r.body.test_mode, true);
+    const s = W.db.program_sales[0];
+    eq([s.test_mode, s.payout_status, s.buyer_id], [true, 'pending', LIFTER], 'the buyer owns it (not cancelled), marked test');
+    eq(prog(W).sold_count, 2, 'sold_count not raised');
+    // the refund of a test sale doesn't take one off the public count either
+    await post(MKT, order('order_refunded', { eventId: 'evt-r', custom: {}, meta: { test_mode: true } }));
+    eq([W.db.program_sales[0].payout_status, prog(W).sold_count], ['cancelled', 2]);
+    // before the migration (no test_mode column): recorded as before, a line tells the owner not to pay it
+    W = world({ mp: { ls_test_mode: true, ls_price_cents: 7900 }, noCols: ['test_mode', 'refunded_at'] });
+    const r2 = await post(MKT, order('order_created', { meta: { test_mode: true } }));
+    eq(r2.status, 200); eq(W.db.program_sales.length, 1); ok(!('test_mode' in W.db.program_sales[0]), 'written without the column');
+    const log = (W.db.client_errors || []).find(x => x.kind === 'mkt-test-sale');
+    ok(log && /do not pay it out/.test(log.msg) && /ord-1/.test(log.msg), 'the owner is told: ' + JSON.stringify(W.db.client_errors));
+    eq(prog(W).sold_count, 2, 'not counted');
+  } finally { delete ENV.LS_ALLOW_TEST; delete ENV.LS_TEST_EMAILS; }
+  // a live order is written exactly as before (no test_mode key)
+  const W3 = world({ mp: { ls_test_mode: false, ls_price_cents: 7900 } });
+  await post(MKT, order('order_created'));
+  ok(!('test_mode' in W3.db.program_sales[0]), 'live sale unchanged'); eq(prog(W3).sold_count, 3);
+});
+await t('REV-S08: a refund after the payout keeps that it was paid, says when, and tells the owner to recover it', async () => {
+  const PAID = { id: 's7', marketplace_program_id: 'mp1', payout_status: 'paid', paid_at: '2026-12-01T10:00:00Z', coach_payout_cents: 6320, ls_order_id: 'ord-7', ls_event_id: 'e7' };
+  let W = world({ sales: [Object.assign({}, PAID)] });
+  const r = await post(MKT, order('order_refunded', { orderId: 'ord-7', custom: {} }));
+  eq([r.status, r.body.refundedAfterPayout], [200, true]);
+  const s = W.db.program_sales[0];
+  eq([s.payout_status, s.paid_at], ['cancelled', '2026-12-01T10:00:00Z'], 'cancelled (no longer owned), paid_at kept');
+  ok(s.refunded_at, 'refunded_at set');
+  const log = (W.db.client_errors || []).find(x => x.kind === 'mkt-refund-after-payout');
+  ok(log && /\$63\.20/.test(log.msg) && /coach/.test(log.msg), 'the owner is told what to recover: ' + JSON.stringify(log));
+  // before the migration (no refunded_at): still voided, paid_at kept
+  W = world({ sales: [Object.assign({}, PAID)], noCols: ['test_mode', 'refunded_at'] });
+  eq((await post(MKT, order('order_refunded', { orderId: 'ord-7', custom: {} }))).status, 200);
+  eq([W.db.program_sales[0].payout_status, W.db.program_sales[0].paid_at], ['cancelled', '2026-12-01T10:00:00Z']);
+  // a refund before any payout: no recovery line
+  W = world({ sales: [Object.assign({}, PAID, { payout_status: 'pending', paid_at: null })] });
+  const r3 = await post(MKT, order('order_refunded', { orderId: 'ord-7', custom: {} }));
+  ok(!r3.body.refundedAfterPayout && !(W.db.client_errors || []).length, 'nothing to recover');
 });
 
 _log('payment-webhooks: ' + pass + ' passed, ' + fail + ' failed');

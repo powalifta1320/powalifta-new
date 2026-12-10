@@ -6434,6 +6434,7 @@ function computePlatformAnalytics(profiles, sales, opts) {
   sales.forEach(s => {
     const status = pick(s, 'payoutStatus', 'payout_status');
     if (status === 'cancelled') return; // refunded / voided — not revenue
+    if (s && s.testMode) return;        // REV-S07: a tester's test-mode order, not a sale
     const amt = pick(s, 'amountCents', 'amount_cents') || 0;
     const fee = pick(s, 'platformFeeCents', 'platform_fee_cents') || 0;
     gmvCents += amt; takeCents += fee; salesCount++;
