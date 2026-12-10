@@ -109,5 +109,22 @@ test('tipKey: one per lifter', () => {
   assert.notEqual(B.tipKey('a'), B.tipKey('b'));
 });
 
+test('REV-L02 planCopy: next week gets the plan, never the day (no extra sets, no PR attempts, no outcome)', () => {
+  const day = [
+    { id: 'a', weight: 142.5, plannedWeight: 140, reps: 4, plannedReps: 5, rpe: 8, rpeHi: 8.5, tempo: '3-1-0', completed: true, actualRpe: 9, completedAt: '2026-12-01', lastLogId: 'l1', note: 'felt slow' },
+    { id: 'b', weight: 140, reps: 5, rpe: 8, skipped: true, completed: false },
+    { id: 'c', weight: 200, reps: 1, rpe: null, extra: true, attempt: true, missed: true, skipped: true },
+    { id: 'd', weight: 100, reps: 8, rpe: 7, extra: true, completed: true, actualRpe: 7 },
+    { id: 'e', weight: 120, reps: 3, rpe: 7, attempt: true, completed: true }
+  ];
+  const mk = (w, r, rpe, t, s) => ({ weight: Number(w) || 0, reps: Number(r) || 0, rpe: rpe == null ? null : Number(rpe), tempo: t || '', completed: false, rpeHi: s.rpeHi });
+  const out = B.planCopy(day, mk);
+  assert.equal(out.length, 2, 'the extra set and both attempts stay on their day');
+  assert.deepEqual(out[0], { weight: 140, reps: 5, rpe: 8, tempo: '3-1-0', completed: false, rpeHi: 8.5 }, 'planned load and reps, prescription kept');
+  assert.deepEqual(out[1], { weight: 140, reps: 5, rpe: 8, tempo: '', completed: false, rpeHi: undefined }, 'a skipped planned set is copied open');
+  for (const k of ['missed', 'skipped', 'extra', 'attempt', 'actualRpe', 'completedAt', 'lastLogId', 'plannedReps', 'plannedWeight']) assert.ok(!out.some(x => x[k]), k);
+  assert.deepEqual(B.planCopy(null, mk), []);
+});
+
 console.log('solo-builder: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
