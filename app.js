@@ -13582,12 +13582,22 @@ function _sheetSwallowEarlyClicks(veil) {
   // Over a full-screen mode (Lift mode, meet mode, the commands drill, the year wrap, the coach's weekly-notes
   // deck, all at z-index 150) a sheet opens above it, not invisibly underneath (Plate math from Lift mode).
   if (document.querySelector('.lift-mode, .meet-mode, .cmd-mode, .wrap-mode, .wnd')) veil.style.zIndex = '155';
-  let pressed = false;
-  const press = () => { pressed = true; };
+  // Review 10 Dec (lifter, suspected 2 and 3): a press anywhere on the sheet let every later click through, and a
+  // pointer click with no press was taken after 400 ms, so the finger-up of a long press held about a second (the
+  // press that OPENED the sheet) reached the row under it. Now a pointer click (detail > 0) is taken only when its
+  // own press started on that same control after the sheet opened; a click with no pointer (keyboard, a script)
+  // keeps the 400 ms rule. A destructive row of a menu (button.danger, not a one-question confirm) also waits
+  // 350 ms, so the second tap of a nervous double tap on ⋯ never deletes. A quick real tap is still taken.
+  let pressEl = null;
+  const press = (e) => { pressEl = e.target; };
+  const hitOf = (n) => (n && n.nodeType === 1 ? (n.closest('label') || n.closest('button, a, [role=button], [role=switch], [role=radio], .ui-row, input, select, textarea') || n) : null);
   veil.addEventListener('pointerdown', press, true);
   veil.addEventListener('touchstart', press, { capture: true, passive: true });
   veil.addEventListener('click', (e) => {
-    if (!pressed && Date.now() - openedAt < 400) { e.stopPropagation(); e.preventDefault(); }
+    const age = Date.now() - openedAt, t = e.target;
+    const own = !!pressEl && (!pressEl.isConnected || pressEl === t || (t && t.nodeType === 1 && (t.contains(pressEl) || (pressEl.nodeType === 1 && pressEl.contains(t)))) || hitOf(pressEl) === hitOf(t));
+    const danger = age < 350 && t && t.nodeType === 1 && t.closest('button.danger') && !(s && s.classList.contains('is-plain'));
+    if ((e.detail > 0 && !own) || (!pressEl && age < 400) || danger) { e.stopPropagation(); e.preventDefault(); }
   }, true);
 }
 
