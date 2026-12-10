@@ -4705,7 +4705,7 @@
       j = JSON.parse(JSON.stringify(j)); j.id = SID; j.name = name; j.maxes = {}; j.maxFrom = {};
       LIFTS.forEach(function (k) { j.maxes[k] = isNum(m[k]) ? m[k] : null; j.maxFrom[k] = isNum(m[k]) ? 'typed' : null; });
       (j.weeks || []).forEach(function (w, i) { w.state = 'next'; w.sent = false; w.n = i + 1; });
-      var go = function () { var r = SOLO.replace(j, name); if (r && r.error) DESK.toast(r.error); };
+      var go = function () { Promise.resolve(SOLO.replace(j, name)).then(function (r) { if (r && r.error) DESK.toast(r.error); }, function () { DESK.toast('The program could not be saved.'); }); };   /* REV-L01: the old block is kept first; a failed keep changes nothing and says so */
       if (!s.has) { go(); return; }
       var anchor = btn && btn.nodeType === 1 ? btn : $('[data-primary]');
       var el = DESK.pop.open(anchor, '<h3>' + esc('Start ' + name + ' now?') + '</h3><p class="pop-p">' + esc('It takes the place of ' + (cur.b0 ? cur.b0.name : 'your block') + '. Every set you logged stays in your history and your Progress.') + '</p><div class="acts"><button class="btn sm" type="button" data-solo-go>Start it</button><button class="btn quiet sm" type="button" data-pop-close>Keep my block</button></div>', { label: 'Start ' + name + ' now?', focus: '[data-solo-go]' });

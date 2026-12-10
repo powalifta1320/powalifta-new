@@ -1,6 +1,8 @@
 // The 10 Dec review's follow-ups, joined on `next` (notes: ~/powalifta-audit-2026-12-09/fixes/join-3.md), in a real
 // browser on the demos (no network: Supabase, Plausible and Google Fonts are refused).
 //   D. the coach's template review: a program whose data is damaged can't be sent (REV-L06 on the coach side).
+//   L. the lifter's laptop builder "Start it" (LifterProgram.replace) keeps the trained program as a past block first and
+//      changes nothing when that save fails (REV-L01 on the laptop).
 // Run: python3 -m http.server 4862 --bind 127.0.0.1 &  BASE=http://127.0.0.1:4862 CHROME_PATH=… node test/review-followups.browser.mjs
 import { needChromium } from './need.mjs';
 import fs from 'node:fs';
@@ -71,6 +73,41 @@ for (const vp of [{ width: 1440, height: 900 }, { width: 393, height: 852 }]) {
   await p.waitForTimeout(200);
   ok(tag + ' a healthy program: sent', await p.evaluate(() => window.__sent) === 1);
   ok(tag + ' no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+// ---------- L: laptop Start it keeps the old block first (REV-L01) ----------
+{
+  const p = await page('athlete.html?demo=1&solo=1', { width: 1440, height: 900 });
+  await p.waitForFunction(() => window.LifterProgram && typeof LifterProgram.dataset === 'function', null, { timeout: 20000 });
+  const setup = await p.evaluate(() => {
+    const me = getCurrentUser();
+    const cur = Store.get().programs.find(x => x.athleteId === me.id);
+    const ds = JSON.parse(LifterProgram.dataset());
+    window.__j = JSON.parse(JSON.stringify(ds.lifter.program)); window.__j.name = 'Fresh block';
+    window._demoMode = false;   // the stubs below stand in for the server; nothing reaches the network
+    window.persistProgram = () => {};
+    window.__blocks0 = (Store.get().programBlocks || []).length;
+    window.__before = JSON.stringify(cur);
+    return { trained: programHasTraining(cur), name: cur.name, hasJ: !!(window.__j && window.__j.weeks && window.__j.weeks.length) };
+  });
+  ok('L the demo program has training and the editor block reads', setup.trained && setup.hasJ, JSON.stringify(setup));
+  const fail = await p.evaluate(async () => {
+    DB.addProgramBlock = async () => ({ ok: false });
+    const r = await LifterProgram.replace(JSON.stringify(window.__j), '{}', 'Fresh block');
+    const me = getCurrentUser();
+    return { r, same: JSON.stringify(Store.get().programs.find(x => x.athleteId === me.id)) === window.__before, blocks: (Store.get().programBlocks || []).length - window.__blocks0 };
+  });
+  ok('L a failed past-block save: nothing changed, and said', fail.r && /Couldn't save your current program to your history, so nothing was changed/.test(fail.r.error || '') && fail.same && fail.blocks === 0, JSON.stringify(fail));
+  const good = await p.evaluate(async () => {
+    DB.addProgramBlock = async (b) => ({ ok: true, block: b });
+    const r = await LifterProgram.replace(JSON.stringify(window.__j), '{}', 'Fresh block');
+    const me = getCurrentUser();
+    const now = Store.get().programs.find(x => x.athleteId === me.id);
+    return { r, name: now && now.name, blocks: (Store.get().programBlocks || []).length - window.__blocks0 };
+  });
+  ok('L a saved past block: the new block starts', good.r && good.r.ok === true && good.name === 'Fresh block' && good.blocks === 1, JSON.stringify(good));
+  ok('L no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();
 }
 

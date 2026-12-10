@@ -559,11 +559,28 @@
     return { ok: true, changed: r.changed };
   }
   /* a new block in place of the program (the app's own "Build a block" does the same: the program keeps its id; the
-     logged sets stay in the lifter's history, workoutLogs) */
+     logged sets stay in the lifter's history, workoutLogs).
+     REV-L01: a program with training in it is kept as a past block first (athlete.html _keepAsPastBlock, the path every
+     other start takes), and is never replaced unless that block is confirmed saved: on a failed save nothing changes
+     and the lifter is told. → a Promise of { ok } or { error } (it never rejects). */
+  var KEEP_FAILED = 'Couldn\'t save your current program to your history, so nothing was changed.';
   function replace(json, loadsJson, name) {
-    var u = curUser(); if (!u) return { error: 'no user' };
-    var j; try { j = JSON.parse(json); } catch (e) { return { error: 'unreadable' }; }
+    var u = curUser(); if (!u) return Promise.resolve({ error: 'no user' });
+    var j; try { j = JSON.parse(json); } catch (e) { return Promise.resolve({ error: 'unreadable' }); }
+    if (W._soloSwapBusy) return Promise.resolve({ error: 'Saving your current program to your history…' });
     var cur0 = myProgram(u);
+    var trained = false;
+    try { trained = !!(cur0 && typeof programHasTraining === 'function' && programHasTraining(cur0)); } catch (e) { trained = !!cur0; }   // eslint-disable-line no-undef
+    var keep = !trained ? Promise.resolve(true)
+      : typeof W._keepAsPastBlock === 'function' ? W._keepAsPastBlock(cur0).then(function (r) { return !!(r && r.ok); })
+      : typeof archiveProgramIfTrained === 'function' ? archiveProgramIfTrained(cur0).then(function (r) { return !!(r && r.kept); })   // eslint-disable-line no-undef
+      : Promise.resolve(false);
+    return keep.then(function (kept) {
+      if (!kept) return { error: KEEP_FAILED };
+      return replaceNow(j, loadsJson, name, u, myProgram(u) || cur0);
+    }, function (e) { try { console.warn('LifterProgram: keep past block', e); } catch (x) { /* none */ } return { error: KEEP_FAILED }; });
+  }
+  function replaceNow(j, loadsJson, name, u, cur0) {
     var p = blockToProgram(j, { loads: loadsOf(loadsJson), id: newId, name: name || j.name, athleteId: u.id, programId: cur0 ? cur0.id : newId(), lb: isLb() });
     if (cur0 && cur0.setFields) p.setFields = cur0.setFields;
     /* the training maxes the new block was started from are its typed maxes, so the editor shows the numbers the loads came from */
