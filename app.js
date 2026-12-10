@@ -12928,11 +12928,21 @@ async function renderLeaderboard(container, opts = {}) {
 // don't have enough to be ranked (need a bodyweight AND a positive total → DOTS).
 // The public board's total (20 Nov): the best estimate of each competition lift, today's rules; a variation's
 // scaled estimate doesn't go on a public board. 0 until all three have one.
+// A set as the public board counts it, the same as the database's powa_board_total (review 10 Dec): with an RPE (1-10)
+// at that RPE, never above its stored estimate; without one (sets logged before RPE was asked) at RPE 10, the lowest
+// estimate its weight and reps allow, never above its stored estimate; no weight or reps, nothing.
+function _boardE1(l) {
+  const w = Number(l.weight), r = Number(l.reps), rpe = Number(l.rpe), stored = Number(l.e1rmComp) || 0;
+  if (!(w > 0 && r > 0)) return 0;
+  const rated = rpe >= 1 && rpe <= 10;
+  const rec = calcCompE1RM(w, r, rated ? rpe : 10, l.lift, 'Competition');
+  return stored > 0 ? Math.min(stored, rec) : rec;
+}
 function boardTotal(athleteId) {
   let sum = 0;
   for (const L of ['squat', 'bench', 'deadlift']) {
     let b = 0;
-    (Store.get().workoutLogs || []).forEach(l => { if (l.athleteId === athleteId && l.lift === L && _prCounts(l)) b = Math.max(b, _logE1(l)); });
+    (Store.get().workoutLogs || []).forEach(l => { if (l.athleteId === athleteId && l.lift === L && _prCounts(l)) b = Math.max(b, _boardE1(l)); });
     if (!(b > 0)) return 0;
     sum += b;
   }

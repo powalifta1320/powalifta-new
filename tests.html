@@ -2522,6 +2522,9 @@ test('boardTotal: the public total is competition lifts only, under today\'s rul
   eq(boardTotal('a1'), 0, 'no deadlift yet: no board total');
   seed({ workoutLogs: Store.get().workoutLogs.concat([{ id: 'b4', athleteId: 'a1', lift: 'deadlift', variant: 'Competition', weight: 250, reps: 1, rpe: 10, e1rmComp: 250, date: '2026-11-01' }]) });
   eq(boardTotal('a1'), 580, 'the tempo squat\'s 212.8 stays off the public board');
+  // review 10 Dec: a set logged before RPE was asked counts at RPE 10 (what the database counts), never its stored 240
+  seed({ workoutLogs: Store.get().workoutLogs.filter(l => l.id !== 'b1').concat([{ id: 'b5', athleteId: 'a1', lift: 'squat', variant: 'Competition', weight: 200, reps: 3, rpe: null, e1rmComp: 240, date: '2026-10-01' }]) });
+  eq(Math.round(boardTotal('a1') * 10) / 10, Math.round((calcCompE1RM(200, 3, 10, 'squat', 'Competition') + 380) * 10) / 10, 'an RPE-less set counts at RPE 10');
   resetState();
 });
 

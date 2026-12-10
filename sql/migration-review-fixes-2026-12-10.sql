@@ -399,6 +399,37 @@ begin
   execute format('grant select (%s) on public.marketplace_programs to anon, authenticated', cols);
 end $$;
 
+-- ---------------------------------------------------------------------
+-- Suspected in the review ("older logs with a stored e1RM but no RPE"): confirmed from the code. app.js counted
+-- such a set at its stored estimate (_logE1), powa_board_total counted it as 0, so a lifter whose best (or only)
+-- squat, bench or deadlift was logged without an RPE had "Publish to leaderboard" refused. Now both count it at RPE 10
+-- (the lowest estimate its weight and reps allow), never above its stored estimate.
+-- Only where migration-leaderboard-truth-2026-12-09.sql has run (powa_e1rm_v2 exists).
+-- ---------------------------------------------------------------------
+do $do$
+begin
+  if to_regprocedure('public.powa_e1rm_v2(numeric,integer,numeric)') is not null then
+    execute $ddl$
+create or replace function public.powa_board_total(p_user uuid)
+returns numeric language sql stable security definer set search_path = '' as $$
+  select case when count(*) = 3 and min(best) > 0 then sum(best) else 0 end
+    from (
+      select l.lift,
+             max(case when l.rpe between 1 and 10 then public.powa_e1rm_v2(l.weight::numeric, l.reps::integer, l.rpe::numeric)
+                      when coalesce(l.e1rm_comp, 0) > 0 then least(l.e1rm_comp::numeric, public.powa_e1rm_v2(l.weight::numeric, l.reps::integer, 10))
+                      else public.powa_e1rm_v2(l.weight::numeric, l.reps::integer, 10) end) as best
+        from public.workout_logs l
+       where l.athlete_id = p_user
+         and l.lift in ('squat', 'bench', 'deadlift')
+         and coalesce(nullif(l.variant, ''), 'Competition') = 'Competition'
+       group by l.lift
+    ) b
+$$;
+    $ddl$;
+    execute 'revoke all on function public.powa_board_total(uuid) from public, anon, authenticated';
+  end if;
+end $do$;
+
 -- @@NEXT@@
 
 commit;

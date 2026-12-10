@@ -350,4 +350,32 @@ async function s02(db, L) {
   ok(!right && after.find(r => r.id === U.ADMIN).subscription_tier === 'pro' && after.filter(r => r.subscription_tier === 'free').length === 2, 'S09: the right count moves the two coaches, never the admin: ' + (right || JSON.stringify(after)));
 }
 
+// ================= Suspected (review): older sets with a stored e1RM and no RPE refused the board publish =================
+{
+  const e1 = (w, r, rpe) => { const reps = r <= 10 ? r : Math.min(12, 10 + (r - 10) / 2); const adj = Math.min(10, (reps - 1) + (10 - Math.min(10, Math.max(6, rpe)))); return adj <= 0 ? w : w / (1 - adj * 0.0333); };
+  // what app.js boardTotal now sends: the old squat at RPE 10 (under its stored 230.7), bench and deadlift as rated
+  const total = Math.round((Math.min(230.7, e1(200, 3, 10)) + 130 + 230) * 10) / 10;
+  const INS = `insert into public.leaderboard_entries (user_id, display_name, sex, bodyweight_kg, total_kg, dots, basis) values ($1, 'x', 'male', 83, $2, 1, 'gym')`;
+  const mk = async (truth) => {
+    const db = await world(TABLES());
+    ok(!(await run(db, read('sql/migration-leaderboard.sql'))) && !(await run(db, truth)), 'LB: the leaderboard files load');
+    await db.exec(`insert into public.bodyweight (athlete_id, date, weight) values ('${U.A}', '2026-12-01', 83);
+      insert into public.workout_logs (athlete_id, lift, weight, reps, rpe, e1rm_comp, date) values
+        ('${U.A}', 'squat', 200, 3, null, 230.7, '2026-10-01'), ('${U.A}', 'bench', 130, 1, 10, 130, '2026-12-01'), ('${U.A}', 'deadlift', 230, 1, 10, 230, '2026-12-01');`);
+    return db;
+  };
+  let db = await mk(OLD('sql/migration-leaderboard-truth-2026-12-09.sql'));
+  const before = await as(db, U.A, INS, [U.A, total]);
+  ok(before.err && /leaderboard_unbacked/.test(before.err), 'LB before: the honest total is refused (the fault): ' + (before.err || 'accepted'));
+  const r1 = await run(db, FILE), r2 = await run(db, FILE);
+  ok(!r1 && !r2, 'LB: the review-fixes file runs twice: ' + (r1 || r2 || 'ok'));
+  const after = await as(db, U.A, INS, [U.A, total]);
+  ok(!after.err, 'LB after: the honest total goes on the board: ' + (after.err || 'ok'));
+  const over = await as(db, U.A, `update public.leaderboard_entries set total_kg = $2 where user_id = $1`, [U.A, total + 20]);
+  ok(over.err && /leaderboard_unbacked/.test(over.err), 'LB after: the stored 230.7 still cannot lift it higher');
+  db = await mk(read('sql/migration-leaderboard-truth-2026-12-09.sql'));
+  const fresh = await as(db, U.A, INS, [U.A, total]);
+  ok(!fresh.err, 'LB fresh (corrected file): accepted: ' + (fresh.err || 'ok'));
+}
+
 done();

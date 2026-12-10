@@ -59,12 +59,18 @@ $$;
 revoke all on function public.powa_dots(numeric, numeric, text) from public, anon;
 
 -- The board total a lifter's log backs up: the best estimate of each competition lift (no variation), summed; 0
--- until all three have a set with weight, reps and an RPE.
+-- until all three have a set with weight and reps. A set with an RPE counts at that RPE; a set without one (sets
+-- logged before RPE was asked, before 20 Nov) counts at RPE 10, the lowest estimate its weight and reps allow, and
+-- never above the estimate stored with it (CORRECTED 10 Dec after the review, as in migration-review-fixes-2026-12-10.sql: those lifters' publish was refused, because the app
+-- counted the stored number and this counted 0). app.js boardTotal reads every set the same way (_boardE1).
 create or replace function public.powa_board_total(p_user uuid)
 returns numeric language sql stable security definer set search_path = '' as $$
   select case when count(*) = 3 and min(best) > 0 then sum(best) else 0 end
     from (
-      select l.lift, max(public.powa_e1rm_v2(l.weight::numeric, l.reps::integer, l.rpe::numeric)) as best
+      select l.lift,
+             max(case when l.rpe between 1 and 10 then public.powa_e1rm_v2(l.weight::numeric, l.reps::integer, l.rpe::numeric)
+                      when coalesce(l.e1rm_comp, 0) > 0 then least(l.e1rm_comp::numeric, public.powa_e1rm_v2(l.weight::numeric, l.reps::integer, 10))
+                      else public.powa_e1rm_v2(l.weight::numeric, l.reps::integer, 10) end) as best
         from public.workout_logs l
        where l.athlete_id = p_user
          and l.lift in ('squat', 'bench', 'deadlift')
