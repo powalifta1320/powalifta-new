@@ -57,7 +57,32 @@ const BLOCKS = `
 const LOG_WEEKS = JSON.stringify([{ number: 1, days: [{ name: 'Wed 10 Dec', log: true, exercises: [{ lift: 'bench', sets: [
   { weight: 80, reps: 5, completed: true, completedAt: '2026-12-10T18:02:00Z', actualRpe: 7 }, { weight: 80, reps: 5, completed: false }] }] }] }]);
 const COACH_WEEKS = JSON.stringify([{ number: 1, days: [{ name: 'Day 1', exercises: [{ lift: 'bench', sets: [{ weight: 100, reps: 5, rpe: 7 }] }] }] }]);
-const TABLES = () => CLUB_TABLES + PROGRAMS + BLOCKS;
+// The shop's tables as migration-marketplace*.sql left them, and Supabase's storage tables (the Train like file needs them).
+const MARKET = `
+  create table public.marketplace_programs (id uuid primary key default gen_random_uuid(), coach_id uuid not null references public.profiles(id),
+    title text not null, description text, tier text not null default 'block', price_cents int not null check (price_cents > 0),
+    week_count int default 0, status text not null default 'pending_review' check (status in ('pending_review', 'published', 'unpublished', 'rejected')),
+    ls_product_id text, ls_variant_id text, ls_checkout_url text, program_payload jsonb not null default '{}'::jsonb, sold_count int not null default 0,
+    category text, reference_1rms jsonb, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+  alter table public.marketplace_programs enable row level security;
+  create policy marketplace_programs_select on public.marketplace_programs for select using (status = 'published' or coach_id = (select auth.uid()) or (select public.is_admin()));
+  create policy mp_coach_update_own on public.marketplace_programs for update using (coach_id = (select auth.uid()) or (select public.is_admin()))
+    with check (coach_id = (select auth.uid()) or (select public.is_admin()));
+  create table public.program_sales (id uuid primary key default gen_random_uuid(), marketplace_program_id uuid not null references public.marketplace_programs(id),
+    buyer_id uuid not null, coach_id uuid not null, amount_cents int not null, platform_fee_cents int not null, coach_payout_cents int not null,
+    payout_status text not null default 'pending', paid_at timestamptz, ls_order_id text unique, ls_event_id text unique, created_at timestamptz not null default now());
+  alter table public.program_sales enable row level security;
+  create policy ps_buyer_read on public.program_sales for select using (buyer_id = (select auth.uid()));
+  create policy ps_coach_read on public.program_sales for select using (coach_id = (select auth.uid()));
+  create policy ps_admin_all on public.program_sales using ((select public.is_admin())) with check ((select public.is_admin()));
+  create schema storage;
+  create table storage.buckets (id text primary key, name text not null, public boolean default false, file_size_limit bigint, allowed_mime_types text[]);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated, service_role;
+  grant all on storage.objects to anon, authenticated, service_role;
+`;
+const TABLES = () => CLUB_TABLES + PROGRAMS + BLOCKS + MARKET;
 
 // ================= REV-S03: real names at sign-up, whole words, accents =================
 // At least 40 real names from many countries: each must sign up (the profile INSERT the sign-up trigger makes, no JWT)
@@ -227,6 +252,77 @@ async function s01(db, L) {
   const n2 = await as(db, SOLO, `select * from public.lifter_moved_blocks()`);
   ok(!seen.err && !n2.err && n2.rows.length === 0, `${L}: told once: ` + (seen.err || n2.err || n2.rows.length));
   ok(await statusRow(db, 102) === true, `${L}: row 102 true`);
+}
+
+// ================= REV-S02 / S05: the lifter's share and payout stay private =================
+const COLGRANT = (sec) => /do \$\$\s*declare cols text;[\s\S]*?end \$\$;/.exec(sec)[0];
+const MP = '00000aaa-0000-4000-8000-000000000001', L1 = '00000111-0000-4000-8000-000000000001', SALE = '00005a1e-0000-4000-8000-000000000001';
+async function seedMarket(db) {
+  await db.exec(`insert into public.marketplace_programs (id, coach_id, title, price_cents, status) values ('${MP}', '${U.ADMIN}', 'Train like Mara', 10000, 'published')`);
+  await db.exec(`insert into public.featured_lifters (id, slug, name, agreement_on_file, share_pct, is_published) values ('${L1}', 'mara', 'Mara', true, 30, true)`);
+  await db.exec(`update public.marketplace_programs set seller = 'platform', featured_lifter_id = '${L1}', lifter_share_pct = 30 where id = '${MP}'`);
+  await db.exec(`insert into public.program_sales (id, marketplace_program_id, buyer_id, coach_id, amount_cents, platform_fee_cents, coach_payout_cents, seller, featured_lifter_id, lifter_payout_cents)
+    values ('${SALE}', '${MP}', '${U.B}', '${U.ADMIN}', 10000, 7000, 0, 'platform', '${L1}', 3000)`);
+}
+async function s02(db, L) {
+  for (const col of ['lifter_payout_cents', 'platform_fee_cents']) {
+    const r = await as(db, U.B, `select ${col} from public.program_sales`);
+    ok(r.err && /permission denied/i.test(r.err), `${L}: the buyer can't read ${col}: ` + (r.err || JSON.stringify(r.rows)));
+  }
+  const star = await as(db, U.B, `select * from public.program_sales`);
+  ok(star.err && /permission denied/i.test(star.err), `${L}: select * is refused (the app names its columns)`);
+  const rc = await as(db, U.B, `select id, marketplace_program_id, buyer_id, coach_id, amount_cents, coach_payout_cents, payout_status, paid_at, ls_order_id, created_at, seller, featured_lifter_id, test_mode, refunded_at from public.program_sales`);
+  ok(!rc.err && rc.rows.length === 1 && rc.rows[0].amount_cents === 10000, `${L}: the buyer reads their receipt (the app's SALE_COLS): ` + (rc.err || rc.rows.length));
+  const own = await as(db, U.B, `select id from public.program_sales where buyer_id = $1 and marketplace_program_id = $2 and payout_status <> 'cancelled'`, [U.B, MP]);
+  ok(!own.err && own.rows.length === 1, `${L}: ownership check (ownedProgram) still works: ` + (own.err || ''));
+  const anon = await as(db, null, `select id from public.program_sales`);
+  ok(anon.err && /permission denied/i.test(anon.err), `${L}: anon reads no sales`);
+  const adm = await as(db, U.ADMIN, `select lifter_payout_cents, platform_fee_cents from public.admin_sales()`);
+  ok(!adm.err && adm.rows[0].lifter_payout_cents === 3000 && adm.rows[0].platform_fee_cents === 7000, `${L}: the admin reads every column through admin_sales(): ` + (adm.err || JSON.stringify(adm.rows)));
+  const notAdm = await as(db, U.B, `select * from public.admin_sales()`);
+  ok(notAdm.err && /admins only/.test(notAdm.err), `${L}: nobody else can call admin_sales()`);
+  const paid = await as(db, U.ADMIN, `update public.program_sales set payout_status = 'paid', paid_at = now() where id = $1`, [SALE]);
+  ok(!paid.err && paid.n === 1, `${L}: the admin still marks a payout paid: ` + (paid.err || paid.n));
+  for (const who of [null, U.B]) {
+    const r = await as(db, who, `select lifter_share_pct from public.marketplace_programs`);
+    ok(r.err && /permission denied/i.test(r.err), `${L}: ${who ? 'a buyer' : 'anon'} can't read lifter_share_pct`);
+  }
+  const shop = await as(db, null, `select id, coach_id, title, description, tier, price_cents, week_count, status, ls_checkout_url, sold_count, category, reference_1rms, seller, featured_lifter_id from public.marketplace_programs`);
+  ok(!shop.err && shop.rows.length === 1, `${L}: the shop reads every public column: ` + (shop.err || ''));
+  // REV-S05: the 20 Oct file, run again now, keeps the share private
+  ok(!(await run(db, COLGRANT(read('sql/migration-security-2026-10-20.sql')))), `${L}: the corrected 20 Oct grant block runs again`);
+  const again = await as(db, null, `select lifter_share_pct from public.marketplace_programs`);
+  ok(again.err && /permission denied/i.test(again.err), `${L}: after re-running the 20 Oct file anon still can't read lifter_share_pct (REV-S05): ` + (again.err || JSON.stringify(again.rows)));
+  const shop2 = await as(db, null, `select title, seller, featured_lifter_id from public.marketplace_programs`);
+  ok(!shop2.err, `${L}: and the shop still reads its columns`);
+}
+{
+  const db = await world(TABLES());
+  ok(!(await run(db, COLGRANT(OLD('sql/migration-security-2026-10-20.sql')))) && !(await run(db, OLD('sql/migration-train-like-2026-12-10.sql'))), 'S02: the live grants and the old train-like file load');
+  await seedMarket(db);
+  const leak = await as(db, U.B, `select amount_cents, platform_fee_cents, lifter_payout_cents from public.program_sales`);
+  ok(!leak.err && leak.rows[0].lifter_payout_cents === 3000, 'S02 before: the buyer reads the lifter\'s payout (the fault)');
+  ok(!(await run(db, COLGRANT(OLD('sql/migration-security-2026-10-20.sql')))), 'S05: re-run the old 20 Oct block');
+  const share = await as(db, null, `select lifter_share_pct from public.marketplace_programs`);
+  ok(!share.err && Number(share.rows[0].lifter_share_pct) === 30, 'S05 before: re-running the old 20 Oct file shows anon the share (the fault)');
+  const r1 = await run(db, FILE), r2 = await run(db, FILE);
+  ok(!r1 && !r2, 'S02: the review-fixes file runs twice: ' + (r1 || r2 || 'ok'));
+  await s02(db, 'S02 live+fix');
+  ok(await statusRow(db, 103) === true, 'row 103 true after the review-fixes file (live)');
+}
+{
+  const db = await world(TABLES());
+  ok(!(await run(db, COLGRANT(read('sql/migration-security-2026-10-20.sql')))) && !(await run(db, read('sql/migration-train-like-2026-12-10.sql'))), 'S02: the corrected files load (fresh)');
+  ok(!(await run(db, FILE)), 'S02: and the review-fixes file');
+  await seedMarket(db);
+  await s02(db, 'S02 fresh');
+  ok(await statusRow(db, 103) === true, 'row 103 true (fresh)');
+  // the corrected train-like file alone (before the review file): the payout and the fee are already private
+  const db2 = await world(TABLES());
+  await run(db2, COLGRANT(read('sql/migration-security-2026-10-20.sql'))); await run(db2, read('sql/migration-train-like-2026-12-10.sql'));
+  await seedMarket(db2);
+  const r = await as(db2, U.B, `select lifter_payout_cents from public.program_sales`);
+  ok(r.err && /permission denied/i.test(r.err), 'S02: the corrected train-like file alone keeps the payout private');
 }
 
 done();

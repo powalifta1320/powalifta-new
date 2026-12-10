@@ -224,13 +224,13 @@ await db.close();
   ok(await statusRow(db2, 101) === false, 'and row 101 says false');
   await db2.close();
 }
-// The security migration re-run after this one would grant every column but the payload: row 101 then says false,
-// so the owner sees it (the runbook says to revoke lifter_share_pct again).
+// The security migration re-run after this one used to grant every column but the payload (row 101 then said false).
+// REV-S05 (review 10 Dec): it now grants the public columns by name, so a re-run keeps the share private.
 {
   const db3 = await fresh();
   await db3.exec(FILE);
   await db3.exec(COLGRANT[0]);
-  ok(await statusRow(db3, 101) === false, 'a later re-run of the 20 Oct grant block shows as row 101 false');
+  ok(await statusRow(db3, 101) === true, 'a later re-run of the 20 Oct grant block keeps row 101 true (REV-S05)');
   await db3.close();
 }
 

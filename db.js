@@ -762,7 +762,8 @@ function mapDbSale(r) {
     buyerId: r.buyer_id,
     coachId: r.coach_id,
     amountCents: r.amount_cents,
-    platformFeeCents: r.platform_fee_cents,
+    // REV-S02: only the admin's read (admin_sales) carries the fee; a coach's own sales work it out (amount - payout).
+    platformFeeCents: r.platform_fee_cents != null ? r.platform_fee_cents : Math.max(0, (Number(r.amount_cents) || 0) - (Number(r.coach_payout_cents) || 0) - (Number(r.lifter_payout_cents) || 0)),
     coachPayoutCents: r.coach_payout_cents,
     payoutStatus: r.payout_status,
     paidAt: r.paid_at,
@@ -772,8 +773,26 @@ function mapDbSale(r) {
     seller: r.seller === 'platform' ? 'platform' : 'coach',
     featuredLifterId: r.featured_lifter_id || null,
     lifterPayoutCents: Number(r.lifter_payout_cents) || 0,
+    // REV-S07: a tester's test-mode order (no payout owed, not a sale); REV-S08: refunded (after a payout if paidAt).
+    testMode: r.test_mode === true,
+    refundedAt: r.refunded_at || null,
     createdAt: r.created_at
   };
+}
+// REV-S02 (review 10 Dec): the columns a signed-in user may read of program_sales (a receipt, a coach's earnings);
+// never lifter_payout_cents or platform_fee_cents. test_mode / refunded_at come with migration-review-fixes; before it
+// runs the read goes again without them (_salesRead).
+const SALE_COLS = 'id, marketplace_program_id, buyer_id, coach_id, amount_cents, coach_payout_cents, payout_status, paid_at, ls_order_id, created_at';
+const SALE_COLS_NEW = ', seller, featured_lifter_id, test_mode, refunded_at';
+let _noSaleNewCols = false;
+async function _salesRead(name, build) {
+  for (let i = 0; i < 2; i++) {
+    const cols = SALE_COLS + (_noSaleNewCols ? '' : SALE_COLS_NEW);
+    const res = await _readAll(name, (countOpt) => build(cols, countOpt), { order: [['created_at', false]], count: false });
+    if (res.error && !_noSaleNewCols && _missingCol(res.error, ['seller', 'featured_lifter_id', 'test_mode', 'refunded_at'])) { _noSaleNewCols = true; continue; }
+    return res;
+  }
+  return { rows: [], error: null };
 }
 
 // Featured lifter ("Train like", migration-train-like-2026-12-10.sql). The agreement and share fields come only
@@ -4069,7 +4088,7 @@ const DB = {
 
   // Sales — buyer side: list everything I've ever bought
   async listMyPurchases(buyerId) {
-    const res = await _readAll('listMyPurchases', (countOpt) => sb.from('program_sales').select('*', countOpt).eq('buyer_id', buyerId), { order: [['created_at', false]], count: false });
+    const res = await _salesRead('listMyPurchases', (cols, countOpt) => sb.from('program_sales').select(cols, countOpt).eq('buyer_id', buyerId));
     if (res.error && !res.rows.length) { console.warn('listMyPurchases', res.error); return []; }
     return res.rows.map(mapDbSale);
   },
@@ -4143,9 +4162,9 @@ const DB = {
 
   // Sales — coach side: list every sale of my programs (earnings dashboard)
   async listMySales(coachId) {
-    const res = await _readAll('listMySales', (countOpt) => sb.from('program_sales').select('*', countOpt).eq('coach_id', coachId), { order: [['created_at', false]], count: false });
+    const res = await _salesRead('listMySales', (cols, countOpt) => sb.from('program_sales').select(cols, countOpt).eq('coach_id', coachId));
     if (res.error && !res.rows.length) { console.warn('listMySales', res.error); return []; }
-    return res.rows.map(mapDbSale);
+    return res.rows.map(mapDbSale).filter(x => !x.testMode);   // REV-S07: a tester's test order is no sale and no earnings
   },
 
   // ----- Marketplace reviews -------------------------------------------------
@@ -4626,12 +4645,7 @@ const DB = {
 
   // Admin: list all pending payouts grouped by coach (for monthly payout run)
   async listPendingPayouts() {
-    const { data, error } = await sb.from('program_sales')
-      .select('*')
-      .eq('payout_status', 'pending')
-      .order('created_at', { ascending: false });
-    if (error) { console.warn('listPendingPayouts', error); return []; }
-    return (data || []).map(mapDbSale);
+    return (await this.listAllSalesAdmin()).filter(x => x.payoutStatus === 'pending' && !x.testMode);
   },
 
   // Admin: every marketplace program (any status) — used by admin review queue
@@ -4678,7 +4692,11 @@ const DB = {
   },
 
   // Admin: every sale (any status) — used for payout dashboard
+  // REV-S02: through admin_sales() (every column, admins only); before migration-review-fixes runs, the table as before.
   async listAllSalesAdmin() {
+    const r = await sb.rpc('admin_sales');
+    if (!r.error) return (r.data || []).map(mapDbSale);
+    if (!_isNotReady(r.error)) { console.warn('listAllSalesAdmin', r.error); return []; }
     const { data, error } = await sb.from('program_sales')
       .select('*')
       .order('created_at', { ascending: false });
@@ -4751,7 +4769,7 @@ const DB = {
       ls_event_id: eventKey
     };
     if (prog.seller === 'platform') Object.assign(saleRow, { seller: 'platform', featured_lifter_id: prog.featured_lifter_id, lifter_payout_cents: split.lifter });
-    const { data, error } = await sb.from('program_sales').insert(saleRow).select('*');
+    const { data, error } = await sb.from('program_sales').insert(saleRow).select('id');   // REV-S02: no select('*') on sales
     if (error) {
       if (String(error.message || '').includes('duplicate')) {
         throw new Error('A sale already exists for this LS order ID.');
@@ -5037,7 +5055,8 @@ Object.assign(DB, {
     const PAGE = 1000, rows = [];
     let orders = [order, 'id'].filter(Boolean);
     for (let from = 0; from < 500000; from += PAGE) {
-      let q = sb.from(table).select('*');
+      // REV-S02: program_sales is read column by column (never the lifter's payout or the fee).
+      let q = sb.from(table).select(table === 'program_sales' ? SALE_COLS : '*');
       if (col) q = q.in(col, ids || []);
       orders.forEach(o => { q = q.order(o, { ascending: true }); });
       const { data, error } = await q.range(from, from + PAGE - 1);

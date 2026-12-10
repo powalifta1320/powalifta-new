@@ -289,3 +289,37 @@ commit;
 
 -- every foreign key has an index (row 73): the sales column's, added 10 Dec after the first run of this file
 create index if not exists program_sales_lifter_idx on public.program_sales (featured_lifter_id);
+
+-- CORRECTED 10 Dec (review REV-S02): lifter_payout_cents was readable by every buyer of their own sale (the table
+-- kept its table-wide SELECT). Signed-in users read program_sales column by column, never lifter_payout_cents or
+-- platform_fee_cents; the admin reads every column through admin_sales(). The same as
+-- migration-review-fixes-2026-12-10.sql (which also adds test_mode and refunded_at to the list).
+do $$
+declare cols text;
+begin
+  select string_agg(quote_ident(column_name), ', ' order by ordinal_position) into cols
+    from information_schema.columns
+   where table_schema = 'public' and table_name = 'program_sales'
+     and column_name in ('id', 'marketplace_program_id', 'buyer_id', 'coach_id', 'amount_cents', 'coach_payout_cents', 'payout_status',
+                         'paid_at', 'ls_order_id', 'created_at', 'seller', 'featured_lifter_id', 'test_mode', 'refunded_at');
+  execute 'revoke select on public.program_sales from anon, authenticated';
+  execute format('grant select (%s) on public.program_sales to authenticated', cols);
+end $$;
+
+create or replace function public.admin_sales()
+returns setof public.program_sales language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v_ok boolean;
+begin
+  if not coalesce(public.is_admin(), false) then
+    raise exception 'admins only' using errcode = '42501';
+  end if;
+  if to_regprocedure('public.powa_mfa_ok()') is not null then
+    execute 'select public.powa_mfa_ok()' into v_ok;
+    if v_ok is not true then raise exception 'aal2_required' using errcode = '42501'; end if;
+  end if;
+  return query select * from public.program_sales order by created_at desc;
+end;
+$$;
+revoke all on function public.admin_sales() from public, anon;
+grant execute on function public.admin_sales() to authenticated;

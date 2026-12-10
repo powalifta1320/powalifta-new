@@ -333,6 +333,72 @@ $$;
 revoke all on function public.lifter_moved_block_seen(uuid) from public, anon;
 grant execute on function public.lifter_moved_block_seen(uuid) to authenticated;
 
+-- ---------------------------------------------------------------------
+-- REV-S07  A test-mode order is marked as a test: no payout owed, not counted as a sale.
+-- ls-marketplace-webhook writes test_mode = true on a tester's test-mode order (while LS_ALLOW_TEST is set); admin
+-- Payouts, the analytics and the coach's earnings leave those rows out, and sold_count is not raised for them.
+-- REV-S08  A refund after the payout keeps that it was paid: refunded_at is set, paid_at stays, and admin Payouts
+-- shows it as money to recover instead of dropping it from the totals.
+-- ---------------------------------------------------------------------
+alter table public.program_sales add column if not exists test_mode boolean not null default false;
+alter table public.program_sales add column if not exists refunded_at timestamptz;
+
+-- ---------------------------------------------------------------------
+-- REV-S02  A buyer (or a coach) reads what a receipt needs, never the lifter's payout or the platform's fee.
+-- Before: program_sales kept Supabase's table-wide SELECT, so a buyer of a "Train like" program read
+-- lifter_payout_cents / amount_cents = the lifter's private share. Now authenticated reads only the columns below
+-- (an allow-list, so a column added later stays private until named here); anon reads nothing; the admin reads every
+-- column through admin_sales() (security definer, admins only). Policies are unchanged (who reads which ROWS).
+-- The app selects named columns (db.js SALE_COLS); before this runs it still reads as before.
+-- ---------------------------------------------------------------------
+do $$
+declare cols text;
+begin
+  select string_agg(quote_ident(column_name), ', ' order by ordinal_position) into cols
+    from information_schema.columns
+   where table_schema = 'public' and table_name = 'program_sales'
+     and column_name in ('id', 'marketplace_program_id', 'buyer_id', 'coach_id', 'amount_cents', 'coach_payout_cents', 'payout_status',
+                         'paid_at', 'ls_order_id', 'created_at', 'seller', 'featured_lifter_id', 'test_mode', 'refunded_at');
+  execute 'revoke select on public.program_sales from anon, authenticated';
+  execute format('grant select (%s) on public.program_sales to authenticated', cols);
+end $$;
+
+create or replace function public.admin_sales()
+returns setof public.program_sales language plpgsql stable security definer set search_path = public, pg_temp as $$
+declare
+  v_ok boolean;
+begin
+  if not coalesce(public.is_admin(), false) then
+    raise exception 'admins only' using errcode = '42501';
+  end if;
+  if to_regprocedure('public.powa_mfa_ok()') is not null then
+    execute 'select public.powa_mfa_ok()' into v_ok;
+    if v_ok is not true then raise exception 'aal2_required' using errcode = '42501'; end if;
+  end if;
+  return query select * from public.program_sales order by created_at desc;
+end;
+$$;
+revoke all on function public.admin_sales() from public, anon;
+grant execute on function public.admin_sales() to authenticated;
+
+-- ---------------------------------------------------------------------
+-- REV-S05  marketplace_programs: the public columns by name. migration-security-2026-10-20.sql granted "every column
+-- but program_payload" from the live list, so running it again after the Train like file handed anon the lifter's
+-- share (lifter_share_pct). That file now grants this same allow-list; this re-asserts it here.
+-- ---------------------------------------------------------------------
+do $$
+declare cols text;
+begin
+  select string_agg(quote_ident(column_name), ', ' order by ordinal_position) into cols
+    from information_schema.columns
+   where table_schema = 'public' and table_name = 'marketplace_programs'
+     and column_name in ('id', 'coach_id', 'title', 'description', 'tier', 'price_cents', 'week_count', 'status', 'ls_product_id',
+                         'ls_variant_id', 'ls_checkout_url', 'sold_count', 'category', 'reference_1rms', 'created_at', 'updated_at',
+                         'ls_test_mode', 'ls_price_cents', 'seller', 'featured_lifter_id');
+  execute 'revoke select on public.marketplace_programs from anon, authenticated';
+  execute format('grant select (%s) on public.marketplace_programs to anon, authenticated', cols);
+end $$;
+
 -- @@NEXT@@
 
 commit;

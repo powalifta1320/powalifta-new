@@ -382,7 +382,7 @@ with checks(n, migration, applied) as (values
         -- has_function_privilege (see row 100): any signed-in caller may run it (it checks the coach itself), anon never
         and has_function_privilege('authenticated', 'public.coach_take_program_slot(uuid)', 'execute')
         and not has_function_privilege('anon', 'public.coach_take_program_slot(uuid)', 'execute')),
-  (103, 'migration-review-fixes-2026-12-10.sql  (the 10 Dec review: real names never refused at sign-up, whole-word filter (REV-S03); a lifter''s own program always kept, theirs only, the coach asks first and Undo gives it back (REV-S01, S06); after rows 70 and 100-102)',
+  (103, 'migration-review-fixes-2026-12-10.sql  (the 10 Dec review: real names never refused at sign-up, whole-word filter (REV-S03); a lifter''s own program always kept, theirs only, the coach asks first and Undo gives it back (REV-S01, S06); sales private column by column, test sales and refunds after payout marked (REV-S02, S05, S07, S08); after rows 70 and 100-102)',
         exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = 'powa_name_blocked')
         and exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = 'powa_profile_text_guard'
           and p.prosrc like '%tg_op = ''UPDATE'' and new.name is distinct from old.name and public.powa_name_blocked%')
@@ -393,6 +393,19 @@ with checks(n, migration, applied) as (values
         and to_regprocedure('public.coach_give_back_program_slot(uuid)') is not null
         and has_function_privilege('authenticated', 'public.coach_give_back_program_slot(uuid)', 'execute')
         and to_regprocedure('public.lifter_moved_blocks()') is not null
-        and not has_column_privilege('authenticated', 'public.program_blocks', 'moved_row', 'insert'))
+        and not has_column_privilege('authenticated', 'public.program_blocks', 'moved_row', 'insert')
+        -- REV-S02/S07/S08: sales read column by column (never the lifter's payout or the fee), the admin through admin_sales();
+        -- test sales and refunds after payout marked. CASE so a database without the columns reads false, not an error.
+        and case when (select count(*) from information_schema.columns where table_schema = 'public' and table_name = 'program_sales'
+                        and column_name in ('test_mode', 'refunded_at', 'lifter_payout_cents', 'platform_fee_cents')) = 4
+                 then not has_column_privilege('authenticated', 'public.program_sales', 'lifter_payout_cents', 'select')
+                      and not has_column_privilege('authenticated', 'public.program_sales', 'platform_fee_cents', 'select')
+                      and has_column_privilege('authenticated', 'public.program_sales', 'test_mode', 'select')
+                      and not has_any_column_privilege('anon', 'public.program_sales', 'select')
+                 else false end
+        and to_regprocedure('public.admin_sales()') is not null
+        -- REV-S05: the lifter's share is still not public (re-running migration-security-2026-10-20.sql keeps it so)
+        and case when exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'marketplace_programs' and column_name = 'lifter_share_pct')
+                 then not has_column_privilege('anon', 'public.marketplace_programs', 'lifter_share_pct', 'select') else false end)
 )
 select n, migration, applied from checks order by n;
