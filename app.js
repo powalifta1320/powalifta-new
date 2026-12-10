@@ -13586,8 +13586,8 @@ function _sheetSwallowEarlyClicks(veil) {
   // pointer click with no press was taken after 400 ms, so the finger-up of a long press held about a second (the
   // press that OPENED the sheet) reached the row under it. Now a pointer click (detail > 0) is taken only when its
   // own press started on that same control after the sheet opened; a click with no pointer (keyboard, a script)
-  // keeps the 400 ms rule. A destructive row of a menu (button.danger, not a one-question confirm) also waits
-  // 350 ms, so the second tap of a nervous double tap on ⋯ never deletes. A quick real tap is still taken.
+  // keeps the 400 ms rule. A quick real tap is still taken (WIDE-B04). A menu's destructive row is never its first
+  // row (uiActionSheet), where the second tap of a double tap on ⋯ would land.
   let pressEl = null;
   const press = (e) => { pressEl = e.target; };
   const hitOf = (n) => (n && n.nodeType === 1 ? (n.closest('label') || n.closest('button, a, [role=button], [role=switch], [role=radio], .ui-row, input, select, textarea') || n) : null);
@@ -13596,8 +13596,7 @@ function _sheetSwallowEarlyClicks(veil) {
   veil.addEventListener('click', (e) => {
     const age = Date.now() - openedAt, t = e.target;
     const own = !!pressEl && (!pressEl.isConnected || pressEl === t || (t && t.nodeType === 1 && (t.contains(pressEl) || (pressEl.nodeType === 1 && pressEl.contains(t)))) || hitOf(pressEl) === hitOf(t));
-    const danger = age < 350 && t && t.nodeType === 1 && t.closest('button.danger') && !(s && s.classList.contains('is-plain'));
-    if ((e.detail > 0 && !own) || (!pressEl && age < 400) || danger) { e.stopPropagation(); e.preventDefault(); }
+    if ((e.detail > 0 && !own) || (!pressEl && age < 400)) { e.stopPropagation(); e.preventDefault(); }
   }, true);
 }
 
@@ -13821,7 +13820,9 @@ function uiActionSheet(title, actions, opts) {
     setTimeout(() => veil.remove(), 200);
   };
   const onKey = (e) => { if (e.key === 'Escape' && _sheetIsTop(veil, e)) close(); };
-  actions.filter(Boolean).forEach(a => {
+  // Review 10 Dec: in a menu, a destructive row never sits first (the first safe row moves above it).
+  if (!plain && acts.length > 1 && acts[0].danger) { const i = acts.findIndex(a => !a.danger); if (i > 0) acts.unshift(acts.splice(i, 1)[0]); }
+  acts.forEach(a => {
     const b = el('button', { type: 'button', class: a.danger ? 'danger' : '' });
     b.innerHTML = (a.icon || '') + '<span>' + escHtml(a.label) + '</span>';
     b.addEventListener('click', () => { close(); a.onClick && a.onClick(); });

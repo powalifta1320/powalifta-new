@@ -2,7 +2,7 @@
 //   1. Train's weight box: "102,5" logs 102.5; an emptied box never logs an invisible load (the carried load goes back
 //      into the box first); text that is not a weight is said, not logged.
 //   2. Sheets: the click of the gesture that opened a sheet is dropped (at once, and as the finger-up of a long hold);
-//      a quick second tap with its own press is taken; a destructive menu row waits 350 ms; a keyboard click works.
+//      a quick second tap with its own press is taken; a menu's destructive row is never first; a keyboard click works.
 //   3. The program checker passes every meet plan and peaking block the app builds (new per-set limits).
 //   4. Regression after the Train changes: Log set, the rest timer starts and Skip stops it, Finish session skips
 //      what is left, plate math, meet mode opens and closes.
@@ -95,9 +95,13 @@ const setOf = (page, ex, si) => page.evaluate(([ex, si]) => { const p = getProgr
     m = openMenu(); await wait(1000); clk(m.swap, 1); out.held = !hit.swap;
     // a quick second tap 120 ms after opening, with its own press: taken
     m = openMenu(); await wait(120); ptr(m.skip, 'pointerdown'); ptr(m.skip, 'pointerup'); clk(m.skip, 1); out.second = hit.skip === 1;
-    // the same quick tap on a destructive row: dropped; a deliberate one later: taken
-    m = openMenu(); await wait(120); ptr(m.rm, 'pointerdown'); ptr(m.rm, 'pointerup'); clk(m.rm, 1); out.dangerEarly = !hit.rm;
-    m = openMenu(); await wait(500); ptr(m.rm, 'pointerdown'); ptr(m.rm, 'pointerup'); clk(m.rm, 1); out.dangerLater = hit.rm === 1;
+    // a menu whose destructive row comes first: it moves below the first safe row (where a double tap's second tap lands)
+    document.querySelectorAll('.ui-sheet-veil').forEach((v) => v.remove());
+    uiActionSheet('Week 1', [{ label: 'Remove week', icon: ICONS.trash, danger: true, onClick: () => {} }, { label: 'Copy', icon: ICONS.check, onClick: () => {} }]);
+    const first = document.querySelector('.ui-sheet-veil:not(.leaving) .ui-sheet button');
+    out.dangerNotFirst = first && !first.classList.contains('danger') && /Copy/.test(first.textContent);
+    // a deliberate tap on a destructive row is taken
+    m = openMenu(); await wait(120); ptr(m.rm, 'pointerdown'); ptr(m.rm, 'pointerup'); clk(m.rm, 1); out.dangerTap = hit.rm === 1;
     // a press that started on another row does not fire this one
     m = openMenu(); await wait(500); ptr(m.skip, 'pointerdown'); clk(m.swap, 1); out.otherRow = !hit.swap;
     // keyboard (a click with no pointer) after 400 ms: taken
@@ -108,8 +112,8 @@ const setOf = (page, ex, si) => page.evaluate(([ex, si]) => { const p = getProgr
   ok('sheet: the opening tap\'s click is dropped', r.ghost);
   ok('sheet: the finger-up of a long press held 1 s is dropped', r.held);
   ok('sheet: a quick second tap at 120 ms with its own press is taken', r.second);
-  ok('sheet: a destructive menu row ignores a tap in its first 350 ms', r.dangerEarly);
-  ok('sheet: a destructive row is taken after that', r.dangerLater);
+  ok('sheet: a menu\'s destructive row is never its first row', r.dangerNotFirst);
+  ok('sheet: a real tap on a destructive row is taken', r.dangerTap);
   ok('sheet: a press on one row never fires another', r.otherRow);
   ok('sheet: a keyboard click after 400 ms is taken', r.keyboard);
   // a real finger tap through Playwright still works
