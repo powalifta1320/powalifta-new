@@ -794,7 +794,10 @@ function dsPushPreview(team) {
       var ok = res.results.filter(function (x) { return x.status === 'updated' || x.status === 'created'; }).length;
       _ds.last[team.id] = { at: new Date().toISOString(), lines: res.report.filter(function (l) { return l.status !== 'same'; }).map(function (l) { return l.text; }) };
       close();
-      toast(_dsLifters(ok) + ' updated' + (_dsDemo() ? '. The demo saves nothing' : ''));
+      // The server's answer for every lifter: those not changed are named with why (teamPushReport's words).
+      var notDone = res.report.filter(function (l) { return !/^(updated|created|same)$/.test(l.status); });
+      var said = _dsLifters(ok) + ' updated' + (notDone.length ? '. Not changed: ' + notDone.slice(0, 2).map(function (l) { return l.text; }).join('; ') + (notDone.length > 2 ? '; and ' + (notDone.length - 2) + ' more (under the team)' : '') : '') + (_dsDemo() ? '. The demo saves nothing' : '');
+      toast(said, notDone.length ? 7000 : 2400);
       dkRowsFresh();
       dsRenderTeams();
       dkPaintRail();
