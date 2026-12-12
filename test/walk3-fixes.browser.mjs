@@ -136,6 +136,62 @@ const headState = (p) => p.evaluate(() => { const s = document.querySelector('#p
   await p.context().close();
 }
 
+// ---------- X2: the header tells the truth after an offline change replays ----------
+{
+  const p = await page('coach.html?demo=1#programs');
+  await click(p, 'button.po-card', 'Arjun');
+  const first = await p.evaluate(() => {
+    const a = Store.get().athletes.find(x => x.id === 'demo-a1');
+    const pr = Store.get().programs.find(x => x.athleteId === a.id);
+    Store.update(s => { s.programs.find(y => y.id === pr.id).rev = 5; });
+    window.__pid = pr.id;
+    window.__online = false;
+    window.__server = JSON.parse(JSON.stringify(Store.get().programs.find(y => y.id === pr.id)));
+    window.__puts = 0;
+    const offline = () => new TypeError('Failed to fetch');
+    DB.upsertProgram = async (prog) => { if (!window.__online) throw offline(); window.__puts++; window.__server = Object.assign(JSON.parse(JSON.stringify(prog)), { rev: (window.__server.rev || 0) + 1 }); return { rev: window.__server.rev }; };
+    DB.getProgramRow = async () => { if (!window.__online) throw offline(); return JSON.parse(JSON.stringify(window.__server)); };
+    window._demoMode = false;
+    return a.name.split(' ')[0];
+  });
+  const edit = (kg) => p.evaluate((kg) => {
+    Store.update(s => { const x = s.programs.find(y => y.id === window.__pid); const w = x.weeks[x.weeks.length - 1]; const ex = w.days.find(d => d.exercises.length).exercises[0]; ex.sets[0].weight = kg; });
+    persistProgram(window.__pid);
+  }, kg);
+  await edit(101);
+  await p.waitForFunction(() => (programSaveState(window.__pid) || {}).state === 'failed', null, { timeout: 5000 });
+  await p.waitForTimeout(300);
+  const s1 = await headState(p);
+  ok('X2 offline: the header says it goes up when back online', /it goes up when you're back online/.test(s1), s1);
+  await p.evaluate(async () => { window.__online = true; await flushOutbox(); });
+  await p.waitForTimeout(400);
+  const s2 = await headState(p);
+  const t2 = await toastText(p);
+  ok('X2 synced: "Changes synced" and the header says Saved · ' + first + ' sees it', /Changes synced/.test(t2) && new RegExp('Saved · ' + first + ' sees it').test(s2) && !/Not saved/.test(s2), s2 + ' / ' + t2);
+  ok('X2 the change landed once', await p.evaluate(() => window.__puts === 1 && JSON.parse(localStorage.getItem('powa-outbox') || '[]').length === 0));
+  await shot(p, 'x2-synced');
+  // Refused for good: the block was replaced on another device while this change waited.
+  await p.evaluate(() => { window.__online = false; });
+  await edit(97.5);
+  await p.waitForFunction(() => (programSaveState(window.__pid) || {}).state === 'failed', null, { timeout: 5000 });
+  await p.evaluate(async () => {
+    window.__online = true;
+    window.__server = { id: window.__pid, athleteId: 'demo-a1', name: 'Replaced elsewhere', rev: 40, maxes: null,
+      weeks: [{ id: 'wk-new-1', number: 1, days: [{ id: 'd-new-1', name: 'Day 1', exercises: [{ id: 'e-new-1', lift: 'bench', variant: 'Competition', sets: [{ id: 'sn1', weight: 80, reps: 5, rpe: 7 }] }] }] }] };
+    await flushOutbox();
+  });
+  await p.waitForTimeout(600);
+  const s3 = await headState(p);
+  const r3 = await p.evaluate(() => ({ ss: programSaveState(window.__pid), name: Store.get().programs.find(y => y.id === window.__pid).name, parked: JSON.parse(localStorage.getItem('powa-outbox') || '[]').filter(e => e.parked).length }));
+  ok('X2 refused for good: the header no longer says it goes up when back online', /Not saved/.test(s3) && !/back online/.test(s3), s3);
+  ok('X2 refused for good: the reason is the replay\'s', r3.ss && r3.ss.state === 'refused' && /replaced since this change was made/.test(r3.ss.why), JSON.stringify(r3.ss));
+  ok('X2 refused for good: the screen shows the block the server kept; the change waits in Not synced yet', r3.name === 'Replaced elsewhere' && r3.parked === 1, JSON.stringify(r3));
+  await shot(p, 'x2-replaced');
+  await p.evaluate(() => { window._demoMode = true; localStorage.removeItem('powa-outbox'); });
+  ok('X2 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
 await b.close();
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

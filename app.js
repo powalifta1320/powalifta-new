@@ -3795,7 +3795,30 @@ async function _replayProgram(p) {
     : 'Not sent: ' + plan.conflicts.length + (plan.conflicts.length === 1 ? ' value was' : ' values were') + ' changed on another device too since. The newer one is kept.');
   e.parked = plan.action;
   e.lines = lines;
+  e.server = server;   // what the server kept: the screen shows it (_programReplaySay)
   throw e;
+}
+// WALK3-X2: the outbox's replay of a program change says how it went to every screen that shows the save state (the
+// desk's "Not saved · it goes up when you're back online" stayed after "Changes synced"). Not while a newer edit of the
+// same program is waiting or out: its own save says its outcome. A parked change (the block replaced or changed on
+// another device) shows the block the server kept, with the reason; the change itself waits in Not synced yet.
+function _programReplaySay(p, state, why, server) {
+  const id = p && p.id;
+  if (!id || _persistTimers['prog_' + id] || _progSaving[id]) return;
+  if (state === 'saved') { delete _progSaveWhy[id]; _progSaveSay(id, 'saved'); return; }
+  if (server && Array.isArray(server.weeks)) {
+    Store.update(s => {
+      const x = (s.programs || []).find(y => y.id === id);
+      if (!x) return;
+      x.name = server.name; x.weeks = server.weeks; x.maxes = server.maxes || null; x.rev = server.rev;
+      if (server.startsOn !== undefined) x.startsOn = server.startsOn;
+      if (server.meetDate !== undefined) x.meetDate = server.meetDate;
+    });
+    if (DB.rememberProgramBase) { try { DB.rememberProgramBase(server); } catch (e) {} }
+    try { window.dispatchEvent(new CustomEvent('powa:program-merged', { detail: { id } })); } catch (e) {}
+  }
+  _progSaveWhy[id] = why || 'The server turned this change down';
+  _progSaveSay(id, 'refused');
 }
 // Logging a set: the patch is that set's logged fields (null = remove), applied the same way here
 // as the RPC applies it on the server.
@@ -4801,7 +4824,7 @@ async function flushOutbox() {
     const e = q[i];
     const fn = _OUTBOX_DISPATCH[e.kind];
     if (!fn) continue; // unknown kind (stale build) — drop quietly
-    try { await fn(e.payload); synced++; }
+    try { await fn(e.payload); synced++; if (e.kind === 'program') _programReplaySay(e.payload, 'saved'); }
     catch (err) {
       const msg = String((err && err.message) || '');
       // Refused at aal1 because the account turned two-factor on elsewhere (row 60): this change and the rest
@@ -4821,6 +4844,7 @@ async function flushOutbox() {
         if ((attempts[e.key] || 0) < _MAX_OUTBOX_ATTEMPTS) refusedWhy = msg;
         attempts[e.key] = _MAX_OUTBOX_ATTEMPTS;
         failed.push(e);
+        _programReplaySay(e.payload, 'refused', msg, err.server);
         continue;
       }
       if (e.kind === 'program' && ((DB.isSlotTaken && DB.isSlotTaken(err)) || programRefusalText(e.payload, err))) {
@@ -4829,6 +4853,7 @@ async function flushOutbox() {
         if ((attempts[e.key] || 0) < _MAX_OUTBOX_ATTEMPTS) refusedWhy = e.why;
         attempts[e.key] = _MAX_OUTBOX_ATTEMPTS;
         failed.push(e);
+        _programReplaySay(e.payload, 'refused', e.why);
         continue;
       }
       const n = (attempts[e.key] || 0) + 1;
