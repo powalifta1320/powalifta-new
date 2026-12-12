@@ -986,7 +986,13 @@
     var drafts = weeks.map(function (w, i) { return isDraft(w) && weekSets(w).length ? i : -1; }).filter(function (i) { return i >= 0; });
     if (drafts.length) { var pi = isDraft(W) && weekSets(W).length ? wi : drafts[0]; return { k: 'publish', wi: pi, label: 'Publish week ' + wn(prog, pi) }; }
     var ch = typeof dkPbChanges === 'function' ? dkPbChanges(prog).length : 0;
-    if (ch) return { k: 'send', label: 'Send the changes to ' + first(a.name), n: ch };
+    if (ch) {
+      // WALK3-X1: a block the server refused (or holds only on this device) can't be announced: the button stays where
+      // it is (the primary action never moves) but is off, and a press says why.
+      var ss = typeof programSaveState === 'function' ? programSaveState(prog.id) : null;
+      var off = ss && (ss.state === 'refused' || ss.state === 'failed') && typeof programUnsavedWhy === 'function' ? programUnsavedWhy(ss, false, first(a.name)) : '';
+      return { k: 'send', label: 'Send the changes to ' + first(a.name), n: ch, off: off };
+    }
     if (W && !weekSets(W).length) return { k: 'write', wi: wi, label: 'Write week ' + wn(prog, wi) };
     var empty = weeks.findIndex(function (w) { return !weekSets(w).length; });
     if (empty >= 0) return { k: 'write', wi: empty, label: 'Write week ' + wn(prog, empty) };
@@ -1154,10 +1160,12 @@
         act.appendChild(q);
       }
     } else {
-      var b = (typeof dkBtn === 'function' ? dkBtn : function (l) { return E('button', { type: 'button' }, l); })(c.label, { primary: true, cls: 'dp-cta', onClick: function () { runCrimson(c); } });
+      var b = (typeof dkBtn === 'function' ? dkBtn : function (l) { return E('button', { type: 'button' }, l); })(c.label, { primary: true, cls: 'dp-cta' + (c.off ? ' is-off' : ''), onClick: function () { if (c.off) { say(c.off); return; } runCrimson(c); } });
+      if (c.off) b.setAttribute('aria-disabled', 'true');
       hold(b);
       tip(b, c.k === 'publish' ? first(a.name) + ' sees week ' + wn(prog, c.wi) + ' once it’s published, with a heads-up. Until then it’s your draft'
         : c.k === 'take' ? 'Writes ' + (c.rows.length === 1 ? 'the suggestion' : 'the ' + c.rows.length + ' suggestions') + ' from how week ' + wn(prog, Math.max(0, c.wi - 1)) + ' was lifted into week ' + wn(prog, c.wi)
+        : c.k === 'send' && c.off ? c.off
         : c.k === 'send' ? 'Your edits are live as you type. This sends ' + first(a.name) + ' a heads-up about the ' + plural(c.n, 'change')
         : c.k === 'write' ? 'Copies the week before it' + (draftsOn() ? ' as a draft: change it, then publish' : ': change what needs changing')
         : c.k === 'block' ? 'Every set of this block is lifted. The next block, from a template or this one moved on'
@@ -1246,6 +1254,12 @@
       if (!prog.weeks[wi]) wi = 0;
       if (prog.weeks[wi]) n.replaceWith(stateEl(prog, wi, a));
     });
+    // WALK3-X1: the crimson follows the save too (Send is off while the block isn't saved, back on once it is).
+    if (S.head && S.head.isConnected && S.prog === id) {
+      var hp = (Store.get().programs || []).find(function (p) { return p.id === id; });
+      var ha = hp && athleteOf(hp.athleteId), old = S.head.querySelector('.dp-hact');
+      if (hp && ha && old) { try { old.replaceWith(actionsEl(hp, S.aid, curWeek(hp), ha)); } catch (e) {} }
+    }
   });
   // Week | Block: the week day by day, or each lift across the block (V).
   function viewSeg() {
@@ -4306,7 +4320,7 @@
     // the desk
     head: head, body: body, empty: empty, paintList: paintList, paintRows: paintRows, order: order, step: step, openLifter: openLifter,
     overview: overview, forLifter: forLifter, backToOverview: backToOverview,
-    focusExercise: focusExercise, publishWeek: publishWeek, writeWeekFor: doWriteWeek, writeThem: writeThem, commitOpen: commitOpen, team: team, teamTools: teamTools, teamUndo: teamUndo,
+    focusExercise: focusExercise, repaintHead: repaintHead, publishWeek: publishWeek, writeWeekFor: doWriteWeek, writeThem: writeThem, commitOpen: commitOpen, team: team, teamTools: teamTools, teamUndo: teamUndo,
     pickWeek: pickWeek, state: function () { return S; }, preview: togglePreview, printWeek: printWeek, jumpTo: jumpTo, closePop: closePop, openDay: openDay, envFor: envFor,
     // pure, for tests
     model: model, exLines: exLines, roleOf: roleOf, loadCell: loadCell, effortCell: effortCell, liftedOf: liftedOf, gapCls: gapCls, setGap: setGap, weekState: weekState,

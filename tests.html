@@ -6182,6 +6182,13 @@ test('weigh-in date: tomorrow is refused, today and the past are fine', () => {
     window._user = u0;
     Store.set(keep);
   }
+  // WALK3-X1: the heads-up's gate: never for a block the server refused or holds only on this device.
+  eq(programUnsavedWhy(null, false, 'Lou'), '');
+  eq(programUnsavedWhy({ state: 'saved', why: '' }, false, 'Lou'), '');
+  eq(programUnsavedWhy({ state: 'refused', why: 'Lou already has a program of their own.' }, false, 'Lou'), 'Heads-up not sent. Lou already has a program of their own.');
+  assert(/doesn't see it/.test(programUnsavedWhy({ state: 'refused', why: '' }, false, 'Lou')), 'refused without words: still says why');
+  assert(/on this device only/.test(programUnsavedWhy({ state: 'failed' }, false, 'Lou')), 'queued offline');
+  assert(/on this device only/.test(programUnsavedWhy({ state: 'saved' }, true, 'Lou')), 'a copy still in the outbox');
   // WALK2-F2: an edited logged set sends its weight and reps with the RPE and the estimates.
   eq(JSON.stringify(updateLogFields({ id: 'l1', weight: 120, reps: 3, rpe: 6.5, e1rm: 146.9, e1rmComp: 146.9 })), JSON.stringify({ id: 'l1', rpe: 6.5, e1rm: 146.9, e1rmComp: 146.9, weight: 120, reps: 3 }));
   eq(JSON.stringify(updateLogFields({ id: 'l2', rpe: 8, e1rm: 150, e1rmComp: 150 })), JSON.stringify({ id: 'l2', rpe: 8, e1rm: 150, e1rmComp: 150 }));

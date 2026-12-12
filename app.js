@@ -3465,6 +3465,34 @@ function programSaveState(programId) {
   return { state: _progSaveState[programId], why: _progSaveWhy[programId] || '' };
 }
 window.programSaveState = programSaveState;
+// WALK3-X1: why a heads-up about this program can't go yet, or '' when the server has it. Pure over its inputs: the
+// save state (programSaveState) and whether a copy waits in the outbox. Tested.
+function programUnsavedWhy(ss, queued, name) {
+  const who = name || 'They';
+  if (ss && ss.state === 'refused') return 'Heads-up not sent. ' + (ss.why || 'The block isn\'t saved, so ' + who + ' doesn\'t see it.');
+  if ((ss && ss.state === 'failed') || queued) return 'Heads-up not sent: the block is saved on this device only. Send it once it has synced.';
+  return '';
+}
+// The heads-up's gate (coach.html notifyAthleteAssigned): waits for a save on its way (the typing pause, or one out
+// now), then → { ok } or { ok: false, why }. Nothing tells the lifter about a block the server doesn't have.
+async function programSavedForNotify(programId, name) {
+  if (!programId) return { ok: true };
+  const queued = () => _readOutbox().some(e => e && e.key === 'program:' + programId);
+  let ss = programSaveState(programId);
+  if (ss && (ss.state === 'waiting' || ss.state === 'saving')) {
+    await new Promise((resolve) => {
+      const done = () => { clearTimeout(t); window.removeEventListener('powa:program-save', on); resolve(); };
+      const on = (ev) => { const d = ev && ev.detail; if (d && d.id === programId && d.state !== 'waiting' && d.state !== 'saving') done(); };
+      const t = setTimeout(done, 20000);
+      window.addEventListener('powa:program-save', on);
+    });
+    ss = programSaveState(programId);
+    if (ss && (ss.state === 'waiting' || ss.state === 'saving')) return { ok: false, why: 'Not sent: the block is still saving. Try again in a moment.' };
+  }
+  const why = programUnsavedWhy(ss, queued(), name);
+  return why ? { ok: false, why: why.trim() } : { ok: true };
+}
+window.programSavedForNotify = programSavedForNotify;
 // What a coach is told when their lifter's one program slot is held by the lifter's own program. Pure: tested.
 function programSlotTakenText(prog, e) {
   // The lifter's own save meeting a program saved elsewhere (another device, or their coach's): not "this lifter".

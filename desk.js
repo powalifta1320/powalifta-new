@@ -2955,6 +2955,13 @@ function dkPublishBtn(aid) {
   var pubDraft = typeof DRAFTS_ON !== 'undefined' && DRAFTS_ON && typeof weekIsDraft === 'function' && weekIsDraft(N);
   if (n) return dkBtn('Publish week ' + wkn, { primary: true, icon: DK_IC.send, count: n, title: 'Write the ' + n + (n === 1 ? ' change' : ' changes') + ' into week ' + wkn + (pubDraft ? ' and publish it: they see it from now on, with a heads-up' : ' and tell them'), onClick: function () { dkWsApply(aid); } });
   var ch = dkPbChanges(prog).length;
+  // WALK3-X1: no Notify for a block the server refused or holds only on this device; the state says why instead.
+  var pss = !window._demoMode && typeof programSaveState === 'function' ? programSaveState(prog.id) : null;
+  if (ch && pss && (pss.state === 'refused' || pss.state === 'failed')) {
+    var ns = el('span', { class: 'dk-state', role: 'status' }, pss.state === 'refused' ? 'Not saved' : 'Not saved yet');
+    dkTip(ns, (typeof programUnsavedWhy === 'function' ? programUnsavedWhy(pss, false, '') : '') || 'The block isn\'t saved yet');
+    return ns;
+  }
   if (ch) return dkBtn('Notify', { primary: true, icon: DK_IC.send, count: ch, title: 'Builder edits are already live. Send a heads-up about the ' + ch + (ch === 1 ? ' edit' : ' edits') + ' since the last one.', onClick: function () { dkPublish(aid); dkPaintPub(aid); } });
   // Nothing waiting: the state as a few quiet words, not a disabled button.
   var st = el('span', { class: 'dk-state', role: 'status' }, wkn ? 'Week ' + wkn + ' up to date' : 'Up to date');
@@ -4280,9 +4287,27 @@ function dkPublish(aid, opts) {
   var prog = dkProgOf(aid);
   if (!prog) return;
   _dk.pbSnap = _dk.pbSnap || {};
+  // WALK3-X1: a block the server refused (or holds only on this device) gets no heads-up, and its changes stay counted.
+  var ss = !window._demoMode && typeof programSaveState === 'function' ? programSaveState(prog.id) : null;
+  if (ss && (ss.state === 'refused' || ss.state === 'failed')) {
+    var why = typeof programUnsavedWhy === 'function' ? programUnsavedWhy(ss, false, _dkFirst(((Store.get().athletes || []).find(function (x) { return x.id === aid; }) || {}).name || '')) : '';
+    toast(why || 'Heads-up not sent: the block isn\'t saved.', 6000);
+    return;
+  }
+  var was = _dk.pbSnap[prog.id];
   _dk.pbSnap[prog.id] = dkPbCells(prog);
   if (window._demoMode) { if (!(opts && opts.quietDemo)) toast('Heads-up sent in the demo. Nothing leaves this page.'); }
-  else { _dkLS(_dkPbKey(prog.id), JSON.stringify(_dk.pbSnap[prog.id])); if (typeof notifyAthleteAssigned === 'function') notifyAthleteAssigned(aid, opts && opts.week ? { week: opts.week } : undefined); }
+  else {
+    _dkLS(_dkPbKey(prog.id), JSON.stringify(_dk.pbSnap[prog.id]));
+    if (typeof notifyAthleteAssigned === 'function') Promise.resolve(notifyAthleteAssigned(aid, opts && opts.week ? { week: opts.week } : undefined)).then(function (r) {
+      if (!r || r.sent !== false) return;
+      // Not sent (the save on its way was refused): the changes are still unsent, so Send stays.
+      if (was === undefined) delete _dk.pbSnap[prog.id]; else _dk.pbSnap[prog.id] = was;
+      _dkLS(_dkPbKey(prog.id), was === undefined ? null : JSON.stringify(was));
+      dkPbMarkEdited(); dkPaintPbHead();
+      if (window.DeskProgram && DeskProgram.repaintHead) { try { DeskProgram.repaintHead(); } catch (e) {} }
+    }).catch(function () {});
+  }
   dkPbMarkEdited();
   dkPaintPbHead();
   var list = document.getElementById('dkPbList');
