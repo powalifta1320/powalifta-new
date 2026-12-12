@@ -5796,6 +5796,7 @@ function dkPaintTemplate() {
     if (!(await persistDeleteTemplate(tpl.id, tpl))) { loadProgram(); return; }   // still on the server: still here (REV-C09)
     _dk.pbTpl = null;
     loadProgram();
+    toast('Template "' + String(tpl.name || 'Template').slice(0, 60) + '" deleted');   // WALK3-N6: said, not just gone
   });
   head.appendChild(del);
   head.appendChild(dkBtn('Assign to…', { primary: true, onClick: function () { openApplyTemplate(tpl); } }));

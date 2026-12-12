@@ -5027,7 +5027,7 @@ function renderToday() {
       e.appendChild(el('div', { class: 'ts-eyebrow' }, 'Next session · ' + new Date(ahead.date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long' })));
       e.appendChild(el('h3', {}, ahead.day.name));
       const aSets = (ahead.day.exercises || []).flatMap(x => x.sets || []).filter(setOpen).length;
-      e.appendChild(el('p', {}, 'Week ' + ahead.wk.number + ' · ' + (ahead.day.exercises || []).length + ' lifts · ' + aSets + ' sets'));
+      e.appendChild(el('p', {}, 'Week ' + ahead.wk.number + ' · ' + (ahead.day.exercises || []).length + ((ahead.day.exercises || []).length === 1 ? ' lift · ' : ' lifts · ') + aSets + (aSets === 1 ? ' set' : ' sets')));
       const now = el('button', { class: 'btn btn-lg', type: 'button' }, date === todayISO() ? 'Train it today' : 'Log it for ' + new Date(date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long' }));
       now.addEventListener('click', () => {
         const sel = document.getElementById('daySelect');
@@ -5046,7 +5046,7 @@ function renderToday() {
       e.appendChild(el('div', { class: 'ts-eyebrow' }, 'Next in your program'));
       e.appendChild(el('h3', {}, next.day.name));
       const sets = (next.day.exercises || []).flatMap(x => x.sets || []).length;
-      e.appendChild(el('p', {}, 'Week ' + next.wk.number + ' · ' + (next.day.exercises || []).length + ' lifts · ' + sets + ' sets'));
+      e.appendChild(el('p', {}, 'Week ' + next.wk.number + ' · ' + (next.day.exercises || []).length + ((next.day.exercises || []).length === 1 ? ' lift · ' : ' lifts · ') + sets + (sets === 1 ? ' set' : ' sets')));
       const startBtn = el('button', { class: 'btn btn-primary btn-lg' });
       startBtn.innerHTML = '<span>Start session</span>';
       startBtn.addEventListener('click', () => {

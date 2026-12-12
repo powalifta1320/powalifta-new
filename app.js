@@ -4968,12 +4968,12 @@ function openUnsyncedSheet() {
   uiSheet('Not synced yet', (sheet, close) => {
     const logs = _stuckLogs(), changes = _stuckChanges();
     const n = logs.length + changes.length;
-    if (!n) { sheet.appendChild(el('p', { class: 'dim' }, 'Everything on this phone has synced.')); return; }
+    if (!n) { sheet.appendChild(el('p', { class: 'dim' }, 'Everything on this ' + (document.documentElement.classList.contains('desk') ? 'computer' : 'phone') + ' has synced.')); return; }
     const what = logs.length && changes.length ? 'These ' + n + ' items are'
       : logs.length ? (logs.length === 1 ? 'This set is' : 'These ' + logs.length + ' sets are')
       : (changes.length === 1 ? 'This change is' : 'These ' + changes.length + ' changes are');
     sheet.appendChild(el('p', { class: 'dim', style: 'margin:0 0 12px' },
-      what + ' saved on this phone only. The server has turned ' + (n === 1 ? 'it' : 'them') + ' down' +
+      what + ' saved on this ' + (document.documentElement.classList.contains('desk') ? 'computer' : 'phone') + ' only. The server has turned ' + (n === 1 ? 'it' : 'them') + ' down' +
       (changes.some(c => c.why) ? ' (the reason is under each one). ' : ' ' + _MAX_LOG_ATTEMPTS + ' times. ') + (n === 1 ? 'It stays' : 'They stay') + ' here until ' + (n === 1 ? 'it syncs' : 'they sync') + ' or you remove ' + (n === 1 ? 'it' : 'them') + '.'));
     const day = (d) => { const x = new Date(String(d) + 'T12:00:00'); return isNaN(x) ? String(d || '') : x.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }); };
     sheet.appendChild(uiList(logs.map(l => uiRow({ title: stuckLogText(l, u).replace(/^[^,]*, /, ''), sub: day(l.date) }))

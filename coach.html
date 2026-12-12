@@ -5450,7 +5450,7 @@ async function commitTemplateToLifters(tpl, built, opts) {
     if (retry.length) toastAction(parts.join('. ') + '.', 'Try again', () => undo(retry), 9000);
     else toast(parts.join('. ') + '.', 6000);
   };
-  if (failed && refusedIds.length === built.length && built.length === 1) toast(refusedWhy);
+  if (failed && refusedIds.length === built.length && built.length === 1) { /* WALK3-N3: saveProgramNow already said why, once */ }
   else if (failed && queued === failed && built.length === 1) toast('No connection: ' + (tpl.name || 'the template') + ' is saved on this device and goes to ' + nameOf(ids[0]) + ' when you\'re back online');
   else if (failed) toast('Sent to ' + (built.length - failed) + ' of ' + built.length + (queued ? '. ' + queued + ' waiting for the connection (saved on this device)' : '') + (refusedIds.length ? '. Not sent to ' + refusedIds.map(nameOf).join(', ') + (refusedWhy ? ': ' + refusedWhy : '') : ''));
   else toastAction(built.length === 1 ? (tpl.name || 'Template') + ' sent' : ((tpl.name || 'Template') + ' sent to ' + built.length + ' ' + noun), 'Undo', () => undo(), 7000);

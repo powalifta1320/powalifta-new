@@ -1,4 +1,4 @@
-// Walk 3 (12 Dec) faults, each in a real browser on the demos with the database layer stubbed (no network):
+// Walk 3 (12 Dec) faults (and note N3: a refusal said once), each in a real browser on the demos with the database layer stubbed (no network):
 //   X1 a coach's block the server refuses (the lifter's slot holds their own program) never sends the lifter a heads-up:
 //      the desk's "Send the changes to <lifter>" is off and says why, and no request reaches send-program-assigned or
 //      send-push, whichever way the heads-up is asked for (the crimson, dkPublish, the phone's Notify, a publish made
@@ -244,6 +244,24 @@ const headState = (p) => p.evaluate(() => { const s = document.querySelector('#p
     ok('X3 the Log set button never moved', JSON.stringify(at0) === JSON.stringify(at1) && (!at2 || at2[1] === at0[1]), JSON.stringify([at0, at1, at2]));
   }
   ok('X3 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+// ---------- N3: a refused template apply says why once (it was said twice in a row) ----------
+{
+  const p = await page('coach.html?demo=1#programs');
+  const said = await p.evaluate(async () => {
+    const a = Store.get().athletes.find(x => /Marcus/.test(x.name));
+    Store.update(s => { s.programs = s.programs.filter(x => x.athleteId !== a.id); });
+    DB.upsertProgram = async () => { const e = new Error('The lifter already has a program of their own'); e.slotTaken = true; e.notReady = true; throw e; };
+    window._demoMode = false;
+    const out = []; const real = window.toast; window.toast = function (m) { out.push(String(m)); return real.apply(this, arguments); };
+    const tpl = (Store.get().programTemplates || [])[0];
+    await commitTemplateToLifters(tpl, [buildProgramFromTemplate(tpl, a.id)], {});
+    window.toast = real; window._demoMode = true;
+    return out;
+  });
+  ok('N3 the refusal is said once', said.filter(t => /already has a program of their own/.test(t)).length === 1, JSON.stringify(said));
   await p.context().close();
 }
 
