@@ -1908,7 +1908,8 @@ function heroLogNext(exId, si, rpe) {
     const w = document.getElementById('wt_' + exId + '_' + si);
     const cx = (getCurrentDay() || { day: { exercises: [] } }).day.exercises.find(e => e.id === exId);
     // WIDE-L01: an empty box with a load to carry logs that load (the one the card shows); only a box with nothing to go on asks.
-    if (w && !(Number(w.value) > 0) && !(cx && carryFor(cx, si)) && cx && MAIN_LIFTS.includes(cx.lift)) { toast('Enter the weight for this set first'); focusSetRow(exId, si, 'wt'); return; }
+    // WALK3-X3: nor a set that has its own load (toggleSet puts it back in the box and asks once; the next tap logs).
+    if (w && !(Number(w.value) > 0) && !(cx && carryFor(cx, si)) && !(cx && cx.sets[si] && Number(cx.sets[si].weight) > 0) && cx && MAIN_LIFTS.includes(cx.lift)) { toast('Enter the weight for this set first'); focusSetRow(exId, si, 'wt'); return; }
   }
   toggleSet(exId, si, true, { rpe });
 }
@@ -3514,6 +3515,10 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
         _readyLoad[ex.id + '_' + si] = null;   // …and today's readiness discount
         const pl = parseLoadInput(e.target.value);
         if (String(e.target.value).trim() && !(pl && pl.lo > 0)) return;   // not a weight: Log set says so, nothing is written
+        // WALK3-X3: an emptied box writes nothing (it used to write 0 kg into the program's set on blur, so the tap on
+        // Log set that blurred it found no load and asked, and the next tap put it back): the set keeps its load, and
+        // Log set puts it back in the box and asks once.
+        if (!String(e.target.value).trim()) return;
         const display = pl ? pl.lo : 0;
         const kg = (display > 0) ? displayToKg(display) : 0;
         Store.update(s => {

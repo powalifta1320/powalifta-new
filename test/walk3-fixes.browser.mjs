@@ -192,6 +192,56 @@ const headState = (p) => p.evaluate(() => { const s = document.querySelector('#p
   await p.context().close();
 }
 
+// ---------- X3: an emptied weight box, by real taps and keys: two taps, and nothing writes 0 into the program ----------
+{
+  const p = await page('athlete.html?demo=1&solo=1', { phone: true, noGoto: true });
+  await p.addInitScript(() => { try { localStorage.setItem('powa-unit', 'kg'); } catch (e) { /* none */ } });
+  await p.goto(BASE + '/athlete.html?demo=1&solo=1', { waitUntil: 'load', timeout: 45000 });
+  await p.waitForSelector('#tab-today', { state: 'attached' });
+  await p.waitForTimeout(1500);
+  for (let i = 0; i < 3; i++) {   // the morning check, answered "Not now"
+    const nn = p.locator('.ui-sheet-veil button', { hasText: 'Not now' });
+    if (await nn.count()) { await nn.first().click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(500); } else break;
+  }
+  // The set the hero's Log set logs, and its box on the row.
+  const tgt = await p.evaluate(() => {
+    const presc = document.querySelector('.tx-hero .tdh-presc[data-set]');
+    if (!presc) return null;
+    const key = presc.getAttribute('data-set'), m = key.match(/^(.+)_(\d+)$/);
+    const box = document.getElementById('wt_' + key);
+    return m && box ? { ex: m[1], si: +m[2], id: box.id, v: box.value } : null;
+  });
+  const setOf = () => p.evaluate(([ex, si]) => { const pr = getProgram(); for (const w of pr.weeks) for (const d of w.days) for (const e of d.exercises) if (String(e.id) === String(ex)) { const s = e.sets[si]; return { w: Number(s.weight) || 0, done: !!s.completed }; } return null; }, [tgt.ex, tgt.si]);
+  const logBox = () => p.evaluate(() => { const e = [...document.querySelectorAll('[data-pane=today] .tdh-log')].find(x => x.offsetParent); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)]; });
+  const tapLog = async () => { const l = p.locator('[data-pane=today] .tdh-log', { hasText: 'Log set' }); const n = await l.count(); for (let i = 0; i < n; i++) if (await l.nth(i).isVisible()) { await l.nth(i).tap(); break; } await p.waitForTimeout(700); };
+  ok('X3 solo Train: the hero\'s set has a weight box with a load in it', !!tgt && Number(tgt.v) > 0, JSON.stringify(tgt));
+  if (tgt) {
+    const before = await setOf();
+    await p.locator('#' + tgt.id).scrollIntoViewIfNeeded();
+    await p.locator('#' + tgt.id).tap();
+    await p.waitForTimeout(200);
+    await p.keyboard.press('ControlOrMeta+A');
+    await p.keyboard.press('Backspace');
+    ok('X3 the box is empty after select-all and Backspace', (await p.inputValue('#' + tgt.id)) === '');
+    const at0 = await logBox();
+    await tapLog();
+    const s1 = await setOf();
+    const v1 = await p.inputValue('#' + tgt.id).catch(() => null);
+    const t1 = await toastText(p);
+    const at1 = await logBox();
+    ok('X3 tap 1 logs nothing and writes no 0 into the program\'s set', s1 && !s1.done && s1.w === before.w && s1.w > 0, JSON.stringify({ before, s1 }));
+    ok('X3 tap 1 puts the load back in the box and asks once', Number(v1) > 0 && /is in the box/.test(t1) && !/Enter the weight/.test(t1), JSON.stringify({ v1, t1 }));
+    await shot(p, 'x3-tap1');
+    await tapLog();
+    const s2 = await setOf();
+    const at2 = await logBox();
+    ok('X3 tap 2 logs the load the box showed', s2 && s2.done && Math.abs(s2.w - before.w) < 0.01, JSON.stringify(s2));
+    ok('X3 the Log set button never moved', JSON.stringify(at0) === JSON.stringify(at1) && (!at2 || at2[1] === at0[1]), JSON.stringify([at0, at1, at2]));
+  }
+  ok('X3 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
 await b.close();
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
