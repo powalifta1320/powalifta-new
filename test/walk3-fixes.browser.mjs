@@ -8,7 +8,7 @@
 //   X3 Train's weight box emptied by a real tap, select-all and Backspace, then a real tap on Log set: nothing writes 0
 //      into the program's set, the first tap puts the load back and asks once, the second logs; the button never moves.
 //   X4 the dashboards paint with the Google Fonts host hung (a request that is never answered), and look the same as
-//      before when it answers.
+//      before when it answers (a stand-in sheet with the repo's Archivo; REAL_FONTS=1 uses Google's, over the internet).
 // Needs a static server on the repo root and playwright-core with a Chromium (test/README.md):
 //   python3 -m http.server 4891 --bind 127.0.0.1 &
 //   BASE=http://127.0.0.1:4891 CHROME_PATH=… node test/walk3-fixes.browser.mjs        (SHOTS=dir for screenshots)
@@ -22,6 +22,9 @@ const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: proc
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) pass++; else fail++; console.log((cond ? 'ok   ' : 'FAIL ') + name + (extra != null && extra !== '' ? '  (' + extra + ')' : '')); };
 const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+// The fonts host answering, without the internet: a stand-in for Google's sheet whose Archivo is the repo's own file.
+const FONT_FILE = fs.readFileSync(new URL('../fonts/archivo-tw.woff2', import.meta.url));
+const FONT_CSS = "@font-face { font-family: 'Archivo'; font-style: normal; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; src: url(https://fonts.gstatic.com/s/archivo/stand-in.woff2) format('woff2'); }";
 const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: SHOTS + '/' + name + '.png' }); };
 
 // o.fonts: 'abort' (default, as every suite), 'hang' (never answered), 'ok' (a stand-in stylesheet answered at once).
@@ -31,13 +34,15 @@ async function page(url, o = {}) {
     ? { viewport: { width: 393, height: 852 }, serviceWorkers: 'block', deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA, colorScheme: 'dark' }
     : { viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', colorScheme: 'dark' });
   const net = [];
-  await ctx.route(/supabase\.co|plausible\.io|127\.0\.0\.1:54321|localhost:54321/, (r) => r.abort('blockedbyclient'));
+  await ctx.route(/supabase\.co|plausible\.io|cdnjs\.cloudflare\.com|127\.0\.0\.1:54321|localhost:54321/, (r) => r.abort('blockedbyclient'));
   // The two functions a heads-up calls: every request is written down (and answered, so nothing hangs).
   await ctx.route(/\/functions\/v1\/(send-program-assigned|send-push)/, (r) => { net.push(r.request().url().replace(/^.*\/functions\/v1\//, '')); r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }); });
   const fonts = o.fonts || 'abort';
   await ctx.route(/fonts\.g(oogleapis|static)\.com/, (r) => {
     if (fonts === 'hang') return;   // never answered: the request stays open for the whole test
-    if (fonts === 'ok' && /googleapis/.test(r.request().url())) return r.fulfill({ status: 200, contentType: 'text/css', body: o.fontCss || '' });
+    if (fonts === 'ok' && process.env.REAL_FONTS) return r.continue();   // opt-in: Google's own sheet and files (needs the internet)
+    if (fonts === 'ok' && /googleapis/.test(r.request().url())) return r.fulfill({ status: 200, contentType: 'text/css', body: FONT_CSS });
+    if (fonts === 'ok' && /gstatic/.test(r.request().url())) return r.fulfill({ status: 200, contentType: 'font/woff2', body: FONT_FILE, headers: { 'access-control-allow-origin': '*' } });
     return r.abort('blockedbyclient');
   });
   await ctx.addInitScript(([phone]) => {
@@ -240,6 +245,64 @@ const headState = (p) => p.evaluate(() => { const s = document.querySelector('#p
   }
   ok('X3 no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();
+}
+
+// ---------- X4: the dashboards paint with the fonts host hung, and look as before when it answers ----------
+{
+  const FONT_URL = 'https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap';
+  for (const [url, o] of [['coach.html?demo=1', {}], ['athlete.html?demo=1', { phone: true }]]) {
+    const name = url.split('.')[0];
+    // 1. hung: the request is never answered. Text must be painted within 2 s of the navigation.
+    {
+      const p = await page(url, Object.assign({ fonts: 'hang', noGoto: true }, o));
+      const t0 = Date.now();
+      await p.goto(BASE + '/' + url, { waitUntil: 'commit', timeout: 15000 });
+      let painted = false;
+      try {
+        await p.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length > 0 && document.body && document.body.innerText.trim().length > 40, null, { timeout: Math.max(100, 2000 - (Date.now() - t0)), polling: 50 });
+        painted = true;
+      } catch (e) { /* not painted in time */ }
+      const ms = Date.now() - t0;
+      const info = await p.evaluate(() => ({ fcp: Math.round((performance.getEntriesByName('first-contentful-paint')[0] || {}).startTime || -1), chars: document.body ? document.body.innerText.trim().length : 0, ready: document.readyState }));
+      ok('X4 ' + name + ': text painted within 2 s with the fonts host hung', painted && ms <= 2100 && info.fcp > 0 && info.fcp < 2000, ms + ' ms ' + JSON.stringify(info));
+      const img = await p.screenshot({ timeout: 3000 }).catch(() => null);
+      ok('X4 ' + name + ': a screenshot can be taken while the font request hangs', !!img && img.length > 5000);
+      if (SHOTS && img) fs.writeFileSync(SHOTS + '/x4-' + name + '-hung.png', img);
+      await p.context().close();
+    }
+    // 2. answering: the same computed fonts and the same picture as the old blocking link, with the same sheet.
+    const look = async (old) => {
+      const p = await page(url, Object.assign({ fonts: 'ok', noGoto: true }, o));
+      if (old) await p.route(new RegExp('/' + url.split('?')[0].replace('.', '\\.') + '(\\?|$)'), async (r) => {
+        const res = await r.fetch();
+        let body = await res.text();
+        const re = /<!-- WALK3-X4:[^>]*-->\s*<link href="[^"]+" rel="stylesheet" media="print" onload="this\.media='all'">\s*<noscript><link href="[^"]+" rel="stylesheet"><\/noscript>/;
+        if (!re.test(body)) throw new Error('the new font tags are not in ' + url);
+        body = body.replace(re, '<link href="' + FONT_URL + '" rel="stylesheet">');
+        r.fulfill({ response: res, body });
+      });
+      await p.goto(BASE + '/' + url, { waitUntil: 'load', timeout: 45000 });
+      await p.waitForFunction(() => typeof Store !== 'undefined' && Store.get().athletes, null, { timeout: 30000 });
+      await p.waitForTimeout(1500);
+      await p.evaluate(() => document.fonts.ready);
+      const info = await p.evaluate(() => {
+        const ff = (sel) => { const e = document.querySelector(sel); return e ? getComputedStyle(e).fontFamily + ' ' + getComputedStyle(e).fontWeight + ' ' + getComputedStyle(e).fontStretch : null; };
+        const l = document.querySelector('link[href*="fonts.googleapis.com/css2"]');
+        return { body: ff('body'), h1: ff('h1'), btn: ff('button'), archivo: document.fonts.check('800 20px Archivo'), media: l && l.media, n: document.querySelectorAll('link[href*="fonts.googleapis.com/css2"]').length };
+      });
+      await p.evaluate(() => { document.scrollingElement.scrollTo(0, 0); const a = document.activeElement; if (a && a.blur) a.blur(); });
+      await p.waitForTimeout(300);
+      const img = await p.screenshot();
+      if (SHOTS) fs.writeFileSync(SHOTS + '/x4-' + name + (old ? '-before' : '-after') + '.png', img);
+      ok('X4 ' + name + (old ? ' (before)' : ' (after)') + ': no page errors', !p.errs.length, p.errs.join(' | '));
+      await p.context().close();
+      return { info, img };
+    };
+    const A = await look(false), B = await look(true);
+    ok('X4 ' + name + ': Archivo is in use once the sheet arrives, on every medium', A.info.archivo && A.info.media === 'all' && /Archivo/.test(A.info.body || ''), JSON.stringify(A.info));
+    ok('X4 ' + name + ': the computed fonts are the same as with the old blocking link', JSON.stringify(Object.assign({}, A.info, { media: 0 })) === JSON.stringify(Object.assign({}, B.info, { media: 0 })), JSON.stringify(A.info) + ' vs ' + JSON.stringify(B.info));
+    ok('X4 ' + name + ': the screenshot is the same as with the old blocking link', Buffer.compare(A.img, B.img) === 0, A.img.length + ' vs ' + B.img.length + ' bytes');
+  }
 }
 
 await b.close();
