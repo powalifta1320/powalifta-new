@@ -89,8 +89,8 @@ Do this end-to-end at least once — the flow has moving parts across client, LS
 1. **Sign up a test coach** in the app; note the account email. Stay on Free (3-athlete limit).
 2. **Fill the roster to the limit** (3 athletes via invites) → generating a 4th invite should show the
    "hit your plan limit → upgrade" state (`canAddAthlete` false).
-3. **Click upgrade → Pro**, complete LS Test checkout with a test card. ⚠️ **Leave the prefilled email
-   as-is** (see caveat below).
+3. **Click upgrade → Pro**, complete LS Test checkout with a test card. Try once with a changed email too: the
+   plan must still land on the signed-in account (D9, below).
 4. **Watch the webhook fire:** Supabase → Edge Functions → `ls-webhook` logs should show
    `success: true, tier: 'pro'`. The coach's `profiles.subscription_tier` should read `pro`.
 5. **Watch the coach dashboard** → the plan picker turns into "You're on Pro" within seconds
@@ -105,20 +105,21 @@ Do this end-to-end at least once — the flow has moving parts across client, LS
 9. **`dryRun`:** `POST {dryRun:true}` to `send-weekly-digest` returns the audience without sending —
    useful to confirm secrets/DB wiring without spamming.
 
-### ⚠️ CAVEAT — checkout email must match the account email (security binding)
-As of the 2026-07-13 audit fix, **both** webhooks bind the entitlement to the buyer only when the
-`custom_data.user_id`'s profile email **equals the HMAC-signed `user_email`** from checkout; otherwise
-they fall back to resolving by that signed email. Practical consequences:
-- `buildCheckoutUrl` / `onBuyClick` prefill the checkout email from the logged-in account, so the
-  default happy path matches — nothing to do.
-- If a buyer **changes the email** at LS checkout to one that isn't their POWALIFTA account email,
-  the tier/purchase **won't apply** (webhook returns "no matching user"). This is intended (it stops
-  paying to upgrade/entitle a different account), but it's a real support case: tell users to check out
-  with the same email they signed up with. Consider locking/read-only-ing the email field at checkout
-  in the LS product settings if the plan allows.
-- Since 9 Dec 2026 (audit PAY-09) the web plan picker tells the coach to keep their account email at
-  checkout, and the waiting screen's "Not through yet" tells one who changed it to contact support. To fix
-  one by hand: find the LS subscription by the email they paid with, then set the plan from admin.html.
+### Checkout email vs account (D9, 13 Dec 2026): the coach plan follows the account id
+Lemon Squeezy cannot lock the email box at checkout: its docs (read 13 Dec 2026) list `checkout[email]`
+(URL) and `checkout_data.email` (API) as a prefill only, with no read-only option. So since 13 Dec the
+**coach-plan** webhook (`ls-webhook`) gives the plan to the account in `custom_data.user_id` (the web app
+writes the signed-in coach's id into every checkout link), whatever email was typed. Order: the
+subscription already on file, then the account id, then (only for a link without an id) the email.
+- A coach who changes the email still gets the plan. The log says "checkout email differs from the
+  account email" (no addresses logged). Lemon Squeezy sends its receipt to the typed address.
+- An id that matches no account is a 404 (no fallback to the typed email: it may be someone else's).
+- What this allows: someone could pay with their own card for another account's plan (a gift). One
+  biller still holds: an Apple-billed coach is untouched and a subscription can't push aside one that
+  is still paid for. Tested: `node test/payment-webhooks.test.mjs` ("ls-webhook D9").
+- The marketplace webhook (`ls-marketplace-webhook`) is unchanged by D9 and still binds by email.
+- Fix by hand (an old link without an id): find the LS subscription by the email they paid with, then
+  set the plan from admin.html.
 
 ### In-app purchases: Apple charged but the plan isn't on (9 Dec 2026 audit PAY-03)
 The app never says the plan is on unless apple-iap wrote it. Otherwise the coach reads "Your purchase went
@@ -188,10 +189,8 @@ functions (`./deploy.sh functions`) so the server knows the new ids, then archiv
   `updated_at` into `subscription_updated_at` and refuses an event older than the last one
   stored — so a captured signed body can't be replayed to re-upgrade an expired sub or
   downgrade a paying one.
-- **Target-user binding** (added this pass): `custom_data.user_id` is client-controlled (it
-  rides the checkout URL), so the webhook now only trusts it when the profile at that id has
-  an email equal to the signed `user_email`; otherwise it falls back to email lookup. Closes
-  "pay to upgrade/downgrade a stranger's account."
+- **Target-user binding** (this pass; changed 13 Dec 2026 by D9 for coach plans, see "Checkout email
+  vs account" above: the plan now follows `custom_data.user_id`, since the checkout email can't be locked).
 - **No internal-error leakage**: DB error text / env hints / echoed email+variant are logged,
   never returned to the caller.
 - **Marketplace webhook** already had idempotency (`ls_order_id` + `ls_event_id` UNIQUE) +
