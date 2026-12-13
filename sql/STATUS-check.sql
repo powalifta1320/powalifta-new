@@ -429,7 +429,7 @@ with checks(n, migration, applied) as (values
         and not has_function_privilege('authenticated', 'public.apple_program_sale_record(jsonb)', 'execute')
         and not has_function_privilege('anon', 'public.apple_program_sale_record(jsonb)', 'execute')
         and to_regprocedure('public.apple_program_sale_refund(text,boolean)') is not null
-        and not has_function_privilege('authenticated', 'public.apple_program_sale_refund(text,boolean)', 'execute'))
+        and not has_function_privilege('authenticated', 'public.apple_program_sale_refund(text,boolean)', 'execute')),
   (105, 'migration-invite-program-2026-12-13.sql  (a program written for an invited lifter waits for them and becomes theirs when they join; coach-only drafts; WIDE-C05; after rows 72 and 103, then row 60 again)',
         -- CASE: a database without the table or the functions reads false, not an error
         case when to_regclass('public.invite_programs') is not null and to_regprocedure('public.invite_program_seen(text)') is not null
