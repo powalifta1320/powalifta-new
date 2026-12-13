@@ -368,7 +368,8 @@
 <script src="program-shelf.js"></script><!-- PROGRAM SHELF: the fixed programs a solo lifter starts from, and the checker every program passes (window.PowaShelf) -->
 <script src="block-dna.js"></script><!-- BLOCK DNA: a solo lifter's block review when a block ends (Train's Block complete card; window.BlockDNA) -->
 <script src="lifter-daily.js"></script><!-- LIFTER DAILY: the day's pure rules: carry a set forward, the session's ending, next week from this one (window.LifterDaily) -->
-<script src="solo-builder.js"></script><!-- SOLO BUILDER: the phone builder's rules: set box limits, - / + steps, next week from this one (window.SoloBuilder) -->
+<script src="solo-builder.js"></script>
+<script src="drag-reorder.js"></script><!-- D37: press-and-hold drag to reorder (window.DragReorder; pure maths in test/drag-reorder.test.mjs) --><!-- SOLO BUILDER: the phone builder's rules: set box limits, - / + steps, next week from this one (window.SoloBuilder) -->
 <script src="lifter-home.js"></script><!-- HOME: the lifter's desk on a laptop only (LifterHome: #tab-home, #pane-home); never on a phone or in the app -->
 <script src="lifter-side.js"></script><!-- THE SIDEBAR on a laptop: folds to a rail, opens under the pointer, the pin; Settings as a place (LifterSide); never on a phone or in the app -->
 <script src="train-like.js"></script><!-- TRAIN LIKE: featured lifters, the demo lifter, the coached note (window.TrainLike) -->
@@ -10638,6 +10639,65 @@ function renderSelfBuilder() {
   area.appendChild(builder);
   _sbPaintNav(navScroll);
   _sbPaintMain();
+  _sbDragAttach(area);
+}
+
+// D37 (the owner, 13 Dec: "esp since coaches might use ipad so we need build drag"): press and hold a grip and drag, a
+// finger, a mouse or a trackpad. Exercises move within a day and across the week's days; days move within the week.
+// DragReorder (drag-reorder.js) does the gesture; a drop is saved once through sbEdit (the truthful save line) and
+// only the days it touched are drawn again. Move up / down and Move to another day stay in the menus.
+const _SB_GRIP = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+function _sbGrip(label) {
+  return el('button', { class: 'ui-icon-btn pb-grip', type: 'button', 'aria-label': label + ': hold and drag, or press Enter and use the arrow keys', 'aria-pressed': 'false', html: _SB_GRIP });
+}
+function _sbDragAttach(area) {
+  if (!window.DragReorder || area._sbDrag) return;
+  const tabBar = () => { const b = document.getElementById('bottomTabs'); return b && b.offsetParent ? b.getBoundingClientRect().height : 0; };
+  area._sbDrag = [
+    DragReorder.attach(area, {
+      handle: '.pb-ex .pb-grip', item: '.pb-ex', list: '.pb-day-body',
+      idOf: (e) => e.getAttribute('data-ex'), listIdOf: (L) => (L.closest('.pb-day') || L).getAttribute('data-day'),
+      nameOf: (e) => { const t = e.querySelector('.pb-ex-title'); return t ? t.firstChild ? t.firstChild.textContent : t.textContent : 'Exercise'; },
+      listName: (L) => { const n = L.closest('.pb-day') && L.closest('.pb-day').querySelector('.pb-day-name'); return n ? n.value : 'the day'; },
+      bottomInset: tabBar,
+      onDrop: (d) => sbDropEx(d.id, d.fromList, d.toList, d.toIndex, d.keyboard)
+    }),
+    DragReorder.attach(area, {
+      handle: '.pb-day-head .pb-grip', item: '.pb-day', list: '#sbMain', sameList: true,
+      idOf: (e) => e.getAttribute('data-day'), listIdOf: () => 'week',
+      nameOf: (e) => { const n = e.querySelector('.pb-day-name'); return n ? n.value : 'Day'; },
+      bottomInset: tabBar,
+      onDrop: (d) => sbDropDay(d.id, d.toIndex, d.keyboard)
+    })
+  ];
+}
+// A drop: one edit, one save, the touched days drawn again (the rest of the week stays as it is).
+function sbDropEx(exId, fromDayId, toDayId, toIndex, keyboard) {
+  let ok = false;
+  sbEdit(p => {
+    const g = sbFindEx(p, exId), to = sbFindDay(p, toDayId);
+    if (!g || !to) return;
+    const [x] = g.day.exercises.splice(g.ei, 1);
+    to.day.exercises.splice(Math.max(0, Math.min(to.day.exercises.length, toIndex)), 0, x);
+    ok = true;
+  });
+  if (!ok) { _sbPaintMain(); return; }
+  _sbPaintDay(fromDayId);
+  if (toDayId !== fromDayId) _sbPaintDay(toDayId);
+  if (keyboard) { const r = _sbExEl(exId), g = r && r.querySelector('.pb-grip'); if (g) g.focus(); }
+}
+function sbDropDay(dayId, toIndex, keyboard) {
+  let ok = false;
+  sbEdit(p => {
+    const g = sbFindDay(p, dayId);
+    if (!g) return;
+    const [d] = g.wk.days.splice(g.di, 1);
+    g.wk.days.splice(Math.max(0, Math.min(g.wk.days.length, toIndex)), 0, d);
+    _sbRenumberDays(g.wk);
+    ok = true;
+  });
+  _sbPaintMain();
+  if (ok && keyboard) { const c = _sbDayEl(dayId), g = c && c.querySelector('.pb-day-head .pb-grip'); if (g) g.focus(); }
 }
 
 // The week chips. The lit chip is always in view (WIDE-B10): the row keeps its scroll and moves only as far as
@@ -10738,6 +10798,7 @@ function buildSbDay(wk, wi, day, di) {
   const meta = el('div', { class: 'pb-day-meta' });
   idw.appendChild(meta);
   dayHead.appendChild(idw);
+  dayHead.appendChild(_sbGrip('Reorder ' + (day.name || 'day')));   // D37
   const dayMore = el('button', { class: 'ui-icon-btn', type: 'button', 'aria-label': 'Day options', html: UI_DOTS });
   dayMore.addEventListener('click', () => {
     const f = sbFindDay(_sbView(), day.id);
@@ -10809,6 +10870,8 @@ function buildSbExercise(prog, wi, day, di, ex, ei) {
   // Open or fold redraws this exercise only.
   toggle.addEventListener('click', () => { if (openSet.has(ex.id)) openSet.delete(ex.id); else openSet.add(ex.id); _sbAutoOpen().delete(ex.id); _sbPaintEx(ex.id); });
   head.appendChild(toggle);
+  // D37: hold the grip and drag (DragReorder, attached once in renderSelfBuilder); Move up / down stay in the menu.
+  head.appendChild(_sbGrip('Reorder ' + (title || 'exercise')));
   const exMore = el('button', { class: 'ui-icon-btn pb-more', type: 'button', 'aria-label': 'Exercise options', html: UI_DOTS });
   exMore.addEventListener('click', () => {
     const f = sbFindEx(_sbView(), ex.id);
