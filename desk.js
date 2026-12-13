@@ -2739,8 +2739,13 @@ function dkSetAthletes(p, redraw) {
       if (typeof _copyText === 'function') _copyText(txt).then(done).catch(function () { toast(url); });
       else if (navigator.clipboard) navigator.clipboard.writeText(txt).then(done).catch(function () { toast(url); });
     } }));
+    // WIDE-C05: write (or open) the program waiting for them; revoking takes it too, and says so first.
+    var canWrite = typeof inviteDraftsOn === 'function' && inviteDraftsOn();
+    var iprog = canWrite ? getProgramForAthlete(inviteAid(i.code)) : null, iname = canWrite ? inviteLifterName(inviteOf(i.code)) : '';
+    if (canWrite) acts.appendChild(dkBtn(iprog ? 'Open program' : 'Write program', { cls: 'dk-btn-sm is-quiet', onClick: function () { openInviteProgram(i.code); } }));
     var rv = dkBtn('Revoke', { cls: 'dk-btn-sm is-quiet' });
     rv.addEventListener('click', async function () {
+      if (iprog && typeof revokeInvite === 'function') { revokeInvite(i, redraw); return; }   // its own confirm names the program
       if (!rv.dataset.armed) { rv.dataset.armed = '1'; rv.querySelector('.dk-btn-l').textContent = 'Revoke?'; setTimeout(function () { if (rv.isConnected) { delete rv.dataset.armed; rv.querySelector('.dk-btn-l').textContent = 'Revoke'; } }, 2600); return; }
       Store.update(function (s) { s.invites = s.invites.filter(function (x) { return x.code !== i.code; }); });
       // REV-C09: a revoke the server didn't take puts the invite back (persistDeleteInvite) and says so.
@@ -2748,7 +2753,8 @@ function dkSetAthletes(p, redraw) {
       if (redraw) redraw();
     });
     acts.appendChild(rv);
-    return dkSetRow(i.code, i.email || 'Any lifter · ' + String(url).replace(/^https?:\/\//, ''), acts);
+    var isub = i.email || 'Any lifter · ' + String(url).replace(/^https?:\/\//, '');
+    return dkSetRow(iname ? iname + ' · ' + i.code : i.code, iprog ? invitedLine(iprog) + ' · ' + isub : isub, acts);
   })));
 }
 
@@ -4425,6 +4431,8 @@ function dkPaintPbHead() {
     if (ss.state === 'refused') slot.appendChild(dkBtn('Save again', { cls: 'is-quiet', onClick: function () { persistProgram(prog.id); } }));
     return;
   }
+  // WIDE-C05: an invited lifter: nobody sees it until they join.
+  if (typeof isInviteAid === 'function' && isInviteAid(aid)) { slot.appendChild(el('span', { class: 'dk-state', role: 'status' }, inviteWaitText(first))); return; }
   if (!n) {
     var st = el('span', { class: 'dk-state', role: 'status' }, 'Saved · ' + first + ' sees it');
     dkTip(st, 'Saved as you type. ' + first + ' already sees every edit; nothing new since the last heads-up.');
@@ -6669,12 +6677,21 @@ function dkFirstRunSteps() {
   // done now: write or paste the block in Bring your program in; it waits as a template and each lifter gets it on
   // their own maxes when they join (WIDE-C05). The step lands on Templates, where it will be.
   var writeBlock = function () { _dk.pbMode = 'templates'; deskGo('programs'); if (typeof openSheetImport === 'function') setTimeout(function () { openSheetImport(null); }, 60); };
+  // Since 13 Dec (migration-invite-program-2026-12-13.sql): with an invite out, the block is written for that lifter
+  // now and waits on the invite; they get it the moment they join.
+  var u0 = _dkUser(), waiting = typeof inviteDraftsOn === 'function' && inviteDraftsOn() && u0 ? invitedLifters(u0.id) : [];
+  var forInv = waiting.length ? waiting[waiting.length - 1] : null;
+  if (forInv && !hasBlock) {
+    hasBlock = !!forInv.prog;
+    writeBlock = function () { openInviteProgram(forInv.inv.code); };
+  }
   return [
     { key: 'add', title: 'Add your first lifter', done: invited, run: function () { openInviteModal(); },
       sub: invited ? (raw[1].sub || 'Your invite is out. They land here when they sign up.') : 'Send them a link, a QR code or an email. They join in a minute.' },
     { key: 'intake', title: 'Read your lifter’s intake', sub: 'Their answers land here the day they join: maxes, injuries, the meet they want.' },
     { key: 'block', title: team ? 'Write the team’s first block' : 'Write your first block now', done: hasBlock, run: writeBlock,
-      sub: hasBlock ? 'A template is ready: it goes to them in one tap when they join.' : 'Type it the way you write it, or paste it from a sheet. It waits as a template, and each lifter gets it on their own maxes when they join.' },
+      sub: forInv ? (forInv.prog ? 'Written: ' + (forInv.name || 'your lifter') + ' gets it the moment they join.' : 'Write it for ' + (forInv.name || 'your lifter') + ' now, in the builder. They get it the moment they join.')
+        : hasBlock ? 'A template is ready: it goes to them in one tap when they join.' : 'Type it the way you write it, or paste it from a sheet. It waits as a template, and each lifter gets it on their own maxes when they join.' },
     { key: 'send', title: 'Send it', sub: 'They see it on their phone the moment you do.' },
     { key: 'watch', title: 'Watch week one', sub: 'Every set they log lands here, live, with how they slept.' }
   ];

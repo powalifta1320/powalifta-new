@@ -989,6 +989,16 @@ function mapJsGoals(g) {
 }
 function mapDbRest(r) { return { id: r.id, athleteId: r.athlete_id, date: r.date, note: r.note || '' }; }
 function mapJsRest(r) { return { id: r.id, athlete_id: r.athleteId, date: r.date, note: r.note || null }; }
+// An invited lifter's program (invite_programs), as the builder's program: its lifter id is 'invite:CODE'.
+let _inviteDraftsReady = false;
+function mapDbInviteDraft(r) {
+  const aid = 'invite:' + String(r.code || '').toUpperCase();
+  const p = { id: aid, athleteId: aid, coachId: r.coach_id, name: r.name || 'Program', weeks: _cleanWeekNumbers(r.weeks), maxes: r.maxes || null,
+    inviteCode: r.code, pendingName: r.lifter_name || '' };
+  const sf = _cleanSfDef(r.set_fields);
+  if (sf) p.setFields = sf;
+  return p;
+}
 function mapDbInvite(r) { return { code: r.code, coachId: r.coach_id, email: r.email, used: r.used, createdAt: r.created_at ? new Date(r.created_at).getTime() : Date.now() }; }
 function mapJsInvite(i) { return { code: i.code, coach_id: i.coachId, email: i.email, used: !!i.used }; }
 
@@ -2224,6 +2234,66 @@ const DB = {
     if (error) throw error;
   },
 
+  // ---------- INVITE PROGRAMS (sql/migration-invite-program-2026-12-13.sql, WIDE-C05) ----------
+  // A program written for an invited lifter: the builder's program under the id 'invite:CODE' (app.js inviteAid), saved
+  // here (invite_programs), never to programs. Until the migration runs the read answers notReady and the app offers
+  // nothing (inviteDraftsReady() stays false); no errors are shown.
+  // → { ready, drafts: [program], landed: [{ code, name, lifterName, athleteId, programId, kept, landedAt }] }
+  inviteDraftsReady() { return _inviteDraftsReady; },
+  async listInviteDrafts() {
+    const { data, error } = await sb.from('invite_programs').select('*');
+    if (error) {
+      if (_isNotReady(error)) { _inviteDraftsReady = false; return { ready: false, drafts: [], landed: [] }; }
+      console.warn('listInviteDrafts', error);
+      return { ready: _inviteDraftsReady, failed: true, drafts: [], landed: [] };
+    }
+    _inviteDraftsReady = true;
+    const rows = data || [];
+    return {
+      ready: true,
+      drafts: rows.filter(r => !r.landed_at).map(mapDbInviteDraft),
+      landed: rows.filter(r => r.landed_at && !r.coach_seen_at).map(r => ({ code: r.code, name: r.name || 'Program', lifterName: r.lifter_name || '',
+        athleteId: r.landed_athlete || null, programId: r.landed_program || null, kept: r.landed_kept || null, landedAt: r.landed_at }))
+    };
+  },
+  // The program saved to its invite (an upsert by code: the coach's own live invite, RLS). Same answer shape as
+  // upsertProgram. A refusal (the invite was used, revoked or ran out meanwhile) throws e.inviteGone.
+  async saveInviteDraft(prog) {
+    const code = typeof inviteAidCode === 'function' ? inviteAidCode(prog && prog.athleteId) : '';
+    if (!code) throw new Error('Not an invite');
+    const row = { code, coach_id: prog.coachId, name: String(prog.name || 'Program').slice(0, 200), weeks: prog.weeks || [],
+      maxes: prog.maxes && Object.keys(prog.maxes).length ? prog.maxes : null, set_fields: _cleanSfDef(prog.setFields) || null,
+      lifter_name: String((typeof inviteLifterNameFor === 'function' && inviteLifterNameFor(code)) || '').slice(0, 80) };
+    const { data, error } = await sb.from('invite_programs').upsert(row, { onConflict: 'code' }).select('code');
+    if (error || !data || !data.length) {
+      const e = error || new Error('The invite is no longer open');
+      if (!error || String(error.code || '') === '42501' || /row-level security|violates/i.test(String(error.message || ''))) e.inviteGone = true;
+      throw e;
+    }
+    return { rev: undefined, merged: false, tookSlot: null };
+  },
+  async deleteInviteDraft(code) {
+    const { error } = await sb.from('invite_programs').delete().in('code', [code]);
+    if (error && !_isNotReady(error)) throw error;
+  },
+  // The coach's name for an invited lifter, saved on its draft (only when one exists).
+  async renameInviteDraft(code, name) {
+    const { error } = await sb.from('invite_programs').update({ lifter_name: String(name || '').slice(0, 80) }).in('code', [code]);
+    if (error && !_isNotReady(error)) throw error;
+  },
+  // Told once: the lifter (first open after joining) or the coach (it landed). Fails quiet.
+  async inviteProgramSeen(code) {
+    const { error } = await sb.rpc('invite_program_seen', { p_code: code });
+    if (error && !_isNotReady(error)) console.warn('inviteProgramSeen', error);
+    return !error;
+  },
+  // The lifter's notes: [{ code, name, coachName, kept }] (kept: their own program's name, now a past block). [] before.
+  async lifterInvitePrograms() {
+    const { data, error } = await sb.rpc('lifter_invite_programs');
+    if (error) { if (!_isNotReady(error)) console.warn('lifterInvitePrograms', error); return []; }
+    return (data || []).map(r => ({ code: r.code, name: r.name || 'Program', coachName: r.coach_name || 'Your coach', kept: r.kept || null }));
+  },
+
   // ---------- REFERRALS ----------
   // RLS returns only rows where the current user is the referrer (or referred).
   async listMyReferrals(userId) {
@@ -2648,6 +2718,8 @@ const DB = {
   // opts.takeSlot: the coach said Send to moving their lifter's own program to past blocks (REV-S01).
   async upsertProgram(prog, opts) {
     if (!prog || !prog.id) return;
+    // WIDE-C05: an invited lifter's program goes to its invite, never to programs (app.js inviteAid).
+    if (typeof isInviteAid === 'function' && isInviteAid(prog.athleteId)) return this.saveInviteDraft(prog);
     const sentJson = _progSnap(prog);
     let base = prog._base || this.programBase(prog.id);
     let mine = { id: prog.id, athleteId: prog.athleteId, coachId: prog.coachId, name: prog.name, weeks: prog.weeks, maxes: prog.maxes, rev: prog.rev, setFields: prog.setFields,
@@ -2803,6 +2875,7 @@ const DB = {
     return { ok: true };
   },
   async deleteProgram(id) {
+    if (typeof inviteAidCode === 'function' && inviteAidCode(id)) return this.deleteInviteDraft(inviteAidCode(id));   // WIDE-C05
     const { error } = await sb.from('programs').delete().in('id', [id]);
     if (error) throw error;
   },
@@ -5003,11 +5076,12 @@ const DB = {
 
     if (profile.user_type === 'coach') {
       // Coach: the roster, and beside it everything that doesn't need the roster's ids.
-      const ownP = Promise.all([this.listInvites(profile.id), this.listProgramsForCoach(profile.id), this.listTemplates(profile.id)]);
+      const ownP = Promise.all([this.listInvites(profile.id), this.listProgramsForCoach(profile.id), this.listTemplates(profile.id),
+        this.listInviteDrafts().catch(() => ({ ready: false, drafts: [], landed: [] }))]);
       const ath = await this.listAthletesForCoach(profile.id);
       empty.athletes = ath;
       const athleteIds = ath.map(a => a.id);
-      const [[invs, programs, tpls], logs, bw, notes, goals, checkins, meets, mp, sales, ciQs, ciAs, blocks, healthDaily, painReports, nutritionDaily, coachNotes, teams, clientBilling, clientPayments, intakes, chal, coachSettings, scheduleRequests, coachApplications] = await Promise.all([
+      const [[invs, programs, tpls, idr], logs, bw, notes, goals, checkins, meets, mp, sales, ciQs, ciAs, blocks, healthDaily, painReports, nutritionDaily, coachNotes, teams, clientBilling, clientPayments, intakes, chal, coachSettings, scheduleRequests, coachApplications] = await Promise.all([
         ownP,
         this.listLogsForAthletes(athleteIds),
         this.listBwForAthletes(athleteIds),
@@ -5054,6 +5128,21 @@ const DB = {
       empty.programBlocks = blocks;
       empty.invites = invs;
       empty.programs = programs;
+      // WIDE-C05: each live invite's program joins the builder's programs (its lifter id 'invite:CODE'), the coach's name
+      // for them rides on the invite; a draft whose invite ran out is deleted (it never hands over). What landed since
+      // is told once (coach.html tellInvitesLanded).
+      if (idr && idr.ready) {
+        const live = {};
+        empty.inviteNames = {};
+        const all = {};
+        (invs || []).forEach(i => { if (!i) return; all[i.code] = i; if (!i.used && (typeof inviteHoldsSeat !== 'function' || inviteHoldsSeat(i))) live[i.code] = i; });
+        idr.drafts.forEach(d => {
+          if (live[d.inviteCode]) { empty.programs.push(d); if (d.pendingName) empty.inviteNames[d.inviteCode] = d.pendingName; }
+          // expired unused (or gone): deleted. A used invite whose draft didn't land is left alone (the server's warning).
+          else if (!invs.readFailed && !(all[d.inviteCode] && all[d.inviteCode].used)) this.deleteInviteDraft(d.inviteCode).catch(() => {});
+        });
+        empty.inviteLanded = idr.landed;
+      }
       empty.programTemplates = tpls;
       empty.workoutLogs = logs;
       empty.bodyweight = bw;

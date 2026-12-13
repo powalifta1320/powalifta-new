@@ -313,6 +313,18 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-teams-week' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + "deskGo('teams')" },
   { name: 'c-program-draft' + suf, page: C, theme, t44: T44P, eval: CP_DRAFT + tab('program') },
   { name: 'sh-program-menu-draft' + suf, page: C, theme, t44: '.cp-menu', eval: CP_DRAFT + tab('program') + ";setTimeout(() => document.querySelector('.cp-more').click(), 400)" });
+// WIDE-C05 (13 Dec): a program for an invited lifter (Jordan, DEMO42): the phone's Lifters with the invite, the builder
+// with its waiting line, the start sheet (a new invite: their name, Start writing, the templates); the laptop's Programs
+// with the Invited group, the editor's head (Waiting for Jordan to join), the start modal; dark and light.
+const IP_NEW = "Store.update(s => { s.invites.push({ code: 'NEWX12', coachId: getCurrentUser().id, email: 'sam.lee@example.com', used: false, createdAt: Date.now() }); }); ";
+const IP_WAIT = "new Promise(r => setTimeout(() => r(true), 600))";
+for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
+  { name: 'c-lifters-invited' + suf, page: C, theme, eval: tab('athletes') + ";new Promise(r => setTimeout(() => { const x = document.querySelector('#invitesList'); if (x) x.scrollIntoView({ block: 'center' }); r(true); }, 500))" },
+  { name: 'c-program-invited' + suf, page: C, theme, t44: T44P, eval: "openInviteProgram('DEMO42'); " + IP_WAIT },
+  { name: 'sh-invite-start' + suf, page: C, theme, eval: IP_NEW + "openInviteProgram('NEWX12'); " + IP_WAIT },
+  { name: 'w-programs-invited' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + "deskGo('programs'); " + IP_WAIT },
+  { name: 'w-pb-invited' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + WK + "deskGo('programs'); setTimeout(() => openInviteProgram('DEMO42'), 200); " + IP_WAIT },
+  { name: 'w-invite-start' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + IP_NEW + "deskGo('programs'); setTimeout(() => openInviteProgram('NEWX12'), 200); " + IP_WAIT });
 screens.push({ name: 'w-pb-v1', page: C + '&pb=v1', mode: 'web', eval: WK + "deskGo('programs'); const s = document.getElementById('progAthlete'); if (s) { s.value = 'demo-a1'; loadProgram(); }" });
 // The Programs redo (3 Nov): week 1 as lifted, the week scrolled under the sticky head and days, the add-exercise picker
 // (empty and searched), the suggestions popover, Progress's preview, a day's ⋯, Preview as the lifter, the Block view, a

@@ -1095,6 +1095,39 @@ test('seats: an unused invite holds a seat for 60 days, as the server counts it 
   eq(getPendingInviteCount('cS'), 2); eq(canAddAthlete('cS'), false, '1 lifter + 2 live invites fill Free');
   resetState();
 });
+test('invite programs: a program for a lifter who hasn\'t joined waits on the invite (WIDE-C05)', () => {
+  resetState();
+  const now = Date.now(), day = 864e5;
+  eq(inviteAidCode('invite:SAM111'), 'SAM111'); eq(inviteAidCode('demo-a1'), ''); eq(inviteAidCode('invite:sam111'), '', 'codes are upper case');
+  eq(isInviteAid(inviteAid('ab12cd')), true); eq(inviteAid(' ab12cd '), 'invite:AB12CD');
+  eq(inviteLifterName({ lifterName: '  Sam   Lee ' }), 'Sam Lee', 'the coach\'s own name first');
+  eq(inviteLifterName({ email: 'jordan.reyes@example.com' }), 'Jordan', 'else the email\'s name part');
+  eq(inviteLifterName({ email: '' }), ''); eq(inviteLifterName(null), '');
+  eq(inviteWaitText('Sam Lee'), 'Waiting for Sam to join · they get this when they do');
+  eq(inviteWaitText(''), 'Waiting for them to join · they get this when they do');
+  eq(inviteLoadsText('Sam'), 'Write loads as RPE or %: they fill in from Sam’s maxes once Sam enters them.');
+  eq(inviteLoadsText(''), 'Write loads as RPE or %: they fill in from their maxes once they enter them.');
+  eq(invitedLine(null), 'No program yet'); eq(invitedLine({ weeks: [{}, {}, {}] }), 'Program waiting · 3 weeks'); eq(invitedLine({ weeks: [{}] }), 'Program waiting · 1 week');
+  window._user = { id: 'cS', name: 'Coach S', userType: 'coach', subscriptionTier: 'free' };
+  seed({ athletes: [{ id: 'a1', coachId: 'cS', name: 'Ann' }], inviteNames: { NEW1: 'Sam' },
+    invites: [{ code: 'NEW1', coachId: 'cS', used: false, createdAt: now - day, email: 'x@y.z' }, { code: 'OLD1', coachId: 'cS', used: false, createdAt: now - 90 * day }, { code: 'USED1', coachId: 'cS', used: true, createdAt: now }],
+    programs: [{ id: 'invite:NEW1', athleteId: 'invite:NEW1', coachId: 'cS', name: 'First block', weeks: [{ number: 1, days: [] }] }] });
+  const L = invitedLifters('cS');
+  eq(L.length, 1, 'only live unused invites can take a program'); eq(L[0].name, 'Sam', 'the coach\'s name rides on inviteNames, not the invite list'); eq(!!L[0].prog, true);
+  const p = pendingLifterOf('invite:NEW1');
+  eq(p.name, 'Sam'); eq(p.pending, true); eq(p.coachId, 'cS'); eq(pendingLifterOf('a1'), null);
+  eq(lifterOrPendingOf('a1').name, 'Ann'); eq(lifterOrPendingOf('invite:NEW1').name, 'Sam');
+  eq(inviteLifterNameFor('NEW1'), 'Sam');
+  setInviteLifterName('NEW1', '  Samuel  ');
+  eq(pendingLifterOf('invite:NEW1').name, 'Samuel');
+  eq(getPendingInviteCount('cS'), 1, 'seats unchanged: the invite holds one, the program none');
+  eq(getAthleteCount('cS'), 1, 'the invited lifter is not on the roster');
+  _dropInviteDraftLocal('NEW1');
+  eq(getProgramForAthlete('invite:NEW1') || null, null, 'a revoked invite takes its program');
+  // the refusal when the invite was used or revoked meanwhile: said, never as "not your lifter"
+  eq(/invite was used, revoked or ran out/.test(programRefusalText({ athleteId: 'invite:NEW1' }, { inviteGone: true, code: '42501', message: 'row-level security' })), true);
+  resetState();
+});
 test('App Store purchase Apple completed: the plan is on only when the server put it on (9 Dec audit PAY-03, PAY-04)', () => {
   // every apple-iap answer, after Apple charged for Pro
   const on = iapAfterPurchase({ ok: true, tier: 'pro', expiresAt: '2027-01-09T00:00:00Z' }, 'pro', 'pro');
