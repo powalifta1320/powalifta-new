@@ -409,6 +409,19 @@ with checks(n, migration, applied) as (values
                  then not has_column_privilege('anon', 'public.marketplace_programs', 'lifter_share_pct', 'select') else false end
         -- the board: a set without an RPE counts at RPE 10 (review, suspected and confirmed)
         and exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = 'powa_board_total'
-          and p.prosrc like '%between 1 and 10%'))
+          and p.prosrc like '%between 1 and 10%')),
+  (104, 'migration-invite-program-2026-12-13.sql  (a program written for an invited lifter waits for them and becomes theirs when they join; coach-only drafts; WIDE-C05; after rows 72 and 103, then row 60 again)',
+        -- CASE: a database without the table or the functions reads false, not an error
+        case when to_regclass('public.invite_programs') is not null and to_regprocedure('public.invite_program_seen(text)') is not null
+               and to_regprocedure('public.lifter_invite_programs()') is not null
+             then exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'invite_programs' and policyname = 'invite_programs_insert')
+                  and exists (select 1 from pg_trigger where tgname = 'invite_program_hand_over' and tgrelid = 'public.invites'::regclass)
+                  and exists (select 1 from pg_trigger where tgname = 'invite_programs_on_invite_delete' and tgrelid = 'public.invites'::regclass)
+                  -- the coach never writes when or to whom it landed; anon reads nothing
+                  and not has_column_privilege('authenticated', 'public.invite_programs', 'landed_at', 'update')
+                  and not has_any_column_privilege('anon', 'public.invite_programs', 'select')
+                  and has_function_privilege('authenticated', 'public.invite_program_seen(text)', 'execute')
+                  and not has_function_privilege('anon', 'public.invite_program_seen(text)', 'execute')
+             else false end)
 )
 select n, migration, applied from checks order by n;
