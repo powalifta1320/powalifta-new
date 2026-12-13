@@ -7402,11 +7402,16 @@ function ensureDeleteAccountModal() {
       // (LIFTER-27: only a coach can hold a coach plan, so a lifter isn't told about one.)
       (((typeof getCurrentUser === 'function' && getCurrentUser()) || {}).userType === 'athlete' ? '' :
       '<p class="text-xs" style="line-height:1.6;margin:0 0 12px;color:var(--text-3)">Pay for a coach plan through the App Store? Deleting the account doesn\'t cancel that subscription — cancel it in <a href="https://apps.apple.com/account/subscriptions" target="_blank" rel="noopener">Settings → Apple ID → Subscriptions</a>.</p>') +
+      // D31: the copy offered here is the full zip from Your data (SwitchKit.exportEverything): every set, program,
+      // past block, weigh-in, check-in and message. Without the kit (it failed to load), the JSON / CSV as before.
       '<p class="text-xs mb-8" style="color:var(--text-3)">Want a copy of your data first?</p>' +
-      '<div class="flex gap-8 mb-16">' +
-        '<button class="btn btn-block btn-ghost" onclick="exportMyData(\'json\')">Export JSON</button>' +
-        '<button class="btn btn-block btn-ghost" onclick="exportMyData(\'csv\')">Export CSV</button>' +
-      '</div>' +
+      (window.SwitchKit && typeof SwitchKit.exportEverything === 'function'
+        ? '<div class="mb-16"><button class="btn btn-block btn-ghost" id="delAcctZip" type="button" onclick="SwitchKit.exportEverything(this)">Download everything</button>' +
+          '<p class="text-xs" style="margin:6px 0 0;color:var(--text-3);line-height:1.5">A zip of CSV files: every set, program, past block, weigh-in, check-in and message.</p></div>'
+        : '<div class="flex gap-8 mb-16">' +
+            '<button class="btn btn-block btn-ghost" onclick="exportMyData(\'json\')">Export JSON</button>' +
+            '<button class="btn btn-block btn-ghost" onclick="exportMyData(\'csv\')">Export CSV</button>' +
+          '</div>') +
       '<label class="block text-xs mb-4" style="color:var(--text-3)">Type <strong style="color:var(--red);letter-spacing:0.1em">DELETE</strong> to confirm</label>' +
       '<input type="text" id="delAcctInput" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="DELETE" oninput="onDelAcctInput()" style="width:100%">' +
       '<div id="delAcctError" class="text-xs mt-8" style="color:var(--red);line-height:1.5"></div>' +
