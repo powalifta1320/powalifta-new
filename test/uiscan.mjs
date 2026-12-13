@@ -409,6 +409,22 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
 // inside #deskToday, which the scan's own scroll doesn't reach), Lifters on each tab with the side card open once, and New
 // lifters' list. deskTheme: these set the desk's own key too (powa-desk-theme; the desk never reads powa-theme), so their
 // light runs are light.
+// Editable meet attempts (13 Dec): the self-coached lifter's sheet (editable, their own plan saved, a refused save),
+// meet mode with a call being corrected and a saved result locked, and the coach's board changing a call and editing
+// a finished meet's results.
+const MEET_IN30 = "localStorage.setItem('powa-meet-date', _addDaysISO(todayISO(), 30));";
+const MM_FIX = "localStorage.removeItem('powa-meet-live'); openMeetMode(); setTimeout(() => { document.querySelectorAll('.bouncer, .ui-sheet-veil').forEach(x => x.remove()); [...document.querySelectorAll('.meet-mode button')].find(b => b.innerText === 'Good lift').click(); setTimeout(() => { [...document.querySelectorAll('.mm-chip')][0].click(); setTimeout(() => document.querySelector('.mm-fix').click(), 150); }, 200); }, 300)";
+const MM_LOCKED = "localStorage.setItem('powa-meet-live', JSON.stringify((() => { const s = _meetNew(); ['squat', 'bench', 'deadlift'].forEach(l => s.lifts[l].attempts.forEach((a, i) => { a.result = i === 2 && l === 'bench' ? 'no' : 'good'; a.lights = ['white', 'white', 'white']; })); s.done = true; s.saved = true; s.savedId = 'demo-meet-x'; return s; })())); openMeetMode()";
+const BOARD_CALL = "openMeetDayBoard('demo-md-1'); setTimeout(() => { const ev = (k) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); ev('g'); ev('g'); setTimeout(() => document.querySelector('.md-att[data-key=\"md-l1|squat|1\"]').click(), 200); }, 700)";
+const BOARD_FIX = "openMeetDayBoard('demo-md-1'); setTimeout(() => { const ev = (k) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); ev('g'); ev('g'); setTimeout(() => { MeetDay._board().day.status = 'done'; MeetDay._board().fix = true; MeetDay._board().sel = 'md-l1|squat|1'; document.querySelector('.md-att[data-key=\"md-l2|squat|1\"]').click(); document.querySelector('.md-att[data-key=\"md-l1|squat|1\"]').click(); }, 200); }, 700)";
+for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
+  { name: 'sh-meet-own-edit' + suf, page: SO, theme, eval: MEET_IN30 + 'openMeetSheet()' },
+  { name: 'sh-meet-own-saved' + suf, page: SO, theme, eval: MEET_IN30 + "openMeetSheet(); setTimeout(() => document.querySelector('.ml-step[aria-label=\"Squat third heavier\"]').click(), 500)" },
+  { name: 'sh-meet-own-failed' + suf, page: SO, theme, eval: MEET_IN30 + "window._demoMode = false; DB.saveAttemptPlan = async () => ({ ok: false, error: new Error('permission denied') }); DB.saveMeet = async (m) => Object.assign({ id: 'x-meet' }, m); openMeetSheet(); setTimeout(() => document.querySelector('.ml-step[aria-label=\"Squat third heavier\"]').click(), 500)" },
+  { name: 'a-meetmode-fix' + suf, page: SO, theme, eval: MM_FIX },
+  { name: 'a-meetmode-locked' + suf, page: SO, theme, eval: MM_LOCKED },
+  { name: 'w-coach-board-call' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: BOARD_CALL },
+  { name: 'w-coach-board-fix' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: BOARD_FIX });
 const TODAY_AT = (sel) => "deskGo('today'); new Promise((r) => setTimeout(() => { const h = document.getElementById('deskToday'), n = document.querySelector('" + sel + "'); h.scrollTop = n.getBoundingClientRect().top - h.getBoundingClientRect().top + h.scrollTop - 16; r(true); }, 500))";
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-coach-today-team' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.cl-team') },

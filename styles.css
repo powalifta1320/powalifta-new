@@ -10578,6 +10578,21 @@ html:not(.desk) .settings-sheet .set-sheet-box > :is(p.text-sm:first-child, .dim
 .ml-a b small { font-size: var(--fs-meta, 13px); font-weight: 600; color: var(--text-3); margin-left: 2px; }
 .ml-a.is-third { background: color-mix(in srgb, var(--lc) 18%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lc) 40%, transparent); }
 .ml-a.is-third span { color: var(--lc); }
+/* editable attempts (13 Dec): a lifter training alone sets each attempt; the chance of making it under the number */
+.meet-seg[hidden] { display: none !important; }
+.ml-a .ml-odds { white-space: nowrap; font-size: 12px; font-weight: 600; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.ml-a .ml-odds.is-reach { color: var(--warn, #ff9f43); }
+.ml-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.ml-step { min-height: 44px; border: 0; border-radius: 10px; background: var(--fill-3, rgba(255,255,255,.1)); color: var(--text); font: 600 20px/1 var(--font-num); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ml-step:active { transform: scale(0.96); }
+.meet-plan-say { min-height: 18px; margin: -8px 0 12px; font-size: var(--fs-meta, 13px); font-weight: 600; color: var(--text-3); }
+.meet-plan-say:empty { display: none; }
+.meet-plan-say.is-ok { color: var(--ok, #34d982); }
+.meet-plan-say.is-warn { color: var(--warn, #ff9f43); }
+[data-theme="light"] .meet-plan-say.is-ok { color: #0f7d47; }
+[data-theme="light"] .meet-plan-say.is-warn { color: #a03a08; }
+[data-theme="light"] .ml-a .ml-odds.is-reach { color: #a03a08; }
+.ml-reset { display: block; margin: 12px 0 0; min-height: 44px; }
 .ml-warm { margin-top: 10px; }
 .ml-warm summary { list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: var(--r-chip); background: var(--fill-2); font-size: var(--fs-meta, 13px); font-weight: 600; color: var(--text-2); }
 .ml-warm summary::-webkit-details-marker { display: none; }
@@ -10921,6 +10936,20 @@ html.meet-mode-open, html.meet-mode-open body { overflow: hidden; }
 .meet-mode .btn.mm-good { background: #f4f4f6; color: #0b0b0c; border: 0; }
 .meet-mode .btn.mm-no { background: color-mix(in srgb, #e5262f 22%, var(--fill-1)); color: #ff6b70; border: 0; }
 .mm-lights-cap { font-size: var(--fs-meta, 13px); color: var(--text-3); }
+/* editable attempts (13 Dec): the lift's three attempts, each a tap away; a call or weight set right on purpose */
+.mm-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; width: 100%; max-width: 420px; margin-top: 10px; }
+.mm-chip { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; padding: 7px 6px 9px; border: 0; border-radius: 12px; background: var(--fill-1); color: var(--text-2); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mm-chip.on { background: var(--fill-3); color: var(--text); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--lc, var(--acc)) 55%, transparent); }
+.mm-chip-n { font-size: 12px; font-weight: 650; color: var(--text-3); }
+.mm-chip b { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 17px; font-weight: 700; color: var(--text); }
+.mm-chip-m { position: absolute; left: 50%; bottom: 4px; width: 14px; height: 3px; margin-left: -7px; border-radius: 2px; background: transparent; }
+.mm-chip.is-good .mm-chip-m { background: #f4f4f6; }
+.mm-chip.is-no .mm-chip-m { background: #e5262f; }
+[data-theme="light"] .mm-chip.is-good .mm-chip-m { background: #0b0b0c; }
+.mm-light:disabled { cursor: default; }
+.mm-light:disabled:active { transform: none; }
+.mm-fix, .mm-fix-keep { margin-top: 6px; min-height: 44px; }
+.mm-saved { margin: 14px 0 0; font-size: var(--fs-sm, 14px); font-weight: 650; color: var(--text-2); }
 .mm-result { margin-top: 14px; font-family: var(--font-display); font-stretch: 100%; font-size: 26px; font-weight: 750; letter-spacing: -0.02em; animation: uiFade var(--t-state) var(--ease-out-quint); }
 .mm-result.is-no { color: #ff6b70; }
 .mm-next { margin-top: 20px; max-width: 420px; }

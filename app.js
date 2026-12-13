@@ -5026,6 +5026,11 @@ const _OUTBOX_DISPATCH = {
   // a session note for the coach (persistAddNote, 8 Dec: a failed one was lost while the screen said "saved"). An
   // insert that landed but whose answer never came back meets its own id on the retry: that is a success.
   note:       (p) => DB.addNote(p).catch(e => { if (e && (e.code === '23505' || /duplicate key/i.test(e.message || ''))) return; throw e; }),
+  // editable meet attempts (13 Dec): a self-coached lifter's own plan, a meet result's correction (meetday.js), and a
+  // meet-mode result saved offline. A plan the server keeps on the device instead (not ready, put back) is not an error.
+  attemptPlan: (p) => DB.saveAttemptPlan(p.meetId, p.plan).then(r => { if (r && (r.ok || r.notReady || r.refused)) return; throw (r && r.error) || new Error('Attempt plan not saved'); }),
+  meetFix:    (p) => DB.correctMeetAttempt(p.dayId, p.lifterId, p.lift, p.n, p.kg, p.status).then(r => { if (r && r.ok) return; throw (r && r.error) || new Error('Correction not saved'); }),
+  meet:       (p) => DB.saveMeet(p),
 };
 function _readOutbox()  { try { return JSON.parse(localStorage.getItem(_OUTBOX_KEY) || '[]'); } catch (e) { return []; } }
 function _writeOutbox(q){ try { localStorage.setItem(_OUTBOX_KEY, JSON.stringify(q)); } catch (e) {} }

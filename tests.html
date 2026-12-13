@@ -13595,6 +13595,20 @@ group('a session, as they lifted it (sessionReview, WIDE-C15)');
     eq(sessionList(null, [], {}).done.length, 0);
     eq(reasonSessionDate({ type: 'overshoot', date: D1 }), D1); eq(reasonSessionDate({ type: 'quiet', date: D1 }), null); eq(reasonSessionDate({ type: 'first' }), null);
   });
+  test('editable meet attempts: a lifter\'s own plan keeps whose it is; meet mode reads it as theirs, not the coach\'s', () => {
+    const MP2 = window.MeetDay && MeetDay.pure;
+    eq(MP2.normalizePlan({ src: 'lifter', squat: [150, 157.5, 165] }).src, 'lifter');
+    eq(MP2.normalizePlan({ src: 'coach', squat: [150, 157.5, 165] }).src, undefined, 'only "lifter" is kept');
+    eq(MP2.normalizePlan({ squat: [150, 157.3, 7] }).squat.join(), '150,157.5,', 'on 0.5 kg, a number off the bar dropped');
+    resetState();
+    const d = _addDaysISO(todayISO(), 20);
+    seed({ meets: [{ id: 'm1', athleteId: 'a1', name: 'Open', date: d, status: 'planned', attemptPlan: { v: 1, src: 'lifter', squat: [150, 157.5, 165] } }] });
+    const own = MeetDay.lifterPlan('a1');
+    eq(own.own, true); eq(own.coach, false); eq(own.label, 'Your plan'); eq(own.lifts.squat.attempts[2], 165);
+    Store.update(st => { st.meets[0].attemptPlan = { v: 1, squat: [150, 157.5, 165] }; });
+    const co = MeetDay.lifterPlan('a1');
+    eq(co.coach, true); eq(co.own, false);
+  });
   test('sessionReview escapes nothing itself: the text is handed to the screens raw (they escape)', () => {
     const p = prog(); p.weeks[0].days[0].name = '<b>Day</b>';
     eq(sessionReview(p, [], { date: D1 }, {}).title, '<b>Day</b>');

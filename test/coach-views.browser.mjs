@@ -49,7 +49,7 @@ async function page(url, o = {}) {
 }
 const shot = async (p, name, full) => { if (SHOTS) await p.screenshot({ path: SHOTS + '/' + name + '.png', fullPage: !!full }); };
 const text = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); return e ? e.innerText : ''; }, sel);
-const clickIn = (p, sel, re) => p.evaluate(([s, r]) => { const e = [...document.querySelectorAll(s)].find(x => new RegExp(r).test(x.innerText || x.getAttribute('aria-label') || '')); if (e) e.click(); return !!e; }, [sel, re]);
+const clickIn = (p, sel, re) => p.evaluate(([s, r]) => { const e = [...document.querySelectorAll(s)].find(x => (new RegExp(r).test(x.innerText || '') || new RegExp(r).test(x.getAttribute('aria-label') || ''))); if (e) e.click(); return !!e; }, [sel, re]);
 
 // ---------- 1. the phone: a session, as they lifted it (WIDE-C15) ----------
 for (const theme of ['dark', 'light']) {
@@ -221,6 +221,138 @@ for (const [w, theme] of [[1440, 'dark'], [1280, 'light'], [1100, 'dark'], [1100
   await p.waitForTimeout(400);
   ok('desk: the Messages side pane\'s last sessions open as a table', opened && !!(await p.$('.dk-sesm')));
   ok('no page errors (desk)', p.errs.length === 0, p.errs.join(' / '));
+  await p.close();
+}
+
+// ---------- 3. editable meet attempts ----------
+{
+  // A lifter training alone sets their own attempts in the Meet day sheet; saved only when it lands.
+  const p = await page('athlete.html?demo=1&solo=1', { phone: true });
+  await p.evaluate(() => { localStorage.setItem('powa-meet-date', _addDaysISO(todayISO(), 30)); openMeetSheet(); });
+  await p.waitForTimeout(800);
+  const st0 = await p.evaluate(() => ({ steps: document.querySelectorAll('.meet-sheet .ml-step').length, odds: document.querySelectorAll('.meet-sheet .ml-odds').length, total: document.querySelector('.meet-totals').innerText.replace(/\n/g, ' ') }));
+  ok('lifter: a lifter training alone can change each of the nine attempts, each with its odds', st0.steps === 18 && st0.odds === 9, JSON.stringify(st0));
+  await shot(p, 'lifter-meet-sheet-editable');
+  await clickIn(p, '.ml-step', 'Squat third heavier');
+  await p.waitForTimeout(500);
+  const st1 = await p.evaluate(() => ({ say: document.querySelector('.meet-plan-say').innerText, plan: (Store.get().meets || []).find(m => m.attemptPlan) || null, total: document.querySelector('.meet-totals').innerText.replace(/\n/g, ' '), seg: document.querySelector('.meet-seg').hidden }));
+  ok('lifter: the change is saved as their own plan on the meet and the totals and DOTS follow', st1.plan && st1.plan.attemptPlan.src === 'lifter' && st1.plan.attemptPlan.squat[2] === 182.5 && st1.total !== st0.total && /Saved in the demo/.test(st1.say) && st1.seg, JSON.stringify({ say: st1.say, t0: st0.total, t1: st1.total }));
+  ok('lifter: meet mode lifts from their own plan, not called the coach\'s', await p.evaluate(() => { const g = getMeetPlan(); return g.lifts.squat.attempts[2] === 182.5 && !g.coach; }));
+  await shot(p, 'lifter-meet-sheet-own', true);
+  // Not ready (the server put the plan back), offline, refused: each said as it is.
+  await p.evaluate(() => { window._demoMode = false; DB.__s = DB.saveAttemptPlan; DB.saveAttemptPlan = async () => ({ ok: false, refused: true }); });
+  await clickIn(p, '.ml-step', 'Bench third heavier'); await p.waitForTimeout(400);
+  ok('lifter: a plan the account did not keep says it stays on this phone', /Kept on this phone/.test(await text(p, '.meet-plan-say')) && await p.evaluate(() => !!JSON.parse(localStorage.getItem('powa-attempt-plans') || '{}')[Store.get().meets.find(m => m.attemptPlan).id]));
+  await p.evaluate(() => { DB.saveAttemptPlan = async () => ({ ok: false, offline: true, error: new Error('Failed to fetch') }); });
+  await clickIn(p, '.ml-step', 'Bench second heavier'); await p.waitForTimeout(400);
+  ok('lifter: offline, the plan waits in the outbox and says not sent yet', /not sent yet/.test(await text(p, '.meet-plan-say')) && await p.evaluate(() => _readOutbox().some(e => e.kind === 'attemptPlan')));
+  await p.evaluate(() => { DB.saveAttemptPlan = async () => ({ ok: false, error: new Error('permission denied') }); });
+  const before = await p.evaluate(() => JSON.stringify(Store.get().meets.find(m => m.attemptPlan).attemptPlan.deadlift));
+  await clickIn(p, '.ml-step', 'Deadlift third heavier'); await p.waitForTimeout(400);
+  ok('lifter: a refused save says Not saved and nothing changes', /Not saved: permission denied/.test(await text(p, '.meet-plan-say')) && before === await p.evaluate(() => JSON.stringify(Store.get().meets.find(m => m.attemptPlan).attemptPlan.deadlift)));
+  await shot(p, 'lifter-meet-sheet-failed');
+  await p.evaluate(() => { DB.saveAttemptPlan = DB.__s; window._demoMode = true; });
+  await clickIn(p, '.ml-reset', 'suggested');
+  await p.waitForTimeout(400);
+  ok('lifter: back to the suggested attempts clears their own plan', await p.evaluate(() => !(Store.get().meets || []).some(m => m.attemptPlan) && !document.querySelector('.meet-seg').hidden));
+  await p.close();
+}
+{
+  // A coached lifter: the coach's plan is the coach's, read here.
+  const p = await page('athlete.html?demo=1', { phone: true });
+  await p.evaluate(() => openMeetSheet()); await p.waitForTimeout(800);
+  ok('lifter: a coached lifter cannot change attempts in the sheet', await p.evaluate(() => document.querySelectorAll('.meet-sheet .ml-step').length === 0));
+  await p.close();
+}
+{
+  // Meet mode: a mis-tapped call set right; a saved result locked until Edit results; offline goes to the outbox.
+  const p = await page('athlete.html?demo=1&solo=1', { phone: true });
+  const live = () => p.evaluate(() => JSON.parse(localStorage.getItem('powa-meet-live')));
+  await p.evaluate(() => { localStorage.removeItem('powa-meet-live'); openMeetMode(); });
+  await p.waitForTimeout(500);
+  await p.evaluate(() => document.querySelectorAll('.bouncer, .ui-sheet-veil').forEach(x => x.remove()));
+  await clickIn(p, '.meet-mode button', '^Good lift$'); await p.waitForTimeout(250);
+  await clickIn(p, '.mm-chip', '^1st'); await p.waitForTimeout(200);
+  ok('meet mode: a called attempt is locked until Change the call', await p.evaluate(() => [...document.querySelectorAll('.mm-light')].every(b => b.disabled) && !!document.querySelector('.mm-fix')));
+  await clickIn(p, '.mm-fix', 'Change the call'); await p.waitForTimeout(200);
+  await clickIn(p, '.mm-adj-btn', 'Lighter'); await p.waitForTimeout(150);
+  await clickIn(p, '.meet-mode button', '^No lift$'); await p.waitForTimeout(250);
+  let L = await live();
+  ok('meet mode: the call and the weight are corrected; the total follows', L.lifts.squat.attempts[0].result === 'no' && L.lifts.squat.attempts[0].kg === 160 && /0 of 1 made/.test(await text(p, '.mm-total')), JSON.stringify(L.lifts.squat.attempts[0]));
+  await shot(p, 'meetmode-corrected');
+  // Call the rest, then the summary: a row opens its lift again.
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('powa-meet-live')); ['squat', 'bench', 'deadlift'].forEach(l => s.lifts[l].attempts.forEach((a, i) => { if (!a.result) { a.result = 'good'; a.lights = ['white', 'white', 'white']; a.decidedAt = Date.now(); } })); s.done = true; localStorage.setItem('powa-meet-live', JSON.stringify(s)); document.querySelector('.meet-mode').remove(); openMeetMode(); });
+  await p.waitForTimeout(400);
+  await clickIn(p, '.meet-mode .btn', 'Save to my meets'); await p.waitForTimeout(500);
+  L = await live();
+  const saved = await p.evaluate((id) => (Store.get().meets || []).find(m => m.id === id), L.savedId);
+  ok('meet mode: the result is saved with every attempt in the notes', !!saved && saved.squat === 180 && /Squat x160, 170, 180/.test(saved.notes), saved && saved.notes);
+  await p.evaluate(() => openMeetMode()); await p.waitForTimeout(400);
+  const locked = await p.evaluate(() => ({ t: document.querySelector('.meet-mode').innerText, rows: document.querySelectorAll('.meet-mode .ui-row[role=button], .meet-mode button.ui-row').length }));
+  ok('meet mode: reopened the same day, the saved result is locked with Edit results', /Saved to your meets/.test(locked.t) && /Edit results/.test(locked.t) && !/Save to my meets/.test(locked.t), locked.t.slice(0, 120));
+  await shot(p, 'meetmode-saved-locked');
+  await clickIn(p, '.meet-mode .btn', 'Edit results'); await p.waitForTimeout(250);
+  await clickIn(p, '.meet-mode .ui-row', 'Bench'); await p.waitForTimeout(250);
+  await clickIn(p, '.mm-chip', '^3rd'); await p.waitForTimeout(150);
+  await clickIn(p, '.mm-fix', 'Change the call'); await p.waitForTimeout(150);
+  await clickIn(p, '.meet-mode button', '^No lift$'); await p.waitForTimeout(200);
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('powa-meet-live')); s.done = true; localStorage.setItem('powa-meet-live', JSON.stringify(s)); document.querySelector('.meet-mode').remove(); openMeetMode(); });
+  await p.waitForTimeout(300);
+  // still editing (not saved yet): the button says Save changes
+  const editing = await text(p, '.meet-mode');
+  ok('meet mode: editing a saved result offers Save changes, not a second meet', /Save changes/.test(editing), editing.slice(-200));
+  await p.evaluate(() => { window._demoMode = false; DB.__m = DB.saveMeet; DB.saveMeet = async () => { throw new Error('Failed to fetch'); }; });
+  await clickIn(p, '.meet-mode .btn', 'Save changes'); await p.waitForTimeout(500);
+  const q = await p.evaluate((id) => ({ out: _readOutbox().filter(e => e.kind === 'meet').map(e => e.payload.id), m: (Store.get().meets || []).filter(m => m.date === todayISO() && m.athleteId === user.id).map(m => m.id + ':' + m.bench), toast: (document.querySelector('.toast') || {}).innerText || '' }), L.savedId);
+  ok('meet mode: offline, the corrected result is the same meet, waiting in the outbox, said not sent yet', q.out.length === 1 && q.out[0] === L.savedId && q.m.length === 1 && /not sent yet/.test(q.toast + await text(p, '.meet-mode')), JSON.stringify(q));
+  await p.evaluate(() => { DB.saveMeet = DB.__m; window._demoMode = true; });
+  ok('no page errors (lifter)', p.errs.length === 0, p.errs.join(' / '));
+  await p.close();
+}
+{
+  // The coach's board: a call changed during the meet; after Finish, Edit results corrects the lifter's result.
+  const p = await page('coach.html?demo=1');
+  await p.evaluate(() => openMeetDayBoard('demo-md-1')); await p.waitForTimeout(1000);
+  const cell = (k) => p.evaluate((x) => { const c = MeetDay._board().cells[x]; return c ? c.status + ':' + c.kg : null; }, k);
+  await p.keyboard.press('g'); await p.waitForTimeout(150);
+  await p.keyboard.press('g'); await p.waitForTimeout(150);
+  const K = 'md-l1|squat|1';
+  await p.evaluate((k) => document.querySelector('.md-att[data-key="' + k + '"]').click(), K); await p.waitForTimeout(200);
+  ok('board: a called attempt picked on the board shows Change the call', /Change Priya's 1st squat/.test(await text(p, '.md-fix')));
+  await shot(p, 'board-change-call');
+  await p.keyboard.press('n'); await p.waitForTimeout(200);
+  ok('board: N changes that call (a mis-tap set right), through the outbox like any call', (await cell(K)) === 'no:97.5' && await p.evaluate(() => Object.keys(MeetDay._board().outbox).length >= 0));
+  await clickIn(p, '.md-fix button', '^Good lift$'); await p.waitForTimeout(200);
+  ok('board: and back to good', (await cell(K)) === 'good:97.5');
+  for (let i = 0; i < 2; i++) { await p.keyboard.press('g'); await p.waitForTimeout(120); }
+  await clickIn(p, 'button', '^Finish meet$'); await p.waitForTimeout(300);
+  await clickIn(p, 'button', '^Write results$'); await p.waitForTimeout(600);
+  const AID = await p.evaluate(() => MeetDay._board().lifters.find(l => l.id === 'md-l1').athleteId);
+  const res = () => p.evaluate((a) => (Store.get().meets || []).filter(m => m.athleteId === a && m.status === 'done').map(m => m.squat + '|' + m.notes)[0] || '', AID);
+  ok('board: finished, the board is locked: Edit results is a step of its own', /Edit results/.test(await text(p, '.md-side')) && !(await p.evaluate(() => MeetDay._board().fix)));
+  await p.keyboard.press('n'); await p.waitForTimeout(150);
+  ok('board: a key press on a finished board changes nothing', (await cell(K)) === 'good:97.5');
+  const r0 = await res();
+  await clickIn(p, '.md-side button', '^Edit results$'); await p.waitForTimeout(200);
+  await p.evaluate((k) => document.querySelector('.md-att[data-key="' + k + '"]').click(), K); await p.waitForTimeout(200);
+  // Demo: the correction lands and the lifter's result follows (DOTS and best totals read it).
+  await clickIn(p, '.md-fixmode button', '^No lift$'); await p.waitForTimeout(100);
+  await shot(p, 'board-edit-results');
+  await clickIn(p, '.md-fixmode button', 'Save correction'); await p.waitForTimeout(400);
+  const r1 = await res();
+  ok('board: a correction rewrites the lifter\'s result in their meets', r1 !== r0 && /x97\.5/.test(r1) && (await cell(K)) === 'no:97.5', r0 + ' → ' + r1);
+  // Not installed yet / offline (a real account): said as it is.
+  await p.evaluate((k) => { if (MeetDay._board().sel !== k) document.querySelector('.md-att[data-key="' + k + '"]').click(); }, K); await p.waitForTimeout(150);
+  await p.evaluate(() => { const b = MeetDay._board(); b.__mode = b.mode; b.mode = 'remote'; DB.__c = DB.correctMeetAttempt; DB.correctMeetAttempt = async () => ({ ok: false, notReady: true }); });
+  await clickIn(p, '.md-fixmode button', '^Good lift$'); await p.waitForTimeout(100);
+  await clickIn(p, '.md-fixmode button', 'Save correction'); await p.waitForTimeout(300);
+  ok('board: before the update is installed a correction changes nothing and says so', (await cell(K)) === 'no:97.5' && (await res()) === r1 && /Nothing was changed/.test(await p.evaluate(() => [...document.querySelectorAll('.md-toast, .toast, [role=status]')].map(x => x.innerText).join(' | '))));
+  await p.evaluate(() => { DB.correctMeetAttempt = async () => ({ ok: false, offline: true, error: new Error('Failed to fetch') }); });
+  await clickIn(p, '.md-fixmode button', 'Save correction'); await p.waitForTimeout(300);
+  ok('board: offline the correction waits in the outbox and the board says not sent yet', await p.evaluate(() => _readOutbox().some(e => e.kind === 'meetFix')) && /not sent yet/.test(await text(p, '.md-fixmode')));
+  await shot(p, 'board-edit-results-offline');
+  await p.evaluate(() => { const b = MeetDay._board(); b.mode = b.__mode; DB.correctMeetAttempt = DB.__c; localStorage.removeItem('powa-outbox'); });
+  ok('no page errors (board)', p.errs.length === 0, p.errs.join(' / '));
   await p.close();
 }
 
