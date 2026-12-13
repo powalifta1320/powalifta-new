@@ -449,6 +449,23 @@ with checks(n, migration, applied) as (values
         and has_function_privilege('authenticated', 'public.correct_meet_day_attempt(uuid, uuid, text, integer, numeric, text)', 'execute')
         and not has_function_privilege('anon', 'public.correct_meet_day_attempt(uuid, uuid, text, integer, numeric, text)', 'execute')
         and exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = 'meets_attempt_plan_guard'
-          and p.prosrc like '%meet_plan_is_mine%'))
+          and p.prosrc like '%meet_plan_is_mine%')),
+  (108, 'migration-referrals-2026-12-13.sql  (D11: the admin checks each referral and approves each reward before any plan is given; the referrer reads first names and states only; after the two referral files and the payments file)',
+        case when to_regprocedure('public.admin_referrals()') is not null and to_regprocedure('public.my_referral_status()') is not null
+             then exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'referrals' and column_name = 'review_status')
+                  and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'referral_reward_claims' and column_name = 'prior_plan')
+                  and to_regprocedure('public.admin_referral_reward_decide(uuid,text,text)') is not null
+                  and to_regprocedure('public.admin_referral_reward_revoke(uuid,text)') is not null
+                  and not has_table_privilege('authenticated', 'public.referrals', 'select')
+                  and not has_table_privilege('authenticated', 'public.referral_reward_claims', 'select')
+                  and not has_function_privilege('anon', 'public.my_referral_status()', 'execute')
+                  and not has_function_privilege('authenticated', 'public.powa_referral_facts()', 'execute')
+             else false end),
+  (111, 'migration-apple-sandbox-grants-2026-12-13.sql  (D8: which coach plans came from a free Apple test purchase; apple-iap writes it, admins read it; then row 60 again)',
+        case when to_regclass('public.apple_sandbox_grants') is not null
+             then exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'apple_sandbox_grants' and policyname = 'apple_sandbox_grants_select')
+                  and not has_table_privilege('anon', 'public.apple_sandbox_grants', 'select')
+                  and not has_table_privilege('authenticated', 'public.apple_sandbox_grants', 'insert')
+             else false end)
 )
 select n, migration, applied from checks order by n;

@@ -5,6 +5,22 @@
    the lifter to a human. Edit the answers here; the matcher lives in ai-chat.js. */
 window.POWA_SUPPORT_KB = [
  {
+  "id": "referrals",
+  "q": "How do referrals and referral rewards work?",
+  "t": [
+   "refer",
+   "referral",
+   "referral link",
+   "referral reward",
+   "invite a coach",
+   "refer a coach",
+   "refer a lifter",
+   "free months referral"
+  ],
+  "a": "Settings → Refer a lifter has your own link. Everyone who signs up through it shows up there with their first name and a status: Joined, Waiting for review, Counted or Not counted. A referral counts once we have checked the person is a real coach using POWALIFTA with their lifters (a coach account, email confirmed, at least 14 days old, at least 2 lifters who logged a set in the last 30 days). Rewards are reached by counted referrals, and every reward is reviewed before it is granted: you see it as Waiting for review, then Approved (with its end date) or Not approved. If you already pay for a plan, your paid plan stays as it is and the reward is kept for you.",
+  "app": "Settings → Refer a lifter has your own link. Everyone who signs up through it shows up there with their first name and a status: Joined, Waiting for review, Counted or Not counted. A referral counts once we have checked the person is a real coach using POWALIFTA with their lifters."
+ },
+ {
   "id": "what-is-powalifta",
   "q": "What is POWALIFTA?",
   "t": [

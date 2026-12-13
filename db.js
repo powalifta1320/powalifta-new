@@ -2298,8 +2298,31 @@ const DB = {
   },
 
   // ---------- REFERRALS ----------
-  // RLS returns only rows where the current user is the referrer (or referred).
+  // >>> D11 REFERRALS (13 Dec 2026, sql/migration-referrals-2026-12-13.sql): the referrer reads my_referral_status()
+  // (first name, when, one status word: joined / qualified / approved / not_counted) and my_referral_rewards() (each
+  // reward's state, never the admin's notes). Direct reads of the two tables are taken away by that file; before it
+  // runs, the old reads below answer (every referral 'joined', every claim as stored).
   async listMyReferrals(userId) {
+    const rpc = await sb.rpc('my_referral_status');
+    if (!rpc.error) return (rpc.data || []).map(r => ({ referredName: r.first_name || 'Someone', status: r.status || 'joined',
+      createdAt: r.joined_at ? new Date(r.joined_at).getTime() : Date.now() }));
+    if (!_isNotReady(rpc.error)) { console.warn('listMyReferrals', rpc.error); return []; }
+    return this._listMyReferralsOld(userId);
+  },
+  async listMyRewardClaims(userId) {
+    const rpc = await sb.rpc('my_referral_rewards');
+    if (!rpc.error) return (rpc.data || []).map(r => ({ tierAt: r.tier_at, status: r.status || 'requested', outcome: r.outcome || null,
+      grantedUntil: r.granted_until || null, seen: r.seen !== false, approvedCount: Number(r.approved_count) || 0 }));
+    if (!_isNotReady(rpc.error)) { console.warn('listMyRewardClaims', rpc.error); return []; }
+    return this._listMyRewardClaimsOld(userId);
+  },
+  async markReferralRewardsSeen() {
+    const { error } = await sb.rpc('my_referral_rewards_seen');
+    if (error && !_isNotReady(error)) console.warn('markReferralRewardsSeen', error);
+  },
+  // <<< D11 REFERRALS
+  // RLS returns only rows where the current user is the referrer (or referred).
+  async _listMyReferralsOld(userId) {
     const { data, error } = await sb.from('referrals')
       .select('*').in('referrer_id', [userId])
       .order('created_at', { ascending: false });
@@ -2317,8 +2340,8 @@ const DB = {
       .in('id', [userId]);
     if (error) throw error;
   },
-  // Reward claims the current user has already made (RLS: own rows only).
-  async listMyRewardClaims(userId) {
+  // Reward claims the current user has already made (RLS: own rows only). Before the 13 Dec file only.
+  async _listMyRewardClaimsOld(userId) {
     const { data, error } = await sb.from('referral_reward_claims')
       .select('*').in('user_id', [userId])
       .order('tier_at', { ascending: true });

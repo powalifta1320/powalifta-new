@@ -60,6 +60,27 @@
   border: 1px solid rgba(255,45,63,0.22);
   letter-spacing: 0.02em;
 }
+/* D11 Referrals tab (admin-referrals.js) */
+.ref-adm-rule { padding: 14px 18px; margin: 0 0 22px; border-radius: var(--r-md); background: var(--bg-1); border: 1px solid var(--line); }
+.ref-adm-rule-text { margin: 0 0 6px; font-size: 1rem; line-height: 1.5; color: var(--text); }
+.ref-adm-sec { margin: 0 0 26px; }
+.ref-adm-title { font-size: 1.15rem; font-weight: 700; margin: 0 0 10px; color: var(--text); }
+.ref-adm-reward, .ref-adm-person { padding: 12px 14px; border-radius: var(--r-sm); background: var(--bg-2); margin: 0 0 8px; }
+.ref-adm-reward { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.ref-adm-reward-main { flex: 1 1 280px; min-width: 0; }
+.ref-adm-line { color: var(--text); overflow-wrap: anywhere; margin: 0 0 4px; }
+.ref-adm-acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+.ref-adm-reward > .ref-adm-acts { flex: 0 1 520px; margin-top: 0; }
+.ref-adm-note { flex: 1 1 200px; min-width: 0; width: auto; }
+.ref-adm-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 8px 0; font-size: 0.88rem; }
+.ref-adm-facts dt { color: var(--text-3); }
+.ref-adm-facts dd { margin: 0; color: var(--text-2); overflow-wrap: anywhere; }
+.ref-adm-hint { font-size: 0.88rem; color: var(--text-2); }
+.ref-adm-hint.is-ok { color: var(--ok); }
+.ref-adm-flags { font-size: 0.88rem; color: var(--gold); margin-top: 4px; }
+#refAdmBody .ref-adm-sec { margin-top: 20px; }
+/* D8: where a coach's plan comes from (under the plan picker); Sandbox = a free Apple test purchase. */
+.plan-src.is-sandbox { color: var(--gold); font-weight: 600; }
 /* Clubs tab + club detail modal */
 .cd-sec { margin-top: 24px; }
 .cd-sec-title { display: flex; align-items: baseline; gap: 8px; font-weight: 700; font-size: 1.15rem; color: var(--text); margin-bottom: 10px; }
@@ -129,6 +150,7 @@
     <button class="sidebar-tab" data-tab="marketplace" id="tab-marketplace"></button>
     <button class="sidebar-tab" data-tab="lifters" id="tab-lifters"></button>
     <button class="sidebar-tab" data-tab="payouts" id="tab-payouts"></button>
+    <button class="sidebar-tab" data-tab="referrals" id="tab-referrals"></button>
     <button class="sidebar-tab" data-tab="clubs" id="tab-clubs"></button>
     <button class="sidebar-tab" data-tab="reports" id="tab-reports"></button>
     <button class="sidebar-tab" data-tab="feedback" id="tab-feedback"></button>
@@ -193,6 +215,13 @@
     <section data-pane="payouts" class="hidden">
       <div class="dash-header"><div><h2>Payouts</h2><p class="dim text-sm">Coaches keep 80% per sale (of what is left after Apple's cut for a sale in the iPhone app). Pay them out monthly via Wise / Stripe / bank, then mark sales as paid here.</p></div></div>
       <div id="payoutsArea"></div>
+    </section>
+
+    <!-- D11 (13 Dec 2026): referrals checked by the admin, rewards only after approval (admin-referrals.js). -->
+    <section data-pane="referrals" class="hidden">
+      <div class="dash-header"><div><h2>Referrals</h2><p class="dim text-sm">Who joined through whose link, whether they are real coaches, and the rewards waiting for you.</p></div></div>
+      <input class="admin-search" id="searchReferrals" placeholder="Search referrers by name or email…">
+      <div id="referralsArea"></div>
     </section>
 
     <section data-pane="clubs" class="hidden">
@@ -326,6 +355,7 @@
 <script src="feedback.js"></script>
 <script src="train-like.js"></script><!-- TRAIN LIKE: the lifter photo / silhouette and the sale split (window.TrainLike) -->
 <script src="admin-train-like.js"></script><!-- TRAIN LIKE: Lifters, New / Edit listing, the lifters in Payouts (window.AdminTL) -->
+<script src="admin-referrals.js"></script><!-- D11 REFERRALS: the Referrals tab (window.AdminRef) -->
 <script>
 let user;
 let cache = { profiles: [], invites: [], programs: [], logs: [], bw: [], goals: [] };
@@ -355,6 +385,7 @@ bootstrap('coach', async () => {
   setLbl('tab-marketplace', ICONS.bar, 'Marketplace');
   setLbl('tab-lifters', ICONS.user, 'Lifters');
   setLbl('tab-payouts', ICONS.trophy, 'Payouts');
+  setLbl('tab-referrals', ICONS.athletes, 'Referrals');
   setLbl('tab-clubs', ICONS.athletes, 'Clubs');
   setLbl('tab-reports', ICONS.note, 'Club reports');
   setLbl('tab-feedback', ICONS.chat, 'Feedback');
@@ -377,6 +408,7 @@ bootstrap('coach', async () => {
       if (t === 'marketplace') renderAdminMarketplace();
       if (t === 'lifters') AdminTL.renderLifters();
       if (t === 'payouts') renderAdminPayouts();
+      if (t === 'referrals') AdminRef.render();
       if (t === 'errors') loadClientErrors();
       if (t === 'clubs') loadClubsAdmin();
       if (t === 'reports') loadClubReports();
@@ -392,6 +424,7 @@ bootstrap('coach', async () => {
   document.getElementById('searchInvites').addEventListener('input', renderInvites);
   document.getElementById('searchErrors').addEventListener('input', renderClientErrors);
   document.getElementById('searchClubs').addEventListener('input', renderClubsAdmin);
+  document.getElementById('searchReferrals').addEventListener('input', () => AdminRef.render());
   // Feedback: the filters and Refresh.
   document.querySelectorAll('[data-fb-kind], [data-fb-status]').forEach(b => b.addEventListener('click', () => {
     if (b.dataset.fbKind) fbAdm.kind = b.dataset.fbKind; else fbAdm.status = b.dataset.fbStatus;
@@ -410,7 +443,8 @@ bootstrap('coach', async () => {
       DB.listAllGoals(),
       DB.listAllMarketplaceProgramsAdmin().catch(() => []),
       DB.listAllSalesAdmin().catch(() => []),
-      AdminTL.load().catch(() => [])   // the featured lifters: names on listings and in Payouts
+      AdminTL.load().catch(() => []),   // the featured lifters: names on listings and in Payouts
+      loadSandboxGrants()               // D8: plans that came from a free Apple test purchase
     ]);
     cache = { profiles, invites, programs, logs, bw, goals, marketplace: mp, sales };
     renderOverview();
@@ -423,6 +457,26 @@ bootstrap('coach', async () => {
 });
 
 function profileById(id) { return cache.profiles.find(p => p.id === id); }
+
+// D8 (13 Dec 2026): Apple Sandbox grants (sql/migration-apple-sandbox-grants-2026-12-13.sql, written by apple-iap only for
+// APPLE_SANDBOX_UIDS accounts). A plan is "Sandbox" while the coach's Apple original transaction id is one of these.
+// Before the migration runs (or on any error) the set is empty and nothing is marked.
+let sandboxTxnIds = new Set();
+async function loadSandboxGrants() {
+  try {
+    const { data, error } = await sb.from('apple_sandbox_grants').select('original_transaction_id');
+    if (!error && Array.isArray(data)) sandboxTxnIds = new Set(data.map(r => String(r.original_transaction_id)));
+  } catch (e) { /* not there yet */ }
+  return sandboxTxnIds;
+}
+// Who pays for this plan, in plain words. Pure apart from the set above.
+function planSource(p) {
+  const tier = p.subscription_tier || 'free';
+  if (tier === 'free') return '';
+  if (p.billing_provider === 'apple') return p.apple_original_transaction_id && sandboxTxnIds.has(String(p.apple_original_transaction_id)) ? 'Sandbox (Apple test, unpaid)' : 'App Store';
+  if (p.billing_provider === 'ls') return 'Web (Lemon Squeezy)';
+  return 'Free gift (admin)';
+}
 function nameById(id) { const p = profileById(id); return p ? p.name : '–'; }
 
 // #31 — Growth & revenue card at the top of the Overview. All figures come from
@@ -595,6 +649,8 @@ function renderCoaches() {
       planSelect.appendChild(opt);
     });
     planCell.appendChild(planSelect);
+    const src = planSource(c);
+    if (src) planCell.appendChild(el('div', { class: 'text-xs ' + (/^Sandbox/.test(src) ? 'plan-src is-sandbox' : 'dim plan-src'), style: 'margin-top:4px' }, src));
     tr.appendChild(nameCell);
     tr.appendChild(emailCell);
     tr.appendChild(planCell);

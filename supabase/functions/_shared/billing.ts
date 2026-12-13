@@ -68,11 +68,14 @@ export function appleLive(profile: any, now = Date.now()): boolean {
 }
 
 // The accounts a Sandbox (free: TestFlight, App Review, Xcode) Apple transaction may give a plan
-// to: APPLE_SANDBOX_UIDS, comma-separated user ids. Unset = every account, as before (so App
-// Review's test purchase always unlocks the plan); set it to limit Sandbox grants to the App Review
-// demo coach and the owner's test accounts. A Sandbox plan lapses on its own: its period ends fast.
+// to: APPLE_SANDBOX_UIDS, comma-separated user ids. D8 (owner, 13 Dec 2026: "yes, for the review
+// account only"): unset or empty = NOBODY. Before 13 Dec an unset list let every account's
+// Sandbox purchase switch a real plan on for free, which contradicted apple-iap's own header.
+// Set it to the App Review demo coach's id (and the owner's own test accounts, if wanted).
+// A Sandbox plan lapses on its own: its period ends fast. apple-iap logs each Sandbox grant in
+// apple_sandbox_grants so admin.html can mark the plan "Sandbox".
 export function sandboxAllowed(uid: string, list = Deno.env.get("APPLE_SANDBOX_UIDS") ?? ""): boolean {
   const ids = list.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
-  if (!ids.length) return true;
+  if (!ids.length) return false;
   return ids.includes(String(uid).toLowerCase());
 }
