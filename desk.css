@@ -3387,3 +3387,13 @@ html.desk body.powa-app .dk-sesm-tbl tbody td { background: none; }
 html.desk body.powa-app .dk-sesm-tbl tbody tr.dk-sesm-r:hover > * { background: var(--dk-hover); }
 html.desk body.powa-app .dk-sesm-tbl tbody tr:last-child > * { border-bottom: 0; }
 html.desk body.powa-app .dk-sesm-tbl tbody th.is-set { font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+
+/* ===== D24 (owner, 13 Dec 2026: one body size): Meets, Teams and Messages set their body text in 15 px like Today,
+   Lifters, Clients and Settings (--fs-3). Meta (dates, counts, column heads, tabs, buttons) stays --fs-1/--fs-2,
+   as it does on Today. ===== */
+html.desk section[data-pane="meets"] .md-screen :is(.md-meet-season, .md-meet-meta, .md-meet-who, .md-meet-plans, .md-today-txt small, .md-screen-sub, .md-sub) { font-size: var(--fs-3); line-height: 1.4; }
+html.desk section[data-pane="teams"] :is(.ds-tlist-note, .ds-sec-sub, .ds-note, .ds-loads .ds-sec-sub, .dp-sub, .dp-rest, .dp-lline) { font-size: var(--fs-3); line-height: 1.4; }
+html.desk #messagesArea .dk-msg-prev { font-size: var(--fs-3); line-height: 1.4; }
+/* Messages' side pane: a session's date never breaks over two lines ("Nov / 30" at 1280). */
+html.desk .dk-ses-row { grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--s-3); }
+html.desk .dk-ses-date { white-space: nowrap; min-width: 44px; }
