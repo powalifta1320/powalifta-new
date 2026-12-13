@@ -4763,6 +4763,8 @@ function dkMeetSeasonActs(host) {
 function dkPbNow(prog, starts) {
   var n = (prog.weeks || []).length;
   if (!n) return { now: -1, sel: 0 };
+  // D21 (invite programs): a block waiting on an invite has no "this week" until the lifter joins and it gets a date.
+  if (typeof isInviteAid === 'function' && isInviteAid(prog.athleteId) && !starts[0]) return { now: -1, sel: 0 };
   var t = todayISO();
   if (starts[0]) {
     if (t < starts[0]) return { now: -1, sel: 0 };

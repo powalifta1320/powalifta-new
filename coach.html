@@ -2423,6 +2423,49 @@ function openInviteProgramStart(code) {
     }
   }, { cls: 'ip-sheet' });
 }
+// D21 (coach decisions, 13 Dec 2026; invite-program's open risk): a coach's tab left open when the lifter joins. The
+// next save of the draft is refused (the invite is used, its program landed); instead of only saying so, the page finds
+// where it went (the landed note, the roster), carries the coach's latest edit over to the lifter's own program through
+// saveProgramNow (saved, queued or refused, said as it is), drops the draft and, if the editor was on it, opens the
+// lifter's block. → { why } when it handled it, null when it wasn't a landing (revoked, ran out, not read: the old words).
+async function inviteGoneRefresh(prog) {
+  if (window._demoMode || !prog || !isInviteAid(prog.athleteId) || !window.DB || typeof DB.listInviteDrafts !== 'function') return null;
+  const code = inviteAidCode(prog.athleteId);
+  const r = await DB.listInviteDrafts().catch(() => null);
+  const landed = r && r.ready && (r.landed || []).find(x => x.code === code);
+  if (!landed || !landed.athleteId) return null;
+  try { await reloadRoster(); } catch (e) {}
+  let real = (Store.get().programs || []).find(p => p.athleteId === landed.athleteId);
+  if (!real && landed.programId && DB.getProgramRow) {
+    const row = await DB.getProgramRow(landed.programId).catch(() => null);
+    if (row) { if (DB.rememberProgramBase) DB.rememberProgramBase(row); Store.update(s => { s.programs = (s.programs || []).filter(p => p.athleteId !== row.athleteId).concat([row]); }); real = row; }
+  }
+  const a = (Store.get().athletes || []).find(y => y.id === landed.athleteId);
+  const who = String((a && a.name) || landed.lifterName || 'Your lifter').trim().split(/\s+/)[0];
+  Store.update(s => { s.programs = (s.programs || []).filter(p => p.athleteId !== prog.athleteId); s.inviteLanded = (s.inviteLanded || []).filter(x => x.code !== code); });
+  try { DB.inviteProgramSeen(code); } catch (e) {}
+  let why;
+  if (real && real.coachId === user.id) {
+    // The lifter's copy is the draft as it was when they joined; the coach's newer edit goes on top of it (every set's
+    // fields come with the weeks as written).
+    Store.update(s => { const p = (s.programs || []).find(x => x.id === real.id); if (p) { p.weeks = JSON.parse(JSON.stringify(prog.weeks || [])); p.name = prog.name || p.name; if (prog.maxes) p.maxes = prog.maxes; if (prog.setFields) p.setFields = prog.setFields; } });
+    const live = (Store.get().programs || []).find(x => x.id === real.id);
+    const sv = await saveProgramNow(live);
+    why = sv.ok ? who + ' joined while you were writing: the program is theirs now, with your latest edit.'
+      : sv.queued ? who + ' joined while you were writing: the program is theirs now. Your latest edit is saved on this device and goes up when you’re back online.'
+      : who + ' joined while you were writing: the program is theirs now, but your latest edit wasn’t saved: ' + (sv.why || 'the server said no') + '.';
+  } else {
+    why = who + ' joined and has the program as it was when they joined. Your latest edit wasn’t saved there.';
+  }
+  toast(why, 8000);
+  // The editor that was on the draft opens the lifter's block (laptop), or the phone's builder for them.
+  try {
+    const onDraft = (window.DeskProgram && DeskProgram.currentAid && DeskProgram.currentAid() === prog.athleteId) || ((document.getElementById('progAthlete') || {}).value === prog.athleteId);
+    if (onDraft && typeof openAthleteProgram === 'function') openAthleteProgram(landed.athleteId);
+  } catch (e) {}
+  return { why };
+}
+window.inviteGoneRefresh = inviteGoneRefresh;
 // What landed since the coach last looked: "Sam joined and has your program", once (the server keeps it until told).
 function tellInvitesLanded() {
   const list = (Store.get().inviteLanded || []);
@@ -5459,9 +5502,16 @@ function openTemplateReview(tpl, ids, opts) {
   // D22 (owner, 13 Dec 2026): only squat, bench, deadlift and their variants are worked out; accessories keep the
   // kilos as written. Said in one plain line, under the lead.
   try { if (!ai && TemplateFit.hasAccKg && TemplateFit.hasAccKg(tpl.payload.weeks)) accLine = el('p', { class: 'tf-acc ' + (desk ? 'ds-pv-sub' : 'ui-sheet-sub') }, 'Accessories keep the kilos you wrote. Only squat, bench, deadlift and their variants are worked out for ' + (ids.length === 1 ? who : 'each lifter') + '.'); } catch (e) { accLine = null; }
-  // WALK2-F4: the block starts on a date (default the coming Monday), so its weeks have dates and any day can be put on
-  // one. The coach can change it here; nothing is sent before Send.
-  let startsOn = nextMondayISO(todayISO());
+  // WALK2-F4: the block starts on a date, so its weeks have dates and any day can be put on one. D26 (the owner, 13 Dec
+  // 2026): by default each lifter's next training day (their intake's days, nextTrainingDayISO), else the coming Monday.
+  // Shown on each lifter's card and changeable there; nothing is sent before Send. An invited lifter's program gets its
+  // date when it lands (the server, row 110), so none is asked here.
+  const startOf = {}, startWhy = {};
+  ids.forEach(aid => {
+    const days = isInviteAid(aid) ? null : lifterTrainingDays(aid);
+    startOf[aid] = nextTrainingDayISO(days, todayISO());
+    startWhy[aid] = days ? 'their next training day (' + days.join(', ') + ')' : 'the coming Monday (no training days in their intake yet)';
+  });
   const body = el('div', { class: 'tf-body' });
   const lead = el('p', { class: desk ? 'ds-pv-sub' : 'ui-sheet-sub' });
   const paint = () => {
@@ -5472,12 +5522,6 @@ function openTemplateReview(tpl, ids, opts) {
       : 'Loads by % and RPE, worked out from each lifter\'s maxes. Nothing is sent until you send it.';
     if (invited) lead.textContent = inviteWaitText(who) + '. ' + inviteLoadsText(who);
     body.innerHTML = '';
-    const sw = el('div', { class: 'tf-start' });
-    sw.appendChild(el('span', { class: 'tf-start-l' }, 'Starts'));
-    const si = el('input', { type: 'date', class: 'tf-start-in', value: startsOn, 'aria-label': 'The block starts on' });
-    si.addEventListener('change', () => { if (/^\d{4}-\d{2}-\d{2}$/.test(si.value)) startsOn = si.value; else si.value = startsOn; });
-    sw.appendChild(si);
-    body.appendChild(sw);
     if (ask) {
       const seg = el('div', { class: 'ui-seg tf-seg', role: 'radiogroup', 'aria-label': 'The template\'s kilos' });
       [['clear', 'Clear the loads, keep reps and RPE'], ['keep', 'Keep the kilos as written']].forEach(([k, label]) => {
@@ -5494,6 +5538,18 @@ function openTemplateReview(tpl, ids, opts) {
       if (desk && typeof dkAv === 'function') head.appendChild(dkAv(r.athlete, 'is-sm'));
       head.appendChild(el('b', { class: 'rb-name' }, r.athlete.name || 'Lifter'));
       card.appendChild(head);
+      // D26: when this lifter's block starts, and why that day (changeable; a date the coach picks says so).
+      if (!isInviteAid(r.athlete.id)) {
+        const aid = r.athlete.id;
+        const sw = el('div', { class: 'tf-start' });
+        sw.appendChild(el('span', { class: 'tf-start-l' }, 'Starts'));
+        const si = el('input', { type: 'date', class: 'tf-start-in', value: startOf[aid], 'aria-label': (r.athlete.name || 'The lifter') + '\u2019s block starts on' });
+        const why = el('span', { class: 'tf-start-why' }, startWhy[aid]);
+        si.addEventListener('change', () => { if (/^\d{4}-\d{2}-\d{2}$/.test(si.value)) { startOf[aid] = si.value; startWhy[aid] = 'the day you picked'; why.textContent = startWhy[aid]; } else si.value = startOf[aid]; });
+        sw.appendChild(si);
+        sw.appendChild(why);
+        card.appendChild(sw);
+      }
       const lines = el('div', { class: 'rb-tops' });
       const dot = (lift) => el('i', { class: 'rb-dot' + (lift === 'squat' ? ' l-sq' : lift === 'bench' ? ' l-be' : lift === 'deadlift' ? ' l-dl' : ''), 'aria-hidden': 'true' });
       // The assistant's block: every exercise's loads as it wrote them (its heaviest, and the weeks), so the coach sees
@@ -5546,7 +5602,7 @@ function openTemplateReview(tpl, ids, opts) {
   const blocked = () => reviews.some(r => r.damaged);
   function syncGo() { if (goBtn) { goBtn.disabled = blocked(); goBtn.setAttribute('aria-disabled', String(blocked())); } }
   paint();
-  const send = () => { if (blocked()) return; finished = true; return commitTemplateToLifters(tpl, reviews.map(r => Object.assign(r.prog, { startsOn })), opts); };
+  const send = () => { if (blocked()) return; finished = true; return commitTemplateToLifters(tpl, reviews.map(r => isInviteAid(r.prog.athleteId) ? r.prog : Object.assign(r.prog, { startsOn: startOf[r.prog.athleteId] })), opts); };
   const title = (tpl.name || 'Template') + ' for ' + who;
   const goLabel = invited ? 'Keep it for ' + who : 'Send to ' + who;
   if (desk && typeof dkBtn === 'function') {

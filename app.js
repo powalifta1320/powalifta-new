@@ -3831,6 +3831,12 @@ function programRefusalText(prog, e) {
 // when it can't (REV-C07). → { queued, refused, why }.
 async function _programSaveFailed(prog, e) {
   const queue = () => _enqueueOutbox('program', Object.assign({}, prog, { _base: (DB.programBase && DB.programBase(prog.id)) || prog._base || null }), 'program:' + prog.id);
+  // D21 (coach decisions): an invite's draft refused because the lifter joined meanwhile: the coach page finds their
+  // program and carries this edit over (coach.html inviteGoneRefresh, which says what happened). Not a landing: as before.
+  if (e && e.inviteGone && typeof window.inviteGoneRefresh === 'function') {
+    const moved = await window.inviteGoneRefresh(prog).catch(() => null);
+    if (moved) return { refused: true, why: moved.why, moved: true };
+  }
   const fixed = programRefusalText(prog, e);
   if (!fixed) { queue(); toast('No connection: saved on this device, will sync'); return { queued: true }; }
   if (!e.slotTaken && !e.blockReplaced && !e.inviteGone && writeRefusedByPolicy(e)) {
@@ -20208,7 +20214,19 @@ function moveMeetDate(iso, days) { const d = _isoDay(iso); return d ? _addDaysIS
 function programStartsOn(prog, todayIso) {
   if (!prog) return null;
   const saved = _isoDay(prog.startsOn);
-  if (saved) return _monISO(saved);
+  if (saved) {
+    const mon = _monISO(saved);
+    // D26 (coach decisions, 13 Dec 2026): a sent block starts on the lifter's next training day, often midweek. Weeks
+    // stay Monday weeks (week 1 is the week it starts in), but that week 1 is short: a lifter who carries it into the
+    // next Monday is still on week 1 there, as the roster's "wk 1/4" says, so the block sits where they are (the rule
+    // below for a block with no saved start). A start saved on a Monday stays put, as always.
+    if (saved !== mon) {
+      const t = _isoDay(todayIso);
+      const ws = t ? programWeekState(prog) : null;
+      if (ws && !ws.finished) { const at = _addDaysISO(_monISO(t), -7 * ws.idx); if (at > mon) return at; }
+    }
+    return mon;
+  }
   const pinned = [], logged = {};
   (prog.weeks || []).forEach((w, wi) => (w.days || []).forEach(d => {
     const sd = _isoDay(d.scheduledDate);

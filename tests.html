@@ -13695,6 +13695,35 @@ group('coach decisions, 13 Dec 2026 (D14 what a leaving lifter keeps, D26 the ne
     eq(nextTrainingDayISO([], '2026-12-14'), '2026-12-14', 'none known, on a Monday: today (as nextMondayISO)');
     eq(nextTrainingDayISO(['Monday', 'xx'], '2026-12-15'), '2026-12-21', 'long names read by their first three letters');
   });
+  // A 4-week block, 3 days a week. done: how many of week 1's days are lifted (dates in the start week, or later).
+  const blk = (startsOn, doneDays, doneOn) => ({ id: 'p', athleteId: 'a', startsOn, weeks: [1, 2, 3, 4].map(n => ({ number: n, days: [0, 1, 2].map(di => ({ name: 'D' + (di + 1),
+    exercises: [{ lift: 'squat', sets: [Object.assign({ weight: 100, reps: 5, rpe: 8, completed: false }, n === 1 && di < doneDays ? { completed: true, completedAt: (doneOn || [])[di] + 'T18:00:00Z' } : {})] }] })) })) });
+  test('D26 week maths: a block that starts midweek counts Monday weeks, week 1 being the week it starts in', () => {
+    const p = blk('2026-12-16');   // a Wednesday
+    eq(programStartsOn(p), '2026-12-14', 'no today: the Monday of the start week');
+    eq(programStartsOn(p, '2026-12-15'), '2026-12-14', 'before it starts (Tue)');
+    eq(programStartsOn(p, '2026-12-18'), '2026-12-14', 'during week 1');
+    eq(programEndsOn(p, '2026-12-18'), '2027-01-10', 'four Monday weeks: ends Sunday 10 Jan');
+    eq(programWeekLabels(p).map(l => l.start).join(), '2026-12-14,2026-12-21,2026-12-28,2027-01-04');
+  });
+  test('D26 week maths: a short week 1 carried into the next Monday is still week 1 there; on time, nothing moves', () => {
+    const behind = blk('2026-12-16', 2, ['2026-12-16', '2026-12-18']);   // Wed and Fri lifted, D3 left for Monday
+    eq(programStartsOn(behind, '2026-12-21'), '2026-12-21', 'Mon 21: they are on week 1, so the block sits from this Monday');
+    eq(programEndsOn(behind, '2026-12-21'), '2027-01-17');
+    const onTime = blk('2026-12-16', 3, ['2026-12-16', '2026-12-18', '2026-12-20']);   // all three that week (Sun too)
+    eq(programStartsOn(onTime, '2026-12-21'), '2026-12-14', 'week 1 done: week 2 is this week, nothing moves');
+    const notYet = blk('2026-12-16', 0);
+    eq(programStartsOn(notYet, '2026-12-21'), '2026-12-21', 'nothing lifted by the next Monday: week 1 is this week');
+  });
+  test('D26 week maths: a start saved on a Monday never moves (as before), however far behind', () => {
+    const p = blk('2026-12-14', 1, ['2026-12-14']);
+    eq(programStartsOn(p, '2026-12-28'), '2026-12-14');
+    eq(programStartsOn(blk('2026-12-14'), '2026-12-28'), '2026-12-14');
+  });
+  test('D26 week maths: a team\'s week line counts from the Monday of a midweek start', () => {
+    const line = teamBlockLine({ name: 'T', programName: 'Block', startsOn: '2026-12-16', weeks: [{}, {}, {}, {}] }, '2026-12-21');
+    eq(line.idx, 1); eq(line.state, 'now'); assert(/week 2 of 4/.test(line.line), line.line);
+  });
 })();
 
 function render() {

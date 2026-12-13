@@ -2703,3 +2703,8 @@ body.powa-app input.ip-name { display: block; width: 100%; box-sizing: border-bo
 .rm-keep-status { min-height: 20px; margin: 0; font-size: 13px; color: var(--text-3); }
 html:not(.desk) body.powa-app .rm-sheet .rm-keep-q + .rm-acts { margin-top: 0; }
 html:not(.desk) body.powa-app .rm-sheet .rm-words + .rm-keep-q { margin-top: -8px; }
+/* D26: each lifter's start in the template review: the date, then why that day, quietly. */
+.rb-who .tf-start { flex-wrap: wrap; row-gap: 4px; margin: 8px 0 4px 34px; }
+.rb-sheet .rb-who .tf-start { margin-left: 40px; }
+body.powa-app .rb-who .tf-start input.tf-start-in[type=date] { width: auto; flex: none; min-width: 0; height: 40px; min-height: 40px; }
+.tf-start-why { flex: 1 1 160px; min-width: 0; font-size: 13px; line-height: 18px; color: var(--text-3); }
