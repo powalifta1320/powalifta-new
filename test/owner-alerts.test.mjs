@@ -111,6 +111,23 @@ ok(r.skipped && SENT.length === before && db.calls.length === 1, 'without the ta
   ok(r3.sent === 0 && SENT.length === n0 + 1, 'and not again');
 }
 
+// ---- referral rewards waiting (powa_referral_waiting, row 108): told once; without the function, nothing
+{
+  const t4 = T(); t4.club_reports = []; t4.marketplace_programs[0].status = 'published';
+  const db4 = fake(t4), n0 = SENT.length;
+  db4.rpc = async (name) => name === 'powa_referral_waiting' ? { data: [{ kind: 'reward', ref: 'c1', referrer_name: 'Sam <b>Ellis</b>', detail: '3 months of Pro', since: '2026-12-12T10:00:00Z' },
+    { kind: 'referral', ref: 'f1', referrer_name: 'Jo', detail: 'looks qualified: Ana' }], error: null } : { data: null, error: { message: 'no' } };
+  let r4 = await A.runOwnerAlerts(db4, 're_key', OPTS);
+  const m4 = SENT[SENT.length - 1];
+  ok(r4.referrals === 2 && SENT.length === n0 + 1 && /a referral reward is waiting for review/.test(m4.subject), 'the reward and the referral: one email: ' + JSON.stringify([r4, m4 && m4.subject]));
+  ok(/Sam &lt;b&gt;Ellis&lt;\/b&gt;: 3 months of Pro/.test(m4.html) && /Jo: looks qualified: Ana/.test(m4.text), 'named and escaped');
+  ok(t4.owner_alerts_sent.some(x => x.kind === 'reward' && x.ref === 'c1') && t4.owner_alerts_sent.some(x => x.kind === 'referral' && x.ref === 'f1'), 'marked by their kinds');
+  r4 = await A.runOwnerAlerts(db4, 're_key', OPTS);
+  ok(r4.sent === 0 && SENT.length === n0 + 1, 'and not again');
+  const db5 = fake(T()); db5.rpc = async () => ({ data: null, error: { message: 'Could not find the function public.powa_referral_waiting' } });
+  ok((await A.runOwnerAlerts(db5, 're_key', OPTS)).referrals === 0, 'before row 108: none, and the rest still goes');
+}
+
 // ---- the migration, in PGlite
 if (await maybePGlite('owner-alerts', 'the SQL part (the migration in PGlite)')) {
   const { world, run, as, statusRow, read } = await import('./sql-world.mjs');

@@ -23,7 +23,10 @@
 --      "where purchase_email_at is null" before sending) and checkout_email (the email typed at checkout, when it
 --      differs from the account's: the email goes there too). Both stay private: signed-in users read program_sales
 --      column by column (migration-review-fixes-2026-12-10.sql) and these two are not in that list.
---   6. owner_alerts_sent (row 71) also takes kind 'hold': the hourly owner alert lists each new hold once.
+--   6. owner_alerts_sent (row 71) also takes kind 'hold': the hourly owner alert lists each new hold once (the
+--      constraint names every kind, row 108's 'referral' and 'reward' too, so the order the two files run in doesn't matter).
+--   7. referral_reward_claims.emails_sent + referral_reward_email_claim(): the referral reward email once per claim and
+--      decision (only where that table exists).
 --   Two NEW TABLES: re-run migration-mfa-aal2-2026-10-28.sql after this file (STATUS row 60 reads false until then).
 --
 -- Run AFTER migration-marketplace*.sql, migration-train-like-2026-12-10.sql, migration-review-fixes-2026-12-10.sql and
@@ -258,7 +261,34 @@ do $$
 begin
   if to_regclass('public.owner_alerts_sent') is not null then
     alter table public.owner_alerts_sent drop constraint if exists owner_alerts_sent_kind_check;
-    alter table public.owner_alerts_sent add constraint owner_alerts_sent_kind_check check (kind in ('report', 'listing', 'hold'));
+    -- every kind any file uses (row 108 adds 'referral' and 'reward'): whichever runs last keeps them all
+    alter table public.owner_alerts_sent add constraint owner_alerts_sent_kind_check check (kind in ('report', 'listing', 'referral', 'reward', 'hold'));
+  end if;
+end $$;
+
+-- 7. The referral reward email (edge function send-referral-reward), once per claim and decision: the function claims
+--    the decision here before sending. Only where the referral reward table exists (migration-referral-rewards.sql).
+do $$
+begin
+  if to_regclass('public.referral_reward_claims') is not null then
+    alter table public.referral_reward_claims add column if not exists emails_sent text[] not null default '{}';
+    execute $f$
+      create or replace function public.referral_reward_email_claim(p_claim uuid, p_decision text, p_undo boolean default false)
+      returns boolean language plpgsql volatile security definer set search_path = public, pg_temp as $b$
+      declare v_id uuid;
+      begin
+        if p_decision not in ('approved', 'declined', 'revoked') then return false; end if;
+        if p_undo then
+          update public.referral_reward_claims set emails_sent = array_remove(emails_sent, p_decision) where id = p_claim;
+          return true;
+        end if;
+        update public.referral_reward_claims set emails_sent = array_append(emails_sent, p_decision)
+         where id = p_claim and not (p_decision = any(emails_sent)) returning id into v_id;
+        return v_id is not null;
+      end; $b$
+    $f$;
+    revoke all on function public.referral_reward_email_claim(uuid, text, boolean) from public, anon, authenticated;
+    grant execute on function public.referral_reward_email_claim(uuid, text, boolean) to service_role;
   end if;
 end $$;
 

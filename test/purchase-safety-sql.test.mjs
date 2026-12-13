@@ -45,6 +45,9 @@ const TABLES = `
   grant all on storage.objects to anon, authenticated, service_role;
   insert into public.marketplace_programs (id, coach_id, title, price_cents, status) values
     ('${MP}', '${COACH}', 'Peaking block', 4999, 'published'), ('${MP2}', '${COACH}', 'Off-season base', 2999, 'unpublished');
+  create table public.referral_reward_claims (id uuid primary key default gen_random_uuid(), user_id uuid, status text not null default 'requested');
+  insert into public.referral_reward_claims (id, user_id, status) values ('00000ccc-0000-4000-8000-0000000000c1', '${COACH}', 'approved');
+  create table public.owner_alerts_sent (kind text not null check (kind in ('report', 'listing')), ref text not null, sent_at timestamptz default now(), primary key (kind, ref));
 `;
 
 const db = await world(TABLES);
@@ -168,6 +171,24 @@ x = await as(db, 'service', `update public.program_sales set purchase_email_at =
 ok(!x.err && x.rows.length === 1, 'the service role claims the email once');
 x = await as(db, 'service', `update public.program_sales set purchase_email_at = now() where ls_order_id = 'ord-h1' and purchase_email_at is null returning id`);
 ok(!x.err && x.rows.length === 0, 'and only once');
+
+// ---- the referral reward email, once per claim and decision; the owner alert's kinds
+const RC = '00000ccc-0000-4000-8000-0000000000c1';
+x = await as(db, ADMIN, `select public.referral_reward_email_claim('${RC}', 'approved') as ok`);
+ok(x.err && /permission denied/.test(x.err), 'nobody but the service role claims a referral email: ' + (x.err || 'accepted'));
+x = await as(db, 'service', `select public.referral_reward_email_claim('${RC}', 'approved') as ok`);
+ok(!x.err && x.rows[0].ok === true, 'the first claim wins: ' + (x.err || ''));
+x = await as(db, 'service', `select public.referral_reward_email_claim('${RC}', 'approved') as ok`);
+ok(!x.err && x.rows[0].ok === false, 'the second does not');
+x = await as(db, 'service', `select public.referral_reward_email_claim('${RC}', 'revoked') as ok`);
+ok(!x.err && x.rows[0].ok === true, 'another decision is its own email');
+await as(db, 'service', `select public.referral_reward_email_claim('${RC}', 'approved', true)`);
+x = await as(db, 'service', `select public.referral_reward_email_claim('${RC}', 'approved') as ok`);
+ok(!x.err && x.rows[0].ok === true, 'a send that failed is put back and can go again');
+for (const k of ['hold', 'referral', 'reward', 'report']) {
+  const e = await run(db, `insert into public.owner_alerts_sent (kind, ref) values ('${k}', 'x-${k}')`);
+  ok(!e, 'owner_alerts_sent takes kind ' + k + ': ' + (e || 'ok'));
+}
 
 // ---- re-running the older files keeps it all
 for (const f of ['migration-review-fixes-2026-12-10.sql', 'migration-apple-programs-2026-12-13.sql']) await run(db, read('sql/' + f));

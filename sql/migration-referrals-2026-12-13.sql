@@ -586,7 +586,7 @@ do $$ begin
   if to_regclass('public.owner_alerts_sent') is not null then
     alter table public.owner_alerts_sent drop constraint if exists owner_alerts_sent_kind_check;
     alter table public.owner_alerts_sent add constraint owner_alerts_sent_kind_check
-      check (kind in ('report', 'listing', 'referral', 'reward'));
+      check (kind in ('report', 'listing', 'referral', 'reward', 'hold'));  -- 'hold': row 106 (purchase safety), whichever file runs last
   end if;
 end $$;
 create or replace function public.powa_referral_waiting()

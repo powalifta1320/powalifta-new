@@ -28,6 +28,7 @@ const F = await import(fn('send-feedback/index.ts'));
 const O = await import(fn('send-weekly-digest/owner-alerts.ts'));
 const D = await import(fn('send-weekly-digest/index.ts'));
 const PE = await import(fn('_shared/purchase-email.ts'));
+const RR = await import(fn('send-referral-reward/index.ts'));
 await import(fn('_shared/coach-report.js'));
 const CR = globalThis.CoachReport;
 const recap = { sessions: 3, sets: 40, tonnage: 12000, bestThisWeek: [{ lift: 'squat', e1rm: 180 }], total: 500, bwDelta: 0.4, bwLatest: 82 };
@@ -51,6 +52,9 @@ const ALL = {
   'purchase apple': PE.purchaseEmail({ name: EVIL, title: EVIL, by: EVIL, weeks: 12, provider: 'apple' }),
   'purchase coached': PE.purchaseEmail({ name: EVIL, title: EVIL, by: EVIL, provider: 'lemonsqueezy', coached: true, coachName: EVIL }),
   'purchase held': PE.heldPurchaseEmail({ title: EVIL, email: 'a@example.com' }),
+  'referral approved': RR.rewardEmail({ name: EVIL, decision: 'approved', plan: 'pro', months: 3, until: '2027-03-13', coach: true }),
+  'referral declined': RR.rewardEmail({ name: EVIL, decision: 'declined' }),
+  'referral revoked': RR.rewardEmail({ name: EVIL, decision: 'revoked', plan: 'basic' }),
 };
 
 for (const [name, m] of Object.entries(ALL)) {

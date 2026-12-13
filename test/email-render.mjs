@@ -43,7 +43,8 @@ const O = await import(fn('send-weekly-digest/owner-alerts.ts'));
 save('owner-alerts', O.ownerAlertEmail(
   [{ id: 'r1', club_name: 'Iron Temple', reason: 'Spam links in the feed', created_at: '2026-12-12T10:00:00Z', post_id: 'p1' }],
   [{ id: 'm1', title: '12-week peaking block', created_at: '2026-12-10T00:00:00Z', updated_at: '2026-12-10T00:00:00Z' }],
-  [{ id: 'h1', reason: 'no_account', amount_cents: 4999, created_at: '2026-12-13T09:00:00Z', title: 'Spring peak' }]));
+  [{ id: 'h1', reason: 'no_account', amount_cents: 4999, created_at: '2026-12-13T09:00:00Z', title: 'Spring peak' }],
+  [{ kind: 'reward', ref: 'c1', referrer_name: 'Sam Ellis', detail: '3 months of Pro', since: '2026-12-12T10:00:00Z' }]));
 const D = await import(fn('send-weekly-digest/index.ts'));
 if (D.buildEmail) {
   const recap = { sessions: 4, sets: 62, tonnage: 18450, bestThisWeek: [{ lift: 'squat', e1rm: 182.5 }, { lift: 'bench', e1rm: 117.5 }, { lift: 'deadlift', e1rm: 215 }], total: 515, bwDelta: -0.8, bwLatest: 82.4 };
@@ -65,6 +66,11 @@ if (has('_shared/purchase-email.ts')) {
   save('purchase-apple', PE.purchaseEmail({ name: 'Ana Silva', title: 'Train like Mia: 10-week total', by: 'Mia Torres', weeks: 10, provider: 'apple' }));
   save('purchase-coached', PE.purchaseEmail({ name: 'Ana Silva', title: 'Spring peak', by: 'Sam Ellis', weeks: 12, provider: 'lemonsqueezy', coached: true, coachName: 'Jo Park' }));
   save('purchase-held', PE.heldPurchaseEmail({ title: 'Spring peak', email: 'ana.work@example.com' }));
+}
+if (has('send-referral-reward/index.ts')) {
+  const RR = await import(fn('send-referral-reward/index.ts'));
+  save('referral-approved', RR.rewardEmail({ name: 'Sam Ellis', decision: 'approved', plan: 'pro', months: 3, until: '2027-03-13T00:00:00Z', coach: true }));
+  save('referral-declined', RR.rewardEmail({ name: 'Sam Ellis', decision: 'declined', coach: true }));
 }
 // The Supabase Auth templates (supabase/templates, pasted into the dashboard)
 const TPL = path.join(ROOT, 'supabase/templates');
