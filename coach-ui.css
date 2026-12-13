@@ -2682,3 +2682,12 @@ html:not(.desk) body.powa-app :is(#messageModal, .msg-inbox-detail) .msg-list { 
    corner is 22 + 8 = 30 to be concentric (it was 26: the corner ran 2 px tighter than the sides). styles.css's rule
    carries #coachArea in its :is(), hence the id here. */
 html.native:not(.desk) body.powa-app #messagesArea .msg-inbox-detail .msg-composer { border-radius: 30px; }
+
+/* WIDE-C05 (13 Dec): a program for an invited lifter. The start sheet (phone) and modal (laptop): their name, then a blank
+   block (the one crimson) or a template. */
+.ip-field { display: block; margin: 6px 0 18px; }
+.ip-field-l { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+body.powa-app input.ip-name { display: block; width: 100%; box-sizing: border-box; }
+.ip-tpls-l { margin: 22px 0 8px; font-size: 15px; font-weight: 600; color: var(--text-2); }
+.ip-tpls { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 4px; }
+.ip-tpls .ip-tpls-l { flex-basis: 100%; margin: 0 0 2px; font-size: 13px; }

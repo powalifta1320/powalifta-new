@@ -152,6 +152,20 @@ window.POWA_SUPPORT_KB = [
   "a": "Open Lifters and tap + (\"Invite a lifter\"; also under You → Coaching; on a laptop, Lifters → Invite). Tap Share an invite link to send it in any app, or Copy link, or Show QR code for someone next to you; each link works for one lifter. Or type their email and tap Send. They open the link, get the app, sign up and appear on your roster (a lifter can also type the 6-character code under Find a coach → \"Have an invite code?\"). Links still waiting sit under Pending invites on Lifters: tap one to share it again, copy it or revoke it. If your plan's lifter limit is full, you'll be asked to upgrade your plan instead."
  },
  {
+  "id": "coach-program-before-join",
+  "q": "As a coach, can I write a program for a lifter before they join?",
+  "t": [
+   "before they join",
+   "before they sign up",
+   "invited lifter program",
+   "program for an invite",
+   "program waiting",
+   "write program before signup",
+   "lifter hasn't joined"
+  ],
+  "a": "Yes. Invite them first, then write their program while you wait. On the iPhone: Lifters, tap the invite under Pending invites, then Write their program. On a laptop: Programs, the Invited, not joined yet group, or Settings → Invite athletes → Write program. Give them a name, then start a blank block or a template, in the same builder as everyone else. The header says \"Waiting for <name> to join · they get this when they do\": nobody sees it yet. They have no maxes yet, so write loads as RPE or %; the loads fill in from their maxes once they enter them. The moment they join with that link or code the program is theirs, and you are told the next time you open the app. If they already had a program of their own, it is kept in their past blocks. Revoking the invite deletes the program with it, and an invite that runs out (60 days) takes its program too. It doesn't use a seat beyond the one the invite already holds."
+ },
+ {
   "id": "coach-remove-athlete",
   "q": "As a coach, how do I remove an athlete from my roster?",
   "t": [

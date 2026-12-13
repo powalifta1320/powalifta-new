@@ -906,7 +906,9 @@
   function tip(node, text, kbd) { if (typeof dkTip === 'function') dkTip(node, text, kbd); else if (text) node.title = text; return node; }
   function say(t) { if (typeof toast === 'function') toast(t); }
   function progOf(aid) { return (Store.get().programs || []).find(function (p) { return p.athleteId === aid; }) || null; }
-  function athleteOf(aid) { return (Store.get().athletes || []).find(function (a) { return a.id === aid; }) || null; }
+  // WIDE-C05: an invited lifter (aid 'invite:CODE', app.js pendingLifterOf) reads as a lifter here too.
+  function athleteOf(aid) { return (Store.get().athletes || []).find(function (a) { return a.id === aid; }) || (typeof pendingLifterOf === 'function' ? pendingLifterOf(aid) : null); }
+  function invited(aid) { return typeof isInviteAid === 'function' && isInviteAid(aid); }
   function wn(prog, wi) { var w = prog && prog.weeks[wi]; return w ? Number(w.number) || wi + 1 : wi + 1; }
   function unitTag() { return typeof getUnit === 'function' && getUnit() === 'lbs' ? 'lb' : 'kg'; }
   function showKg(kg) { return n2(typeof kgToDisplay === 'function' ? kgToDisplay(kg) : kg); }
@@ -981,11 +983,11 @@
     o = o || {};
     var weeks = prog.weeks || [], a = athleteOf(aid) || { name: '' };
     var W = weeks[wi];
-    var sug = o.sug !== undefined ? o.sug : pendingSuggestions(prog);
+    var sug = invited(aid) ? null : o.sug !== undefined ? o.sug : pendingSuggestions(prog);   // an invited lifter has logged nothing
     if (sug && !(S.sugOff && S.sugOff[prog.id + ':' + sug.wi])) return { k: 'take', wi: sug.wi, rows: sug.rows, label: sug.rows.length === 1 ? 'Take 1 suggestion' : 'Take ' + sug.rows.length + ' suggestions' };
     var drafts = weeks.map(function (w, i) { return isDraft(w) && weekSets(w).length ? i : -1; }).filter(function (i) { return i >= 0; });
     if (drafts.length) { var pi = isDraft(W) && weekSets(W).length ? wi : drafts[0]; return { k: 'publish', wi: pi, label: 'Publish week ' + wn(prog, pi) }; }
-    var ch = typeof dkPbChanges === 'function' ? dkPbChanges(prog).length : 0;
+    var ch = !invited(aid) && typeof dkPbChanges === 'function' ? dkPbChanges(prog).length : 0;   // nobody to send to yet
     if (ch) {
       // WALK3-X1: a block the server refused (or holds only on this device) can't be announced: the button stays where
       // it is (the primary action never moves) but is off, and a press says why.
@@ -1235,6 +1237,12 @@
     }
     if (st === 'waiting' || st === 'saving') {
       s = E('span', { class: 'dp-state', role: 'status', 'data-prog': prog.id, 'data-wi': String(wi) }, E('i', { class: 'dp-sdot', 'aria-hidden': 'true' }), E('span', {}, 'Saving…'));
+      return s;
+    }
+    // WIDE-C05: written for an invited lifter: nobody sees it yet, and the head says so (never "Saved · sees it").
+    if (a && a.pending) {
+      s = E('span', { class: 'dp-state is-invite', role: 'status', 'data-prog': prog.id, 'data-wi': String(wi) }, E('i', { class: 'dp-sdot', 'aria-hidden': 'true' }), E('span', {}, inviteWaitText(a.name)));
+      tip(s, 'Saved with the invite. ' + inviteLoadsText(a.name));
       return s;
     }
     s = E('span', { class: 'dp-state' + (draft ? ' is-draft' : ''), role: 'status', 'data-prog': prog.id, 'data-wi': String(wi) }, E('i', { class: 'dp-sdot', 'aria-hidden': 'true' }), E('span', {}, draft ? 'Draft' : 'Saved', E('span', { class: 'dp-state-x' }, draft ? ' · only you see it' : ' · ' + first(a.name) + ' sees it')));
@@ -3944,6 +3952,16 @@
       label: (a.name || 'Lifter') + ', ' + sub + (status ? ', ' + status.text : '') + (tag ? ', ' + tag.text : '') + (what ? ', ' + what : '') + '. ' + act,
       find: [a.name, sub, what, tag && tag.text, exn.join(' ')].join(' ') };
   }
+  // WIDE-C05: an invited lifter's card: Invited, the program waiting (its weeks) or the way to write one.
+  function inviteCard(x) {
+    var nm = x.name || 'Your new lifter', prog = x.prog, link = 'powalifta.com/j/' + x.inv.code;
+    var act = prog ? 'Open' : 'Write their program';
+    return { kind: 'invite', title: nm, sub: x.inv.email || link, face: typeof dkAv === 'function' ? dkAv({ id: x.aid, name: nm }) : E('span'),
+      status: { text: 'Invited', tone: '' }, what: prog ? invitedLine(prog) + ': they get it when they join' : 'Write it now: they get it when they join',
+      chips: prog && (prog.weeks || []).length ? chipsOf(prog.weeks, { plan: true }) : null, act: act, quiet: !!prog, cls: 'is-invite',
+      run: function () { if (typeof openInviteProgram === 'function') openInviteProgram(x.inv.code); },
+      label: nm + ', invited, not joined yet. ' + (prog ? invitedLine(prog) : 'No program yet') + '. ' + act, find: [nm, x.inv.email, link].join(' ') };
+  }
   function teamCard(T) {
     var n = (T.members || []).length, wks = (T.weeks || []).length;
     return { kind: 'team', title: T.name || 'Team', sub: 'Team program · ' + plural(n, 'lifter'), face: E('span', { class: 'po-mark is-team', 'aria-hidden': 'true', html: (typeof DK_IC !== 'undefined' && DK_IC.teams) || IC.layers }),
@@ -4071,6 +4089,11 @@
       teach.appendChild(E('p', {}, 'Write one now with New program, or make a starter program yours. When you add lifters, their blocks show here too, with what is due each week.'));
       teach.appendChild(dkBtn('Add your first lifter…', { cls: 'is-quiet', onClick: function () { if (typeof openInviteModal === 'function') openInviteModal(); } }));
       root.appendChild(teach);
+    }
+    // WIDE-C05: the lifters invited and not joined yet, each with the program waiting for them (or the way to write one).
+    if ((F === 'all' || F === 'due') && typeof inviteDraftsOn === 'function' && inviteDraftsOn()) {
+      var me0 = typeof _dkCoachMeId === 'function' ? _dkCoachMeId() : null;
+      group('invited', 'Invited, not joined yet', invitedLifters(me0).map(inviteCard));
     }
     if (F === 'all' || F === 'due') {
       if (!none) group('due', 'Due this week', M.due, { empty: q ? '' : M.later.length ? 'Nothing due this week. ' + M.later[0].title + '’s ' + String(M.later[0].what || 'week').replace(/^Week/, 'week') + ' is ' + String(M.later[0].status ? M.later[0].status.text : 'due later').toLowerCase() + '.' : 'Nothing due this week.' });

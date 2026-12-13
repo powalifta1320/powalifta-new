@@ -307,6 +307,8 @@
   function setWeek(i) { try { activeWeekIdx = i; } catch (e) {} }
   function rowOf(aid) { try { return window.CoachLifters && CoachLifters.rowOf ? CoachLifters.rowOf(aid) : null; } catch (e) { return null; } }
   function progOf(aid) { return (Store.get().programs || []).find(function (p) { return p.athleteId === aid; }) || null; }
+  // A lifter on the roster, else the invited one (WIDE-C05: aid 'invite:CODE', app.js pendingLifterOf).
+  function athOf(aid) { return (Store.get().athletes || []).find(function (x) { return x.id === aid; }) || (typeof pendingLifterOf === 'function' ? pendingLifterOf(aid) : null); }
   function roster() { var u = typeof getCurrentUser === 'function' ? getCurrentUser() : null; return (Store.get().athletes || []).filter(function (a) { return u && a.coachId === u.id; }); }
   function select(aid) {
     var sel = hasDom && document.getElementById('progAthlete');
@@ -351,6 +353,14 @@
     var finished = allSets.length > 0 && allSets.every(function (x) { return x.completed; });
     paintHeader(aid, prog);
     root.appendChild(blockLineEl(prog, allSets));
+    // WIDE-C05: written for an invited lifter: who it waits for, and how loads work before they have maxes.
+    var pend = athOf(aid);
+    if (pend && pend.pending) {
+      var wl = el('div', { class: 'cp-invite', role: 'status' });
+      wl.appendChild(el('p', { class: 'cp-invite-t' }, inviteWaitText(pend.name)));
+      wl.appendChild(el('p', { class: 'cp-invite-s' }, inviteLoadsText(pend.name)));
+      root.appendChild(wl);
+    }
     // Every set logged: what comes next is the screen's one red (Add exercise steps down to quiet).
     if (finished) {
       var dn = el('div', { class: 'cp-done ca-rise' });
@@ -422,7 +432,7 @@
   function paintTitle(aid) {
     var h = document.querySelector('section[data-pane="program"] > .dash-header h2');
     if (!h) return;
-    var a = (Store.get().athletes || []).find(function (x) { return x.id === aid; });
+    var a = athOf(aid);
     if (!a) { h.textContent = 'Programs'; return; }
     h.innerHTML = '<button type="button" class="cp-title" aria-haspopup="dialog" aria-label="' + esc(a.name) + '. Choose a lifter"><span>' + esc(first(a.name)) + '</span>' + CHEV_DOWN + '</button>';
     h.querySelector('.cp-title').addEventListener('click', openPicker);
@@ -451,6 +461,11 @@
   // roster's rows are reused, not worked out again).
   function openPicker() {
     var list = roster();
+    // WIDE-C05: the invited lifters with a program waiting are in the list too (after the roster, by name).
+    if (typeof invitedLifters === 'function' && typeof inviteDraftsOn === 'function' && inviteDraftsOn()) {
+      var me = coachId();
+      list = list.concat(invitedLifters(me).filter(function (x) { return x.prog; }).map(function (x) { return pendingLifterOf(x.aid); }));
+    }
     if (!list.length || typeof uiSheet !== 'function') return;
     var CL = window.CoachLifters || null, M = null;
     try { M = CL && CL.model ? CL.model({ reuse: true }) : null; } catch (e) { M = null; }
@@ -774,7 +789,7 @@
   // laptop shares); on the phone it says which day it adds to, picks the lift and its variant with chips like
   // the days above it (a select per choice was a web form), names the note for the lifter, and its one red
   // says where the exercise goes ("Add to Deadlift Day").
-  function nameOf(aid) { return ((Store.get().athletes || []).find(function (a) { return a.id === aid; }) || {}).name || ''; }
+  function nameOf(aid) { return (athOf(aid) || {}).name || ''; }
   function chip(label, on, cls, onPick, dot) {
     var b = el('button', { type: 'button', class: 'cp-chip' + (on ? ' on' : '') + (cls ? ' ' + cls : ''), role: 'radio', 'aria-checked': on ? 'true' : 'false' });
     b.innerHTML = (dot ? '<i class="lift-' + dot + '" aria-hidden="true"></i>' : '') + '<span>' + esc(label) + '</span>';
@@ -1068,7 +1083,7 @@
     }
     // The coach's note: the lifter reads it under the exercise.
     var nl = el('label', { class: 'cp-ed-notel' });
-    nl.appendChild(el('span', {}, 'Note for ' + first(((Store.get().athletes || []).find(function (a) { return a.id === aid; }) || {}).name || 'them')));
+    nl.appendChild(el('span', {}, 'Note for ' + first((athOf(aid) || {}).name || 'them')));
     var ta = el('textarea', { class: 'coach-note-input cp-ed-ta', rows: '2', placeholder: 'Slow down, pause at the bottom, belt on...' });
     ta.value = ex.note || '';
     ta.addEventListener('input', function () {
@@ -1220,7 +1235,7 @@
       var top = blk.rpeHi != null && blk.rpeHi > blk.rpe ? Number(blk.rpeHi) : Number(blk.rpe);
       var kg = cpExpectedLoad(e1, mult, blk.reps, top, stepKg);
       if (!kg) return;
-      var who = first(((Store.get().athletes || []).find(function (a) { return a.id === aid; }) || {}).name) || 'them';
+      var who = first((athOf(aid) || {}).name) || 'them';
       var off = Math.abs((Number(blk.weight) || 0) - kg) >= stepKg * 2;
       var rx = blk.rir ? n2(blk.reps) + ' with ' + n2(10 - top) + ' left' : n2(blk.reps) + ' @ ' + n2(top);
       hint.appendChild(el('span', { class: 'cp-hint-t' }, rx + ' is about ' + disp(kg) + ' ' + u + ' for ' + who));
@@ -1551,20 +1566,21 @@
     return { hi: hasPast ? 'No block running' : 'No block yet', title: 'Write ' + first(name) + '\u2019s ' + (hasPast ? 'next' : 'first') + ' block' };
   }
   function emptyNoBlock(aid) {
-    var a = (Store.get().athletes || []).find(function (x) { return x.id === aid; }) || { name: 'them' };
+    var a = athOf(aid) || { name: 'them' };
     var words = cpNoBlockWords(a.name, (Store.get().programBlocks || []).some(function (b) { return b && b.athleteId === aid; }));
     var wrap = el('div', { class: 'cp-empty' });
     var hero = el('div', { class: 'ca-hero cp-hero ca-rise' });
     hero.appendChild(el('p', { class: 'ca-hero-hi' }, words.hi));
     hero.appendChild(el('h2', { class: 'ca-welcome-t' }, words.title));
-    hero.appendChild(el('p', { class: 'ca-hero-sub' }, 'Start blank and add the days, or let the app draft one from their maxes and goal.'));
+    // WIDE-C05: an invited lifter has no maxes or goal yet: no "draft from their maxes", and it waits for them.
+    hero.appendChild(el('p', { class: 'ca-hero-sub' }, a.pending ? inviteWaitText(a.name) + '. ' + inviteLoadsText(a.name) : 'Start blank and add the days, or let the app draft one from their maxes and goal.'));
     var create = el('button', { type: 'button', class: 'ca-btn is-red' }, 'Start a blank block');
     create.addEventListener('click', function () { if (typeof createProgramFor === 'function') createProgramFor(aid); });
     hero.appendChild(create);
     wrap.appendChild(hero);
     var tplN = (Store.get().programTemplates || []).filter(function (t) { var u = getCurrentUser(); return u && t.coachId === u.id; }).length;
     var rows = [
-      { icon: 'trend', title: 'Build from their goal', sub: 'A full block from their lifts and where they want to be', run: function () { openGoalModal(aid); } },
+      a.pending ? null : { icon: 'trend', title: 'Build from their goal', sub: 'A full block from their lifts and where they want to be', run: function () { openGoalModal(aid); } },
       tplN ? { icon: 'copy', title: 'Use a template', sub: plural(tplN, 'template') + ' saved', run: function () { S.applyFor = aid; toTemplates(); } } : null,
       { icon: 'clip', title: 'Bring a program in', sub: 'A photo, a screenshot or a paste from your sheet', run: function () { openSheetImport(aid); } }
     ].filter(Boolean);
@@ -1632,7 +1648,7 @@
   }
   // Delete program from the block's ⋯ (Programs): the lifter's face, then coach.html deleteProgram, asked here.
   function deleteProgramSheet(prog, aid) {
-    var a = (Store.get().athletes || []).find(function (x) { return x.id === aid; }) || {};
+    var a = athOf(aid) || {};
     var w = cpDeleteProgramWords(prog, a.name, typeof programHasTraining === 'function' && programHasTraining(prog));
     return openDeleteSheet(Object.assign(w, {
       face: a.name ? { name: a.name, avatarUrl: a.avatarUrl } : null,

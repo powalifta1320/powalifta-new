@@ -21,8 +21,8 @@
 --     The lifter's own program is never overwritten: it is kept as their past block, theirs only (lifter_only,
 --     moved_by, moved_row: the rule of migration-review-fixes-2026-12-10.sql, REV-S01), then the draft goes in as
 --     their program. The block's own "your coach moved your program" note is marked seen: the lifter's note below
---     says both things at once. It never raises: a hand-over that fails leaves the draft waiting and the join as it
---     was (the coach can still send it from the lifter's page).
+--     says both things at once. It never raises: a hand-over that fails leaves the join as it was and the draft
+--     unlanded (a warning in the log); the coach then writes for the lifter as for anyone on the roster.
 --   invite_programs_on_invite_delete: deleting (revoking) an invite deletes its draft, unless it already landed.
 --     An expired invite's draft can't be written, never hands over, and the app deletes it on the coach's next open.
 --   lifter_invite_programs() / invite_program_seen(code): the lifter's note on first open ("Your coach Nina wrote

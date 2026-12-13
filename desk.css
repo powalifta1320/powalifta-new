@@ -3312,3 +3312,8 @@ html.desk #deskMeets.dk-meets, html.desk #deskMeets .md-screen { max-width: none
 html.desk body.powa-app input.is-check:not(.is-bad), html.desk body.powa-app textarea.is-check:not(.is-bad) { box-shadow: inset 0 0 0 1.5px var(--warn) !important; }
 /* Two days on one date (REV-C05). */
 .dp-day-date.is-clash { color: var(--warn); }
+
+/* WIDE-C05 (13 Dec): the head of a program written for an invited lifter: a quiet dot (nobody sees it yet), never the
+   green "Saved · sees it". */
+.dp-state.is-invite .dp-sdot { background: var(--text-3); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text-3) 18%, transparent); }
+.ip-modal .ip-lead { margin-bottom: var(--s-4); }

@@ -992,7 +992,18 @@ function _buildCoachDemoData() {
     { id: 'demo-msg-7', coachId: DC, athleteId: 'demo-a3', senderId: DC, body: 'If work\'s busy, keep the sessions short. Just get your openers in before the meet.', createdAt: at(8, 10, 0), readAt: at(8, 11, 0) },
     { id: 'demo-msg-8', coachId: DC, athleteId: 'demo-a3', senderId: 'demo-a3', body: 'Sorry for going quiet, work\'s been mad. Still on for tomorrow. Weighed 105.3 this morning, is that ok?', createdAt: at(1, 22, 15), readAt: null }
   ];
-  const invites = [{ code: 'DEMO42', coachId: DC, email: '', used: false, createdAt: Date.now() }];
+  const invites = [{ code: 'DEMO42', coachId: DC, email: 'jordan.reyes@example.com', used: false, createdAt: Date.now() - 2 * 864e5 }];
+  // WIDE-C05: Jordan is invited and hasn't joined; Sam has written his first block already (RPE and %, no kilos: his
+  // maxes come when he joins). It waits on the invite (app.js inviteAid), and the demo saves nothing.
+  {
+    const jx = (lift, variant, name, sets) => ({ id: uid('ex'), lift, variant: variant || '', exerciseName: name || '', note: '', sets: sets.map(x => Object.assign({ id: uid('set'), weight: 0, completed: false, actualRpe: null, completedAt: null, note: '' }, x)) });
+    const jw = (n, base) => ({ id: uid('wk'), number: n, days: [
+      { id: uid('day'), name: 'Squat · Bench', exercises: [jx('squat', 'Competition', '', [{ reps: 5, rpe: 6 + base }, { reps: 5, rpe: 6 + base }, { reps: 5, rpe: 6.5 + base }]), jx('bench', 'Competition', '', [{ reps: 5, pct: 70 + base * 5 }, { reps: 5, pct: 70 + base * 5 }, { reps: 5, pct: 70 + base * 5 }])] },
+      { id: uid('day'), name: 'Deadlift', exercises: [jx('deadlift', 'Competition', '', [{ reps: 4, rpe: 6.5 + base }, { reps: 4, rpe: 6.5 + base }]), jx('pull', '', 'Barbell row', [{ reps: 10, rpe: 7 }, { reps: 10, rpe: 7 }])] },
+      { id: uid('day'), name: 'Rest', exercises: [] }
+    ] });
+    programs.push({ id: 'invite:DEMO42', athleteId: 'invite:DEMO42', coachId: DC, name: 'First block', weeks: [jw(1, 0), jw(2, 0.5), jw(3, 1)], maxes: null, inviteCode: 'DEMO42', pendingName: 'Jordan' });
+  }
   // A template is the block as written: a fresh copy, nothing logged in it.
   const tplWeeks = JSON.parse(JSON.stringify(programs[0].weeks));
   tplWeeks.forEach(w => w.days.forEach(d => d.exercises.forEach(e => e.sets.forEach(st => {
@@ -1163,7 +1174,7 @@ function _buildCoachDemoData() {
     user: user,
     store: {
       checkinQuestions: ciQs, checkinAnswers: ciAs, programBlocks,
-      coaches: [], athletes, invites, programs, programTemplates,
+      coaches: [], athletes, invites, inviteNames: { DEMO42: 'Jordan' }, programs, programTemplates,
       workoutLogs, bodyweight, sessionNotes, goals, restDays: [], checkins, messages,
       // Shared from Apple Health: Arjun sleeps well and sits on his usual; Tom, having a rough
       // week, is well off his own 28 days (resting HR up, HRV down): the readiness dot goes low.
@@ -2487,6 +2498,62 @@ function getPendingInviteCount(coachId) {
   const now = Date.now();
   return Store.get().invites.filter(i => i.coachId === coachId && inviteHoldsSeat(i, now)).length;
 }
+// WIDE-C05 (13 Dec): a program written for a lifter who was invited and hasn't joined (sql/migration-invite-program-
+// 2026-12-13.sql). It is an ordinary program in the Store under a lifter id of its own, 'invite:CODE', so every builder
+// path (persistProgram, saveProgramNow, the template review, the phone and laptop builders) works on it unchanged; db.js
+// saves it to the invite (invite_programs), never to programs, and the server makes it the lifter's program in the
+// same step that links them (claim_invite). The coach's name for them lives on the invite (Store invites[].lifterName).
+// Functions only (no const): coach.html's demo boot can reach them before this line runs. Pure ones are tested.
+function inviteAidCode(aid) { const m = /^invite:([A-Z0-9]{4,12})$/.exec(String(aid || '')); return m ? m[1] : ''; }
+function isInviteAid(aid) { return !!inviteAidCode(aid); }
+function inviteAid(code) { return 'invite:' + String(code || '').trim().toUpperCase(); }
+// The name to say: the coach's own for them, else the email's name part ("sam.lee@…" → "Sam"), else ''.
+function inviteLifterName(inv) {
+  if (!inv) return '';
+  const own = String(inv.lifterName || '').replace(/\s+/g, ' ').trim();
+  if (own) return own.slice(0, 80);
+  const local = String(inv.email || '').split('@')[0].split(/[._+\-\d]+/).filter(Boolean)[0] || '';
+  return local ? local.charAt(0).toUpperCase() + local.slice(1).toLowerCase() : '';
+}
+// The invite with the coach's name for them (Store inviteNames: kept apart, so a re-read invite list keeps it).
+function inviteOf(code) {
+  if (typeof Store === 'undefined') return null;
+  const s = Store.get(), inv = (s.invites || []).find(i => i && i.code === code) || null, nm = (s.inviteNames || {})[code];
+  return inv && nm ? Object.assign({}, inv, { lifterName: nm }) : inv;
+}
+function setInviteLifterName(code, name) { Store.update(s => { (s.inviteNames = s.inviteNames || {})[code] = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 80); }); }
+// The name db.js saves with the draft (invite_programs.lifter_name).
+function inviteLifterNameFor(code) { return inviteLifterName(inviteOf(code)); }
+// The invited lifter as the builders read a lifter, or null for any other id: { id, name, coachId, pending, inviteCode }.
+function pendingLifterOf(aid) {
+  const code = inviteAidCode(aid);
+  if (!code) return null;
+  const inv = inviteOf(code);
+  const u = typeof getCurrentUser === 'function' ? getCurrentUser() : null;
+  return { id: aid, name: inviteLifterName(inv) || 'Your new lifter', coachId: (inv && inv.coachId) || (u && u.id) || null, pending: true, inviteCode: code, email: (inv && inv.email) || '' };
+}
+// A roster lifter, else the invited one (the builders' lookups).
+function lifterOrPendingOf(aid) { return (((typeof Store !== 'undefined' && Store.get().athletes) || [])).find(a => a && a.id === aid) || pendingLifterOf(aid); }
+// What the builder's head says while they haven't joined: never "Saved · sees it" (nobody sees it yet).
+function inviteWaitText(name) { const f = String(name || '').trim().split(/\s+/)[0]; return 'Waiting for ' + (f || 'them') + ' to join · they get this when they do'; }
+function inviteLoadsText(name) { const f = String(name || '').trim().split(/\s+/)[0]; return 'Write loads as RPE or %: they fill in from ' + (f ? f + '’s' : 'their') + ' maxes once ' + (f || 'they') + ' enter' + (f ? 's' : '') + ' them.'; }
+// Whether this account can write for an invite: the demo, or db.js has read the drafts table (the migration ran).
+function inviteDraftsOn() { return !!(typeof window !== 'undefined' && window._demoMode) || !!(typeof DB !== 'undefined' && DB && typeof DB.inviteDraftsReady === 'function' && DB.inviteDraftsReady()); }
+// The coach's invites that can take a program now (live, unused), each with its draft: [{ inv, aid, name, prog }].
+function invitedLifters(coachId) {
+  if (typeof Store === 'undefined') return [];
+  const s = Store.get();
+  return (s.invites || []).filter(i => i && (!coachId || i.coachId === coachId) && inviteHoldsSeat(i)).map(inv => {
+    const aid = inviteAid(inv.code);
+    return { inv, aid, name: inviteLifterName(inviteOf(inv.code)), prog: (s.programs || []).find(p => p.athleteId === aid) || null };
+  });
+}
+// The program row's line for an invite (phone and laptop lists): "Program waiting · 4 weeks" | "No program yet".
+function invitedLine(prog) {
+  if (!prog) return 'No program yet';
+  const n = (prog.weeks || []).length;
+  return 'Program waiting' + (n ? ' · ' + n + (n === 1 ? ' week' : ' weeks') : '');
+}
 // "Occupied slots" = athletes already signed up + pending invites that could turn into athletes.
 // We cap on this so a coach can't generate more codes than their plan allows.
 function getOccupiedSlots(coachId) {
@@ -3518,6 +3585,8 @@ function programRefusalText(prog, e) {
   const a = ((typeof Store !== 'undefined' && Store.get().athletes) || []).find(x => x && prog && x.id === prog.athleteId);
   const name = a && a.name ? String(a.name).trim().split(/\s+/)[0] : 'This lifter';
   if (e.slotTaken) return programSlotTakenText(prog, e);
+  // WIDE-C05: an invited lifter's program whose invite was used (they joined), revoked or ran out meanwhile.
+  if (e.inviteGone) return 'This invite was used, revoked or ran out, so the program wasn\'t saved. Reload to see where it is.';
   if (e.blockReplaced) return own ? 'This program was replaced on another device since you opened it, so this edit wasn\'t saved. Reload to see it.'
     : name + '\'s block was replaced on another device since you opened it, so this edit wasn\'t saved. Reload to see the new one.';
   if (/athlete.?limit|lifter.?limit|seat limit|roster limit/i.test(msg)) return 'Your plan\'s lifter limit is reached, so the server refused this save. Nothing reached ' + name + '.';
@@ -3534,7 +3603,7 @@ async function _programSaveFailed(prog, e) {
   const queue = () => _enqueueOutbox('program', Object.assign({}, prog, { _base: (DB.programBase && DB.programBase(prog.id)) || prog._base || null }), 'program:' + prog.id);
   const fixed = programRefusalText(prog, e);
   if (!fixed) { queue(); toast('No connection: saved on this device, will sync'); return { queued: true }; }
-  if (!e.slotTaken && !e.blockReplaced && writeRefusedByPolicy(e)) {
+  if (!e.slotTaken && !e.blockReplaced && !e.inviteGone && writeRefusedByPolicy(e)) {
     queue();   // an aal1 session of a two-factor account: the code is asked in place, then the queue goes up
     if (await _askCodeIfRefused(e)) return { queued: true };
     _writeOutbox(_readOutbox().filter(x => x.key !== 'program:' + prog.id)); _releaseQueueIfEmpty();
@@ -4574,7 +4643,9 @@ async function persistDeleteLog(id) {
 // The coach-side saves below answer true / false (REV-C09): a caller says "saved" only on true. A failed add takes the
 // item off the screen again (it isn't on the server); a failed delete puts it back (it still is), when given the item.
 async function persistAddInvite(inv)      { if (window._demoMode) return true; try { await DB.addInvite(inv); return true; } catch (e) { console.error('addInvite', e); try { Store.update(s => { s.invites = (s.invites || []).filter(i => i.code !== inv.code); }); } catch (x) {} toast(/limit|seat|athlete/i.test(String((e && e.message) || '')) ? 'Your plan is full: upgrade to invite more' : 'Could not save the invite. Try again'); return false; } }
-async function persistDeleteInvite(code, inv) { if (window._demoMode) return true; try { await DB.deleteInvite(code); return true; } catch (e) { console.error('deleteInvite', e); if (inv) { try { Store.update(s => { if (!(s.invites || []).some(i => i.code === code)) (s.invites = s.invites || []).push(inv); }); } catch (x) {} } toast('Could not revoke ' + code + ': the link still works. Try again'); return false; } }
+// WIDE-C05: a revoked invite takes the program written for it (the server's delete trigger), here too.
+function _dropInviteDraftLocal(code) { try { const aid = inviteAid(code); Store.update(s => { s.programs = (s.programs || []).filter(p => p.athleteId !== aid); if (s.inviteNames) delete s.inviteNames[code]; }); } catch (e) {} }
+async function persistDeleteInvite(code, inv) { if (window._demoMode) { _dropInviteDraftLocal(code); return true; } try { await DB.deleteInvite(code); _dropInviteDraftLocal(code); return true; } catch (e) { console.error('deleteInvite', e); if (inv) { try { Store.update(s => { if (!(s.invites || []).some(i => i.code === code)) (s.invites = s.invites || []).push(inv); }); } catch (x) {} } toast('Could not revoke ' + code + ': the link still works. Try again'); return false; } }
 // → true when the note reached the server; false when it waits in the outbox (it used to be dropped, 8 Dec).
 async function persistAddNote(n)          { if (window._demoMode) return true; try { await DB.addNote(n); return true; } catch (e) { console.error('addNote', e); _enqueueOutbox('note', n, 'note:' + n.id); return false; } }
 async function persistGoals(g)            { if (window._demoMode) return; try { await DB.upsertGoals(g); } catch (e) { console.error('goals', e); _enqueueOutbox('goals', g, 'goals:' + (g.athleteId || g.id || 'me')); if (!(await _askCodeIfRefused(e))) toast('No connection: saved on this device, will sync'); } }

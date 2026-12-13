@@ -2766,3 +2766,10 @@ html:not(.desk) body.powa-app .fb-card { padding-left: 16px; padding-right: 16px
   html:not(.desk):not(.native) body.powa-app .dash-shell .sidebar-tab:not([data-parent]) > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   html:not(.desk):not(.native) body.powa-app .dash-shell .sidebar-tab.active { box-shadow: none; }
 }
+
+/* WIDE-C05 (13 Dec): written for an invited lifter, under the block line: who it waits for (a quiet dot, words in ink), and
+   how loads work before they have maxes. No box: two lines of the page. */
+html:not(.desk) body.powa-app .cp-invite { margin: -8px 0 20px; }
+html:not(.desk) body.powa-app .cp-invite-t { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--text); }
+html:not(.desk) body.powa-app .cp-invite-t::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); transform: translateY(-1px); }
+html:not(.desk) body.powa-app .cp-invite-s { margin: 4px 0 0 15px; font-size: 14px; line-height: 1.4; color: var(--text-3); }

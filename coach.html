@@ -557,6 +557,7 @@ function _coachReady() {
   refreshUnreadBadges();
   subscribeRosterMessages();
   subscribePainReports();
+  tellInvitesLanded();   // WIDE-C05: "Sam joined and has your program", once
   const _fcReady = refreshFormChecks();
   // The report's push opens coach.html?report=week (&w=its week): the report, once the form checks are in.
   if (window.CoachReportUI) CoachReportUI.fromLink(_fcReady);
@@ -2290,25 +2291,26 @@ function _paintRosterInvites() {
     // ⋯ per invite: send the same link again (it still works for one athlete), copy it, or revoke it.
     ic.appendChild(uiList(inv.map(i => {
       const url = _inviteUrl(i.code);
+      // WIDE-C05: the program written for them (once the database has the drafts table, or in the demo).
+      const canWrite = inviteDraftsOn();
+      const iprog = canWrite ? getProgramForAthlete(inviteAid(i.code)) : null;
+      const iname = inviteLifterName(inviteOf(i.code));
       const more = el('button', { class: 'ui-icon-btn', type: 'button', 'aria-label': 'Options for invite ' + i.code, html: UI_DOTS });
       more.addEventListener('click', (e) => {
         e.stopPropagation();
-        uiActionSheet('Invite ' + i.code, [
+        uiActionSheet(iname ? iname + ' · invited' : 'Invite ' + i.code, [
+          canWrite ? { label: iprog ? 'Open their program' : 'Write their program', icon: ICONS.program, onClick: () => openInviteProgram(i.code) } : null,
           navigator.share ? { label: 'Share the link again', icon: ICONS.chat, onClick: () => { navigator.share({ title: 'Train with me on POWALIFTA', text: _inviteMessage(), url }).catch(() => {}); } } : null,
           { label: 'Copy the link', icon: ICONS.copy, onClick: () => { _copyText(_inviteMessage() + ' ' + url).then(() => toast('Invite link copied')).catch(() => toast(url)); } },
-          { label: 'Revoke', icon: ICONS.trash, danger: true, onClick: async () => {
-            Store.update(s => { s.invites = s.invites.filter(x => x.code !== i.code); });
-            if (await persistDeleteInvite(i.code, i)) toast('Invite ' + i.code + ' revoked');
-            renderRoster();
-          } }
+          { label: 'Revoke', icon: ICONS.trash, danger: true, onClick: () => revokeInvite(i) }
         ]);
       });
-      if (_desk()) return uiRow({ title: i.code, sub: i.email || 'Any lifter · powalifta.com/j/' + i.code, endNode: more });
+      if (_desk()) return uiRow({ title: iname || i.code, sub: (iprog ? invitedLine(iprog) + ' · ' : '') + (i.email || 'Any lifter · powalifta.com/j/' + i.code), endNode: more });
       // The phone (the approved look): who it's for, the link and when it went, ⋯ for the rest; the whole row is
-      // the menu's target too (the ⋯ stays the control a screen reader meets).
+      // the menu's target too (the ⋯ stays the control a screen reader meets). Invited, with a program waiting: said.
       const sent = _inviteSent(i.createdAt);
-      const row = uiRow({ lead: el('span', { class: 'ca-tic inv-tic', 'aria-hidden': 'true', html: _invIc() }), title: i.email || 'Any lifter',
-        sub: 'powalifta.com/j/' + i.code + (sent ? ' · ' + sent : ''), endNode: more });
+      const row = uiRow({ lead: el('span', { class: 'ca-tic inv-tic', 'aria-hidden': 'true', html: _invIc() }), title: iname || i.email || 'Any lifter',
+        sub: iprog ? 'Invited · ' + invitedLine(iprog) : 'Invited' + (sent ? ' ' + sent.replace(/^sent /, '') : '') + ' · powalifta.com/j/' + i.code, endNode: more });
       row.classList.add('inv-row-p');
       row.addEventListener('click', (e) => { if (!e.target.closest('button')) more.click(); });
       return row;
@@ -2329,6 +2331,106 @@ function _inviteSent(at) {
   return 'sent ' + fmtDateShort(day);
 }
 
+// ===== A PROGRAM FOR AN INVITED LIFTER (WIDE-C05, 13 Dec) =====
+// The coach writes before the lifter joins: the same builder, on the program app.js keeps under 'invite:CODE'; it is
+// saved to the invite (db.js saveInviteDraft) and becomes the lifter's program when they join with that code (the
+// server, migration-invite-program-2026-12-13.sql). Offered only once the database has it (inviteDraftsOn), and in the
+// demo. Functions only: the demo draws the roster while this script runs.
+function openInviteProgram(code) {
+  if (!inviteDraftsOn()) return;
+  const aid = inviteAid(code);
+  if (!getProgramForAthlete(aid)) { openInviteProgramStart(code); return; }
+  openAthleteProgram(aid);
+}
+// Revoke: an invite with a program written for it says the program goes too, and asks first.
+function revokeInvite(i, after) {
+  const aid = inviteAid(i.code), prog = getProgramForAthlete(aid), name = inviteLifterName(inviteOf(i.code));
+  const go = async () => {
+    Store.update(s => { s.invites = s.invites.filter(x => x.code !== i.code); });
+    if (await persistDeleteInvite(i.code, i)) toast('Invite ' + i.code + ' revoked' + (prog ? ' with its program' : ''));
+    if (after) after(); else renderRoster();
+  };
+  if (!prog) { go(); return; }
+  if (_desk()) { if (confirm('Revoke this invite? The link stops working, and the program you wrote for ' + (name || 'them') + ' is deleted with it.')) go(); return; }
+  uiActionSheet('Revoke the invite' + (name ? ' for ' + name : '') + '?', [{ label: 'Revoke and delete the program', danger: true, onClick: go }],
+    { sub: 'The link stops working, and "' + String(prog.name || 'Program').slice(0, 60) + '" goes with it. This can\'t be undone.' });
+}
+// The first step: their name (the coach's own label, prefilled from the email), then a blank block or a template.
+function openInviteProgramStart(code) {
+  const inv = inviteOf(code);
+  if (!inv) return;
+  const aid = inviteAid(code);
+  const desk = _desk();
+  const tpls = (Store.get().programTemplates || []).filter(t => t.coachId === user.id).slice(0, 4);
+  const input = el('input', { type: 'text', class: 'ip-name', maxlength: '80', value: inviteLifterName(inv), placeholder: 'First name', autocomplete: 'off', 'aria-label': 'Their name' });
+  const named = () => { const v = input.value.replace(/\s+/g, ' ').trim(); if (v) setInviteLifterName(code, v); return v; };
+  const begin = () => {
+    named();
+    const weeks = []; for (let n = 1; n <= (desk ? 4 : 1); n++) weeks.push(newWeek(n, 3));
+    const prog = { id: aid, athleteId: aid, coachId: user.id, name: 'First block', weeks };
+    Store.update(s => { s.programs = (s.programs || []).filter(p => p.athleteId !== aid).concat([prog]); });
+    if (!window._demoMode) saveProgramNow(prog);   // saved, queued or refused, said as it is (the head's state line)
+    try { activeWeekIdx = 0; } catch (e) {}
+    if (typeof _dk !== 'undefined') _dk.pbWk = { prog: prog.id, wi: 0 };
+    openAthleteProgram(aid);
+  };
+  const fromTemplate = (t) => { named(); applyTemplateToLifters(t, [aid], { onDone: (sent) => { if (sent) openAthleteProgram(aid); } }); };
+  const nm = inviteLifterName(inv);
+  const lead = 'They get it the moment they join with powalifta.com/j/' + code + '. ' + inviteLoadsText(nm);
+  const build = (host) => {
+    const f = el('label', { class: 'ip-field' }, el('span', { class: 'ip-field-l' }, 'Their name'));
+    f.appendChild(input);
+    host.appendChild(f);
+  };
+  if (desk && typeof dkBtn === 'function') {
+    const veil = el('div', { class: 'dk-veil' });
+    const box = el('div', { class: 'dk-modal ip-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ipTitle' });
+    box.appendChild(el('h2', { class: 'dk-modal-title', id: 'ipTitle' }, 'A program for ' + (nm || 'your new lifter')));
+    box.appendChild(el('p', { class: 'ds-pv-sub ip-lead' }, lead));
+    build(box);
+    const close = () => { document.removeEventListener('keydown', onKey, true); veil.remove(); };
+    const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } };
+    if (tpls.length) {
+      const tl = el('div', { class: 'ip-tpls' }, el('p', { class: 'ip-tpls-l' }, 'Or start from a template'));
+      tpls.forEach(t => tl.appendChild(dkBtn(t.name || 'Template', { cls: 'dk-btn-sm is-quiet', onClick: () => { close(); fromTemplate(t); } })));
+      box.appendChild(tl);
+    }
+    const row = el('div', { class: 'dk-modal-actions' });
+    row.appendChild(dkBtn('Cancel', { onClick: close }));
+    row.appendChild(dkBtn('Start writing', { primary: true, onClick: () => { close(); begin(); } }));
+    box.appendChild(row);
+    veil.appendChild(box);
+    veil.addEventListener('mousedown', (e) => { if (e.target === veil) close(); });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(veil);
+    setTimeout(() => input.focus(), 0);
+    return;
+  }
+  uiSheet('A program for ' + (nm || 'your new lifter'), (sheet, close) => {
+    sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, lead));
+    build(sheet);
+    const go = el('button', { type: 'button', class: 'btn btn-primary btn-lg btn-block ip-go' }, 'Start writing');
+    go.addEventListener('click', () => { close(); begin(); });
+    sheet.appendChild(go);
+    if (tpls.length) {
+      sheet.appendChild(el('h3', { class: 'ip-tpls-l' }, 'Or start from a template'));
+      sheet.appendChild(uiList(tpls.map(t => uiRow({ title: t.name || 'Template', sub: ((t.payload && t.payload.weeks) || []).length + ' weeks', onClick: () => { close(); fromTemplate(t); } }))));
+    }
+  }, { cls: 'ip-sheet' });
+}
+// What landed since the coach last looked: "Sam joined and has your program", once (the server keeps it until told).
+function tellInvitesLanded() {
+  const list = (Store.get().inviteLanded || []);
+  if (!list.length || window._demoMode) return;
+  list.forEach((x, i) => setTimeout(() => {
+    const a = (Store.get().athletes || []).find(y => y.id === x.athleteId);
+    const who = String((a && a.name) || x.lifterName || 'Your new lifter').trim().split(/\s+/)[0];
+    toast(who + ' joined and has your program "' + String(x.name || 'Program').slice(0, 60) + '"' + (x.kept ? '. Their own is in their past blocks.' : '.'), 7000);
+    DB.inviteProgramSeen(x.code);
+  }, 900 + i * 7500));
+  Store.update(s => { s.inviteLanded = []; });
+}
+
 function openAthleteProgram(athleteId) {
   if (window.DeskProgram && DeskProgram.forLifter) DeskProgram.forLifter(athleteId);   // the laptop: their block, not the Programs overview
   document.querySelector('[data-tab="program"]').click();
@@ -2336,6 +2438,9 @@ function openAthleteProgram(athleteId) {
 }
 
 async function notifyAthleteAssigned(aidArg, opts) {
+  // WIDE-C05: nobody to tell yet. An invited lifter gets the program when they join, and is told then.
+  { const a0 = (typeof aidArg === 'string' && aidArg) || (document.getElementById('progAthlete') || {}).value;
+    if (isInviteAid(a0)) { toast(inviteWaitText((pendingLifterOf(a0) || {}).name) + '.'); return { sent: false, why: 'invite' }; } }
   if (window._demoMode) { toast('Preview only in demo mode'); return; }
   // The desk's Publish and Apply next week pass whose program it is; publishing a draft week passes its number
   // (opts.week: the push and the email say "week 3"; app.js programHeadsUp).
@@ -3207,6 +3312,15 @@ function populateAthleteSelect(selectId, onChange) {
     if (selectId === 'progressAthlete') sel.appendChild(el('option', { value: '' }, 'Whole roster'));
     myAthletes.forEach(a => sel.appendChild(el('option', { value: a.id }, a.name)));
     if (cur && myAthletes.some(a => a.id === cur)) sel.value = cur;
+  }
+  // WIDE-C05: the builder's select also holds the invited lifters who have a program waiting (never the default).
+  if (selectId === 'progAthlete' && inviteDraftsOn()) {
+    invitedLifters(user.id).filter(x => x.prog).forEach(x => {
+      if (!myAthletes.length && sel.options.length === 1 && !sel.options[0].value) sel.innerHTML = '';
+      sel.appendChild(el('option', { value: x.aid }, (x.name || 'Invited lifter') + ' (invited)'));
+    });
+    if (cur && isInviteAid(cur) && [].some.call(sel.options, o => o.value === cur)) sel.value = cur;
+    else if (!myAthletes.length && sel.options.length && isInviteAid(sel.value) && !cur) sel.value = '';
   }
   onChange && onChange();
 }
@@ -4361,7 +4475,7 @@ function loadProgram() {
 function progIdForAthlete(aid) { const p = Store.get().programs.find(p => p.athleteId === aid); return p ? p.id : null; }
 
 async function createProgramFor(athleteId) {
-  const newId = uid('prog');
+  const newId = isInviteAid(athleteId) ? athleteId : uid('prog');   // WIDE-C05: an invite's program is named by it
   const newProg = { id: newId, athleteId, coachId: user.id, name: 'New program', weeks: [newWeek(1, 3)] };
   Store.update(s => { s.programs.push(newProg); });
   await saveProgramNow(newProg);   // WALK2-F1: refused or queued, said as it is
@@ -4379,7 +4493,7 @@ async function deleteProgram(opts) {
   Store.update(s => { s.programs = s.programs.filter(p => p.athleteId !== aid); });
   // REV-C09 (the same habit): a delete the server didn't take puts the program back on screen and says so.
   if (pid && !window._demoMode) {
-    try { await DB.deleteProgram(pid); }
+    try { await DB.deleteProgram(isInviteAid(aid) ? aid : pid); }   // WIDE-C05: an invited lifter's program is kept on its invite
     catch (e) {
       console.error(e);
       if (cur) Store.update(s => { if (!s.programs.some(p => p.id === cur.id)) s.programs.push(cur); });
@@ -5127,7 +5241,7 @@ function toggleApplyTplAll() {
 // for to this lifter's (coach-template-fit.js); a lift with no reference max follows fallback.
 function buildProgramFromTemplate(tpl, athleteId, fit) {
   const existing = Store.get().programs.find(p => p.athleteId === athleteId);
-  const programId = existing ? existing.id : uid('prog');
+  const programId = existing ? existing.id : isInviteAid(athleteId) ? athleteId : uid('prog');   // WIDE-C05: an invite's program is named by it
   const weeks = tpl.payload.weeks.map(wk => ({
     id: uid('wk'), number: wk.number,
     days: wk.days.map(d => ({
@@ -5169,7 +5283,7 @@ function _tplExName(e) {
 // What the review shows for one lifter: the block as it will be sent, the loads that changed, the ones over
 // their max, and the program checker's problems (program-shelf.js checkProgram: warnings, the coach may override).
 function templateReviewFor(tpl, aid, fallback) {
-  const a = (Store.get().athletes || []).find(x => x.id === aid) || { id: aid, name: 'Lifter' };
+  const a = lifterOrPendingOf(aid) || { id: aid, name: 'Lifter' };   // WIDE-C05: an invited lifter too
   const max = templateLifterMaxes(aid);
   const hasProg0 = Store.get().programs.some(p => p.athleteId === aid);
   let prog, ref, changes, over;
@@ -5230,7 +5344,8 @@ function openTemplateReview(tpl, ids, opts) {
   const done = (sent) => { if (finished) return; finished = true; if (opts && opts.onDone) { try { opts.onDone(sent); } catch (e) {} } };
   const firstOf = (n) => String(n || 'them').trim().split(/\s+/)[0];
   const kgTxt = (kg) => kg > 0 ? formatWeight(kg) : 'no load';
-  const who = ids.length === 1 ? firstOf(((Store.get().athletes || []).find(a => a.id === ids[0]) || {}).name) : ids.length + ' lifters';
+  const who = ids.length === 1 ? firstOf((lifterOrPendingOf(ids[0]) || {}).name) : ids.length + ' lifters';
+  const invited = ids.length === 1 && isInviteAid(ids[0]);   // WIDE-C05: kept on the invite, nothing is sent
   const desk = typeof isDesk === 'function' && isDesk();
   let reviews = [];
   // WALK2-F4: the block starts on a date (default the coming Monday), so its weeks have dates and any day can be put on
@@ -5244,6 +5359,7 @@ function openTemplateReview(tpl, ids, opts) {
       : ref ? 'Loads worked out from each lifter\'s own maxes. Nothing is sent until you send it.'
       : ask ? 'This template was saved without the maxes it was written for, so its kilos can\'t be worked out for anyone else. Nothing is sent until you send it.'
       : 'Loads by % and RPE, worked out from each lifter\'s maxes. Nothing is sent until you send it.';
+    if (invited) lead.textContent = inviteWaitText(who) + '. ' + inviteLoadsText(who);
     body.innerHTML = '';
     const sw = el('div', { class: 'tf-start' });
     sw.appendChild(el('span', { class: 'tf-start-l' }, 'Starts'));
@@ -5321,7 +5437,7 @@ function openTemplateReview(tpl, ids, opts) {
   paint();
   const send = () => { if (blocked()) return; finished = true; return commitTemplateToLifters(tpl, reviews.map(r => Object.assign(r.prog, { startsOn })), opts); };
   const title = (tpl.name || 'Template') + ' for ' + who;
-  const goLabel = 'Send to ' + who;
+  const goLabel = invited ? 'Keep it for ' + who : 'Send to ' + who;
   if (desk && typeof dkBtn === 'function') {
     const veil = el('div', { class: 'dk-veil' });
     const box = el('div', { class: 'dk-modal rb-modal tf-modal cl-root', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tfTitle' });
@@ -5394,7 +5510,7 @@ async function commitTemplateToLifters(tpl, built, opts) {
   if (opts.beforeToast) opts.beforeToast();
   // Undo says what the server answered (REV-C06): put back, waiting for the connection (saved on this device and
   // queued), or not put back for these lifters (the template stays on their screen, as on the server), with Try again.
-  const nameOf = (aid) => String((((Store.get().athletes || []).find(a => a.id === aid)) || {}).name || 'A lifter').trim().split(/\s+/)[0];
+  const nameOf = (aid) => String(((lifterOrPendingOf(aid)) || {}).name || 'A lifter').trim().split(/\s+/)[0];
   const undo = async (only) => {
     const todo = ids.map((aid, i) => i).filter(i => !only || only.includes(i));
     Store.update(s => {
@@ -5453,7 +5569,7 @@ async function commitTemplateToLifters(tpl, built, opts) {
   if (failed && refusedIds.length === built.length && built.length === 1) { /* WALK3-N3: saveProgramNow already said why, once */ }
   else if (failed && queued === failed && built.length === 1) toast('No connection: ' + (tpl.name || 'the template') + ' is saved on this device and goes to ' + nameOf(ids[0]) + ' when you\'re back online');
   else if (failed) toast('Sent to ' + (built.length - failed) + ' of ' + built.length + (queued ? '. ' + queued + ' waiting for the connection (saved on this device)' : '') + (refusedIds.length ? '. Not sent to ' + refusedIds.map(nameOf).join(', ') + (refusedWhy ? ': ' + refusedWhy : '') : ''));
-  else toastAction(built.length === 1 ? (tpl.name || 'Template') + ' sent' : ((tpl.name || 'Template') + ' sent to ' + built.length + ' ' + noun), 'Undo', () => undo(), 7000);
+  else toastAction(built.length === 1 ? (tpl.name || 'Template') + (isInviteAid(ids[0]) ? ' kept for ' + nameOf(ids[0]) + ': they get it when they join' : ' sent') : ((tpl.name || 'Template') + ' sent to ' + built.length + ' ' + noun), 'Undo', () => undo(), 7000);
   if (opts.onDone) { try { opts.onDone(failed - queued < built.length); } catch (e) {} }
 
   // Jump to the builder focused on the first athlete we just assigned.

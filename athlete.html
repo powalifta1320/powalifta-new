@@ -444,6 +444,21 @@ async function tellMovedPrograms() {
   }, 1200 + i * 8500));
 }
 
+// WIDE-C05 (13 Dec): a program the coach wrote before this lifter joined became theirs when they joined with the
+// code (migration-invite-program-2026-12-13.sql). On the first open after: "Your coach Nina wrote you a program:
+// Base block", once (and, when they had one of their own, that it is in their past blocks). Before the migration: none.
+async function tellInvitePrograms() {
+  if (window._demoMode || !user || typeof DB.lifterInvitePrograms !== 'function') return;
+  let notes = [];
+  try { notes = await DB.lifterInvitePrograms(); } catch (e) { return; }
+  notes.forEach((n, i) => setTimeout(() => {
+    const coach = n.coachName && n.coachName !== 'Your coach' ? ' ' + String(n.coachName).trim().split(/\s+/)[0] : '';
+    const kept = n.kept ? ' Your own program "' + String(n.kept).slice(0, 60) + '" is in your past blocks.' : '';
+    toastAction('Your coach' + coach + ' has a program ready for you: "' + String(n.name || 'Program').slice(0, 60) + '".' + kept, 'See it', () => { const t = document.querySelector('.sidebar-tab[data-tab="today"]'); if (t) t.click(); }, 9000);
+    DB.inviteProgramSeen(n.code);
+  }, 1000 + i * 9000));
+}
+
 // Opt-in push toggle in the sidebar foot. Hidden unless the browser supports
 // Web Push and we're on a real (non-demo) account. Reflects live state and
 // flips between subscribe / unsubscribe. Until a VAPID key is set in app.js,
@@ -747,6 +762,7 @@ bootstrap('athlete', () => {
   wireNotifToggle();
   subscribeCoachMessages();
   tellMovedPrograms();
+  tellInvitePrograms();
 
   // When the user switches the program day dropdown:
   //   1) If the day is explicitly pinned to a date → jump to that date.
