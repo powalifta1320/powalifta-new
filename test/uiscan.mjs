@@ -117,6 +117,13 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
     { name: 'c-lifter-progress' + suf, page: C, theme, eval: "CoachLifters.open('demo-a1');setTimeout(() => document.querySelector('[data-act=progress]').click(), 300)" },
     { name: 'c-lifter-notes' + suf, page: C, theme, eval: "CoachLifters.open('demo-a1');setTimeout(() => document.querySelector('[data-row=notes]').click(), 300)" },
     { name: 'c-lifter-client' + suf, page: C, theme, eval: "CoachLifters.open('demo-a1');setTimeout(() => document.querySelector('[data-act=client]').click(), 300)" },
+    // A session, as they lifted it (WIDE-C15, 13 Dec): Sessions, a logged session (Tom's: short, skipped, added), a day
+    // not logged, the comment box, and a lifter with nothing logged and no program.
+    { name: 'c-lifter-sessions' + suf, page: C, theme, eval: "CoachLifters.open('demo-a3');setTimeout(() => document.querySelector('[data-row=sessions]').click(), 300)" },
+    { name: 'c-lifter-session' + suf, page: C, theme, eval: "CoachApp.openLifterOn('demo-a3', 'sessions');setTimeout(() => [...document.querySelectorAll('[data-ses]')].find(x => /Squat Day/.test(x.innerText)).click(), 500)" },
+    { name: 'c-lifter-session-unlogged' + suf, page: C, theme, eval: "CoachApp.openLifterOn('demo-a1', 'sessions');setTimeout(() => document.querySelector('[data-ses-wi]').click(), 500)" },
+    { name: 'c-lifter-session-comment' + suf, page: C, theme, eval: "CoachApp.openLifterOn('demo-a3', 'sessions');setTimeout(() => { [...document.querySelectorAll('[data-ses]')].find(x => /Bench Day/.test(x.innerText)).click(); setTimeout(() => document.querySelector('[data-ses-act=comment]').click(), 300); }, 500)" },
+    { name: 'c-lifter-sessions-empty' + suf, page: C, theme, eval: "Store.update(st => { st.programs = st.programs.filter(x => x.athleteId !== 'demo-a4'); }); CoachApp.openLifterOn('demo-a4', 'sessions')" },
     { name: 'sh-program-editor' + suf, page: C, theme, t44: '.cp-sheet', eval: tab('program') + ";setTimeout(() => document.querySelector('.cp-page[data-day=\"2\"] .cp-excard').click(), 400)" },
     { name: 'sh-program-editor-w2' + suf, page: C, theme, t44: '.cp-sheet', eval: tab('program') + ";setTimeout(() => { document.querySelector('.cp-wkbtn.is-next').click(); setTimeout(() => document.querySelector('.cp-page[data-day=\"0\"] .cp-excard').click(), 400); }, 400)" },
     { name: 'sh-program-pick' + suf, page: C, theme, eval: tab('program') + ";setTimeout(() => document.querySelector('.cp-title').click(), 400)" },
@@ -414,12 +421,34 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
 // inside #deskToday, which the scan's own scroll doesn't reach), Lifters on each tab with the side card open once, and New
 // lifters' list. deskTheme: these set the desk's own key too (powa-desk-theme; the desk never reads powa-theme), so their
 // light runs are light.
+// Editable meet attempts (13 Dec): the self-coached lifter's sheet (editable, their own plan saved, a refused save),
+// meet mode with a call being corrected and a saved result locked, and the coach's board changing a call and editing
+// a finished meet's results.
+const MEET_IN30 = "localStorage.setItem('powa-meet-date', _addDaysISO(todayISO(), 30));";
+const MM_FIX = "localStorage.removeItem('powa-meet-live'); openMeetMode(); setTimeout(() => { document.querySelectorAll('.bouncer, .ui-sheet-veil').forEach(x => x.remove()); [...document.querySelectorAll('.meet-mode button')].find(b => b.innerText === 'Good lift').click(); setTimeout(() => { [...document.querySelectorAll('.mm-chip')][0].click(); setTimeout(() => document.querySelector('.mm-fix').click(), 150); }, 200); }, 300)";
+const MM_LOCKED = "localStorage.setItem('powa-meet-live', JSON.stringify((() => { const s = _meetNew(); ['squat', 'bench', 'deadlift'].forEach(l => s.lifts[l].attempts.forEach((a, i) => { a.result = i === 2 && l === 'bench' ? 'no' : 'good'; a.lights = ['white', 'white', 'white']; })); s.done = true; s.saved = true; s.savedId = 'demo-meet-x'; return s; })())); openMeetMode()";
+const BOARD_CALL = "openMeetDayBoard('demo-md-1'); setTimeout(() => { const ev = (k) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); ev('g'); ev('g'); setTimeout(() => document.querySelector('.md-att[data-key=\"md-l1|squat|1\"]').click(), 200); }, 700)";
+const BOARD_FIX = "openMeetDayBoard('demo-md-1'); setTimeout(() => { const ev = (k) => document.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true })); ev('g'); ev('g'); setTimeout(() => { MeetDay._board().day.status = 'done'; MeetDay._board().fix = true; MeetDay._board().sel = 'md-l1|squat|1'; document.querySelector('.md-att[data-key=\"md-l2|squat|1\"]').click(); document.querySelector('.md-att[data-key=\"md-l1|squat|1\"]').click(); }, 200); }, 700)";
+for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
+  { name: 'sh-meet-own-edit' + suf, page: SO, theme, eval: MEET_IN30 + 'openMeetSheet()' },
+  { name: 'sh-meet-own-saved' + suf, page: SO, theme, eval: MEET_IN30 + "openMeetSheet(); setTimeout(() => document.querySelector('.ml-step[aria-label=\"Squat third heavier\"]').click(), 500)" },
+  { name: 'sh-meet-own-failed' + suf, page: SO, theme, eval: MEET_IN30 + "window._demoMode = false; DB.saveAttemptPlan = async () => ({ ok: false, error: new Error('permission denied') }); DB.saveMeet = async (m) => Object.assign({ id: 'x-meet' }, m); openMeetSheet(); setTimeout(() => document.querySelector('.ml-step[aria-label=\"Squat third heavier\"]').click(), 500)" },
+  { name: 'a-meetmode-fix' + suf, page: SO, theme, eval: MM_FIX },
+  { name: 'a-meetmode-locked' + suf, page: SO, theme, eval: MM_LOCKED },
+  { name: 'w-coach-board-call' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: BOARD_CALL },
+  { name: 'w-coach-board-fix' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: BOARD_FIX });
 const TODAY_AT = (sel) => "deskGo('today'); new Promise((r) => setTimeout(() => { const h = document.getElementById('deskToday'), n = document.querySelector('" + sel + "'); h.scrollTop = n.getBoundingClientRect().top - h.getBoundingClientRect().top + h.scrollTop - 16; r(true); }, 500))";
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-coach-today-team' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.cl-team') },
   { name: 'w-coach-today-season' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.cl-c-season') },
   { name: 'w-coach-today-list' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.cl-yl') },
   { name: 'w-coach-lifters' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "deskGo('roster')" },
+  // The session as a table (dkOpenSession, 13 Dec) at 1440, 1280 and 1100; a day not logged; the comment open.
+  { name: 'w-coach-session' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "openAthletePage('demo-a3'); setTimeout(() => dkOpenSession('demo-a3', { date: sessionListFor('demo-a3').done.find(x => /Squat/.test(x.title)).date }), 600)" },
+  { name: 'w-coach-session-1280' + suf, page: C, mode: 'web', w: 1280, h: 720, theme, deskTheme: true, eval: "openAthletePage('demo-a3'); setTimeout(() => dkOpenSession('demo-a3', { date: sessionListFor('demo-a3').done[0].date }), 600)" },
+  { name: 'w-coach-session-1100' + suf, page: C, mode: 'web', w: 1100, h: 700, theme, deskTheme: true, eval: "openAthletePage('demo-a1'); setTimeout(() => dkOpenSession('demo-a1', { date: sessionListFor('demo-a1').done.find(x => / \\+ /.test(x.title)).date }), 600)" },
+  { name: 'w-coach-session-unlogged' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "openAthletePage('demo-a1'); setTimeout(() => dkOpenSession('demo-a1', { wi: 0, di: 2 }), 600)" },
+  { name: 'w-coach-session-comment' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "openAthletePage('demo-a3'); setTimeout(() => { dkOpenSession('demo-a3', { date: sessionListFor('demo-a3').done[0].date }); setTimeout(() => [...document.querySelectorAll('.dk-sesm-acts button')].find(b => /Comment|Answer/.test(b.innerText)).click(), 200); }, 600)" },
   { name: 'w-coach-view-check' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "deskGo('roster', { view: 'check' })" },
   { name: 'w-coach-view-meet' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "deskGo('roster', { view: 'meet' })" },
   { name: 'w-coach-view-pain' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "deskGo('roster', { view: 'pain' }); setTimeout(() => CoachLifters.select('demo-a2'), 300)" },

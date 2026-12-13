@@ -128,13 +128,31 @@ await t('ls-webhook: subscription_created gives the plan to the account whose em
     ['pro', 'active', 'sub-1', '99', 'ls', '2027-01-09T00:00:00.000Z', '2026-12-09T10:00:00.000Z']);
   ok(!LOGS.some(l => /sam@coach\.test/.test(l)), 'no email in the logs');
 });
-await t('ls-webhook: a user id in the checkout URL that is not the payer\'s account is not trusted', async () => {
+await t('ls-webhook D9: the plan follows the signed-in account id, whatever email was typed at checkout', async () => {
+  // Ana is signed in (her id rides the link) and types Sam's address: Ana paid, Ana gets the plan, Sam is untouched.
   const W = world();
   const r = await post(SUB, subEvent('subscription_created', {}, { custom_data: { user_id: ANA } }));
-  eq(r.status, 200); eq(sam(W).subscription_tier, 'pro', 'the payer (by email)'); eq(W.db.profiles.find(p => p.id === ANA).subscription_tier, 'free', 'not the id in the URL');
+  eq(r.status, 200); eq(W.db.profiles.find(p => p.id === ANA).subscription_tier, 'pro', 'the signed-in account');
+  eq(sam(W).subscription_tier, 'free', 'not the account that owns the typed email');
+  ok(LOGS.some(l => /checkout email differs/.test(l)), 'the mismatch is logged');
+  ok(!LOGS.some(l => /ana@coach\.test|sam@coach\.test/.test(l)), 'no address in the logs');
+  // PAY-09: Sam types an address no account has: before D9 a 404 and no plan; now Sam gets it.
   const W2 = world();
-  eq((await post(SUB, subEvent('subscription_created', { user_email: 'nobody@else.test' }, { custom_data: { user_id: SAM } }))).status, 404, 'PAY-09: another email finds no account');
-  eq(sam(W2).subscription_tier, 'free');
+  eq((await post(SUB, subEvent('subscription_created', { user_email: 'nobody@else.test' }, { custom_data: { user_id: SAM } }))).status, 200, 'another email still finds the account');
+  eq(sam(W2).subscription_tier, 'pro'); eq(sam(W2).ls_subscription_id, 'sub-1');
+  // The renewal later carries the typed email: found by the subscription on file.
+  eq((await post(SUB, subEvent('subscription_updated', { user_email: 'nobody@else.test', variant_name: 'Premium', updated_at: '2026-12-10T10:00:00Z' }, { custom_data: {} }))).status, 200);
+  eq(sam(W2).subscription_tier, 'premium', 'a renewal finds the coach by the subscription');
+  // An id that is no account: no fallback to the typed email (it may be someone else's).
+  const W3 = world();
+  eq((await post(SUB, subEvent('subscription_created', {}, { custom_data: { user_id: 'c0000000-0000-4000-8000-0000000000ff' } }))).status, 404);
+  eq(sam(W3).subscription_tier, 'free', 'the owner of the typed email gets nothing');
+  // A link without an id (an old one) still matches by email; a malformed id counts as none.
+  const W4 = world();
+  eq((await post(SUB, subEvent('subscription_created', {}, { custom_data: { user_id: 'not-a-uuid' } }))).status, 200); eq(sam(W4).subscription_tier, 'pro');
+  // One biller still holds: an Apple-billed coach is not moved by a web checkout carrying their id.
+  const W5 = world({ sam: { subscription_tier: 'pro', subscription_status: 'active', apple_original_transaction_id: 't1', billing_provider: 'apple', subscription_period_end: '2099-01-01T00:00:00Z' } });
+  eq((await post(SUB, subEvent('subscription_created', { user_email: 'nobody@else.test', variant_name: 'Basic' }))).body.reason, 'apple billing'); eq(sam(W5).subscription_tier, 'pro');
 });
 await t('ls-webhook: each event type', async () => {
   for (const [event, attrs, tier, provider, end] of [

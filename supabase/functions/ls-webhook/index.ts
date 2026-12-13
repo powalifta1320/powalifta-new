@@ -210,14 +210,20 @@ Deno.serve(async (req) => {
     else if (status === 'cancelled') periodEnd = endsMs ? new Date(endsMs).toISOString() : null
     else if (renewsMs) periodEnd = new Date(renewsMs).toISOString()
 
-    // ---- Resolve the target profile, AUTHORITATIVELY ----
-    // custom_data.user_id is client-controlled (it rides the checkout URL, app.js),
-    // so it must NEVER be trusted on its own to pick whose tier we write — an
-    // attacker could point their own paid checkout at a victim's uuid. We resolve a
-    // candidate, then require the candidate profile's email to equal the LS
-    // checkout email (user_email is part of the HMAC-signed body). Only an
-    // email-verified match is accepted.
-    let candidateId: string | null = customUserId ? String(customUserId) : null
+    // ---- Resolve the target profile ----
+    // D9 (owner, 13 Dec 2026): the plan follows the SIGNED-IN account, not the email typed at
+    // checkout. Lemon Squeezy cannot lock the email box (its docs list checkout[email] as a
+    // prefill only, by URL or API; read 13 Dec), so a coach who changes it must still get the
+    // plan they paid for. Before this, a changed email matched no account (404, the coach paid
+    // and stayed on Free) or, worse, the account that owned the typed address got the plan.
+    // Order: the subscription already on file; then custom_data.user_id (the web app writes the
+    // signed-in coach's id into every checkout link, buildCheckoutUrl); then, only for links
+    // without an id, the checkout email.
+    // What trusting the id allows: someone could pay with their own card for another account's
+    // plan (a gift). The one-biller rules below still hold: an Apple-billed coach is untouched,
+    // and a subscription can't push aside one that is still paid for.
+    const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+    let candidateId: string | null = customUserId && UUID_RE.test(String(customUserId)) ? String(customUserId) : null
     // deno-lint-ignore no-explicit-any
     let profileRow: any = null
 
@@ -232,14 +238,18 @@ Deno.serve(async (req) => {
       const byId = await selectProfilesSoft(supabase, BASE_COLS, (q) => q.eq('id', candidateId).limit(1))
       if (byId.error) { console.error('profile lookup (id) failed:', byId.error.message); return jsonResponse(500, { error: 'internal error' }) }
       const row = byId.data?.[0]
-      // Accept only if the row's email matches the signed checkout email.
-      if (row && customerEmail && String(row.email || '').toLowerCase().trim() === customerEmail) {
+      if (row) {
         profileRow = row as any
+        // Logged without either address: the owner can see a mismatch happened, nothing more.
+        if (customerEmail && String(row.email || '').toLowerCase().trim() !== customerEmail) {
+          console.warn('LS webhook: checkout email differs from the account email; the plan follows the account id', { event })
+        }
       } else {
-        console.warn('custom_data.user_id did not match checkout email — falling back to email lookup', { hadRow: !!row })
+        // No fallback to the typed email: that address may belong to someone else.
+        console.warn('custom_data.user_id matches no account; not matched by email either', { event })
       }
     }
-    if (!profileRow && customerEmail) {
+    if (!profileRow && !candidateId && customerEmail) {
       const byEmail = await selectProfilesSoft(supabase, BASE_COLS, (q) => q.eq('email', customerEmail).limit(1))
       if (byEmail.error) { console.error('profile lookup (email) failed:', byEmail.error.message); return jsonResponse(500, { error: 'internal error' }) }
       profileRow = (byEmail.data?.[0] as any) || null

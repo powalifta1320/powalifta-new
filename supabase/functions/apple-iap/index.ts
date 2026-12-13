@@ -29,13 +29,15 @@
 //     downgrade only takes effect at renewal, so the tier must not drop the moment it's bought.
 //   - A Sandbox transaction (TestFlight, App Review, Xcode) is free to make, so it only grants a
 //     plan to the accounts listed in APPLE_SANDBOX_UIDS (2026-10-22 security pass: before, any
-//     TestFlight tester got a real paid plan on the production database for nothing).
+//     TestFlight tester got a real paid plan on the production database for nothing). Unset or
+//     empty = nobody (D8, 13 Dec 2026: _shared/billing.ts sandboxAllowed; until then an unset list
+//     let everyone through). Each Sandbox grant is logged in apple_sandbox_grants (admin sees it).
 //
 // Env: SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (auto-injected). Optional:
 //   APPLE_ROOT_CA_B64 — base64 DER of Apple Root CA - G3 to pin the root offline.
 //   APPLE_SANDBOX_UIDS — comma-separated POWALIFTA user ids a Sandbox purchase may upgrade:
 //     the App Review demo coach and the owner's own test accounts. SET IT BEFORE DEPLOYING,
-//     or App Review's sandbox purchase won't unlock the plan.
+//     or App Review's sandbox purchase won't unlock the plan (unset = no Sandbox purchase does).
 //   APPLE_COMMISSION_PCT — Apple's cut on a marketplace program sold in the app, in percent: 30 (the default) or 15
 //     on the App Store Small Business Program. Stored on each sale (store_fee_bps); the coach's 80 % / the featured
 //     lifter's share is worked out on what is left.
@@ -171,6 +173,21 @@ Deno.serve(async (req) => {
   if (profile.user_type !== "coach") return refuse(403, "coach_only");
 
   if (lsLive(profile)) return refuse(409, "web_billing_active", { productId });
+
+  // D8 (13 Dec 2026): a Sandbox grant (only ever an APPLE_SANDBOX_UIDS account, checked above) is logged by its
+  // original transaction id, so admin.html can say this plan came from a free test purchase: the plan is "Sandbox"
+  // while profiles.apple_original_transaction_id is one of these ids. Before the plan write, so a plan never sits
+  // unmarked; a failure to log (the table not there yet) is a warning, the purchase still counts.
+  if (env !== "Production") {
+    const { error: logErr } = await admin.from("apple_sandbox_grants").upsert({
+      original_transaction_id: String(payload.originalTransactionId ?? ""),
+      user_id: uid,
+      product_id: productId,
+      environment: env.slice(0, 20),
+      granted_at: new Date().toISOString(),
+    }, { onConflict: "original_transaction_id" });
+    if (logErr) console.warn("apple-iap: sandbox grant not logged", { code: (logErr as { code?: string }).code ?? null });
+  }
 
   const { error: upErr } = await updateProfileSoft(admin, uid, {
     subscription_tier: tier,

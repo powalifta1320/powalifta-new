@@ -5988,8 +5988,14 @@ function openMeetSheet() {
       segSub.textContent = MEET_STRAT_SUB[key];
       // MEET DAY hook: a coach's plan replaces the three strategies (getMeetPlan returns it).
       const coachPlan = window.MeetDay && MeetDay.lifterPlan ? MeetDay.lifterPlan(user.id) : null;
+      const ownPlan = !!(coachPlan && coachPlan.own);
+      // Editable attempts (13 Dec): a lifter training alone sets each attempt themselves, saved as their own plan on
+      // the meet in their account; a coach's plan stays the coach's (read here, changed by the coach).
+      const canEdit = !user.coachId && !(coachPlan && !ownPlan) && !!window.MeetDay && !!MeetDay.saveLifterPlan;
       seg.hidden = !!coachPlan;
-      if (coachPlan) segSub.textContent = 'Your coach planned these for ' + (coachPlan.meet.name || 'your meet') + '. Meet mode lifts from them';
+      if (coachPlan && !ownPlan) segSub.textContent = 'Your coach planned these for ' + (coachPlan.meet.name || 'your meet') + '. Meet mode lifts from them';
+      else if (ownPlan) segSub.textContent = 'Your own attempts for ' + (coachPlan.meet.name || 'your meet') + '. Meet mode lifts from them';
+      else if (canEdit) segSub.textContent = MEET_STRAT_SUB[key] + ' Tap − or + to set an attempt yourself.';
       body.innerHTML = '';
       const plan = getMeetPlan(key);
       const lifts = Object.keys(plan.lifts);
@@ -6001,10 +6007,22 @@ function openMeetSheet() {
         top.appendChild(el('span', { class: 'ml-name' }, el('span', { class: 'lift-dot lift-' + lift, 'aria-hidden': 'true' }), LIFT_LABELS[lift]));
         top.appendChild(el('span', { class: 'ml-e1' }, (p.basis === 'recent' ? 'Heavy sets ' : 'e1RM ') + Math.round(kgToDisplay(p.e1))));
         c.appendChild(top);
-        const att = el('div', { class: 'ml-att' });
+        const att = el('div', { class: 'ml-att' + (canEdit ? ' is-edit' : '') });
+        const oddsKg = window.MeetDay && MeetDay.oddsMax ? MeetDay.oddsMax(user.id, lift) : 0;
         ['Opener', 'Second', 'Third'].forEach((nm, i) => {
-          att.appendChild(el('div', { class: 'ml-a' + (i === 2 ? ' is-third' : '') }, el('span', {}, nm),
-            el('b', { html: kgToDisplay(p.attempts[i]) + '<small>' + unitLabel() + '</small>' })));
+          const box = el('div', { class: 'ml-a' + (i === 2 ? ' is-third' : '') }, el('span', {}, nm),
+            el('b', { html: kgToDisplay(p.attempts[i]) + '<small>' + unitLabel() + '</small>' }));
+          // The chance of making it, on the max the coach's planner uses (meetday.js attemptOdds); no max, no odds.
+          const od = oddsKg > 0 && typeof window.attemptOdds === 'function' ? window.attemptOdds(p.attempts[i], oddsKg) : null;
+          if (od) box.appendChild(el('span', { class: 'ml-odds' + (od.word === 'Reach' ? ' is-reach' : ''), title: od.word }, od.pct + '% chance'));
+          if (canEdit) {
+            const step = (d) => () => setAttempt(plan, lift, i, roundMeet(p.attempts[i] + d * meetStep(getUnit()), getUnit()));
+            const row = el('div', { class: 'ml-steps' });
+            row.appendChild(el('button', { type: 'button', class: 'ml-step', 'aria-label': LIFT_LABELS[lift] + ' ' + nm.toLowerCase() + ' lighter', onclick: step(-1) }, '−'));
+            row.appendChild(el('button', { type: 'button', class: 'ml-step', 'aria-label': LIFT_LABELS[lift] + ' ' + nm.toLowerCase() + ' heavier', onclick: step(1) }, '+'));
+            box.appendChild(row);
+          }
+          att.appendChild(box);
         });
         c.appendChild(att);
         const det = el('details', { class: 'ml-warm' });
@@ -6027,7 +6045,59 @@ function openMeetSheet() {
       const st = uiStats(cells);
       st.classList.add('meet-totals');
       body.appendChild(st);
+      if (ownPlan && canEdit) {
+        const back = el('button', { type: 'button', class: 'ui-text-btn ml-reset' }, 'Back to the suggested attempts');
+        back.addEventListener('click', () => saveOwn(null));
+        body.appendChild(back);
+      }
     };
+    // ---- the lifter's own attempts (13 Dec) ----
+    // What the save says, kept across repaints; "Saved" only once the account has it (MeetDay.saveLifterPlan).
+    const planSay = el('p', { class: 'meet-plan-say', role: 'status', 'aria-live': 'polite' });
+    segSub.after(planSay);
+    let saving = false;
+    const say = (text, tone) => { planSay.textContent = text || ''; planSay.className = 'meet-plan-say' + (tone ? ' is-' + tone : ''); };
+    // The planned meet the plan rides on: the account's meet on the date in the sheet, made now when there is none.
+    const meetFor = async () => {
+      const date = di.value;
+      if (!date || daysUntil(date) == null || daysUntil(date) < 0) return { why: 'Set the meet date first' };
+      const have = (Store.get().meets || []).find(m => m.athleteId === user.id && m.id && isPlannedMeet(m) && String(m.date).slice(0, 10) === date);
+      if (have) return { meet: have };
+      const fresh = { athleteId: user.id, name: 'Meet', date, status: 'planned' };
+      let saved = null;
+      if (window._demoMode || !window.DB || !DB.saveMeet) saved = Object.assign({ id: 'demo-pm-' + Date.now() }, fresh);
+      else { try { saved = await DB.saveMeet(fresh); } catch (e) { return { why: navigator.onLine === false ? 'You are offline. Set the attempts again once you are back online' : 'Could not reach your account. Try again' }; } }
+      if (!saved || !saved.id) return { why: 'Could not reach your account. Try again' };
+      Store.update(x => { if (!x.meets) x.meets = []; if (!x.meets.some(m => m.id === saved.id)) x.meets.push(saved); });
+      return { meet: saved };
+    };
+    async function saveOwn(next) {
+      if (saving) return;
+      saving = true; say('Saving…');
+      try {
+        const got = await meetFor();
+        if (!got.meet) { say(got.why, 'warn'); return; }
+        const r = await MeetDay.saveLifterPlan(got.meet.id, next);
+        const words = {
+          saved: next ? (window._demoMode ? 'Saved in the demo. Nothing leaves this page' : 'Saved to your meet') : 'Back to the suggested attempts',
+          local: 'Kept on this phone. Your account keeps your own attempts after the next update',
+          queued: 'Saved on this phone, not sent yet. It goes up when you are back online',
+          failed: 'Not saved' + (r.why ? ': ' + r.why : '. Try again')
+        };
+        say(words[r.state] || '', r.state === 'saved' ? 'ok' : r.state === 'failed' ? 'warn' : 'wait');
+        if (r.state !== 'failed') hapticTick();
+      } finally { saving = false; paintPlan(); }
+    }
+    // One attempt changed: the plan on screen with that number, the others as they are, the next ones kept above it.
+    function setAttempt(plan, lift, i, kg) {
+      if (!(kg >= 20)) return;
+      const next = { strategy: getMeetStrategy() };
+      ['squat', 'bench', 'deadlift'].forEach(l => { if (plan.lifts[l]) next[l] = plan.lifts[l].attempts.slice(); });
+      next[lift][i] = kg;
+      for (let k = i + 1; k < 3; k++) if (next[lift][k] < next[lift][k - 1]) next[lift][k] = next[lift][k - 1];
+      for (let k = i - 1; k >= 0; k--) if (next[lift][k] > next[lift][k + 1]) next[lift][k] = next[lift][k + 1];
+      saveOwn(next);
+    }
     paintCount();
     paintPlan();
 
@@ -6777,7 +6847,9 @@ function _meetNew() {
 function meetLiveToday() { const st = _meetLoad(); return !!(st && st.date === todayISO() && !st.saved); }
 function openMeetMode() {
   let st = _meetLoad();
-  if (!st || st.date !== todayISO() || st.saved) st = _meetNew();
+  // A meet saved today opens on its result, locked (13 Dec): Edit results unlocks it on purpose, never a stray tap.
+  if (st && st.date === todayISO() && st.saved) { if (!st.editing) { st.done = true; st.locked = true; } }
+  else if (!st || st.date !== todayISO()) st = _meetNew();
   const unit = getUnit();
   const root = el('div', { class: 'meet-mode', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Meet mode' });
   let minuteTimer = null;
@@ -6899,6 +6971,19 @@ function openMeetMode() {
     const L = st.cur.lift, i = st.cur.i, A = st.lifts[L].attempts[i];
     const body = el('div', { class: 'mm-body lift-' + L });
     body.appendChild(el('div', { class: 'mm-att-label' }, LIFT_LABELS[L] + ' · ' + MEET_ATT_NAMES[i] + ' · attempt ' + (i + 1) + ' of 3'));
+    // The lift's three attempts, each one a tap away (13 Dec): a call or a weight that went in wrong is set right there.
+    const strip = el('div', { class: 'mm-strip', role: 'group', 'aria-label': LIFT_LABELS[L] + ' attempts' });
+    st.lifts[L].attempts.forEach((X, j) => {
+      const b = el('button', { type: 'button', class: 'mm-chip' + (j === i ? ' on' : '') + (X.result ? ' is-' + X.result : ''), 'aria-pressed': j === i ? 'true' : 'false',
+        'aria-label': MEET_ATT_NAMES[j] + ': ' + (X.kg > 0 ? formatWeight(X.kg) : 'not set') + (X.result ? ', ' + (X.result === 'good' ? 'good lift' : 'no lift') : '') });
+      b.appendChild(el('span', { class: 'mm-chip-n' }, ['1st', '2nd', '3rd'][j]));
+      b.appendChild(el('b', {}, X.kg > 0 ? String(kgToDisplay(X.kg)) : '–'));
+      b.appendChild(el('i', { class: 'mm-chip-m', 'aria-hidden': 'true' }));
+      b.addEventListener('click', () => { if (j === i) return; st.lifts[L].attempts.forEach(Y => { Y.fix = false; }); st.cur = { lift: L, i: j }; paint(); });
+      strip.appendChild(b);
+    });
+    body.appendChild(strip);
+    const open = !A.result || !!A.fix;   // the call can be made (a new attempt, or one being changed)
     // THE BOUNCER (app.js bouncerOpener): an opener past 95% of your best heavy set this
     // month is a max, not an opener. Once per lift per meet; needs a heavy set to compare.
     if (i === 0 && !A.result && !st.lifts[L].bounced && A.kg > 0) {
@@ -6941,13 +7026,13 @@ function openMeetMode() {
       return body;
     }
     body.appendChild(el('div', { class: 'mm-weight' }, el('b', {}, String(kgToDisplay(A.kg))), el('small', {}, unitLabel())));
-    if (!A.result) {
+    if (open) {
       const adj = el('div', { class: 'mm-adj' });
       const minus = el('button', { class: 'mm-adj-btn', type: 'button', 'aria-label': 'Lighter attempt' }, '−');
       const plus = el('button', { class: 'mm-adj-btn', type: 'button', 'aria-label': 'Heavier attempt' }, '+');
       minus.addEventListener('click', () => { A.kg = Math.max(20, roundMeet(A.kg - meetStep(unit), unit)); hapticTick(); paint(); });
       plus.addEventListener('click', () => { A.kg = roundMeet(A.kg + meetStep(unit), unit); hapticTick(); paint(); });
-      adj.appendChild(minus); adj.appendChild(el('span', {}, 'Change the attempt')); adj.appendChild(plus);
+      adj.appendChild(minus); adj.appendChild(el('span', {}, A.fix ? 'Correct the weight' : 'Change the attempt')); adj.appendChild(plus);
       body.appendChild(adj);
     }
     // Competition collars (2.5 kg each) are on every attempt: the loaders' plates leave room for them.
@@ -6957,6 +7042,7 @@ function openMeetMode() {
     body.appendChild(el('div', { class: 'mm-collars' }, 'With 2.5 kg collars'));
 
     const settle = () => {
+      A.fix = false;
       A.result = meetLightsResult(A.lights);
       A.decidedAt = A.result ? (A.decidedAt || Date.now()) : null;   // the minute starts with the lights
       if (A.result) { try { if (window.PowaNative && PowaNative.notify) PowaNative.notify(A.result === 'good' ? 'SUCCESS' : 'WARNING'); } catch (e) {} }
@@ -6967,13 +7053,14 @@ function openMeetMode() {
     const lights = el('div', { class: 'mm-lights' + (A.result && A.decidedAt && Date.now() - A.decidedAt < 400 ? ' is-called' : ''), role: 'group', 'aria-label': 'Judges\' lights. Tap to set white or red' });
     A.lights.forEach((v, j) => {
       const b = el('button', { class: 'mm-light' + (v ? ' is-' + v : ''), type: 'button', 'aria-label': 'Judge ' + (j + 1) + ': ' + (v || 'not set') });
-      b.addEventListener('click', () => { A.lights[j] = A.lights[j] === 'white' ? 'red' : 'white'; settle(); });
+      b.addEventListener('click', () => { if (!open) return; A.lights[j] = A.lights[j] === 'white' ? 'red' : 'white'; settle(); });
+      if (!open) b.disabled = true;
       lights.appendChild(b);
     });
     body.appendChild(lights);
-    if (!A.result) body.appendChild(el('div', { class: 'mm-lights-cap' }, 'Tap each judge\'s light, or call it in one tap'));
+    if (open) body.appendChild(el('div', { class: 'mm-lights-cap' }, A.fix ? 'Set the call as it was' : 'Tap each judge\'s light, or call it in one tap'));
 
-    if (!A.result) {
+    if (open) {
       const quick = el('div', { class: 'mm-quick' });
       const good = el('button', { class: 'btn btn-lg mm-good', type: 'button' }, 'Good lift');
       const no = el('button', { class: 'btn btn-lg mm-no', type: 'button' }, 'No lift');
@@ -6981,8 +7068,11 @@ function openMeetMode() {
       no.addEventListener('click', () => { A.lights = ['red', 'red', 'red']; settle(); });
       quick.appendChild(good); quick.appendChild(no);
       body.appendChild(quick);
+      if (A.fix) { const keep = el('button', { class: 'ui-text-btn mm-fix-keep', type: 'button' }, 'Keep the call as it was'); keep.addEventListener('click', () => { A.fix = false; paint(); }); body.appendChild(keep); }
     } else {
       body.appendChild(el('div', { class: 'mm-result is-' + A.result }, A.result === 'good' ? 'Good lift' : 'No lift'));
+      // A mis-tap, set right on purpose: the lights and the weight open again for this attempt.
+      if (!st.locked) { const fx = el('button', { class: 'ui-text-btn mm-fix', type: 'button' }, 'Change the call or the weight'); fx.addEventListener('click', () => { A.fix = true; paint(); }); body.appendChild(fx); }
       const last = i === 2;
       if (!last) body.appendChild(minute(L, i, A));   // THE MINUTE: the next attempt, handed in on the clock
       else {
@@ -7039,28 +7129,59 @@ function openMeetMode() {
     const full = MEET_ORDER.every(l => s.best[l]);
     body.appendChild(el('div', { class: 'mm-sub' }, s.made + ' of 9 made' + (full && bw ? ' · DOTS ' + dotsScore(s.total, bw, getSexPref()).toFixed(1) : '') +
       (s.bombed.length ? ' · bombed on ' + s.bombed.map(l => LIFT_LABELS[l].toLowerCase()).join(', ') : '')));
+    // Each lift opens its attempts to correct (not once the result is saved and locked: Edit results first).
     body.appendChild(uiList(MEET_ORDER.map(l => uiRow({
       lead: el('span', { class: 'lift-dot lift-' + l, 'aria-hidden': 'true' }),
       title: LIFT_LABELS[l],
       sub: st.lifts[l].attempts.map(a => (a.result === 'good' ? '' : '✕ ') + kgToDisplay(a.kg)).join(' · '),
-      end: s.best[l] ? formatWeight(s.best[l]) : '–'
+      end: s.best[l] ? formatWeight(s.best[l]) : '–',
+      chevron: !st.locked,
+      onClick: st.locked ? null : () => { st.done = false; st.cur = { lift: l, i: 0 }; paint(); }
     }))));
     const acts = el('div', { class: 'mm-acts' });
-    const save = el('button', { class: 'btn btn-primary btn-lg btn-block', type: 'button' }, 'Save to my meets');
+    if (st.locked) {
+      body.appendChild(el('p', { class: 'mm-saved', role: 'status' }, st.queued ? 'Saved on this phone, not sent yet. It goes up when you are back online' : 'Saved to your meets'));
+      const edit = el('button', { class: 'btn btn-lg btn-block ui-btn-soft', type: 'button' }, 'Edit results');
+      edit.addEventListener('click', () => { st.locked = false; st.editing = true; paint(); });
+      acts.appendChild(edit);
+      const card0 = el('button', { class: 'ui-text-btn', type: 'button' }, 'Make it a card');
+      card0.addEventListener('click', () => shareMeetResultCard(st));
+      acts.appendChild(card0);
+      body.appendChild(acts);
+      return body;
+    }
+    const save = el('button', { class: 'btn btn-primary btn-lg btn-block', type: 'button' }, st.savedId ? 'Save changes' : 'Save to my meets');
     save.addEventListener('click', async () => {
       save.disabled = true;
       const meet = { athleteId: user.id, name: 'Meet', date: st.date, federation: '', weightClass: '', bodyweight: bw ? Math.round(bw * 10) / 10 : null,
-        squat: s.best.squat, bench: s.best.bench, deadlift: s.best.deadlift, notes: s.made + ' of 9 made · logged in meet mode' };
+        squat: s.best.squat, bench: s.best.bench, deadlift: s.best.deadlift,
+        notes: s.made + ' of 9 made · ' + MEET_ORDER.map(l => LIFT_LABELS[l] + ' ' + st.lifts[l].attempts.filter(a => a.result).map(a => (a.result === 'no' ? 'x' : '') + kgToDisplay(a.kg)).join(', ')).join(' · ') + ' · logged in meet mode' };
+      // Edit results: the same row again (it keeps what was planned about it).
+      const mine = st.savedId ? (Store.get().meets || []).find(x => x.id === st.savedId) : null;
+      if (mine) Object.assign(meet, { id: mine.id, name: mine.name || 'Meet', federation: mine.federation || '', weightClass: mine.weightClass || '', division: mine.division || '', weighIn: mine.weighIn || null, weighInAt: mine.weighInAt || null, status: 'done' });
       // The meet planned for today becomes its result (same row, now done), keeping what was planned.
       const plan = (Store.get().meets || []).find(x => x.athleteId === user.id && x.date === st.date && x.id && isPlannedMeet(x));
       if (plan) Object.assign(meet, { id: plan.id, name: plan.name || 'Meet', federation: plan.federation || '', weightClass: plan.weightClass || '',
         division: plan.division || '', weighIn: plan.weighIn || null, weighInAt: plan.weighInAt || null, status: 'done' });
-      let saved = meet;
+      let saved = meet, queued = false;
       if (window._demoMode) saved = Object.assign({}, meet, { id: meet.id || 'demo-meet-' + Date.now() });
-      else { try { saved = (await DB.saveMeet(meet)) || meet; } catch (e) { console.error('saveMeet', e); toast('Could not save. Try again'); save.disabled = false; return; } }
+      else {
+        try { saved = (await DB.saveMeet(meet)) || meet; }
+        catch (e) {
+          console.error('saveMeet', e);
+          // Offline: the result waits in the outbox (an id made here, so the retry is the same row) and says so.
+          const net = navigator.onLine === false || /fetch|network|load failed/i.test(String((e && e.message) || ''));
+          if (!net || typeof _enqueueOutbox !== 'function') { toast('Could not save. Try again'); save.disabled = false; return; }
+          if (!meet.id) meet.id = (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : uid('meet');
+          _enqueueOutbox('meet', meet, 'meet:' + meet.id);
+          saved = meet; queued = true;
+        }
+      }
       Store.update(x => { if (!x.meets) x.meets = []; const i = x.meets.findIndex(m => m.id === saved.id); if (i >= 0) x.meets[i] = saved; else x.meets.push(saved); });
-      st.saved = true; _meetSave(st);
-      toast('Saved to your meets');
+      const was = !!st.savedId;
+      st.saved = true; st.savedId = saved.id; st.locked = true; st.editing = false; st.queued = queued; _meetSave(st);
+      toast(queued ? 'Saved on this phone, not sent yet. It goes up when you are back online' : was ? 'Meet updated' : 'Saved to your meets');
+      if (was) { paint(); return; }
       close();
     });
     acts.appendChild(save);

@@ -5,6 +5,22 @@
    the lifter to a human. Edit the answers here; the matcher lives in ai-chat.js. */
 window.POWA_SUPPORT_KB = [
  {
+  "id": "referrals",
+  "q": "How do referrals and referral rewards work?",
+  "t": [
+   "refer",
+   "referral",
+   "referral link",
+   "referral reward",
+   "invite a coach",
+   "refer a coach",
+   "refer a lifter",
+   "free months referral"
+  ],
+  "a": "Settings → Refer a lifter has your own link. Everyone who signs up through it shows up there with their first name and a status: Joined, Waiting for review, Counted or Not counted. A referral counts once we have checked the person is a real coach using POWALIFTA with their lifters (a coach account, email confirmed, at least 14 days old, at least 2 lifters who logged a set in the last 30 days). Rewards are reached by counted referrals, and every reward is reviewed before it is granted: you see it as Waiting for review, then Approved (with its end date) or Not approved. If you already pay for a plan, your paid plan stays as it is and the reward is kept for you.",
+  "app": "Settings → Refer a lifter has your own link. Everyone who signs up through it shows up there with their first name and a status: Joined, Waiting for review, Counted or Not counted. A referral counts once we have checked the person is a real coach using POWALIFTA with their lifters."
+ },
+ {
   "id": "what-is-powalifta",
   "q": "What is POWALIFTA?",
   "t": [
@@ -961,6 +977,33 @@ window.POWA_SUPPORT_KB = [
    "start meet mode"
   ],
   "a": "Open Progress → Overview, tap Meet day under Tools, then tap \"Start meet mode\" (it works any day, so you can run a mock meet too). Before each opener, open \"Warm-up caller\" and tap − as each attempt before yours goes, and it shows which warm-up to take now. Go through squat, bench and deadlift one attempt at a time: tap \"Good lift\" or \"No lift\" (or each judge's light), and after your first and second attempts a one-minute bar lets you pick Safe, Plan or Send to hand in the next one, each with its odds of going (from this block's top sets). After the last deadlift tap \"See the total\", then \"Save to my meets\", \"Make it a card\" or \"Start over\"."
+ },
+ {
+  "id": "meet-own-attempts",
+  "q": "Can I change my own attempts, or fix a call I tapped wrong?",
+  "t": [
+   "change my attempts",
+   "change the call",
+   "edit results",
+   "fix a no lift",
+   "my own attempts",
+   "wrong call",
+   "set my opener"
+  ],
+  "a": "Training alone: in Progress → Tools → Meet day, set the meet date, then tap − or + under any attempt to set it yourself. It is saved as your own plan on that meet (the line under the strategy says Saved, or that it is kept on this phone until it can be sent) and meet mode lifts from it. Back to the suggested attempts puts the strategy's numbers back. If your coach planned your attempts, they are your coach's to change. In meet mode, tap 1st, 2nd or 3rd to open any attempt, then \"Change the call or the weight\" to set a mis-tap right; the total and DOTS follow. Once you save the meet it is locked: reopen meet mode the same day and tap \"Edit results\" to correct it, then \"Save changes\" (the same meet, not a second one). A meet you saved earlier: Progress → Meets, tap it, Edit result."
+ },
+ {
+  "id": "coach-sessions",
+  "q": "How do I see a lifter's session set by set?",
+  "t": [
+   "as they lifted it",
+   "session set by set",
+   "what they lifted",
+   "session table",
+   "missed sets",
+   "reps short"
+  ],
+  "a": "On the phone: open the lifter, tap Sessions. This week's days still to do are at the top, every logged session below, each with what went differently in a line. Tap one to see each set as lifted against what you wrote (lifted, RPE, written), a line under any set that went off, their note, pain that day and PRs; then Message them, comment on the session, or open that day in the program. On a laptop: on the lifter's page, Set by set on any session card of their week (or See the session on Today, or a session in the Messages side pane) opens it as a table; ← and → step through their sessions and Esc closes it."
  },
  {
   "id": "openpowerlifting-import",

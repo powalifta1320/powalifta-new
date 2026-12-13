@@ -153,6 +153,226 @@ function coachSessionCards(athleteId, opts) {
     .map(d => byDate.get(d) || { id: 'sess-' + athleteId + '-' + d, athleteId, date: d, weekId: null, dayId: dayOn(d), note: '', coachComment: null });
 }
 window.coachSessionCards = coachSessionCards;
+// ===== A SESSION, AS THEY LIFTED IT (13 Dec 2026: WIDE-C15 on the phone, the laptop's session table) =====
+// What a coach reads after a lifter trains: every set against what was written, in the order lifted, with what was
+// missed or added, their note, pain and PRs. A session is a DATE (every program day with a set ticked that day, plus
+// sets logged with no program day behind them), or a program day nothing has been logged on yet ({ wi, di }: said
+// plainly as not logged). Pure: sessionReview(prog, logs, key, ctx) and sessionList(prog, logs, ctx); the screens
+// call sessionReviewFor / sessionListFor, which read the Store once (the lifter's sets come from _logsOf).
+//   key  { date: 'YYYY-MM-DD' } | { wi, di }
+//   ctx  { notes: their session notes, pains: their pain reports, isPR(log) → bool }
+function _sesDate(s) { return String((s && s.completedAt) || '').slice(0, 10); }
+function _sesTouched(s) { return !!(s && (s.completed || s.skipped || s.missed)); }
+function _sesKg(v) { return _num(kgToDisplay(v)); }
+// What went differently from the plan on one set, as words: [{ k, text, tone }]. tone: 'off' (short, skipped, over,
+// missed), 'add' (added on the day, more reps), 'under' (easier than written), 'pr' (a PR attempt made).
+function sessionSetDiffs(s, opts) {
+  const out = [];
+  if (!s) return out;
+  const add = (k, text, tone) => out.push({ k, text, tone });
+  if (s.extra) add('extra', 'Added on the day', 'add');
+  if (s.missed) { add('miss', s.attempt ? 'PR attempt missed' : 'Missed', 'off'); return out; }
+  if (s.skipped) { add('skip', 'Skipped', 'off'); return out; }
+  if (!s.completed) return out;
+  if (s.attempt) add('attempt', 'PR attempt', 'pr');
+  if (!s.extra) {
+    const pr = s.plannedReps != null && s.plannedReps !== '' ? Number(s.plannedReps) : null;
+    const reps = Number(s.reps) || 0;
+    if (pr > 0 && reps < pr) add('reps', (pr - reps) + (pr - reps === 1 ? ' rep short' : ' reps short'), 'off');
+    else if (pr > 0 && reps > pr) add('reps', (reps - pr) + (reps - pr === 1 ? ' more rep' : ' more reps'), 'add');
+    // The load against the plan's (a range counts from its nearer end); a swapped lift moved its load on purpose.
+    const pw = Number(planWeight(s)) || 0, hi = Number(s.weightHi) > pw ? Number(s.weightHi) : pw, kg = Number(s.weight) || 0;
+    if (!(opts && opts.swapped) && pw > 0 && kg > 0) {
+      const d = kg > hi ? kg - hi : kg < pw ? kg - pw : 0;
+      if (Math.abs(d) >= 0.5) add('load', (d > 0 ? '+' : '−') + _sesKg(Math.abs(d)) + ' ' + unitLabel() + (d > 0 ? ' heavier' : ' lighter'), d > 0 ? 'add' : 'under');
+    }
+  }
+  // How hard against what was written (a range counts from its nearer end). An attempt is meant to be hard.
+  if (!s.attempt && s.rpe != null && s.rpe !== '' && s.actualRpe != null && s.actualRpe !== '') {
+    const lo = Number(s.rpe), hi = Number(s.rpeHi) > lo ? Number(s.rpeHi) : lo, f = Number(s.actualRpe);
+    const gap = f > hi ? Math.round((f - hi) * 10) / 10 : f < lo ? Math.round((f - lo) * 10) / 10 : 0;
+    if (gap >= 0.5) add('rpe', s.rir ? _num(gap) + (gap === 1 ? ' rep' : ' reps') + ' closer to failure' : 'RPE ' + _num(gap) + ' over', 'off');
+    else if (gap <= -1) add('rpe', s.rir ? _num(-gap) + (gap === -1 ? ' rep' : ' reps') + ' further from failure' : 'RPE ' + _num(-gap) + ' under', 'under');
+  }
+  return out;
+}
+// The program days a key points at: [{ wi, di, day, week }].
+function _sesDays(prog, key) {
+  const weeks = (prog && prog.weeks) || [];
+  if (key && key.wi != null && key.di != null) {
+    const w = weeks[key.wi], d = w && (w.days || [])[key.di];
+    return d ? [{ wi: key.wi, di: key.di, day: d, week: w }] : [];
+  }
+  const date = key && String(key.date || '').slice(0, 10);
+  if (!date) return [];
+  const out = [];
+  weeks.forEach((w, wi) => (w.days || []).forEach((d, di) => {
+    if ((d.exercises || []).some(e => (e.sets || []).some(s => _sesTouched(s) && _sesDate(s) === date))) out.push({ wi, di, day: d, week: w });
+  }));
+  return out;
+}
+function sessionReview(prog, logs, key, ctx) {
+  ctx = ctx || {};
+  const refs = _sesDays(prog, key);
+  let date = key && key.date ? String(key.date).slice(0, 10) : '';
+  if (!date) refs.forEach(r => (r.day.exercises || []).forEach(e => (e.sets || []).forEach(s => { if (!date && _sesTouched(s) && _sesDate(s)) date = _sesDate(s); })));
+  const byId = new Map();
+  (logs || []).forEach(l => { if (l && l.id != null) byId.set(String(l.id), l); });
+  const e1Of = (s, lift, variant) => {
+    const l = s.lastLogId != null ? byId.get(String(s.lastLogId)) : null;
+    if (l && Number(l.e1rm) > 0) return { e1: Number(l.e1rm), log: l };
+    const rpe = Number(s.actualRpe);
+    if (!(rpe >= 1 && rpe <= 10)) return { e1: 0, log: l || null };
+    const t = typeof e1rmOfLog === 'function' ? e1rmOfLog({ weight: Number(s.weight), reps: Number(s.reps), rpe, lift, variant }) : null;
+    return { e1: t && Number(t.e1rm) > 0 ? Number(t.e1rm) : 0, log: l || null };
+  };
+  const exercises = [];
+  refs.forEach(ref => (ref.day.exercises || []).forEach((ex, ei) => {
+    // A day lifted on two dates: only this date's sets (an unlogged day keeps all of them).
+    const sets = ex.sets || [];
+    const mine = key && key.date ? sets.map((s, i) => ({ s, i })).filter(x => _sesTouched(x.s) && _sesDate(x.s) === date) : sets.map((s, i) => ({ s, i }));
+    if (key && key.date && !mine.length) return;
+    const sw = typeof exSwap === 'function' ? exSwap(ex) : null, swapped = !!(sw && sw.to !== sw.from);
+    const wx = swapped && typeof exAsWritten === 'function' ? exAsWritten(ex) : ex;
+    let n = 0, first = '';
+    const rows = mine.map(({ s, i }) => {
+      const w = (wx.sets || [])[i] || s;   // what was written (the swap's own loads read as the lift written)
+      const rx = Object.assign({}, w, { weight: planWeight(w), reps: w.plannedReps != null && w.plannedReps !== '' ? w.plannedReps : w.reps });
+      if (!s.extra) n++;
+      const state = s.completed ? 'done' : s.missed ? 'missed' : s.skipped ? 'skipped' : 'open';
+      const at = String(s.completedAt || '');
+      if (state !== 'open' && at.indexOf('T') > 0 && (!first || at < first)) first = at;
+      const e = state === 'done' ? e1Of(s, ex.lift, ex.variant) : { e1: 0, log: null };
+      return {
+        idx: i, n: s.extra ? null : n, extra: !!s.extra, attempt: !!s.attempt, state,
+        rx: s.extra ? null : { load: setLoadText(rx), loadShort: setLoadText(rx, { pctOnly: true }), reps: Number(rx.reps) || 0, effort: setEffortText(rx),
+          kg: Number(rx.weight) > 0 ? Number(rx.weight) : 0, kgHi: Number(rx.weightHi) > Number(rx.weight) ? Number(rx.weightHi) : 0,
+          pct: rx.pct != null && rx.pct !== '' ? Number(rx.pct) : null, pctHi: Number(rx.pctHi) > Number(rx.pct) ? Number(rx.pctHi) : null,
+          effortShort: rx.rpe == null || rx.rpe === '' ? '' : rx.rir ? setEffortText(rx) : '@' + _num(rx.rpe) + (Number(rx.rpeHi) > Number(rx.rpe) ? '–' + _num(rx.rpeHi) : ''),
+          fields: typeof setFieldsShort === 'function' ? setFieldsShort(rx) : '' },
+        done: state === 'done' ? { kg: Number(s.weight) || 0, reps: Number(s.reps) || 0, rpe: s.actualRpe != null && s.actualRpe !== '' ? Number(s.actualRpe) : null } : null,
+        e1rm: e.e1 > 0 ? e.e1 : null,
+        pr: !!(e.log && typeof ctx.isPR === 'function' && ctx.isPR(e.log)),
+        diffs: sessionSetDiffs(s, { swapped }),
+        note: s.note ? String(s.note) : ''
+      };
+    });
+    exercises.push({ wi: ref.wi, di: ref.di, ei, title: _exShortTitle(swapped ? Object.assign({}, ex, { variant: sw.from }) : ex), lift: ex.lift,
+      liftKey: MAIN_LIFTS.includes(ex.lift) ? ex.lift : 'acc', swap: swapped ? (rows.some(r => r.state === 'done') ? 'Lifted as ' + variantName(ex.lift, sw.to) : swapLine(ex)) : '',
+      first, rows });
+  }));
+  // In the order lifted: by the first set's time when the sets carry one; otherwise as written.
+  if (exercises.some(e => e.first)) exercises.forEach((e, i) => { e._o = i; });
+  exercises.sort((a, b) => (a.first && b.first ? (a.first < b.first ? -1 : a.first > b.first ? 1 : 0) : 0) || (a._o || 0) - (b._o || 0));
+  exercises.forEach(e => { delete e._o; });
+  // Sets logged that date with no program day behind them (a free session): what they lifted, nothing written.
+  let logsOnly = false;
+  if (!refs.length && date) {
+    const by = new Map();
+    (logs || []).filter(l => l && String(l.date || '').slice(0, 10) === date).forEach(l => {
+      const k = l.lift + '|' + (l.variant || '') + '|' + (l.exerciseName || '');
+      if (!by.has(k)) by.set(k, { title: MAIN_LIFTS.includes(l.lift) ? _exShortTitle({ lift: l.lift, variant: l.variant }) : (l.exerciseName || 'Exercise'), lift: l.lift, liftKey: MAIN_LIFTS.includes(l.lift) ? l.lift : 'acc', swap: '', first: '', rows: [] });
+      const g = by.get(k);
+      g.rows.push({ idx: g.rows.length, n: g.rows.length + 1, extra: false, attempt: false, state: 'done', rx: null,
+        done: { kg: Number(l.weight) || 0, reps: Number(l.reps) || 0, rpe: Number(l.rpe) >= 1 ? Number(l.rpe) : null },
+        e1rm: Number(l.e1rm) > 0 ? Number(l.e1rm) : null, pr: typeof ctx.isPR === 'function' && !!ctx.isPR(l), diffs: [], note: l.note ? String(l.note) : '' });
+    });
+    by.forEach(g => exercises.push(g));
+    logsOnly = exercises.length > 0;
+  }
+  const all = [].concat.apply([], exercises.map(e => e.rows));
+  const c = { planned: 0, done: 0, skipped: 0, missed: 0, extra: 0, short: 0, over: 0, off: 0, open: 0 };
+  all.forEach(r => {
+    if (!r.extra) c.planned++;
+    if (r.state === 'done') c.done++; else if (r.state === 'skipped') c.skipped++; else if (r.state === 'missed') c.missed++; else c.open++;
+    if (r.extra) c.extra++;
+    if (r.diffs.some(d => d.k === 'reps' && d.tone === 'off')) c.short++;
+    if (r.diffs.some(d => d.k === 'rpe' && d.tone === 'off')) c.over++;
+    if (!r.extra && r.diffs.length) c.off++;
+  });
+  const note = date ? (ctx.notes || []).filter(x => String(x.date || '').slice(0, 10) === date).sort((a, b) => (b.note ? 1 : 0) - (a.note ? 1 : 0))[0] || null : null;
+  const pains = date ? (ctx.pains || []).filter(p => String(p.day || '').slice(0, 10) === date).map(p => ({ id: p.id, text: painReportText(p), note: p.note ? String(p.note) : '', resolved: !!p.resolvedAt, report: p })) : [];
+  const prs = [];
+  exercises.forEach(e => e.rows.forEach(r => { if (r.pr && r.done) prs.push({ title: e.title, liftKey: e.liftKey, text: _sesKg(r.done.kg) + ' × ' + r.done.reps }); }));
+  const touched = c.done + c.skipped + c.missed;
+  return {
+    date: date || null, refs: refs.map(r => ({ wi: r.wi, di: r.di, name: r.day.name || ('Day ' + (r.di + 1)), week: r.week.number || r.wi + 1 })),
+    title: refs.length ? refs.map(r => r.day.name || ('Day ' + (r.di + 1))).join(' + ') : (logsOnly ? exercises.map(e => e.title).join(' + ') : ''),
+    state: logsOnly ? 'logsOnly' : !exercises.length ? 'empty' : touched ? 'logged' : 'unlogged',
+    exercises, counts: c, note: note && note.note ? String(note.note) : '', coachComment: note && note.coachComment ? String(note.coachComment) : '',
+    noteRef: note, pains, prs
+  };
+}
+// What was written for one set, short, in the viewer's unit (the unit is the column's): "155 × 5 @7", "70% × 4",
+// "3 @8" (a load picked on the day), "85 × 8 · 2 RIR". What was lifted: "180 × 3", or "8 reps" with no load.
+function sessionRxText(rx) {
+  if (!rx) return '';
+  const load = rx.pct != null ? _num(rx.pct) + (rx.pctHi ? '–' + _num(rx.pctHi) : '') + '%' : rx.kg > 0 ? _sesKg(rx.kg) + (rx.kgHi ? '–' + _sesKg(rx.kgHi) : '') : '';
+  const eff = rx.effortShort ? (rx.effortShort.charAt(0) === '@' ? ' ' : ' · ') + rx.effortShort : '';
+  return (load ? load + ' × ' : '') + rx.reps + eff;
+}
+function sessionDoneText(d) {
+  if (!d) return '';
+  return d.kg > 0 ? _sesKg(d.kg) + ' × ' + d.reps : d.reps + (d.reps === 1 ? ' rep' : ' reps');
+}
+// One line for a session: "As written", or what went differently ("2 sets skipped · 1 rep short · 1 added").
+function sessionSummaryText(m) {
+  if (!m) return '';
+  if (m.state === 'unlogged') return 'Not logged yet';
+  if (m.state === 'empty') return 'Nothing written for this day';
+  const c = m.counts, bits = [];
+  if (m.state === 'logsOnly') return c.done + (c.done === 1 ? ' set' : ' sets') + ', logged without a program day';
+  if (c.skipped) bits.push(c.skipped + (c.skipped === 1 ? ' set skipped' : ' sets skipped'));
+  if (c.missed) bits.push(c.missed + ' missed');
+  if (c.open) bits.push(c.open + (c.open === 1 ? ' set not logged' : ' sets not logged'));
+  if (c.short) bits.push(c.short + (c.short === 1 ? ' set short on reps' : ' sets short on reps'));
+  if (c.over) bits.push(c.over + (c.over === 1 ? ' set over the RPE' : ' sets over the RPE'));
+  if (c.extra) bits.push(c.extra + ' added');
+  if (!bits.length) return c.off ? c.off + (c.off === 1 ? ' set off the plan' : ' sets off the plan') : 'As written';
+  return bits.join(' · ');
+}
+// Their sessions to review: { done: newest first [{ key, date, title, state, line }], open: this week's days with
+// nothing logged }. The block's current week is the latest week with a set logged in it (else week 1).
+function sessionList(prog, logs, ctx) {
+  ctx = ctx || {};
+  const limit = ctx.limit || 12;
+  const dates = new Set();
+  ((prog && prog.weeks) || []).forEach(w => (w.days || []).forEach(d => (d.exercises || []).forEach(e => (e.sets || []).forEach(s => { if (_sesTouched(s) && _sesDate(s)) dates.add(_sesDate(s)); }))));
+  (logs || []).forEach(l => { const d = String((l && l.date) || '').slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(d)) dates.add(d); });
+  const done = [...dates].filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && (!ctx.today || d <= ctx.today)).sort().reverse().slice(0, limit).map(d => {
+    const m = sessionReview(prog, logs, { date: d }, ctx);
+    return { key: { date: d }, date: d, title: m.title, state: m.state, line: sessionSummaryText(m), off: m.counts.off + m.counts.skipped + m.counts.missed, note: !!m.note, pain: m.pains.length };
+  });
+  const weeks = (prog && prog.weeks) || [];
+  let cur = 0;
+  weeks.forEach((w, wi) => { if ((w.days || []).some(d => (d.exercises || []).some(e => (e.sets || []).some(_sesTouched)))) cur = wi; });
+  const open = [];
+  const W = weeks[cur];
+  ((W && W.days) || []).forEach((d, di) => {
+    if (!(d.exercises || []).length || (d.exercises || []).some(e => (e.sets || []).some(_sesTouched))) return;
+    open.push({ key: { wi: cur, di }, date: null, title: d.name || ('Day ' + (di + 1)), state: 'unlogged', line: 'Week ' + (W.number || cur + 1) + ' · not logged yet', off: 0, note: false, pain: 0 });
+  });
+  return { done, open, week: W ? (W.number || cur + 1) : null };
+}
+function _sesCtx(athleteId) {
+  const s = Store.get();
+  return { notes: _ofAthlete(s.sessionNotes, athleteId), pains: _ofAthlete(s.painReports, athleteId), isPR: (l) => { try { return isPRForLog(athleteId, l); } catch (e) { return false; } }, today: todayISO() };
+}
+function sessionReviewFor(athleteId, key) {
+  const prog = (Store.get().programs || []).find(p => p.athleteId === athleteId) || null;
+  return sessionReview(prog, _logsOf(athleteId), key, _sesCtx(athleteId));
+}
+function sessionListFor(athleteId, opts) {
+  const prog = (Store.get().programs || []).find(p => p.athleteId === athleteId) || null;
+  return sessionList(prog, _logsOf(athleteId), Object.assign(_sesCtx(athleteId), opts || {}));
+}
+// The date a Today reason is about, when it is about one session (a top set over, their first session, a note).
+function reasonSessionDate(x) {
+  if (!x) return null;
+  const d = String(x.date || '').slice(0, 10);
+  return /^(overshoot|first|note)$/.test(x.type) && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
+}
+Object.assign(window, { sessionSetDiffs, sessionReview, sessionSummaryText, sessionRxText, sessionDoneText, sessionList, sessionReviewFor, sessionListFor, reasonSessionDate });
 // Tell the lifter the coach said something on a session (the reply used to be silent, though the notification
 // switch promises "Get a ping when your coach replies"). Fire and forget, never in the demo. → true when sent.
 function pushLifterCoachComment(coach, athleteId, date, comment) {
@@ -940,6 +1160,16 @@ function _buildCoachDemoData() {
         st.completed = done; st.actualRpe = done ? st.rpe : null;
         st.completedAt = done ? (wi === 0 ? _addDaysISO(start, di * 2) : daysAgo(di === 0 ? 10 : 9)) : null;
       }))));
+      // Week 2 as a tired lifter's week goes (13 Dec, the coach's session view): squat day's second set two reps
+      // short at a harder RPE and a back-off added on the day; bench day's second set skipped.
+      {
+        const sq = tp.weeks[1].days[0].exercises[0], bp = tp.weeks[1].days[1].exercises[0];
+        const s2 = sq.sets[1];
+        if (s2 && s2.completed) Object.assign(s2, { plannedReps: s2.reps, reps: 3, actualRpe: 9.5 });
+        if (s2 && s2.completed) sq.sets.push({ id: uid('set'), weight: Math.max(20, s2.weight - 20), reps: 5, rpe: null, extra: true, completed: true, actualRpe: 7, completedAt: s2.completedAt });
+        const b2 = bp.sets[1];
+        if (b2 && b2.completed) Object.assign(b2, { completed: false, actualRpe: null, skipped: true });
+      }
       const wk3 = tp.weeks[2];
       wk3.days = [{ id: uid('day'), name: 'Openers', exercises: [['squat', 0.9], ['bench', 0.9], ['deadlift', 0.9]].map(([L, f]) => ({
         id: uid('ex'), lift: L, variant: 'Competition', exerciseName: '', note: L === 'squat' ? 'Openers only. Walk them out like the platform.' : '',
@@ -1600,6 +1830,8 @@ async function bootstrap(expectedType, onReady, opts) {
   // it now (own-row write, idempotent + write-once server-side). Fire-and-forget
   // so it never delays the dashboard render.
   applyPendingReferral(window._user.id, !!profile.referred_by_code);
+  // D11: a referral reward the admin decided since last time is told once, after the dashboard has drawn.
+  setTimeout(() => { try { referralRewardNews(); } catch (e) {} }, 4000);
 
   if (!expectedType) {
     if (opts.staticPublic || opts.stayHome) {
@@ -2670,8 +2902,9 @@ function openUpgradeModal(reason) {
       ? 'Switch plans in the secure billing portal. Your new limit applies here the moment it\'s confirmed.'
       : canCheckout
         ? 'Secure checkout by Lemon Squeezy' + (LS_CHECKOUT_LIVE ? '' : ' (test mode: use the 4242 test card)') + '. Your plan switches on here the moment it\'s paid.' +
-          // The webhook matches a payment to the account by the checkout email (9 Dec audit PAY-09).
-          (u.email ? ' Keep ' + u.email + ' as the email at checkout: that is how the payment finds your account.' : '')
+          // D9 (13 Dec 2026): the webhook gives the plan to this signed-in account (its id rides the link), whatever
+          // email is typed at checkout; the email only decides where Lemon Squeezy sends the receipt.
+          ' The plan goes to the account you\'re signed in to, even if you use another email at checkout (the receipt goes there).'
         : 'Coach plans are on sale now in the POWALIFTA iPhone app: You → Plan & billing. Web checkout opens soon.';
 
   const tiers = [
@@ -2769,7 +3002,7 @@ function _awaitPlanChange(tierKey, via) {
     await refreshMyPlan(true);
     check.disabled = false;
     if (_planWait && _planWait.token === token) status.textContent = 'Not through yet. Payments usually land within a minute.' +
-      (via === 'portal' ? '' : ' If you changed the email at checkout, contact support and we\'ll switch your plan on.');
+      (via === 'portal' ? '' : ' Still not on in a few minutes? Contact support and we\'ll switch your plan on.');
   });
   row.appendChild(back);
   row.appendChild(check);
@@ -4867,6 +5100,11 @@ const _OUTBOX_DISPATCH = {
   // a session note for the coach (persistAddNote, 8 Dec: a failed one was lost while the screen said "saved"). An
   // insert that landed but whose answer never came back meets its own id on the retry: that is a success.
   note:       (p) => DB.addNote(p).catch(e => { if (e && (e.code === '23505' || /duplicate key/i.test(e.message || ''))) return; throw e; }),
+  // editable meet attempts (13 Dec): a self-coached lifter's own plan, a meet result's correction (meetday.js), and a
+  // meet-mode result saved offline. A plan the server keeps on the device instead (not ready, put back) is not an error.
+  attemptPlan: (p) => DB.saveAttemptPlan(p.meetId, p.plan).then(r => { if (r && (r.ok || r.notReady || r.refused)) return; throw (r && r.error) || new Error('Attempt plan not saved'); }),
+  meetFix:    (p) => DB.correctMeetAttempt(p.dayId, p.lifterId, p.lift, p.n, p.kg, p.status).then(r => { if (r && r.ok) return; throw (r && r.error) || new Error('Correction not saved'); }),
+  meet:       (p) => DB.saveMeet(p),
 };
 function _readOutbox()  { try { return JSON.parse(localStorage.getItem(_OUTBOX_KEY) || '[]'); } catch (e) { return []; } }
 function _writeOutbox(q){ try { localStorage.setItem(_OUTBOX_KEY, JSON.stringify(q)); } catch (e) {} }
@@ -5980,57 +6218,115 @@ window.replaySettingsTour = replaySettingsTour;
 function referralLink(code) {
   return 'https://www.powalifta.com/?ref=' + encodeURIComponent(code || '');
 }
-// Milestone progress toward referral tiers. Pure status/recognition — names are
-// achievement labels, NOT a monetary promise (there is no payout backend yet).
-// Visualises the real referral count against round thresholds to motivate sharing.
-// `reward` is the perk each tier grants — copy lives here (client-side) so it can
-// be tuned without a migration; the server only certifies the tier was earned.
-// These are comp/coupon perks an admin fulfils by hand (no payout backend), in
-// keeping with the honest "recognition, not a cash promise" framing.
+// >>> D11 REFERRALS (13 Dec 2026, the owner: "make sure referred coaches are proper members, admin acc should be able to
+// track all of that and only then approve / give free subscription"; sql/migration-referrals-2026-12-13.sql).
+// A referral COUNTS only once the admin has checked it (admin.html → Referrals). The ladder steps are reached by
+// counted referrals; reaching one opens a request the admin approves or declines; only an approval gives anything.
+// The card never says a reward is yours before that: it says "waiting for review", "approved", "not approved".
+// The steps and their words must match powa_referral_tiers() in that file (test/referrals-sql.test.mjs compares them).
 const REFERRAL_TIERS = [
   { at: 1,  name: 'First referral',   reward: 'Founding Referrer badge' },
-  { at: 3,  name: 'Spotter',          reward: '1 month of Basic, on us' },
-  { at: 5,  name: 'Training partner', reward: '3 months of Basic, on us' },
-  { at: 10, name: 'Crew',             reward: '1 year of Pro, on us' },
+  { at: 3,  name: 'Spotter',          reward: '1 month of Basic' },
+  { at: 5,  name: 'Training partner', reward: '3 months of Basic' },
+  { at: 10, name: 'Crew',             reward: '1 year of Pro' },
   { at: 25, name: 'Powerhouse',       reward: 'Lifetime Premium + featured spot' }
 ];
-// Pure: merge tier defs with the real referral `count` + the user's `claimed`
-// rows. `claimed` accepts claim objects ({tierAt,status}) or plain tier numbers.
-// Returns one row per tier with earned/claimed/status/remaining so the UI can
-// render locked / claimable / requested / fulfilled states without more logic.
+// The default "looks qualified" rule, as powa_referral_rule() has it (the SQL is the one the server uses; admin.html
+// shows the server's copy and falls back to this one before the migration runs).
+const REFERRAL_RULE_DEFAULT = { coach_only: true, email_confirmed: true, min_account_days: 14, min_active_lifters: 2, active_window_days: 30 };
+// Pure: does a referred account meet the rule? f = { userType, emailConfirmed, accountDays, liftersActive }.
+// → { ok, missing: ['coach' | 'email' | 'age' | 'lifters'] }. A hint for the admin: nothing is granted because of it.
+function referralQualifies(f, rule) {
+  const r = Object.assign({}, REFERRAL_RULE_DEFAULT, rule || {});
+  const x = f || {};
+  const missing = [];
+  if (r.coach_only && x.userType !== 'coach') missing.push('coach');
+  if (r.email_confirmed && !x.emailConfirmed) missing.push('email');
+  if (!((Number(x.accountDays) || 0) >= (Number(r.min_account_days) || 0))) missing.push('age');
+  if (!((Number(x.liftersActive) || 0) >= (Number(r.min_active_lifters) || 0))) missing.push('lifters');
+  return { ok: missing.length === 0, missing };
+}
+// Pure: the rule in plain words, for the admin screen.
+function referralRuleText(rule) {
+  const r = Object.assign({}, REFERRAL_RULE_DEFAULT, rule || {});
+  const parts = [];
+  if (r.coach_only) parts.push('is a coach');
+  if (r.email_confirmed) parts.push('has confirmed their email');
+  if (Number(r.min_account_days) > 0) parts.push('has had the account for at least ' + r.min_account_days + ' days');
+  if (Number(r.min_active_lifters) > 0) parts.push('has at least ' + r.min_active_lifters + ' lifter' + (Number(r.min_active_lifters) === 1 ? '' : 's') +
+    ' who logged a set in the last ' + r.active_window_days + ' days');
+  const list = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : (parts[0] || 'signed up');
+  return 'A referral looks qualified when the person ' + list + '. It is a hint: you decide, and nothing is given until you approve.';
+}
+// Pure: why a referral does not look qualified yet, one short line per missing part.
+function referralMissingText(key, f, rule) {
+  const r = Object.assign({}, REFERRAL_RULE_DEFAULT, rule || {});
+  const x = f || {};
+  if (key === 'coach') return 'Not a coach account';
+  if (key === 'email') return 'Email not confirmed';
+  if (key === 'age') return 'Account ' + (Number(x.accountDays) || 0) + ' of ' + r.min_account_days + ' days old';
+  if (key === 'lifters') return (Number(x.liftersActive) || 0) + ' of ' + r.min_active_lifters + ' lifters logged in the last ' + r.active_window_days + ' days';
+  return key;
+}
+// Pure: a same-person signal in words (a flag for the admin, never a verdict).
+function referralFlagText(flag) {
+  return ({
+    same_email_root: 'Email looks like the referrer\'s',
+    same_name: 'Same name as the referrer',
+    same_web_customer: 'Same Lemon Squeezy customer as the referrer',
+    same_apple_purchase: 'Same Apple purchase as the referrer',
+    same_push_device: 'Shares a device (push address) with the referrer',
+    referrer_is_their_coach: 'Is (or was) the referrer\'s own lifter'
+  })[flag] || flag;
+}
+// Pure: the word the referrer sees for one referral.
+function referralStatusWord(status) {
+  return ({ joined: 'Joined', qualified: 'Waiting for review', approved: 'Counted', not_counted: 'Not counted' })[status] || 'Joined';
+}
+// Pure: merge the steps with the counted total and the reward rows ({ tierAt, status, outcome, grantedUntil }).
+// status: requested | approved | declined | revoked (an old 'fulfilled' reads as approved).
 function referralRewardsLedger(count, claimed) {
   const n = Math.max(0, Number(count) || 0);
   const byTier = {};
   (claimed || []).forEach(c => {
-    if (typeof c === 'number') byTier[c] = 'requested';
-    else if (c && c.tierAt != null) byTier[c.tierAt] = c.status || 'requested';
+    if (typeof c === 'number') byTier[c] = { status: 'requested' };
+    else if (c && c.tierAt != null) byTier[c.tierAt] = { status: c.status === 'fulfilled' ? 'approved' : (c.status || 'requested'), outcome: c.outcome || null, grantedUntil: c.grantedUntil || null };
   });
-  return REFERRAL_TIERS.map(t => ({
-    at: t.at,
-    name: t.name,
-    reward: t.reward || '',
-    earned: n >= t.at,
-    claimed: byTier[t.at] != null,
-    status: byTier[t.at] || null,
-    remaining: Math.max(0, t.at - n)
-  }));
+  return REFERRAL_TIERS.map(t => {
+    const c = byTier[t.at];
+    return {
+      at: t.at, name: t.name, reward: t.reward || '',
+      earned: n >= t.at,
+      claimed: !!c,
+      status: c ? c.status : null,
+      outcome: c ? c.outcome : null,
+      grantedUntil: c ? c.grantedUntil : null,
+      remaining: Math.max(0, t.at - n)
+    };
+  });
 }
-// Renders the rewards ledger from a pre-computed `ledger` (see above). Earned +
-// unclaimed tiers get a Claim button; claimed tiers show their status; locked
-// tiers show how many more referrals remain.
+// Pure: what a step says. Nothing reads as yours before the admin approves it.
+function referralRewardStateText(r) {
+  if (r.status === 'approved') {
+    if (r.outcome === 'banked_paying') return 'Approved: kept for you while you pay for a plan';
+    if (r.outcome === 'already_covered') return 'Approved: your plan already covers it';
+    if ((r.outcome === 'granted' || r.outcome === 'extended') && r.grantedUntil) return 'Approved: yours until ' + fmtDate(isoLocal(new Date(r.grantedUntil)));
+    if (r.outcome === 'granted' || r.outcome === 'extended') return 'Approved: yours for good';
+    return 'Approved';
+  }
+  if (r.status === 'declined') return 'Not approved';
+  if (r.status === 'revoked') return 'Withdrawn';
+  if (r.status === 'requested' || r.earned) return 'Waiting for review';
+  return r.remaining + ' more counted';
+}
 function referralRewardsHtml(ledger) {
   const rows = (ledger || []).map(r => {
-    let action;
-    if (r.claimed) {
-      const done = r.status === 'fulfilled';
-      action = '<span class="rr-state' + (done ? ' is-done' : '') + '">' +
-        (done ? 'Fulfilled ✓' : 'Requested') + '</span>';
-    } else if (r.earned) {
-      action = '<button class="btn btn-sm btn-primary rr-claim" onclick="claimReferralReward(' + r.at + ', this)">Claim</button>';
-    } else {
-      action = '<span class="rr-lock">' + r.remaining + ' more</span>';
-    }
-    const cls = 'ref-reward' + (r.earned ? '' : ' is-locked') + (r.earned && !r.claimed ? ' is-ready' : '');
+    const done = r.status === 'approved';
+    const waiting = !done && (r.status === 'requested' || (r.earned && !r.claimed));
+    const cls = 'ref-reward' + (r.earned || r.claimed ? '' : ' is-locked') + (waiting ? ' is-ready' : '');
+    const action = r.earned || r.claimed
+      ? '<span class="rr-state' + (done ? ' is-done' : '') + '">' + escHtml(referralRewardStateText(r)) + '</span>'
+      : '<span class="rr-lock">' + escHtml(referralRewardStateText(r)) + '</span>';
     return '<div class="' + cls + '">' +
         '<span class="rr-tier">' + r.at + '</span>' +
         '<div class="rr-copy">' +
@@ -6041,6 +6337,7 @@ function referralRewardsHtml(ledger) {
   }).join('');
   return '<div class="ref-rewards mt-12">' +
     '<p class="dim text-xs mb-8" style="text-transform:uppercase; letter-spacing:0.08em">Rewards</p>' +
+    '<p class="dim text-xs mb-8" style="line-height:1.5">Rewards are reviewed before they are granted. A referral counts once we have checked it is a real coach using POWALIFTA with their lifters.</p>' +
     rows + '</div>';
 }
 function referralMilestoneHtml(count) {
@@ -6048,8 +6345,8 @@ function referralMilestoneHtml(count) {
   const prevAt = REFERRAL_TIERS.reduce((a, t) => (t.at <= count ? t.at : a), 0);
   const pct = next ? Math.max(6, Math.round((count - prevAt) / (next.at - prevAt) * 100)) : 100;
   const label = next
-    ? '<strong style="color:var(--text)">' + (next.at - count) + '</strong> more to <span style="color:var(--red)">' + escHtml(next.name) + '</span>'
-    : '<span style="color:var(--red)">Powerhouse</span>: every tier cleared';
+    ? '<strong style="color:var(--text)">' + (next.at - count) + '</strong> more counted to <span style="color:var(--red)">' + escHtml(next.name) + '</span>'
+    : '<span style="color:var(--red)">Powerhouse</span>: every step reached';
   return '<div style="margin-top:14px">' +
       '<div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:7px; font-size:13px">' +
         '<span style="color:var(--text-2)">' + label + '</span>' +
@@ -6060,24 +6357,31 @@ function referralMilestoneHtml(count) {
       '</div>' +
     '</div>';
 }
-// Renders the referral card into `container`. Shows the user's link + a copy
-// button immediately, then fills in who's joined (async). No-ops cleanly when
-// the account has no code yet (pre-migration rows) or in demo mode.
+// One referral row: first name, when, its status word.
+function referralRowHtml(r) {
+  const st = r.status || 'joined';
+  const tone = st === 'approved' ? 'var(--ok)' : st === 'not_counted' ? 'var(--text-3)' : 'var(--text-2)';
+  return '<div class="flex" style="justify-content:space-between; gap:12px; padding:7px 0; border-bottom:1px solid var(--line)">' +
+      '<span style="color:var(--text); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">' + escHtml(r.referredName) +
+        ' <span style="color:var(--text-3)">· ' + escHtml(fmtDate(isoLocal(new Date(r.createdAt)))) + '</span></span>' +
+      '<span style="color:' + tone + '; flex:0 0 auto">' + escHtml(referralStatusWord(st)) + '</span>' +
+    '</div>';
+}
+// Renders the referral card into `container`. Shows the user's link + a copy button immediately, then fills in who's
+// joined (async). No-ops cleanly when the account has no code yet (pre-migration rows).
 async function renderReferralCard(container) {
   const u = getCurrentUser();
   if (!container || !u) return;
-  // Apple 3.1.1 round 3: the REWARDS LADDER names the paid tiers as prizes
-  // ("1 month of Basic, on us" / "1 year of Pro" / "Lifetime Premium") — the
-  // App Review rejection quoted BASIC/PRO/PREMIUM verbatim from this card. In
-  // the native shell the referral link + count still render (sharing is fine);
-  // the tier-comp ladder does not. Web unchanged.
+  // Apple 3.1.1 round 3: the REWARDS LADDER names the paid tiers as prizes; App Review quoted BASIC/PRO/PREMIUM from
+  // this card. In the native shell the link + the list still render (sharing is fine); the ladder does not.
   const _tierBlind = _isNativeShell();
   const code = u.referralCode;
-  if (!code) { container.innerHTML = ''; return; }   // older account / demo — hide
+  if (!code) { container.innerHTML = ''; return; }
   const link = referralLink(code);
   container.innerHTML =
     '<p class="dim text-sm mb-8">Refer a lifter</p>' +
-    '<p class="dim text-xs mb-8" style="line-height:1.5">Share your link. Anyone who signs up through it shows up here. Lifters and coaches both count.</p>' +
+    '<p class="dim text-xs mb-8" style="line-height:1.5">Share your link. Everyone who signs up through it shows up here.' +
+      (_tierBlind ? '' : ' Coaches who join and coach their lifters count toward rewards, once we have checked them.') + '</p>' +
     '<div class="flex gap-8" style="align-items:stretch">' +
       '<input type="text" id="refLinkInput" readonly value="' + escHtml(link) + '" ' +
         'style="flex:1; min-width:0; font-family:var(--font-num); font-size:13px" onclick="this.select()">' +
@@ -6087,14 +6391,15 @@ async function renderReferralCard(container) {
 
   const list = document.getElementById('refList');
   if (window._demoMode) {
-    // Demo: 2 referrals → only tier 1 is earned, so it shows a live Claim button
-    // (locked tiers below it). Clicking it appends to _demoRewardClaims and
-    // re-renders → the tier flips to 'Requested', demoing both states with no net.
-    const demoCount = 2;
-    const demoClaims = (window._demoRewardClaims || []);
-    if (list) list.innerHTML = referralMilestoneHtml(demoCount) +
-      '<p class="mb-4 mt-12" style="color:var(--text)"><strong>2</strong> lifters joined through you</p>' +
-      (_tierBlind ? '' : referralRewardsHtml(referralRewardsLedger(demoCount, demoClaims)));
+    // Demo: three people joined, one counted, one waiting for review; step 1 waits for review. No network.
+    const demoRefs = [
+      { referredName: 'Maria', status: 'approved', createdAt: Date.now() - 20 * 864e5 },
+      { referredName: 'Jon', status: 'qualified', createdAt: Date.now() - 16 * 864e5 },
+      { referredName: 'Priya', status: 'joined', createdAt: Date.now() - 3 * 864e5 }];
+    if (list) list.innerHTML = referralMilestoneHtml(1) +
+      '<p class="mb-4 mt-12" style="color:var(--text)"><strong>3</strong> joined through you · <strong>1</strong> counted</p>' +
+      demoRefs.map(referralRowHtml).join('') +
+      (_tierBlind ? '' : referralRewardsHtml(referralRewardsLedger(1, [{ tierAt: 1, status: 'requested' }])));
     return;
   }
   if (list) list.innerHTML = '<span style="color:var(--text-2)">Loading…</span>';
@@ -6105,50 +6410,65 @@ async function renderReferralCard(container) {
     ]);
     const live = document.getElementById('refList');
     if (!live) return;
-    const rewards = _tierBlind ? '' : referralRewardsHtml(referralRewardsLedger(refs.length, claims));
+    const counted = refs.filter(r => r.status === 'approved').length;
+    const rewards = _tierBlind ? '' : referralRewardsHtml(referralRewardsLedger(counted, claims));
     if (!refs.length) {
       live.innerHTML = referralMilestoneHtml(0) +
         '<p class="mt-12" style="color:var(--text-2)">No referrals yet. Share your link to get started.</p>' +
         rewards;
       return;
     }
-    const rows = refs.map(r =>
-      '<div class="flex" style="justify-content:space-between; gap:12px; padding:7px 0; border-bottom:1px solid var(--line)">' +
-        '<span style="color:var(--text); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">' + escHtml(r.referredName) + '</span>' +
-        '<span style="color:var(--text-2); flex:0 0 auto">' + escHtml(fmtDate(isoLocal(new Date(r.createdAt)))) + '</span>' +
-      '</div>').join('');
-    live.innerHTML = referralMilestoneHtml(refs.length) +
-      '<p class="mb-4 mt-12" style="color:var(--text)"><strong>' + refs.length + '</strong> ' +
-        (refs.length === 1 ? 'lifter' : 'lifters') + ' joined through you</p>' + rows + rewards;
+    live.innerHTML = referralMilestoneHtml(counted) +
+      '<p class="mb-4 mt-12" style="color:var(--text)"><strong>' + refs.length + '</strong> joined through you · <strong>' + counted + '</strong> counted</p>' +
+      refs.map(referralRowHtml).join('') + rewards;
   } catch (e) {
     const live = document.getElementById('refList');
     if (live) live.innerHTML = '<span style="color:var(--text-2)">Couldn\'t load your referrals right now.</span>';
   }
 }
-// Claim an earned referral tier. Demo: flips locally to 'Requested' (no network).
-// Real: the SECURITY DEFINER rpc re-checks earned-ness server-side, then we
-// re-render so the tier shows its new claimed state.
+// Kept for older pages that still call it: a reward request now opens by itself when the admin counts enough
+// referrals, so this only asks the server (which needs counted referrals) and re-draws.
 async function claimReferralReward(tierAt, btn) {
   if (btn) { btn.disabled = true; btn.textContent = '…'; }
-  if (window._demoMode) {
-    window._demoRewardClaims = (window._demoRewardClaims || []).concat([{ tierAt: tierAt, status: 'requested' }]);
-    toast('Reward requested: we\'ll be in touch to set it up.');
-    const box = document.getElementById('setReferralBox');
-    if (box) renderReferralCard(box);
-    return;
-  }
+  if (window._demoMode) { toast('Sent for review. Rewards are reviewed before they are granted.'); return; }
   try {
     await DB.claimReferralReward(tierAt);
-    toast('Reward requested: we\'ll be in touch to set it up.');
+    toast('Sent for review. Rewards are reviewed before they are granted.');
   } catch (e) {
-    toast('Couldn\'t claim that reward right now.');
-    if (btn) { btn.disabled = false; btn.textContent = 'Claim'; }
+    toast('This step needs more counted referrals first.');
+    if (btn) { btn.disabled = false; btn.textContent = 'Ask'; }
     return;
   }
   const box = document.getElementById('setReferralBox');
   if (box) renderReferralCard(box);
 }
 window.claimReferralReward = claimReferralReward;
+// The referrer is told in the app when the admin decides a reward (on the web; the iPhone app hides the ladder for
+// Apple 3.1.1, so the email hook below tells them there). Once per decision: the server keeps what was seen.
+function referralNewsText(c) {
+  const t = REFERRAL_TIERS.find(x => x.at === c.tierAt);
+  const what = t ? t.reward : 'a referral reward';
+  if (c.status === 'approved') return 'Referral reward approved: ' + what + '. ' + referralRewardStateText({ status: 'approved', outcome: c.outcome, grantedUntil: c.grantedUntil }).replace(/^Approved: ?/, '').replace(/^./, s => s.toUpperCase()) + '.';
+  if (c.status === 'declined') return 'A referral reward was reviewed and not approved this time (' + what + ').';
+  if (c.status === 'revoked') return 'A referral reward was withdrawn (' + what + ').';
+  return '';
+}
+async function referralRewardNews() {
+  if (window._demoMode || _isNativeShell() || !window.DB || !DB.listMyRewardClaims) return;
+  const u = getCurrentUser();
+  if (!u || !u.referralCode) return;
+  try {
+    const claims = await DB.listMyRewardClaims(u.id);
+    const news = (claims || []).filter(c => c.seen === false && c.status !== 'requested');
+    if (!news.length) return;
+    const newest = news[news.length - 1];
+    const text = referralNewsText(newest) + (news.length > 1 ? ' (' + (news.length - 1) + ' more in Refer a lifter.)' : '');
+    if (text) toast(text);
+    DB.markReferralRewardsSeen();
+  } catch (e) { /* quiet: it tries again next time */ }
+}
+window.referralRewardNews = referralRewardNews;
+// <<< D11 REFERRALS
 
 // =========================================================
 // EMAIL PREFERENCES — weekly digest opt-out + product emails
@@ -14700,7 +15020,7 @@ function deskReasons(athleteId, opts) {
   }
   // 3 · RPE: a top set a full point over, or the week drifting half a point over
   const os = deskWorstOvershoot(prog, t);
-  if (os) add('overshoot', 3, os.title + ' @' + os.logged + ' vs @' + os.wrote, os.over >= 1.5 ? 'alert' : 'warn', 'Logged RPE ' + os.logged + ' where you wrote ' + os.wrote);
+  if (os) add('overshoot', 3, os.title + ' @' + os.logged + ' vs @' + os.wrote, os.over >= 1.5 ? 'alert' : 'warn', 'Logged RPE ' + os.logged + ' where you wrote ' + os.wrote, os.date ? { date: os.date } : null);
   else {
     const dr = deskRpeDrift(prog, t);
     if (dr && dr.avg >= 0.5 && dr.n >= 3) add('drift', 3, 'RPE +' + dr.avg + ' this week', 'warn', 'Across ' + dr.n + ' logged sets');
@@ -14711,7 +15031,7 @@ function deskReasons(athleteId, opts) {
   if (waiting.length) {
     const d = Math.max(0, _deskDays(waiting[0].date, t));
     // The note itself shows once, under "Their latest note"; here, how long it has waited.
-    add('note', 4, (waiting.length > 1 ? waiting.length + ' notes' : 'Note') + ' waiting' + (d ? ' ' + d + 'd' : ''), 'info', 'Waiting on your answer since ' + fmtDateShort(waiting[0].date));
+    add('note', 4, (waiting.length > 1 ? waiting.length + ' notes' : 'Note') + ' waiting' + (d ? ' ' + d + 'd' : ''), 'info', 'Waiting on your answer since ' + fmtDateShort(waiting[0].date), { date: String(waiting[0].date || '').slice(0, 10) });
   }
   // 4 · their first session, until the coach says something on it (firstSessionToReview)
   const fs = firstSessionToReview(athleteId, t);
