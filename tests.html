@@ -496,7 +496,7 @@ test('ledger: claims merge by tier (object form)', () => {
   const l = referralRewardsLedger(10, [{ tierAt: 1, status: 'requested' }, { tierAt: 3, status: 'fulfilled' }]);
   const byAt = {}; l.forEach(r => { byAt[r.at] = r; });
   eq(byAt[1].claimed, true); eq(byAt[1].status, 'requested');
-  eq(byAt[3].claimed, true); eq(byAt[3].status, 'fulfilled');
+  eq(byAt[3].claimed, true); eq(byAt[3].status, 'approved');  // D11: an old fulfilled claim reads as approved
   eq(byAt[5].claimed, false); eq(byAt[5].status, null);
 });
 test('ledger: claims accept plain tier numbers', () => {
@@ -510,17 +510,62 @@ test('ledger: bad / missing count is treated as zero', () => {
   assert(referralRewardsLedger(undefined).every(r => !r.earned), 'undefined → 0, claims optional');
   assert(referralRewardsLedger(-4, []).every(r => !r.earned), 'negative → 0');
 });
-test('rewards html: claimable tier renders a Claim button, locked shows "more"', () => {
+test('rewards html (D11): a reached step waits for review, never a Claim button; locked shows "more counted"', () => {
   const h = referralRewardsHtml(referralRewardsLedger(1, []));
-  assert(/rr-claim/.test(h), 'tier 1 earned → claim button');
-  assert(/claimReferralReward\(1,/.test(h), 'wires the tier into the handler');
-  assert(/2 more/.test(h), 'tier 3 locked shows remaining');
+  assert(!/rr-claim|claimReferralReward\(/.test(h), 'no claim button anywhere');
+  assert(/Waiting for review/.test(h), 'step 1 reached: waiting for review');
+  assert(/2 more counted/.test(h), 'step 3 locked shows how many more counted');
+  assert(/reviewed before they are granted/.test(h), 'says rewards are reviewed first');
 });
-test('rewards html: claimed tier shows its status, not a button', () => {
-  const h = referralRewardsHtml(referralRewardsLedger(3, [{ tierAt: 1, status: 'requested' }]));
-  assert(/Requested/.test(h), 'requested state shown');
-  assert(!/claimReferralReward\(1,/.test(h), 'no claim button for the claimed tier');
-  assert(/claimReferralReward\(3,/.test(h), 'tier 3 is earned + unclaimed → still claimable');
+test('rewards html (D11): each decided state in words; nothing reads as yours before approval', () => {
+  const until = '2027-12-13T00:00:00Z';
+  const h = referralRewardsHtml(referralRewardsLedger(10, [
+    { tierAt: 1, status: 'declined' }, { tierAt: 3, status: 'approved', outcome: 'granted', grantedUntil: until },
+    { tierAt: 5, status: 'approved', outcome: 'banked_paying' }, { tierAt: 10, status: 'revoked' }]));
+  assert(/Not approved/.test(h), 'declined');
+  assert(/Approved: yours until/.test(h), 'granted with its end date');
+  assert(/kept for you while you pay/.test(h), 'banked while paying');
+  assert(/Withdrawn/.test(h), 'revoked');
+  const w = referralRewardsHtml(referralRewardsLedger(3, [{ tierAt: 3, status: 'requested' }]));
+  assert(!/yours/i.test(w), 'a waiting step never says yours');
+  eq(referralRewardStateText({ status: 'approved', outcome: 'granted', grantedUntil: null }), 'Approved: yours for good');
+  eq(referralRewardStateText({ status: 'approved', outcome: 'already_covered' }), 'Approved: your plan already covers it');
+  eq(referralRewardsLedger(3, [{ tierAt: 3, status: 'fulfilled' }])[1].status, 'approved', 'an old fulfilled claim reads as approved');
+});
+test('referral status words (D11): what the referrer sees per person', () => {
+  eq(referralStatusWord('joined'), 'Joined'); eq(referralStatusWord('qualified'), 'Waiting for review');
+  eq(referralStatusWord('approved'), 'Counted'); eq(referralStatusWord('not_counted'), 'Not counted'); eq(referralStatusWord('x'), 'Joined');
+});
+test('referral rule (D11): the default qualifies a coach, confirmed, 14+ days, 2+ active lifters', () => {
+  const good = { userType: 'coach', emailConfirmed: true, accountDays: 14, liftersActive: 2 };
+  eq(referralQualifies(good).ok, true);
+  eq(JSON.stringify(referralQualifies(Object.assign({}, good, { accountDays: 13 })).missing), JSON.stringify(['age']));
+  eq(JSON.stringify(referralQualifies(Object.assign({}, good, { liftersActive: 1 })).missing), JSON.stringify(['lifters']));
+  eq(JSON.stringify(referralQualifies(Object.assign({}, good, { emailConfirmed: false })).missing), JSON.stringify(['email']));
+  eq(JSON.stringify(referralQualifies(Object.assign({}, good, { userType: 'athlete' })).missing), JSON.stringify(['coach']));
+  eq(JSON.stringify(referralQualifies({}).missing), JSON.stringify(['coach', 'email', 'age', 'lifters']), 'nothing known: all four missing');
+  eq(referralQualifies(null).ok, false);
+});
+test('referral rule (D11): the rule from the server wins over the default', () => {
+  const rule = { coach_only: false, email_confirmed: false, min_account_days: 0, min_active_lifters: 0, active_window_days: 30 };
+  eq(referralQualifies({ userType: 'athlete' }, rule).ok, true, 'a looser rule');
+  const strict = { min_account_days: 30, min_active_lifters: 5 };
+  eq(JSON.stringify(referralQualifies({ userType: 'coach', emailConfirmed: true, accountDays: 20, liftersActive: 4 }, strict).missing), JSON.stringify(['age', 'lifters']));
+});
+test('referral rule text (D11): plain words, the numbers from the rule', () => {
+  const t = referralRuleText();
+  assert(/is a coach, has confirmed their email, has had the account for at least 14 days and has at least 2 lifters who logged a set in the last 30 days/.test(t), t);
+  assert(/nothing is given until you approve/.test(t), 'says nothing is automatic');
+  assert(/at least 1 lifter who/.test(referralRuleText({ min_active_lifters: 1 })), 'singular');
+  eq(referralMissingText('age', { accountDays: 3 }), 'Account 3 of 14 days old');
+  eq(referralMissingText('lifters', { liftersActive: 1 }), '1 of 2 lifters logged in the last 30 days');
+  eq(referralFlagText('same_email_root'), 'Email looks like the referrer\'s');
+});
+test('referral news (D11): the in-app line once the admin decides', () => {
+  assert(/^Referral reward approved: 1 year of Pro\. Yours until /.test(referralNewsText({ tierAt: 10, status: 'approved', outcome: 'granted', grantedUntil: '2027-12-13T00:00:00Z' })));
+  assert(/not approved this time/.test(referralNewsText({ tierAt: 3, status: 'declined' })));
+  assert(/withdrawn/.test(referralNewsText({ tierAt: 3, status: 'revoked' })));
+  eq(referralNewsText({ tierAt: 3, status: 'requested' }), '');
 });
 
 /* ===========================================================

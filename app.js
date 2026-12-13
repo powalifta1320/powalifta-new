@@ -1600,6 +1600,8 @@ async function bootstrap(expectedType, onReady, opts) {
   // it now (own-row write, idempotent + write-once server-side). Fire-and-forget
   // so it never delays the dashboard render.
   applyPendingReferral(window._user.id, !!profile.referred_by_code);
+  // D11: a referral reward the admin decided since last time is told once, after the dashboard has drawn.
+  setTimeout(() => { try { referralRewardNews(); } catch (e) {} }, 4000);
 
   if (!expectedType) {
     if (opts.staticPublic || opts.stayHome) {
@@ -5981,57 +5983,115 @@ window.replaySettingsTour = replaySettingsTour;
 function referralLink(code) {
   return 'https://www.powalifta.com/?ref=' + encodeURIComponent(code || '');
 }
-// Milestone progress toward referral tiers. Pure status/recognition — names are
-// achievement labels, NOT a monetary promise (there is no payout backend yet).
-// Visualises the real referral count against round thresholds to motivate sharing.
-// `reward` is the perk each tier grants — copy lives here (client-side) so it can
-// be tuned without a migration; the server only certifies the tier was earned.
-// These are comp/coupon perks an admin fulfils by hand (no payout backend), in
-// keeping with the honest "recognition, not a cash promise" framing.
+// >>> D11 REFERRALS (13 Dec 2026, the owner: "make sure referred coaches are proper members, admin acc should be able to
+// track all of that and only then approve / give free subscription"; sql/migration-referrals-2026-12-13.sql).
+// A referral COUNTS only once the admin has checked it (admin.html → Referrals). The ladder steps are reached by
+// counted referrals; reaching one opens a request the admin approves or declines; only an approval gives anything.
+// The card never says a reward is yours before that: it says "waiting for review", "approved", "not approved".
+// The steps and their words must match powa_referral_tiers() in that file (test/referrals-sql.test.mjs compares them).
 const REFERRAL_TIERS = [
   { at: 1,  name: 'First referral',   reward: 'Founding Referrer badge' },
-  { at: 3,  name: 'Spotter',          reward: '1 month of Basic, on us' },
-  { at: 5,  name: 'Training partner', reward: '3 months of Basic, on us' },
-  { at: 10, name: 'Crew',             reward: '1 year of Pro, on us' },
+  { at: 3,  name: 'Spotter',          reward: '1 month of Basic' },
+  { at: 5,  name: 'Training partner', reward: '3 months of Basic' },
+  { at: 10, name: 'Crew',             reward: '1 year of Pro' },
   { at: 25, name: 'Powerhouse',       reward: 'Lifetime Premium + featured spot' }
 ];
-// Pure: merge tier defs with the real referral `count` + the user's `claimed`
-// rows. `claimed` accepts claim objects ({tierAt,status}) or plain tier numbers.
-// Returns one row per tier with earned/claimed/status/remaining so the UI can
-// render locked / claimable / requested / fulfilled states without more logic.
+// The default "looks qualified" rule, as powa_referral_rule() has it (the SQL is the one the server uses; admin.html
+// shows the server's copy and falls back to this one before the migration runs).
+const REFERRAL_RULE_DEFAULT = { coach_only: true, email_confirmed: true, min_account_days: 14, min_active_lifters: 2, active_window_days: 30 };
+// Pure: does a referred account meet the rule? f = { userType, emailConfirmed, accountDays, liftersActive }.
+// → { ok, missing: ['coach' | 'email' | 'age' | 'lifters'] }. A hint for the admin: nothing is granted because of it.
+function referralQualifies(f, rule) {
+  const r = Object.assign({}, REFERRAL_RULE_DEFAULT, rule || {});
+  const x = f || {};
+  const missing = [];
+  if (r.coach_only && x.userType !== 'coach') missing.push('coach');
+  if (r.email_confirmed && !x.emailConfirmed) missing.push('email');
+  if (!((Number(x.accountDays) || 0) >= (Number(r.min_account_days) || 0))) missing.push('age');
+  if (!((Number(x.liftersActive) || 0) >= (Number(r.min_active_lifters) || 0))) missing.push('lifters');
+  return { ok: missing.length === 0, missing };
+}
+// Pure: the rule in plain words, for the admin screen.
+function referralRuleText(rule) {
+  const r = Object.assign({}, REFERRAL_RULE_DEFAULT, rule || {});
+  const parts = [];
+  if (r.coach_only) parts.push('is a coach');
+  if (r.email_confirmed) parts.push('has confirmed their email');
+  if (Number(r.min_account_days) > 0) parts.push('has had the account for at least ' + r.min_account_days + ' days');
+  if (Number(r.min_active_lifters) > 0) parts.push('has at least ' + r.min_active_lifters + ' lifter' + (Number(r.min_active_lifters) === 1 ? '' : 's') +
+    ' who logged a set in the last ' + r.active_window_days + ' days');
+  const list = parts.length > 1 ? parts.slice(0, -1).join(', ') + ' and ' + parts[parts.length - 1] : (parts[0] || 'signed up');
+  return 'A referral looks qualified when the person ' + list + '. It is a hint: you decide, and nothing is given until you approve.';
+}
+// Pure: why a referral does not look qualified yet, one short line per missing part.
+function referralMissingText(key, f, rule) {
+  const r = Object.assign({}, REFERRAL_RULE_DEFAULT, rule || {});
+  const x = f || {};
+  if (key === 'coach') return 'Not a coach account';
+  if (key === 'email') return 'Email not confirmed';
+  if (key === 'age') return 'Account ' + (Number(x.accountDays) || 0) + ' of ' + r.min_account_days + ' days old';
+  if (key === 'lifters') return (Number(x.liftersActive) || 0) + ' of ' + r.min_active_lifters + ' lifters logged in the last ' + r.active_window_days + ' days';
+  return key;
+}
+// Pure: a same-person signal in words (a flag for the admin, never a verdict).
+function referralFlagText(flag) {
+  return ({
+    same_email_root: 'Email looks like the referrer\'s',
+    same_name: 'Same name as the referrer',
+    same_web_customer: 'Same Lemon Squeezy customer as the referrer',
+    same_apple_purchase: 'Same Apple purchase as the referrer',
+    same_push_device: 'Shares a device (push address) with the referrer',
+    referrer_is_their_coach: 'Is (or was) the referrer\'s own lifter'
+  })[flag] || flag;
+}
+// Pure: the word the referrer sees for one referral.
+function referralStatusWord(status) {
+  return ({ joined: 'Joined', qualified: 'Waiting for review', approved: 'Counted', not_counted: 'Not counted' })[status] || 'Joined';
+}
+// Pure: merge the steps with the counted total and the reward rows ({ tierAt, status, outcome, grantedUntil }).
+// status: requested | approved | declined | revoked (an old 'fulfilled' reads as approved).
 function referralRewardsLedger(count, claimed) {
   const n = Math.max(0, Number(count) || 0);
   const byTier = {};
   (claimed || []).forEach(c => {
-    if (typeof c === 'number') byTier[c] = 'requested';
-    else if (c && c.tierAt != null) byTier[c.tierAt] = c.status || 'requested';
+    if (typeof c === 'number') byTier[c] = { status: 'requested' };
+    else if (c && c.tierAt != null) byTier[c.tierAt] = { status: c.status === 'fulfilled' ? 'approved' : (c.status || 'requested'), outcome: c.outcome || null, grantedUntil: c.grantedUntil || null };
   });
-  return REFERRAL_TIERS.map(t => ({
-    at: t.at,
-    name: t.name,
-    reward: t.reward || '',
-    earned: n >= t.at,
-    claimed: byTier[t.at] != null,
-    status: byTier[t.at] || null,
-    remaining: Math.max(0, t.at - n)
-  }));
+  return REFERRAL_TIERS.map(t => {
+    const c = byTier[t.at];
+    return {
+      at: t.at, name: t.name, reward: t.reward || '',
+      earned: n >= t.at,
+      claimed: !!c,
+      status: c ? c.status : null,
+      outcome: c ? c.outcome : null,
+      grantedUntil: c ? c.grantedUntil : null,
+      remaining: Math.max(0, t.at - n)
+    };
+  });
 }
-// Renders the rewards ledger from a pre-computed `ledger` (see above). Earned +
-// unclaimed tiers get a Claim button; claimed tiers show their status; locked
-// tiers show how many more referrals remain.
+// Pure: what a step says. Nothing reads as yours before the admin approves it.
+function referralRewardStateText(r) {
+  if (r.status === 'approved') {
+    if (r.outcome === 'banked_paying') return 'Approved: kept for you while you pay for a plan';
+    if (r.outcome === 'already_covered') return 'Approved: your plan already covers it';
+    if ((r.outcome === 'granted' || r.outcome === 'extended') && r.grantedUntil) return 'Approved: yours until ' + fmtDate(isoLocal(new Date(r.grantedUntil)));
+    if (r.outcome === 'granted' || r.outcome === 'extended') return 'Approved: yours for good';
+    return 'Approved';
+  }
+  if (r.status === 'declined') return 'Not approved';
+  if (r.status === 'revoked') return 'Withdrawn';
+  if (r.status === 'requested' || r.earned) return 'Waiting for review';
+  return r.remaining + ' more counted';
+}
 function referralRewardsHtml(ledger) {
   const rows = (ledger || []).map(r => {
-    let action;
-    if (r.claimed) {
-      const done = r.status === 'fulfilled';
-      action = '<span class="rr-state' + (done ? ' is-done' : '') + '">' +
-        (done ? 'Fulfilled ✓' : 'Requested') + '</span>';
-    } else if (r.earned) {
-      action = '<button class="btn btn-sm btn-primary rr-claim" onclick="claimReferralReward(' + r.at + ', this)">Claim</button>';
-    } else {
-      action = '<span class="rr-lock">' + r.remaining + ' more</span>';
-    }
-    const cls = 'ref-reward' + (r.earned ? '' : ' is-locked') + (r.earned && !r.claimed ? ' is-ready' : '');
+    const done = r.status === 'approved';
+    const waiting = !done && (r.status === 'requested' || (r.earned && !r.claimed));
+    const cls = 'ref-reward' + (r.earned || r.claimed ? '' : ' is-locked') + (waiting ? ' is-ready' : '');
+    const action = r.earned || r.claimed
+      ? '<span class="rr-state' + (done ? ' is-done' : '') + '">' + escHtml(referralRewardStateText(r)) + '</span>'
+      : '<span class="rr-lock">' + escHtml(referralRewardStateText(r)) + '</span>';
     return '<div class="' + cls + '">' +
         '<span class="rr-tier">' + r.at + '</span>' +
         '<div class="rr-copy">' +
@@ -6042,6 +6102,7 @@ function referralRewardsHtml(ledger) {
   }).join('');
   return '<div class="ref-rewards mt-12">' +
     '<p class="dim text-xs mb-8" style="text-transform:uppercase; letter-spacing:0.08em">Rewards</p>' +
+    '<p class="dim text-xs mb-8" style="line-height:1.5">Rewards are reviewed before they are granted. A referral counts once we have checked it is a real coach using POWALIFTA with their lifters.</p>' +
     rows + '</div>';
 }
 function referralMilestoneHtml(count) {
@@ -6049,8 +6110,8 @@ function referralMilestoneHtml(count) {
   const prevAt = REFERRAL_TIERS.reduce((a, t) => (t.at <= count ? t.at : a), 0);
   const pct = next ? Math.max(6, Math.round((count - prevAt) / (next.at - prevAt) * 100)) : 100;
   const label = next
-    ? '<strong style="color:var(--text)">' + (next.at - count) + '</strong> more to <span style="color:var(--red)">' + escHtml(next.name) + '</span>'
-    : '<span style="color:var(--red)">Powerhouse</span>: every tier cleared';
+    ? '<strong style="color:var(--text)">' + (next.at - count) + '</strong> more counted to <span style="color:var(--red)">' + escHtml(next.name) + '</span>'
+    : '<span style="color:var(--red)">Powerhouse</span>: every step reached';
   return '<div style="margin-top:14px">' +
       '<div style="display:flex; justify-content:space-between; align-items:baseline; margin-bottom:7px; font-size:13px">' +
         '<span style="color:var(--text-2)">' + label + '</span>' +
@@ -6061,24 +6122,31 @@ function referralMilestoneHtml(count) {
       '</div>' +
     '</div>';
 }
-// Renders the referral card into `container`. Shows the user's link + a copy
-// button immediately, then fills in who's joined (async). No-ops cleanly when
-// the account has no code yet (pre-migration rows) or in demo mode.
+// One referral row: first name, when, its status word.
+function referralRowHtml(r) {
+  const st = r.status || 'joined';
+  const tone = st === 'approved' ? 'var(--ok)' : st === 'not_counted' ? 'var(--text-3)' : 'var(--text-2)';
+  return '<div class="flex" style="justify-content:space-between; gap:12px; padding:7px 0; border-bottom:1px solid var(--line)">' +
+      '<span style="color:var(--text); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">' + escHtml(r.referredName) +
+        ' <span style="color:var(--text-3)">· ' + escHtml(fmtDate(isoLocal(new Date(r.createdAt)))) + '</span></span>' +
+      '<span style="color:' + tone + '; flex:0 0 auto">' + escHtml(referralStatusWord(st)) + '</span>' +
+    '</div>';
+}
+// Renders the referral card into `container`. Shows the user's link + a copy button immediately, then fills in who's
+// joined (async). No-ops cleanly when the account has no code yet (pre-migration rows).
 async function renderReferralCard(container) {
   const u = getCurrentUser();
   if (!container || !u) return;
-  // Apple 3.1.1 round 3: the REWARDS LADDER names the paid tiers as prizes
-  // ("1 month of Basic, on us" / "1 year of Pro" / "Lifetime Premium") — the
-  // App Review rejection quoted BASIC/PRO/PREMIUM verbatim from this card. In
-  // the native shell the referral link + count still render (sharing is fine);
-  // the tier-comp ladder does not. Web unchanged.
+  // Apple 3.1.1 round 3: the REWARDS LADDER names the paid tiers as prizes; App Review quoted BASIC/PRO/PREMIUM from
+  // this card. In the native shell the link + the list still render (sharing is fine); the ladder does not.
   const _tierBlind = _isNativeShell();
   const code = u.referralCode;
-  if (!code) { container.innerHTML = ''; return; }   // older account / demo — hide
+  if (!code) { container.innerHTML = ''; return; }
   const link = referralLink(code);
   container.innerHTML =
     '<p class="dim text-sm mb-8">Refer a lifter</p>' +
-    '<p class="dim text-xs mb-8" style="line-height:1.5">Share your link. Anyone who signs up through it shows up here. Lifters and coaches both count.</p>' +
+    '<p class="dim text-xs mb-8" style="line-height:1.5">Share your link. Everyone who signs up through it shows up here.' +
+      (_tierBlind ? '' : ' Coaches who join and coach their lifters count toward rewards, once we have checked them.') + '</p>' +
     '<div class="flex gap-8" style="align-items:stretch">' +
       '<input type="text" id="refLinkInput" readonly value="' + escHtml(link) + '" ' +
         'style="flex:1; min-width:0; font-family:var(--font-num); font-size:13px" onclick="this.select()">' +
@@ -6088,14 +6156,15 @@ async function renderReferralCard(container) {
 
   const list = document.getElementById('refList');
   if (window._demoMode) {
-    // Demo: 2 referrals → only tier 1 is earned, so it shows a live Claim button
-    // (locked tiers below it). Clicking it appends to _demoRewardClaims and
-    // re-renders → the tier flips to 'Requested', demoing both states with no net.
-    const demoCount = 2;
-    const demoClaims = (window._demoRewardClaims || []);
-    if (list) list.innerHTML = referralMilestoneHtml(demoCount) +
-      '<p class="mb-4 mt-12" style="color:var(--text)"><strong>2</strong> lifters joined through you</p>' +
-      (_tierBlind ? '' : referralRewardsHtml(referralRewardsLedger(demoCount, demoClaims)));
+    // Demo: three people joined, one counted, one waiting for review; step 1 waits for review. No network.
+    const demoRefs = [
+      { referredName: 'Maria', status: 'approved', createdAt: Date.now() - 20 * 864e5 },
+      { referredName: 'Jon', status: 'qualified', createdAt: Date.now() - 16 * 864e5 },
+      { referredName: 'Priya', status: 'joined', createdAt: Date.now() - 3 * 864e5 }];
+    if (list) list.innerHTML = referralMilestoneHtml(1) +
+      '<p class="mb-4 mt-12" style="color:var(--text)"><strong>3</strong> joined through you · <strong>1</strong> counted</p>' +
+      demoRefs.map(referralRowHtml).join('') +
+      (_tierBlind ? '' : referralRewardsHtml(referralRewardsLedger(1, [{ tierAt: 1, status: 'requested' }])));
     return;
   }
   if (list) list.innerHTML = '<span style="color:var(--text-2)">Loading…</span>';
@@ -6106,50 +6175,65 @@ async function renderReferralCard(container) {
     ]);
     const live = document.getElementById('refList');
     if (!live) return;
-    const rewards = _tierBlind ? '' : referralRewardsHtml(referralRewardsLedger(refs.length, claims));
+    const counted = refs.filter(r => r.status === 'approved').length;
+    const rewards = _tierBlind ? '' : referralRewardsHtml(referralRewardsLedger(counted, claims));
     if (!refs.length) {
       live.innerHTML = referralMilestoneHtml(0) +
         '<p class="mt-12" style="color:var(--text-2)">No referrals yet. Share your link to get started.</p>' +
         rewards;
       return;
     }
-    const rows = refs.map(r =>
-      '<div class="flex" style="justify-content:space-between; gap:12px; padding:7px 0; border-bottom:1px solid var(--line)">' +
-        '<span style="color:var(--text); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">' + escHtml(r.referredName) + '</span>' +
-        '<span style="color:var(--text-2); flex:0 0 auto">' + escHtml(fmtDate(isoLocal(new Date(r.createdAt)))) + '</span>' +
-      '</div>').join('');
-    live.innerHTML = referralMilestoneHtml(refs.length) +
-      '<p class="mb-4 mt-12" style="color:var(--text)"><strong>' + refs.length + '</strong> ' +
-        (refs.length === 1 ? 'lifter' : 'lifters') + ' joined through you</p>' + rows + rewards;
+    live.innerHTML = referralMilestoneHtml(counted) +
+      '<p class="mb-4 mt-12" style="color:var(--text)"><strong>' + refs.length + '</strong> joined through you · <strong>' + counted + '</strong> counted</p>' +
+      refs.map(referralRowHtml).join('') + rewards;
   } catch (e) {
     const live = document.getElementById('refList');
     if (live) live.innerHTML = '<span style="color:var(--text-2)">Couldn\'t load your referrals right now.</span>';
   }
 }
-// Claim an earned referral tier. Demo: flips locally to 'Requested' (no network).
-// Real: the SECURITY DEFINER rpc re-checks earned-ness server-side, then we
-// re-render so the tier shows its new claimed state.
+// Kept for older pages that still call it: a reward request now opens by itself when the admin counts enough
+// referrals, so this only asks the server (which needs counted referrals) and re-draws.
 async function claimReferralReward(tierAt, btn) {
   if (btn) { btn.disabled = true; btn.textContent = '…'; }
-  if (window._demoMode) {
-    window._demoRewardClaims = (window._demoRewardClaims || []).concat([{ tierAt: tierAt, status: 'requested' }]);
-    toast('Reward requested: we\'ll be in touch to set it up.');
-    const box = document.getElementById('setReferralBox');
-    if (box) renderReferralCard(box);
-    return;
-  }
+  if (window._demoMode) { toast('Sent for review. Rewards are reviewed before they are granted.'); return; }
   try {
     await DB.claimReferralReward(tierAt);
-    toast('Reward requested: we\'ll be in touch to set it up.');
+    toast('Sent for review. Rewards are reviewed before they are granted.');
   } catch (e) {
-    toast('Couldn\'t claim that reward right now.');
-    if (btn) { btn.disabled = false; btn.textContent = 'Claim'; }
+    toast('This step needs more counted referrals first.');
+    if (btn) { btn.disabled = false; btn.textContent = 'Ask'; }
     return;
   }
   const box = document.getElementById('setReferralBox');
   if (box) renderReferralCard(box);
 }
 window.claimReferralReward = claimReferralReward;
+// The referrer is told in the app when the admin decides a reward (on the web; the iPhone app hides the ladder for
+// Apple 3.1.1, so the email hook below tells them there). Once per decision: the server keeps what was seen.
+function referralNewsText(c) {
+  const t = REFERRAL_TIERS.find(x => x.at === c.tierAt);
+  const what = t ? t.reward : 'a referral reward';
+  if (c.status === 'approved') return 'Referral reward approved: ' + what + '. ' + referralRewardStateText({ status: 'approved', outcome: c.outcome, grantedUntil: c.grantedUntil }).replace(/^Approved: ?/, '').replace(/^./, s => s.toUpperCase()) + '.';
+  if (c.status === 'declined') return 'A referral reward was reviewed and not approved this time (' + what + ').';
+  if (c.status === 'revoked') return 'A referral reward was withdrawn (' + what + ').';
+  return '';
+}
+async function referralRewardNews() {
+  if (window._demoMode || _isNativeShell() || !window.DB || !DB.listMyRewardClaims) return;
+  const u = getCurrentUser();
+  if (!u || !u.referralCode) return;
+  try {
+    const claims = await DB.listMyRewardClaims(u.id);
+    const news = (claims || []).filter(c => c.seen === false && c.status !== 'requested');
+    if (!news.length) return;
+    const newest = news[news.length - 1];
+    const text = referralNewsText(newest) + (news.length > 1 ? ' (' + (news.length - 1) + ' more in Refer a lifter.)' : '');
+    if (text) toast(text);
+    DB.markReferralRewardsSeen();
+  } catch (e) { /* quiet: it tries again next time */ }
+}
+window.referralRewardNews = referralRewardNews;
+// <<< D11 REFERRALS
 
 // =========================================================
 // EMAIL PREFERENCES — weekly digest opt-out + product emails
