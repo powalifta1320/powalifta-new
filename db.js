@@ -3519,6 +3519,19 @@ const DB = {
     if (!data) return { ok: false, error: new Error('Already decided, or not one of yours') };
     return { ok: true, request: mapDbScheduleRequest(data) };
   },
+  // ===== D25 (coach decisions, 13 Dec 2026): Undo after Approve re-opens the lifter's request. The coach's update
+  // policy only moves a pending request, so going back goes through reopen_schedule_request (security definer, the
+  // lifter's current coach, an answer given in the last hour; migration-coach-decisions-2026-12-13.sql).
+  // → { ok, request } | { ok: false, notReady?, error }
+  async reopenScheduleRequest(id) {
+    if (!id) return { ok: false, error: new Error('No request') };
+    const { data, error } = await sb.rpc('reopen_schedule_request', { p_id: id });
+    if (error) return { ok: false, notReady: _isNotReady(error), error };
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row || row.status !== 'pending') return { ok: false, error: new Error('Not re-opened') };
+    return { ok: true, request: mapDbScheduleRequest(row) };
+    // ===== end D25
+  },
 
   // ---------- APPLICATIONS (migration-coach-applications-2026-10-30.sql, the apply-to-coach edge function) ----------
   // From a coach's public profile, through the apply-to-coach function only (it limits each IP, each email and

@@ -872,7 +872,7 @@
         if (window.CoachApp && CoachApp.openLifterOn) CoachApp.openLifterOn(an.id, 'notes'); else open(an.id);
       } };
     }
-    if (it.type === 'busy') { var rq = it.info && it.info.req; return { k: 'apply', ic: 'check', label: 'Approve', run: function () { if (window.BusyWeek && rq) BusyWeek.approve(rq); } }; }
+    if (it.type === 'busy') { var rq = it.info && it.info.req; return { k: 'apply', ic: 'check', label: 'Approve', ownUndo: true, run: function () { if (window.BusyWeek && rq) BusyWeek.approve(rq); } }; }   // D25: its own toast and Undo (program and request)
     if (h && h.fixFor) return h.fixFor(it.r, it.reason);
     return { k: 'msg', ic: 'msg', label: 'Message ' + first(it.r.athlete.name), text: '' };
   }
@@ -903,7 +903,7 @@
       var ok = true;
       try { f.run(); } catch (e) { ok = false; console.warn('CoachLifters', e); if (typeof toast === 'function') toast('Couldn’t update that week. Open the block to do it by hand.'); }
       setTimeout(refresh, 60);
-      if (ok && before) setTimeout(function () { sayChange(r, prog0.id, before); }, 450);
+      if (ok && before && !f.ownUndo) setTimeout(function () { sayChange(r, prog0.id, before); }, 450);
       return;
     }
     if (f.run) f.run();

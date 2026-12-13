@@ -510,21 +510,68 @@
   }
   // Approve: the week goes into the program through the coach's own save (persistProgram, compare-and-swap
   // on rev), then the request is approved and the lifter hears about it.
+  // D25 (owner, 13 Dec 2026: "Undo re-opens the request"): the toast carries Undo. Undo puts the program back as it was
+  // AND the request back to waiting (reopen below), each said as it really landed.
   function approve(req) {
     if (!req) return;
     var t = todayIso(), prog = progOf(req.athleteId), first = firstName(nameOf(req.athleteId));
     var live = livePlan(req, prog, t, { dayName: weekday });
+    var before = null, progId = null;
     if (prog && live.weekIdx >= 0 && (live.plan.assign.length || live.plan.merge.length)) {
+      before = JSON.parse(JSON.stringify(prog.weeks || [])); progId = prog.id;
       var next = busyWeekApply(prog, Object.assign({ weekIdx: live.weekIdx }, live.plan));
       Store.update(function (s) { var p = (s.programs || []).filter(function (x) { return x.id === prog.id; })[0]; if (p) p.weeks = next.weeks; });
       if (!window._demoMode && typeof persistProgram === 'function') persistProgram(prog.id);
     }
     var sel = datesOf(req.weekStart, req.days).filter(function (d) { return d >= t; });
-    if (typeof toast === 'function') toast('Approved. ' + first + (sel.length ? ' trains ' + dayList(sel) + '.' : '’s sessions move to next week.'));
-    return decide(req, 'approved').then(function (res) {
-      if (res && res.ok === false && typeof toast === 'function') toast('The week is in ' + first + '’s program; the approval will show when you’re back online.');
-      if (!window._demoMode && window.DB && DB.sendPush) DB.sendPush({ toUserId: req.athleteId, title: (coachMe() || 'Your coach') + ' approved your busy week', body: live.text || 'Your sessions move to next week', url: '/athlete.html', tag: 'powa-busy-' + req.athleteId, category: 'program' }).catch(function () {});
+    var said = 'Approved. ' + first + (sel.length ? ' trains ' + dayList(sel) + '.' : '’s sessions move to next week.');
+    var undone = false;
+    var approving = decide(req, 'approved').then(function (res) {
+      if (res && res.ok === false && !undone && typeof toast === 'function') toast('The week is in ' + first + '’s program; the approval will show when you’re back online.');
+      if (!undone && !window._demoMode && window.DB && DB.sendPush) DB.sendPush({ toUserId: req.athleteId, title: (coachMe() || 'Your coach') + ' approved your busy week', body: live.text || 'Your sessions move to next week', url: '/athlete.html', tag: 'powa-busy-' + req.athleteId, category: 'program' }).catch(function () {});
       if (window.CoachLifters && CoachLifters.refresh) CoachLifters.refresh();
+      return res;
+    });
+    if (typeof toastAction === 'function') toastAction(said, 'Undo', function () { undone = true; reopen(req, progId, before, approving); }, 8000);
+    else if (typeof toast === 'function') toast(said);
+    return approving;
+  }
+  // Undo an approval (D25): the program as it was before Approve, and the request waiting again. The program goes
+  // through saveProgramNow (saved, queued for the connection, or refused with the reason); the request through
+  // DB.reopenScheduleRequest (reopen_schedule_request, migration-coach-decisions-2026-12-13.sql). The toast says
+  // what really happened to each; nothing claims "back" that isn't.
+  function reopen(req, progId, before, approving) {
+    var first = firstName(nameOf(req.athleteId));
+    return Promise.resolve(approving).catch(function () { return { ok: false }; }).then(function (res) {
+      var progP = Promise.resolve({ ok: true, none: true });
+      if (progId && before) {
+        Store.update(function (s) { var p = (s.programs || []).filter(function (x) { return x.id === progId; })[0]; if (p) p.weeks = before; });
+        var p = (storeOf().programs || []).filter(function (x) { return x.id === progId; })[0];
+        if (p && !window._demoMode) progP = typeof saveProgramNow === 'function' ? saveProgramNow(p).catch(function () { return { ok: false, queued: true }; })
+          : (typeof persistProgram === 'function' ? (persistProgram(progId), Promise.resolve({ ok: false, queued: true })) : progP);
+      }
+      var pending = Object.assign({}, req, { status: 'pending', decidedAt: null });
+      var reqP;
+      // The approval never reached the server (demo, a request kept on the lifter's device, or the decide failed):
+      // there it is still waiting, so waiting is the truth here too.
+      if (window._demoMode || !req.id || req.local || !window.DB || (res && res.ok === false)) { keep(pending); reqP = Promise.resolve({ ok: true }); }
+      else if (!DB.reopenScheduleRequest) reqP = Promise.resolve({ ok: false, notReady: true });
+      else reqP = DB.reopenScheduleRequest(req.id).then(function (r) {
+        if (r && r.ok) { keep(r.request || pending); if (DB.sendPush) DB.sendPush({ toUserId: req.athleteId, title: (coachMe() || 'Your coach') + ' is still deciding your busy week', body: 'Train as written for now', url: '/athlete.html', tag: 'powa-busy-' + req.athleteId, category: 'program' }).catch(function () {}); }
+        return r || { ok: false };
+      }).catch(function (e) { return { ok: false, error: e }; });
+      return Promise.all([progP, reqP]).then(function (both) {
+        var pr = both[0], rr = both[1], parts = [];
+        if (pr.none || pr.ok) parts.push(first + '’s week is back as it was');
+        else if (pr.refused) parts.push(first + '’s week couldn’t go back: ' + (pr.why || 'the server said no'));
+        else parts.push(first + '’s week is back on this device and goes up when you’re online');
+        if (rr.ok) parts.push('the request is waiting for you again');
+        else if (rr.notReady) parts.push('the request stays approved (re-opening it needs the latest server update)');
+        else parts.push('the request couldn’t be re-opened, so it stays approved. Check your connection');
+        if (typeof toast === 'function') toast(parts.join(', and ') + '.');
+        if (window.CoachLifters && CoachLifters.refresh) CoachLifters.refresh();
+        return { program: pr, request: rr };
+      });
     });
   }
   function decline(req) {
@@ -539,7 +586,7 @@
 
   var BusyWeek = { plan: busyWeekPlan, text: busyWeekText, apply: busyWeekApply, sessionsLeft: sessionsLeft, datesLeft: datesLeft, dayNames: dayNames,
     datesOf: datesOf, prepick: prepick, weekPlanned: weekPlanned, dayShort: dayShort, monday: monday, DAYS: DAY_SHORT.slice(), NOTE: BUSY_NOTE,
-    proposalOf: proposalOf, livePlan: livePlan, demoRequest: demoRequest, jobInfo: jobInfo, approve: approve, decline: decline, weekday: weekday };
+    proposalOf: proposalOf, livePlan: livePlan, demoRequest: demoRequest, jobInfo: jobInfo, approve: approve, reopen: reopen, decline: decline, weekday: weekday };
   window.BusyWeekUI = { row: row, open: open, pickerRow: pickerRow };
   window.BusyWeek = BusyWeek;
   window.busyWeekPlan = busyWeekPlan;
