@@ -20,11 +20,13 @@ const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new
 const ok = (v, m) => { if (!v) throw new Error(m || 'not ok'); };
 
 const FAKE_SUPABASE = `
-const UNIQUE = { program_sales: ['ls_event_id', 'ls_order_id'] };
+const UNIQUE = { program_sales: ['ls_event_id', 'ls_order_id'], program_sale_holds: ['ls_order_id'] };
 class Q {
   constructor(W, t) { this.W = W; this.t = t; this.f = []; this.op = 'select'; this.lim = null; this.ret = false; }
   select() { if (this.op !== 'select') this.ret = true; return this; }
   eq(c, v) { this.f.push(r => r[c] === v); return this; }
+  is(c, v) { this.f.push(r => (r[c] === undefined ? null : r[c]) === v); return this; }
+  ilike(c, v) { const want = String(v).replace(/\\\\(.)/g, '$1').toLowerCase(); this.f.push(r => String(r[c] || '').toLowerCase() === want); return this; }
   limit(n) { this.lim = n; return this; }
   update(p) { this.op = 'update'; this.patch = p; return this; }
   insert(p) { this.op = 'insert'; this.patch = p; return this; }
@@ -32,7 +34,8 @@ class Q {
   run() {
     const W = globalThis.__W;
     W.calls.push(this.t + ':' + this.op);
-    if (W.down === this.t) return { data: null, error: { message: 'connection refused' } };
+    if (W.down === this.t || (W.missing || []).includes(this.t)) return W.down === this.t ? { data: null, error: { message: 'connection refused' } } : { data: null, error: { message: 'relation "public.' + this.t + '" does not exist' } };
+    if (false) return { data: null, error: { message: 'connection refused' } };
     // A database the newest migration hasn't reached: writing a column it doesn't have fails as PostgREST says it.
     const gone = (this.op === 'insert' || this.op === 'update') && (W.noCols || []).find(k => this.patch && k in this.patch);
     if (gone) return { data: null, error: { message: "Could not find the '" + gone + "' column of '" + this.t + "' in the schema cache" } };
@@ -43,12 +46,12 @@ class Q {
       return { data: this.ret ? [{ id: r.id }] : null, error: null };
     }
     const hit = rows.filter(r => this.f.every(fn => fn(r)));
-    if (this.op === 'update') { hit.forEach(r => Object.assign(r, this.patch)); return { data: null, error: null }; }
+    if (this.op === 'update') { hit.forEach(r => Object.assign(r, this.patch)); return { data: this.ret ? hit.map(r => ({ id: r.id })) : null, error: null }; }
     const out = JSON.parse(JSON.stringify(this.lim ? hit.slice(0, this.lim) : hit));
     return { data: out, error: null };
   }
 }
-export function createClient() { return { from: t => new Q(globalThis.__W, t) }; }`;
+export function createClient() { return { from: t => new Q(globalThis.__W, t), auth: { admin: { getUserById: async () => ({ data: { user: null } }) } } }; }`;
 registerHooks({
   resolve(specifier, context, next) {
     if (specifier.startsWith('https://esm.sh/@supabase/supabase-js')) return { url: 'data:text/javascript,' + encodeURIComponent(FAKE_SUPABASE), shortCircuit: true };
@@ -79,7 +82,7 @@ async function post(h, body, o) {
 const SAM = 'c0000000-0000-4000-8000-0000000000c1', ANA = 'c0000000-0000-4000-8000-0000000000c2', LIFTER = 'a0000000-0000-4000-8000-0000000000a1';
 function world(o) {
   o = o || {};
-  const W = { calls: [], down: o.down || null, noCols: o.noCols || null, db: {
+  const W = { calls: [], down: o.down || null, noCols: o.noCols || null, missing: o.missing || null, db: {
     profiles: [
       Object.assign({ id: SAM, email: 'sam@coach.test', subscription_tier: 'free', subscription_status: 'inactive', subscription_updated_at: null, ls_subscription_id: null,
         ls_customer_id: null, apple_original_transaction_id: null, billing_provider: null, subscription_period_end: null }, o.sam || {}),
@@ -216,26 +219,32 @@ await t('marketplace: a paid order records one sale, 80/20 on the pre-tax amount
   eq(prog(W).sold_count, 3);
   // idempotency: the same event again (ls_event_id), and the same order under another event id (ls_order_id)
   eq((await post(MKT, order('order_created'))).body.duplicate, true);
-  eq((await post(MKT, order('order_created', { eventId: 'evt-2' }))).body, { duplicate: true });
+  eq((await post(MKT, order('order_created', { eventId: 'evt-2' }))).body, { duplicate: true, sale_id: W.db.program_sales[0].id }, 'the same order under another event id');
   eq(W.db.program_sales.length, 1); eq(prog(W).sold_count, 3, 'counted once');
   const W2 = world();
   eq((await post(MKT, order('order_created', { attrs: { discount_total_usd: 1000 } }))).body.amount_cents, 6900, 'after a discount');
   eq(prog(W2).sold_count, 3);
 });
-await t('marketplace: what doesn\'t make a sale', async () => {
+await t('marketplace: what doesn\'t make a sale (and a paid one is held, never dropped)', async () => {
   let W = world();
   eq((await post(MKT, order('order_created', { attrs: { status: 'pending' } }))).body.reason, 'not paid');
-  eq((await post(MKT, order('order_created', { attrs: { first_order_item: { variant_id: 999 } } }))).status, 400, 'another variant');
-  eq((await post(MKT, order('order_created', { attrs: { subtotal_usd: 100 } }))).status, 400, 'below the price');
-  eq((await post(MKT, order('order_created', { custom: {} }))).body.reason, 'not a marketplace order', 'a coach-plan order');
-  eq((await post(MKT, order('order_created', { custom: { user_id: LIFTER, marketplace_program_id: 'nope' } }))).status, 404);
-  eq((await post(MKT, order('order_created', { attrs: { user_email: 'stranger@x.test' } }))).status, 404, 'no account with the checkout email');
+  let r = await post(MKT, order('order_created', { attrs: { first_order_item: { variant_id: 999 } } }));
+  eq([r.status, r.body.held], [200, true], 'another variant: held, 200 (no pointless retries)');
+  r = await post(MKT, order('order_created', { orderId: 'ord-2', attrs: { subtotal_usd: 100 } }));
+  eq([r.status, r.body.held], [200, true], 'below the price: held');
+  eq((await post(MKT, order('order_created', { custom: {} , attrs: { first_order_item: { variant_id: 777 } } }))).body.reason, 'not a marketplace order', 'a coach-plan order (a variant on no listing)');
+  r = await post(MKT, order('order_created', { orderId: 'ord-3', custom: { user_id: LIFTER, marketplace_program_id: 'nope' } }));
+  eq([r.status, r.body.held], [200, true], 'a listing that is gone: held');
+  r = await post(MKT, order('order_created', { orderId: 'ord-4', attrs: { user_email: 'stranger@x.test' } }));
+  eq([r.status, r.body.held, r.body.reason], [200, true, 'buyer not found'], 'no account with the checkout email: held, 200');
   eq((await post(MKT, order('order_created', { meta: { test_mode: true } }))).body.reason, 'test_mode');
   for (const e of ['subscription_created', 'order_updated']) eq((await post(MKT, order(e))).body.ignored, e);
   eq(W.db.program_sales.length, 0); eq(prog(W).sold_count, 2);
+  eq(W.db.program_sale_holds.map(h => h.reason), ['variant', 'amount', 'no_listing', 'no_account'], 'each one kept for the admin');
+  ok(W.db.client_errors.length === 4 && W.db.client_errors.every(l => /was not delivered/.test(l.msg)), 'and in the error log with what to do');
   // the user id in the URL is not trusted over the signed email
   W = world();
-  const r = await post(MKT, order('order_created', { custom: { user_id: SAM, marketplace_program_id: 'mp1' } }));
+  r = await post(MKT, order('order_created', { custom: { user_id: SAM, marketplace_program_id: 'mp1' } }));
   eq(r.body.buyer_id, LIFTER, 'the payer, not the id in the URL');
 });
 await t('marketplace: a refund voids the sale once and takes it off the count; an unknown order is acknowledged', async () => {
@@ -350,6 +359,115 @@ await t('REV-S08: a refund after the payout keeps that it was paid, says when, a
   W = world({ sales: [Object.assign({}, PAID, { payout_status: 'pending', paid_at: null })] });
   const r3 = await post(MKT, order('order_refunded', { orderId: 'ord-7', custom: {} }));
   ok(!r3.body.refundedAfterPayout && !(W.db.client_errors || []).length, 'nothing to recover');
+});
+
+
+// ================================================================ purchase safety (13 Dec): the program can't be lost
+const TOK = 'f0000000-0000-4000-8000-0000000000f1';
+const MAILS = [];
+let resendDown = false;
+const _fetch = globalThis.fetch;
+globalThis.fetch = async (url, init) => {
+  if (String(url).startsWith('https://api.resend.com/')) {
+    if (resendDown) return new Response('{"message":"down"}', { status: 503 });
+    MAILS.push(Object.assign(JSON.parse(init.body), { _idem: init.headers['Idempotency-Key'] }));
+    return new Response('{"id":"em-' + MAILS.length + '"}', { status: 200 });
+  }
+  return _fetch(url, init);
+};
+const withMail = async (fn) => { ENV.RESEND_API_KEY = 're_test'; MAILS.length = 0; try { await fn(); } finally { delete ENV.RESEND_API_KEY; resendDown = false; } };
+const tokenWorld = (o) => { const W = world(o); W.db.program_checkouts = [{ token: TOK, user_id: LIFTER, marketplace_program_id: 'mp1', created_at: new Date().toISOString(), used_at: null }]; W.db.program_sale_holds = []; return W; };
+
+await t('safety: paid with ANOTHER email: the checkout token gives it to the account that tapped Buy, emailed to both addresses', async () => withMail(async () => {
+  const W = tokenWorld();
+  const r = await post(MKT, order('order_created', { custom: { checkout: TOK, user_id: LIFTER, marketplace_program_id: 'mp1' }, attrs: { user_email: 'work@else.test' } }));
+  eq([r.status, r.body.buyer_id, r.body.email_sent], [200, LIFTER, true]);
+  const s = W.db.program_sales[0];
+  eq([s.buyer_id, s.checkout_email], [LIFTER, 'work@else.test'], 'the sale is the tapper\'s, the typed email kept');
+  ok(W.db.program_checkouts[0].used_at, 'the token is marked used');
+  eq(MAILS.length, 1); eq(MAILS[0].to, ['lifter@lift.test', 'work@else.test'], 'to the account and the checkout email');
+  ok(/You bought/.test(MAILS[0].subject) && MAILS[0].text && MAILS[0]._idem === 'purchase-' + s.id, 'the purchase email, with a text part and an idempotency key');
+}));
+await t('safety: a forged token (another listing, unknown, too old) is ignored: the email rule decides', async () => {
+  for (const tok of [{ marketplace_program_id: 'mp-other' }, { created_at: new Date(Date.now() - 8 * 86400000).toISOString() }]) {
+    const W = tokenWorld(); Object.assign(W.db.program_checkouts[0], tok);
+    const r = await post(MKT, order('order_created', { custom: { checkout: TOK, marketplace_program_id: 'mp1' }, attrs: { user_email: 'stranger@x.test' } }));
+    eq([r.status, r.body.held, W.db.program_sales.length], [200, true, 0], 'not delivered on a bad token: ' + JSON.stringify(tok));
+  }
+  const W = tokenWorld();
+  const r = await post(MKT, order('order_created', { custom: { checkout: 'not-a-uuid', marketplace_program_id: 'mp1' } }));
+  eq(r.body.buyer_id, LIFTER, 'a junk token is ignored, the signed email still matches');
+});
+await t('safety: no account yet: held, the payer is emailed once how to get it; a retry sends nothing new', async () => withMail(async () => {
+  const W = tokenWorld();
+  const r = await post(MKT, order('order_created', { attrs: { user_email: 'new@lifter.test' }, custom: { marketplace_program_id: 'mp1' } }));
+  eq([r.status, r.body.held], [200, true]);
+  const h = W.db.program_sale_holds[0];
+  eq([h.reason, h.checkout_email, h.marketplace_program_id, h.sale.coach_payout_cents, h.sale.ls_event_id], ['no_account', 'new@lifter.test', 'mp1', 6320, 'evt-1'], 'the sale is kept ready to deliver');
+  eq(MAILS.length, 1); eq(MAILS[0].to, ['new@lifter.test']); ok(/One step left/.test(MAILS[0].subject) && /Sign up or log in with this same email/.test(MAILS[0].text), MAILS[0].subject);
+  const r2 = await post(MKT, order('order_created', { eventId: 'evt-retry', attrs: { user_email: 'new@lifter.test' }, custom: { marketplace_program_id: 'mp1' } }));
+  eq([r2.body.held, r2.body.duplicate], [true, true], 'Lemon Squeezy sends it again: the same hold');
+  eq([W.db.program_sale_holds.length, MAILS.length], [1, 1], 'one hold, one email');
+}));
+await t('safety: the webhook twice, or late, or after a failed try: one sale, one email', async () => withMail(async () => {
+  const W = tokenWorld();
+  // the first delivery hits a database that is down: 500, so Lemon Squeezy retries
+  W.down = 'program_sales';
+  eq((await post(MKT, order('order_created'))).status, 500, 'a database error is a 500: retried');
+  W.down = null;
+  eq((await post(MKT, order('order_created'))).status, 200, 'the retry records it');
+  eq((await post(MKT, order('order_created'))).body.duplicate, true);
+  eq((await post(MKT, order('order_created', { eventId: 'evt-9' }))).body.duplicate, true);
+  eq([W.db.program_sales.length, MAILS.length, prog(W).sold_count], [1, 1, 3], 'one sale, one email, counted once');
+}));
+await t('safety: Resend down at the sale: the claim is put back, and the next delivery sends it (once)', async () => withMail(async () => {
+  const W = tokenWorld();
+  resendDown = true;
+  const r = await post(MKT, order('order_created'));
+  eq([r.status, r.body.email_sent], [200, false], 'the sale is recorded even when the email fails');
+  ok(W.db.program_sales[0].purchase_email_at == null, 'not marked as sent');
+  resendDown = false;
+  await post(MKT, order('order_created'));
+  eq(MAILS.length, 1, 'the retry sends it'); ok(W.db.program_sales[0].purchase_email_at, 'now marked');
+  await post(MKT, order('order_created'));
+  eq(MAILS.length, 1, 'and never again');
+}));
+await t('safety: a refund sends no email; a refunded sale never gets one later', async () => withMail(async () => {
+  const W = tokenWorld();
+  resendDown = true; await post(MKT, order('order_created')); resendDown = false;
+  await post(MKT, order('order_refunded', { eventId: 'evt-r', custom: {} }));
+  await post(MKT, order('order_created'));
+  eq(MAILS.length, 0, 'nothing for a refunded sale');
+  eq(W.db.program_sales[0].payout_status, 'cancelled');
+}));
+await t('safety: the listing taken off sale after the buyer tapped Buy: still theirs (the token); without a token, held', async () => {
+  let W = tokenWorld({ mp: { status: 'unpublished' } });
+  let r = await post(MKT, order('order_created', { custom: { checkout: TOK, marketplace_program_id: 'mp1' } }));
+  eq([r.status, r.body.success, W.db.program_sales.length], [200, true, 1], 'delivered: it was on sale when they tapped');
+  W = tokenWorld({ mp: { status: 'unpublished', ls_test_mode: false, ls_price_cents: 9900 } });
+  r = await post(MKT, order('order_created', { custom: { checkout: TOK, marketplace_program_id: 'mp1' } }));
+  eq([r.body.held, W.db.program_sale_holds[0].reason], [true, 'checkout_check'], 'the checkout checks still apply');
+  W = tokenWorld({ mp: { status: 'unpublished' } });
+  r = await post(MKT, order('order_created'));
+  eq([r.body.held, W.db.program_sale_holds[0].reason, W.db.program_sale_holds[0].buyer_id], [true, 'not_on_sale', LIFTER], 'no token: held with the buyer known, for the admin');
+});
+await t('safety: opened the Lemon Squeezy link directly (no custom data): matched to the listing by its variant', async () => {
+  const W = tokenWorld();
+  const r = await post(MKT, order('order_created', { custom: {} }));
+  eq([r.status, r.body.program_id, r.body.buyer_id], [200, 'mp1', LIFTER]);
+});
+await t('safety: before the migration (no holds or tokens table): unmatched orders still answer 200 and reach the error log', async () => {
+  const W = world({ missing: ['program_sale_holds', 'program_checkouts'] });
+  const r = await post(MKT, order('order_created', { custom: { checkout: TOK, marketplace_program_id: 'mp1' }, attrs: { user_email: 'stranger@x.test' } }));
+  eq([r.status, r.body.held, r.body.hold_id], [200, true, null]);
+  ok(/Run migration-purchase-safety/.test(W.db.client_errors[0].msg), W.db.client_errors[0].msg);
+  // and the purchase email still goes once with the first recording (no purchase_email_at column)
+  await withMail(async () => {
+    const W2 = world({ noCols: ['purchase_email_at'] });
+    await post(MKT, order('order_created'));
+    await post(MKT, order('order_created'));
+    eq([W2.db.program_sales.length, MAILS.length], [1, 1], 'one email with the first recording only');
+  });
 });
 
 _log('payment-webhooks: ' + pass + ' passed, ' + fail + ' failed');

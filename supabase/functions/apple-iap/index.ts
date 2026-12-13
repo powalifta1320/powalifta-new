@@ -52,6 +52,7 @@ import { verifyAppleJws } from "../_shared/apple-jws.ts";
 import { lsLive, missingColumn, sandboxAllowed, selectProfilesSoft, updateProfileSoft } from "../_shared/billing.ts";
 import { owesSecondFactor, SECOND_FACTOR } from "../_shared/aal.ts";
 import { appleAmountCents, appleSaleSplit, commissionBps, isProgramProduct, programTxnRefusal, saleKey } from "../_shared/apple-programs.ts";
+import { sendPurchaseEmail } from "../_shared/purchase-email.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -229,7 +230,8 @@ async function programPurchase(admin: any, uid: string, txn: Record<string, unkn
   const amount = appleAmountCents(txn, listing);
   const split = listing ? appleSaleSplit(amount, listing, commissionBps(Deno.env.get("APPLE_COMMISSION_PCT"))) : null;
   if (!listing || listing.status !== "published" || !split) {
-    return await notOnSale(admin, productId, key, !listing ? "no listing has this product id" : !split ? "platform listing has no lifter share" : "listing not on sale");
+    return await notOnSale(admin, productId, key, !listing ? "no listing has this product id" : !split ? "platform listing has no lifter share" : "listing not on sale",
+      { uid, listing, amount, split, test });
   }
   const { data, error } = await admin.rpc("apple_program_sale_record", { p: {
     buyer_id: uid, listing_id: listing.id, product_id: productId, transaction_id: key, environment: env,
@@ -241,9 +243,13 @@ async function programPurchase(admin: any, uid: string, txn: Record<string, unkn
     if (/PGRST202|42883|does not exist|Could not find the function/i.test(`${error.code ?? ""} ${error.message ?? ""}`)) return refuse(503, "not_ready", { productId });
     return refuse(500, "record_failed", { code: error.code ?? null });
   }
-  if (data?.status === "recorded") return json(200, { ok: true, kind: "program", programId: listing.id, saleId: data.sale_id });
+  if (data?.status === "recorded") {
+    // "You bought <program>", once per sale (13 Dec; _shared/purchase-email.ts). Never changes the answer.
+    await sendPurchaseEmail(admin, data.sale_id, { apiKey: Deno.env.get("RESEND_API_KEY") || "", fresh: true });
+    return json(200, { ok: true, kind: "program", programId: listing.id, saleId: data.sale_id });
+  }
   if (data?.status === "duplicate") return priorAnswer({ id: data.sale_id, buyer_id: data.buyer_id, marketplace_program_id: listing.id, payout_status: data.cancelled ? "cancelled" : "pending" }, uid);
-  return await notOnSale(admin, productId, key, "listing taken off sale");
+  return await notOnSale(admin, productId, key, "listing taken off sale", { uid, listing, amount, split, test });
 }
 
 // deno-lint-ignore no-explicit-any
@@ -256,9 +262,23 @@ function priorAnswer(sale: any, uid: string): Response {
 // Apple charged for a listing that isn't on sale (unpublished since, or a product id typed on no listing): nothing to
 // record, nobody to pay. A line in the error log (admin.html, Logs) lets the owner deliver it by hand (Deliver
 // manually) or tell the buyer to ask Apple for a refund (reportaproblem.apple.com). Final: the app stops sending it.
+// Since 13 Dec it is also kept as a hold (program_sale_holds, admin.html Payouts "Paid, not delivered"; the hourly owner
+// alert), with the buyer known (the JWT) and the sale worked out, so the admin delivers it with one tap.
 // deno-lint-ignore no-explicit-any
-async function notOnSale(admin: any, productId: string, key: string, why: string): Promise<Response> {
+async function notOnSale(admin: any, productId: string, key: string, why: string, ctx?: { uid: string; listing: any; amount: number; split: any; test: boolean }): Promise<Response> {
   console.warn("apple-iap: paid program not recorded", { productId, why });
+  if (ctx) {
+    try {
+      const sp = ctx.split;
+      const ins = await admin.from("program_sale_holds").insert({
+        provider: "apple", apple_transaction_id: key, marketplace_program_id: ctx.listing ? ctx.listing.id : null, buyer_id: ctx.uid,
+        amount_cents: ctx.amount, reason: ctx.listing ? (sp ? "not_on_sale" : "checkout_check") : "no_listing", detail: (why + " (" + productId + ")").slice(0, 500), test_mode: ctx.test,
+        sale: ctx.listing && sp ? { amount_cents: ctx.amount, platform_fee_cents: sp.platformFeeCents, coach_payout_cents: sp.coachPayoutCents,
+          lifter_payout_cents: sp.lifterPayoutCents, store_fee_bps: sp.storeFeeBps, store_fee_cents: sp.storeFeeCents } : null,
+      });
+      if (ins.error && !/duplicate key|program_sale_holds|schema cache|does not exist/i.test(String(ins.error.message || ""))) console.error("apple-iap: could not hold", ins.error.message);
+    } catch (e) { console.error("apple-iap: could not hold", (e as Error)?.message); }
+  }
   try {
     await admin.from("client_errors").insert({
       kind: "apple-program-refused", ts: new Date().toISOString(), url: "apple-iap",

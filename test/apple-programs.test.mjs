@@ -99,6 +99,7 @@ class Q {
   select(c) { if (this.op === 'select') this.cols = c || '*'; return this; }
   eq(c, v) { this.f.push([c, v]); return this; }
   or() { return this; }
+  is(c, v) { this.f.push([c, v, 'is']); return this; }
   limit(n) { this.lim = n; return this; }
   update(p) { this.op = 'update'; this.patch = p; return this; }
   insert(p) { this.op = 'insert'; this.patch = p; return this; }
@@ -110,7 +111,7 @@ class Q {
       return { data: null, error: { code: '42703', message: 'column ' + this.t + '.' + this.f[0][0] + ' does not exist' } };
     const rows = W.db[this.t] || (W.db[this.t] = []);
     if (this.op === 'insert') { rows.push(Object.assign({ id: this.t + '-' + (rows.length + 1) }, this.patch)); return { data: null, error: null }; }
-    const hit = rows.filter(r => this.f.every(([c, v]) => r[c] === v));
+    const hit = rows.filter(r => this.f.every(([c, v, k]) => k === 'is' ? (r[c] == null ? null : r[c]) === v : r[c] === v));
     if (this.op === 'update') { hit.forEach(r => Object.assign(r, this.patch)); return { data: hit.map(r => ({ id: r.id })), error: null }; }
     return { data: JSON.parse(JSON.stringify(this.lim ? hit.slice(0, this.lim) : hit)), error: null };
   }
@@ -341,6 +342,33 @@ await t('apple-notifications: other notifications for a program change nothing; 
   const other = await note('REFUND', Object.assign({}, refundTxn, { bundleId: 'com.evil.app' }));
   ok(other.body.ignored, 'another bundle\'s transaction: ' + JSON.stringify(other.body));
   eq(W.db.program_sales[0].payout_status, 'pending');
+});
+
+
+// ================================================================ 13 Dec: the purchase email and the hold
+await t('apple-iap: "You bought" goes once to the account\'s email, with a text part, no price, no Lemon Squeezy; a restore sends none', async () => {
+  const W = world(); W.db.profiles[0].email = 'ana@lift.test'; W.db.profiles[0].name = 'Ana Silva'; W.db.profiles[2].name = 'Coach Sam';
+  const MAILS = []; const _f = globalThis.fetch;
+  globalThis.fetch = async (u, i) => { if (String(u).startsWith('https://api.resend.com/')) { MAILS.push(JSON.parse(i.body)); return new Response('{"id":"e1"}', { status: 200 }); } return _f(u, i); };
+  ENV.RESEND_API_KEY = 're_test';
+  try {
+    eq((await buy(goodTxn())).body.ok, true);
+    eq((await buy(goodTxn({ transactionId: '2000000501' }))).body.duplicate, true, 'a restore');
+    eq(MAILS.length, 1, 'one email');
+    const m = MAILS[0];
+    eq(m.to, ['ana@lift.test']);
+    ok(m.subject === 'You bought Peaking block' && /Ana, Peaking block is yours/.test(m.html) && /By Coach Sam/.test(m.text), m.subject);
+    ok(/Apple sends your receipt/.test(m.text) && !/Lemon|payment partner|\$\d/.test(m.html + m.text), 'Apple\'s receipt line, no web price, no Lemon Squeezy');
+    ok(/href="https:\/\/www\.powalifta\.com\/open\/programs"/.test(m.html) && /Open your program: https:\/\/www\.powalifta\.com\/open\/programs/.test(m.text), 'the one button');
+    ok(W.db.program_sales[0].purchase_email_at, 'marked sent');
+  } finally { delete ENV.RESEND_API_KEY; globalThis.fetch = _f; }
+});
+await t('apple-iap: paid for a listing off sale: kept as a hold with the buyer and Apple\'s cut, for the admin to deliver', async () => {
+  const W = world();
+  await buy(goodTxn({ productId: 'com.powalifta.app.program.old-block', price: 19990 }));
+  const h = (W.db.program_sale_holds || [])[0];
+  ok(h && h.provider === 'apple' && h.apple_transaction_id === '2000000500' && h.buyer_id === UID && h.reason === 'not_on_sale', JSON.stringify(h));
+  eq([h.sale.store_fee_cents + h.sale.platform_fee_cents + h.sale.coach_payout_cents + h.sale.lifter_payout_cents, h.sale.amount_cents], [1999, 1999], 'the parts add up');
 });
 
 _log('apple-programs: ' + pass + ' passed, ' + fail + ' failed');

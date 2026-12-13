@@ -442,6 +442,19 @@ with checks(n, migration, applied) as (values
                   and not has_any_column_privilege('anon', 'public.invite_programs', 'select')
                   and has_function_privilege('authenticated', 'public.invite_program_seen(text)', 'execute')
                   and not has_function_privilege('anon', 'public.invite_program_seen(text)', 'execute')
+             else false end),
+  (106, 'migration-purchase-safety-2026-12-13.sql  (a paid program always reaches an account: checkout tokens, held orders the buyer claims at sign-in or the admin delivers, the purchase email once per sale; after row 104, then row 60 again)',
+        -- CASE: a database without the tables or the functions reads false, not an error
+        case when to_regclass('public.program_checkouts') is not null and to_regclass('public.program_sale_holds') is not null
+               and to_regprocedure('public.program_checkout_start(uuid)') is not null and to_regprocedure('public.claim_held_purchases()') is not null
+               and to_regprocedure('public.admin_hold_deliver(uuid,text)') is not null and to_regprocedure('public._program_hold_to_sale(uuid,uuid,text)') is not null
+             then exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'program_sales' and column_name = 'purchase_email_at')
+                  and has_function_privilege('authenticated', 'public.program_checkout_start(uuid)', 'execute')
+                  and not has_function_privilege('anon', 'public.program_checkout_start(uuid)', 'execute')
+                  and not has_function_privilege('authenticated', 'public._program_hold_to_sale(uuid,uuid,text)', 'execute')
+                  and not has_any_column_privilege('anon', 'public.program_sale_holds', 'select')
+                  and not has_column_privilege('authenticated', 'public.program_sales', 'checkout_email', 'select')
+                  and exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'program_sale_holds' and policyname = 'program_sale_holds_admin')
              else false end)
 )
 select n, migration, applied from checks order by n;
