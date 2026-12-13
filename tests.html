@@ -366,12 +366,13 @@ group('data export');
       { id: 'l1', athleteId: 'ath1', lift: 'squat', variant: 'Competition', weight: 150, reps: 3, rpe: 8, e1rm: 170.4, date: '2026-06-01', note: 'crisp' },
       { id: 'l2', athleteId: 'ath1', lift: 'accessory', exerciseName: 'Bicep Curls', variant: '', weight: 20, reps: 12, rpe: 9, e1rm: 0, date: '2026-06-02', note: '' },
       { id: 'l3', athleteId: 'other', lift: 'bench', variant: 'Competition', weight: 100, reps: 5, rpe: 8, e1rm: 124, date: '2026-06-01', note: '' },
+      { id: 'l4', athleteId: 'ath1', lift: 'deadlift', variant: 'Competition', weight: 180, reps: 5, rpe: 0, e1rm: 0, e1rmComp: 0, date: '2026-06-03', note: '' },
     ];
     s.bodyweight = [{ id: 'bw1', athleteId: 'ath1', date: '2026-06-01', weight: 84 }];
   });
   const payload = buildExportPayload();
   test('payload account id matches user', () => eq(payload.account.id, 'ath1'));
-  test('only the athlete\'s own logs are exported', () => eq(payload.workoutLogs.length, 2));
+  test('only the athlete\'s own logs are exported', () => eq(payload.workoutLogs.length, 3));
   test('bodyweight included for athlete', () => eq(payload.bodyweight.length, 1));
 
   const csv = _logsToCsv();
@@ -383,6 +384,21 @@ group('data export');
   });
   test('weights exported in kg (150), not converted', () => assert(lines.some(l => l.indexOf(',squat,Competition,150,') >= 0)));
   test('foreign athlete logs excluded from CSV', () => assert(!csv.includes('2026-06-01,bench')));
+  // D40: a set logged without an RPE writes an empty cell (it wrote 0), and the importer reads the empty cell back as
+  // no RPE (no estimate), not RPE 8: the file goes round and comes back the same.
+  test('D40: no RPE is an empty cell, and it comes back as no RPE', () => {
+    const row = lines.find(l => l.indexOf('2026-06-03,deadlift') === 0);
+    eq(row, '2026-06-03,deadlift,Competition,180,5,,0,', 'empty rpe cell');
+    if (window.SwitchKit && SwitchKit.planHistoryImport) {
+      const back = SwitchKit.planHistoryImport(csv, { athleteId: 'ath1', unit: 'kg', today: '2026-07-01' });
+      const dl = back.logs.find(l => l.lift === 'deadlift');
+      assert(dl, 'the deadlift came back');
+      eq(dl.rpe, 0, 'no RPE, not 8'); eq(dl.e1rm, 0, 'no estimate'); eq(dl.e1rmComp, 0);
+      eq(back.logs.find(l => l.lift === 'squat').rpe, 8, 'a written RPE stays');
+      eq(back.noRpeCount, 1, 'the preview still says one set came without an RPE');
+      eq(SwitchKit.planHistoryImport(csv, { athleteId: 'ath1', unit: 'kg', noRpe: 8, today: '2026-07-01' }).logs.find(l => l.lift === 'deadlift').rpe, 8, 'unless the person picks one to assume');
+    }
+  });
   resetState();
 })();
 
@@ -4159,7 +4175,7 @@ test('switch kit: a Strong export (semicolons, lb, warm-ups, no RPE)', () => {
   const r = SK.planHistoryImport(csv, { athleteId: 'a1', unit: 'lb', today: SK_TODAY });
   eq(r.kind, 'logs'); eq(r.format, 'Strong'); eq(r.logs.length, 3); eq(r.skipped.length, 2);
   eq(r.skippedBy['Warm-up set'], 1); eq(r.skippedBy['Cardio or a timed set'], 1);
-  close(r.logs[0].weight, 142.88, 0.01); eq(r.logs[0].rpe, 8); eq(r.logs[1].rpe, 8); eq(r.noRpeCount, 1);
+  close(r.logs[0].weight, 142.88, 0.01); eq(r.logs[0].rpe, 8); eq(r.logs[1].rpe, 0, 'D40: no RPE comes in as none'); eq(r.noRpeCount, 1);
   eq(r.logs[2].lift, 'bench'); eq(r.logs[2].note, 'grindy, slow'); eq(r.range.from, '2025-01-06'); eq(r.range.to, '2025-01-08'); eq(r.sessions, 2);
   eq(r.logs.every(l => l.source === 'import' && /^i1-[0-9a-f]{16}-\d+$/.test(l.importKey)), true);
   eq(SK.planHistoryImport(csv, { athleteId: 'a1', unit: 'lb', noRpe: 10, today: SK_TODAY }).logs[1].rpe, 10);
@@ -4624,7 +4640,7 @@ test('imports: effort as coaches write it in a log: @8, RPE 8.5, 2 RIR, a range,
   const a = IC.analyse(imTable(csv));
   eq(a.fields[4], 'rpe');
   const r = SwitchKit.planHistoryRows(IC.bodyRows(a), IC.historyMap(a), { athleteId: 'a1', today: IM_TODAY });
-  eq(r.logs.map(l => l.rpe).join(','), '8,8.5,8,8,8'); eq(r.noRpeCount, 1);
+  eq(r.logs.map(l => l.rpe).join(','), '8,8.5,8,8,0'); eq(r.noRpeCount, 1);   // D40: the empty Row cell is no RPE
   eq(IC.effort('@8').rpe, 8); eq(IC.effort('RPE 8.5').rpe, 8.5); eq(IC.effort('2 RIR').rpe, 8); eq(IC.effort('RIR 1-2').rpe, 8);
   eq(IC.effort('7-8').rpe, 7); eq(IC.effort('7-8').rpeHi, 8); eq(IC.effort('0.75', { pctColumn: true }).pct, 75); eq(IC.effort('75%').pct, 75);
   eq(IC.effort('3x5 @8').sets, 3); eq(IC.effort('3x5 @8').reps, 5); eq(IC.effort('easy').rpe, null);

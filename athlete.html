@@ -9676,11 +9676,14 @@ function _impBuild(text, unit) {
     const reps = parseInt(get('reps'), 10);
     let rpe = parseFloat(get('rpe'));
     if (!isFinite(rpe) && get('rir') !== '') { const rir = parseFloat(get('rir')); if (isFinite(rir)) rpe = 10 - rir; }
-    if (!isFinite(rpe)) rpe = 8; // sensible default when a sheet omits RPE
+    // D40: an empty RPE cell (or the 0 older exports wrote) is a set logged without one: no RPE, no estimate. A sheet
+    // with no RPE or RIR column at all still takes RPE 8, as before.
+    const effortCol = map.rpe != null || map.rir != null;
+    if (!isFinite(rpe) || rpe === 0) rpe = effortCol ? 0 : 8;
 
     if (!isFinite(wNum) || wNum <= 0) { result.skipped.push({ row: rowNo, reason: 'invalid weight' }); continue; }
     if (!isFinite(reps) || reps < 1) { result.skipped.push({ row: rowNo, reason: 'invalid reps' }); continue; }
-    if (rpe < 1 || rpe > 10) { result.skipped.push({ row: rowNo, reason: 'RPE out of range' }); continue; }
+    if (rpe !== 0 && (rpe < 1 || rpe > 10)) { result.skipped.push({ row: rowNo, reason: 'RPE out of range' }); continue; }
 
     const liftRaw = get('lift');
     const main = _impNormLift(liftRaw);

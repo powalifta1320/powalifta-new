@@ -281,7 +281,7 @@ var SwitchKit = (function () {
   // ---------------------------------------------------------------- the plan
   // planHistoryImport(text, opts) → what an import would do, without doing it.
   //   opts: { athleteId, athleteName, unit ('kg'|'lbs'|'lb'), dateOrder ('dmy'|'mdy'),
-  //           noRpe (RPE assumed for sets without one, default 8), existing (logs), today }
+  //           noRpe (RPE assumed for sets without one; 0, the default, = no RPE: no estimate, D40), existing (logs), today }
   // Returns { kind: 'logs'|'block'|'empty', format, logs (new sets to write), dupes,
   //   skipped [{ line, reason, text }], skippedBy {reason: n}, range {from, to}, sessions,
   //   noRpeCount, unitFromFile, dateOrder, dateAmbiguous, prs, block }.
@@ -507,7 +507,8 @@ var SwitchKit = (function () {
   function makeFinisher(ext, opts) {
     opts = opts || {};
     var unit = /lb/.test(String(opts.unit || 'kg')) ? 'lb' : 'kg';
-    var noRpe = Number(opts.noRpe) >= 5 && Number(opts.noRpe) <= 10 ? Number(opts.noRpe) : 8;
+    // D40: a set without an RPE comes in without one (no estimate), unless the person picks one to assume.
+    var noRpe = Number(opts.noRpe) >= 5 && Number(opts.noRpe) <= 10 ? Number(opts.noRpe) : 0;
     var today = opts.today || (typeof todayISO === 'function' ? todayISO() : new Date().toISOString().slice(0, 10));
     var res = Object.assign(emptyPlan(), ext.res, { skipped: ext.res.skipped.slice(), skippedBy: {}, logs: [], dupes: 0, noRpeCount: 0, rpeFromTarget: 0, weighIns: [], bwDupes: 0 });
     var skip = function (r, reason) { skipRow(res, r, reason); };
@@ -521,10 +522,10 @@ var SwitchKit = (function () {
       var kg = u === 'lb' ? c.kg * KG_LB : c.kg;
       if (kg > 600) return skip(c.r, 'Weight too heavy to be real');
       if (c.date > today) return skip(c.r, 'Date in the future');
-      var rpe = c.rpe, assumed = false;
+      var rpe = c.rpe, assumed = false, none = false;
       if (!(rpe >= 1 && rpe <= 10)) {
         if (isFinite(rpe) && rpe !== 0) return skip(c.r, 'RPE not between 1 and 10');
-        rpe = noRpe; assumed = true;
+        none = true; rpe = noRpe; assumed = noRpe > 0;
       }
       rpe = Math.round(rpe * 2) / 2;
       var lk = c.name + '\u0001' + (c.variant || '');
@@ -537,7 +538,7 @@ var SwitchKit = (function () {
         var e1 = typeof calcE1RM === 'function' ? calcE1RM(w, c.reps, rpe) : 0;
         built.push({ athleteId: opts.athleteId || null, lift: ex.lift, variant: main ? (ex.variant || 'Competition') : '', exerciseName: main ? '' : ex.exerciseName,
           weight: w, reps: c.reps, rpe: rpe, e1rm: e1, e1rmComp: main && typeof calcCompE1RM === 'function' ? calcCompE1RM(w, c.reps, rpe, ex.lift, ex.variant || 'Competition') : e1,
-          note: noteWithFields(c.note, c.fx), date: c.date, source: 'import', _assumed: assumed, _plan: !!c.fromPlan, _line: c.r.line, _ft: ft });
+          note: noteWithFields(c.note, c.fx), date: c.date, source: 'import', _assumed: assumed, _none: none, _plan: !!c.fromPlan, _line: c.r.line, _ft: ft });
       }
     };
     // 5. Keys and duplicates: a set already in POWALIFTA (by key from an earlier import,
@@ -558,8 +559,8 @@ var SwitchKit = (function () {
       allKeys.push(l.importKey);
       var t = tupleOf(l), tl = tupleOf(l, true);
       var n = seenT[t] = (seenT[t] || 0) + 1, nl = seenL[tl] = (seenL[tl] || 0) + 1;
-      if (haveKeys[l.importKey] || (l._assumed ? nl <= (haveLoose[tl] || 0) : n <= (haveTuples[t] || 0))) { res.dupes++; return; }
-      if (l._assumed) res.noRpeCount++;
+      if (haveKeys[l.importKey] || (l._assumed || l._none ? nl <= (haveLoose[tl] || 0) : n <= (haveTuples[t] || 0))) { res.dupes++; return; }
+      if (l._none) res.noRpeCount++;
       if (l._plan) res.rpeFromTarget++;
       res.logs.push(l);
     };
@@ -986,7 +987,7 @@ var SwitchKit = (function () {
       acts.appendChild(go);
       sheet.appendChild(acts);
 
-      var state = { unit: (typeof getUnit === 'function' && getUnit() === 'lbs') ? 'lb' : 'kg', dateOrder: null, noRpe: 8, plan: null, busy: false, blockName: '', blockStart: '', blockEnd: '' };
+      var state = { unit: (typeof getUnit === 'function' && getUnit() === 'lbs') ? 'lb' : 'kg', dateOrder: null, noRpe: 0, plan: null, busy: false, blockName: '', blockStart: '', blockEnd: '' };
       var existing = (Store.get().workoutLogs || []).filter(function (l) { return l.athleteId === athleteId; });
       // Past blocks already kept (with their import keys: the Store's block list doesn't carry them).
       var blockKeys = [];
@@ -1037,7 +1038,7 @@ var SwitchKit = (function () {
             var row = el('div', { class: 'sk-opt' });
             row.appendChild(el('span', {}, plural(plan.noRpeCount, 'set') + ' without an RPE count as'));
             var sel = el('select', { 'aria-label': 'RPE for sets without one' });
-            [10, 9.5, 9, 8.5, 8, 7.5, 7].forEach(function (v) { var o = el('option', { value: String(v) }, 'RPE ' + v); if (v === state.noRpe) o.selected = true; sel.appendChild(o); });
+            [0, 10, 9.5, 9, 8.5, 8, 7.5, 7].forEach(function (v) { var o = el('option', { value: String(v) }, v ? 'RPE ' + v : 'No RPE'); if (v === state.noRpe) o.selected = true; sel.appendChild(o); });
             sel.addEventListener('change', function () { state.noRpe = Number(sel.value); paint(); });
             row.appendChild(sel);
             opts.appendChild(row);

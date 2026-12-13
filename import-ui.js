@@ -416,7 +416,7 @@ var ImportUI = (function () {
       mode: (!!opts.self || !coach) ? 'history' : (opts.mode || 'hub'),
       athleteId: (!!opts.self || !coach) ? u.id : (opts.athleteId || null),
       fromProgram: opts.mode === 'program', file: null, res: null, table: null, a: null, fields: null,
-      fileName: null, opts: { unit: unitNow(), dateOrder: null, noRpe: 8 }, ext: null, extKey: null, plan: null,
+      fileName: null, opts: { unit: unitNow(), dateOrder: null, noRpe: 0 }, ext: null, extKey: null, plan: null,
       existing: null, existingBw: null, planning: 0
     };
     var ui = shell();
@@ -868,7 +868,7 @@ var ImportUI = (function () {
           var row = el('div', { class: 'im-opt' });
           row.appendChild(el('span', {}, plural(p.noRpeCount, 'set') + ' without an RPE count as'));
           var sel = el('select', { class: 'im-select', 'aria-label': 'RPE for sets without one' });
-          [10, 9.5, 9, 8.5, 8, 7.5, 7].forEach(function (v) { var op = el('option', { value: String(v) }, 'RPE ' + v); if (v === st.opts.noRpe) op.selected = true; sel.appendChild(op); });
+          [0, 10, 9.5, 9, 8.5, 8, 7.5, 7].forEach(function (v) { var op = el('option', { value: String(v) }, v ? 'RPE ' + v : 'No RPE'); if (v === st.opts.noRpe) op.selected = true; sel.appendChild(op); });   // D40: none by default
           sel.addEventListener('change', function () { st.opts.noRpe = Number(sel.value); plan(); });
           row.appendChild(sel);
           box.appendChild(row);

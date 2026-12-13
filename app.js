@@ -6459,7 +6459,7 @@ function _logsToCsv() {
     const liftCol = (l.lift && l.lift !== 'accessory') ? l.lift : (l.exerciseName || l.lift || '');
     rows.push(base.concat([
       l.date, liftCol, l.variant || '',
-      l.weight, l.reps, l.rpe, (l.e1rm != null ? Math.round(l.e1rm * 10) / 10 : ''), l.note || ''
+      l.weight, l.reps, (Number(l.rpe) > 0 ? l.rpe : ''), (l.e1rm != null ? Math.round(l.e1rm * 10) / 10 : ''), l.note || ''
     ]).map(_csvEscape).join(','));
   });
   return rows.join('\n');
