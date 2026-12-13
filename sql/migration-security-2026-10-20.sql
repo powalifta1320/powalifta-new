@@ -31,7 +31,7 @@ begin
    where table_schema = 'public' and table_name = 'marketplace_programs'
      and column_name in ('id', 'coach_id', 'title', 'description', 'tier', 'price_cents', 'week_count', 'status', 'ls_product_id',
                          'ls_variant_id', 'ls_checkout_url', 'sold_count', 'category', 'reference_1rms', 'created_at', 'updated_at',
-                         'ls_test_mode', 'ls_price_cents', 'seller', 'featured_lifter_id');
+                         'ls_test_mode', 'ls_price_cents', 'seller', 'featured_lifter_id', 'apple_product_id');
   execute 'revoke select on public.marketplace_programs from anon, authenticated';
   execute format('grant select (%s) on public.marketplace_programs to anon, authenticated', cols);
 end $$;

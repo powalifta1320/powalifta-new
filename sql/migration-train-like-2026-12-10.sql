@@ -301,7 +301,8 @@ begin
     from information_schema.columns
    where table_schema = 'public' and table_name = 'program_sales'
      and column_name in ('id', 'marketplace_program_id', 'buyer_id', 'coach_id', 'amount_cents', 'coach_payout_cents', 'payout_status',
-                         'paid_at', 'ls_order_id', 'created_at', 'seller', 'featured_lifter_id', 'test_mode', 'refunded_at');
+                         'paid_at', 'ls_order_id', 'created_at', 'seller', 'featured_lifter_id', 'test_mode', 'refunded_at',
+                         'provider', 'store_fee_bps', 'store_fee_cents');
   execute 'revoke select on public.program_sales from anon, authenticated';
   execute format('grant select (%s) on public.program_sales to authenticated', cols);
 end $$;

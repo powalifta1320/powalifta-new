@@ -409,6 +409,26 @@ with checks(n, migration, applied) as (values
                  then not has_column_privilege('anon', 'public.marketplace_programs', 'lifter_share_pct', 'select') else false end
         -- the board: a set without an RPE counts at RPE 10 (review, suspected and confirmed)
         and exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = 'powa_board_total'
-          and p.prosrc like '%between 1 and 10%'))
+          and p.prosrc like '%between 1 and 10%')),
+  (104, 'migration-apple-programs-2026-12-13.sql  (marketplace programs bought in the iPhone app with Apple in-app purchase: a listing''s App Store product id, Apple sales recorded once per transaction with Apple''s cut on the row, refunds voided; after rows 101 and 103)',
+        -- CASE so a database without the columns reads false, not an error (has_column_privilege raises on a missing column)
+        case when (select count(*) from information_schema.columns where table_schema = 'public'
+                    and ((table_name = 'marketplace_programs' and column_name = 'apple_product_id')
+                      or (table_name = 'program_sales' and column_name in ('provider', 'apple_transaction_id', 'store_fee_bps', 'store_fee_cents')))) = 5
+             then has_column_privilege('anon', 'public.marketplace_programs', 'apple_product_id', 'select')
+                  and has_column_privilege('authenticated', 'public.marketplace_programs', 'apple_product_id', 'select')
+                  and has_column_privilege('authenticated', 'public.program_sales', 'provider', 'select')
+                  and has_column_privilege('authenticated', 'public.program_sales', 'store_fee_cents', 'select')
+                  and not has_column_privilege('authenticated', 'public.program_sales', 'apple_transaction_id', 'select')
+                  and not has_any_column_privilege('anon', 'public.program_sales', 'select')
+             else false end
+        and exists (select 1 from pg_constraint where conname = 'program_sales_apple_transaction_id_key')
+        and exists (select 1 from pg_constraint where conname = 'marketplace_programs_apple_product_id_key')
+        and exists (select 1 from pg_trigger where tgname = 'mp_guard_apple_product_trig' and not tgisinternal)
+        and to_regprocedure('public.apple_program_sale_record(jsonb)') is not null
+        and not has_function_privilege('authenticated', 'public.apple_program_sale_record(jsonb)', 'execute')
+        and not has_function_privilege('anon', 'public.apple_program_sale_record(jsonb)', 'execute')
+        and to_regprocedure('public.apple_program_sale_refund(text,boolean)') is not null
+        and not has_function_privilege('authenticated', 'public.apple_program_sale_refund(text,boolean)', 'execute'))
 )
 select n, migration, applied from checks order by n;
