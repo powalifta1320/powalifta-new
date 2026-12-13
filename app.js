@@ -2318,7 +2318,12 @@ function displayToKg(val) {
   if (!isFinite(n)) return n;
   return getUnit() === 'kg' ? n : (n * KG_PER_LB);
 }
-function unitLabel() { return getUnit(); }
+// D29 (the owner, 13 Dec): pounds are written "lbs" wherever a person reads them. unitWord turns any spelling the
+// app stores or parses ('lb', 'lbs', 'pounds', 'kg') into the word shown: 'lbs' or 'kg'. Stored values, API fields
+// and the parsers' input are untouched (profiles.unit stays 'lb'; parsers read lb, lbs and pounds).
+function unitWord(u) { return /^(lbs?|pounds?)$/i.test(String(u == null ? '' : u).trim()) ? 'lbs' : 'kg'; }
+if (typeof window !== 'undefined') window.unitWord = unitWord;
+function unitLabel() { return unitWord(getUnit()); }
 // "145 kg" or "319.7 lbs"
 function formatWeight(kg, decimals) {
   const v = kgToDisplay(kg, decimals);
@@ -6499,7 +6504,7 @@ function buildProgramCsv(program) {
   // Set fields after the notes, then one column per coach column, so the sheet reads back in.
   const sfDef = program && Array.isArray(program.weeks) ? programSetFields(program) : { on: [], cols: [] };
   const sfAny = sfDef.on.length > 0 || sfDef.cols.length > 0;
-  const unitTag = u === 'lbs' ? 'lb' : 'kg';
+  const unitTag = u === 'lbs' ? 'lbs' : 'kg';
   const sfCells = (st) => {
     if (!sfAny) return [];
     const f = setFieldsOf(st || {});
@@ -9021,10 +9026,10 @@ function openGymPlatesSheet(onChange) {
       const ex = lbs ? 315 * KG_PER_LB : 140;
       const step = loadStepKg(unit);
       preview.textContent = formatWeight(ex) + ' is ' + plateSummaryText(ex) + '. Loads move in ' +
-        (lbs ? Math.round(step / KG_PER_LB * 10) / 10 + ' lb' : step + ' kg') + ' jumps.';
+        (lbs ? Math.round(step / KG_PER_LB * 10) / 10 + ' lbs' : step + ' kg') + ' jumps.';
     };
     (lbs ? PLATE_SIZES_LB : PLATE_SIZES).forEach(p => {
-      const b = el('button', { type: 'button', class: 'gp-plate', 'data-p': String(p), style: '--pc:' + plateColor(p, unit) + ';--pt:' + _plateInk(plateColor(p, unit)), 'aria-label': p + ' ' + (lbs ? 'lb' : 'kg') + ' plates' },
+      const b = el('button', { type: 'button', class: 'gp-plate', 'data-p': String(p), style: '--pc:' + plateColor(p, unit) + ';--pt:' + _plateInk(plateColor(p, unit)), 'aria-label': p + ' ' + (lbs ? 'lbs' : 'kg') + ' plates' },
         el('b', {}, String(p)));
       b.addEventListener('click', () => {
         const have = gymPlates(unit);
@@ -9041,7 +9046,7 @@ function openGymPlatesSheet(onChange) {
       grid.appendChild(b);
     });
     sheet.appendChild(grid);
-    [['standard', lbs ? '45 lb bar' : '20 kg bar'], ['womens', lbs ? '35 lb bar' : '15 kg bar']].forEach(([k, label]) => {
+    [['standard', lbs ? '45 lbs bar' : '20 kg bar'], ['womens', lbs ? '35 lbs bar' : '15 kg bar']].forEach(([k, label]) => {
       const b = el('button', { type: 'button', role: 'radio', 'data-bar': k }, label);
       b.addEventListener('click', () => { setGymBar(k); if (typeof plateBar !== 'undefined') { try { plateBar = k; } catch (e) {} } hapticTick(); paint(); changedNow(); });
       seg.appendChild(b);
@@ -10425,7 +10430,7 @@ function setFieldsSplit(sets) {
 // after a colon ("tempo: slow", "paused 2s at: deficit"), and a column's value can't start a new key.
 function setFieldsCellText(s, unitTag) {
   const f = setFieldsOf(s), out = [];
-  const u = unitTag || (typeof getUnit === 'function' && getUnit() === 'lbs' ? 'lb' : 'kg');
+  const u = unitTag || (typeof getUnit === 'function' && getUnit() === 'lbs' ? 'lbs' : 'kg');
   const w = (kg) => _sfAccDisp(kg, u) + u;
   if (f.off) out.push('-' + _num(f.off) + '%');
   if (f.tempo) {
@@ -10687,7 +10692,7 @@ function setFieldInputText(s, kind) {
   if (kind === 'pause') return [f.pause ? _num(f.pause) + 's' : '', f.pauseAt || ''].filter(Boolean).join(' ');
   if (kind === 'acc') {
     if (!f.acc) return '';
-    const u = getUnit() === 'lbs' ? 'lb' : 'kg', w = f.accKg ? _sfAccDisp(f.accKg, u) + u : '';
+    const u = getUnit() === 'lbs' ? 'lbs' : 'kg', w = f.accKg ? _sfAccDisp(f.accKg, u) + u : '';
     return f.acc === 'chains' ? ['chains', w, f.accTxt ? '(' + f.accTxt + ')' : ''].filter(Boolean).join(' ') : [f.accTxt || '', 'bands', w].filter(Boolean).join(' ');
   }
   if (kind.indexOf('cx:') === 0) { const n = kind.slice(3).toLowerCase(); const k = f.cx && Object.keys(f.cx).find(x => x.toLowerCase() === n); return k ? f.cx[k] : ''; }
@@ -11870,7 +11875,7 @@ function _cmdCommands() {
     if (label) cmds.push({ label: 'Go to ' + label, kind: 'Tab', run: () => btn.click() });
   });
   if (typeof openSettingsModal === 'function') cmds.push({ label: 'Settings', kind: 'Action', run: () => openSettingsModal() });
-  if (typeof toggleUnit === 'function') cmds.push({ label: 'Toggle kg / lb', kind: 'Action', run: () => toggleUnit() });
+  if (typeof toggleUnit === 'function') cmds.push({ label: 'Toggle kg / lbs', kind: 'Action', run: () => toggleUnit() });
   if (typeof toggleTheme === 'function') cmds.push({ label: 'Toggle light / dark', kind: 'Action', run: () => toggleTheme() });
   return cmds;
 }
@@ -15779,7 +15784,7 @@ function meetWeighLine(o) {
   const cls = Number(o.cls), bw = Number(o.bw);
   const days = o.days == null || !isFinite(Number(o.days)) ? null : Math.max(0, Math.round(Number(o.days)));
   if (!(cls > 0) || !(bw > 0) || days == null) return null;
-  const lbs = o.unit === 'lbs', u = lbs ? 'lb' : 'kg';
+  const lbs = o.unit === 'lbs', u = lbs ? 'lbs' : 'kg';
   const disp = (kg) => (Math.round((lbs ? kg / KG_PER_LB : kg) * 10) / 10).toFixed(1);
   const clsTxt = String(Math.round(cls * 10) / 10) + (lbs ? ' kg' : '');   // a class keeps its kg name
   const over = Math.round((bw - cls) * 10) / 10;
@@ -16361,7 +16366,7 @@ function plateColor(p, unit) { const l = PLATE_LOOK[unit === 'lbs' ? 'lbs' : 'kg
 function plateSummaryText(kg) {
   const r = plateLoadout(kg);
   if (!r.plates.length) return 'Empty bar';
-  return r.plates.map(p => String(p)).join(' · ') + ' ' + (r.unit === 'lbs' ? 'lb' : 'kg') + ' per side';
+  return r.plates.map(p => String(p)).join(' · ') + ' ' + (r.unit === 'lbs' ? 'lbs' : 'kg') + ' per side';
 }
 // Plate chips, grouped: "2×25  15  2.5".
 function plateChipsHtml(kg, opts) {
@@ -17481,7 +17486,7 @@ function youSettingsRows(role, rerender) {
     showPlan ? { label: 'Plan & billing', value: (typeof TIER_LABELS !== 'undefined' && TIER_LABELS[tier]) || '', onClick: () => openPlanSheet() } : null,
     { label: 'Notifications', onClick: () => openNotificationsSheet() },
     { label: 'Security', onClick: () => openSecuritySheet() },
-    { label: 'Units', value: getUnit() === 'lbs' ? 'lb' : 'kg', onClick: () => toggleUnit() },
+    { label: 'Units', value: getUnit() === 'lbs' ? 'lbs' : 'kg', onClick: () => toggleUnit() },
     role === 'athlete' ? { label: 'Plates', value: gymPlatesLabel(), onClick: (row, v) => openGymPlatesSheet(() => { if (v) v.textContent = gymPlatesLabel(); }) } : null,
     // Apple Health (1.3, health.js): the iPhone app, for lifters.
     role === 'athlete' && window.PowaHealthJS && PowaHealthJS.couldOffer() && typeof openHealthSheet === 'function'
@@ -18139,11 +18144,11 @@ function parsePrescription(str, unit, opts) {
   }
   // Hard limits (REV-C02): never saved, the cell or line is marked. More than 20 sets, more than 50 reps,
   // a load over 600 kg (1,320 lb). `check`: a reading that is possible but odd ("20x20"), kept and marked.
-  const ut = unit === 'lbs' ? 'lb' : 'kg';
+  const ut = unit === 'lbs' ? 'lbs' : 'kg';
   const check = [];
   if (sets > 20) flag('"' + sets + 'x' + reps + '" reads as ' + sets + ' sets, more than 20. If ' + sets + ' is the load, write 1x' + reps + ' ' + sets + ut, ['sets']);
   if (reps > 50) flag(reps + ' reps is more than 50. If ' + reps + ' is the load, write 1x' + (sets || 1) + ' ' + reps + ut, ['sets', 'reps']);
-  if (kg > 600 || kgHi > 600) flag('That load is more than 600 kg (1,320 lb). Check the number', ['load']);
+  if (kg > 600 || kgHi > 600) flag('That load is more than 600 kg (1,320 lbs). Check the number', ['load']);
   if (!doubt.length && sets > 0 && reps > 0 && (reps > 30 || (sets > 10 && reps >= 10))) {
     const ld = reps > 30 ? reps : sets, rp = reps > 30 ? sets : reps;
     check.push('Read as ' + sets + ' sets of ' + reps + ': check. If ' + ld + ' is the load, write 1x' + rp + ' ' + ld + ut);
@@ -18170,7 +18175,7 @@ function offLoad(top, off) {
 // value may hold a comma ("Cue: knees out, chest up").
 function gridCellText(ex) {
   if (!ex || !(ex.sets || []).length) return '';
-  const unitTag = getUnit() === 'lbs' ? 'lb' : 'kg';
+  const unitTag = getUnit() === 'lbs' ? 'lbs' : 'kg';
   const plan = ex.sets.map(s => Object.assign({}, s, { weight: planWeight(s), reps: s.plannedReps || s.reps }));
   return groupSets(plan).map(b => {
     let t = b.count + 'x' + b.reps;
@@ -18739,7 +18744,7 @@ function tonnageComparison(kg) {
 // A tonnage as the wraps show it: "41.2" tonnes from 10 t up (lb users: "90.9k" lb), else whole kg.
 function wrapTonnageText(kg) {
   const lbs = getUnit() === 'lbs';
-  if (kg >= 10000) return { big: (Math.round(kgToDisplay(kg) / 100) / 10).toLocaleString() + (lbs ? 'k' : ''), unit: lbs ? 'lb' : 'tonnes' };
+  if (kg >= 10000) return { big: (Math.round(kgToDisplay(kg) / 100) / 10).toLocaleString() + (lbs ? 'k' : ''), unit: lbs ? 'lbs' : 'tonnes' };
   return { big: Math.round(kgToDisplay(kg)).toLocaleString(), unit: unitLabel() };
 }
 // "Deadlift" for the competition lift, "Paused Squat" for a variant (the app's exercise names).
@@ -18815,7 +18820,7 @@ function monthWrapSlides(w, opts) {
     stats: stats.slice(0, 3), stats4: stats.slice(0, 4),
     ghost: String(w.prs > 0 ? w.prs : w.sessions),
     weekly: (w.weekly || []).map(x => ({ label: 'W' + x.week, kg: x.tonnageKg, v: (Math.round(kgToDisplay(x.tonnageKg) / 100) / 10).toFixed(1) })),
-    weeklyCaption: getUnit() === 'lbs' ? 'Thousand lb a week' : 'Tonnes a week'
+    weeklyCaption: getUnit() === 'lbs' ? 'Thousand lbs a week' : 'Tonnes a week'
   };
   out.push({ key: 'summary', tint: '#c9ced6', poster, last: true,
     alt: mName + ' ' + w.year + (w.partial ? ', ' + poster.when : '') + ': ' + (t ? 'top set ' + poster.top.big + ' ' + poster.top.unit + ', ' + poster.top.label + '; ' : '') + stats.slice(0, 4).map(s => s.v + ' ' + s.l).join(', ') });
@@ -19718,7 +19723,7 @@ function teamLoadsMatrix(masterWeeks, weekId, dayId, members) {
 function teamLoadText(kg, unit) {
   const k = Number(kg);
   if (!(k > 0)) return '';
-  if (unit === 'lbs' || unit === 'lb') return (Math.round(k / KG_PER_LB * 10) / 10) + ' lb';
+  if (unit === 'lbs' || unit === 'lb') return (Math.round(k / KG_PER_LB * 10) / 10) + ' lbs';
   return (Math.round(k * 100) / 100) + ' kg';
 }
 // After a push: one line per lifter. results are push_group_programs rows ({ athlete_id, status,
@@ -20333,7 +20338,7 @@ function deskSettingsLines(x) {
   const at = rp ? (rp.at || (('0' + (Number(rp.hour) || 0)).slice(-2) + ':00')) : '';
   const notify = rp ? 'Weekly report, ' + (rp.day === 'mon' ? 'Mondays' : 'Sundays') + ' at ' + at : 'Pushes and emails you get';
   const security = x.mfa === true ? 'Two-factor on' : x.mfa === false ? 'Two-factor off' : 'Password and two-factor';
-  const prefs = [x.theme === 'light' ? 'Light' : 'Dark', x.unit === 'lbs' || x.unit === 'lb' ? 'lb' : 'kg', x.compact ? 'compact rows' : 'comfortable rows'].join(' · ');
+  const prefs = [x.theme === 'light' ? 'Light' : 'Dark', x.unit === 'lbs' || x.unit === 'lb' ? 'lbs' : 'kg', x.compact ? 'compact rows' : 'comfortable rows'].join(' · ');
   const ln = Math.max(0, Number(x.listings) || 0), lv = Math.max(0, Number(x.live) || 0), sales = Math.max(0, Number(x.sales) || 0);
   const market = ln ? plural(ln, 'listing') + ' · ' + lv + ' live' + (sales ? ' · ' + plural(sales, 'sale') : '') : 'Sell your templates';
   return { checkins, rules, brand, athletes, notify, security, prefs, market,

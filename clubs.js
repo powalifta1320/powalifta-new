@@ -340,10 +340,10 @@
   const setLine = (l) => w1(l.weight) + ' ' + unitLabel() + ' × ' + l.reps + (l.rpe ? ' · RPE ' + l.rpe : '');
   function tonnageParts(kg) {
     const v = kgToDisplay(kg) || 0;
-    if (v >= 10000) return { num: (Math.round(v / 100) / 10).toLocaleString(), unit: getUnit() === 'lbs' ? 'k lb' : 't' };
+    if (v >= 10000) return { num: (Math.round(v / 100) / 10).toLocaleString(), unit: getUnit() === 'lbs' ? 'k lbs' : 't' };
     return { num: Math.round(v).toLocaleString(), unit: unitLabel() };
   }
-  const tonnageText = (kg) => { const t = tonnageParts(kg); return t.num + (t.unit === 'k lb' ? 'k lb' : ' ' + t.unit); };
+  const tonnageText = (kg) => { const t = tonnageParts(kg); return t.num + (t.unit === 'k lbs' ? 'k lbs' : ' ' + t.unit); };
 
   // ---- demo seed (?demo=1) ---------------------------------------------------
   function demoClubData() {

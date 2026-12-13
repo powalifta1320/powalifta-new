@@ -3065,6 +3065,20 @@ test('session + PR badges gate on counts', () => {
   assert(!a.badges.find(b => b.key === 'first-pr').earned, 'the same 200 every time: no PR (the first log is not one, D28)');
 });
 
+group('D29: pounds are written "lbs"');
+test('unitWord: every stored or parsed spelling reads "lbs" or "kg"', () => {
+  ['lb', 'lbs', 'LB', ' lbs ', 'pound', 'pounds'].forEach(u => eq(unitWord(u), 'lbs', u));
+  ['kg', 'KG', '', null, undefined, 'kilos'].forEach(u => eq(unitWord(u), 'kg', String(u)));
+});
+test('the parsers still read lb and lbs; the text they write back says lbs and reads back the same', () => {
+  const a = parsePrescription('3x5 315 lb', 'kg'), b = parsePrescription('3x5 315 lbs', 'kg');
+  const kgOf = (r) => Math.round(((r && (r.kg != null ? r.kg : r.weight)) || 0) * 10) / 10;
+  eq(kgOf(a) > 0, true, 'lb reads'); eq(kgOf(a), kgOf(b), 'lbs reads the same');
+  const sets = gridParseCell('3x5 315lbs @8', null, 'squat', null);
+  const back = gridParseCell(gridCellText({ sets }), null, 'squat', null);
+  eq(Math.round(back[0].weight * 100), Math.round(sets[0].weight * 100), '"lbs" round-trips');
+});
+
 group('D28: a first estimate is not a PR');
 test('e1rmMoment: first / pr / nothing, one rule', () => {
   eq(e1rmMoment(0, 120), 'first'); eq(e1rmMoment(null, 120), 'first'); eq(e1rmMoment(-Infinity, 120), 'first');
@@ -3849,7 +3863,7 @@ test('set fields: grid cells round-trip through the parse', () => {
   });
   _sfUnit('lbs', () => {
     const sets = gridParseCell('3x5 315lb @8 + chains 40lb', null, 'squat', null);
-    eq(gridCellText({ sets }), '3x5 315lb @8 + chains 40lb');
+    eq(gridCellText({ sets }), '3x5 315lbs @8 + chains 40lbs');   // D29: written "lbs", read back the same
   });
 });
 test('set fields: what the lifter reads, once', () => {
@@ -3969,7 +3983,7 @@ test('prescriptions: load x reps is a load, the limits refuse, an odd one is mar
   });
   _sfUnit('lbs', () => {
     assert(gridReadCell('3x5 1400lb', null, 'squat', null).sets === null, 'over 1,320 lb refused');
-    const r = gridReadCell('315x5', null, 'squat', null); eq(r.sets.length, 1); eq(gridCellText({ sets: r.sets }), '1x5 315lb');
+    const r = gridReadCell('315x5', null, 'squat', null); eq(r.sets.length, 1); eq(gridCellText({ sets: r.sets }), '1x5 315lbs');
   });
 });
 test('prescriptions: every form the grid writes reads back as written (REV-C02)', () => {
@@ -5458,12 +5472,12 @@ test('scoring: non-IPF federations (SPF is Southern Powerlifting, not IPF) score
 });
 test('team: the loads read in each lifter-s own unit, not the coach-s', () => {
   const lbMax = 405 * KG_PER_LB;
-  eq(teamLoadText(teamLoadKg(80, lbMax, 'lbs'), 'lbs'), '325 lb');
-  eq(teamLoadText(teamLoadKg(77, lbMax, 'lbs'), 'lbs'), '310 lb');
+  eq(teamLoadText(teamLoadKg(80, lbMax, 'lbs'), 'lbs'), '325 lbs');
+  eq(teamLoadText(teamLoadKg(77, lbMax, 'lbs'), 'lbs'), '310 lbs');
   eq(teamLoadText(teamLoadKg(80, 180, 'kg'), 'kg'), '145 kg');
   eq(teamLoadText(0, 'kg'), '');
   const mx = teamLoadsMatrix(_tmMaster(1), 'mw1', 'mw1d1', [{ athleteId: 'l', name: 'Lou', unit: 'lbs', maxes: { squat: lbMax }, program: null }]);
-  eq(mx.rows[0].unit, 'lbs'); eq(teamLoadText(mx.rows[0].cells[0].kg, mx.rows[0].unit).slice(-2), 'lb');
+  eq(mx.rows[0].unit, 'lbs'); eq(teamLoadText(mx.rows[0].cells[0].kg, mx.rows[0].unit).slice(-3), 'lbs');
 });
 test('team: a push carries the block-s dates (team-s for a new or replaced block; a linked one keeps its own)', () => {
   const master = _tmMaster(2);
@@ -6009,8 +6023,8 @@ test('lb: plans are computed in kg and shown in the viewer-s unit', () => {
   const kgPlan = MP.attemptPlans({ squat: 230 })[1];
   eq(kgPlan.lifts.squat[2].kg, 230, 'the load stays kg whatever the unit');
   eq(MP.loadText(230, 'kg'), '230 kg'); eq(MP.loadText(207.5, 'kg'), '207.5 kg');
-  eq(MP.loadText(230, 'lbs'), '507.1 lb', 'one place, like kgToDisplay');
-  eq(MP.loadText(672.5, 'lbs', 0), '1483 lb', 'a total in whole pounds');
+  eq(MP.loadText(230, 'lbs'), '507.1 lbs', 'one place, like kgToDisplay');
+  eq(MP.loadText(672.5, 'lbs', 0), '1483 lbs', 'a total in whole pounds');
   eq(MP.loadNum(100, 'lbs'), 220.5); eq(MP.loadNum(100, 'kg'), 100);
   eq(MP.inputKg('460', 'lbs'), 207.5, 'a pound figure lands on the 2.5 kg plates');
   eq(MP.inputKg('457.5', 'lbs'), 207.5, 'and round-trips');
@@ -7441,7 +7455,7 @@ test('intakeLines: the About lines in order, empty answers left out', () => {
   const x = CX.intakeLines({ yearsLifting: '<1', days: ['Mon', 'Fri'], weightClass: '63kg', meet: { name: 'Spring Open', date: '2027-03-06' }, injuries: { note: 'old wrist thing' }, notes: 'Early shifts' }, { today: CT });
   eq(x.map(l => l.k + ':' + l.v).join(' | '), 'Bodyweight:63 class | Training:Under a year · 2 days (Mon, Fri) | Injuries:“old wrist thing” | Next meet:Spring Open · 6 Mar 2027 | Notes:Early shifts');
   const lb = CX.intakeLines({ best: { squat: { kg: 100, reps: 1 } }, bodyweightKg: 90 }, { unit: 'lbs' });
-  eq(lb.map(l => l.v).join(' | '), 'S 220×1 | 198.4 lb', 'in lb when the coach uses lb');
+  eq(lb.map(l => l.v).join(' | '), 'S 220×1 | 198.4 lbs', 'in lb when the coach uses lb');
 });
 test('demo seeds: a package each, three periods paid before the next due date', () => {
   const D = (n) => { const d = new Date(Date.UTC(2026, 9, 27) - n * 864e5); return d.toISOString().slice(0, 10); };
@@ -7691,7 +7705,7 @@ group('Ask AI: the roster, asked');
       assert(/^\*\*Omar Haddad\*\*\n- /.test(o) && /e1RM total \d+ kg/.test(o) && /State Open in 20 days, 93 kg/.test(o), o);
     });
     test('pounds when the coach uses pounds', () => {
-      assert(/\+2\.4 lb over the 93 kg class/.test(ask("Who's over their class?", { unit: 'lb' })), 'the gap in lb');
+      assert(/\+2\.4 lbs over the 93 kg class/.test(ask("Who's over their class?", { unit: 'lb' })), 'the gap in lb');
       assert(/e1RM total \d+ lb/.test(ask("How's Omar doing?", { unit: 'lb' })), 'the total in lb');
     });
     test('not a roster question: nothing', () => {
@@ -8335,7 +8349,7 @@ test('weight-class moves between meets, up or down', () => {
   eq(cl[3].detail, 'From 93 kg · C'); eq(cl[3].direction, 'down'); eq(cl[3].date, '2024-03-01'); eq(cl[0].direction, null);
   const iMeet = C.events.findIndex(e => e.kind === 'meet' && e.title === 'C'), iCls = C.events.indexOf(cl[3]);
   assert(iMeet >= 0 && iMeet < iCls, 'the meet, then the class it moved to');
-  eq(Career.classOf('120+ kg').text, '120+ kg'); eq(Career.classOf('74,5').text, '74.5 kg'); eq(Career.classOf('198 lb').text, '198 lb'); eq(Career.classOf(''), null);
+  eq(Career.classOf('120+ kg').text, '120+ kg'); eq(Career.classOf('74,5').text, '74.5 kg'); eq(Career.classOf('198 lb').text, '198 lbs'); eq(Career.classOf(''), null);
 });
 test('blocks: finished ones, with what the e1RM total did in them', () => {
   const B = { id: 'b1', athleteId: 'cv-a', name: 'Strength Block', startedOn: '2026-03-16', endedOn: '2026-04-06', stats: { sets: 60, done: 57, sessions: 9 } };
@@ -12111,7 +12125,7 @@ group('the meet on the weigh-in (app.js meetWeighLine)');
     eq(L({ days: 56, cls: 83, bw: 89, slope: -0.8 }).verdict, 'on pace', 'eight weeks, 6 over, losing 0.8: the trend gets there');
   });
   test('pounds: the gap and the pace in pounds, the class by its kg name; nothing to say without a class, a weigh-in or a date', () => {
-    eq(meetWeighLine({ days: 23, cls: 83, bw: 84.6, slope: 0, unit: 'lbs' }).text, 'Meet in 23 days · 3.5 lb over 83 kg · 1.1 lb a week gets there');
+    eq(meetWeighLine({ days: 23, cls: 83, bw: 84.6, slope: 0, unit: 'lbs' }).text, 'Meet in 23 days · 3.5 lbs over 83 kg · 1.1 lbs a week gets there');
     eq(L({ days: 23, cls: 0, bw: 84 }), null); eq(L({ days: 23, cls: 83, bw: 0 }), null); eq(L({ days: null, cls: 83, bw: 84 }), null);
   });
   test('a trend needs a week: at least 4 weigh-ins over 7 mornings (two a day apart are water)', () => {
@@ -12646,7 +12660,7 @@ test('deskSettingsLines: each section\'s state in one line, its purpose when the
   const E = deskSettingsLines({ questions: [], rules: 0, brand: {}, pro: false, invites: 0, report: null, mfa: null, theme: 'light', unit: 'lbs', compact: true });
   eq(E.checkins, 'No questions yet'); eq(E.rules, 'No rules yet'); eq(E.brand, 'Your name and colour, with Pro'); eq(E.athletes, 'No open invites');
   eq(E.notify, 'Pushes and emails you get', 'no schedule known: what it is for'); eq(E.security, 'Password and two-factor', 'two-factor not read yet');
-  eq(E.prefs, 'Light · lb · compact rows'); eq(E.market, 'Sell your templates'); eq(E.week, 'The hours your roster needs');
+  eq(E.prefs, 'Light · lbs · compact rows'); eq(E.market, 'Sell your templates'); eq(E.week, 'The hours your roster needs');
   eq(deskSettingsLines({ brand: {}, pro: true }).brand, 'Off: your lifters see POWALIFTA');
   eq(deskSettingsLines({ brand: { color: '#2ec5ff' } }).brand, 'Blue', 'a colour alone');
   eq(deskSettingsLines({ brand: { logo: 'x' } }).brand, 'Logo');

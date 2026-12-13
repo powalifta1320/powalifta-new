@@ -228,7 +228,7 @@
       return kg > 0 ? x[1] + ' ' + load(kg) + '×' + Math.max(1, Math.round(Number(b.reps)) || 1) : null;
     }).filter(Boolean).join(' · '));
     var bw = Number(a.bodyweightKg), cls = str(a.weightClass).replace(/\s*kg$/i, ''), fed = str(a.federation), body = [];
-    if (bw > 0) body.push(lb ? fmtNum(bw * 2.20462, 1) + ' lb' : fmtNum(bw, 1) + ' kg');
+    if (bw > 0) body.push(lb ? fmtNum(bw * 2.20462, 1) + ' lbs' : fmtNum(bw, 1) + ' kg');
     if (cls) body.push(cls + ' class' + (fed ? ' (' + fed + ')' : '')); else if (fed) body.push(fed);
     add('Bodyweight', body.join(' · '));
     var days = (Array.isArray(a.days) ? a.days : []).map(str).filter(Boolean);

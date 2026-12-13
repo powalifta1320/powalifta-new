@@ -25,7 +25,7 @@
   function KGLB() { return typeof KG_PER_LB === 'number' ? KG_PER_LB : 0.45359237; }
   function toKg(v) { var n = parseFloat(String(v || '').replace(',', '.')); return isFinite(n) && n > 0 ? Math.round((lb() ? n * KGLB() : n) * 100) / 100 : null; }
   function fromKg(kg) { var n = Number(kg); if (!(n > 0)) return ''; var v = lb() ? n / KGLB() : n; return String(Math.round(v * 2) / 2).replace(/\.0$/, ''); }
-  function unitTag() { return lb() ? 'lb' : 'kg'; }
+  function unitTag() { return lb() ? 'lbs' : 'kg'; }
   function coach() { var u = me(); return u && u.coachId ? ((Store.get().coaches || []).find(function (c) { return c.id === u.coachId; }) || null) : null; }
   // A demo coach named "Demo …" would read "Help Demo write…", so the demo says "your coach" then (it is Sam Ellis now).
   function coachFirst() { var c = coach(), f = c && c.name ? String(c.name).split(' ')[0] : ''; return f && !(window._demoMode && /^demo$/i.test(f)) ? f : 'your coach'; }
@@ -167,7 +167,7 @@
           body.appendChild(chips(PARTS, function (v) { return a.injuries.parts.indexOf(v) >= 0; }, function (v) { var p = a.injuries.parts, i = p.indexOf(v); if (i >= 0) p.splice(i, 1); else p.push(v); save(); }, { multi: true }));
           body.appendChild(area({ placeholder: 'What happened, what still bothers it', 'aria-label': 'About the injury', maxlength: '400' }, a.injuries.note, function (v) { a.injuries.note = v; save(); }));
           body.appendChild(label('What do you want from the next few months?'));
-          body.appendChild(area({ placeholder: lb() ? 'A 405 lb squat, my first meet, total 1,100…' : 'A 200 kg squat, my first meet, total 500…', 'aria-label': 'Goals', maxlength: '600' }, a.goals, function (v) { a.goals = v; save(); }));
+          body.appendChild(area({ placeholder: lb() ? 'A 405 lbs squat, my first meet, total 1,100…' : 'A 200 kg squat, my first meet, total 500…', 'aria-label': 'Goals', maxlength: '600' }, a.goals, function (v) { a.goals = v; save(); }));
           body.appendChild(label('A meet in mind?', 'Optional'));
           var m = a.meet || { name: '', date: '', federation: '' };
           var nm = input({ type: 'text', placeholder: 'Meet name', 'aria-label': 'Meet name', maxlength: '80' }, m.name, function (v) { m.name = v; a.meet = m; save(); });

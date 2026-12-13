@@ -921,7 +921,7 @@ var SwitchKit = (function () {
   function wtxt(kg) {
     var u = typeof unitLabel === 'function' ? unitLabel() : 'kg';
     var v = typeof kgToDisplay === 'function' ? kgToDisplay(kg) : kg;
-    return (Math.round(v * 10) / 10) + ' ' + (u === 'lbs' ? 'lb' : u);
+    return (Math.round(v * 10) / 10) + ' ' + (typeof unitWord === 'function' ? unitWord(u) : u);   // D29: "lbs"
   }
   function dshort(iso) { try { return typeof fmtDate === 'function' ? fmtDate(iso) : iso; } catch (e) { return iso; } }
   function rosterAthletes() {
@@ -1031,7 +1031,7 @@ var SwitchKit = (function () {
         }
         // Options, only where the file leaves a question open.
         if (plan.kind === 'logs' || plan.kind === 'empty') {
-          if (!plan.unitFromFile) opts.appendChild(seg('Weights are in', [['kg', 'kg'], ['lb', 'lb']], state.unit, function (v) { state.unit = v; }));
+          if (!plan.unitFromFile) opts.appendChild(seg('Weights are in', [['kg', 'kg'], ['lb', 'lbs']], state.unit, function (v) { state.unit = v; }));
           if (plan.dateAmbiguous) opts.appendChild(seg('Dates are written', [['dmy', 'Day first'], ['mdy', 'Month first']], plan.dateOrder, function (v) { state.dateOrder = v; }));
           if (plan.noRpeCount) {
             var row = el('div', { class: 'sk-opt' });

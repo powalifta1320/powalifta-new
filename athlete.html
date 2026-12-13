@@ -666,7 +666,7 @@ bootstrap('athlete', () => {
   // Plate modal explanation (bar weight depends on unit)
   document.querySelectorAll('#plateModal p').forEach(p => {
     if (p.textContent.includes('Per side breakdown')) {
-      p.textContent = 'Per side breakdown for a ' + (u === 'lbs' ? '45 lb' : '20 kg') + ' bar.';
+      p.textContent = 'Per side breakdown for a ' + (u === 'lbs' ? '45 lbs' : '20 kg') + ' bar.';
     }
   });
   // Goals modal hint
@@ -8425,7 +8425,7 @@ function openPlateSheet(kg) {
     sheet.appendChild(vis); sheet.appendChild(chips);
     const seg = el('div', { class: 'ui-seg pm-barseg', role: 'radiogroup', 'aria-label': 'Bar' });
     const syncSeg = () => seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.bar === plateBar));
-    [['standard', lbs ? '45 lb bar' : '20 kg bar'], ['womens', lbs ? '35 lb bar' : '15 kg bar']].forEach(([k, label]) => {
+    [['standard', lbs ? '45 lbs bar' : '20 kg bar'], ['womens', lbs ? '35 lbs bar' : '15 kg bar']].forEach(([k, label]) => {
       const b = el('button', { type: 'button', role: 'radio', 'data-bar': k, class: plateBar === k ? 'on' : '' }, label);
       b.addEventListener('click', () => { plateBar = k; setGymBar(k); syncSeg(); paint(); });
       seg.appendChild(b);
@@ -9715,7 +9715,7 @@ function ensureImportModal() {
         '</label>' +
         '<div class="form-group" style="margin:0">' +
           '<label style="font-size:11px">Weights are in</label>' +
-          '<select id="impUnit" style="padding:6px 10px"><option value="kg">kg</option><option value="lbs">lb</option></select>' +
+          '<select id="impUnit" style="padding:6px 10px"><option value="kg">kg</option><option value="lbs">lbs</option></select>' +
         '</div>' +
       '</div>' +
       '<div class="form-group"><label>Data</label>' +

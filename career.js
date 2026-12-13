@@ -87,7 +87,7 @@
     var m = /^[-–−]?\s*(\d+(?:[.,]\d+)?)\s*(\+)?\s*(?:kgs?)?\s*(\+)?$/i.exec(s);
     if (m) { var n = Number(m[1].replace(',', '.')), p = !!(m[2] || m[3]); return { text: n + (p ? '+' : '') + ' kg', n: n, plus: p }; }
     var lb = /^(\d+(?:\.\d+)?)\s*(\+)?\s*lbs?$/i.exec(s);
-    if (lb) return { text: lb[1] + (lb[2] ? '+' : '') + ' lb', n: Number(lb[1]) * KG_LB, plus: !!lb[2] };
+    if (lb) return { text: lb[1] + (lb[2] ? '+' : '') + ' lbs', n: Number(lb[1]) * KG_LB, plus: !!lb[2] };
     return { text: s, n: null, plus: false };
   }
   function sameClass(a, b) { return a.n != null && b.n != null ? Math.abs(a.n - b.n) < 0.05 && a.plus === b.plus : a.text.toLowerCase() === b.text.toLowerCase(); }
