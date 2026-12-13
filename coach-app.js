@@ -50,7 +50,9 @@
     plus: '<path d="M12 5v14M5 12h14"/>',
     user: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/>',
     play: '<path d="M8 5.8v12.4a.8.8 0 0 0 1.2.7l9.7-6.2a.8.8 0 0 0 0-1.4L9.2 5.1A.8.8 0 0 0 8 5.8z"/>',
-    cloudOff: '<path d="M8.2 7.1A6 6 0 0 1 18 11a4 4 0 0 1 1.9 6.9M16 19H7.5a4.75 4.75 0 0 1-1.2-9.35"/><path d="M3.5 3.5l17 17"/>'
+    cloudOff: '<path d="M8.2 7.1A6 6 0 0 1 18 11a4 4 0 0 1 1.9 6.9M16 19H7.5a4.75 4.75 0 0 1-1.2-9.35"/><path d="M3.5 3.5l17 17"/>',
+    // a session, set by set: rows of different lengths
+    sets: '<path d="M4 6h16M4 12h11M4 18h14"/>'
   };
   function ic(k, w) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (w || 2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[k] || IC.chev) + '</svg>'; }
   function esc(s) { return typeof escHtml === 'function' ? escHtml(String(s == null ? '' : s)) : String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -1520,8 +1522,8 @@
   /* ====================================================================================================
      A LIFTER: the contact card, and the rows it opens (Progress, Notes & check-ins, Client & About)
      ==================================================================================================== */
-  var P = { id: null, view: 'card', host: null, pending: null, direct: false };
-  var VIEWS = { progress: 'Progress', notes: 'Notes & check-ins', client: 'Client & About', videos: 'Form checks' };
+  var P = { id: null, view: 'card', host: null, pending: null, direct: false, ses: null, from: null };
+  var VIEWS = { progress: 'Progress', notes: 'Notes & check-ins', client: 'Client & About', videos: 'Form checks', sessions: 'Sessions', session: 'Session' };
   // A cut that ends on a word ("…like an opener…", never "…Wan…").
   function clipWords(s, n) {
     s = String(s || '').replace(/\s+/g, ' ').trim();
@@ -1678,7 +1680,11 @@
     var row = function (key, icon, tint, title, sub) {
       return '<button type="button" class="ca-lrow" data-row="' + key + '"><span class="ca-tic ' + tint + '">' + ic(icon) + '</span><span class="ca-lrow-tx"><span class="ca-lrow-t">' + esc(title) + '</span>' + (sub ? '<span class="ca-lrow-s">' + esc(sub) + '</span>' : '') + '</span>' + ic('chev', 2.2) + '</button>';
     };
+    // Their sessions set by set (WIDE-C15): the last one in a line, else what this week still holds.
+    var SL = typeof sessionListFor === 'function' ? sessionListFor(a.id, { limit: 1 }) : null, last = SL && SL.done[0];
+    var sesSub = last ? 'Last: ' + sesDay(last.date) + ' · ' + last.line : SL && SL.open.length ? 'Nothing logged yet this week' : 'Each session set by set, against what you wrote';
     return '<div class="ca-plain ca-rowsx">' +
+      row('sessions', 'sets', 't-prog', 'Sessions', sesSub) +
       row('notes', 'note', 't-msg', 'Notes & check-ins', notesSub) +
       (fcs.length ? row('videos', 'video', 't-msg', 'Form checks', fcSub) : '') +
       (window.WeeklyNote ? row('weeknote', 'pen', 't-msg', 'Week’s note', noteSub) : '') +
@@ -1705,7 +1711,118 @@
     }
     if (view === 'notes') return html + '<div data-notes-host></div>';
     if (view === 'videos') return html + videosHtml(a);
+    if (view === 'sessions') return html + sessionsHtml(r);
+    // A reload on a session (the key isn't in the address) lands on the list.
+    if (view === 'session') return P.ses ? sessionHtml(r, P.ses, kick) : html.replace(esc(VIEWS.session), esc(VIEWS.sessions)) + sessionsHtml(r);
     return html;
+  }
+  /* ---------------------------------------------------------------- a session, as they lifted it (WIDE-C15) */
+  // Sessions: the days of this week still to do, then every logged session, newest first (app.js sessionListFor).
+  function sesKeyAttr(k) { return k && k.date ? ' data-ses="' + esc(k.date) + '"' : ' data-ses-wi="' + esc(k.wi) + '" data-ses-di="' + esc(k.di) + '"'; }
+  function sesDay(iso) { var d = localDate(iso, { weekday: 'short', day: 'numeric', month: 'short' }); return d || String(iso || ''); }
+  function sesTone(it) { return it.state === 'unlogged' ? 'todo' : it.pain ? 'pain' : it.off ? 'off' : 'ok'; }
+  function sessionsHtml(r) {
+    var a = r.athlete, L = typeof sessionListFor === 'function' ? sessionListFor(a.id) : { done: [], open: [] };
+    if (!L.done.length && !L.open.length) return '<div class="ca-empty">' + ic('sets') + '<b>No sessions yet</b><p>Once ' + esc(first(a.name)) + ' logs a set, each session shows here set by set, against what you wrote.</p></div>';
+    var row = function (it) {
+      // The day as a calendar leaf (weekday over the date); a day not lifted yet shows its week.
+      var leaf = it.date ? '<small>' + esc(localDate(it.date, { weekday: 'short' })) + '</small><b>' + esc(Number(String(it.date).slice(8, 10))) + '</b>' : '<small>Day</small><b>' + esc(it.key.di + 1) + '</b>';
+      return '<button type="button" class="ca-lrow ca-sesrow is-' + sesTone(it) + '"' + sesKeyAttr(it.key) + '><span class="ca-sesleaf" aria-hidden="true">' + leaf + '</span>' +
+        '<span class="ca-lrow-tx"><span class="ca-lrow-t">' + esc(it.title || 'Session') + '</span><span class="ca-lrow-s"><i class="ca-sesdot" aria-hidden="true"></i>' + esc(it.line) + '</span></span>' + ic('chev', 2.2) + '</button>';
+    };
+    var html = '';
+    if (L.open.length) html += '<h3 class="ca-h3">Still to do' + (L.week ? ' in week ' + esc(L.week) : '') + '</h3><div class="ca-plain ca-seslist">' + L.open.map(row).join('') + '</div>';
+    if (L.done.length) html += '<h3 class="ca-h3">Logged</h3><div class="ca-plain ca-seslist">' + L.done.map(row).join('') + '</div>';
+    return html;
+  }
+  // One session: what went differently first (a dot and words), their words, then each exercise set by set in the
+  // order lifted (lifted · RPE · written, a line under a set that went off), then the next thing to do.
+  function sessionHtml(r, key, kick) {
+    var a = r.athlete, m = key && typeof sessionReviewFor === 'function' ? sessionReviewFor(a.id, key) : null;
+    if (!m || m.state === 'empty') return kick + '<h2 class="ca-subt">Session</h2><div class="ca-empty">' + ic('sets') + '<b>Nothing to show</b><p>This session is no longer in ' + esc(first(a.name)) + '’s program.</p></div>';
+    var u = unit(), c = m.counts, ref = m.refs[0], free = m.state === 'logsOnly';
+    var when = [m.date ? sesDay(m.date) : '', ref ? 'Week ' + ref.week : ''].filter(Boolean).join(' · ');
+    var html = kick + '<h2 class="ca-subt">' + esc(m.title || 'Session') + '</h2>' + (when ? '<p class="ca-ses-when">' + esc(when) + '</p>' : '');
+    var sum = typeof sessionSummaryText === 'function' ? sessionSummaryText(m) : '';
+    var tone = m.state === 'unlogged' ? 'todo' : m.pains.length ? 'pain' : (c.off || c.skipped || c.missed || c.open) ? 'off' : 'ok';
+    var gradient = m.state === 'logged' && c.planned ? (c.done - c.extra) + ' of ' + c.planned + ' sets' : '';
+    html += '<p class="ca-ses-sum is-' + tone + '" role="status"><i aria-hidden="true"></i><span>' + esc(sum) + '</span>' + (gradient ? '<span class="ca-ses-of">' + esc(gradient) + '</span>' : '') + '</p>';
+    if (m.state === 'unlogged') html += '<p class="ca-ses-none">Nothing from this day has been logged yet. Here is what you wrote.</p>';
+    // Their words: the note on the session, pain that day, PRs.
+    var words = '';
+    if (m.note) words += '<div class="ca-ses-note"><span class="ca-ses-k">Their note</span><p>“' + esc(m.note) + '”</p></div>';
+    m.pains.forEach(function (p) { words += '<div class="ca-ses-pain' + (p.resolved ? ' is-resolved' : '') + '">' + ic('warn') + '<span><b>' + esc(p.text) + '</b>' + (p.note ? '<small>“' + esc(p.note) + '”</small>' : '') + (p.resolved ? '<small>Resolved</small>' : '') + '</span></div>'; });
+    if (m.prs.length) words += '<div class="ca-ses-prs"><span class="ca-ses-k">PR</span>' + m.prs.map(function (p) { return '<span class="ca-ses-pr lift-' + esc(p.liftKey) + '">' + esc(p.title + ' ' + p.text) + '</span>'; }).join('') + '</div>';
+    if (m.date && m.state !== 'unlogged') {
+      words += m.coachComment
+        ? '<div class="ca-ses-mine"><span class="ca-ses-k">You</span><p>' + esc(m.coachComment) + '</p><button type="button" class="ca-link" data-ses-act="comment">Edit</button></div>'
+        : '<button type="button" class="ca-link ca-ses-cmt" data-ses-act="comment">' + (m.note ? 'Reply to their note' : 'Comment on this session') + '</button>';
+    }
+    // Nothing of theirs to show: the comment is a plain link under the summary, not a card of its own.
+    if (words) html += '<div class="ca-ses-words' + (m.note || m.pains.length || m.prs.length || m.coachComment ? '' : ' is-bare') + '" data-ses-words>' + words + '</div>';
+    m.exercises.forEach(function (ex) {
+      var top = 0; ex.rows.forEach(function (x) { if (x.e1rm > top) top = x.e1rm; });
+      var fields = ''; ex.rows.some(function (x) { if (x.rx && x.rx.fields) { fields = x.rx.fields; return true; } return false; });
+      html += '<div class="ca-ses-ex lift-' + esc(ex.liftKey) + '" role="group" aria-label="' + esc(ex.title) + '">' +
+        '<h3 class="ca-ses-exh"><i class="ca-ses-dot" aria-hidden="true"></i><span class="ca-ses-ext">' + esc(ex.title) + '</span>' + (top ? '<span class="ca-ses-e1">e1RM ' + esc(Math.round(kgShow(top))) + '</span>' : '') + '</h3>' +
+        (ex.swap || fields ? '<p class="ca-ses-exs">' + esc([ex.swap, fields].filter(Boolean).join(' · ')) + '</p>' : '') +
+        '<div class="ca-ses-tbl' + (free ? ' is-free' : '') + '" role="table" aria-label="' + esc(ex.title) + ', set by set">' +
+        '<div class="ca-ses-r is-head" role="row"><span role="columnheader">Set</span><span role="columnheader">Lifted, ' + esc(u) + '</span><span role="columnheader">RPE</span>' + (free ? '' : '<span role="columnheader">Written</span>') + '</div>';
+      ex.rows.forEach(function (x) {
+        var cls = x.extra ? ' is-extra' : x.state === 'skipped' || x.state === 'missed' ? ' is-skip' : x.state === 'open' ? ' is-open' : '';
+        var off = x.diffs.filter(function (d) { return d.k !== 'extra'; });
+        if (off.some(function (d) { return d.tone === 'off'; })) cls += ' is-off';
+        var done = x.state === 'done' ? '<b>' + esc(sessionDoneText(x.done)) + '</b>' : x.state === 'open' ? '<span class="ca-ses-dim">Not logged</span>' : '<span class="ca-ses-dim ca-ses-skip"><i aria-hidden="true"></i>' + (x.state === 'missed' ? 'Missed' : 'Skipped') + '</span>';
+        var diffLine = off.filter(function (d) { return d.k !== 'skip' && d.k !== 'miss'; }).map(function (d) { return d.text; });
+        if (x.pr) diffLine.unshift('PR');
+        if (x.note) diffLine.push('“' + x.note + '”');
+        html += '<div class="ca-ses-r' + cls + '" role="row"><span class="ca-ses-n" role="cell">' + (x.extra ? '+' : esc(x.n)) + '</span>' +
+          '<span class="ca-ses-done" role="cell">' + done + '</span>' +
+          '<span class="ca-ses-rpe" role="cell">' + (x.done && x.done.rpe != null ? esc(num(x.done.rpe)) : '–') + '</span>' +
+          (free ? '' : '<span class="ca-ses-rx" role="cell">' + (x.extra ? 'Added' : esc(sessionRxText(x.rx))) + '</span>') +
+          (diffLine.length ? '<span class="ca-ses-diff' + (x.pr && diffLine.length === 1 ? ' is-pr' : '') + '" role="cell"><i aria-hidden="true"></i>' + esc(diffLine.join(' · ')) + '</span>' : '') + '</div>';
+      });
+      html += '</div></div>';
+    });
+    // The next thing to do: talk about it (the screen's one red), or open that day to change what comes next.
+    html += '<div class="ca-ses-acts"><button type="button" class="ca-btn is-red" data-ses-act="message">' + ic('msg') + 'Message ' + esc(first(a.name)) + '</button>' +
+      (ref ? '<button type="button" class="ca-btn is-soft" data-ses-act="program">' + ic('cal') + 'Open ' + esc(ref.name) + ' in the program</button>' : '') + '</div>';
+    return html;
+  }
+  // The comment box on a session (the lifter hears it): saved through coach.html saveCoachFeedback, which says
+  // "Feedback saved." only once the server took it.
+  function openSessionComment(host, r, m) {
+    var box = host.querySelector('[data-ses-words]');
+    if (!box || !m || !m.date || typeof saveCoachFeedback !== 'function') return;
+    var old = box.querySelector('.ca-ses-mine, .ca-ses-cmt');
+    var wrap = document.createElement('div');
+    wrap.className = 'ca-ses-edit';
+    var ta = document.createElement('textarea');
+    ta.className = 'ca-ses-ta'; ta.rows = 3; ta.maxLength = 2000;
+    ta.setAttribute('aria-label', m.note ? 'Your reply to their note' : 'Your comment on this session');
+    ta.placeholder = m.note ? 'Reply to their note' : 'Say something about this session';
+    ta.value = m.coachComment || '';
+    var row = document.createElement('div');
+    row.className = 'ca-ses-editacts';
+    var save = document.createElement('button'); save.type = 'button'; save.className = 'ca-btn is-soft'; save.textContent = 'Save feedback';
+    var cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'ca-link'; cancel.textContent = 'Cancel';
+    var meta = document.createElement('span'); meta.className = 'ca-ses-meta'; meta.setAttribute('role', 'status');
+    row.appendChild(save); row.appendChild(cancel); row.appendChild(meta);
+    wrap.appendChild(ta); wrap.appendChild(row);
+    if (old) old.replaceWith(wrap); else box.appendChild(wrap);
+    cancel.addEventListener('click', function () { renderLifter(host, r.athlete.id); });
+    save.addEventListener('click', async function () {
+      var text = ta.value.trim();
+      await saveCoachFeedback(r.athlete.id, m.date, ta, meta);
+      var after = (store().sessionNotes || []).find(function (n) { return n.athleteId === r.athlete.id && String(n.date).slice(0, 10) === m.date && n.coachComment; });
+      if (after && String(after.coachComment) === text) renderLifter(host, r.athlete.id);
+    });
+    setTimeout(function () { try { ta.focus(); } catch (e) {} }, 30);
+  }
+  function openSession(key, from) {
+    if (!key || !P.host) return;
+    P.ses = key; P.from = from || (P.view !== 'card' && P.view !== 'session' ? P.view : null);
+    pushView('session');
   }
   // Form checks: each video they sent, waiting ones first. A waiting one opens the review (video-review.js);
   // a replied one opens it again to see or change what you sent.
@@ -1737,7 +1854,18 @@
       any = true;
       host.appendChild(el('h3', { class: 'ca-h3' }, 'Sessions'));
       var box = el('div', { class: 'ca-notes' });
-      notes.slice(0, 8).forEach(function (n) { box.appendChild(_feedbackCard(a.id, n, days)); });
+      var trained = null;
+      if (typeof sessionListFor === 'function') { trained = new Set(); sessionListFor(a.id, { limit: 40 }).done.forEach(function (it) { trained.add(it.date); }); }
+      notes.slice(0, 8).forEach(function (n) {
+        var card = _feedbackCard(a.id, n, days), d = String(n.date || '').slice(0, 10);
+        // The session itself, set by set, when sets were logged that day (WIDE-C15).
+        if (trained && trained.has(d)) {
+          var go = el('button', { type: 'button', class: 'ca-link ca-ses-open', 'data-ses': d }, 'See it set by set');
+          var meta = card.querySelector('.note-meta');
+          if (meta) meta.after(go); else card.appendChild(go);
+        }
+        box.appendChild(card);
+      });
       host.appendChild(box);
     }
     var qs = typeof checkinQuestionsFor === 'function' ? checkinQuestionsFor((s.checkinQuestions || []).filter(function (q) { return q.coachId === u.id; }), a.id) : [];
@@ -1777,6 +1905,27 @@
         if (typeof openFormCheckReview === 'function') { openFormCheckReview(b.getAttribute('data-fc')); watchReview(); }
         return;
       }
+      // A session, set by set: from Sessions, or a session card in Notes.
+      if ((b = t.closest('[data-ses], [data-ses-wi]'))) {
+        e.preventDefault();
+        var sd = b.getAttribute('data-ses');
+        openSession(sd ? { date: sd } : { wi: Number(b.getAttribute('data-ses-wi')), di: Number(b.getAttribute('data-ses-di')) });
+        return;
+      }
+      if ((b = t.closest('[data-ses-act]'))) {
+        e.preventDefault();
+        var sa = b.getAttribute('data-ses-act'), sm = P.ses && typeof sessionReviewFor === 'function' ? sessionReviewFor(aid, P.ses) : null;
+        if (!sm) return;
+        if (sa === 'comment') openSessionComment(host, r, sm);
+        else if (sa === 'message') {
+          var said = 'About ' + (sm.title || 'the session').replace(/\s\+\s/g, ' and ').toLowerCase() + (sm.date ? ' on ' + sesDay(sm.date) : '') + ': ';
+          if (CL() && CL().message) CL().message(r, said); else if (typeof openAthleteMessages === 'function') openAthleteMessages(aid, r.athlete.name, said);
+        } else if (sa === 'program' && sm.refs[0]) {
+          if (window.CoachProgram && CoachProgram.openAt) CoachProgram.openAt(aid, sm.refs[0].wi, sm.refs[0].di);
+          else if (typeof openAthleteProgram === 'function') openAthleteProgram(aid);
+        }
+        return;
+      }
       if ((b = t.closest('[data-busy-keep]'))) {
         e.preventDefault();
         var tj = topJob(r, X ? X.jobs : []);
@@ -1795,7 +1944,8 @@
       if ((b = t.closest('[data-row]'))) {
         e.preventDefault();
         var row = b.getAttribute('data-row');
-        if (row === 'notes') pushView('notes');
+        if (row === 'sessions') pushView('sessions');
+        else if (row === 'notes') pushView('notes');
         else if (row === 'videos') pushView('videos');
         else if (row === 'weeknote' && window.WeeklyNote) WeeklyNote.openSheet(aid, { onSent: function () { renderLifter(host, aid); } });
         else if (row === 'blocks' && window.BlockDNA) BlockDNA.open(aid, { from: b });
@@ -1815,8 +1965,10 @@
   }
   function popView() {
     if (P.view === 'card' || !P.host) return false;
-    P.view = 'card'; P.direct = false;
-    try { history.replaceState({ lifter: P.id }, '', '#lifter=' + P.id); } catch (e) {}
+    // A session goes back to the list it was opened from (Sessions, Notes), then the card.
+    var back = P.view === 'session' && P.from && VIEWS[P.from] ? P.from : 'card';
+    P.view = back; P.direct = false; if (back !== 'session') P.from = null;
+    try { history.replaceState(back === 'card' ? { lifter: P.id } : { lifter: P.id, view: back }, '', '#lifter=' + P.id + (back === 'card' ? '' : '/' + back)); } catch (e) {}
     animatePush('pop');
     renderLifter(P.host, P.id);
     window.scrollTo(0, 0);

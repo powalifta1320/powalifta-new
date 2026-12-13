@@ -117,6 +117,13 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
     { name: 'c-lifter-progress' + suf, page: C, theme, eval: "CoachLifters.open('demo-a1');setTimeout(() => document.querySelector('[data-act=progress]').click(), 300)" },
     { name: 'c-lifter-notes' + suf, page: C, theme, eval: "CoachLifters.open('demo-a1');setTimeout(() => document.querySelector('[data-row=notes]').click(), 300)" },
     { name: 'c-lifter-client' + suf, page: C, theme, eval: "CoachLifters.open('demo-a1');setTimeout(() => document.querySelector('[data-act=client]').click(), 300)" },
+    // A session, as they lifted it (WIDE-C15, 13 Dec): Sessions, a logged session (Tom's: short, skipped, added), a day
+    // not logged, the comment box, and a lifter with nothing logged and no program.
+    { name: 'c-lifter-sessions' + suf, page: C, theme, eval: "CoachLifters.open('demo-a3');setTimeout(() => document.querySelector('[data-row=sessions]').click(), 300)" },
+    { name: 'c-lifter-session' + suf, page: C, theme, eval: "CoachApp.openLifterOn('demo-a3', 'sessions');setTimeout(() => [...document.querySelectorAll('[data-ses]')].find(x => /Squat Day/.test(x.innerText)).click(), 500)" },
+    { name: 'c-lifter-session-unlogged' + suf, page: C, theme, eval: "CoachApp.openLifterOn('demo-a1', 'sessions');setTimeout(() => document.querySelector('[data-ses-wi]').click(), 500)" },
+    { name: 'c-lifter-session-comment' + suf, page: C, theme, eval: "CoachApp.openLifterOn('demo-a3', 'sessions');setTimeout(() => { [...document.querySelectorAll('[data-ses]')].find(x => /Bench Day/.test(x.innerText)).click(); setTimeout(() => document.querySelector('[data-ses-act=comment]').click(), 300); }, 500)" },
+    { name: 'c-lifter-sessions-empty' + suf, page: C, theme, eval: "Store.update(st => { st.programs = st.programs.filter(x => x.athleteId !== 'demo-a4'); }); CoachApp.openLifterOn('demo-a4', 'sessions')" },
     { name: 'sh-program-editor' + suf, page: C, theme, t44: '.cp-sheet', eval: tab('program') + ";setTimeout(() => document.querySelector('.cp-page[data-day=\"2\"] .cp-excard').click(), 400)" },
     { name: 'sh-program-editor-w2' + suf, page: C, theme, t44: '.cp-sheet', eval: tab('program') + ";setTimeout(() => { document.querySelector('.cp-wkbtn.is-next').click(); setTimeout(() => document.querySelector('.cp-page[data-day=\"0\"] .cp-excard').click(), 400); }, 400)" },
     { name: 'sh-program-pick' + suf, page: C, theme, eval: tab('program') + ";setTimeout(() => document.querySelector('.cp-title').click(), 400)" },

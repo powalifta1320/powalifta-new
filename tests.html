@@ -13523,6 +13523,84 @@ group('a template fitted to the lifter (coach-template-fit.js, WIDE-C01)');
   });
 })();
 
+/* ===========================================================
+   A session, as they lifted it (13 Dec 2026: WIDE-C15, the laptop's session table)
+   =========================================================== */
+group('a session, as they lifted it (sessionReview, WIDE-C15)');
+(() => {
+  const D1 = '2026-12-08', D2 = '2026-12-10';
+  const S = (o) => Object.assign({ id: 's' + Math.random().toString(36).slice(2, 8), weight: 150, reps: 5, rpe: 8, completed: false, actualRpe: null, completedAt: null }, o);
+  const done = (o) => S(Object.assign({ completed: true, completedAt: D1 + 'T18:00:00Z' }, o));
+  const prog = () => ({ id: 'p1', athleteId: 'a1', weeks: [{ number: 1, days: [
+    { id: 'd1', name: 'Squat Day', exercises: [
+      { id: 'e1', lift: 'squat', variant: 'Competition', sets: [
+        done({ actualRpe: 8, completedAt: D1 + 'T18:05:00Z' }),
+        done({ plannedReps: 5, reps: 3, actualRpe: 9.5, completedAt: D1 + 'T18:10:00Z' }),
+        S({ skipped: true, completedAt: D1 + 'T18:15:00Z' }),
+        done({ extra: true, weight: 130, reps: 5, rpe: null, actualRpe: 7, completedAt: D1 + 'T18:20:00Z' })] },
+      { id: 'e2', lift: 'other', exerciseName: 'Row', sets: [done({ weight: 60, reps: 10, rpe: 8, actualRpe: 8, completedAt: D1 + 'T17:30:00Z' })] }] },
+    { id: 'd2', name: 'Bench Day', exercises: [{ id: 'e3', lift: 'bench', variant: 'Competition', sets: [S({ weight: 100 }), S({ weight: 100 })] }] },
+    { id: 'd3', name: 'Rest', exercises: [] }] }] });
+  test('sessionSetDiffs: short, over, added, skipped and a load off the plan, in words', () => {
+    eq(sessionSetDiffs(done({ actualRpe: 8 })).length, 0, 'as written: nothing');
+    eq(sessionSetDiffs(done({ plannedReps: 5, reps: 3, actualRpe: 9.5 })).map(d => d.text).join(' | '), '2 reps short | RPE 1.5 over');
+    eq(sessionSetDiffs(S({ skipped: true })).map(d => d.k).join(), 'skip');
+    eq(sessionSetDiffs(S({ missed: true, attempt: true }))[0].text, 'PR attempt missed');
+    eq(sessionSetDiffs(done({ extra: true, actualRpe: 8 }))[0].text, 'Added on the day');
+    eq(sessionSetDiffs(done({ plannedWeight: 150, weight: 155, actualRpe: 8 }))[0].text, '+5 kg heavier');
+    eq(sessionSetDiffs(done({ weight: 155, weightHi: 150, plannedWeight: 140, actualRpe: 8 }))[0].text, '+5 kg heavier', 'over the top of a range counts from its top');
+    eq(sessionSetDiffs(done({ weight: 145, weightHi: 150, actualRpe: 8 })).length, 0, 'inside a range: nothing');
+    eq(sessionSetDiffs(done({ actualRpe: 7.5 })).length, 0, 'half a point easier: nothing');
+    eq(sessionSetDiffs(done({ actualRpe: 6.5 }))[0].text, 'RPE 1.5 under');
+    eq(sessionSetDiffs(done({ rir: true, rpe: 8, actualRpe: 9 }))[0].text, '1 rep closer to failure');
+    eq(sessionSetDiffs(done({ plannedWeight: 150, weight: 140, actualRpe: 8 }), { swapped: true }).length, 0, 'a swap moved the load on purpose');
+  });
+  test('sessionReview: one date, in the order lifted, each set against what was written', () => {
+    const m = sessionReview(prog(), [], { date: D1 }, {});
+    eq(m.state, 'logged'); eq(m.title, 'Squat Day'); eq(m.refs[0].wi, 0); eq(m.refs[0].di, 0);
+    eq(m.exercises.map(e => e.title).join(), 'Row,Squat', 'the row was lifted first');
+    const sq = m.exercises[1].rows;
+    eq(sq.map(r => r.state).join(), 'done,done,skipped,done');
+    eq(sq.map(r => r.n).join(), '1,2,3,', 'an added set has no number');
+    eq(sq[1].rx.reps, 5, 'what was written'); eq(sq[1].done.reps, 3, 'what was lifted');
+    eq(sessionRxText(sq[0].rx), '150 × 5 @8'); eq(sessionDoneText(sq[1].done), '150 × 3');
+    assert(sq[0].e1rm > 150, 'an e1RM from the set when no log is linked: ' + sq[0].e1rm);
+    eq(m.counts.planned, 4); eq(m.counts.done, 4); eq(m.counts.skipped, 1); eq(m.counts.extra, 1); eq(m.counts.short, 1);
+    eq(sessionSummaryText(m), '1 set skipped · 1 set short on reps · 1 set over the RPE · 1 added');
+  });
+  test('sessionReview: a day not lifted yet says so; a free session reads the logs; nothing is empty', () => {
+    const u = sessionReview(prog(), [], { wi: 0, di: 1 }, {});
+    eq(u.state, 'unlogged'); eq(u.date, null); eq(u.exercises[0].rows.length, 2); eq(sessionSummaryText(u), 'Not logged yet');
+    const logs = [{ id: 'l1', athleteId: 'a1', lift: 'deadlift', variant: 'Competition', weight: 200, reps: 3, rpe: 8, e1rm: 222, date: D2, note: 'grip' }];
+    const f = sessionReview(prog(), logs, { date: D2 }, { isPR: () => true });
+    eq(f.state, 'logsOnly'); eq(f.title, 'Deadlift'); eq(f.exercises[0].rows[0].rx, null); eq(f.prs.length, 1); eq(f.exercises[0].rows[0].note, 'grip');
+    eq(sessionReview(prog(), [], { date: '2026-01-01' }, {}).state, 'empty');
+    eq(sessionReview(null, [], { wi: 3, di: 0 }, {}).state, 'empty');
+  });
+  test('sessionReview: their note, pain that day and the coach\'s comment ride with the session', () => {
+    const m = sessionReview(prog(), [], { date: D1 }, {
+      notes: [{ date: D1, note: 'Knee felt tight', coachComment: 'Box squats next week' }],
+      pains: [{ id: 'pn', day: D1, bodyPart: 'knee', side: 'left', severity: 5, lift: 'squat', note: '', resolvedAt: null }] });
+    eq(m.note, 'Knee felt tight'); eq(m.coachComment, 'Box squats next week');
+    eq(m.pains[0].text, 'L knee · Squat · 5/10');
+  });
+  test('sessionList: logged dates newest first, this week\'s days with nothing logged; a reason names its date', () => {
+    const p = prog();
+    p.weeks[0].days[1].exercises[0].sets[0] = done({ weight: 100, completedAt: D2 + 'T10:00:00Z' });
+    const L = sessionList(p, [], {});
+    eq(L.done.map(x => x.date).join(), D2 + ',' + D1);
+    eq(L.open.length, 0, 'bench day is started, the rest day has nothing written');
+    const L2 = sessionList(prog(), [], {});
+    eq(L2.open.map(x => x.title).join(), 'Bench Day'); eq(L2.open[0].key.di, 1);
+    eq(sessionList(null, [], {}).done.length, 0);
+    eq(reasonSessionDate({ type: 'overshoot', date: D1 }), D1); eq(reasonSessionDate({ type: 'quiet', date: D1 }), null); eq(reasonSessionDate({ type: 'first' }), null);
+  });
+  test('sessionReview escapes nothing itself: the text is handed to the screens raw (they escape)', () => {
+    const p = prog(); p.weeks[0].days[0].name = '<b>Day</b>';
+    eq(sessionReview(p, [], { date: D1 }, {}).title, '<b>Day</b>');
+  });
+})();
+
 function render() {
   const sum = document.getElementById('summary');
   const total = T.pass + T.fail + T.skip;

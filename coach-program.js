@@ -1656,8 +1656,17 @@
   // A lifter switched elsewhere (their card's Program, a fix) lands on their week, not the last one shown.
   function reset() { S.aid = null; }
 
+  // Open a lifter's program on one week and day (a session's "Open … in the program", WIDE-C15).
+  function openAt(aid, wi, di) {
+    var prog = progOf(aid);
+    // The tab switch lands a lifter on their current week (enter); the week and day are set after it, before the
+    // program draws (openAthleteProgram draws it 50 ms later).
+    if (typeof openAthleteProgram === 'function') openAthleteProgram(aid);
+    if (prog && prog.weeks[wi]) { S.aid = aid; setWeek(wi); S.days[dayKey(aid, wi)] = Math.max(0, Math.min(Number(di) || 0, (prog.weeks[wi].days || []).length - 1)); }
+  }
+
   window.CoachProgram = {
-    render: render, openEditor: openEditor, openPicker: openPicker, reset: reset,
+    render: render, openEditor: openEditor, openPicker: openPicker, reset: reset, openAt: openAt,
     renderTemplates: renderTemplates, openTemplateSheet: openTemplateSheet, openApplySheet: openApplySheet, openSaveSheet: openSaveSheet,
     day: function () { return S.aid ? S.days[dayKey(S.aid, curWeek())] || 0 : 0; },
     // pure, for tests
