@@ -9,18 +9,27 @@
 //   1. an explicit path: PLAYWRIGHT_CORE=/…/node_modules/playwright-core, PGLITE=/…/@electric-sql/pglite/dist/index.js
 //   2. a normal import (a node_modules beside the repo or above it, or a global install Node can see)
 //   3. every folder in NODE_PATH (ESM ignores NODE_PATH on its own; this honours it)
+//   4. the shared tools folders on this Mac (SHARED_DIRS below: ~/powalifta-merge-wt/.pw/node_modules, which holds
+//      playwright-core and @electric-sql/pglite, then the old audit-backend-pglite one), so no env var is needed
 // Set-up notes for each are in test/README.md, "What the suites need".
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
+// Folders outside the repo that hold the test tools on this Mac (decision D54). Never add a node_modules to the repo.
+const HOME = process.env.HOME || '';
+export const SHARED_DIRS = [
+  path.join(HOME, 'powalifta-merge-wt', '.pw', 'node_modules'),
+  path.join(HOME, 'powalifta-merge-wt', 'audit-backend-pglite', 'node_modules'),
+];
+
 export const ALLOW_SKIP = process.env.POWA_ALLOW_SKIP === '1';
 export const NOT_RUN_EXIT = 3;
 
 export const SETUP = {
   'playwright-core': 'set NODE_PATH to a node_modules that has playwright-core (on this Mac: NODE_PATH=~/powalifta-merge-wt/.pw/node_modules), or npm i -g playwright-core; a Chromium too: CHROME_PATH=…, or npx playwright install chromium',
-  '@electric-sql/pglite': 'npm i @electric-sql/pglite in a folder outside the repo, then PGLITE=<that folder>/node_modules/@electric-sql/pglite/dist/index.js (or put that node_modules in NODE_PATH)',
+  '@electric-sql/pglite': 'install @electric-sql/pglite@0.3.14 into ~/powalifta-merge-wt/.pw/node_modules (outside the repo; found without any env var), or set PGLITE=<that folder>/node_modules/@electric-sql/pglite/dist/index.js',
   'puppeteer': 'not needed: the check uses playwright-core when it is there (see playwright-core); otherwise npm i -g puppeteer',
 };
 
@@ -53,7 +62,7 @@ export async function tryImport(name, envVar) {
     try { const r = createRequire(path.join(path.resolve(explicit), 'x.js')); return await import(pathToFileURL(r.resolve(name)).href); } catch (e) { /* fall through */ }
   }
   try { return await import(name); } catch (e) { /* fall through */ }
-  for (const dir of nodePathDirs()) {
+  for (const dir of [...nodePathDirs(), ...SHARED_DIRS]) {
     if (!fs.existsSync(path.join(dir, ...name.split('/')))) continue;
     try {
       const r = createRequire(path.join(dir, 'x.js'));

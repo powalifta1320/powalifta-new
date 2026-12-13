@@ -6,6 +6,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ROOT, read } from './sql-world.mjs';
 import { maybePGlite, exitFor } from './need.mjs';
+// Row numbers held for a branch that has not merged yet (its migration will take that number). Delete an entry the
+// moment its migration lands: the test fails if a reserved number is ALSO a row, so a stale entry cannot hide a repeat.
+const RESERVED = [110];
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 const STATUS = read('sql/STATUS-check.sql');
@@ -13,7 +16,11 @@ const files = fs.readdirSync(path.join(ROOT, 'sql')).filter((f) => /^migration-.
 const missing = files.filter((f) => !STATUS.includes("'" + f));
 ok(missing.length === 0, 'every migration file has a row: missing ' + JSON.stringify(missing));
 const nums = [...STATUS.matchAll(/^\s*\((\d+),\s*'/gm)].map((m) => Number(m[1]));
-ok(nums.length >= files.length && nums.every((n, i) => n === i + 1), 'rows numbered 1..' + nums.length + ' with no gap or repeat');
+const present = RESERVED.filter((n) => nums.includes(n));
+ok(present.length === 0, 'reserved row numbers are also present as rows (delete them from RESERVED): ' + JSON.stringify(present));
+// The numbers expected, in order: 1, 2, 3 ... skipping each reserved one; the rows must be exactly that, none out of order or repeated.
+const expected = []; for (let n = 1; expected.length < nums.length; n++) if (!RESERVED.includes(n)) expected.push(n);
+ok(nums.length >= files.length && nums.every((n, i) => n === expected[i]), 'rows numbered 1..' + nums.length + (RESERVED.length ? ' (reserved ' + RESERVED.join(', ') + ' skipped)' : '') + ' with no gap or repeat, in order');
 
 if (await maybePGlite('status-check', 'the PGlite part (the whole query on a bare database)')) {
   const { world } = await import('./sql-world.mjs');
