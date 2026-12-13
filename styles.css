@@ -13711,3 +13711,9 @@ html.native body.powa-app .bottom-tab .bt-label { letter-spacing: 0; white-space
 @media (max-width: 389px) { html.native body.powa-app .bottom-tab .bt-label { font-size: 11px; } }
 /* the 320 px phones (the first iPhone SE): the column is 55 px and "Messages" at 11 px filled it edge to edge; iOS's own 10 */
 @media (max-width: 339px) { html.native body.powa-app .bottom-tab .bt-label { font-size: 10px; } }
+
+/* D36 (13 Dec): an empty write-my-own program leads with writing: the first day's Add exercise is the screen's one
+   crimson action (athlete.html _sbLeadAddDay), Pick a program the quiet second. Same box, filled. */
+html body .pb-day-body > .pb-add-ex2.is-lead { border: 0; background: var(--crimson); color: var(--crimson-ink, #fff); box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.18); }
+html body .pb-day-body > .pb-add-ex2.is-lead:active { filter: brightness(0.94); }
+@media (hover: hover) { html body .pb-day-body > .pb-add-ex2.is-lead:hover { background: var(--crimson); color: var(--crimson-ink, #fff); filter: brightness(1.08); } }

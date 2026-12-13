@@ -10558,7 +10558,9 @@ function renderSelfBuilder() {
   metaLine.appendChild(el('span', { class: 'sb-save', role: 'status', 'aria-live': 'polite' }));
   head.appendChild(metaLine);
   if (!blockOpen) {
-    const buildBtn = el('button', { class: 'btn btn-primary ui-btn-wide pb-goal', type: 'button' }, _sbSets.length ? 'Pick my next block' : 'Pick a program');   // the shelf sheet's words ("Pick your next block")
+    // D36: on an empty program (write my own) writing leads: the first day's Add exercise is the screen's crimson, and
+    // picking a written program is the quiet second choice. A finished block keeps Pick my next block as the crimson.
+    const buildBtn = el('button', { class: (_sbSets.length ? 'btn btn-primary' : 'btn ui-btn-soft') + ' ui-btn-wide pb-goal', type: 'button' }, _sbSets.length ? 'Pick my next block' : 'Pick a program');   // the shelf sheet's words ("Pick your next block")
     buildBtn.addEventListener('click', () => openSoloBlockSheet());
     head.appendChild(buildBtn);
   }
@@ -10716,12 +10718,22 @@ function buildSbDay(wk, wi, day, di) {
     dayBody.appendChild(el('div', { class: 'day-empty pb-rest' }, el('div', { class: 'pb-rest-title' }, 'Rest · No training')));
   }
   day.exercises.forEach((ex, ei) => dayBody.appendChild(buildSbExercise(_sbView(), wi, day, di, ex, ei)));
-  const addExBtn = el('button', { class: 'pb-add-ex2', type: 'button', onclick: () => sbOpenAddExercise(day.id) });
+  // D36: an empty program's first training day of the week on screen carries the one crimson Add exercise.
+  const lead = _sbLeadAddDay(wk) === day.id;
+  const addExBtn = el('button', { class: 'pb-add-ex2' + (lead ? ' is-lead' : ''), type: 'button', onclick: () => sbOpenAddExercise(day.id) });
   addExBtn.innerHTML = ICONS.plus + '<span>Add exercise</span>';
   dayBody.appendChild(addExBtn);
   dayCard.appendChild(dayBody);
   _sbFillDayMeta(meta, day);
   return dayCard;
+}
+// D36: the day whose Add exercise leads, or null: only while the whole program has no exercise, the first day of this
+// week that isn't a rest day.
+function _sbLeadAddDay(wk) {
+  const prog = _sbView();
+  if (!wk || prog.weeks.some(w => w.days.some(d => d.exercises.length))) return null;
+  const d = wk.days.find(x => !/\b(rest|off|recovery)\b/i.test(x.name || ''));
+  return d ? d.id : null;
 }
 function _sbFillDayMeta(meta, day) {
   meta.innerHTML = '';
