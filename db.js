@@ -2438,6 +2438,14 @@ const DB = {
     if (error) { console.warn('listLeaderboard', error); return []; }
     return (data || []).map(mapDbLeaderboardEntry);
   },
+  // D42: how many lifters are on the board, a head-only count (no rows travel); null when it can't be read.
+  async leaderboardCount() {
+    try {
+      const { count, error } = await sb.from('leaderboard_entries').select('user_id', { count: 'exact', head: true });
+      if (error) { console.warn('leaderboardCount', error); return null; }
+      return typeof count === 'number' && count >= 0 ? count : null;
+    } catch (e) { return null; }
+  },
   // The current user's own row, or null if they haven't opted in.
   async myLeaderboardEntry(userId) {
     if (!userId) return null;

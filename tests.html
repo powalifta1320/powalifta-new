@@ -3095,6 +3095,13 @@ test('the parsers still read lb and lbs; the text they write back says lbs and r
   eq(Math.round(back[0].weight * 100), Math.round(sets[0].weight * 100), '"lbs" round-trips');
 });
 
+group('D42: the public board is listed from 10 lifters');
+test('leaderboardListed: 10 or more; anything unread is not listed (fail closed)', () => {
+  eq(leaderboardListed(10), true); eq(leaderboardListed(240), true);
+  eq(leaderboardListed(9), false); eq(leaderboardListed(0), false);
+  eq(leaderboardListed(null), false, 'the count could not be read'); eq(leaderboardListed(undefined), false); eq(leaderboardListed(NaN), false); eq(leaderboardListed('12'), false);
+});
+
 group('D28: a first estimate is not a PR');
 test('e1rmMoment: first / pr / nothing, one rule', () => {
   eq(e1rmMoment(0, 120), 'first'); eq(e1rmMoment(null, 120), 'first'); eq(e1rmMoment(-Infinity, 120), 'first');

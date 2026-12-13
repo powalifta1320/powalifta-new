@@ -13251,6 +13251,32 @@ async function renderLeaderboard(container, opts = {}) {
   return ranked;
 }
 
+// D42 (the owner, 13 Dec): the public board stays out of the sitemap and out of the DOTS guide's links until 10 lifters
+// are on it, and the page asks search engines not to index it while it has fewer. leaderboardListed is the rule (pure);
+// leaderboardCountCached reads the real count once in 6 hours (DB.leaderboardCount, a head-only count) and gives null
+// when it can't: null is "not listed" (fail closed: the link stays hidden, the page stays reachable by its address).
+const LEADERBOARD_MIN_LIFTERS = 10;
+function leaderboardListed(count) { return typeof count === 'number' && isFinite(count) && count >= LEADERBOARD_MIN_LIFTERS; }
+async function leaderboardCountCached() {
+  const KEY = 'powa-board-count', TTL = 6 * 3600 * 1000;
+  try { const c = JSON.parse(localStorage.getItem(KEY) || 'null'); if (c && typeof c.n === 'number' && Date.now() - c.at < TTL) return c.n; } catch (e) {}
+  if (!(window.DB && typeof DB.leaderboardCount === 'function')) return null;
+  let n = null;
+  try { n = await DB.leaderboardCount(); } catch (e) { n = null; }
+  if (typeof n === 'number') { try { localStorage.setItem(KEY, JSON.stringify({ n, at: Date.now() })); } catch (e) {} }
+  return n;
+}
+// Links to the board marked data-board-link start hidden in the page; they show once the board has 10 lifters.
+// The board page's own noindex (#boardNoindex, put in by its head) goes at the same count. → the count, or null.
+async function gateLeaderboardLinks(root) {
+  const n = window._demoMode ? null : await leaderboardCountCached();
+  const on = leaderboardListed(n);
+  (root || document).querySelectorAll('[data-board-link]').forEach(a => { a.hidden = !on; });
+  if (on) { const m = document.getElementById('boardNoindex'); if (m) m.remove(); }
+  return n;
+}
+if (typeof window !== 'undefined') { window.leaderboardListed = leaderboardListed; window.gateLeaderboardLinks = gateLeaderboardLinks; }
+
 // Build the caller's OWN board row from data they already own, or null if they
 // don't have enough to be ranked (need a bodyweight AND a positive total → DOTS).
 // The public board's total (20 Nov): the best estimate of each competition lift, today's rules; a variation's
