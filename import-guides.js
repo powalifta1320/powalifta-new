@@ -24,7 +24,7 @@ var ImportGuides = (function () {
         'A log, one row per set or one row per exercise with Set 1, Set 2 … across, becomes the lifter\'s history: e1RM, PRs and the charts.',
         'A program, exercises down and weeks across or a week / day / exercise table, opens in the program check. Nothing is saved until you say.',
         'A client list becomes invites. You pick who, as many as you have room for.',
-        'Dates in either order, kg or lb, RPE, RIR, % and "3x5 @8" are read the way you write them.'
+        'Dates in either order, kg or lbs, RPE, RIR, % and "3x5 @8" are read the way you write them.'
       ] },
     { id: 'trainheroic', name: 'TrainHeroic', title: 'Coming from TrainHeroic',
       lead: 'Your athlete list comes out of TrainHeroic. Training history comes out through each athlete, and programs don\'t come out at all, so they come in as PDFs or screenshots.',
@@ -94,7 +94,7 @@ var ImportGuides = (function () {
         { what: 'Programs and your client list', how: 'No export. Take screenshots of a routine, and invite your clients by link.', src: 'official', where: 'Hevy Coach help centre', date: 'Oct 2023' }
       ],
       does: [
-        'Hevy\'s workout CSV comes in as it is: warm-ups left out, kg or lb from the file, RPE where they logged one.',
+        'Hevy\'s workout CSV comes in as it is: warm-ups left out, kg or lbs from the file, RPE where they logged one.',
         'Screenshots of a routine come in through Bring a program in.'
       ],
       lifterSteps: 'In Hevy: Profile → Settings → Export & Import Data → Export Data → Export Workouts. Send me the file.' }

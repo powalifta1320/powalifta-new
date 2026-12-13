@@ -366,12 +366,13 @@ group('data export');
       { id: 'l1', athleteId: 'ath1', lift: 'squat', variant: 'Competition', weight: 150, reps: 3, rpe: 8, e1rm: 170.4, date: '2026-06-01', note: 'crisp' },
       { id: 'l2', athleteId: 'ath1', lift: 'accessory', exerciseName: 'Bicep Curls', variant: '', weight: 20, reps: 12, rpe: 9, e1rm: 0, date: '2026-06-02', note: '' },
       { id: 'l3', athleteId: 'other', lift: 'bench', variant: 'Competition', weight: 100, reps: 5, rpe: 8, e1rm: 124, date: '2026-06-01', note: '' },
+      { id: 'l4', athleteId: 'ath1', lift: 'deadlift', variant: 'Competition', weight: 180, reps: 5, rpe: 0, e1rm: 0, e1rmComp: 0, date: '2026-06-03', note: '' },
     ];
     s.bodyweight = [{ id: 'bw1', athleteId: 'ath1', date: '2026-06-01', weight: 84 }];
   });
   const payload = buildExportPayload();
   test('payload account id matches user', () => eq(payload.account.id, 'ath1'));
-  test('only the athlete\'s own logs are exported', () => eq(payload.workoutLogs.length, 2));
+  test('only the athlete\'s own logs are exported', () => eq(payload.workoutLogs.length, 3));
   test('bodyweight included for athlete', () => eq(payload.bodyweight.length, 1));
 
   const csv = _logsToCsv();
@@ -383,6 +384,21 @@ group('data export');
   });
   test('weights exported in kg (150), not converted', () => assert(lines.some(l => l.indexOf(',squat,Competition,150,') >= 0)));
   test('foreign athlete logs excluded from CSV', () => assert(!csv.includes('2026-06-01,bench')));
+  // D40: a set logged without an RPE writes an empty cell (it wrote 0), and the importer reads the empty cell back as
+  // no RPE (no estimate), not RPE 8: the file goes round and comes back the same.
+  test('D40: no RPE is an empty cell, and it comes back as no RPE', () => {
+    const row = lines.find(l => l.indexOf('2026-06-03,deadlift') === 0);
+    eq(row, '2026-06-03,deadlift,Competition,180,5,,0,', 'empty rpe cell');
+    if (window.SwitchKit && SwitchKit.planHistoryImport) {
+      const back = SwitchKit.planHistoryImport(csv, { athleteId: 'ath1', unit: 'kg', today: '2026-07-01' });
+      const dl = back.logs.find(l => l.lift === 'deadlift');
+      assert(dl, 'the deadlift came back');
+      eq(dl.rpe, 0, 'no RPE, not 8'); eq(dl.e1rm, 0, 'no estimate'); eq(dl.e1rmComp, 0);
+      eq(back.logs.find(l => l.lift === 'squat').rpe, 8, 'a written RPE stays');
+      eq(back.noRpeCount, 1, 'the preview still says one set came without an RPE');
+      eq(SwitchKit.planHistoryImport(csv, { athleteId: 'ath1', unit: 'kg', noRpe: 8, today: '2026-07-01' }).logs.find(l => l.lift === 'deadlift').rpe, 8, 'unless the person picks one to assume');
+    }
+  });
   resetState();
 })();
 
@@ -3065,13 +3081,13 @@ test('escalating lifts → one event per new best, newest first', () => {
     _prL('4', 'squat', '2026-04-01', 220)
   ];
   const t = prTimeline(logs, 'A');
-  eq(t.length, 3);                 // 200, 210, 220
+  eq(t.length, 2);                 // 210, 220: the first 200 sets the line (D28), it is not a PR
   eq(t[0].date, '2026-04-01');     // newest first
   eq(t[0].e1rm, 220); eq(t[0].prev, 210); eq(t[0].jump, 10);
-  eq(t[2].prev, 0);                // first ever
+  eq(t[1].prev, 200);
 });
 test('limit caps the feed', () => {
-  const logs = [_prL('1','bench','2026-01-01',100), _prL('2','bench','2026-02-01',110), _prL('3','bench','2026-03-01',120)];
+  const logs = [_prL('1','bench','2026-01-01',100), _prL('2','bench','2026-02-01',110), _prL('3','bench','2026-03-01',120), _prL('4','bench','2026-04-01',130)];
   eq(prTimeline(logs, 'A', { limit: 2 }).length, 2);
 });
 test('ignores other athletes + non-positive e1RM', () => {
@@ -3107,7 +3123,136 @@ test('session + PR badges gate on counts', () => {
   eq(a.stats.totalSessions, 10);
   assert(a.badges.find(b => b.key === 'sessions-10').earned, '10 sessions earned');
   assert(!a.badges.find(b => b.key === 'sessions-50').earned, '50 not yet');
-  assert(a.badges.find(b => b.key === 'first-pr').earned, 'first PR from the first log');
+  assert(!a.badges.find(b => b.key === 'first-pr').earned, 'the same 200 every time: no PR (the first log is not one, D28)');
+});
+
+group('D29: pounds are written "lbs"');
+test('unitWord: every stored or parsed spelling reads "lbs" or "kg"', () => {
+  ['lb', 'lbs', 'LB', ' lbs ', 'pound', 'pounds'].forEach(u => eq(unitWord(u), 'lbs', u));
+  ['kg', 'KG', '', null, undefined, 'kilos'].forEach(u => eq(unitWord(u), 'kg', String(u)));
+});
+test('the parsers still read lb and lbs; the text they write back says lbs and reads back the same', () => {
+  const a = parsePrescription('3x5 315 lb', 'kg'), b = parsePrescription('3x5 315 lbs', 'kg');
+  const kgOf = (r) => Math.round(((r && (r.kg != null ? r.kg : r.weight)) || 0) * 10) / 10;
+  eq(kgOf(a) > 0, true, 'lb reads'); eq(kgOf(a), kgOf(b), 'lbs reads the same');
+  const sets = gridParseCell('3x5 315lbs @8', null, 'squat', null);
+  const back = gridParseCell(gridCellText({ sets }), null, 'squat', null);
+  eq(Math.round(back[0].weight * 100), Math.round(sets[0].weight * 100), '"lbs" round-trips');
+});
+
+group('D42: the public board is listed from 10 lifters');
+test('leaderboardListed: 10 or more; anything unread is not listed (fail closed)', () => {
+  eq(leaderboardListed(10), true); eq(leaderboardListed(240), true);
+  eq(leaderboardListed(9), false); eq(leaderboardListed(0), false);
+  eq(leaderboardListed(null), false, 'the count could not be read'); eq(leaderboardListed(undefined), false); eq(leaderboardListed(NaN), false); eq(leaderboardListed('12'), false);
+});
+
+group('D30: Find a coach lists coaches with a bio who said yes');
+test('coachListedInDirectory: the switch on, a bio, not hidden; a row from before the migration is not listed', () => {
+  eq(coachListedInDirectory({ bio: 'Raw coach.', directoryListed: true }), true, 'mapped row');
+  eq(coachListedInDirectory({ bio: 'Raw coach.', directory_listed: true }), true, 'database row');
+  eq(coachListedInDirectory({ bio: 'Raw coach.', directoryListed: false }), false, 'switch off');
+  eq(coachListedInDirectory({ bio: 'Raw coach.' }), false, 'no column yet (before the migration): not listed');
+  eq(coachListedInDirectory({ bio: '   ', directoryListed: true }), false, 'blank bio');
+  eq(coachListedInDirectory({ bio: '', directoryListed: true }), false, 'no bio');
+  eq(coachListedInDirectory({ bio: 'x', directory_listed: true, directory_hidden: true }), false, 'hidden by the admin');
+  eq(coachListedInDirectory(null), false);
+});
+
+group('D34: a coached lifter swaps an accessory for the day');
+const _d34Day = () => ({ id: 'd1', name: 'Day 1', exercises: [
+  { id: 'sq', lift: 'squat', variant: 'Competition', exerciseName: '', sets: [{ id: 's1', weight: 150, reps: 5, rpe: 7 }] },
+  { id: 'lp', lift: 'pull', variant: '', exerciseName: 'Lat Pulldown', note: 'slow down', sets: [
+    { id: 'a1', weight: 60, reps: 10, rpe: 8, tempo: '3-1-1' }, { id: 'a2', weight: 60, reps: 10, rpe: 8, pct: null, weightHi: 65 }] }
+] });
+test('accSwapApply: the accessory becomes the pick for the day, every other set field kept, the swap recorded', () => {
+  const d = _d34Day();
+  const r = accSwapApply(d, 'lp', { lift: 'pull', name: 'Cable Row' }, { date: '2026-12-13', at: '2026-12-13T10:00:00.000Z' });
+  eq(r && r.exId, 'lp'); const ex = d.exercises[1];
+  eq(ex.exerciseName, 'Cable Row'); eq(ex.lift, 'pull'); eq(ex.note, 'slow down', 'the coach\'s cue stays');
+  eq(ex.sets[0].weight, 0, 'load by feel until carried'); eq(ex.sets[0].reps, 10); eq(ex.sets[0].rpe, 8); eq(ex.sets[0].tempo, '3-1-1', 'set fields carried');
+  eq(ex.swap.kind, 'acc'); eq(ex.swap.from, 'Lat Pulldown'); eq(ex.swap.fromLift, 'pull'); eq(ex.swap.on, '2026-12-13'); eq(ex.swap.at, '2026-12-13T10:00:00.000Z');
+  const sw = exSwap(ex);
+  eq(sw.kind, 'acc'); eq(sw.from, 'Lat Pulldown'); eq(sw.to, 'Cable Row'); eq(sw.undoable, true);
+  eq(swapLine(ex), 'Swapped lat pulldown for cable row', 'what the coach reads');
+  const w = exAsWritten(ex);
+  eq(w.exerciseName, 'Lat Pulldown'); eq(w.sets[0].weight, 60); eq(w.sets[1].weightHi, 65); eq(w.swap, undefined, 'the coach\'s program as written');
+  eq(ex.exerciseName, 'Cable Row', 'exAsWritten is a copy');
+  eq(dayAsWritten(d).exercises[1].exerciseName, 'Lat Pulldown');
+});
+test('never a main lift, never for one, never cardio, never once a set is logged', () => {
+  eq(accSwapApply(_d34Day(), 'sq', { lift: 'pull', name: 'Cable Row' }), null, 'the squat is not an accessory');
+  eq(accSwapApply(_d34Day(), 'lp', { lift: 'squat', variant: 'Paused', name: '' }), null, 'not for a main lift');
+  eq(accSwapApply(_d34Day(), 'lp', { lift: 'cardio', name: 'Rowing' }), null, 'not for cardio');
+  const d = _d34Day(); d.exercises[1].sets[0].completed = true;
+  eq(accSwapApply(d, 'lp', { lift: 'pull', name: 'Cable Row' }), null, 'a set is logged');
+  eq(canAccSwap(_d34Day().exercises[1]), true); eq(canAccSwap(_d34Day().exercises[0]), false);
+});
+test('Undo puts it back as written; a second swap keeps the first as written; back to the written one is the undo', () => {
+  const d = _d34Day();
+  accSwapApply(d, 'lp', { lift: 'pull', name: 'Cable Row' });
+  d.exercises[1].sets[0].weight = 55; d.exercises[1].sets[0].seed = 'last';
+  accSwapApply(d, 'lp', { lift: 'pull', name: 'Seated Row' });
+  eq(d.exercises[1].swap.from, 'Lat Pulldown', 'still swapped from what the coach wrote');
+  eq(swapUndo(d, 'lp'), true);
+  const ex = d.exercises[1];
+  eq(ex.exerciseName, 'Lat Pulldown'); eq(ex.sets[0].weight, 60); eq(ex.sets[1].weightHi, 65); eq(ex.sets[0].seed, undefined); eq(ex.swap, undefined);
+  const d2 = _d34Day();
+  accSwapApply(d2, 'lp', { lift: 'pull', name: 'Cable Row' });
+  eq(accSwapApply(d2, 'lp', { lift: 'pull', name: 'lat pulldown' }).undone, true, 'picking the written one undoes');
+  eq(d2.exercises[1].swap, undefined);
+  const d3 = _d34Day();
+  accSwapApply(d3, 'lp', { lift: 'pull', name: 'Cable Row' });
+  d3.exercises[1].sets[0].completed = true;
+  eq(exSwap(d3.exercises[1]).undoable, false, 'logged: no Undo'); eq(swapUndo(d3, 'lp'), false);
+});
+test('sessionSwapLine says the accessory swap beside a variation', () => {
+  const d = _d34Day();
+  swapApply(d, 'sq', 'Pin', { stepKg: 2.5, date: '2026-12-13' });
+  accSwapApply(d, 'lp', { lift: 'pull', name: 'Cable Row' }, { date: '2026-12-13' });
+  d.exercises[1].sets[0].completed = true; d.exercises[1].sets[0].completedAt = '2026-12-13T10:00:00Z';
+  const prog = { weeks: [{ days: [d] }] };
+  eq(sessionSwapLine(prog, '2026-12-13'), 'Swapped for pin squat; lat pulldown for cable row');
+  const only = _d34Day(); accSwapApply(only, 'lp', { lift: 'pull', name: 'Cable Row' }); only.exercises[1].sets[0].completed = true; only.exercises[1].sets[0].completedAt = '2026-12-13T09:00:00Z';
+  eq(sessionSwapLine({ weeks: [{ days: [only] }] }, '2026-12-13'), 'Swapped lat pulldown for cable row');
+});
+
+group('D28: a first estimate is not a PR');
+test('e1rmMoment: first / pr / nothing, one rule', () => {
+  eq(e1rmMoment(0, 120), 'first'); eq(e1rmMoment(null, 120), 'first'); eq(e1rmMoment(-Infinity, 120), 'first');
+  eq(e1rmMoment(120, 125), 'pr'); eq(e1rmMoment(120, 120.04), ''); eq(e1rmMoment(120, 110), '');
+  eq(e1rmMoment(0, 0), ''); eq(e1rmMoment(100, NaN), '');
+});
+test('Train, Progress, Career and Wrapped agree on a lift\'s first day and the day that beats it', () => {
+  resetState();
+  // Day one: squat worked up through three sets (each beats the one before); day two beats day one once.
+  seed({ workoutLogs: [
+    { id: 'd1a', athleteId: 'a1', lift: 'squat', variant: 'Competition', weight: 140, reps: 5, rpe: 7, e1rmComp: 170, date: '2026-11-02' },
+    { id: 'd1b', athleteId: 'a1', lift: 'squat', variant: 'Competition', weight: 150, reps: 5, rpe: 8, e1rmComp: 187, date: '2026-11-02' },
+    { id: 'd1c', athleteId: 'a1', lift: 'squat', variant: 'Competition', weight: 130, reps: 5, rpe: 6, e1rmComp: 155, date: '2026-11-02' },
+    { id: 'd2a', athleteId: 'a1', lift: 'squat', variant: 'Competition', weight: 155, reps: 5, rpe: 8, e1rmComp: 193, date: '2026-11-09' },
+    { id: 'd2p', athleteId: 'a1', lift: 'squat', variant: 'Paused', weight: 150, reps: 5, rpe: 8, e1rmComp: 200, date: '2026-11-09' },
+  ] });
+  const L = (id) => Store.get().workoutLogs.find(l => l.id === id);
+  const only = Store.get().workoutLogs.slice();
+  Store.set(Object.assign(defaultStore(), { workoutLogs: only.slice(0, 1) }));
+  eq(e1rmMomentNow('a1', L('d1a')), 'first', 'day one, the first set as it is logged: a new estimated max');
+  Store.set(Object.assign(defaultStore(), { workoutLogs: only }));
+  eq(e1rmMomentNow('a1', L('d1b')), 'first', 'day one, a heavier set: still the first estimate, not a PR');
+  eq(e1rmMomentNow('a1', L('d1c')), '', 'day one, a back-off: nothing new');
+  eq(['d1a', 'd1b', 'd1c'].some(id => isNewBestNow('a1', L(id)) || isPRForLog('a1', L(id))), false, 'no PR on day one, either rule');
+  eq(e1rmMomentNow('a1', L('d2a')), 'pr', 'day two beats day one: the PR');
+  eq(isPRForLog('a1', L('d2a')), true);
+  eq(e1rmMomentNow('a1', L('d2p')), '', 'a variation never is');
+  const logs = Store.get().workoutLogs;
+  eq(prTimeline(logs, 'a1').length, 1, 'Progress: one PR');
+  const w = liftingWrap(logs, [], 'a1', { year: 2026, month: 10 });
+  eq(w.prs, 1, 'Wrapped: one PR');
+  if (typeof Career !== 'undefined' && Career.careerEvents) {
+    const c = Career.careerEvents('a1', Store.get(), { today: '2026-12-01' });
+    eq(c.events.filter(e => e.kind === 'pr').length, 1, 'Career: one PR');
+  }
+  resetState();
 });
 
 group('e1RM trend');
@@ -3856,7 +4001,7 @@ test('set fields: grid cells round-trip through the parse', () => {
   });
   _sfUnit('lbs', () => {
     const sets = gridParseCell('3x5 315lb @8 + chains 40lb', null, 'squat', null);
-    eq(gridCellText({ sets }), '3x5 315lb @8 + chains 40lb');
+    eq(gridCellText({ sets }), '3x5 315lbs @8 + chains 40lbs');   // D29: written "lbs", read back the same
   });
 });
 test('set fields: what the lifter reads, once', () => {
@@ -3976,7 +4121,7 @@ test('prescriptions: load x reps is a load, the limits refuse, an odd one is mar
   });
   _sfUnit('lbs', () => {
     assert(gridReadCell('3x5 1400lb', null, 'squat', null).sets === null, 'over 1,320 lb refused');
-    const r = gridReadCell('315x5', null, 'squat', null); eq(r.sets.length, 1); eq(gridCellText({ sets: r.sets }), '1x5 315lb');
+    const r = gridReadCell('315x5', null, 'squat', null); eq(r.sets.length, 1); eq(gridCellText({ sets: r.sets }), '1x5 315lbs');
   });
 });
 test('prescriptions: every form the grid writes reads back as written (REV-C02)', () => {
@@ -4152,7 +4297,7 @@ test('switch kit: a Strong export (semicolons, lb, warm-ups, no RPE)', () => {
   const r = SK.planHistoryImport(csv, { athleteId: 'a1', unit: 'lb', today: SK_TODAY });
   eq(r.kind, 'logs'); eq(r.format, 'Strong'); eq(r.logs.length, 3); eq(r.skipped.length, 2);
   eq(r.skippedBy['Warm-up set'], 1); eq(r.skippedBy['Cardio or a timed set'], 1);
-  close(r.logs[0].weight, 142.88, 0.01); eq(r.logs[0].rpe, 8); eq(r.logs[1].rpe, 8); eq(r.noRpeCount, 1);
+  close(r.logs[0].weight, 142.88, 0.01); eq(r.logs[0].rpe, 8); eq(r.logs[1].rpe, 0, 'D40: no RPE comes in as none'); eq(r.noRpeCount, 1);
   eq(r.logs[2].lift, 'bench'); eq(r.logs[2].note, 'grindy, slow'); eq(r.range.from, '2025-01-06'); eq(r.range.to, '2025-01-08'); eq(r.sessions, 2);
   eq(r.logs.every(l => l.source === 'import' && /^i1-[0-9a-f]{16}-\d+$/.test(l.importKey)), true);
   eq(SK.planHistoryImport(csv, { athleteId: 'a1', unit: 'lb', noRpe: 10, today: SK_TODAY }).logs[1].rpe, 10);
@@ -4617,7 +4762,7 @@ test('imports: effort as coaches write it in a log: @8, RPE 8.5, 2 RIR, a range,
   const a = IC.analyse(imTable(csv));
   eq(a.fields[4], 'rpe');
   const r = SwitchKit.planHistoryRows(IC.bodyRows(a), IC.historyMap(a), { athleteId: 'a1', today: IM_TODAY });
-  eq(r.logs.map(l => l.rpe).join(','), '8,8.5,8,8,8'); eq(r.noRpeCount, 1);
+  eq(r.logs.map(l => l.rpe).join(','), '8,8.5,8,8,0'); eq(r.noRpeCount, 1);   // D40: the empty Row cell is no RPE
   eq(IC.effort('@8').rpe, 8); eq(IC.effort('RPE 8.5').rpe, 8.5); eq(IC.effort('2 RIR').rpe, 8); eq(IC.effort('RIR 1-2').rpe, 8);
   eq(IC.effort('7-8').rpe, 7); eq(IC.effort('7-8').rpeHi, 8); eq(IC.effort('0.75', { pctColumn: true }).pct, 75); eq(IC.effort('75%').pct, 75);
   eq(IC.effort('3x5 @8').sets, 3); eq(IC.effort('3x5 @8').reps, 5); eq(IC.effort('easy').rpe, null);
@@ -5465,12 +5610,12 @@ test('scoring: non-IPF federations (SPF is Southern Powerlifting, not IPF) score
 });
 test('team: the loads read in each lifter-s own unit, not the coach-s', () => {
   const lbMax = 405 * KG_PER_LB;
-  eq(teamLoadText(teamLoadKg(80, lbMax, 'lbs'), 'lbs'), '325 lb');
-  eq(teamLoadText(teamLoadKg(77, lbMax, 'lbs'), 'lbs'), '310 lb');
+  eq(teamLoadText(teamLoadKg(80, lbMax, 'lbs'), 'lbs'), '325 lbs');
+  eq(teamLoadText(teamLoadKg(77, lbMax, 'lbs'), 'lbs'), '310 lbs');
   eq(teamLoadText(teamLoadKg(80, 180, 'kg'), 'kg'), '145 kg');
   eq(teamLoadText(0, 'kg'), '');
   const mx = teamLoadsMatrix(_tmMaster(1), 'mw1', 'mw1d1', [{ athleteId: 'l', name: 'Lou', unit: 'lbs', maxes: { squat: lbMax }, program: null }]);
-  eq(mx.rows[0].unit, 'lbs'); eq(teamLoadText(mx.rows[0].cells[0].kg, mx.rows[0].unit).slice(-2), 'lb');
+  eq(mx.rows[0].unit, 'lbs'); eq(teamLoadText(mx.rows[0].cells[0].kg, mx.rows[0].unit).slice(-3), 'lbs');
 });
 test('team: a push carries the block-s dates (team-s for a new or replaced block; a linked one keeps its own)', () => {
   const master = _tmMaster(2);
@@ -6016,8 +6161,8 @@ test('lb: plans are computed in kg and shown in the viewer-s unit', () => {
   const kgPlan = MP.attemptPlans({ squat: 230 })[1];
   eq(kgPlan.lifts.squat[2].kg, 230, 'the load stays kg whatever the unit');
   eq(MP.loadText(230, 'kg'), '230 kg'); eq(MP.loadText(207.5, 'kg'), '207.5 kg');
-  eq(MP.loadText(230, 'lbs'), '507.1 lb', 'one place, like kgToDisplay');
-  eq(MP.loadText(672.5, 'lbs', 0), '1483 lb', 'a total in whole pounds');
+  eq(MP.loadText(230, 'lbs'), '507.1 lbs', 'one place, like kgToDisplay');
+  eq(MP.loadText(672.5, 'lbs', 0), '1483 lbs', 'a total in whole pounds');
   eq(MP.loadNum(100, 'lbs'), 220.5); eq(MP.loadNum(100, 'kg'), 100);
   eq(MP.inputKg('460', 'lbs'), 207.5, 'a pound figure lands on the 2.5 kg plates');
   eq(MP.inputKg('457.5', 'lbs'), 207.5, 'and round-trips');
@@ -7448,7 +7593,7 @@ test('intakeLines: the About lines in order, empty answers left out', () => {
   const x = CX.intakeLines({ yearsLifting: '<1', days: ['Mon', 'Fri'], weightClass: '63kg', meet: { name: 'Spring Open', date: '2027-03-06' }, injuries: { note: 'old wrist thing' }, notes: 'Early shifts' }, { today: CT });
   eq(x.map(l => l.k + ':' + l.v).join(' | '), 'Bodyweight:63 class | Training:Under a year · 2 days (Mon, Fri) | Injuries:“old wrist thing” | Next meet:Spring Open · 6 Mar 2027 | Notes:Early shifts');
   const lb = CX.intakeLines({ best: { squat: { kg: 100, reps: 1 } }, bodyweightKg: 90 }, { unit: 'lbs' });
-  eq(lb.map(l => l.v).join(' | '), 'S 220×1 | 198.4 lb', 'in lb when the coach uses lb');
+  eq(lb.map(l => l.v).join(' | '), 'S 220×1 | 198.4 lbs', 'in lb when the coach uses lb');
 });
 test('demo seeds: a package each, three periods paid before the next due date', () => {
   const D = (n) => { const d = new Date(Date.UTC(2026, 9, 27) - n * 864e5); return d.toISOString().slice(0, 10); };
@@ -7698,7 +7843,7 @@ group('Ask AI: the roster, asked');
       assert(/^\*\*Omar Haddad\*\*\n- /.test(o) && /e1RM total \d+ kg/.test(o) && /State Open in 20 days, 93 kg/.test(o), o);
     });
     test('pounds when the coach uses pounds', () => {
-      assert(/\+2\.4 lb over the 93 kg class/.test(ask("Who's over their class?", { unit: 'lb' })), 'the gap in lb');
+      assert(/\+2\.4 lbs over the 93 kg class/.test(ask("Who's over their class?", { unit: 'lb' })), 'the gap in lb');
       assert(/e1RM total \d+ lb/.test(ask("How's Omar doing?", { unit: 'lb' })), 'the total in lb');
     });
     test('not a roster question: nothing', () => {
@@ -8288,11 +8433,12 @@ test('PRs only when they beat the best before (the first time sets the bar)', ()
   eq(prs[0].detail, 'e1RM 128 kg (+3) · 102.5 kg × 5');
   eq(C.hero.prs, 1); eq(C.hero.sessions, 5); eq(C.hero.firstDate, '2026-01-05');
 });
-test('a variant counts for e1RM (competition equivalent), never as a rep PR', () => {
-  const C = CVK({ workoutLogs: [CVL('v1', '2026-02-02', 'squat', 100, 5, 8), CVL('v2', '2026-02-04', 'squat', 95, 5, 8, 'Paused'), CVL('v3', '2026-02-06', 'squat', 100, 3, 8, 'Paused')] });
+test('a variant is never a PR, e1RM or rep (D28: the same rule as Train, 20 Nov)', () => {
+  const C = CVK({ workoutLogs: [CVL('v1', '2026-02-02', 'squat', 100, 5, 8), CVL('v2', '2026-02-04', 'squat', 95, 5, 8, 'Paused'), CVL('v3', '2026-02-06', 'squat', 100, 3, 8, 'Paused'),
+    CVL('v4', '2026-02-09', 'squat', 102.5, 5, 8)] });
   const prs = C.events.filter(e => e.kind === 'pr');
-  eq(prs.length, 1, 'paused 95×5 is a bigger e1RM than 100×5 (×1.07); the paused triple is no rep PR');
-  eq(prs[0].date, '2026-02-04'); eq(prs[0].reps.length, 0); assert(prs[0].e1, 'an e1RM PR');
+  eq(prs.length, 1, 'paused 95×5 is a bigger e1RM than 100×5 (×1.07), but a guess: no PR; the competition 102.5×5 is');
+  eq(prs[0].date, '2026-02-09'); assert(prs[0].e1, 'an e1RM PR'); eq(prs[0].e1.fromKg, calcE1RM(100, 5, 8), 'from the competition best, not the paused guess');
 });
 test('same day: one event per lift, with the single, triple and five that day', () => {
   const C = CVK({ workoutLogs: [
@@ -8341,7 +8487,7 @@ test('weight-class moves between meets, up or down', () => {
   eq(cl[3].detail, 'From 93 kg · C'); eq(cl[3].direction, 'down'); eq(cl[3].date, '2024-03-01'); eq(cl[0].direction, null);
   const iMeet = C.events.findIndex(e => e.kind === 'meet' && e.title === 'C'), iCls = C.events.indexOf(cl[3]);
   assert(iMeet >= 0 && iMeet < iCls, 'the meet, then the class it moved to');
-  eq(Career.classOf('120+ kg').text, '120+ kg'); eq(Career.classOf('74,5').text, '74.5 kg'); eq(Career.classOf('198 lb').text, '198 lb'); eq(Career.classOf(''), null);
+  eq(Career.classOf('120+ kg').text, '120+ kg'); eq(Career.classOf('74,5').text, '74.5 kg'); eq(Career.classOf('198 lb').text, '198 lbs'); eq(Career.classOf(''), null);
 });
 test('blocks: finished ones, with what the e1RM total did in them', () => {
   const B = { id: 'b1', athleteId: 'cv-a', name: 'Strength Block', startedOn: '2026-03-16', endedOn: '2026-04-06', stats: { sets: 60, done: 57, sessions: 9 } };
@@ -10884,7 +11030,7 @@ group('data scale (index, memos, snapshot)');
   // The plain filter isPRForLog always was: the reference the index has to agree with.
   const prRef = (logs, aid, log) => {
     const earlier = logs.filter(l => l.athleteId === aid && l.lift === log.lift && l.id !== log.id && (l.date < log.date || (l.date === log.date && l.id < log.id)));
-    if (!earlier.length) return false;
+    if (!earlier.some(l => l.date < log.date)) return false;   // the lift's first day sets the line (D28)
     return log.e1rmComp > Math.max(...earlier.map(l => l.e1rmComp)) + 0.05;
   };
   let seed = 7;
@@ -12117,7 +12263,7 @@ group('the meet on the weigh-in (app.js meetWeighLine)');
     eq(L({ days: 56, cls: 83, bw: 89, slope: -0.8 }).verdict, 'on pace', 'eight weeks, 6 over, losing 0.8: the trend gets there');
   });
   test('pounds: the gap and the pace in pounds, the class by its kg name; nothing to say without a class, a weigh-in or a date', () => {
-    eq(meetWeighLine({ days: 23, cls: 83, bw: 84.6, slope: 0, unit: 'lbs' }).text, 'Meet in 23 days · 3.5 lb over 83 kg · 1.1 lb a week gets there');
+    eq(meetWeighLine({ days: 23, cls: 83, bw: 84.6, slope: 0, unit: 'lbs' }).text, 'Meet in 23 days · 3.5 lbs over 83 kg · 1.1 lbs a week gets there');
     eq(L({ days: 23, cls: 0, bw: 84 }), null); eq(L({ days: 23, cls: 83, bw: 0 }), null); eq(L({ days: null, cls: 83, bw: 84 }), null);
   });
   test('a trend needs a week: at least 4 weigh-ins over 7 mornings (two a day apart are water)', () => {
@@ -12652,7 +12798,7 @@ test('deskSettingsLines: each section\'s state in one line, its purpose when the
   const E = deskSettingsLines({ questions: [], rules: 0, brand: {}, pro: false, invites: 0, report: null, mfa: null, theme: 'light', unit: 'lbs', compact: true });
   eq(E.checkins, 'No questions yet'); eq(E.rules, 'No rules yet'); eq(E.brand, 'Your name and colour, with Pro'); eq(E.athletes, 'No open invites');
   eq(E.notify, 'Pushes and emails you get', 'no schedule known: what it is for'); eq(E.security, 'Password and two-factor', 'two-factor not read yet');
-  eq(E.prefs, 'Light · lb · compact rows'); eq(E.market, 'Sell your templates'); eq(E.week, 'The hours your roster needs');
+  eq(E.prefs, 'Light · lbs · compact rows'); eq(E.market, 'Sell your templates'); eq(E.week, 'The hours your roster needs');
   eq(deskSettingsLines({ brand: {}, pro: true }).brand, 'Off: your lifters see POWALIFTA');
   eq(deskSettingsLines({ brand: { color: '#2ec5ff' } }).brand, 'Blue', 'a colour alone');
   eq(deskSettingsLines({ brand: { logo: 'x' } }).brand, 'Logo');

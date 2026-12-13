@@ -876,7 +876,7 @@
             <label class="mx-f" for="calcR"><span>Reps</span><input id="calcR" type="number" value="5" min="1" max="20" step="1" inputmode="numeric"></label>
             <span class="mx-x" aria-hidden="true">@</span>
             <label class="mx-f" for="calcRpe"><span>RPE</span><input id="calcRpe" type="number" value="8" min="6" max="10" step="0.5" inputmode="decimal"></label>
-            <div class="mx-unit" role="group" aria-label="Unit"><button type="button" id="calcKg" class="active" aria-pressed="true">kg</button><button type="button" id="calcLb" aria-pressed="false">lb</button></div>
+            <div class="mx-unit" role="group" aria-label="Unit"><button type="button" id="calcKg" class="active" aria-pressed="true">kg</button><button type="button" id="calcLb" aria-pressed="false">lbs</button></div>
           </div>
           <div class="mx-k">Estimated max (e1RM)</div>
           <div class="mx-n" aria-live="polite"><span id="calcOut">228</span><small id="calcOutUnit">kg</small></div>
@@ -1630,7 +1630,7 @@ function sendWelcomeEmail(email, name, type) {
       const ps = plates(total, cfg);
       const loaded = cfg.bar + cfg.collar * 2 + ps.reduce((a, b) => a + b, 0) * 2;
       $('calcBar').textContent = ps.length
-        ? 'On the bar: ' + ps.join(', ') + ' a side (' + loaded.toLocaleString() + ' ' + unit + (cfg.collar ? ' with collars' : '') + ').'
+        ? 'On the bar: ' + ps.join(', ') + ' a side (' + loaded.toLocaleString() + ' ' + (unit === 'lb' ? 'lbs' : unit) + (cfg.collar ? ' with collars' : '') + ').'
         : '';
     }
 
@@ -1644,7 +1644,7 @@ function sendWelcomeEmail(email, name, type) {
       const step = unit === 'kg' ? 2.5 : 5;
       const att = [['Opener', 0.91], ['Second', 0.96], ['Third', 1.01]];
       $('calcAttempts').innerHTML = att.map(a =>
-        '<span class="mx-a">' + a[0] + ' <b>' + round(max * a[1], step).toLocaleString() + '&nbsp;' + unit + '</b></span>'
+        '<span class="mx-a">' + a[0] + ' <b>' + round(max * a[1], step).toLocaleString() + '&nbsp;' + (unit === 'lb' ? 'lbs' : unit) + '</b></span>'
       ).join('');
     }
 
@@ -1654,7 +1654,7 @@ function sendWelcomeEmail(email, name, type) {
       const w = parseFloat(wEl.value);
       if (w) wEl.value = conv(w);
       unit = u;
-      $('calcOutUnit').textContent = u;
+      $('calcOutUnit').textContent = u === 'lb' ? 'lbs' : u;
       $('calcKg').classList.toggle('active', u === 'kg'); $('calcKg').setAttribute('aria-pressed', u === 'kg' ? 'true' : 'false');
       $('calcLb').classList.toggle('active', u === 'lb'); $('calcLb').setAttribute('aria-pressed', u === 'lb' ? 'true' : 'false');
       recalc(true);
@@ -1666,7 +1666,7 @@ function sendWelcomeEmail(email, name, type) {
     // --- Share ---
     $('calcShare').addEventListener('click', async () => {
       const max = $('calcOut').textContent;
-      const text = 'My estimated 1RM: ' + max + ' ' + unit + ' (' + wEl.value + '×' + rEl.value + ' @ RPE ' + rpeEl.value + ') · calculated at powalifta.com';
+      const text = 'My estimated 1RM: ' + max + ' ' + (unit === 'lb' ? 'lbs' : unit) + ' (' + wEl.value + '×' + rEl.value + ' @ RPE ' + rpeEl.value + ') · calculated at powalifta.com';
       const label = $('calcShare').firstChild;
       try {
         if (navigator.share) { await navigator.share({ text: text, url: 'https://www.powalifta.com/' }); return; }

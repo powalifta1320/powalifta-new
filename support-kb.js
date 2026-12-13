@@ -703,7 +703,7 @@ window.POWA_SUPPORT_KB = [
  },
  {
   "id": "units-kg-lb",
-  "q": "How do I switch between kg and lb?",
+  "q": "How do I switch between kg and lbs?",
   "t": [
    "change units",
    "kg",
@@ -713,7 +713,7 @@ window.POWA_SUPPORT_KB = [
    "pounds",
    "switch to pounds"
   ],
-  "a": "Go to You → Units. Tapping the row flips between kg and lb and the app reloads so every screen shows the new unit. Your data is stored in kg underneath, so nothing is lost when you switch."
+  "a": "Go to You → Units. Tapping the row flips between kg and lbs and the app reloads so every screen shows the new unit. Your data is stored in kg underneath, so nothing is lost when you switch."
  },
  {
   "id": "leaderboard-opt-in",
@@ -783,7 +783,7 @@ window.POWA_SUPPORT_KB = [
    "first meet",
    "how long have i been lifting"
   ],
-  "a": "Open **You** → **Career**. At the top: your e1RM total, when you started and how many meets, then your best meet total, years lifting and sessions. Under it, every year, newest first: your meets (total, placing, class, federation and the three lifts), a move up or down a weight class, your finished blocks with what they did to your e1RM total, and milestones (your first session, the 50th, 100th, 250th and 500th, your e1RM total past every 50 kg or 100 lb). Each year's PRs sit in one card, a row per lift with how many and how far it went; **Show all** lists every one. A PR counts when it beats your best before it: a new e1RM (paused and tempo work count as their competition equivalent) or a heavier single, triple or five on the competition lift. Meets from before POWALIFTA come in from OpenPowerlifting (Progress → PRs → Meets). If you have a coach, they see the same record, read-only."
+  "a": "Open **You** → **Career**. At the top: your e1RM total, when you started and how many meets, then your best meet total, years lifting and sessions. Under it, every year, newest first: your meets (total, placing, class, federation and the three lifts), a move up or down a weight class, your finished blocks with what they did to your e1RM total, and milestones (your first session, the 50th, 100th, 250th and 500th, your e1RM total past every 50 kg or 100 lbs). Each year's PRs sit in one card, a row per lift with how many and how far it went; **Show all** lists every one. A PR counts when it beats your best before it: a new e1RM (paused and tempo work count as their competition equivalent) or a heavier single, triple or five on the competition lift. Meets from before POWALIFTA come in from OpenPowerlifting (Progress → PRs → Meets). If you have a coach, they see the same record, read-only."
  },
  {
   "id": "import-history",
@@ -1118,7 +1118,7 @@ window.POWA_SUPPORT_KB = [
    "plates my gym has",
    "which plates"
   ],
-  "a": "Yes. Go to You → Plates (or tap any weight to open Plate math, then Your gym's plates) and tap off every plate your gym doesn't have, such as the red 25s or the 1.25s. Plate math, the bar pictures, warm-ups and load jumps then use only the plates you have, and plate milestones count 20s when there are no 25s. You can pick a 20 kg or 15 kg bar (45 or 35 lb) there too; it's saved on this device."
+  "a": "Yes. Go to You → Plates (or tap any weight to open Plate math, then Your gym's plates) and tap off every plate your gym doesn't have, such as the red 25s or the 1.25s. Plate math, the bar pictures, warm-ups and load jumps then use only the plates you have, and plate milestones count 20s when there are no 25s. You can pick a 20 kg or 15 kg bar (45 or 35 lbs) there too; it's saved on this device."
  },
  {
   "id": "export-data",
@@ -1158,7 +1158,7 @@ window.POWA_SUPPORT_KB = [
    "switch from spreadsheet",
    "import history"
   ],
-  "a": "Coaches: on a laptop, click a lifter on Lifters and choose Import their history, or press ⌘K and choose Import history…; on the phone, You → Your data → Bring your coaching in, then pick the lifter. Choose a file (a CSV, an Excel or Google Sheets workbook, an .ods, a .zip of CSVs or a .json export) or paste the cells; a workbook asks which tab. One row per set works best (date, exercise, weight, reps, RPE if you have it), and so does a row per exercise with Set 1, Set 2 … across. Exports from Strong, Hevy and FitNotes work as they are, so does a written log (\"2 Mar 2026\" then \"Squat 180x5 @8\"), and a block written like a program is kept as a past block. Columns it can't place get a dropdown, and it remembers your choices for the next file like it. Before anything is saved you see the sets it read, the first few as they'll be saved, the rows it left out and why, the dates and the PRs it makes; set kg or lb, day or month first, and the RPE to assume for sets without one. Importing the same file twice adds nothing, and Undo (or importing the same file again → Remove) takes an import back out. A lifter not on your roster yet can bring it in themselves: Progress → Tools → Import history.",
+  "a": "Coaches: on a laptop, click a lifter on Lifters and choose Import their history, or press ⌘K and choose Import history…; on the phone, You → Your data → Bring your coaching in, then pick the lifter. Choose a file (a CSV, an Excel or Google Sheets workbook, an .ods, a .zip of CSVs or a .json export) or paste the cells; a workbook asks which tab. One row per set works best (date, exercise, weight, reps, RPE if you have it), and so does a row per exercise with Set 1, Set 2 … across. Exports from Strong, Hevy and FitNotes work as they are, so does a written log (\"2 Mar 2026\" then \"Squat 180x5 @8\"), and a block written like a program is kept as a past block. Columns it can't place get a dropdown, and it remembers your choices for the next file like it. Before anything is saved you see the sets it read, the first few as they'll be saved, the rows it left out and why, the dates and the PRs it makes; set kg or lbs, day or month first, and the RPE to assume for sets without one. Importing the same file twice adds nothing, and Undo (or importing the same file again → Remove) takes an import back out. A lifter not on your roster yet can bring it in themselves: Progress → Tools → Import history.",
   "app": "Coaches: You → Your data → Bring your coaching in, then pick the lifter. Choose a file (a CSV, an Excel or Google Sheets workbook, an .ods, a .zip of CSVs or a .json export) or paste the cells; a workbook asks which tab. One row per set works best (date, exercise, weight, reps, RPE if you have it), and so does a row per exercise with Set 1, Set 2 … across. Exports from Strong, Hevy and FitNotes work as they are, and a block written like a program is kept as a past block. Columns it can't place get a dropdown, and it remembers your choices. Before anything is saved you see the sets it read, the rows it left out and why, the dates and the PRs it makes. Importing the same file twice adds nothing, and Undo takes an import back out. A lifter not on your roster yet can bring it in themselves: Progress → Tools → Import history."
  },
  {
@@ -2045,8 +2045,8 @@ window.POWA_SUPPORT_KB = [
    "workbook",
    "xlsx"
   ],
-  "a": "Bring the whole workbook: in Google Sheets, File → Download → Microsoft Excel (.xlsx); in Excel, choose the .xlsx itself (saving as CSV keeps only the tab that's open). Then open **Bring your coaching in** (Settings → Your data, or ⌘K on a laptop), choose it and pick the tab. A log (a row per set, or Set 1, Set 2 … across a row) becomes a lifter's history with e1RM and PRs; a program grid (exercises down, weeks across) or a week / day / exercise table opens in the program check; a client list becomes invites. Dates in either order, kg or lb, RPE, RIR, % and \"3x5 @8\" are read the way you write them, and Excel's dates and % cells come through as dates and %. Save an old .xls or a Numbers file as .xlsx first. You can also paste the cells straight in.",
-  "app": "Bring the whole workbook: in Google Sheets, File → Download → Microsoft Excel (.xlsx); in Excel, choose the .xlsx itself (saving as CSV keeps only the tab that's open). Then open You → Your data → **Bring your coaching in**, choose it and pick the tab. A log becomes a lifter's history with e1RM and PRs; a program grid or a week / day / exercise table opens in the program check; a client list becomes invites. Dates in either order, kg or lb, RPE, RIR, % and \"3x5 @8\" are read the way you write them. Save an old .xls or a Numbers file as .xlsx first."
+  "a": "Bring the whole workbook: in Google Sheets, File → Download → Microsoft Excel (.xlsx); in Excel, choose the .xlsx itself (saving as CSV keeps only the tab that's open). Then open **Bring your coaching in** (Settings → Your data, or ⌘K on a laptop), choose it and pick the tab. A log (a row per set, or Set 1, Set 2 … across a row) becomes a lifter's history with e1RM and PRs; a program grid (exercises down, weeks across) or a week / day / exercise table opens in the program check; a client list becomes invites. Dates in either order, kg or lbs, RPE, RIR, % and \"3x5 @8\" are read the way you write them, and Excel's dates and % cells come through as dates and %. Save an old .xls or a Numbers file as .xlsx first. You can also paste the cells straight in.",
+  "app": "Bring the whole workbook: in Google Sheets, File → Download → Microsoft Excel (.xlsx); in Excel, choose the .xlsx itself (saving as CSV keeps only the tab that's open). Then open You → Your data → **Bring your coaching in**, choose it and pick the tab. A log becomes a lifter's history with e1RM and PRs; a program grid or a week / day / exercise table opens in the program check; a client list becomes invites. Dates in either order, kg or lbs, RPE, RIR, % and \"3x5 @8\" are read the way you write them. Save an old .xls or a Numbers file as .xlsx first."
  },
  {
   "id": "switch-from-trainheroic",
@@ -2124,7 +2124,7 @@ window.POWA_SUPPORT_KB = [
    "hevy workouts",
    "leaving hevy"
   ],
-  "a": "Hevy Coach has no export on the coach side, but each client can export from the Hevy app (Hevy's help pages): Profile → Settings → Export & Import Data → Export Data → Export Workouts. They send you the CSV (bring it in under **Bring your coaching in**, or Import their history from their page) or import it themselves in POWALIFTA (You → Your data → Import your training history). Hevy's CSV is read as it is: warm-ups left out, kg or lb from the file, RPE where they logged one. Routines don't export: screenshots come in through **Bring a program in**."
+  "a": "Hevy Coach has no export on the coach side, but each client can export from the Hevy app (Hevy's help pages): Profile → Settings → Export & Import Data → Export Data → Export Workouts. They send you the CSV (bring it in under **Bring your coaching in**, or Import their history from their page) or import it themselves in POWALIFTA (You → Your data → Import your training history). Hevy's CSV is read as it is: warm-ups left out, kg or lbs from the file, RPE where they logged one. Routines don't export: screenshots come in through **Bring a program in**."
  },
  {
   "id": "coach-delete-program",

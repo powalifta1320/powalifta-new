@@ -328,7 +328,7 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
   if (await inp.count()) {
     await inp.fill('What is my total?'); await p.locator('.ai-panel .ai-send').click(); await p.waitForTimeout(2500);
     const ans = (await p.locator('.ai-panel').innerText()).replace(/\n+/g, ' | ');
-    ok('item 8: Ask AI answers a pounds lifter in lb', / lb\b/.test(ans) && !/\d kg\b/.test(ans.split('What is my total?')[1] || ''), (ans.split('What is my total?')[1] || ans).slice(0, 200));
+    ok('item 8: Ask AI answers a pounds lifter in lbs (D29)', / lbs\b/.test(ans) && !/\d kg\b/.test(ans.split('What is my total?')[1] || ''), (ans.split('What is my total?')[1] || ans).slice(0, 200));
   } else ok('item 8: Ask AI panel found', false);
   await p.context().close();
 }

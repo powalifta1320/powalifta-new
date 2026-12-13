@@ -912,7 +912,7 @@
   // The changes between two copies of a block's weeks, in the coach's words: "Bench week 3: 155 → 145 kg", "Week 2
   // published", "Week 2: days moved". Pure. → [string]
   function blockChanges(before, after) {
-    var out = [], u = typeof getUnit === 'function' && getUnit() === 'lbs' ? 'lb' : 'kg';
+    var out = [], u = typeof getUnit === 'function' && getUnit() === 'lbs' ? 'lbs' : 'kg';
     var show = function (kg) { return typeof kgToDisplay === 'function' ? kgToDisplay(kg) : kg; };
     (after || []).forEach(function (w, wi) {
       var b = (before || [])[wi]; if (!b) { out.push('Week ' + (w.number || wi + 1) + ' added'); return; }

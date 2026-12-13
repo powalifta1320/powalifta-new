@@ -456,13 +456,15 @@ with checks(n, migration, applied) as (values
                   and not has_column_privilege('authenticated', 'public.program_sales', 'checkout_email', 'select')
                   and exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'program_sale_holds' and policyname = 'program_sale_holds_admin')
              else false end),
-  (109, 'migration-meet-corrections-2026-12-13.sql  (editable meet attempts: a self-coached lifter plans their own attempts; a finished meet''s called attempt corrected through "Edit results"; after row 44)',
-        to_regprocedure('public.meet_plan_is_mine(uuid)') is not null
-        and to_regprocedure('public.correct_meet_day_attempt(uuid, uuid, text, integer, numeric, text)') is not null
-        and has_function_privilege('authenticated', 'public.correct_meet_day_attempt(uuid, uuid, text, integer, numeric, text)', 'execute')
-        and not has_function_privilege('anon', 'public.correct_meet_day_attempt(uuid, uuid, text, integer, numeric, text)', 'execute')
-        and exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = 'meets_attempt_plan_guard'
-          and p.prosrc like '%meet_plan_is_mine%')),
+  (107, 'migration-lifter-decisions-2026-12-13.sql  (Find a coach lists only coaches with a bio who turned on Show me in Find a coach: profiles.directory_listed; D30; after row 15)',
+        -- CASE: a database without the column or the function reads false, not an error
+        case when exists (select 1 from information_schema.columns
+                           where table_schema = 'public' and table_name = 'profiles' and column_name = 'directory_listed')
+               and to_regprocedure('public.list_public_coaches()') is not null
+             then coalesce(position('directory_listed' in pg_get_function_result(to_regprocedure('public.list_public_coaches()'))) > 0, false)
+                  and has_function_privilege('anon', 'public.list_public_coaches()', 'execute')
+                  and has_column_privilege('authenticated', 'public.profiles', 'directory_listed', 'update')
+             else false end),
   (108, 'migration-referrals-2026-12-13.sql  (D11: the admin checks each referral and approves each reward before any plan is given; the referrer reads first names and states only; after the two referral files and the payments file)',
         case when to_regprocedure('public.admin_referrals()') is not null and to_regprocedure('public.my_referral_status()') is not null
              then exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'referrals' and column_name = 'review_status')
@@ -474,6 +476,13 @@ with checks(n, migration, applied) as (values
                   and not has_function_privilege('anon', 'public.my_referral_status()', 'execute')
                   and not has_function_privilege('authenticated', 'public.powa_referral_facts()', 'execute')
              else false end),
+  (109, 'migration-meet-corrections-2026-12-13.sql  (editable meet attempts: a self-coached lifter plans their own attempts; a finished meet''s called attempt corrected through "Edit results"; after row 44)',
+        to_regprocedure('public.meet_plan_is_mine(uuid)') is not null
+        and to_regprocedure('public.correct_meet_day_attempt(uuid, uuid, text, integer, numeric, text)') is not null
+        and has_function_privilege('authenticated', 'public.correct_meet_day_attempt(uuid, uuid, text, integer, numeric, text)', 'execute')
+        and not has_function_privilege('anon', 'public.correct_meet_day_attempt(uuid, uuid, text, integer, numeric, text)', 'execute')
+        and exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = 'meets_attempt_plan_guard'
+          and p.prosrc like '%meet_plan_is_mine%')),
   (111, 'migration-apple-sandbox-grants-2026-12-13.sql  (D8: which coach plans came from a free Apple test purchase; apple-iap writes it, admins read it; then row 60 again)',
         case when to_regclass('public.apple_sandbox_grants') is not null
              then exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'apple_sandbox_grants' and policyname = 'apple_sandbox_grants_select')

@@ -289,7 +289,7 @@ var MeetDay = (function () {
     var f = Math.pow(10, decimals == null ? 1 : decimals);
     return Math.round(v / KG_PER_LB_ * f) / f;
   }
-  function unitWord(unit) { return isLb(unit) ? 'lb' : 'kg'; }
+  function unitWord(unit) { return isLb(unit) ? 'lbs' : 'kg'; }
   function loadText(kg, unit, decimals) { return loadNum(kg, unit, decimals) + ' ' + unitWord(unit); }
   // A typed attempt (in the viewer's unit) → kg: on 0.5 kg in kg (records go up in 0.5), on the
   // 2.5 kg plates in lb (a pound figure never lands on a legal bar by itself). null when not a number.

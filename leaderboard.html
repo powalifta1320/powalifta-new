@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- iPhone app: tag the document as native before first paint (same snippet as athlete.html). -->
 <script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}}catch(e){}})();</script>
+<!-- D42: not for search engines while the board has fewer than 10 lifters. Put in by script (not written in the page),
+     so a crawler that renders the page also sees app.js gateLeaderboardLinks take it out once the board has 10. -->
+<script>(function(){var m=document.createElement('meta');m.name='robots';m.content='noindex';m.id='boardNoindex';document.head.appendChild(m);})();</script>
 <title>DOTS Leaderboard: Powerlifting Totals Ranked | POWALIFTA</title>
 <meta name="theme-color" content="#0b0b0c">
 <meta name="description" content="The opt-in POWALIFTA leaderboard. See where your competition-equivalent total and DOTS stack up against lifters worldwide. Publish your numbers, or just browse.">
@@ -69,7 +72,7 @@
       <span class="lb-count" id="lbCount"></span>
       <div class="lb-seg lb-units" role="group" aria-label="Weights in">
         <button class="lb-unit-btn" type="button" data-unit="kg">kg</button>
-        <button class="lb-unit-btn" type="button" data-unit="lbs">lb</button>
+        <button class="lb-unit-btn" type="button" data-unit="lbs">lbs</button>
       </div>
     </div>
 
@@ -166,6 +169,7 @@ bootstrap(null, async () => {
   _lbUser = getCurrentUser();
   renderCta();
   renderBoard();
+  gateLeaderboardLinks();   // D42: the noindex goes once the board has 10 lifters
 }, { staticPublic: true });
 </script>
 </body>

@@ -368,7 +368,8 @@
 <script src="program-shelf.js"></script><!-- PROGRAM SHELF: the fixed programs a solo lifter starts from, and the checker every program passes (window.PowaShelf) -->
 <script src="block-dna.js"></script><!-- BLOCK DNA: a solo lifter's block review when a block ends (Train's Block complete card; window.BlockDNA) -->
 <script src="lifter-daily.js"></script><!-- LIFTER DAILY: the day's pure rules: carry a set forward, the session's ending, next week from this one (window.LifterDaily) -->
-<script src="solo-builder.js"></script><!-- SOLO BUILDER: the phone builder's rules: set box limits, - / + steps, next week from this one (window.SoloBuilder) -->
+<script src="solo-builder.js"></script>
+<script src="drag-reorder.js"></script><!-- D37: press-and-hold drag to reorder (window.DragReorder; pure maths in test/drag-reorder.test.mjs) --><!-- SOLO BUILDER: the phone builder's rules: set box limits, - / + steps, next week from this one (window.SoloBuilder) -->
 <script src="lifter-home.js"></script><!-- HOME: the lifter's desk on a laptop only (LifterHome: #tab-home, #pane-home); never on a phone or in the app -->
 <script src="lifter-side.js"></script><!-- THE SIDEBAR on a laptop: folds to a rail, opens under the pointer, the pin; Settings as a place (LifterSide); never on a phone or in the app -->
 <script src="train-like.js"></script><!-- TRAIN LIKE: featured lifters, the demo lifter, the coached note (window.TrainLike) -->
@@ -667,7 +668,7 @@ bootstrap('athlete', () => {
   // Plate modal explanation (bar weight depends on unit)
   document.querySelectorAll('#plateModal p').forEach(p => {
     if (p.textContent.includes('Per side breakdown')) {
-      p.textContent = 'Per side breakdown for a ' + (u === 'lbs' ? '45 lb' : '20 kg') + ' bar.';
+      p.textContent = 'Per side breakdown for a ' + (u === 'lbs' ? '45 lbs' : '20 kg') + ' bar.';
     }
   });
   // Goals modal hint
@@ -2005,7 +2006,9 @@ function rateLoggedSet(a, rpe) {
   try { hapticTick(); } catch (e) {}
   const fresh = (getCurrentDay() || { day: { exercises: [] } }).day.exercises.find(e => e.id === a.exId);
   const nextSmart = fresh ? planSmartNext(fresh, a.si, r) : null;
-  if (log && MAIN_LIFTS.includes(log.lift) && isNewBestNow(user.id, log)) showPRToast(log.lift, log.e1rmComp, log);
+  const moment = log && MAIN_LIFTS.includes(log.lift) ? e1rmMomentNow(user.id, log) : '';
+  if (moment === 'pr') showPRToast(log.lift, log.e1rmComp, log);
+  else if (moment === 'first' && Math.round(kgToDisplay(log.e1rmComp)) > 0) toast('RPE ' + r + ' · new estimated max ' + Math.round(kgToDisplay(log.e1rmComp)) + ' ' + unitLabel());
   else toast('RPE ' + r + (nextSmart ? ' · next set ' + (nextSmart.dir === 'down' ? 'lighter, ' : nextSmart.dir === 'up' ? 'heavier, ' : '') + formatWeight(nextSmart.kg) : ''));
   renderToday();
 }
@@ -3456,7 +3459,7 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
   tb.appendChild(el('h3', {}, exTitleOf(ex)));
   const meta = [];
   // SWAP AN EXERCISE (app.js swapApply): a swap says so on its own line under the head (not twice up here).
-  const swp = isMain ? exSwap(ex) : null;
+  const swp = exSwap(ex);   // a variation of a main lift, or (D34) an accessory swapped for another
   const swpShow = !!(swp && (swp.to !== swp.from || swp.src != null));
   // A variant is "a squat variation"; the competition lift needs no label (its name says it).
   if (isMain) { if (!swpShow && multiplierFor(ex.lift, ex.variant) !== 1) meta.push(LIFT_LABELS[ex.lift] + ' variation'); }
@@ -3704,6 +3707,8 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
     const own = prog.coachId === user.id;
     const open = ex.sets.some(setOpen);
     if (own && doneCount === 0 && !isCardio) more.push({ label: 'Replace exercise', icon: swapIconSvg(), onClick: () => setTimeout(() => replaceExercise(ex.id), 260) });
+    // D34: in the coach's program, an accessory can be swapped for another for today, before any of it is logged.
+    if (!own && canAccSwap(ex)) more.push({ label: 'Swap for another exercise', icon: swapIconSvg(), onClick: () => setTimeout(() => openAccSwapSheet(ex.id), 260) });
     if (open) more.push({ label: 'Skip this exercise', icon: ICONS.x, onClick: () => skipExercise(ex.id, true) });
     else if (ex.sets.some(st => st.skipped && !st.completed)) more.push({ label: 'Bring it back', icon: ICONS.plus, onClick: () => skipExercise(ex.id, false) });
     if (own && doneCount === 0) more.push({ label: 'Remove from this session', icon: ICONS.trash, danger: true, onClick: () => removeExerciseToday(ex.id) });
@@ -3861,6 +3866,42 @@ function undoSwap(exId) {
   toast('Back to ' + variantName(ex0.lift, back));
 }
 window.undoSwap = undoSwap;
+// D34: a coached lifter's accessory, swapped for another for today (app.js accSwapApply). The library without the big
+// three or cardio; the pick's loads start from the lifter's own last sets of it (carryFor), as Replace does; the coach's
+// program keeps the exercise as written and sees "Swapped lat pulldown for cable row". Undo in the toast and on the card
+// while nothing of it is logged. Saved like any change to the session (persistProgram: the offline queue; the demo
+// writes nothing).
+function openAccSwapSheet(exId) {
+  const cur = getCurrentDay();
+  const ex = cur && cur.day.exercises.find(e => e.id === exId);
+  if (!ex || !canAccSwap(ex)) return;
+  openAddExerciseSheet((it) => doAccSwap(exId, it), { accessoryOnly: true, title: 'Swap ' + exTitleOf(ex),
+    sub: 'For today only. Your coach sees the swap; their program keeps ' + exTitleOf(exAsWritten(ex)) + '.' });
+}
+window.openAccSwapSheet = openAccSwapSheet;
+function doAccSwap(exId, it) {
+  const cur = getCurrentDay(), prog = getProgram();
+  if (!cur || !prog || !it) return;
+  let res = null;
+  Store.update(s => { const d = _swapDay(s, cur); if (d) res = accSwapApply(d, exId, { lift: it.lift, name: it.name || it.title }, { date: getSessionDate() }); });
+  if (!res) { toast('That one can\'t be swapped in'); return; }
+  if (!res.undone) {
+    // The new exercise's loads from the lifter's own last sets of it (a seeded number is the app's: st.seed).
+    const now = getCurrentDay(), ex = now && now.day.exercises.find(x => x.id === exId);
+    if (ex) {
+      const seeds = ex.sets.map((st, si) => carryFor(ex, si));
+      Store.update(s => { const d = _swapDay(s, cur), e = d && d.exercises.find(x => x.id === exId); if (e) e.sets.forEach((st, si) => { const c = seeds[si]; if (c && !st.completed) { st.weight = c.kg; st.seed = c.from; } }); });
+    }
+  }
+  _swapForget(exId);
+  persistProgram(prog.id);
+  renderToday();
+  hapticTap('LIGHT');
+  const ex1 = (getCurrentDay() || { day: { exercises: [] } }).day.exercises.find(x => x.id === exId);
+  if (res.undone) { toast('Back to ' + exTitleOf(ex1 || {})); return; }
+  toastAction('Swapped for ' + exTitleOf(ex1 || {}), 'Undo', () => undoSwap(exId));
+}
+window.doAccSwap = doAccSwap;
 
 function openExerciseDetail(exId) {
   const find = () => { const c = getCurrentDay(); return c ? c.day.exercises.find(e => e.id === exId) : null; };
@@ -4725,12 +4766,15 @@ window.startLogSession = startLogSession;
 function openAddExerciseSheet(onPick, opts) {
   opts = opts || {};
   const multi = !!opts.multi;
-  const items = SoloStart.exerciseChoices({ variants: { squat: variantsFor('squat'), bench: variantsFor('bench'), deadlift: variantsFor('deadlift') }, accessories: ACCESSORY_EXERCISES, cardio: CARDIO_TYPES });
+  // opts.accessoryOnly (D34, swapping an accessory): no squat, bench or deadlift, no cardio; opts.title / opts.sub.
+  const notMain = (it) => !opts.accessoryOnly || (!MAIN_LIFTS.includes(it.lift) && it.lift !== 'cardio');
+  const items = SoloStart.exerciseChoices({ variants: { squat: variantsFor('squat'), bench: variantsFor('bench'), deadlift: variantsFor('deadlift') }, accessories: ACCESSORY_EXERCISES, cardio: CARDIO_TYPES }).filter(notMain);
   // opts.multi (the builder): tap rows to tick several, then one Add; opts.recent: what the program already uses,
   // listed first while the box is empty; opts.onDone(list). Without multi, one tap picks (Train).
   const picked = [];
   const keyOf = (it) => it.lift + '|' + (it.variant || '') + '|' + String(it.name || '').toLowerCase();
-  uiSheet(multi ? 'Add exercises' : 'Add exercise', (sheet, close) => {
+  uiSheet(opts.title || (multi ? 'Add exercises' : 'Add exercise'), (sheet, close) => {
+    if (opts.sub) sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, opts.sub));
     const q = el('input', { type: 'search', class: 'aex-q', placeholder: 'Find or type an exercise', 'aria-label': 'Find or type an exercise', autocomplete: 'off', autocapitalize: 'words', spellcheck: 'false', enterkeyhint: 'done' });
     sheet.appendChild(q);
     const host = el('div', { class: 'aex-list' });
@@ -4758,7 +4802,7 @@ function openAddExerciseSheet(onPick, opts) {
       if (!String(text).trim() && opts.recent && opts.recent.length) {
         hits = opts.recent.map(r => Object.assign({}, r, { group: 'In your program' })).concat(hits);
       }
-      return hits;
+      return hits.filter(notMain);
     };
     const paint = () => {
       const hits = hitsFor(q.value);
@@ -5469,7 +5513,9 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
       // Your first bodyweight bench, a 1.5× squat… (relative, so fair to every size)
       bwm = newBwMilestone(prevBest, newLogObj.weight, latestBodyweight(user.id), ex.lift, getSexPref());
     }
-    const isPR = MAIN_LIFTS.includes(ex.lift) && newLogObj && isNewBestNow(user.id, newLogObj);
+    // D28: the lift's first estimate is a new estimated max, said in the toast; a PR (the moment) beats an earlier one.
+    const moment = MAIN_LIFTS.includes(ex.lift) && newLogObj ? e1rmMomentNow(user.id, newLogObj) : '';
+    const isPR = moment === 'pr';
     // A heavier single than ever (competition lift): a PR attempt, or a near-max one (RPE 9+), so
     // a light opener single at RPE 6 never claims to be a max.
     const singlePR = MAIN_LIFTS.includes(ex.lift) && newLogObj && Number(newLogObj.reps) === 1 &&
@@ -5491,7 +5537,10 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
     } else {
       const e1Now = rated && Number(set.weight) > 0 ? calcE1RM(set.weight, set.reps, actualRpe) : 0;
       // WALK2-F6: no estimate text without a real one (an unloaded accessory said "Logged · e1RM 0 kg").
+      const nextTxt = nextSmart ? 'next set ' + (nextSmart.dir === 'down' ? 'lighter, ' : nextSmart.dir === 'up' ? 'heavier, ' : '') + formatWeight(nextSmart.kg) : '';
+      const firstTxt = moment === 'first' && Math.round(kgToDisplay(newLogObj.e1rmComp)) > 0 ? 'New estimated max ' + Math.round(kgToDisplay(newLogObj.e1rmComp)) + ' ' + unitLabel() : '';
       const msg = ex.lift === 'cardio' || !rated ? 'Logged'
+        : firstTxt ? [firstTxt, nextTxt].filter(Boolean).join(' · ')
         : nextSmart ? 'Logged · next set ' + (nextSmart.dir === 'down' ? 'lighter, ' : nextSmart.dir === 'up' ? 'heavier, ' : '') + formatWeight(nextSmart.kg)
         : Math.round(kgToDisplay(e1Now)) > 0 ? 'Logged · e1RM ' + Math.round(kgToDisplay(e1Now)) + ' ' + unitLabel() : 'Logged';
       // In a coached plan, the set can go straight to the coach from the toast.
@@ -8557,7 +8606,7 @@ function openPlateSheet(kg) {
     sheet.appendChild(vis); sheet.appendChild(chips);
     const seg = el('div', { class: 'ui-seg pm-barseg', role: 'radiogroup', 'aria-label': 'Bar' });
     const syncSeg = () => seg.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.bar === plateBar));
-    [['standard', lbs ? '45 lb bar' : '20 kg bar'], ['womens', lbs ? '35 lb bar' : '15 kg bar']].forEach(([k, label]) => {
+    [['standard', lbs ? '45 lbs bar' : '20 kg bar'], ['womens', lbs ? '35 lbs bar' : '15 kg bar']].forEach(([k, label]) => {
       const b = el('button', { type: 'button', role: 'radio', 'data-bar': k, class: plateBar === k ? 'on' : '' }, label);
       b.addEventListener('click', () => { plateBar = k; setGymBar(k); syncSeg(); paint(); });
       seg.appendChild(b);
@@ -9808,11 +9857,14 @@ function _impBuild(text, unit) {
     const reps = parseInt(get('reps'), 10);
     let rpe = parseFloat(get('rpe'));
     if (!isFinite(rpe) && get('rir') !== '') { const rir = parseFloat(get('rir')); if (isFinite(rir)) rpe = 10 - rir; }
-    if (!isFinite(rpe)) rpe = 8; // sensible default when a sheet omits RPE
+    // D40: an empty RPE cell (or the 0 older exports wrote) is a set logged without one: no RPE, no estimate. A sheet
+    // with no RPE or RIR column at all still takes RPE 8, as before.
+    const effortCol = map.rpe != null || map.rir != null;
+    if (!isFinite(rpe) || rpe === 0) rpe = effortCol ? 0 : 8;
 
     if (!isFinite(wNum) || wNum <= 0) { result.skipped.push({ row: rowNo, reason: 'invalid weight' }); continue; }
     if (!isFinite(reps) || reps < 1) { result.skipped.push({ row: rowNo, reason: 'invalid reps' }); continue; }
-    if (rpe < 1 || rpe > 10) { result.skipped.push({ row: rowNo, reason: 'RPE out of range' }); continue; }
+    if (rpe !== 0 && (rpe < 1 || rpe > 10)) { result.skipped.push({ row: rowNo, reason: 'RPE out of range' }); continue; }
 
     const liftRaw = get('lift');
     const main = _impNormLift(liftRaw);
@@ -9847,7 +9899,7 @@ function ensureImportModal() {
         '</label>' +
         '<div class="form-group" style="margin:0">' +
           '<label style="font-size:11px">Weights are in</label>' +
-          '<select id="impUnit" style="padding:6px 10px"><option value="kg">kg</option><option value="lbs">lb</option></select>' +
+          '<select id="impUnit" style="padding:6px 10px"><option value="kg">kg</option><option value="lbs">lbs</option></select>' +
         '</div>' +
       '</div>' +
       '<div class="form-group"><label>Data</label>' +
@@ -10732,7 +10784,9 @@ function renderSelfBuilder() {
   metaLine.appendChild(el('span', { class: 'sb-save', role: 'status', 'aria-live': 'polite' }));
   head.appendChild(metaLine);
   if (!blockOpen) {
-    const buildBtn = el('button', { class: 'btn btn-primary ui-btn-wide pb-goal', type: 'button' }, _sbSets.length ? 'Pick my next block' : 'Pick a program');   // the shelf sheet's words ("Pick your next block")
+    // D36: on an empty program (write my own) writing leads: the first day's Add exercise is the screen's crimson, and
+    // picking a written program is the quiet second choice. A finished block keeps Pick my next block as the crimson.
+    const buildBtn = el('button', { class: (_sbSets.length ? 'btn btn-primary' : 'btn ui-btn-soft') + ' ui-btn-wide pb-goal', type: 'button' }, _sbSets.length ? 'Pick my next block' : 'Pick a program');   // the shelf sheet's words ("Pick your next block")
     buildBtn.addEventListener('click', () => openSoloBlockSheet());
     head.appendChild(buildBtn);
   }
@@ -10769,6 +10823,65 @@ function renderSelfBuilder() {
   area.appendChild(builder);
   _sbPaintNav(navScroll);
   _sbPaintMain();
+  _sbDragAttach(area);
+}
+
+// D37 (the owner, 13 Dec: "esp since coaches might use ipad so we need build drag"): press and hold a grip and drag, a
+// finger, a mouse or a trackpad. Exercises move within a day and across the week's days; days move within the week.
+// DragReorder (drag-reorder.js) does the gesture; a drop is saved once through sbEdit (the truthful save line) and
+// only the days it touched are drawn again. Move up / down and Move to another day stay in the menus.
+const _SB_GRIP = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
+function _sbGrip(label) {
+  return el('button', { class: 'pb-grip', type: 'button', 'aria-label': label + ': hold and drag, or press Enter and use the arrow keys', 'aria-pressed': 'false', html: _SB_GRIP });
+}
+function _sbDragAttach(area) {
+  if (!window.DragReorder || area._sbDrag) return;
+  const tabBar = () => { const b = document.getElementById('bottomTabs'); return b && b.offsetParent ? b.getBoundingClientRect().height : 0; };
+  area._sbDrag = [
+    DragReorder.attach(area, {
+      handle: '.pb-ex .pb-grip', item: '.pb-ex', list: '.pb-day-body',
+      idOf: (e) => e.getAttribute('data-ex'), listIdOf: (L) => (L.closest('.pb-day') || L).getAttribute('data-day'),
+      nameOf: (e) => { const t = e.querySelector('.pb-ex-title'); return t ? t.firstChild ? t.firstChild.textContent : t.textContent : 'Exercise'; },
+      listName: (L) => { const n = L.closest('.pb-day') && L.closest('.pb-day').querySelector('.pb-day-name'); return n ? n.value : 'the day'; },
+      bottomInset: tabBar,
+      onDrop: (d) => sbDropEx(d.id, d.fromList, d.toList, d.toIndex, d.keyboard)
+    }),
+    DragReorder.attach(area, {
+      handle: '.pb-day-head .pb-grip', item: '.pb-day', list: '#sbMain', sameList: true,
+      idOf: (e) => e.getAttribute('data-day'), listIdOf: () => 'week',
+      nameOf: (e) => { const n = e.querySelector('.pb-day-name'); return n ? n.value : 'Day'; },
+      bottomInset: tabBar,
+      onDrop: (d) => sbDropDay(d.id, d.toIndex, d.keyboard)
+    })
+  ];
+}
+// A drop: one edit, one save, the touched days drawn again (the rest of the week stays as it is).
+function sbDropEx(exId, fromDayId, toDayId, toIndex, keyboard) {
+  let ok = false;
+  sbEdit(p => {
+    const g = sbFindEx(p, exId), to = sbFindDay(p, toDayId);
+    if (!g || !to) return;
+    const [x] = g.day.exercises.splice(g.ei, 1);
+    to.day.exercises.splice(Math.max(0, Math.min(to.day.exercises.length, toIndex)), 0, x);
+    ok = true;
+  });
+  if (!ok) { _sbPaintMain(); return; }
+  _sbPaintDay(fromDayId);
+  if (toDayId !== fromDayId) _sbPaintDay(toDayId);
+  if (keyboard) { const r = _sbExEl(exId), g = r && r.querySelector('.pb-grip'); if (g) g.focus(); }
+}
+function sbDropDay(dayId, toIndex, keyboard) {
+  let ok = false;
+  sbEdit(p => {
+    const g = sbFindDay(p, dayId);
+    if (!g) return;
+    const [d] = g.wk.days.splice(g.di, 1);
+    g.wk.days.splice(Math.max(0, Math.min(g.wk.days.length, toIndex)), 0, d);
+    _sbRenumberDays(g.wk);
+    ok = true;
+  });
+  _sbPaintMain();
+  if (ok && keyboard) { const c = _sbDayEl(dayId), g = c && c.querySelector('.pb-day-head .pb-grip'); if (g) g.focus(); }
 }
 
 // The week chips. The lit chip is always in view (WIDE-B10): the row keeps its scroll and moves only as far as
@@ -10869,6 +10982,7 @@ function buildSbDay(wk, wi, day, di) {
   const meta = el('div', { class: 'pb-day-meta' });
   idw.appendChild(meta);
   dayHead.appendChild(idw);
+  dayHead.appendChild(_sbGrip('Reorder ' + (day.name || 'day')));   // D37
   const dayMore = el('button', { class: 'ui-icon-btn', type: 'button', 'aria-label': 'Day options', html: UI_DOTS });
   dayMore.addEventListener('click', () => {
     const f = sbFindDay(_sbView(), day.id);
@@ -10890,12 +11004,22 @@ function buildSbDay(wk, wi, day, di) {
     dayBody.appendChild(el('div', { class: 'day-empty pb-rest' }, el('div', { class: 'pb-rest-title' }, 'Rest · No training')));
   }
   day.exercises.forEach((ex, ei) => dayBody.appendChild(buildSbExercise(_sbView(), wi, day, di, ex, ei)));
-  const addExBtn = el('button', { class: 'pb-add-ex2', type: 'button', onclick: () => sbOpenAddExercise(day.id) });
+  // D36: an empty program's first training day of the week on screen carries the one crimson Add exercise.
+  const lead = _sbLeadAddDay(wk) === day.id;
+  const addExBtn = el('button', { class: 'pb-add-ex2' + (lead ? ' is-lead' : ''), type: 'button', onclick: () => sbOpenAddExercise(day.id) });
   addExBtn.innerHTML = ICONS.plus + '<span>Add exercise</span>';
   dayBody.appendChild(addExBtn);
   dayCard.appendChild(dayBody);
   _sbFillDayMeta(meta, day);
   return dayCard;
+}
+// D36: the day whose Add exercise leads, or null: only while the whole program has no exercise, the first day of this
+// week that isn't a rest day.
+function _sbLeadAddDay(wk) {
+  const prog = _sbView();
+  if (!wk || prog.weeks.some(w => w.days.some(d => d.exercises.length))) return null;
+  const d = wk.days.find(x => !/\b(rest|off|recovery)\b/i.test(x.name || ''));
+  return d ? d.id : null;
 }
 function _sbFillDayMeta(meta, day) {
   meta.innerHTML = '';
@@ -10930,6 +11054,8 @@ function buildSbExercise(prog, wi, day, di, ex, ei) {
   // Open or fold redraws this exercise only.
   toggle.addEventListener('click', () => { if (openSet.has(ex.id)) openSet.delete(ex.id); else openSet.add(ex.id); _sbAutoOpen().delete(ex.id); _sbPaintEx(ex.id); });
   head.appendChild(toggle);
+  // D37: hold the grip and drag (DragReorder, attached once in renderSelfBuilder); Move up / down stay in the menu.
+  head.appendChild(_sbGrip('Reorder ' + (title || 'exercise')));
   const exMore = el('button', { class: 'ui-icon-btn pb-more', type: 'button', 'aria-label': 'Exercise options', html: UI_DOTS });
   exMore.addEventListener('click', () => {
     const f = sbFindEx(_sbView(), ex.id);
@@ -12120,7 +12246,9 @@ window.leaveMyCoach = leaveMyCoach;
 // coach accepts on their Roster tab (see DB.createCoachRequest / accept_coach_request).
 async function renderFindCoach(area) {
   const s = Store.get();
-  const coaches = (s.coaches || []).slice();
+  // D30: only coaches with a bio who switched on Show me in Find a coach (app.js coachListedInDirectory; the database's
+  // list_public_coaches applies the same rule once its migration runs; before it, nobody is listed and this says so).
+  const coaches = (s.coaches || []).filter(c => typeof coachListedInDirectory === 'function' ? coachListedInDirectory(c) : !!(c && String(c.bio || '').trim()));
 
   // Which coaches I've already pinged (so the button reads "Requested"). Real
   // mode only — demo has no request loop.
@@ -12159,7 +12287,8 @@ async function renderFindCoach(area) {
 
   // --- Directory
   if (!coaches.length) {
-    area.appendChild(el('div', { class: 'empty' }, el('h3', {}, 'No coaches listed yet'), el('p', {}, 'Check back soon, or use an invite code above.')));
+    area.appendChild(el('div', { class: 'empty' }, el('h3', {}, 'No coaches listed yet'),
+      el('p', {}, 'Coaches show here once they choose to. Have a coach already? Ask them for their invite code and enter it above. Training on your own works too: Program writes your blocks.')));
     return;
   }
   area.appendChild(el('h3', { class: 'prog-sec' }, 'Available coaches'));

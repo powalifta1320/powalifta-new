@@ -819,7 +819,7 @@ function _buildDemoData() {
     tiktok: 'demo.lifter',
     referralCode: 'DEMO42', referredByCode: null
   };
-  const coaches = [{ id: DC, name: 'Sam Ellis', email: 'coach@powalifta.com', bio: 'Raw powerlifting coach. Strength blocks, meet prep and first meets, every block written for the lifter in front of me. I read every session and answer within a day.', avatarUrl: null, countryCode: null, createdAt: Date.now() }];
+  const coaches = [{ id: DC, name: 'Sam Ellis', email: 'coach@powalifta.com', bio: 'Raw powerlifting coach. Strength blocks, meet prep and first meets, every block written for the lifter in front of me. I read every session and answer within a day.', avatarUrl: null, countryCode: null, directoryListed: true, createdAt: Date.now() }];   // D30: listed (a bio, and the switch on)
 
   // --- 16 weeks of logged history: Mon=squat, Wed=bench, Fri=deadlift ---
   const workoutLogs = [];
@@ -1794,6 +1794,9 @@ async function bootstrap(expectedType, onReady, opts) {
     countryCode: profile.country_code || null,
     instagram: profile.instagram || null,
     tiktok: profile.tiktok || null,
+    // D30: a coach is listed in Find a coach only with a bio and this switch on (profiles.directory_listed,
+    // migration-lifter-decisions-2026-12-13.sql); false until the coach turns it on, and before the migration runs.
+    directoryListed: profile.directory_listed === true,
     referralCode: profile.referral_code || null,
     referredByCode: profile.referred_by_code || null,
     // A coach's branding (migration-coach-brand-2026-10-22.sql); athletes see it only on Pro and up.
@@ -2550,7 +2553,12 @@ function displayToKg(val) {
   if (!isFinite(n)) return n;
   return getUnit() === 'kg' ? n : (n * KG_PER_LB);
 }
-function unitLabel() { return getUnit(); }
+// D29 (the owner, 13 Dec): pounds are written "lbs" wherever a person reads them. unitWord turns any spelling the
+// app stores or parses ('lb', 'lbs', 'pounds', 'kg') into the word shown: 'lbs' or 'kg'. Stored values, API fields
+// and the parsers' input are untouched (profiles.unit stays 'lb'; parsers read lb, lbs and pounds).
+function unitWord(u) { return /^(lbs?|pounds?)$/i.test(String(u == null ? '' : u).trim()) ? 'lbs' : 'kg'; }
+if (typeof window !== 'undefined') window.unitWord = unitWord;
+function unitLabel() { return unitWord(getUnit()); }
 // "145 kg" or "319.7 lbs"
 function formatWeight(kg, decimals) {
   const v = kgToDisplay(kg, decimals);
@@ -6774,7 +6782,7 @@ function _logsToCsv() {
     const liftCol = (l.lift && l.lift !== 'accessory') ? l.lift : (l.exerciseName || l.lift || '');
     rows.push(base.concat([
       l.date, liftCol, l.variant || '',
-      l.weight, l.reps, l.rpe, (l.e1rm != null ? Math.round(l.e1rm * 10) / 10 : ''), l.note || ''
+      l.weight, l.reps, (Number(l.rpe) > 0 ? l.rpe : ''), (l.e1rm != null ? Math.round(l.e1rm * 10) / 10 : ''), l.note || ''
     ]).map(_csvEscape).join(','));
   });
   return rows.join('\n');
@@ -6819,7 +6827,7 @@ function buildProgramCsv(program) {
   // Set fields after the notes, then one column per coach column, so the sheet reads back in.
   const sfDef = program && Array.isArray(program.weeks) ? programSetFields(program) : { on: [], cols: [] };
   const sfAny = sfDef.on.length > 0 || sfDef.cols.length > 0;
-  const unitTag = u === 'lbs' ? 'lb' : 'kg';
+  const unitTag = u === 'lbs' ? 'lbs' : 'kg';
   const sfCells = (st) => {
     if (!sfAny) return [];
     const f = setFieldsOf(st || {});
@@ -7717,11 +7725,16 @@ function ensureDeleteAccountModal() {
       // (LIFTER-27: only a coach can hold a coach plan, so a lifter isn't told about one.)
       (((typeof getCurrentUser === 'function' && getCurrentUser()) || {}).userType === 'athlete' ? '' :
       '<p class="text-xs" style="line-height:1.6;margin:0 0 12px;color:var(--text-3)">Pay for a coach plan through the App Store? Deleting the account doesn\'t cancel that subscription — cancel it in <a href="https://apps.apple.com/account/subscriptions" target="_blank" rel="noopener">Settings → Apple ID → Subscriptions</a>.</p>') +
+      // D31: the copy offered here is the full zip from Your data (SwitchKit.exportEverything): every set, program,
+      // past block, weigh-in, check-in and message. Without the kit (it failed to load), the JSON / CSV as before.
       '<p class="text-xs mb-8" style="color:var(--text-3)">Want a copy of your data first?</p>' +
-      '<div class="flex gap-8 mb-16">' +
-        '<button class="btn btn-block btn-ghost" onclick="exportMyData(\'json\')">Export JSON</button>' +
-        '<button class="btn btn-block btn-ghost" onclick="exportMyData(\'csv\')">Export CSV</button>' +
-      '</div>' +
+      (window.SwitchKit && typeof SwitchKit.exportEverything === 'function'
+        ? '<div class="mb-16"><button class="btn btn-block btn-ghost" id="delAcctZip" type="button" onclick="SwitchKit.exportEverything(this)">Download everything</button>' +
+          '<p class="text-xs" style="margin:6px 0 0;color:var(--text-3);line-height:1.5">A zip of CSV files: every set, program, past block, weigh-in, check-in and message.</p></div>'
+        : '<div class="flex gap-8 mb-16">' +
+            '<button class="btn btn-block btn-ghost" onclick="exportMyData(\'json\')">Export JSON</button>' +
+            '<button class="btn btn-block btn-ghost" onclick="exportMyData(\'csv\')">Export CSV</button>' +
+          '</div>') +
       '<label class="block text-xs mb-4" style="color:var(--text-3)">Type <strong style="color:var(--red);letter-spacing:0.1em">DELETE</strong> to confirm</label>' +
       '<input type="text" id="delAcctInput" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="DELETE" oninput="onDelAcctInput()" style="width:100%">' +
       '<div id="delAcctError" class="text-xs mt-8" style="color:var(--red);line-height:1.5"></div>' +
@@ -7959,6 +7972,8 @@ function exercisesFor(lift) { return ACCESSORY_EXERCISES[lift] || []; }
 const _SWAP_FIELDS = ['weight', 'weightHi', 'plannedWeight', 'pct', 'pctHi'];
 // A variant as a coach says it in a sentence: "pin squat", "close grip bench", "pin press", "RDL".
 function variantName(lift, variant) {
+  // D34: an accessory's "variant" in a swap is the exercise's own name ("cable row").
+  if (lift && !MAIN_LIFTS.includes(lift)) return String(variant || '').trim().toLowerCase() || 'another exercise';
   const v = String(variant || 'Competition');
   if (/^rdl$/i.test(v)) return 'RDL';
   if (/^pin press$/i.test(v)) return 'pin press';
@@ -7999,7 +8014,18 @@ function _swapConv(f, lift, fromV, toV, stepKg) {
 // undoable: every carried set is still there and none of them is logged.
 function exSwap(ex) {
   const sw = ex && ex.swap;
-  if (!sw || typeof sw !== 'object' || !MAIN_LIFTS.includes(ex.lift)) return null;
+  if (!sw || typeof sw !== 'object') return null;
+  // D34: an accessory swapped for another exercise (accSwapApply): the same shape, from / to being exercise names,
+  // with kind 'acc', fromLift and at (when). In place only, so src is null.
+  if (sw.kind === 'acc') {
+    if (MAIN_LIFTS.includes(ex.lift)) return null;
+    const recs = Array.isArray(sw.sets) ? sw.sets.filter(r => r && Number.isInteger(r.at)) : [];
+    const sets = ex.sets || [];
+    const here = (r) => { const s = sets[r.at]; return !!s && (r.id == null || s.id == null || String(s.id) === String(r.id)); };
+    const undoable = recs.length > 0 && recs.every(r => here(r) && !sets[r.at].completed);
+    return { kind: 'acc', from: String(sw.from || ''), fromLift: sw.fromLift || null, to: String(ex.exerciseName || ''), src: null, on: sw.on || null, at: sw.at || null, recs, undoable };
+  }
+  if (!MAIN_LIFTS.includes(ex.lift)) return null;
   const recs = Array.isArray(sw.sets) ? sw.sets.filter(r => r && Number.isInteger(r.at)) : [];
   const sets = ex.sets || [];
   const here = (r) => { const s = sets[r.at]; return !!s && (r.id == null || s.id == null || String(s.id) === String(r.id)); };
@@ -8009,7 +8035,51 @@ function exSwap(ex) {
 // What the coach reads on the session: "Swapped for pin squat", or '' (as written, or no swap).
 function swapLine(ex) {
   const sw = exSwap(ex);
+  if (sw && sw.kind === 'acc') return sw.to !== sw.from ? 'Swapped ' + variantName(sw.fromLift || 'other', sw.from) + ' for ' + variantName(ex.lift, sw.to) : '';
   return sw && sw.to !== sw.from ? 'Swapped for ' + variantName(ex.lift, sw.to) : '';
+}
+// D34 (the owner, 13 Dec): a coached lifter may swap an ACCESSORY in their coach's program for that day, never a main
+// lift (the squat, bench or deadlift in any variant: those keep "Swap for a variation") and never for one. Before any
+// set of it is logged. The coach's program keeps the exercise as written (exAsWritten / dayAsWritten put it back for
+// every copy and every builder that draws it), and the day's exercise records the swap:
+//   ex.swap = { kind: 'acc', from: the name as written, fromLift, fromVariant?, on: the session's date, at: when (ISO),
+//               sets: [{ at, id?, f: the set's load fields as written, seed? }] }
+// exSwap reads it like a variant swap, so the coach's views that already say "Swapped for pin squat" say
+// "Swapped lat pulldown for cable row" (swapLine, sessionSwapLine). Undo (swapUndo) while none of it is logged.
+// Pure over the caller's day; unit-tested.
+function canAccSwap(ex) {
+  return !!ex && !!ex.lift && !MAIN_LIFTS.includes(ex.lift) && ex.lift !== 'cardio' && Array.isArray(ex.sets) && ex.sets.length > 0 &&
+    !ex.sets.some(s => s && s.completed) && (!ex.swap || ex.swap.kind === 'acc');
+}
+const _accName = (s) => String(s || '').trim().toLowerCase();
+// Swap exercise exId of day for `to` ({ lift, name }). opts: { date, at }. Mutates day.
+// → { exId, undone? } or null (nothing to swap: a main lift, a logged set, the same exercise, a main lift or cardio as `to`).
+// The new exercise's sets keep their reps, RPE and every other field; their loads start at 0 (picked by feel), for the
+// caller to carry from the lifter's own last sets of it.
+function accSwapApply(day, exId, to, opts) {
+  opts = opts || {};
+  const exs = (day && day.exercises) || [];
+  const ex = exs.find(e => e && String(e.id) === String(exId));
+  if (!canAccSwap(ex) || !to || !to.lift || MAIN_LIFTS.includes(to.lift) || to.lift === 'cardio') return null;
+  const name = String(to.name || to.title || '').trim();
+  if (!name) return null;
+  const old = ex.swap && ex.swap.kind === 'acc' ? ex.swap : null;
+  const fromName = old ? String(old.from || '') : String(ex.exerciseName || ''), fromLift = old ? (old.fromLift || ex.lift) : ex.lift;
+  // Back to the exercise as written: that is the undo.
+  if (old && _accName(name) === _accName(fromName)) return swapUndo(day, ex.id) ? { exId: ex.id, undone: true } : null;
+  if (_accName(name) === _accName(ex.exerciseName) && to.lift === ex.lift) return null;
+  const recs = old ? old.sets : ex.sets.map((s, i) => {
+    const r = { at: i, f: _swapPick(s) };
+    if (s && s.id != null) r.id = s.id;
+    if (s && s.seed != null) r.seed = s.seed;
+    return r;
+  });
+  ex.sets.forEach(s => { if (!s) return; _swapSet(s, {}); delete s.seed; });
+  const fromVariant = old ? old.fromVariant : (ex.variant || '');
+  ex.lift = to.lift; ex.variant = ''; ex.exerciseName = name;
+  ex.swap = { kind: 'acc', from: fromName, fromLift, on: opts.date || (old && old.on) || null, at: opts.at || (old && old.at) || new Date().toISOString(), sets: recs };
+  if (fromVariant) ex.swap.fromVariant = fromVariant;
+  return { exId: ex.id, undone: false };
 }
 // The other variants of the lift, for the Swap sheet: [{ variant, mult, written, next: { kg, reps } | null }].
 // next is the first set still to do at that variant's load (kg 0: picked by feel). stepKg: loadStepKg(unit).
@@ -8082,6 +8152,18 @@ function swapUndo(day, exId) {
   const ei = exs.findIndex(e => e && String(e.id) === String(exId));
   const ex = exs[ei], sw = exSwap(ex);
   if (!sw || !sw.undoable) return false;
+  if (sw.kind === 'acc') {
+    // D34: the exercise as written, its sets' loads as written (a set added since stays, as it is).
+    ex.sets.forEach((s, i) => {
+      const r = sw.recs.find(x => x.at === i);
+      if (!r || !s) return;
+      _swapSet(s, r.f || {});
+      if (r.seed != null) s.seed = r.seed; else delete s.seed;
+    });
+    ex.lift = sw.fromLift || ex.lift; ex.exerciseName = sw.from; ex.variant = ex.swap.fromVariant || '';
+    delete ex.swap;
+    return true;
+  }
   const src = sw.src != null ? exs.find(e => e && e !== ex && String(e.id) === String(sw.src)) : null;
   if (src) {
     const extra = ex.sets.filter((s, i) => !sw.recs.some(r => r.at === i) && s && !s.completed);
@@ -8111,6 +8193,18 @@ function swapUndo(day, exId) {
 function exAsWritten(ex) {
   if (!ex || !ex.swap || typeof ex.swap !== 'object') return ex;
   const e = JSON.parse(JSON.stringify(ex)), sw = e.swap, recs = Array.isArray(sw.sets) ? sw.sets : [];
+  if (sw.kind === 'acc') {
+    // D34: the accessory as the coach wrote it, its loads as written.
+    (e.sets || []).forEach((s, i) => {
+      const r = recs.find(x => x && x.at === i);
+      if (!r || !s) return;
+      _swapSet(s, r.f || {});
+      if (r.seed != null) s.seed = r.seed; else delete s.seed;
+    });
+    e.lift = sw.fromLift || e.lift; e.exerciseName = String(sw.from || ''); e.variant = sw.fromVariant || '';
+    delete e.swap;
+    return e;
+  }
   const from = sw.from || 'Competition', cur = e.variant || 'Competition';
   (e.sets || []).forEach((s, i) => {
     if (!s) return;
@@ -8146,14 +8240,22 @@ function dayAsWritten(day) {
 // One session's swaps (the day whose sets were logged on date): "Swapped for pin squat", two "Swapped for
 // pin squat and close grip bench", or ''. What the coach's Last session says.
 function sessionSwapLine(prog, date) {
-  const names = [];
+  const names = [], accs = [];
   (((prog && prog.weeks) || [])).forEach(w => (w.days || []).forEach(d => {
     const exs = d.exercises || [];
     if (!exs.some(e => (e.sets || []).some(s => s && s.completed && String(s.completedAt || '').slice(0, 10) === date))) return;
-    exs.forEach(e => { const t = swapLine(e); if (t && !names.includes(t.slice(12))) names.push(t.slice(12)); });
+    exs.forEach(e => {
+      const sw = exSwap(e), t = swapLine(e);
+      if (!t) return;
+      // D34: an accessory's swap says both: "lat pulldown for cable row".
+      if (sw && sw.kind === 'acc') { const a = t.slice(8); if (!accs.includes(a)) accs.push(a); }
+      else if (!names.includes(t.slice(12))) names.push(t.slice(12));
+    });
   }));
-  if (!names.length) return '';
-  return 'Swapped for ' + (names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
+  if (!names.length && !accs.length) return '';
+  const parts = [];
+  if (names.length) parts.push('for ' + (names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]));
+  return 'Swapped ' + parts.concat(accs).join('; ');
 }
 
 // =========================================================
@@ -9341,10 +9443,10 @@ function openGymPlatesSheet(onChange) {
       const ex = lbs ? 315 * KG_PER_LB : 140;
       const step = loadStepKg(unit);
       preview.textContent = formatWeight(ex) + ' is ' + plateSummaryText(ex) + '. Loads move in ' +
-        (lbs ? Math.round(step / KG_PER_LB * 10) / 10 + ' lb' : step + ' kg') + ' jumps.';
+        (lbs ? Math.round(step / KG_PER_LB * 10) / 10 + ' lbs' : step + ' kg') + ' jumps.';
     };
     (lbs ? PLATE_SIZES_LB : PLATE_SIZES).forEach(p => {
-      const b = el('button', { type: 'button', class: 'gp-plate', 'data-p': String(p), style: '--pc:' + plateColor(p, unit) + ';--pt:' + _plateInk(plateColor(p, unit)), 'aria-label': p + ' ' + (lbs ? 'lb' : 'kg') + ' plates' },
+      const b = el('button', { type: 'button', class: 'gp-plate', 'data-p': String(p), style: '--pc:' + plateColor(p, unit) + ';--pt:' + _plateInk(plateColor(p, unit)), 'aria-label': p + ' ' + (lbs ? 'lbs' : 'kg') + ' plates' },
         el('b', {}, String(p)));
       b.addEventListener('click', () => {
         const have = gymPlates(unit);
@@ -9361,7 +9463,7 @@ function openGymPlatesSheet(onChange) {
       grid.appendChild(b);
     });
     sheet.appendChild(grid);
-    [['standard', lbs ? '45 lb bar' : '20 kg bar'], ['womens', lbs ? '35 lb bar' : '15 kg bar']].forEach(([k, label]) => {
+    [['standard', lbs ? '45 lbs bar' : '20 kg bar'], ['womens', lbs ? '35 lbs bar' : '15 kg bar']].forEach(([k, label]) => {
       const b = el('button', { type: 'button', role: 'radio', 'data-bar': k }, label);
       b.addEventListener('click', () => { setGymBar(k); if (typeof plateBar !== 'undefined') { try { plateBar = k; } catch (e) {} } hapticTick(); paint(); changedNow(); });
       seg.appendChild(b);
@@ -10202,7 +10304,7 @@ const GLOSSARY = [
   { key: 'rpe', term: 'RPE', text: 'How hard a set was, out of 10. 10 means you had nothing left. 8 means you could have done two more reps. Most training sits between 6 and 9.' },
   { key: 'rir', term: 'Reps left in the tank', text: 'How many more reps you could have done with good form. It\'s RPE said the other way round: two reps left is RPE 8. Not sure? Pick the closer one. You get better at judging it every week.' },
   { key: 'e1rm', term: 'e1RM, your estimated max', text: 'The most you could lift once, worked out from a set you did. 100 kg for 5 at RPE 8 works out to about 125 kg. You never have to test it.' },
-  { key: 'pr', term: 'PR', text: 'Personal record: your best ever. Here it means your estimated max went up, so a better set of 5 counts as much as a heavier single.' },
+  { key: 'pr', term: 'PR', text: 'Personal record: your best ever. Here it means your estimated max went up, so a better set of 5 counts as much as a heavier single. Your first day on a lift sets the line; beating it later is a PR.' },
   { key: 'hard', term: 'Hard set', text: 'A set at RPE 7 or more, so three or fewer reps left. These are the sets that build strength, and the ones club points count.' },
   { key: 'top', term: 'Top set and back-off sets', text: 'The top set is the heaviest set of the day. Back-off sets come after it, a little lighter, for more good practice.' },
   { key: 'comp', term: 'Competition equivalent', text: 'Harder variations, like a paused squat, are scaled up to what that effort means for the normal lift, so your charts compare like with like.' },
@@ -10745,7 +10847,7 @@ function setFieldsSplit(sets) {
 // after a colon ("tempo: slow", "paused 2s at: deficit"), and a column's value can't start a new key.
 function setFieldsCellText(s, unitTag) {
   const f = setFieldsOf(s), out = [];
-  const u = unitTag || (typeof getUnit === 'function' && getUnit() === 'lbs' ? 'lb' : 'kg');
+  const u = unitTag || (typeof getUnit === 'function' && getUnit() === 'lbs' ? 'lbs' : 'kg');
   const w = (kg) => _sfAccDisp(kg, u) + u;
   if (f.off) out.push('-' + _num(f.off) + '%');
   if (f.tempo) {
@@ -11007,7 +11109,7 @@ function setFieldInputText(s, kind) {
   if (kind === 'pause') return [f.pause ? _num(f.pause) + 's' : '', f.pauseAt || ''].filter(Boolean).join(' ');
   if (kind === 'acc') {
     if (!f.acc) return '';
-    const u = getUnit() === 'lbs' ? 'lb' : 'kg', w = f.accKg ? _sfAccDisp(f.accKg, u) + u : '';
+    const u = getUnit() === 'lbs' ? 'lbs' : 'kg', w = f.accKg ? _sfAccDisp(f.accKg, u) + u : '';
     return f.acc === 'chains' ? ['chains', w, f.accTxt ? '(' + f.accTxt + ')' : ''].filter(Boolean).join(' ') : [f.accTxt || '', 'bands', w].filter(Boolean).join(' ');
   }
   if (kind.indexOf('cx:') === 0) { const n = kind.slice(3).toLowerCase(); const k = f.cx && Object.keys(f.cx).find(x => x.toLowerCase() === n); return k ? f.cx[k] : ''; }
@@ -11511,18 +11613,42 @@ function _prIndex(athleteId, lift) {
 function _prCounts(l) {
   return !MAIN_LIFTS.includes(l.lift) || !l.variant || l.variant === 'Competition';
 }
+// D28 (the owner, 13 Dec): a lift's first estimate is not a PR. What a new estimate is against the lift's best
+// before it: 'first' (nothing before: a new estimated max, the line a PR has to beat), 'pr' (beats that best by
+// more than 0.05 kg) or '' (neither). bestBefore: the best competition-equivalent e1RM before it, 0 / null / -Infinity
+// when there is none. Train, the session's end, Progress, Career, Wrapped and every share card go by this one rule.
+// Pure: tests.html.
+function e1rmMoment(bestBefore, value) {
+  const v = Number(value);
+  if (!(v > 0)) return '';
+  const b = Number(bestBefore);
+  if (!(b > 0)) return 'first';
+  return v > b + 0.05 ? 'pr' : '';
+}
+if (typeof window !== 'undefined') window.e1rmMoment = e1rmMoment;
+// The moment a set is, as it is logged or rated: 'first' | 'pr' | ''. The lift's first day sets the line (every set
+// of it is 'first': working up through heavier sets on day one is not a string of PRs, and Career and Wrapped count by
+// day); after that, e1rmMoment against every other set of this lift up to and including its day. isNewBestNow below
+// is its 'pr'. Pure over Store.
+function e1rmMomentNow(athleteId, log) {
+  if (!log || !_prCounts(log) || !(Number(log.e1rmComp) > 0)) return '';
+  let before = -Infinity, sameDay = -Infinity;
+  const d = String(log.date);
+  (Store.get().workoutLogs || []).forEach(l => {
+    if (l.athleteId !== athleteId || l.lift !== log.lift || l.id === log.id || !_prCounts(l) || String(l.date) > d) return;
+    const v = Number(l.e1rmComp);
+    if (String(l.date) < d) { if (v > before) before = v; } else if (v > sameDay) sameDay = v;
+  });
+  // Day one: 'first' while the set raises the day's line (a back-off under the top set is nothing new).
+  if (!(before > 0)) return Number(log.e1rmComp) > sameDay + 0.05 ? 'first' : '';
+  return e1rmMoment(Math.max(before, sameDay), log.e1rmComp);
+}
+if (typeof window !== 'undefined') window.e1rmMomentNow = e1rmMomentNow;
 // The PR MOMENT, as a set is logged or rated (20 Nov): does it beat every other set of this lift up to and including
 // its day? isPRForLog below orders a day's sets by their id, which is random (uuid), so a back-off set could be judged
 // before the heavier top set of the same day and claim a PR the lifter didn't set. Pure over Store: tests.html.
 function isNewBestNow(athleteId, log) {
-  if (!log || !_prCounts(log) || !(Number(log.e1rmComp) > 0)) return false;
-  let prev = -Infinity, any = false;
-  (Store.get().workoutLogs || []).forEach(l => {
-    if (l.athleteId !== athleteId || l.lift !== log.lift || l.id === log.id || !_prCounts(l) || String(l.date) > String(log.date)) return;
-    any = true;
-    if (Number(l.e1rmComp) > prev) prev = Number(l.e1rmComp);
-  });
-  return any && Number(log.e1rmComp) > prev + 0.05;   // a lift's first set beats nothing yet: no PR moment
+  return e1rmMomentNow(athleteId, log) === 'pr';   // a lift's first set beats nothing yet: no PR moment (D28)
 }
 if (typeof window !== 'undefined') window.isNewBestNow = isNewBestNow;
 function isPRForLog(athleteId, log) {
@@ -11536,8 +11662,9 @@ function isPRForLog(athleteId, log) {
         const mid = (lo + hi) >> 1, x = ix.arr[mid];
         if (x.date < log.date || (x.date === log.date && x.id < log.id)) lo = mid + 1; else hi = mid;
       }
-      if (!lo) return false;
-      return log.e1rmComp > ix.best[lo] + 0.05;
+      // The lift's first day sets the line (D28): none of its sets is a PR.
+      if (!lo || !(ix.arr[0].date < log.date)) return false;
+      return e1rmMoment(ix.best[lo], log.e1rmComp) === 'pr';
     }
   }
   const earlier = Store.get().workoutLogs.filter(l =>
@@ -11547,11 +11674,11 @@ function isPRForLog(athleteId, log) {
     l.id !== log.id &&
     (l.date < log.date || (l.date === log.date && l.id < log.id))
   );
-  // A lift's first set beats nothing yet: no PR moment, no club PR points on day one.
-  if (!earlier.length) return false;
+  // A lift's first day beats nothing yet: no PR moment, no club PR points on day one (D28).
+  if (!earlier.some(l => l.date < log.date)) return false;
   let prevMax = -Infinity;   // Math.max over them (no spread: a long history overflows the arguments)
   for (let i = 0; i < earlier.length; i++) prevMax = Math.max(prevMax, earlier[i].e1rmComp);
-  return log.e1rmComp > prevMax + 0.05;
+  return e1rmMoment(prevMax, log.e1rmComp) === 'pr';
 }
 
 function getLifetimePRs(athleteId) {
@@ -11569,20 +11696,24 @@ function getLifetimePRs(athleteId) {
 // Chronological PR feed — pure. Walks each main lift's logs oldest→newest,
 // tracking the running best competition-equivalent e1RM; every set that beats the
 // prior best (by >0.05) is a PR event. Returns events NEWEST-first:
-// { date, lift, e1rm, prev, jump } — prev 0 = first ever for that lift, jump = kg
-// over the old best. `opts.limit` caps the count. Never mutates input.
+// { date, lift, e1rm, prev, jump } — jump = kg over the old best. `opts.limit` caps the count.
+// D28: a lift's first estimate sets the line and is not a PR (e1rmMoment 'first'), and a variation's
+// estimate neither sets nor raises it (_prCounts), as in isPRForLog. Never mutates input.
 function prTimeline(logs, athleteId, opts) {
   opts = opts || {};
   const events = [];
   ['squat', 'bench', 'deadlift'].forEach(lift => {
     const mine = (logs || [])
-      .filter(l => l && l.athleteId === athleteId && l.lift === lift && Number(l.e1rmComp) > 0)
+      .filter(l => l && l.athleteId === athleteId && l.lift === lift && Number(l.e1rmComp) > 0 && _prCounts(l))
       .slice()
       .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id)));
-    let best = 0;
+    let best = 0, firstDay = null;
     mine.forEach(l => {
       const e = Number(l.e1rmComp);
-      if (e > best + 0.05) {
+      // The lift's first day sets the line, all of it (e1rmMomentNow).
+      const m = firstDay == null || String(l.date) === firstDay ? 'first' : e1rmMoment(best, e);
+      if (m === 'first') { if (firstDay == null) firstDay = String(l.date); if (e > best) best = e; }
+      else if (m === 'pr') {
         events.push({
           date: l.date, lift,
           e1rm: Math.round(e * 10) / 10,
@@ -12161,7 +12292,7 @@ function _cmdCommands() {
     if (label) cmds.push({ label: 'Go to ' + label, kind: 'Tab', run: () => btn.click() });
   });
   if (typeof openSettingsModal === 'function') cmds.push({ label: 'Settings', kind: 'Action', run: () => openSettingsModal() });
-  if (typeof toggleUnit === 'function') cmds.push({ label: 'Toggle kg / lb', kind: 'Action', run: () => toggleUnit() });
+  if (typeof toggleUnit === 'function') cmds.push({ label: 'Toggle kg / lbs', kind: 'Action', run: () => toggleUnit() });
   if (typeof toggleTheme === 'function') cmds.push({ label: 'Toggle light / dark', kind: 'Action', run: () => toggleTheme() });
   return cmds;
 }
@@ -13531,6 +13662,43 @@ async function renderLeaderboard(container, opts = {}) {
   container.innerHTML = leaderboardRowsHtml(ranked, { highlightUserId: opts.highlightUserId });
   return ranked;
 }
+
+// D30 (the owner, 13 Dec): "only coaches with a bio, and they need to put in permission to be displayed". Who Find a
+// coach shows: a coach with a bio who switched on Show me in Find a coach (profiles.directory_listed). The database's
+// list_public_coaches() applies the same rule (migration-lifter-decisions-2026-12-13.sql); this is the app's copy (here, not in db.js, so tests.html reaches it), for
+// the fallback read and for rows from a database where that migration hasn't run (no directory_listed: not listed).
+// Pure: tests.html.
+function coachListedInDirectory(r) {
+  if (!r) return false;
+  const listed = r.directory_listed === true || r.directoryListed === true;
+  return listed && !r.directory_hidden && String(r.bio || '').trim().length > 0;
+}
+if (typeof window !== 'undefined') window.coachListedInDirectory = coachListedInDirectory;
+// D42 (the owner, 13 Dec): the public board stays out of the sitemap and out of the DOTS guide's links until 10 lifters
+// are on it, and the page asks search engines not to index it while it has fewer. leaderboardListed is the rule (pure);
+// leaderboardCountCached reads the real count once in 6 hours (DB.leaderboardCount, a head-only count) and gives null
+// when it can't: null is "not listed" (fail closed: the link stays hidden, the page stays reachable by its address).
+const LEADERBOARD_MIN_LIFTERS = 10;
+function leaderboardListed(count) { return typeof count === 'number' && isFinite(count) && count >= LEADERBOARD_MIN_LIFTERS; }
+async function leaderboardCountCached() {
+  const KEY = 'powa-board-count', TTL = 6 * 3600 * 1000;
+  try { const c = JSON.parse(localStorage.getItem(KEY) || 'null'); if (c && typeof c.n === 'number' && Date.now() - c.at < TTL) return c.n; } catch (e) {}
+  if (!(window.DB && typeof DB.leaderboardCount === 'function')) return null;
+  let n = null;
+  try { n = await DB.leaderboardCount(); } catch (e) { n = null; }
+  if (typeof n === 'number') { try { localStorage.setItem(KEY, JSON.stringify({ n, at: Date.now() })); } catch (e) {} }
+  return n;
+}
+// Links to the board marked data-board-link start hidden in the page; they show once the board has 10 lifters.
+// The board page's own noindex (#boardNoindex, put in by its head) goes at the same count. → the count, or null.
+async function gateLeaderboardLinks(root) {
+  const n = window._demoMode ? null : await leaderboardCountCached();
+  const on = leaderboardListed(n);
+  (root || document).querySelectorAll('[data-board-link]').forEach(a => { a.hidden = !on; });
+  if (on) { const m = document.getElementById('boardNoindex'); if (m) m.remove(); }
+  return n;
+}
+if (typeof window !== 'undefined') { window.leaderboardListed = leaderboardListed; window.gateLeaderboardLinks = gateLeaderboardLinks; }
 
 // Build the caller's OWN board row from data they already own, or null if they
 // don't have enough to be ranked (need a bodyweight AND a positive total → DOTS).
@@ -15476,7 +15644,10 @@ function deskWeekReview(prog, opts) {
     const sw = exSwap(ex);
     const groups = groupSets(_deskPlanSets(sw && sw.to !== sw.from ? exAsWritten(ex) : ex));
     const splitOff = !!(sw && sw.src != null && (day.exercises || []).some(e => e && e !== ex && String(e.id) === String(sw.src)));
-    const same = sw
+    // D34: an accessory swapped for another one that day reads as the accessory written, next week's matched by it.
+    const same = sw && sw.kind === 'acc'
+      ? (e) => !!e && e.lift === (sw.fromLift || ex.lift) && String(e.exerciseName || '').toLowerCase() === String(sw.from || '').toLowerCase()
+      : sw
       ? (e) => !!e && e.lift === ex.lift && (e.variant || 'Competition') === sw.from && String(e.exerciseName || '') === String(ex.exerciseName || '')
       : (e) => !!e && e.lift === ex.lift && (e.variant || '') === (ex.variant || '') && String(e.exerciseName || '') === String(ex.exerciseName || '');
     // The swap's loads in the written lift's terms (a close grip bench 105 is a competition bench 114.5): next week's
@@ -15507,7 +15678,7 @@ function deskWeekReview(prog, opts) {
       const mark = nsets[0] && nsets[0].adj && typeof nsets[0].adj === 'object' ? nsets[0].adj : null;
       const acted = !!(mark && mark.sig === sig);
       const from = mark && !acted && _prgNum(mark.from) != null && Math.abs((_prgNum(mark.to) || 0) - cur) < 0.01 ? Number(mark.from) : cur;
-      const open = !!(top && ng && !locked && ng.pct == null);
+      const open = !!(top && ng && !locked && ng.pct == null && !(sw && sw.kind === 'acc'));   // D34: another exercise's sets say nothing about next week's
       let suggest = null;
       if (open && acted) suggest = { kg: cur, delta: 0, dir: 'hold', acted: true };
       else if (open && felt != null && tgt != null && ng.rpe != null && ng.rpe !== '') {
@@ -15518,7 +15689,7 @@ function deskWeekReview(prog, opts) {
         if (suggest && prg.fallback === 'keep') suggest = cur > 0 ? { kg: cur, delta: 0, dir: 'hold' } : null;
       }
       const row = {
-        key: last + '.' + di + '.' + ei + '.' + gi, di, ei, gi, day: day.name || ('Day ' + (di + 1)), title: _exShortTitle(sw ? Object.assign({}, ex, { variant: sw.from }) : ex), lift: ex.lift,
+        key: last + '.' + di + '.' + ei + '.' + gi, di, ei, gi, day: day.name || ('Day ' + (di + 1)), title: _exShortTitle(sw ? (sw.kind === 'acc' ? exAsWritten(ex) : Object.assign({}, ex, { variant: sw.from })) : ex), lift: sw && sw.kind === 'acc' ? (sw.fromLift || ex.lift) : ex.lift,
         swap: sw && sw.to !== sw.from ? { to: sw.to, text: swapLine(ex) } : null,
         target: g, count: sets.filter(s => !s.extra).length, sig,
         logged: top ? Object.assign({ weight: Number(top.weight) || 0, reps: Number(top.reps) || 0, rpe: felt, n: done.length, of: sets.length, short },
@@ -16070,7 +16241,7 @@ function meetWeighLine(o) {
   const cls = Number(o.cls), bw = Number(o.bw);
   const days = o.days == null || !isFinite(Number(o.days)) ? null : Math.max(0, Math.round(Number(o.days)));
   if (!(cls > 0) || !(bw > 0) || days == null) return null;
-  const lbs = o.unit === 'lbs', u = lbs ? 'lb' : 'kg';
+  const lbs = o.unit === 'lbs', u = lbs ? 'lbs' : 'kg';
   const disp = (kg) => (Math.round((lbs ? kg / KG_PER_LB : kg) * 10) / 10).toFixed(1);
   const clsTxt = String(Math.round(cls * 10) / 10) + (lbs ? ' kg' : '');   // a class keeps its kg name
   const over = Math.round((bw - cls) * 10) / 10;
@@ -16239,14 +16410,16 @@ function widgetLastPR(logs, athleteId, todayIso) {
   const today = todayIso || todayISO();
   let pr = null;
   MAIN_LIFTS.forEach(lift => {
-    const mine = (logs || []).filter(l => l && l.athleteId === athleteId && l.lift === lift && Number(l.e1rmComp) > 0 && String(l.date).slice(0, 10) <= today)
+    const mine = (logs || []).filter(l => l && l.athleteId === athleteId && l.lift === lift && Number(l.e1rmComp) > 0 && _prCounts(l) && String(l.date).slice(0, 10) <= today)
       .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id)));
     let best = 0;
+    const firstDay = mine.length ? String(mine[0].date).slice(0, 10) : '';
     mine.forEach(l => {
       const e = Number(l.e1rmComp);
       if (!(e > best + 0.05)) return;
       const date = String(l.date).slice(0, 10), id = String(l.id);
-      if (best > 0 && (!pr || date > pr.date || (date === pr.date && id > pr.id))) pr = { lift, e1rm: e, prev: best, date, id };
+      // D28: the lift's first day sets the line (e1rmMoment); a variation's estimate never is one (_prCounts).
+      if (best > 0 && date > firstDay && (!pr || date > pr.date || (date === pr.date && id > pr.id))) pr = { lift, e1rm: e, prev: best, date, id };
       best = e;
     });
   });
@@ -16650,7 +16823,7 @@ function plateColor(p, unit) { const l = PLATE_LOOK[unit === 'lbs' ? 'lbs' : 'kg
 function plateSummaryText(kg) {
   const r = plateLoadout(kg);
   if (!r.plates.length) return 'Empty bar';
-  return r.plates.map(p => String(p)).join(' · ') + ' ' + (r.unit === 'lbs' ? 'lb' : 'kg') + ' per side';
+  return r.plates.map(p => String(p)).join(' · ') + ' ' + (r.unit === 'lbs' ? 'lbs' : 'kg') + ' per side';
 }
 // Plate chips, grouped: "2×25  15  2.5".
 function plateChipsHtml(kg, opts) {
@@ -16737,7 +16910,7 @@ function strengthSeries(logs, lift, opts) {
     const b = ls.filter(l => l.date >= wk && l.date < end).sort((x, y) => Number(y.e1rmComp) - Number(x.e1rmComp))[0];
     if (!b) continue;
     const v = Number(b.e1rmComp);
-    out.push({ week: wk, value: v, pr: v > top + 0.01, top: { weight: b.weight, reps: b.reps, rpe: b.rpe, date: b.date } });
+    out.push({ week: wk, value: v, pr: e1rmMoment(top, v) === 'pr', top: { weight: b.weight, reps: b.reps, rpe: b.rpe, date: b.date } });
     top = Math.max(top, v);
   }
   return out;
@@ -17770,7 +17943,7 @@ function youSettingsRows(role, rerender) {
     showPlan ? { label: 'Plan & billing', value: (typeof TIER_LABELS !== 'undefined' && TIER_LABELS[tier]) || '', onClick: () => openPlanSheet() } : null,
     { label: 'Notifications', onClick: () => openNotificationsSheet() },
     { label: 'Security', onClick: () => openSecuritySheet() },
-    { label: 'Units', value: getUnit() === 'lbs' ? 'lb' : 'kg', onClick: () => toggleUnit() },
+    { label: 'Units', value: getUnit() === 'lbs' ? 'lbs' : 'kg', onClick: () => toggleUnit() },
     role === 'athlete' ? { label: 'Plates', value: gymPlatesLabel(), onClick: (row, v) => openGymPlatesSheet(() => { if (v) v.textContent = gymPlatesLabel(); }) } : null,
     // Apple Health (1.3, health.js): the iPhone app, for lifters.
     role === 'athlete' && window.PowaHealthJS && PowaHealthJS.couldOffer() && typeof openHealthSheet === 'function'
@@ -18428,11 +18601,11 @@ function parsePrescription(str, unit, opts) {
   }
   // Hard limits (REV-C02): never saved, the cell or line is marked. More than 20 sets, more than 50 reps,
   // a load over 600 kg (1,320 lb). `check`: a reading that is possible but odd ("20x20"), kept and marked.
-  const ut = unit === 'lbs' ? 'lb' : 'kg';
+  const ut = unit === 'lbs' ? 'lbs' : 'kg';
   const check = [];
   if (sets > 20) flag('"' + sets + 'x' + reps + '" reads as ' + sets + ' sets, more than 20. If ' + sets + ' is the load, write 1x' + reps + ' ' + sets + ut, ['sets']);
   if (reps > 50) flag(reps + ' reps is more than 50. If ' + reps + ' is the load, write 1x' + (sets || 1) + ' ' + reps + ut, ['sets', 'reps']);
-  if (kg > 600 || kgHi > 600) flag('That load is more than 600 kg (1,320 lb). Check the number', ['load']);
+  if (kg > 600 || kgHi > 600) flag('That load is more than 600 kg (1,320 lbs). Check the number', ['load']);
   if (!doubt.length && sets > 0 && reps > 0 && (reps > 30 || (sets > 10 && reps >= 10))) {
     const ld = reps > 30 ? reps : sets, rp = reps > 30 ? sets : reps;
     check.push('Read as ' + sets + ' sets of ' + reps + ': check. If ' + ld + ' is the load, write 1x' + rp + ' ' + ld + ut);
@@ -18459,7 +18632,7 @@ function offLoad(top, off) {
 // value may hold a comma ("Cue: knees out, chest up").
 function gridCellText(ex) {
   if (!ex || !(ex.sets || []).length) return '';
-  const unitTag = getUnit() === 'lbs' ? 'lb' : 'kg';
+  const unitTag = getUnit() === 'lbs' ? 'lbs' : 'kg';
   const plan = ex.sets.map(s => Object.assign({}, s, { weight: planWeight(s), reps: s.plannedReps || s.reps }));
   return groupSets(plan).map(b => {
     let t = b.count + 'x' + b.reps;
@@ -18858,7 +19031,8 @@ function _wrapWeek(d) { const dt = new Date(String(d).slice(0, 10) + 'T12:00:00Z
 function _wrapDayBests(sortedLogs) {
   const out = [], at = {};
   sortedLogs.forEach(l => {
-    if (!WRAP_MAIN.includes(l.lift) || !(l.e1rmComp > 0)) return;
+    // D28: the competition lift's own estimate, as on Train (a variation's neither sets nor raises the bar).
+    if (!WRAP_MAIN.includes(l.lift) || !(l.e1rmComp > 0) || !_prCounts(l)) return;
     const d = String(l.date).slice(0, 10), k = d + '|' + l.lift;
     if (at[k] == null) { at[k] = out.length; out.push({ date: d, lift: l.lift, e1: l.e1rmComp }); }
     else if (l.e1rmComp > out[at[k]].e1) out[at[k]].e1 = l.e1rmComp;
@@ -18884,7 +19058,7 @@ function liftingWrap(logs, bw, athleteId, period) {
     const b = best[x.lift] || 0;
     if (inP(x.date)) {
       if (!(x.lift in before)) before[x.lift] = b || null;
-      if (b > 0 && x.e1 > b + 0.05) prs.push({ lift: x.lift, date: x.date, fromKg: b, toKg: x.e1 });
+      if (e1rmMoment(b, x.e1) === 'pr') prs.push({ lift: x.lift, date: x.date, fromKg: b, toKg: x.e1 });
     }
     if (x.e1 > b) best[x.lift] = x.e1;
   });
@@ -18997,7 +19171,7 @@ function wrapArchive(logs, athleteId, todayIso, opts) {
   mine.forEach(l => { const d = String(l.date).slice(0, 10); (days[d.slice(0, 7)] = days[d.slice(0, 7)] || new Set()).add(d); });
   _wrapDayBests(mine).forEach(x => {
     const b = best[x.lift] || 0;
-    if (b > 0 && x.e1 > b + 0.05) prs[x.date.slice(0, 7)] = (prs[x.date.slice(0, 7)] || 0) + 1;
+    if (e1rmMoment(b, x.e1) === 'pr') prs[x.date.slice(0, 7)] = (prs[x.date.slice(0, 7)] || 0) + 1;
     if (x.e1 > b) best[x.lift] = x.e1;
   });
   const out = [];
@@ -19027,7 +19201,7 @@ function tonnageComparison(kg) {
 // A tonnage as the wraps show it: "41.2" tonnes from 10 t up (lb users: "90.9k" lb), else whole kg.
 function wrapTonnageText(kg) {
   const lbs = getUnit() === 'lbs';
-  if (kg >= 10000) return { big: (Math.round(kgToDisplay(kg) / 100) / 10).toLocaleString() + (lbs ? 'k' : ''), unit: lbs ? 'lb' : 'tonnes' };
+  if (kg >= 10000) return { big: (Math.round(kgToDisplay(kg) / 100) / 10).toLocaleString() + (lbs ? 'k' : ''), unit: lbs ? 'lbs' : 'tonnes' };
   return { big: Math.round(kgToDisplay(kg)).toLocaleString(), unit: unitLabel() };
 }
 // "Deadlift" for the competition lift, "Paused Squat" for a variant (the app's exercise names).
@@ -19103,7 +19277,7 @@ function monthWrapSlides(w, opts) {
     stats: stats.slice(0, 3), stats4: stats.slice(0, 4),
     ghost: String(w.prs > 0 ? w.prs : w.sessions),
     weekly: (w.weekly || []).map(x => ({ label: 'W' + x.week, kg: x.tonnageKg, v: (Math.round(kgToDisplay(x.tonnageKg) / 100) / 10).toFixed(1) })),
-    weeklyCaption: getUnit() === 'lbs' ? 'Thousand lb a week' : 'Tonnes a week'
+    weeklyCaption: getUnit() === 'lbs' ? 'Thousand lbs a week' : 'Tonnes a week'
   };
   out.push({ key: 'summary', tint: '#c9ced6', poster, last: true,
     alt: mName + ' ' + w.year + (w.partial ? ', ' + poster.when : '') + ': ' + (t ? 'top set ' + poster.top.big + ' ' + poster.top.unit + ', ' + poster.top.label + '; ' : '') + stats.slice(0, 4).map(s => s.v + ' ' + s.l).join(', ') });
@@ -20006,7 +20180,7 @@ function teamLoadsMatrix(masterWeeks, weekId, dayId, members) {
 function teamLoadText(kg, unit) {
   const k = Number(kg);
   if (!(k > 0)) return '';
-  if (unit === 'lbs' || unit === 'lb') return (Math.round(k / KG_PER_LB * 10) / 10) + ' lb';
+  if (unit === 'lbs' || unit === 'lb') return (Math.round(k / KG_PER_LB * 10) / 10) + ' lbs';
   return (Math.round(k * 100) / 100) + ' kg';
 }
 // After a push: one line per lifter. results are push_group_programs rows ({ athlete_id, status,
@@ -20621,7 +20795,7 @@ function deskSettingsLines(x) {
   const at = rp ? (rp.at || (('0' + (Number(rp.hour) || 0)).slice(-2) + ':00')) : '';
   const notify = rp ? 'Weekly report, ' + (rp.day === 'mon' ? 'Mondays' : 'Sundays') + ' at ' + at : 'Pushes and emails you get';
   const security = x.mfa === true ? 'Two-factor on' : x.mfa === false ? 'Two-factor off' : 'Password and two-factor';
-  const prefs = [x.theme === 'light' ? 'Light' : 'Dark', x.unit === 'lbs' || x.unit === 'lb' ? 'lb' : 'kg', x.compact ? 'compact rows' : 'comfortable rows'].join(' · ');
+  const prefs = [x.theme === 'light' ? 'Light' : 'Dark', x.unit === 'lbs' || x.unit === 'lb' ? 'lbs' : 'kg', x.compact ? 'compact rows' : 'comfortable rows'].join(' · ');
   const ln = Math.max(0, Number(x.listings) || 0), lv = Math.max(0, Number(x.live) || 0), sales = Math.max(0, Number(x.sales) || 0);
   const market = ln ? plural(ln, 'listing') + ' · ' + lv + ' live' + (sales ? ' · ' + plural(sales, 'sale') : '') : 'Sell your templates';
   return { checkins, rules, brand, athletes, notify, security, prefs, market,

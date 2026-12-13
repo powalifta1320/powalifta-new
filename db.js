@@ -196,6 +196,7 @@ function mapDbProfileToCoach(r) {
     countryCode: r.country_code || null,
     instagram: r.instagram || null,
     tiktok: r.tiktok || null,
+    directoryListed: r.directory_listed === true,   // D30: Show me in Find a coach (false before the migration)
     referralCode: r.referral_code || null,
     referredByCode: r.referred_by_code || null,
     createdAt: r.created_at ? new Date(r.created_at).getTime() : Date.now()
@@ -1908,13 +1909,14 @@ const DB = {
     let { error } = await sb.from('profiles').update(rest).in('id', [userId]);
     let dropped = null;
     for (let i = 0; error && i < 2; i++) {
-      const col = _missingCol(error, ['instagram', 'tiktok'].filter(c => c in rest));
+      const col = _missingCol(error, ['instagram', 'tiktok', 'directory_listed'].filter(c => c in rest));
       if (!col) break;
       delete rest[col]; dropped = col;
       ({ error } = await sb.from('profiles').update(rest).in('id', [userId]));
     }
     if (!error && dropped) {
-      const e = new Error('Saved. ' + (dropped === 'tiktok' ? 'TikTok' : 'Instagram') + ' links switch on with the next update'); e.partial = true; throw e;
+      const e = new Error('Saved. ' + (dropped === 'directory_listed' ? 'Showing you in Find a coach switches on'
+        : (dropped === 'tiktok' ? 'TikTok' : 'Instagram') + ' links switch on') + ' with the next update'); e.partial = true; e.dropped = dropped; throw e;
     }
     if (error) throw error;
   },
@@ -2463,6 +2465,14 @@ const DB = {
     const { data, error } = await filtered(sb.from('leaderboard_entries').select('*').order('dots', { ascending: false })).limit(opts.limit);
     if (error) { console.warn('listLeaderboard', error); return []; }
     return (data || []).map(mapDbLeaderboardEntry);
+  },
+  // D42: how many lifters are on the board, a head-only count (no rows travel); null when it can't be read.
+  async leaderboardCount() {
+    try {
+      const { count, error } = await sb.from('leaderboard_entries').select('user_id', { count: 'exact', head: true });
+      if (error) { console.warn('leaderboardCount', error); return null; }
+      return typeof count === 'number' && count >= 0 ? count : null;
+    } catch (e) { return null; }
   },
   // The current user's own row, or null if they haven't opted in.
   async myLeaderboardEntry(userId) {

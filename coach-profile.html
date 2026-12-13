@@ -125,8 +125,10 @@ function cpApplyForm(coach) {
   const meet = el('input', { type: 'date', name: 'meet' });
   const unitSeg = el('div', { class: 'cp-unit', role: 'group', 'aria-label': 'Unit' });
   ['kg', 'lb'].forEach(u => {
-    const b = el('button', { type: 'button', class: u === unit ? 'on' : '', 'aria-pressed': u === unit ? 'true' : 'false' }, u);
-    b.addEventListener('click', () => { unit = u; unitWord.textContent = u; unitSeg.querySelectorAll('button').forEach(x => { const on = x.textContent === u; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }); });
+    // D29: pounds read "lbs"; the value sent stays 'lb'.
+    const word = u === 'lb' ? 'lbs' : u;
+    const b = el('button', { type: 'button', class: u === unit ? 'on' : '', 'aria-pressed': u === unit ? 'true' : 'false', 'data-u': u }, word);
+    b.addEventListener('click', () => { unit = u; unitWord.textContent = word; unitSeg.querySelectorAll('button').forEach(x => { const on = x.getAttribute('data-u') === u; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); }); });
     unitSeg.appendChild(b);
   });
   const goals = el('input', { type: 'text', name: 'goals', maxlength: '280', placeholder: 'A first meet, a total, a weight class' });
@@ -164,9 +166,9 @@ function cpApplyForm(coach) {
     };
     const L = { squat: kg(sq), bench: kg(be), deadlift: kg(de) };
     const over = [[sq, L.squat], [be, L.bench], [de, L.deadlift]].find(([, v]) => v != null && v > 700);
-    if (over) return bad(over[0], 'Best lifts are at most 700 kg (1,543 lb).');
+    if (over) return bad(over[0], 'Best lifts are at most 700 kg (1,543 lbs).');
     const bwKg = kg(bw);
-    if (bwKg != null && (bwKg < 30 || bwKg > 250)) return bad(bw, 'Bodyweight is 30 to 250 kg (66 to 551 lb).');
+    if (bwKg != null && (bwKg < 30 || bwKg > 250)) return bad(bw, 'Bodyweight is 30 to 250 kg (66 to 551 lbs).');
     send.disabled = true; send.textContent = 'Sending…'; status.textContent = '';
     const r = await DB.applyToCoach({ coachId: coach.id, name: nm, email: em, trainingYears: years.value === '' ? null : Number(years.value),
       squat: L.squat, bench: L.bench, deadlift: L.deadlift, bodyweight: bwKg, nextMeet: meet.value || null,

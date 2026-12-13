@@ -388,7 +388,7 @@
       return /[-_]US\b/i.test(loc) ? 'lbs' : 'kg';
     })();
     var unitSeg = h('div', { class: 'ob-seg', role: 'radiogroup', 'aria-label': 'Weights in' });
-    [['kg', 'kg'], ['lbs', 'lb']].forEach(function (u) {
+    [['kg', 'kg'], ['lbs', 'lbs']].forEach(function (u) {
       var b = h('button', { class: 'ob-seg-btn' + (st.unit === u[0] ? ' on' : ''), type: 'button', role: 'radio', 'aria-checked': st.unit === u[0] ? 'true' : 'false', text: u[1] });
       b.addEventListener('click', function () {
         st.unit = u[0];

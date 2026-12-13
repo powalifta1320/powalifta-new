@@ -44,7 +44,7 @@ var ImportUI = (function () {
   function wtxt(kg) {
     var u = typeof unitLabel === 'function' ? unitLabel() : 'kg';
     var v = typeof kgToDisplay === 'function' ? kgToDisplay(kg) : kg;
-    return (Math.round(v * 10) / 10) + ' ' + (u === 'lbs' ? 'lb' : u);
+    return (Math.round(v * 10) / 10) + ' ' + (typeof unitWord === 'function' ? unitWord(u) : u);   // D29: "lbs"
   }
   function rosterList() {
     var u = me();
@@ -98,7 +98,7 @@ var ImportUI = (function () {
   // ---------------------------------------------------------------- the words for fields
   var LOG_OPTS = [['date', 'Date'], ['ex', 'Exercise'], ['weight', 'Weight'], ['reps', 'Reps'], ['rpe', 'RPE'], ['rir', 'Reps in reserve (RIR)'], ['sets', 'Sets'],
     ['text', 'Set written out (140x5 @8)'], ['note', 'Notes'], ['athlete', 'Lifter'], ['variant', 'Variation'], ['order', 'Set number'], ['type', 'Set type (warm-up…)'],
-    ['unitCol', 'Unit (kg or lb)'], ['pct', '% of max'], ['tWeight', 'Planned weight'], ['tReps', 'Planned reps'], ['tRpe', 'Planned RPE'], ['tSets', 'Planned sets'],
+    ['unitCol', 'Unit (kg or lbs)'], ['pct', '% of max'], ['tWeight', 'Planned weight'], ['tReps', 'Planned reps'], ['tRpe', 'Planned RPE'], ['tSets', 'Planned sets'],
     ['tText', 'Plan written out (3x5 @8)'], ['bw', 'Bodyweight'], ['tempo', 'Tempo'], ['pause', 'Pause'], ['acc', 'Bands or chains'], ['session', 'Session name'],
     ['dist', 'Distance'], ['secs', 'Time'], ['e1rm', 'Estimated max']];
   var ROSTER_OPTS = [['fullName', 'Name'], ['first', 'First name'], ['last', 'Last name'], ['email', 'Email'], ['group', 'Group or team'], ['status', 'Status']];
@@ -416,7 +416,7 @@ var ImportUI = (function () {
       mode: (!!opts.self || !coach) ? 'history' : (opts.mode || 'hub'),
       athleteId: (!!opts.self || !coach) ? u.id : (opts.athleteId || null),
       fromProgram: opts.mode === 'program', file: null, res: null, table: null, a: null, fields: null,
-      fileName: null, opts: { unit: unitNow(), dateOrder: null, noRpe: 8 }, ext: null, extKey: null, plan: null,
+      fileName: null, opts: { unit: unitNow(), dateOrder: null, noRpe: 0 }, ext: null, extKey: null, plan: null,
       existing: null, existingBw: null, planning: 0
     };
     var ui = shell();
@@ -858,7 +858,7 @@ var ImportUI = (function () {
           return row;
         };
         var hasUnitCol = st.fields.indexOf('unitCol') >= 0;
-        if (!p.unitFromFile && !hasUnitCol) box.appendChild(seg('Weights are in', [['kg', 'kg'], ['lb', 'lb']], st.opts.unit, function (v) { st.opts.unit = v; plan(); }));
+        if (!p.unitFromFile && !hasUnitCol) box.appendChild(seg('Weights are in', [['kg', 'kg'], ['lb', 'lbs']], st.opts.unit, function (v) { st.opts.unit = v; plan(); }));
         if (p.dateAmbiguous) {
           box.appendChild(seg('Dates are written', [['dmy', 'Day first'], ['mdy', 'Month first']], p.dateOrder, function (v) { st.opts.dateOrder = v; st.ext = null; st.extKey = null; plan(); }));
           var ex = (st.ext && st.ext.cand && st.ext.cand[0]) || null;
@@ -868,7 +868,7 @@ var ImportUI = (function () {
           var row = el('div', { class: 'im-opt' });
           row.appendChild(el('span', {}, plural(p.noRpeCount, 'set') + ' without an RPE count as'));
           var sel = el('select', { class: 'im-select', 'aria-label': 'RPE for sets without one' });
-          [10, 9.5, 9, 8.5, 8, 7.5, 7].forEach(function (v) { var op = el('option', { value: String(v) }, 'RPE ' + v); if (v === st.opts.noRpe) op.selected = true; sel.appendChild(op); });
+          [0, 10, 9.5, 9, 8.5, 8, 7.5, 7].forEach(function (v) { var op = el('option', { value: String(v) }, v ? 'RPE ' + v : 'No RPE'); if (v === st.opts.noRpe) op.selected = true; sel.appendChild(op); });   // D40: none by default
           sel.addEventListener('change', function () { st.opts.noRpe = Number(sel.value); plan(); });
           row.appendChild(sel);
           box.appendChild(row);

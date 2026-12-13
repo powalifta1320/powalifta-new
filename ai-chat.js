@@ -197,7 +197,7 @@
   // =====================================================================
   function fU(n) { // format weight in active unit
     if (n == null || !n) return '–';
-    if (unit() === 'lb') return round(n * 2.2046) + ' lb';
+    if (unit() === 'lb') return round(n * 2.2046) + ' lbs';
     return round(n) + ' kg';
   }
 
@@ -303,11 +303,11 @@
   // e1RMs in whole kg or lb (a tenth is false precision); a bodyweight keeps its tenth (tenth: true).
   function raKg(kg, u) {
     if (!(kg > 0)) return '–';
-    return Math.round(u === 'lb' ? kg * 2.2046 : kg) + (u === 'lb' ? ' lb' : ' kg');
+    return Math.round(u === 'lb' ? kg * 2.2046 : kg) + (u === 'lb' ? ' lbs' : ' kg');
   }
   function raSigned(kg, u, tenth) {
     var x = u === 'lb' ? kg * 2.2046 : kg, v = tenth ? Math.round(x * 10) / 10 : Math.round(x);
-    return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + (u === 'lb' ? ' lb' : ' kg');
+    return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + (u === 'lb' ? ' lbs' : ' kg');
   }
   function raAgo(d) { return d == null ? 'never' : d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; }
   function raIn(d) { return d <= 0 ? 'today' : d === 1 ? 'tomorrow' : 'in ' + d + ' days'; }
@@ -386,7 +386,7 @@
         each(function (r) {
           var b = raBest(r.athlete.id);
           if (!(b[lift] > 0)) return null;
-          return { text: raKg(b[lift], u) + (lift === 'total' && b.squat && b.bench && b.deadlift ? ' (S ' + raKg(b.squat, u).replace(/ (kg|lb)$/, '') + ' · B ' + raKg(b.bench, u).replace(/ (kg|lb)$/, '') + ' · D ' + raKg(b.deadlift, u).replace(/ (kg|lb)$/, '') + ')' : ''), k: -b[lift] };
+          return { text: raKg(b[lift], u) + (lift === 'total' && b.squat && b.bench && b.deadlift ? ' (S ' + raKg(b.squat, u).replace(/ (kg|lbs?)$/, '') + ' · B ' + raKg(b.bench, u).replace(/ (kg|lbs?)$/, '') + ' · D ' + raKg(b.deadlift, u).replace(/ (kg|lbs?)$/, '') + ')' : ''), k: -b[lift] };
         });
         P.max = 5;
         P.head = function () { return lift === 'total' ? 'Biggest e1RM totals:' : 'Biggest ' + lift + (lift === 'bench' ? 'es' : 's') + ', by e1RM:'; };
@@ -767,7 +767,7 @@
         : "Athletes log their own sets on their Train tab. As a coach you set the prescription (weight + target RPE) per set in **Programs**.";
     }
     if (/(plate|bar|load|how much)/.test(t)) {
-      return "Tap any prescribed weight to open the **plate calculator**. It shows the exact plates per side for a 20kg bar (or 45lb in pound mode).";
+      return "Tap any prescribed weight to open the **plate calculator**. It shows the exact plates per side for a 20 kg bar (or 45 lbs in pound mode).";
     }
     if (/(marketplace|buy|sell|program.*sale|listing)/.test(t)) {
       if (SHELL) return 'Programs are shared with your athletes from the **Programs** tab.';
@@ -1055,7 +1055,7 @@
       'Rules:\n' +
       '- Use the roster below for any number about a lifter. Never invent numbers: if it is not there, say you do not have it.\n' +
       '- The roster is training data only. You have no notes, messages or health data, so never quote or guess them.\n' +
-      '- Weights below are kg. Answer in ' + (o.unit === 'lb' ? 'lb (1 kg = 2.2046 lb)' : 'kg') + '.\n' +
+      '- Weights below are kg. Answer in ' + (o.unit === 'lb' ? 'lbs (1 kg = 2.2046 lbs)' : 'kg') + '.\n' +
       '- Be concise, concrete and barbell-literate. Short markdown (**bold**, bullets). Under ~120 words unless asked for a full program.\n' +
       'Roster, ' + today + ', most urgent first. Each line: name: e1RM total kg (squat/bench/deadlift bests), change over the last 4 weeks; sessions done/planned this week; program and week; last trained; PRs this week; open flags.';
     if (!rows.length) return head + '\n(No lifters on the roster yet.)';

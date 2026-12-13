@@ -147,7 +147,7 @@
     <div class="guide-callout">
       <div class="gc-body">
         <strong>See where you stand</strong>
-        <p>POWALIFTA computes your DOTS from your logged lifts automatically and ranks it on a global leaderboard. No manual coefficient lookup. <a href="leaderboard.html">Open the leaderboard</a>.</p>
+        <p>POWALIFTA computes your DOTS from your logged lifts automatically and ranks it on a global leaderboard. No manual coefficient lookup.<span data-board-link hidden> <a href="leaderboard.html">Open the leaderboard</a>.</span></p>
       </div>
     </div>
 
@@ -185,7 +185,7 @@
     </div>
     <nav class="foot-cols" aria-label="More">
       <div><p class="fc-h">Coaching</p><a href="/coach-preview/desk/overview.html">Coach demo</a><a href="/#meet">Meet day</a><a class="web-only" href="/#pricing">Pricing</a><a href="/switch.html">Bring your history in</a></div>
-      <div><p class="fc-h">Learn</p><a href="/guides.html">Guides</a><a href="/faq.html">Questions</a><a href="/leaderboard.html">Leaderboard</a></div>
+      <div><p class="fc-h">Learn</p><a href="/guides.html">Guides</a><a href="/faq.html">Questions</a><a href="/leaderboard.html" data-board-link hidden>Leaderboard</a></div>
       <div><p class="fc-h">POWALIFTA</p><a href="/about.html">About</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></div>
     </nav>
     <p class="foot-c"><span>© 2026 POWALIFTA. Sam, Arjun, Tom and the rest of the team are the app’s demo coach and&nbsp;lifters.</span></p>
@@ -197,6 +197,8 @@
 <script src="app.js"></script>
 <script>
 bootstrap(null, () => renderNav('#nav'), { staticPublic: true });
+// D42: the board's links show once it has 10 lifters (app.js gateLeaderboardLinks; hidden until then, and when the count can't be read).
+if (typeof gateLeaderboardLinks === 'function') gateLeaderboardLinks();
 </script>
 </body>
 </html>

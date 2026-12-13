@@ -77,16 +77,16 @@ var Challenges = (function () {
     return MAIN.every(function (l) { return b[l] > 0; }) ? b.squat + b.bench + b.deadlift : null;
   }
   // Sets that beat every earlier e1RM of their lift (isPRForLog's rule: by date, then id; a lift's
-  // first set beats nothing), main lifts, counted in the window.
+  // first day sets the line and a variation's estimate never counts, D28), main lifts, counted in the window.
   function prCount(logs, from, end) {
     var n = 0;
     MAIN.forEach(function (lift) {
-      var mine = (logs || []).filter(function (l) { return l && l.lift === lift && iso(l.date); })
+      var mine = (logs || []).filter(function (l) { return l && l.lift === lift && iso(l.date) && (!l.variant || l.variant === 'Competition'); })
         .sort(function (a, b) { return iso(a.date) < iso(b.date) ? -1 : iso(a.date) > iso(b.date) ? 1 : String(a.id) < String(b.id) ? -1 : String(a.id) > String(b.id) ? 1 : 0; });
-      var best = -Infinity, seen = 0;
+      var best = -Infinity, seen = 0, first = mine.length ? iso(mine[0].date) : '';
       mine.forEach(function (l) {
         var e = num(l.e1rmComp), d = iso(l.date);
-        if (seen && e > best + 0.05 && d >= from && d <= end) n++;
+        if (seen && d > first && best > 0 && e > best + 0.05 && d >= from && d <= end) n++;
         if (e > best) best = e;
         seen++;
       });

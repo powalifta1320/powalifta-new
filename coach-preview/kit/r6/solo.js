@@ -184,8 +184,8 @@
     [/\bNew lifters, or anyone new to RPE\b/g, 'New to lifting, or new to RPE'], [/Open, Open a copy, Assign, Share…/g, 'Open, start a block from it, share…'], [/ Nothing reaches a lifter until you use it for one\./g, ' Start a block from it in the Library.'], [/Nothing is sent, and Undo/g, 'Undo'], [/\bNothing is sent\.\s?/g, '']
   ];
   /* an lb lifter: the editor's numbers are pounds (lifter-program.js converts them), and so are its words */
-  if (ds.unit === 'lb') WORDS.push([/\bkg\b/g, 'lb'], [/\bkilos\b/g, 'pounds'], [/\bKilos\b/g, 'Pounds']);
-  var EXACT = { 'Not sent': 'Written', 'Sent': 'Written', 'Draft': '', 'kg': ds.unit === 'lb' ? 'lb' : 'kg' };
+  if (ds.unit === 'lb') WORDS.push([/\bkg\b/g, 'lbs'], [/\bkilos\b/g, 'pounds'], [/\bKilos\b/g, 'Pounds']);
+  var EXACT = { 'Not sent': 'Written', 'Sent': 'Written', 'Draft': '', 'kg': ds.unit === 'lb' ? 'lbs' : 'kg' };
   /* THE LIFTER'S OWN WORDS ARE NEVER REWRITTEN (review, 26 Nov). The net is for the page's words; a note that says "keep
      them tight", a day called Draft or "the 20 kg bar" in an lb lifter's cue is theirs and shows as written. Every name
      and note in their block and their templates is read from the store (refreshed on each change, before the page draws
