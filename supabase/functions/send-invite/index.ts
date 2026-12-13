@@ -17,6 +17,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { rateLimit, rateLimitResponse } from '../_shared/rate-limit.ts';
 import { owesSecondFactor, SECOND_FACTOR } from '../_shared/aal.ts';
+import { PowaEmail } from '../_shared/email.ts';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const FROM = 'POWALIFTA <noreply@powalifta.com>';
@@ -30,41 +31,26 @@ function htmlEscape(str: string): string {
   return String(str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 }
 
-function buildEmail(opts: { coachName: string; code: string }): { subject: string; html: string; text: string } {
-  const safeCoach = htmlEscape(opts.coachName || 'Your coach');
-  const safeCode = htmlEscape(opts.code);
-  // The join page: shows who invited them, sends iPhones to the App Store, and keeps the code.
+// On the shared layout (_shared/email-layout.js, 13 Dec 2026). Exported for test/emails.test.mjs.
+export function buildEmail(opts: { coachName: string; code: string }): { subject: string; html: string; text: string } {
+  const coach = opts.coachName || 'Your coach';
+  // The join page: shows who invited them, sends iPhones to the app (Universal Link), and keeps the code.
   const signupUrl = `${SITE}/j/${encodeURIComponent(opts.code)}`;
-
-  const subject = `${opts.coachName || 'Your coach'} invited you to train on POWALIFTA`;
-
-  const text = `Hey,
-
-${opts.coachName || 'Your coach'} invited you to train on POWALIFTA. They'll write your program there and see every set you log.
-
-Accept the invite:
-${signupUrl}
-
-On an iPhone, the link takes you to the app. Sign up with "I have a coach" and use this code:
-
-    ${opts.code}
-
-POWALIFTA is free for athletes. See you in the gym.
-
-POWALIFTA`;
-
-  const html = `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#060607;color:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
-<div style="max-width:520px;margin:0 auto;padding:36px 24px;">
-  <div style="font-weight:800;font-size:15px;letter-spacing:0.08em;margin:0 0 30px;">POWALIFTA</div>
-  <h1 style="font-size:26px;line-height:1.2;letter-spacing:-0.02em;margin:0 0 14px;">${safeCoach} invited you to train.</h1>
-  <p style="color:#b9b9c1;font-size:16px;line-height:1.6;margin:0 0 26px;">They'll write your program on POWALIFTA and see every set you log. Free for athletes.</p>
-  <a href="${signupUrl}" style="display:inline-block;background:#ee2b3b;color:#ffffff;text-decoration:none;padding:14px 26px;border-radius:999px;font-weight:650;font-size:16px;">Accept the invite</a>
-  <p style="color:#8e8e98;font-size:14px;line-height:1.6;margin:28px 0 8px;">On an iPhone, sign up in the app with "I have a coach" and this code:</p>
-  <div style="font-family:ui-monospace,'SF Mono',Menlo,monospace;font-size:24px;font-weight:700;letter-spacing:0.22em;color:#f5f5f7;background:#0f0f11;border:1px solid #232327;border-radius:16px;padding:16px 18px;text-align:center;margin:0 0 30px;">${safeCode}</div>
-  <p style="color:#6f6f78;font-size:13px;line-height:1.6;margin:0;padding-top:20px;border-top:1px solid #1d1d22;">Didn't expect this? Ignore it: nothing happens until you sign up.</p>
-</div></body></html>`;
-
-  return { subject, html, text };
+  return PowaEmail.build({
+    subject: `${coach} invited you to train on POWALIFTA`,
+    preheader: 'Accept the invite and they write your program; free for athletes.',
+    headline: `${coach} invited you to train`,
+    blocks: [
+      'They\'ll write your program on POWALIFTA and see every set you log. It\'s free for athletes.',
+    ],
+    button: { label: 'Accept the invite', url: signupUrl },
+    after: [
+      { small: 'Signing up in the iPhone app instead? Choose "I have a coach" and type this code:' },
+      { code: opts.code },
+      { small: 'Didn\'t expect this? Ignore it: nothing happens until you sign up.' },
+    ],
+    footer: { why: 'You got this email because a coach on POWALIFTA invited this address.' },
+  });
 }
 
 function jsonResponse(status: number, body: any): Response {

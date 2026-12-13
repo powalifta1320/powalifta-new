@@ -689,8 +689,10 @@
   }
 
   /* ---------------------------------------------------------------- the email */
-  var C = { page: '#0b0b0c', card: '#141416', raised: '#1b1b1f', line: '#26262c', text: '#f4f4f6', text2: '#b8b8c0', text3: '#8c8c96',
-    red: '#ff3b4a', pain: '#ff8f80', warn: '#ffb35c', ok: '#34d982', gold: '#ffc23d', half: '#b8875a', was: '#4a4a52' };
+  // Light first, as the shared email layout (supabase/functions/_shared/email-layout.js, globalThis.PowaEmail) is: its
+  // build() tags every element using these light colours with the class that swaps it in dark mode (13 Dec 2026).
+  var C = { page: '#f3f3f1', card: '#ffffff', raised: '#f6f6f4', line: '#e3e3df', text: '#0b0b0c', text2: '#3d3d44', text3: '#6a6a73',
+    red: '#dc2637', pain: '#b42318', warn: '#9a5b00', ok: '#17804a', gold: '#8a6400', half: '#b8875a', was: '#a9a9b0' };
   var FONT = "Archivo, -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif";
   var EMAIL_NAMES = 8, EMAIL_ROWS = 8, EMAIL_HOT = 5, EMAIL_MEETS = 6, EMAIL_EVERY = 25;   // a 60-lifter team's email stays short: the app has the rest
   // opts: { coachName, unsubUrl, appUrl, unit } → { subject, html, text, preheader }
@@ -717,7 +719,6 @@
     var toWriteBy = function (why) { return toWrite.filter(function (x) { return x.why === why; }); };
     // ---- the text version
     var T = [];
-    T.push('Your team’s week · ' + range, '');
     T.push(team.trained + ' of ' + team.of + ' trained' + (prev ? ' (' + vsText(team.trained, prev.trained) + ')' : '') +
       (team.sessionsPlanned ? ' · ' + team.sessionsDone + ' of ' + team.sessionsPlanned + ' sessions' + (prev && prev.sessionsPlanned ? ' (' + vsText(team.sessionsDone, prev.sessionsDone) + ')' : '') : '') +
       (team.prs.length ? ' · ' + plural(team.prs.length, 'PR') : ''), '');
@@ -785,10 +786,6 @@
       if (every.length > EMAIL_EVERY) T.push('- and ' + (every.length - EMAIL_EVERY) + ' more in the app');
       T.push('');
     }
-    T.push('Open Today: ' + appUrl, '');
-    T.push(sentWhen + ' Change it in Settings, Notifications.');
-    if (unsub) T.push('Unsubscribe: ' + unsub);
-    T.push('', 'POWALIFTA');
     // ---- the HTML version (tables and inline styles: email clients)
     var h = [];
     var sec = function (title, rows, first, count) {
@@ -916,16 +913,7 @@
     };
     var sess = team.sessionsPlanned ? sessLine('Sessions', team.sessionsDone, team.sessionsPlanned, C.ok, false) +
       (prev && prev.sessionsPlanned ? sessLine('The week before', prev.sessionsDone, prev.sessionsPlanned, C.was, true) : '') : '';
-    h.push('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
-      '<meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>' + esc(subject) + '</title></head>',
-      '<body style="margin:0;padding:0;background:' + C.page + ';color:' + C.text + ';">',
-      '<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:' + C.page + ';">' + esc(preheader) + '</div>',
-      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:' + C.page + ';"><tr><td align="center" style="padding:32px 16px 40px;">',
-      '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">',
-      '<tr><td style="font-family:' + FONT + ';font-size:15px;font-weight:800;letter-spacing:0.14em;color:' + C.text + ';">POWALIFTA</td></tr>',
-      '<tr><td style="padding:28px 0 0;font-family:' + FONT + ';"><div style="font-size:28px;line-height:1.15;font-weight:800;letter-spacing:-0.01em;color:' + C.text + ';">Your team’s week</div>',
-      '<div style="margin-top:6px;font-size:15px;color:' + C.text3 + ';">' + esc(range) + '</div></td></tr>',
-      '<tr><td style="padding:24px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:' + C.card + ';border:1px solid ' + C.line + ';border-radius:20px;">',
+    h.push('<tr><td style="padding:4px 0 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:' + C.card + ';border:1px solid ' + C.line + ';border-radius:16px;">',
       '<tr><td style="padding:22px 20px 20px;font-family:' + FONT + ';">' + big + '<div style="margin-top:8px;font-size:15px;color:' + C.text2 + ';">lifters trained' +
         (prev ? ', ' + esc(vsText(team.trained, prev.trained)) : '') + '</div>' + sess +
         (facts.length ? '<div style="margin-top:14px;font-size:15px;line-height:1.45;color:' + C.text2 + ';">' + facts.map(function (f) { return '<span style="white-space:nowrap;">' + esc(f) + '</span>'; }).join(' · ') + '</div>' : '') + '</td></tr></table></td></tr>');
@@ -937,14 +925,23 @@
     if (tRows.length) h.push(sec('Next week to write', tRows));
     if (oRows.length) h.push(sec('Money and roster', oRows));
     if (vRows.length) h.push(sec('Every lifter', vRows, false, String(team.of)));
-    h.push('<tr><td style="padding:32px 0 0;"><table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="border-radius:999px;background:' + C.red + ';">',
-      '<a href="' + esc(appUrl) + '" style="display:inline-block;padding:14px 26px;font-family:' + FONT + ';font-size:15px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:999px;">Open Today</a>',
-      '</td></tr></table></td></tr>',
-      '<tr><td style="padding:36px 0 0;border-top:0;font-family:' + FONT + ';font-size:13px;line-height:1.6;color:' + C.text3 + ';">',
-      esc(sentWhen) + ' Change it in Settings › Notifications.' +
-      (unsub ? ' <a href="' + esc(unsub) + '" style="color:' + C.text2 + ';text-decoration:underline;">Unsubscribe</a>' : ''),
-      '<br>POWALIFTA</td></tr></table></td></tr></table></body></html>');
-    return { subject: subject, html: h.join(''), text: T.join('\n'), preheader: preheader };
+    h.push('<tr><td style="height:24px;line-height:24px;font-size:0;">&nbsp;</td></tr>');
+    var inner = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">' + h.join('') + '</table>';
+    var why = sentWhen + ' Change it in Settings, Notifications.';
+    // The shared layout (the edge function loads it): header, headline, one crimson button, the footer.
+    var L = G.PowaEmail;
+    if (L) {
+      var m = L.build({ subject: subject, preheader: preheader, headline: 'Your team’s week', sub: range, bare: true,
+        blocks: [{ html: inner, text: T.join('\n').replace(/\n+$/, '') }], button: { label: 'Open Today', url: appUrl },
+        footer: { why: why, unsubUrl: unsub } });
+      return { subject: m.subject, html: m.html, text: m.text, preheader: preheader };
+    }
+    // Without it (the app's own tests): the same sections and words, in a bare page.
+    T.push('Open Today: ' + appUrl, '', why);
+    if (unsub) T.push('Unsubscribe: ' + unsub);
+    return { subject: subject, preheader: preheader, text: T.join('\n'),
+      html: '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>' + esc(subject) + '</title></head><body><h1>Your team’s week</h1><p>' + esc(range) + '</p>' + inner +
+        '<p><a href="' + esc(appUrl) + '">Open Today</a></p><p>' + esc(why) + (unsub ? ' <a href="' + esc(unsub) + '">Unsubscribe</a>' : '') + '</p></body></html>' };
   }
 
   /* ---------------------------------------------------------------- inputs */

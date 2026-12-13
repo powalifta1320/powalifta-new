@@ -15,6 +15,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { rateLimit, rateLimitResponse } from '../_shared/rate-limit.ts';
 import { owesSecondFactor, SECOND_FACTOR } from '../_shared/aal.ts';
+import { PowaEmail } from '../_shared/email.ts';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const FROM = 'POWALIFTA <noreply@powalifta.com>';
@@ -36,60 +37,29 @@ export function weekOf(v: unknown): number | null {
   return Number.isInteger(n) && n >= 1 && n <= 99 ? n : null;
 }
 
-// Archivo first (installed, or a client that has it), then each platform's own sans; the wordmark's wide heavy face falls
-// back to Arial Black, as the website's display stack does.
-const FONT = "'Archivo', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-const FONT_WIDE = "'Archivo', 'Arial Black', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif";
-
+// On the shared layout (_shared/email-layout.js, 13 Dec 2026): one headline, the program, one crimson button.
 export function buildEmail(opts: { athleteName: string; coachName: string; programName: string; week?: number | null }): { subject: string; html: string; text: string } {
-  const firstName = (opts.athleteName || 'lifter').split(' ')[0];
-  const safeAthlete = htmlEscape(firstName);
-  const safeCoach = htmlEscape(opts.coachName || 'Your coach');
-  const safeProgram = htmlEscape(opts.programName || 'a new program');
+  const E = PowaEmail;
+  const first = E.firstName(opts.athleteName, '');
+  const coach = opts.coachName || 'Your coach';
   const week = weekOf(opts.week);
   // A week's email names the program when it has a name (the app sends 'a new program' when it has none).
   const named = opts.programName && opts.programName !== 'a new program' ? opts.programName : '';
-
-  const subject = week
-    ? `${opts.coachName || 'Your coach'} published week ${week} — open POWALIFTA`
-    : `${opts.coachName || 'Your coach'} just programmed you — open POWALIFTA`;
-
-  const text = `Hey ${firstName},
-
-${week
-    ? `${opts.coachName || 'Your coach'} just published week ${week} of ${named ? `"${named}"` : 'your program'} on POWALIFTA.`
-    : `${opts.coachName || 'Your coach'} just assigned you a new program on POWALIFTA: "${opts.programName || 'a new program'}".`}
-
-Open your dashboard to see this week:
-https://powalifta.com/athlete.html
-
-When you train: open Today's session, mark sets complete as you finish, log how each working set felt as an RPE from 6 to 10. Your e1RM updates automatically.
-
-— POWALIFTA`;
-
-  // The brand (6 Nov): Archivo, the one family, with a system sans after it (web fonts in email are unreliable, so the
-  // stack carries the look); the wordmark all ink, wide and heavy; red only for the one action, the crimson (#dc2637 to
-  // #c41a2c, a solid #dc2637 where a client drops gradients) with a white label.
-  const html = `<!DOCTYPE html><html><body style="font-family: ${FONT}; background: #0b0b0c; color: #f4f4f6; padding: 0; margin: 0;">
-<div style="max-width: 540px; margin: 0 auto; padding: 32px 24px;">
-  <div style="font-family: ${FONT_WIDE}; font-weight: 800; font-stretch: 125%; font-size: 1.6rem; letter-spacing: 0.02em; color: #f4f4f6; margin-bottom: 24px;">POWALIFTA</div>
-  <h1 style="font-family: ${FONT}; font-size: 1.5rem; font-weight: 800; line-height: 1.25; letter-spacing: -0.01em; margin: 0 0 18px;">${week ? `${safeCoach} published week ${week}, ${safeAthlete}.` : `${safeCoach} programmed you, ${safeAthlete}.`}</h1>
-  <p style="color: #b8b8c0; line-height: 1.6; margin: 0 0 22px;">${week ? `Week ${week} of ${named ? `<strong style="color:#f4f4f6;">${htmlEscape(named)}</strong>` : 'your program'} is live on your dashboard.` : `Your new program <strong style="color:#f4f4f6;">${safeProgram}</strong> is live on your dashboard.`}</p>
-  <div style="margin: 0 0 28px;">
-    <a href="https://powalifta.com/athlete.html" style="display:inline-block; background-color:#dc2637; background-image:linear-gradient(180deg, #dc2637, #c41a2c); color:#ffffff; text-decoration:none; padding:12px 22px; border-radius:10px; font-family:${FONT}; font-weight:700; letter-spacing:0.01em;">Open my dashboard</a>
-  </div>
-  <p style="color: #b8b8c0; line-height: 1.6; margin: 0 0 22px;"><strong style="color:#f4f4f6;">How it works:</strong></p>
-  <ol style="color: #b8b8c0; line-height: 1.7; padding-left: 20px; margin: 0 0 22px;">
-    <li>Open Today's session at the gym</li>
-    <li>Tick each set as you finish</li>
-    <li>Log how each working set felt (RPE 6 to 10)</li>
-    <li>e1RM updates automatically</li>
-  </ol>
-  <p style="color: #82828c; font-size: 0.9rem; line-height: 1.6; margin: 0;"><em>Tip:</em> tap any weight in your session to see the plate breakdown.</p>
-  <p style="color: #82828c; font-size: 0.85rem; line-height: 1.6; margin-top: 32px; padding-top: 22px; border-top: 1px solid #25252c;">Questions? Reply to this email, or write to ${htmlEscape(REPLY_TO)}.<br>— POWALIFTA</p>
-</div></body></html>`;
-
-  return { subject, html, text };
+  const subject = week ? `${coach} published week ${week} of your program` : `${coach} wrote your program`;
+  return E.build({
+    subject,
+    preheader: week ? `Week ${week} is ready in Train.` : 'It\'s ready in Train: your first session is waiting.',
+    headline: week ? `Week ${week} is ready${first ? ', ' + first : ''}` : `Your program is ready${first ? ', ' + first : ''}`,
+    blocks: [
+      week
+        ? `${coach} just published week ${week} of ${named ? '"' + named + '"' : 'your program'}. It\'s in Train now.`
+        : `${coach} just wrote you a new program${named ? ': "' + named + '"' : ''}. It\'s in Train now.`,
+      'At the gym, open Train, tick each set as you finish it and log how it felt (RPE 6 to 10). Your e1RM updates after every session.',
+    ],
+    button: { label: week ? 'Open this week' : 'Open your program', url: 'https://www.powalifta.com/athlete.html' },
+    after: [{ small: 'Questions about the program? Message your coach in the app.' }],
+    footer: { why: 'You got this email because your coach on POWALIFTA published your program.' },
+  });
 }
 
 function jsonResponse(status: number, body: any): Response {

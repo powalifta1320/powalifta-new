@@ -3,12 +3,24 @@
     "apps": [],
     "details": [
       {
-        "appIDs": ["M6X8998H58.com.powalifta.app"],
+        "appIDs": [
+          "M6X8998H58.com.powalifta.app"
+        ],
         "appID": "M6X8998H58.com.powalifta.app",
         "components": [
-          { "/": "/j/*", "comment": "Coach invite links open the app when it's installed" }
+          {
+            "/": "/j/*",
+            "comment": "Coach invite links open the app when it's installed"
+          },
+          {
+            "/": "/open/*",
+            "comment": "The purchase email's Open your program: My programs in the app"
+          }
         ],
-        "paths": ["/j/*"]
+        "paths": [
+          "/j/*",
+          "/open/*"
+        ]
       }
     ]
   }

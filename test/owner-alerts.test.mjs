@@ -20,6 +20,7 @@ function fake(t) {
     constructor(n) { this.n = n; this.f = []; this.op = 'select'; }
     select() { return this; } gte(c, v) { this.f.push(r => String(r[c]) >= String(v)); return this; } eq(c, v) { this.f.push(r => r[c] === v); return this; }
     in(c, v) { this.f.push(r => v.includes(r[c])); return this; }
+    is(c, v) { this.f.push(r => (r[c] == null ? null : r[c]) === v); return this; }
     order() { return this; } limit(n) { this.lim = n; return this; }
     insert(rows) { this.op = 'insert'; this.rows = rows; return this; }
     upsert(rows, o) { this.op = 'upsert'; this.rows = rows; this.ignore = !!(o && o.ignoreDuplicates); return this; }
@@ -93,6 +94,21 @@ ok(r.skipped && SENT.length === before && db.calls.length === 1, 'without the ta
   ok(r2.reports === 1 && r2.listings === 0 && t2.owner_alerts_sent.some(x => x.ref === 'r9'), 'the new report is told and marked: ' + JSON.stringify(r2));
   r2 = await A.runOwnerAlerts(db2, 're_key', OPTS);
   ok(r2.sent === 0, 'and not again');
+}
+
+// ---- 13 Dec: paid orders not delivered (program_sale_holds) are told once, first in the email, with what to do
+{
+  const t3 = T(); t3.club_reports = []; t3.marketplace_programs[0].status = 'published';
+  t3.program_sale_holds = [{ id: 'h1', reason: 'no_account', amount_cents: 4999, created_at: '2026-12-09T09:00:00Z', provider: 'lemonsqueezy', marketplace_program_id: 'm2', resolved_at: null },
+    { id: 'h0', reason: 'amount', amount_cents: 100, created_at: '2026-12-01T09:00:00Z', marketplace_program_id: 'm2', resolved_at: '2026-12-02T00:00:00Z' }];
+  const db3 = fake(t3), n0 = SENT.length;
+  let r3 = await A.runOwnerAlerts(db3, 're_key', OPTS);
+  const m3 = SENT[SENT.length - 1];
+  ok(r3.holds === 1 && SENT.length === n0 + 1 && m3.subject === 'POWALIFTA: 1 paid order not delivered', 'one open hold: told: ' + JSON.stringify([r3, m3 && m3.subject]));
+  ok(/Live one, \$49\.99: no account has the email they paid with/.test(m3.text) && /Payouts/.test(m3.text) && !/\$1\.00/.test(m3.text), 'its listing, amount and what to do; the resolved one left out');
+  ok(t3.owner_alerts_sent.some(x => x.kind === 'hold' && x.ref === 'h1'), 'marked as told');
+  r3 = await A.runOwnerAlerts(db3, 're_key', OPTS);
+  ok(r3.sent === 0 && SENT.length === n0 + 1, 'and not again');
 }
 
 // ---- the migration, in PGlite

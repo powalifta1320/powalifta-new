@@ -372,6 +372,7 @@
 <script src="lifter-home.js"></script><!-- HOME: the lifter's desk on a laptop only (LifterHome: #tab-home, #pane-home); never on a phone or in the app -->
 <script src="lifter-side.js"></script><!-- THE SIDEBAR on a laptop: folds to a rail, opens under the pointer, the pin; Settings as a place (LifterSide); never on a phone or in the app -->
 <script src="train-like.js"></script><!-- TRAIN LIKE: featured lifters, the demo lifter, the coached note (window.TrainLike) -->
+<script src="purchase-pending.js"></script><!-- PURCHASES: checkout tokens, "Adding <program> to your account" until it lands, held orders claimed (window.PowaPurchase) -->
 <script src="apple-programs.js"></script><!-- APPLE PROGRAMS: in the iPhone app, listings with an App Store product, bought with Apple in-app purchase (window.ApplePrograms) -->
 <script>
 let user;
@@ -750,6 +751,14 @@ bootstrap('athlete', () => {
         if (r && r.path === location.pathname && Date.now() - (r.at || 0) < 30000) { want = r.tab; window._powaTabAsked = true; if (r.y > 0) setTimeout(() => window.scrollTo(0, r.y), 350); }
       } catch (e) { /* storage refused: Train, as before */ }
     }
+    // The purchase email's button (open.html) when signed out: it noted where to go, then sent them to log in.
+    if (!want) {
+      try {
+        const o = JSON.parse(localStorage.getItem('powa-open-tab') || 'null');
+        localStorage.removeItem('powa-open-tab');
+        if (o && o.tab === 'library' && Date.now() - (o.at || 0) < 2 * 3600000) want = 'library';
+      } catch (e) { /* storage refused */ }
+    } else { try { localStorage.removeItem('powa-open-tab'); } catch (e) {} }
     if (!want || !/^[a-z]{2,20}$/.test(want)) return;
     const t = Array.prototype.find.call(document.querySelectorAll('.sidebar-tab[data-tab]'), b => b.getAttribute('data-tab') === want);
     if (t) t.click();
@@ -882,6 +891,9 @@ bootstrap('athlete', () => {
 
   // Global claim banner — visible above every tab if there's an unclaimed purchase
   renderGlobalClaimBanner();
+  // A purchase started on this device and not in the account yet, or orders paid with this account's email before it
+  // existed: claimed and watched until they land (purchase-pending.js). The web only: the app has its own path.
+  startPurchaseWatch();
   // One-time toast on dashboard load if there's a new purchase
   maybeShowPurchaseToast();
   // Badge on the Library tab if there are purchases
@@ -8012,6 +8024,12 @@ async function drainWidgetPending() {
     }
     else if (/^powalifta:\/\/(train|rest|readiness)/.test(open)) { const t = document.getElementById('tab-today'); if (t) t.click(); }
     else if (/^powalifta:\/\/progress/.test(open)) { const t = document.getElementById('tab-progress'); if (t) t.click(); }   // the PR widget
+    // The purchase email's "Open your program" (https://www.powalifta.com/open/programs, a Universal Link the native
+    // bridge passes on as powalifta://programs): My programs, its rows re-read so a sale that just landed is there.
+    else if (/^powalifta:\/\/programs/.test(open)) {
+      const t = document.getElementById('tab-library'); if (t) t.click();
+      DB.listMyPurchases(user.id).then(rows => { Store.update(s => { s.myPurchases = rows; }); renderLibrary(); }).catch(() => {});
+    }
   } catch (e) { console.warn('widget pending', e); }
   finally { _drainingWidget = false; }
 }
@@ -10079,6 +10097,45 @@ async function renderGlobalClaimBanner() {
 }
 window.renderGlobalClaimBanner = renderGlobalClaimBanner;
 
+// The purchases not in the account yet (purchase-pending.js): claim held orders once per session, then watch the ones
+// started here until they land, redrawing My programs and greeting each with "You own it".
+function _ownedIds() { return new Set(_ownedSales().map(s => s.marketplaceProgramId)); }
+async function _refreshPurchases() {
+  const rows = await DB.listMyPurchases(user.id);
+  Store.update(s => { s.myPurchases = rows; });
+}
+async function startPurchaseWatch() {
+  if (window._demoMode || !window.PowaPurchase || !user || _inRealApp()) return;
+  let claimedNow = false;
+  try {
+    if (!sessionStorage.getItem('powa-held-claimed')) {
+      sessionStorage.setItem('powa-held-claimed', '1');
+      const c = await DB.claimHeldPurchases();
+      if (c.claimed) { await _refreshPurchases(); claimedNow = true; }
+    }
+  } catch (e) { /* the watch below still runs */ }
+  if (claimedNow) { _purchaseChanged(); renderGlobalClaimBanner(); }
+  if (!PowaPurchase.pending(user.id).some(p => !_ownedIds().has(p.id))) { PowaPurchase.pending(user.id).forEach(p => PowaPurchase.clear(p.id)); return; }
+  PowaPurchase.watch({ uid: user.id, owned: _ownedIds, refresh: _refreshPurchases, onChange: _purchaseChanged,
+    onOwned: () => { renderGlobalClaimBanner(); } });
+}
+window.startPurchaseWatch = startPurchaseWatch;
+function _purchaseChanged() {
+  const pane = document.getElementById('pane-library');
+  if (pane && !pane.classList.contains('hidden')) renderLibrary();
+  try { updateLibraryBadge(); } catch (e) {}
+}
+// The "Adding <program>" cards for purchases started here and not owned yet (none in the app or the demo).
+function _pendingCards() {
+  if (window._demoMode || !window.PowaPurchase || !user || _inRealApp()) return null;
+  const own = _ownedIds();
+  const list = PowaPurchase.pending(user.id).filter(p => !own.has(p.id));
+  if (!list.length) return null;
+  const wrap = el('div', { class: 'pp-list', id: 'ppList' });
+  list.forEach(p => wrap.appendChild(PowaPurchase.card(p, { onRemove: () => renderLibrary() })));
+  return wrap;
+}
+
 // =========================================================
 // MY PROGRAMS — every program the lifter owns: a row each (the lifter's photo for a Train like program), the one
 // running now marked, a tap opens it (start it, or read why not while coached). No price anywhere.
@@ -10088,6 +10145,8 @@ async function renderLibrary() {
   if (!area) return;
   const inShell = document.documentElement.classList.contains('native');
   const owned = _ownedSales();
+  const waiting = _pendingCards();
+  if (!owned.length && waiting) { area.innerHTML = ''; area.appendChild(waiting); return; }
   if (!owned.length) {
     area.innerHTML = '';
     area.appendChild(uiEmpty({
@@ -10103,6 +10162,7 @@ async function renderLibrary() {
   const listings = await Promise.all(owned.map(p => _mktListing(p.marketplaceProgramId)));
   const myProg = (Store.get().programs || []).find(p => p.athleteId === user.id);
   area.innerHTML = '';
+  if (waiting) area.appendChild(waiting);
   if (_isCoached()) { const n = _coachedNoteEl(); n.classList.add('tl-lib-note'); area.appendChild(n); }
   area.appendChild(uiList(owned.map((p, i) => {
     const mp = listings[i];
@@ -10433,6 +10493,9 @@ function buyMarketplaceProgram(p) {
   if (!p.lsCheckoutUrl) { toast('Checkout not configured'); return; }
   // Never a checkout that wasn't checked (PAY-08; the button only shows when it was).
   if (!p._checkout || !p._checkout.ok) { toast('This program can\'t be bought at the moment.'); return; }
+  // A token for this account rides the URL (the program reaches it whatever email is typed at checkout), and this
+  // device remembers the purchase until it lands in My programs (purchase-pending.js).
+  if (window.PowaPurchase) { PowaPurchase.startCheckout(p, user, { onRefused: (m) => toast(m) }); return; }
   const url = new URL(p.lsCheckoutUrl);
   url.searchParams.set('checkout[email]', user.email);
   url.searchParams.set('checkout[custom][user_id]', user.id);

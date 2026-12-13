@@ -149,7 +149,7 @@ await t('the applicant\'s email shows only the numbers, never their own words (a
   await call(Object.assign({}, MIA, { note: 'Knee was cranky last year. <b>Fine now.</b>' }));
   const m = SENT[0];
   ok(/What you sent: 3 years training · 140 \/ 82\.5 \/ 170 kg · 82\.4 kg bodyweight · next meet 2026-12-12\n/.test(m.text), m.text.split('\n').slice(0, 4).join(' | '));
-  ok(/What you sent: 3 years training/.test(m.html), 'the numbers in the HTML');
+  ok(/What you sent<\/td>[\s\S]*?3 years training/.test(m.html), 'the numbers in the HTML');
   ok(!/Mia|First meet|Knee|Fine now/.test(m.text + m.html), 'no name, goals or note');
 });
 await t('a stranger can\'t relay a sentence or a link through the applicant\'s email', async () => {
@@ -158,8 +158,8 @@ await t('a stranger can\'t relay a sentence or a link through the applicant\'s e
   const m = SENT[0];
   eq(SENT.length, 1);
   ok(!/evil|prize|money|Visit/i.test(m.subject + m.text + m.html), m.text.split('\n').slice(0, 4).join(' | '));
-  const links = (m.html.match(/https?:\/\/[^\s"<]+/g) || []);
-  ok(links.length && links.every((u) => u.startsWith('https://www.powalifta.com/coach-profile.html?id=')), 'the only link is ours: ' + links.join(' '));
+  const links = [...m.html.matchAll(/(?:href|src)="(https?:[^"]+)"/g)].map((x) => x[1]);
+  ok(links.some((u) => u.startsWith('https://www.powalifta.com/coach-profile.html?id=')) && links.every((u) => /^https:\/\/www\.powalifta\.com(\/|$)/.test(u)), 'every link is ours (the confirmation and the layout\'s own): ' + links.join(' '));
   const { mailFacts } = await import('../supabase/functions/apply-to-coach/index.ts');
   eq(mailFacts('3 years training · see evil.example and https://x.test/y www.z.example'), '3 years training · see and');
   eq(mailFacts('82.4 kg bodyweight · next meet 2026-12-12'), '82.4 kg bodyweight · next meet 2026-12-12');
@@ -258,7 +258,7 @@ await t('names in the emails: no links, no line breaks, no direction tricks, HTM
   eq(mailName('Mia‮Lane http://evil.example\nnew line', 'x'), 'Mia Lane new line');
   eq(mailName('', 'Someone'), 'Someone');
   const m = coachEmail({ name: '<img src=x onerror=alert(1)>', summary: '', link: 'https://www.powalifta.com/coach.html?lead=1' });
-  ok(!/<img/.test(m.html) && /&lt;img/.test(m.html));
+  ok(!/<img src=x/.test(m.html) && /&lt;img src=x/.test(m.html), 'the name escaped (the only <img> is the logo)');
   ok(/^Send your application to Sam/.test(/<h1[^>]*>([^<]+)/.exec(confirmEmail({ coach: 'Sam', link: 'https://x' }).html)[1]));
   eq(leadSummary({ training_years: 0 }), 'under a year training'); eq(leadSummary({}), '');
 });

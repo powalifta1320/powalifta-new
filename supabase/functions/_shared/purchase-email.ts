@@ -131,3 +131,27 @@ export async function sendHeldEmail(admin: Admin, holdId: string, opts: { apiKey
     return { sent: false, skipped: 'error' };
   }
 }
+
+// The hourly retry (send-weekly-digest): sales from the last 3 days whose email didn't go (older than 10 minutes, so a
+// webhook still sending isn't raced), and held orders whose "one step left" email didn't go. 25 of each per run.
+// Before the migration (no purchase_email_at column) it does nothing.
+export async function retryPurchaseEmails(admin: Admin, apiKey: string): Promise<{ sales: number; held: number; skipped?: string }> {
+  if (!apiKey) return { sales: 0, held: 0, skipped: 'no email key' };
+  const t = Date.now();
+  const from = new Date(t - 3 * 86400000).toISOString(), to = new Date(t - 10 * 60000).toISOString();
+  const q = await admin.from('program_sales').select('id').is('purchase_email_at', null).neq('payout_status', 'cancelled')
+    .gte('created_at', from).lte('created_at', to).order('created_at').limit(25);
+  if (q.error) return { sales: 0, held: 0, skipped: colGone(q.error) ? 'no column' : 'read failed' };
+  let sales = 0, held = 0;
+  for (const r of (q.data || [])) { if ((await sendPurchaseEmail(admin, r.id, { apiKey })).sent) sales++; }
+  const h = await admin.from('program_sale_holds').select('id, checkout_email, marketplace_program_id').is('resolved_at', null).is('emailed_at', null)
+    .eq('reason', 'no_account').gte('created_at', from).lte('created_at', to).limit(25);
+  if (!h.error) {
+    for (const r of (h.data || [])) {
+      if (!r.checkout_email) continue;
+      const l = r.marketplace_program_id ? await admin.from('marketplace_programs').select('title').eq('id', r.marketplace_program_id).limit(1) : { data: [] };
+      if ((await sendHeldEmail(admin, r.id, { apiKey, title: l.data?.[0]?.title, email: r.checkout_email })).sent) held++;
+    }
+  }
+  return { sales, held };
+}

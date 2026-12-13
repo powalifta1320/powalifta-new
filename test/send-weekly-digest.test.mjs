@@ -16,7 +16,7 @@ let pass = 0, fail = 0;
 const t = async (name, fn) => { try { await fn(); pass++; } catch (e) { fail++; console.log('FAIL', name, '-', e.message); } };
 const eq = (a, b, m) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error((m || '') + ' expected ' + JSON.stringify(b) + ' got ' + JSON.stringify(a)); };
 const ok = (v, m) => { if (!v) throw new Error(m || 'not ok'); };
-const OWNER_ALERT_TABLES = ['owner_alerts_sent', 'club_reports', 'marketplace_programs'];   // owner-alerts.ts, every run
+const OWNER_ALERT_TABLES = ['owner_alerts_sent', 'club_reports', 'marketplace_programs', 'program_sale_holds', 'program_sales'];   // owner-alerts.ts and the purchase-email retry, every run
 
 // ---------------------------------------------------------------- the fakes
 const FAKE_SUPABASE = `
@@ -429,7 +429,7 @@ await t('v2: the week before can fail on its own; the report goes without the co
   const db = resetWorld(); db.failBefore = '2026-10-19';
   const r = await withNow(WD.now, () => call({ today: WD.today, job: 'coach-report', dryRun: true }));
   const sam = r.json['coach-report'].preview.find(p => p.coach === 'c-sam').text;
-  ok(sam.startsWith('Your team’s week · 26 Oct – 1 Nov\n\n18 of 20 trained · 54 of 64 sessions · 3 PRs'), sam.slice(0, 120));
+  ok(sam.startsWith('Your team’s week\n26 Oct – 1 Nov\n\n18 of 20 trained · 54 of 64 sessions · 3 PRs'), sam.slice(0, 120));
 });
 await t('v2 for real: no message, note or body part reaches an email, its text, its subject or a push', async () => {
   resetWorld();
@@ -439,7 +439,7 @@ await t('v2 for real: no message, note or body part reaches an email, its text, 
   WD.tables.messages.concat(WD.tables.session_notes).forEach(m => { const w = String(m.body || m.note || '').trim(); if (w) ok(!all.includes(w), 'quoted: ' + w); });
   ['knee', 'low back', 'low_back', 'elbow', 'hip', 'shoulder', 'sore'].forEach(p => ok(!new RegExp('\\b' + p + '\\b', 'i').test(all), 'names ' + p));
   const sam = SENT.find(m => m.to[0] === 'sam@coach.test');
-  ok(sam && sam.html.includes('>Every lifter') && (sam.html.match(/background:#ff3b4a/g) || []).length === 1, 'Sam\'s email, one red');
+  ok(sam && sam.html.includes('>Every lifter') && (sam.html.match(/<a class="em-btn-a"/g) || []).length === 1, 'Sam\'s email, one red');
 });
 await t('v2 leaves Thursday as it was: the same reads, the same pushes', async () => {
   const db = resetWorld();
@@ -474,7 +474,7 @@ await t('hourly over Sunday 1 Nov and Monday 2 Nov: each coach once, at their ow
   for (let h = 0; h < 48; h++) {
     const iso = H(h), r = await hourly(iso);
     if (r.status !== 200 || r.json['coach-report'].failed) throw new Error(iso + ' ' + JSON.stringify(r.json));
-    SENT.splice(0).forEach(m => { const c = WD.tables.profiles.find(p => p.email === m.to[0]); (got[c.id] = got[c.id] || []).push(iso.slice(0, 13)); weeks[c.id] = m.text.split('\n')[0]; });
+    SENT.splice(0).forEach(m => { const c = WD.tables.profiles.find(p => p.email === m.to[0]); (got[c.id] = got[c.id] || []).push(iso.slice(0, 13)); weeks[c.id] = m.text.split('\n').slice(0, 2).join(' · '); });
     if (iso === '2026-11-02T14:00:00.000Z') eq(r.json.jobs, ['digest', 'coach-report'], 'the lifters\' digest: Monday 14:00 UTC, as before');
     else if (r.json.jobs.includes('digest')) throw new Error('the digest at ' + iso);
   }
@@ -530,7 +530,7 @@ await t('before the schedule\'s migration: the hourly job keeps every coach\'s r
   for (const iso of ['2026-11-01T13:00:00Z', '2026-11-01T23:00:00Z', '2026-11-02T13:00:00Z']) eq((await hourly(iso)).json['coach-report'].due, 0, iso);
   const r = await hourly('2026-11-02T14:00:00Z');
   eq([r.json['coach-report'].due, r.json['coach-report'].emails], [5, 4]);
-  ok(SENT.every(m => m.text.startsWith('Your team’s week · 26 Oct – 1 Nov') && m.text.includes('Sent to') && m.text.includes('on Mondays. Change it')), 'last week, "Mondays"');
+  ok(SENT.every(m => m.text.startsWith('Your team’s week\n26 Oct – 1 Nov') && m.text.includes('Sent to') && m.text.includes('on Mondays. Change it')), 'last week, "Mondays"');
   ok(!db.writes.some(w => w.t === 'email_preferences' && w.op === 'update'), 'no week marked (no column to hold it)');
   eq((await hourly('2026-11-02T15:00:00Z')).json['coach-report'].due, 0, 'and only at 14:00');
 });

@@ -23,6 +23,7 @@
 --      "where purchase_email_at is null" before sending) and checkout_email (the email typed at checkout, when it
 --      differs from the account's: the email goes there too). Both stay private: signed-in users read program_sales
 --      column by column (migration-review-fixes-2026-12-10.sql) and these two are not in that list.
+--   6. owner_alerts_sent (row 71) also takes kind 'hold': the hourly owner alert lists each new hold once.
 --   Two NEW TABLES: re-run migration-mfa-aal2-2026-10-28.sql after this file (STATUS row 60 reads false until then).
 --
 -- Run AFTER migration-marketplace*.sql, migration-train-like-2026-12-10.sql, migration-review-fixes-2026-12-10.sql and
@@ -251,5 +252,14 @@ end;
 $$;
 revoke all on function public.admin_hold_close(uuid, text) from public, anon;
 grant execute on function public.admin_hold_close(uuid, text) to authenticated;
+
+-- 6. The hourly owner alert tells each new hold once: owner_alerts_sent takes kind 'hold' (row 71's table, if it exists).
+do $$
+begin
+  if to_regclass('public.owner_alerts_sent') is not null then
+    alter table public.owner_alerts_sent drop constraint if exists owner_alerts_sent_kind_check;
+    alter table public.owner_alerts_sent add constraint owner_alerts_sent_kind_check check (kind in ('report', 'listing', 'hold'));
+  end if;
+end $$;
 
 commit;

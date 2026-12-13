@@ -192,6 +192,7 @@
 
     <section data-pane="payouts" class="hidden">
       <div class="dash-header"><div><h2>Payouts</h2><p class="dim text-sm">Coaches keep 80% per sale (of what is left after Apple's cut for a sale in the iPhone app). Pay them out monthly via Wise / Stripe / bank, then mark sales as paid here.</p></div></div>
+      <div id="holdsArea"></div>
       <div id="payoutsArea"></div>
     </section>
 
@@ -376,7 +377,7 @@ bootstrap('coach', async () => {
       if (t === 'overview') renderOverview();
       if (t === 'marketplace') renderAdminMarketplace();
       if (t === 'lifters') AdminTL.renderLifters();
-      if (t === 'payouts') renderAdminPayouts();
+      if (t === 'payouts') { renderAdminPayouts(); renderAdminHolds(); }
       if (t === 'errors') loadClientErrors();
       if (t === 'clubs') loadClubsAdmin();
       if (t === 'reports') loadClubReports();
@@ -1825,6 +1826,58 @@ window.unpublishProgram = unpublishProgram;
 // =========================================================
 // PAYOUTS (admin)
 // =========================================================
+// PAID, NOT DELIVERED (sql/migration-purchase-safety-2026-12-13.sql, program_sale_holds): a paid order the webhook (or
+// apple-iap) could not turn into a sale. Each says why and what to do; Deliver gives it to the account with the email
+// typed (the sale as it was worked out at payment), Close is for one refunded or sorted elsewhere. Nothing shows when
+// there are none, or before the migration runs.
+const HOLD_WHY = {
+  no_account: 'No account has the email they paid with. They were emailed to sign up with it; it becomes theirs when they do. If they use another email, deliver it to that one.',
+  no_listing: 'The listing is gone. Refund the order.',
+  not_on_sale: 'The listing was not on sale when they paid. Deliver it, or refund it.',
+  checkout_check: 'The checkout failed its checks (a test checkout, another price, or no lifter share). Deliver it if the payment is right, or refund it.',
+  variant: 'They paid for another variant than this listing\'s. Check the order, then deliver or refund.',
+  amount: 'They paid less than the listing\'s price. Check the order, then deliver or refund the difference.'
+};
+async function renderAdminHolds() {
+  const area = document.getElementById('holdsArea');
+  if (!area) return;
+  let holds = [];
+  try { holds = await DB.adminListHolds(); } catch (e) { holds = []; }
+  const open = holds.filter(h => !h.resolved_at);
+  area.innerHTML = '';
+  if (!open.length) return;
+  const mp = cache.marketplace || [];
+  const box = el('div', { class: 'card', id: 'holdsCard', style: 'margin-bottom: 24px; border-color: var(--warn, #ffb35c);' });
+  box.appendChild(el('h3', { style: 'margin: 0 0 4px;' }, 'Paid, not delivered (' + open.length + ')'));
+  box.appendChild(el('p', { class: 'dim text-sm', style: 'margin: 0 0 12px;' }, 'Each buyer paid. Deliver it to their account or close it once refunded.'));
+  open.forEach(h => {
+    const l = mp.find(p => p.id === h.marketplace_program_id);
+    const row = el('div', { class: 'hold-row', 'data-hold': h.id, style: 'padding: 12px 0; border-top: 1px solid var(--line);' });
+    row.appendChild(el('div', { style: 'font-weight: 700;' }, (l ? l.title : 'A listing that is gone') + ' · ' + (h.amount_cents != null ? '$' + (h.amount_cents / 100).toFixed(2) : '') + (h.test_mode ? ' · test' : '')));
+    row.appendChild(el('div', { class: 'dim text-sm' }, (h.provider === 'apple' ? 'App Store ' + (h.apple_transaction_id || '') : 'Lemon Squeezy order ' + (h.ls_order_id || '')) + ' · ' + new Date(h.created_at).toLocaleString() + (h.checkout_email ? ' · paid with ' + h.checkout_email : '')));
+    row.appendChild(el('p', { class: 'text-sm', style: 'margin: 6px 0 8px;' }, HOLD_WHY[h.reason] || h.detail || h.reason));
+    const form = el('div', { class: 'flex gap-8', style: 'flex-wrap: wrap; align-items: center;' });
+    const input = el('input', { type: 'email', placeholder: 'Account email', value: h.checkout_email || '', 'aria-label': 'Account email to deliver to', style: 'min-width: 240px;' });
+    const go = el('button', { class: 'btn btn-primary', type: 'button' }, 'Deliver');
+    go.addEventListener('click', async () => {
+      go.disabled = true;
+      try { await DB.adminHoldDeliver(h.id, input.value); toast('Delivered: it is in their My programs.'); renderAdminHolds(); }
+      catch (e) { toast(e.message || 'Could not deliver it.'); go.disabled = false; }
+    });
+    const close = el('button', { class: 'btn btn-ghost', type: 'button' }, 'Close (refunded)');
+    close.addEventListener('click', async () => {
+      if (!confirm('Close this one? Do it after refunding it, or once it is sorted another way.')) return;
+      try { await DB.adminHoldClose(h.id, 'Closed by the admin (refunded or sorted)'); renderAdminHolds(); }
+      catch (e) { toast(e.message || 'Could not close it.'); }
+    });
+    if (h.reason !== 'no_listing') { form.appendChild(input); form.appendChild(go); }
+    form.appendChild(close);
+    row.appendChild(form);
+    box.appendChild(row);
+  });
+  area.appendChild(box);
+}
+
 function renderAdminPayouts() {
   const area = document.getElementById('payoutsArea');
   area.innerHTML = '';

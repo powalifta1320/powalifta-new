@@ -75,6 +75,8 @@ import '../_shared/coach-report.js';
 import { deliver } from '../_shared/push-deliver.ts';
 import { chunk, indexByAthlete, leanPrograms, maskEmail, pick, rosterByCoach, unsubLink } from './coach-jobs.ts';
 import { runOwnerAlerts } from './owner-alerts.ts';
+import { PowaEmail } from '../_shared/email.ts';
+import { retryPurchaseEmails } from '../_shared/purchase-email.ts';
 
 // deno-lint-ignore no-explicit-any
 const CR = (globalThis as any).CoachReport;
@@ -185,82 +187,57 @@ function buildRecap(logs90: LogRow[], bw: BwRow[], now: number): Recap {
   };
 }
 
-function buildEmail(opts: { name: string; recap: Recap; unsubToken: string | null }): { subject: string; html: string; text: string } {
-  const firstName = (opts.name || 'lifter').split(' ')[0];
-  const safeName = htmlEscape(firstName);
+// The lifter's week, on the shared layout (_shared/email-layout.js, 13 Dec 2026): three numbers set as numbers, the
+// best e1RM per lift with its lift colour as a dot beside the name (the colour never carries meaning alone), the
+// total, bodyweight; in the lifter's own unit (profiles.unit). Exported for test/emails.test.mjs.
+const KG_PER_LB = 0.45359237;
+export function weightText(kgVal: number, unit: string): string {
+  return unit === 'lbs' ? Math.round(kgVal / KG_PER_LB).toLocaleString('en-US') + ' lbs' : round1(kgVal).toLocaleString('en-US') + ' kg';
+}
+export function buildEmail(opts: { name: string; recap: Recap; unsubToken: string | null; unit?: string | null }): { subject: string; html: string; text: string } {
+  const E = PowaEmail;
+  const first = E.firstName(opts.name, '');
   const r = opts.recap;
-
-  const subject = `Your week: ${r.sessions} session${r.sessions === 1 ? '' : 's'}, ${kg(r.tonnage)} moved`;
-
-  const statCell = (label: string, value: string) =>
-    `<td style="padding:14px 10px; text-align:center; border:1px solid #25252c; background:#131317;">
-       <div style="font-family:'Space Grotesk',monospace; font-size:1.5rem; font-weight:700; color:#f4f4f6;">${value}</div>
-       <div style="font-size:0.72rem; letter-spacing:0.04em; text-transform:uppercase; color:#82828c; margin-top:4px;">${label}</div>
-     </td>`;
-
-  const prCells = r.bestThisWeek.length
-    ? r.bestThisWeek.map(b =>
-        `<tr>
-           <td style="padding:8px 0; color:#b8b8c0;">${LIFT_LABELS[b.lift] || b.lift} e1RM</td>
-           <td style="padding:8px 0; text-align:right; font-family:'Space Grotesk',monospace; font-weight:700; color:#f4f4f6;">${kg(b.e1rm)}</td>
-         </tr>`).join('')
-    : `<tr><td colspan="2" style="padding:8px 0; color:#82828c;">No top-set e1RMs logged on the main lifts this week.</td></tr>`;
-
-  const bwLine = r.bwDelta != null
-    ? `<p style="color:#b8b8c0; line-height:1.6; margin:0 0 22px;">Bodyweight ${r.bwDelta === 0 ? 'held steady' : (r.bwDelta > 0 ? 'up ' : 'down ') + kg(Math.abs(r.bwDelta))} over the last two weeks${r.bwLatest != null ? ` (now ${kg(r.bwLatest)})` : ''}.</p>`
+  const U = opts.unit === 'lbs' || opts.unit === 'lb' ? 'lbs' : 'kg';
+  const w = (n: number) => weightText(n, U);
+  const unsubUrl = opts.unsubToken ? UNSUB_BASE + encodeURIComponent(opts.unsubToken) : '';
+  const sess = r.sessions + (r.sessions === 1 ? ' session' : ' sessions');
+  const C = E.C, F = E.FONT;
+  const stat = (v: string, label: string, first: boolean) =>
+    '<td width="33%" style="padding:0 ' + (first ? '8px 0 0' : '8px') + ';vertical-align:top;">' +
+    '<div class="em-t1" style="font-family:' + F + ';font-size:26px;line-height:1.1;font-weight:800;color:' + C.t1[0] + ';">' + E.esc(v) + '</div>' +
+    '<div class="em-t3" style="margin-top:4px;font-family:' + F + ';font-size:13px;line-height:1.3;color:' + C.t3[0] + ';">' + E.esc(label) + '</div></td>';
+  const stats = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:0 0 24px;"><tr>' +
+    stat(String(r.sessions), r.sessions === 1 ? 'session' : 'sessions', true) + stat(String(r.sets), 'sets logged', false) + stat(w(r.tonnage), 'moved', false) + '</tr></table>';
+  const dot = (lift: string) => '<span style="display:inline-block;width:8px;height:8px;border-radius:4px;background:' + (E.LIFT_COLOR[lift] || C.t3[0]) + ';margin:0 8px 1px 0;vertical-align:middle;"></span>';
+  const rows = r.bestThisWeek.map((b) => [LIFT_LABELS[b.lift] || b.lift, w(b.e1rm), b.lift]);
+  const liftRows = rows.length
+    ? '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;margin:0 0 20px;">' +
+      rows.map((x, i) => '<tr><td class="em-t2 em-line" style="padding:10px 0;' + (i ? 'border-top:1px solid ' + C.line[0] + ';' : '') + 'font-family:' + F + ';font-size:15px;color:' + C.t2[0] + ';">' + dot(x[2]) + E.esc(x[0]) + ' best e1RM</td>' +
+        '<td align="right" class="em-t1 em-line" style="padding:10px 0;' + (i ? 'border-top:1px solid ' + C.line[0] + ';' : '') + 'font-family:' + F + ';font-size:15px;font-weight:700;color:' + C.t1[0] + ';white-space:nowrap;">' + E.esc(x[1]) + '</td></tr>').join('') +
+      '<tr><td class="em-t2 em-line" style="padding:10px 0;border-top:1px solid ' + C.line[0] + ';font-family:' + F + ';font-size:15px;color:' + C.t2[0] + ';">Total (best of each, 90 days)</td>' +
+      '<td align="right" class="em-t1 em-line" style="padding:10px 0;border-top:1px solid ' + C.line[0] + ';font-family:' + F + ';font-size:15px;font-weight:800;color:' + C.t1[0] + ';white-space:nowrap;">' + E.esc(w(r.total)) + '</td></tr></table>'
     : '';
-
-  const unsubUrl = opts.unsubToken ? UNSUB_BASE + encodeURIComponent(opts.unsubToken) : 'https://powalifta.com/athlete.html';
-
-  const text = `Hey ${firstName},
-
-Your last 7 days on POWALIFTA:
-- ${r.sessions} session${r.sessions === 1 ? '' : 's'}
-- ${r.sets} sets logged
-- ${kg(r.tonnage)} total tonnage
-- Competition-equivalent total: ${kg(r.total)}
-${r.bestThisWeek.map(b => `- ${LIFT_LABELS[b.lift] || b.lift} best e1RM: ${kg(b.e1rm)}`).join('\n')}
-
-Open your dashboard: https://powalifta.com/athlete.html
-
-Don't want these? Unsubscribe: ${unsubUrl}
-
-— POWALIFTA`;
-
-  const html = `<!DOCTYPE html><html><body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0b0b0c; color: #f4f4f6; padding: 0; margin: 0;">
-<div style="max-width: 540px; margin: 0 auto; padding: 32px 24px;">
-  <div style="font-family: 'Anton', Impact, sans-serif; font-size: 1.8rem; letter-spacing: 0.02em; margin-bottom: 24px;">POWA<span style="color:#ff2d3f">LIFTA</span></div>
-  <h1 style="font-size: 1.5rem; line-height: 1.25; margin: 0 0 6px;">Your week in the gym, ${safeName}.</h1>
-  <p style="color: #82828c; font-size: 0.9rem; margin: 0 0 22px;">Last 7 days</p>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse; margin: 0 0 24px;">
-    <tr>
-      ${statCell('Sessions', String(r.sessions))}
-      ${statCell('Sets', String(r.sets))}
-      ${statCell('Tonnage', kg(r.tonnage))}
-    </tr>
-  </table>
-  <div style="border:1px solid #25252c; border-radius:12px; padding:16px 18px; margin:0 0 22px; background:#131317;">
-    <div style="font-size:0.78rem; letter-spacing:0.04em; text-transform:uppercase; color:#82828c; margin-bottom:8px;">Best e1RMs this week</div>
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">${prCells}</table>
-    <div style="margin-top:12px; padding-top:12px; border-top:1px solid #25252c; display:flex; justify-content:space-between;">
-      <span style="color:#b8b8c0;">Competition-equivalent total</span>
-      <span style="font-family:'Space Grotesk',monospace; font-weight:700; color:#ff2d3f;">${kg(r.total)}</span>
-    </div>
-  </div>
-  ${bwLine}
-  <div style="margin: 0 0 28px;">
-    <a href="https://powalifta.com/athlete.html" style="display:inline-block; background:#ff2d3f; color:#fff; text-decoration:none; padding:12px 22px; border-radius:10px; font-weight:700; letter-spacing:0.02em;">Open my dashboard</a>
-  </div>
-  <p style="color: #82828c; font-size: 0.8rem; line-height: 1.6; margin-top: 32px; padding-top: 22px; border-top: 1px solid #25252c;">
-    You're getting this because weekly progress emails are on for your account.
-    <a href="${htmlEscape(unsubUrl)}" style="color:#82828c; text-decoration:underline;">Unsubscribe</a> or manage email preferences in Settings.<br>— POWALIFTA
-  </p>
-</div></body></html>`;
-
-  return { subject, html, text };
+  const bw = r.bwDelta != null
+    ? 'Bodyweight ' + (r.bwDelta === 0 ? 'held steady' : (r.bwDelta > 0 ? 'up ' : 'down ') + w(Math.abs(r.bwDelta))) + ' over the last two weeks' + (r.bwLatest != null ? ' (now ' + w(r.bwLatest) + ').' : '.')
+    : '';
+  const text = [
+    r.sessions + (r.sessions === 1 ? ' session' : ' sessions') + ', ' + r.sets + ' sets, ' + w(r.tonnage) + ' moved',
+    ...r.bestThisWeek.map((b) => (LIFT_LABELS[b.lift] || b.lift) + ' best e1RM: ' + w(b.e1rm)),
+    'Total (best of each, 90 days): ' + w(r.total),
+  ].join('\n');
+  return E.build({
+    subject: `Your week: ${sess}, ${w(r.tonnage)} moved`,
+    preheader: rows.length ? rows.map((x) => x[0] + ' ' + x[1]).join(' · ') : sess + ' this week.',
+    headline: 'Your week' + (first ? ', ' + first : ''),
+    sub: 'The last 7 days',
+    blocks: [{ html: stats + liftRows, text }, rows.length ? null : { small: 'No top sets on the main lifts this week.' }, bw || null],
+    button: { label: 'Open POWALIFTA', url: 'https://www.powalifta.com/athlete.html' },
+    footer: { why: 'You got this because weekly progress emails are on for your account.', manage: 'Change it in Settings, Notifications.', unsubUrl },
+  });
 }
 
-// ---------------------------------------------------------------- the lifters' digest (unchanged)
+// ---------------------------------------------------------------- the lifters' digest
 // deno-lint-ignore no-explicit-any
 async function runLifterDigest(admin: any, apiKey: string, dryRun: boolean): Promise<Record<string, unknown>> {
   const now = Date.now();
@@ -281,8 +258,13 @@ async function runLifterDigest(admin: any, apiKey: string, dryRun: boolean): Pro
 
   // 2) Their profiles — athletes with a real email only.
   let profs: Row[];
-  try { profs = await byIds(ids, (c) => readAll((f, t) => admin.from('profiles').select('id, name, email, user_type').in('id', c).order('id').range(f, t))); }
-  catch (e) { console.error('profiles read', errMsg(e)); return { error: 'Profiles read failed' }; }
+  // unit (kg | lbs) arrives with migration-program-integrity-2026-10-22.sql: without it, kg as before.
+  try { profs = await byIds(ids, (c) => readAll((f, t) => admin.from('profiles').select('id, name, email, user_type, unit').in('id', c).order('id').range(f, t))); }
+  catch (e) {
+    if (!isMissing(e)) { console.error('profiles read', errMsg(e)); return { error: 'Profiles read failed' }; }
+    try { profs = await byIds(ids, (c) => readAll((f, t) => admin.from('profiles').select('id, name, email, user_type').in('id', c).order('id').range(f, t))); }
+    catch (e2) { console.error('profiles read', errMsg(e2)); return { error: 'Profiles read failed' }; }
+  }
   // deno-lint-ignore no-explicit-any
   const recipients = profs.filter(p => p.user_type === 'athlete' && p.email && String(p.email).includes('@')) as any[];
   if (!recipients.length) return { sent: 0, note: 'No athlete recipients' };
@@ -310,7 +292,7 @@ async function runLifterDigest(admin: any, apiKey: string, dryRun: boolean): Pro
 
     if (dryRun) { preview.push({ email: p.email, sessions: recap.sessions, sets: recap.sets, tonnage: round1(recap.tonnage), total: round1(recap.total) }); sent++; continue; }
 
-    const { subject, html, text } = buildEmail({ name: p.name || '', recap, unsubToken: tokenById[p.id] });
+    const { subject, html, text } = buildEmail({ name: p.name || '', recap, unsubToken: tokenById[p.id], unit: p.unit });
     try {
       const res = await fetch(RESEND_ENDPOINT, {
         method: 'POST',
@@ -743,5 +725,10 @@ Deno.serve(async (req) => {
   // Every run: tell the owner about new club reports and marketplace submissions (owner-alerts.ts, audit TRUTH-06).
   try { result.ownerAlerts = await runOwnerAlerts(admin, apiKey, { dryRun: plan.dryRun, from: FROM }); }
   catch (e) { console.error('owner alerts failed:', errMsg(e)); result.ownerAlerts = { error: errMsg(e) }; }
+  // Every run: a "You bought" email that didn't go (Resend down at the sale, a crash) goes now, once (purchase-email.ts).
+  if (!plan.dryRun) {
+    try { result.purchaseEmails = await retryPurchaseEmails(admin, apiKey); }
+    catch (e) { console.error('purchase emails failed:', errMsg(e)); result.purchaseEmails = { error: errMsg(e) }; }
+  }
   return jsonResponse(200, result);
 });

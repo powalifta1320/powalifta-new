@@ -19,6 +19,8 @@ t('the server copy is byte-identical to the app copy', () => {
   ok(fs.existsSync(SRV), 'supabase/functions/_shared/coach-report.js is missing');
   ok(fs.readFileSync(WEB).equals(fs.readFileSync(SRV)), 'the two copies differ: copy coach-report.js over the server one');
 });
+// The Monday email is built on the shared email layout, which the edge function loads first (_shared/email.ts).
+await import(path.join(ROOT, 'supabase/functions/_shared/email-layout.js'));
 try { await import(WEB); } catch (e) { console.log('LOAD', e.message); }
 const CR = globalThis.CoachReport;
 t('loads as a side-effect script and sets globalThis.CoachReport', () => ok(CR && typeof CR.teamWeek === 'function', 'no CoachReport'));
@@ -227,8 +229,9 @@ t('email: subject is the push, sections in the coach\'s triage order', () => {
   ok(at('Pain reported') < at('Behind') && at('Behind') < at('form checks to review') && at('form checks to review') < at('No check-in last week'), 'needs-you order');
 });
 t('email: one red button, Open Today, to the app', () => {
-  eq((mail.html.match(/background:#ff3b4a/g) || []).length, 1);
-  eq((mail.html.match(/>Open Today</g) || []).length, 1);
+  eq((mail.html.match(/<a class="em-btn-a"/g) || []).length, 1, 'one crimson button (the shared layout\'s)');
+  ok(/bgcolor="#dc2637"/.test(mail.html) && !/#ff3b4a/.test(mail.html), 'the crimson, not the old red');
+  eq((mail.html.match(/>Open Today<\/a>/g) || []).length, 1);
   ok(mail.html.includes('href="https://www.powalifta.com/coach.html"'), 'app link');
   ok(mail.text.includes('Open Today: https://www.powalifta.com/coach.html'), 'text link');
 });
@@ -269,7 +272,7 @@ t('email: every name and link is escaped', () => {
   const m = CR.reportEmail(evil, { coachName: '<b>Boss</b>', unsubUrl: 'https://x.test/u?token="><script>', appUrl: 'https://www.powalifta.com/coach.html' });
   ok(!/<img src=x/.test(m.html) && !/<script>/.test(m.html) && !/<b>Boss/.test(m.html), 'raw HTML leaked');
   ok(m.html.includes('&lt;img src=x onerror=alert(1)&gt; &quot;Q&quot; &amp; co'), 'name escaped');
-  ok(m.html.includes('href="https://x.test/u?token=&quot;&gt;&lt;script&gt;"'), 'unsubscribe link escaped');
+  ok(!/token="><script>/.test(m.html) && !/https:\/\/x\.test\/u\?token="/.test(m.html), 'an unsafe unsubscribe link never rides the email (the layout keeps only clean https links)');
 });
 t('email: empty sections are left out; a calm week says so', () => {
   const calm = CR.teamWeek({ athletes: [{ id: 'z', name: 'Zoe' }], sessions: { z: 3 }, programs: [{ athleteId: 'z', weeks: block(3, 0) }] }, W);
@@ -459,8 +462,8 @@ t('meets: the next 8 weeks, each lifter\'s latest weigh-in (2 weeks) against the
   eq(CR.meetLifterText({ cls: '57 kg', limit: 57, bw: 58.4, over: 1.4 }, 'lbs').text, '128.7 lbs for the 57 kg, 3.1 over', 'in the coach\'s unit');
   eq(CR.meetLifterText({ cls: '120+', limit: null, bw: 125, over: null }, 'kg').text, '', 'no ceiling: nothing to say');
   const m = mailOf('c-sam');
-  ok(/Elena Rossi<\/span> · <span style="color:#ffb35c;">58\.4 kg for the 57 kg, 1\.4 over/.test(m.html), 'amber when over');
-  ok(/Sofia Alvarez<\/span> · <span style="color:#b8b8c0;">75\.1 kg for the 76 kg/.test(m.html), 'plain when under');
+  ok(/Elena Rossi<\/span> · <span class="em-tone-warn" style="color:#9a5b00;">58\.4 kg for the 57 kg, 1\.4 over/.test(m.html), 'amber when over (light, and its dark swap)');
+  ok(/Sofia Alvarez<\/span> · <span class="em-t2" style="color:#3d3d44;">75\.1 kg for the 76 kg/.test(m.html), 'plain when under');
   ok(!m.html.includes('Winter Open'), 'a meet 10 weeks out isn\'t listed');
 });
 
@@ -507,13 +510,13 @@ t('every lifter: one line each, in the triage order, their word on the right', (
 });
 
 // ---------------------------------------------------------------- the email: order, caps, empty sections, email-safe
-t('the v2 email: sections in order, one red, email-safe (tables and inline styles, no pictures, no classes)', () => {
+t('the v2 email: sections in order, one red, email-safe (tables and inline styles; the logo the only picture; classes only for dark mode)', () => {
   const m = mailOf('c-sam'), at = (s) => m.html.indexOf(s);
   const order = ['>Needs you', '>Strength', '>Effort', '>Wins', '>Meets', '>Next week to write', '>Money and roster', '>Every lifter', '>Open Today<'];
   order.forEach((s, i) => ok(at(s) > 0 && (i === 0 || at(order[i - 1]) < at(s)), 'order at ' + s));
-  eq((m.html.match(/background:#ff3b4a/g) || []).length, 1, 'one red');
-  ok(!/<img|<svg|class=|<style/i.test(m.html), 'no pictures, classes or style blocks');
-  ok(/<td width="\d+%" style="height:6px;line-height:6px;font-size:0;background:#34d982;">&nbsp;<\/td>/.test(m.html), 'bars are table cells');
+  eq((m.html.match(/<a class="em-btn-a"/g) || []).length, 1, 'one red');
+  ok(!/<svg/i.test(m.html) && (m.html.match(/<img /g) || []).length === 1 && /alt="POWALIFTA logo"/.test(m.html), 'the logo is the only picture, with alt text');
+  ok(/<td width="\d+%" style="height:6px;line-height:6px;font-size:0;background:#17804a;">&nbsp;<\/td>/.test(m.html), 'bars are table cells');
   ok(m.html.indexOf('#38c6ff') > at('>Strength') && m.html.indexOf('#38c6ff') < at('>Effort'), 'lift colours only on the lifts');
   const tx = m.text, tOrder = ['Needs you', 'Strength (', 'Effort (', 'Wins (', 'Meets (', 'Next week to write', 'Money and roster', 'Every lifter', 'Open Today:'];
   tOrder.forEach((s, i) => ok(tx.indexOf(s) > 0 && (i === 0 || tx.indexOf(tOrder[i - 1]) < tx.indexOf(s)), 'text order at ' + s));
@@ -524,7 +527,7 @@ t('a 60-lifter team stays readable: 8 names a line, 5 who ran hot, 6 meets, 25 l
   ok(big.effort.hot.length > 5 && m.html.includes((big.effort.hot.length - 5) + ' more ran hot'), 'hot: ' + big.effort.hot.length);
   ok(big.meets.length > 6 && m.html.includes((big.meets.length - 6) + ' more meets'), 'meets: ' + big.meets.length);
   ok(m.html.includes('and 35 more in the app') && m.text.includes('- and 35 more in the app'), 'every lifter: 25 of 60');
-  const evRows = m.html.slice(m.html.indexOf('>Every lifter')).match(/<td style="font-family:[^"]*font-weight:600;color:#f4f4f6;">/g) || [];
+  const evRows = m.html.slice(m.html.indexOf('>Every lifter')).match(/<td class="em-t1" style="font-family:[^"]*font-weight:600;color:#0b0b0c;">/g) || [];
   eq(evRows.length, 25, 'twenty-five lifter rows');
   ok(m.html.length < 102400, 'under Gmail\'s 102 KB clip: ' + m.html.length);
 });
@@ -642,9 +645,9 @@ t('the Sunday email says this week; every email says when it comes and where to 
   const team = CR.teamWeek(CR.fromStore(s.store, 'c-sam', Object.assign({ formChecks: s.formChecks, plan: s.plan, now }, Wsun)), Object.assign({ now, unit: 'kg' }, Wsun));
   eq([team.kind, sam.kind], ['this', 'last']);
   const m = CR.reportEmail(team, { coachName: 'Sam Ellis', schedule: { day: 'sun', hour: 18 } });
-  ok(m.html.includes('This week, 26 Oct – 1 Nov') && m.text.startsWith('Your team’s week · This week, 26 Oct – 1 Nov'), 'the range');
+  ok(m.html.includes('This week, 26 Oct – 1 Nov') && m.text.startsWith('Your team’s week\nThis week, 26 Oct – 1 Nov'), 'the range');
   ok(m.text.includes('No check-in this week: Leo Grant') && m.text.includes('Effort (this week’s top sets') && m.html.includes('No check-in this week'), 'this week\'s words');
-  ok(m.html.includes('Sent to Sam on Sundays at 6 pm. Change it in Settings › Notifications.') && m.text.includes('Sent to Sam on Sundays at 6 pm. Change it in Settings, Notifications.'), 'the footer');
+  ok(m.html.includes('Sent to Sam on Sundays at 6 pm. Change it in Settings, Notifications.') && m.text.includes('Sent to Sam on Sundays at 6 pm. Change it in Settings, Notifications.'), 'the footer');
   const mon = CR.reportEmail(sam, { coachName: 'Sam Ellis', schedule: { day: 'mon', hour: 7 } });
   ok(mon.html.includes('>26 Oct – 1 Nov<') && !mon.html.includes('This week,') && mon.text.includes('No check-in last week') && mon.html.includes('Sent to Sam on Mondays at 7 am.'), 'Monday\'s: last week');
   ok(CR.reportEmail(sam, {}).text.includes('Sent on Mondays. Change it'), 'no pick given (before the migration): the day the week says');

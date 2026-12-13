@@ -4230,6 +4230,50 @@ const DB = {
     return res.rows.map(mapDbSale);
   },
 
+  // A token for one Buy tap (sql/migration-purchase-safety-2026-12-13.sql, program_checkout_start): made for the
+  // signed-in account by the database, it rides the checkout URL so the webhook gives the program to THIS account
+  // whatever email is typed at checkout. null before the migration or on any failure: the checkout goes without it
+  // (the webhook then matches by email, as before). { token } or { refused: message } when the listing is off sale.
+  async programCheckoutStart(marketplaceProgramId) {
+    try {
+      const { data, error } = await sb.rpc('program_checkout_start', { p_listing: marketplaceProgramId });
+      if (error) {
+        if (/not on sale/i.test(String(error.message || ''))) return { refused: 'This program isn\'t on sale right now.' };
+        if (!_isNotReady(error)) console.warn('programCheckoutStart', error.message);
+        return null;
+      }
+      return typeof data === 'string' && /^[0-9a-f-]{36}$/i.test(data) ? { token: data } : null;
+    } catch (e) { return null; }
+  },
+
+  // Paid orders held for this account's own confirmed email (a buyer who paid before signing up, or with no account
+  // yet): they become this account's sales now. { claimed, programs: [marketplace_program_id...] }; 0 on any failure.
+  async claimHeldPurchases() {
+    try {
+      const { data, error } = await sb.rpc('claim_held_purchases');
+      if (error || !data) return { claimed: 0, programs: [] };
+      return { claimed: Number(data.claimed) || 0, programs: (data.programs || []).map(p => p.marketplace_program_id).filter(Boolean) };
+    } catch (e) { return { claimed: 0, programs: [] }; }
+  },
+
+  // Admin: paid orders that could not become a sale (program_sale_holds), open ones first. [] before the migration.
+  async adminListHolds() {
+    const { data, error } = await sb.from('program_sale_holds')
+      .select('id, provider, ls_order_id, apple_transaction_id, marketplace_program_id, buyer_id, checkout_email, amount_cents, reason, detail, test_mode, created_at, resolved_at, resolution')
+      .order('created_at', { ascending: false }).limit(200);
+    if (error) { if (!_isNotReady(error)) console.warn('adminListHolds', error.message); return []; }
+    return data || [];
+  },
+  async adminHoldDeliver(holdId, email) {
+    const { data, error } = await sb.rpc('admin_hold_deliver', { p_hold: holdId, p_email: String(email || '').trim() });
+    if (error) throw new Error(error.message || 'Could not deliver it.');
+    return data;
+  },
+  async adminHoldClose(holdId, note) {
+    const { error } = await sb.rpc('admin_hold_close', { p_hold: holdId, p_note: note || '' });
+    if (error) throw new Error(error.message || 'Could not close it.');
+  },
+
   // A program the lifter owns, ready to start: checks the sale (not refunded), reads the payload through
   // get_marketplace_payload and gives back { name, weeks } with ids on every week, day, exercise and set and the
   // weights blank (the author's choice: reps, RPE, tempo and notes are theirs, the weights are the lifter's).

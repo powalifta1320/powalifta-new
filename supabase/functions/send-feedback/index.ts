@@ -22,6 +22,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { owesSecondFactor, SECOND_FACTOR } from '../_shared/aal.ts';
+import { PowaEmail } from '../_shared/email.ts';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const FROM = 'POWALIFTA <noreply@powalifta.com>';
@@ -159,36 +160,30 @@ export function feedbackEmail(o: { kind: string; body: string; context: Record<s
   const errs = Array.isArray(o.context && o.context.errors) ? (o.context.errors as { kind?: string; msg?: string; at?: string }[]) : [];
   const link = SITE + '/admin.html#feedback';
   const when = o.createdAt ? new Date(o.createdAt).toUTCString().replace(/ GMT$/, ' UTC') : '';
-  const text = [
-    `${Kind} from ${who}${when ? '\n' + when : ''}`,
-    '',
-    o.body,
-    '',
+  // On the shared layout (_shared/email-layout.js, 13 Dec 2026): their words set apart, the details as rows.
+  const E = PowaEmail;
+  const detailText = [
     lines.length || errs.length ? 'Technical details:' : (o.kind === 'problem' ? 'No technical details (they turned them off).' : ''),
     ...lines.map(([k, v]) => '  ' + k + ': ' + v),
     ...(errs.length ? ['  Recent errors:', ...errs.map((e) => '    - ' + (e.at ? e.at.slice(11, 16) + ' UTC ' : '') + (e.msg || ''))] : []),
-    '',
-    'Read it, mark it seen or done, and keep a note: ' + link,
-    email ? `Reply to this email to write back to ${name}.` : '',
-    '',
-    'POWALIFTA',
-  ].filter((l, i, a) => !(l === '' && a[i - 1] === '')).join('\n');
-  const row = (k: string, v: string) => `<tr><td style="padding:4px 14px 4px 0;color:#8e8e98;white-space:nowrap;vertical-align:top;">${htmlEscape(k)}</td><td style="padding:4px 0;color:#d6d6dc;word-break:break-word;">${htmlEscape(v)}</td></tr>`;
-  const html = `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#060607;color:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
-<div style="max-width:560px;margin:0 auto;padding:36px 24px;">
-  <div style="font-weight:800;font-size:15px;letter-spacing:0.08em;margin:0 0 26px;">POWALIFTA</div>
-  <p style="margin:0 0 6px;"><span style="display:inline-block;padding:3px 10px;border-radius:999px;border:1px solid ${o.kind === 'problem' ? '#ffb547' : '#34343d'};color:${o.kind === 'problem' ? '#ffb547' : '#c9c9d1'};font-size:13px;font-weight:650;">${Kind}</span></p>
-  <h1 style="font-size:22px;line-height:1.3;letter-spacing:-0.01em;margin:12px 0 4px;">${htmlEscape(name)} <span style="color:#8e8e98;font-weight:500;">(${htmlEscape(role)})</span></h1>
-  <p style="color:#8e8e98;font-size:14px;line-height:1.5;margin:0 0 20px;">${email ? `<a href="mailto:${htmlEscape(email)}" style="color:#b9b9c1;">${htmlEscape(email)}</a>` : 'No email on the account'}${when ? ' · ' + htmlEscape(when) : ''}</p>
-  <div style="font-size:16px;line-height:1.6;color:#f5f5f7;white-space:pre-wrap;word-break:break-word;background:#0f0f11;border:1px solid #232327;border-radius:14px;padding:16px 18px;margin:0 0 22px;">${htmlEscape(o.body)}</div>
-  ${lines.length || errs.length ? `<p style="font-size:13px;font-weight:650;color:#b9b9c1;margin:0 0 6px;">Technical details</p>
-  <table role="presentation" style="border-collapse:collapse;font-size:13px;line-height:1.5;margin:0 0 ${errs.length ? 10 : 22}px;">${lines.map(([k, v]) => row(k, v)).join('')}</table>
-  ${errs.length ? `<p style="font-size:13px;color:#8e8e98;margin:0 0 4px;">Recent errors</p><ul style="margin:0 0 22px;padding-left:18px;font-size:13px;line-height:1.5;color:#d6d6dc;">${errs.map((e) => `<li style="word-break:break-word;">${e.at ? htmlEscape(e.at.slice(11, 16) + ' UTC') + ' · ' : ''}${htmlEscape(e.msg || '')}</li>`).join('')}</ul>` : ''}`
-    : (o.kind === 'problem' ? '<p style="font-size:13px;color:#8e8e98;margin:0 0 22px;">No technical details: they turned them off.</p>' : '')}
-  <a href="${link}" style="display:inline-block;background:#c41a2c;color:#ffffff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:650;font-size:15px;">Open it on the admin page</a>
-  <p style="color:#6f6f78;font-size:13px;line-height:1.6;margin:24px 0 0;padding-top:18px;border-top:1px solid #1d1d22;">${email ? `Reply to this email to write back to ${htmlEscape(name)}.` : 'The account has no email to reply to.'}</p>
-</div></body></html>`;
-  return { subject, html, text };
+  ].filter(Boolean).join('\n');
+  const mail = E.build({
+    subject,
+    preheader: String(o.body || '').slice(0, 120),
+    headline: `${Kind} from ${name} (${role})`,
+    sub: who + (when ? ' · ' + when : ''),
+    blocks: [
+      { quote: o.body },
+      lines.length ? { html: '<p class="em-t3" style="margin:0 0 4px;font-family:' + E.FONT + ';font-size:13px;font-weight:700;color:' + E.C.t3[0] + ';">Technical details</p>' + E.blockHtml({ facts: lines }), text: '' } : null,
+      errs.length ? { html: '<p class="em-t3" style="margin:0 0 4px;font-family:' + E.FONT + ';font-size:13px;font-weight:700;color:' + E.C.t3[0] + ';">Recent errors</p>' + E.blockHtml({ bullets: errs.map((e) => (e.at ? e.at.slice(11, 16) + ' UTC · ' : '') + (e.msg || '')) }), text: '' } : null,
+      !lines.length && !errs.length && o.kind === 'problem' ? { small: 'No technical details: they turned them off.' } : null,
+      detailText ? { html: '', text: detailText } : null,
+    ],
+    button: { label: 'Open it on the admin page', url: link },
+    after: [{ small: email ? `Reply to this email to write back to ${name}.` : 'The account has no email to reply to.' }],
+    footer: { why: 'You got this because your account is a POWALIFTA admin.' },
+  });
+  return { subject: mail.subject, html: mail.html, text: mail.text };
 }
 
 const NOT_READY = /PGRST20[0-9]|42P01|schema cache|does not exist|could not find/i;

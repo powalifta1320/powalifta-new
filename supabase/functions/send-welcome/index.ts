@@ -10,6 +10,7 @@
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { clientIp, rateLimit, rateLimitResponse } from '../_shared/rate-limit.ts';
+import { PowaEmail } from '../_shared/email.ts';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const FROM = 'POWALIFTA <noreply@powalifta.com>';
@@ -46,84 +47,46 @@ function capKey(email: string): string {
   return l + '@' + (domain === 'googlemail.com' ? 'gmail.com' : domain);
 }
 
+// On the shared layout (_shared/email-layout.js, 13 Dec 2026): one headline, a short body, one crimson button.
 export function buildEmail(name: string, type: 'athlete' | 'coach'): { subject: string, html: string, text: string } {
   const firstName = cleanFirstName(name);
-  const safeName = htmlEscape(firstName);
-
+  const E = PowaEmail;
   if (type === 'coach') {
-    const subject = 'Welcome to POWALIFTA — let\'s get your first athlete on';
-    const text = `Hey ${firstName},
-
-Welcome to POWALIFTA. You're set up as a coach, which means you can start building programs and inviting athletes immediately.
-
-Your next steps:
-1. Open your dashboard → coach.html
-2. Add a lifter: share your invite link or QR code
-3. They open it and sign up, and they're on your roster
-4. Build their first program: weeks, days, exercises, sets
-
-Free plan covers 3 athletes. When you grow past that, the upgrade screen will walk you through the paid plans ($24.99 / $49.99 / $99.99 a month).
-
-Questions? Reply to this email, or write to ${REPLY_TO}.
-
-— POWALIFTA
-https://powalifta.com`;
-    const html = `<!DOCTYPE html><html><body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0b0b0c; color: #f4f4f6; padding: 0; margin: 0;">
-<div style="max-width: 540px; margin: 0 auto; padding: 32px 24px;">
-  <div style="font-family: 'Anton', Impact, sans-serif; font-size: 1.8rem; letter-spacing: 0.02em; margin-bottom: 24px;">POWA<span style="color:#ff2d3f">LIFTA</span></div>
-  <h1 style="font-size: 1.5rem; line-height: 1.25; margin: 0 0 18px;">Welcome, ${safeName}.</h1>
-  <p style="color: #b8b8c0; line-height: 1.6; margin: 0 0 14px;">You're set up as a coach. Build programs, invite athletes, watch them get strong.</p>
-  <p style="color: #b8b8c0; line-height: 1.6; margin: 0 0 22px;"><strong style="color:#f4f4f6;">Your next steps:</strong></p>
-  <ol style="color: #b8b8c0; line-height: 1.7; padding-left: 20px; margin: 0 0 22px;">
-    <li>Open your <a href="https://powalifta.com/coach.html" style="color:#ff2d3f; text-decoration: none;">coach dashboard</a></li>
-    <li>Add a lifter: share your invite link or QR code</li>
-    <li>They open it and sign up, and they're on your roster</li>
-    <li>Build their first program: weeks, days, exercises, sets</li>
-  </ol>
-  <p style="color: #82828c; font-size: 0.9rem; line-height: 1.6; margin: 0 0 14px;">Free plan covers 3 athletes. Paid plans ($24.99 / $49.99 / $99.99 a month) appear when you grow past that.</p>
-  <p style="color: #82828c; font-size: 0.85rem; line-height: 1.6; margin-top: 32px; padding-top: 22px; border-top: 1px solid #25252c;">Questions? Reply to this email, or write to ${htmlEscape(REPLY_TO)}.<br>— POWALIFTA</p>
-</div></body></html>`;
-    return { subject, html, text };
+    return E.build({
+      subject: 'Welcome to POWALIFTA, ' + firstName,
+      preheader: 'Add your first lifter with an invite link, then write their first week.',
+      headline: 'Welcome, ' + firstName,
+      blocks: [
+        'You\'re set up as a coach. Three steps get your first lifter training:',
+        { list: [
+          'Add a lifter: share your invite link or QR code',
+          'They open it and sign up, and they\'re on your roster',
+          'Write their first week: days, exercises, sets, RPE',
+        ] },
+        { small: 'The free plan covers 3 lifters. Paid plans ($24.99 / $49.99 / $99.99 a month) show up when you grow past that.' },
+      ],
+      button: { label: 'Open your dashboard', url: 'https://www.powalifta.com/coach.html' },
+      after: [{ small: 'Questions? Reply to this email, or write to ' + REPLY_TO + '.' }],
+      footer: { why: 'You got this email because you made a POWALIFTA coach account.' },
+    });
   }
-
-  // Athlete copy
-  const subject = 'Welcome to POWALIFTA — let\'s get you training';
-  const text = `Hey ${firstName},
-
-Welcome to POWALIFTA. You're in.
-
-If your coach sent you an invite link, you're already on their roster. If you signed up without one, you can self-coach using the same tools.
-
-Start here:
-1. Open athlete.html — that's your dashboard
-2. Set your SBD goals (squat / bench / deadlift) so you can track progress
-3. Log your bodyweight
-4. When you train, open Train, log each set with how hard it felt (RPE 6 to 10)
-5. Watch your e1RM chart climb
-
-Tip: tap any weight in your session to see the plate breakdown.
-
-Questions? Reply to this email, or write to ${REPLY_TO}.
-
-— POWALIFTA
-https://powalifta.com`;
-  const html = `<!DOCTYPE html><html><body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0b0b0c; color: #f4f4f6; padding: 0; margin: 0;">
-<div style="max-width: 540px; margin: 0 auto; padding: 32px 24px;">
-  <div style="font-family: 'Anton', Impact, sans-serif; font-size: 1.8rem; letter-spacing: 0.02em; margin-bottom: 24px;">POWA<span style="color:#ff2d3f">LIFTA</span></div>
-  <h1 style="font-size: 1.5rem; line-height: 1.25; margin: 0 0 18px;">Welcome, ${safeName}.</h1>
-  <p style="color: #b8b8c0; line-height: 1.6; margin: 0 0 22px;">You're in. If your coach sent you an invite link, you're already on their roster. Otherwise you can self-coach.</p>
-  <p style="color: #b8b8c0; line-height: 1.6; margin: 0 0 14px;"><strong style="color:#f4f4f6;">Start here:</strong></p>
-  <ol style="color: #b8b8c0; line-height: 1.7; padding-left: 20px; margin: 0 0 22px;">
-    <li>Open your <a href="https://powalifta.com/athlete.html" style="color:#ff2d3f; text-decoration: none;">athlete dashboard</a></li>
-    <li>Set your SBD goals (squat / bench / deadlift)</li>
-    <li>Log your bodyweight</li>
-    <li>When you train, log each set with how hard it felt (RPE 6 to 10)</li>
-    <li>Watch your e1RM chart climb</li>
-  </ol>
-  <p style="color: #82828c; font-size: 0.9rem; line-height: 1.6; margin: 0;"><em>Tip:</em> tap any weight in your session to see the plate breakdown.</p>
-  <p style="color: #82828c; font-size: 0.85rem; line-height: 1.6; margin-top: 32px; padding-top: 22px; border-top: 1px solid #25252c;">Questions? Reply to this email, or write to ${htmlEscape(REPLY_TO)}.<br>— POWALIFTA</p>
-</div></body></html>`;
-  return { subject, html, text };
+  return E.build({
+    subject: 'Welcome to POWALIFTA, ' + firstName,
+    preheader: 'Your first session: open Train, log each set and how hard it felt.',
+    headline: 'Welcome, ' + firstName,
+    blocks: [
+      'You\'re in. If your coach sent you an invite link, you\'re already on their roster. Training on your own? Build your program in the app.',
+      { list: [
+        'Set your squat, bench and deadlift goals',
+        'At the gym, open Train and log each set with how hard it felt (RPE 6 to 10)',
+        'Your e1RM chart updates after every session',
+      ] },
+      { small: 'Tip: tap any weight in your session to see the plates for each side.' },
+    ],
+    button: { label: 'Open POWALIFTA', url: 'https://www.powalifta.com/athlete.html' },
+    after: [{ small: 'Questions? Reply to this email, or write to ' + REPLY_TO + '.' }],
+    footer: { why: 'You got this email because you made a POWALIFTA account.' },
+  });
 }
 
 function jsonResponse(status: number, body: any): Response {

@@ -54,7 +54,7 @@ for (const type of ['athlete', 'coach']) {
   ok(!/invite code \(one per athlete\)|RPE 1.10|actual RPE/.test(e.text + e.html), type + ': no invite codes per athlete, no RPE 1-10');
 }
 ok(/invite link or QR code/.test(FN.buildEmail('Sam', 'coach').text) && /RPE 6 to 10/.test(FN.buildEmail('Ana', 'athlete').text), 'invite links and RPE 6 to 10');
-ok(/Hey Ana,/.test(FN.buildEmail('Ana <a href=x>', 'athlete').text), 'the name is still cleaned to one safe word');
+ok(/^Welcome, Ana\n/.test(FN.buildEmail('Ana <a href=x>', 'athlete').text) && !/href=x/.test(FN.buildEmail('Ana <a href=x>', 'athlete').html), 'the name is still cleaned to one safe word');
 
 console.log(`\nsend-welcome: ${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

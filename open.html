@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- iPhone app: tag the document as native before first paint (same snippet as athlete.html). -->
+<script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}}catch(e){}})();</script>
+<title>Your program | POWALIFTA</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0b0b0c">
+<script>/* The theme: the visitor's own setting, followed live (as 404.html). */(function(){try{var h=document.documentElement,C=window.Capacitor,app=h.classList.contains('native')||!!(C&&C.isNativePlatform&&C.isNativePlatform());var q=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)');var s=app?localStorage.getItem('powa-theme'):null;var t=(s==='light'||s==='dark')?s:(q&&q.matches?'light':'dark');h.setAttribute('data-theme',t);if(t==='light'){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#ffffff');}}catch(e){}})();</script>
+<!--
+  open.html: where the purchase email's "Open your program" lands (https://www.powalifta.com/open/programs, a Vercel
+  rewrite). 13 Dec 2026, the owner: "that button takes them to the app if they're on the phone and have the app, or
+  else web".
+  - iPhone with the app (a build with the Associated Domains path /open/*): iOS opens the app at My programs before
+    this page ever loads (Universal Link; .well-known/apple-app-site-association). Mail and Gmail's in-app browsers
+    skip Universal Links, so on an iPhone this page offers one button that tries the app (powalifta://programs) on the
+    tap and, if the app didn't open within 1.6 s, goes on to the website. Never on load (an iPhone without the app
+    would show "address is invalid").
+  - Signed in on any other device: straight to My programs on the website (athlete.html?tab=library).
+  - Signed out: it remembers where to go (localStorage powa-open-tab, read by athlete.html after sign-in) and offers
+    Log in, or Sign up with the email they paid with (a held order becomes theirs then: claim_held_purchases).
+  Every address here is absolute: the page is served at /open/<anything>.
+-->
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preload" href="/fonts/archivo-tw.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/pages.css">
+<style>
+  body.site .op-wrap { min-height: calc(100svh - 64px); }
+  body.site .op-wrap h1 { max-width: 13em; }
+  body.site .op-wrap .s-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
+  body.site .op-alt { font-size: 16px; font-weight: 600; color: var(--text); text-decoration: underline; text-underline-offset: 4px; min-height: 44px; display: inline-flex; align-items: center; }
+  body.site .op-note { font-size: 15px !important; color: var(--text-3) !important; margin-top: 20px !important; }
+  [hidden] { display: none !important; }
+</style>
+<script>/* Plausible counts a page by its path, never its query or hash (as every public page) */window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)};plausible('pageview',{u:location.origin+location.pathname.replace(/^\/j\/[^/]+/,'/j/')+(location.search.match(/[?&]utm_[a-z]+=[^&#]*/g)||[]).join('').replace(/^&/,'?')})</script><script defer data-domain="powalifta.com" src="https://plausible.io/js/script.manual.js"></script>
+<script defer src="/error-log.js"></script>
+</head>
+<body class="site nf-page">
+
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="bar" id="nav">
+  <a class="bar-brand" href="/" aria-label="POWALIFTA home"><svg class="bar-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="14.6" width="29" height="2.8" rx="1.4" fill="currentColor"/><rect x="8" y="3" width="7.5" height="26" rx="2.2" fill="#ff2d3f"/><rect x="17" y="7.5" width="4" height="17" rx="1.6" fill="currentColor"/><rect x="22.5" y="12" width="2.6" height="8" rx="1.1" fill="currentColor"/></svg><span class="bar-word">POWALIFTA</span></a>
+</header>
+
+<main id="main" class="nf-wrap op-wrap">
+  <!-- Signed in, not an iPhone: replaced at once; this is what shows for that moment (and without JavaScript). -->
+  <div id="opGo">
+    <h1>Opening My programs</h1>
+    <p>One moment. If nothing happens, <a href="/athlete.html?tab=library" class="op-alt" style="display:inline">open My programs</a>.</p>
+  </div>
+  <div id="opPhone" hidden>
+    <h1>Your program is in My programs</h1>
+    <p>Open it in the POWALIFTA app, or on the website if you don't have the app.</p>
+    <div class="s-actions">
+      <a href="/athlete.html?tab=library" class="btn btn-primary btn-lg" id="opOpen">Open your program</a>
+      <a href="/athlete.html?tab=library" class="op-alt" id="opWeb">Use the website instead</a>
+    </div>
+  </div>
+  <div id="opSignedOut" hidden>
+    <h1>Log in to see your program</h1>
+    <p>It's in My programs on the account you bought it with. After you log in, we'll take you straight there.</p>
+    <div class="s-actions">
+      <a href="/index.html#login" class="btn btn-primary btn-lg" id="opLogin">Log in</a>
+      <a href="/index.html#signup-solo" class="op-alt" id="opSignup">New here? Sign up</a>
+    </div>
+    <p class="op-note">No account yet? Sign up with the same email you paid with, and the program is there when you're in.</p>
+  </div>
+</main>
+
+<script>
+(function () {
+  var WEB = '/athlete.html?tab=library';
+  var APP = 'powalifta://programs';
+  function signedIn() {
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && /^sb-.*-auth-token$/.test(k)) { var v = localStorage.getItem(k); if (v && v.indexOf('refresh_token') >= 0) return true; }
+      }
+    } catch (e) {}
+    return false;
+  }
+  function remember() { try { localStorage.setItem('powa-open-tab', JSON.stringify({ tab: 'library', at: Date.now() })); } catch (e) {} }
+  var ua = navigator.userAgent || '';
+  var iOS = /iPhone|iPod|iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  var inApp = document.documentElement.classList.contains('native');
+  var show = function (id) { ['opGo', 'opPhone', 'opSignedOut'].forEach(function (x) { document.getElementById(x).hidden = x !== id; }); };
+  var on = signedIn();
+  // Where the website goes: My programs when signed in; else log in first, remembering where to land.
+  var webHref = on ? WEB : '/index.html#login';
+  if (inApp) { location.replace(WEB); return; }
+  if (!iOS) {
+    if (on) { location.replace(WEB); return; }
+    remember(); show('opSignedOut'); return;
+  }
+  if (!on) remember();
+  show('opPhone');
+  var open = document.getElementById('opOpen'), web = document.getElementById('opWeb');
+  web.href = webHref;
+  open.href = APP;
+  open.addEventListener('click', function (e) {
+    e.preventDefault();
+    var left = false, t0 = Date.now();
+    var gone = function () { if (document.hidden) left = true; };
+    document.addEventListener('visibilitychange', gone);
+    window.addEventListener('pagehide', function () { left = true; });
+    try { window.location.href = APP; } catch (x) {}
+    // The app didn't take it (not installed, or the browser refused the scheme): the website, in this same tab.
+    setTimeout(function () {
+      document.removeEventListener('visibilitychange', gone);
+      if (!left && !document.hidden && Date.now() - t0 < 6000) window.location.href = webHref;
+    }, 1600);
+  });
+  window.__op = { iOS: iOS, signedIn: on, webHref: webHref };
+})();
+</script>
+</body>
+</html>

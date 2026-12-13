@@ -30,6 +30,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { clientIp, rateLimit } from '../_shared/rate-limit.ts';
 import { deliver } from '../_shared/push-deliver.ts';
+import { PowaEmail } from '../_shared/email.ts';
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const FROM = 'POWALIFTA <noreply@powalifta.com>';
@@ -81,31 +82,26 @@ export function mailFacts(v: unknown): string {
   return String(v == null ? '' : v).replace(/[\p{Cc}\p{Cf}]/gu, ' ').replace(/https?:\/\/\S+/gi, '').replace(/www\.\S+/gi, '')
     .replace(/\S*[a-z0-9-]\.[a-z]{2,}\S*/gi, '').replace(/\s{2,}/g, ' ').trim().slice(0, 200);
 }
+// On the shared layout (_shared/email-layout.js, 13 Dec 2026): the only link that isn't the layout's own
+// (www.powalifta.com) is the confirmation link.
 export function confirmEmail(o: { coach: string; link: string; summary?: string }): { subject: string; html: string; text: string } {
   const coach = mailName(o.coach, 'the coach');
-  const subject = `Confirm your application to ${coach}`;
   const what = mailFacts(o.summary);
-  const text = `You applied to train with ${coach} on POWALIFTA.${what ? '\n\nWhat you sent: ' + what : ''}
-
-Open this link to send it. ${coach} sees nothing until you do, and the link works for 48 hours:
-${o.link}
-
-If it's a fit, ${coach} emails you an invite link.
-
-Didn't apply? Ignore this email: nothing is sent without the link.
-
-POWALIFTA`;
-  const html = `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#060607;color:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
-<div style="max-width:520px;margin:0 auto;padding:36px 24px;">
-  <div style="font-weight:800;font-size:15px;letter-spacing:0.08em;margin:0 0 30px;">POWALIFTA</div>
-  <h1 style="font-size:26px;line-height:1.2;letter-spacing:-0.02em;margin:0 0 14px;">Send your application to ${htmlEscape(coach)}</h1>
-  <p style="color:#b9b9c1;font-size:16px;line-height:1.6;margin:0 0 ${what ? 14 : 26}px;">${htmlEscape(coach)} sees nothing until you open this. The link works for 48 hours.</p>
-  ${what ? `<p style="color:#8e8e98;font-size:14px;line-height:1.6;margin:0 0 26px;padding:12px 14px;border:1px solid #232327;border-radius:12px;">What you sent: ${htmlEscape(what)}</p>` : ''}
-  <a href="${htmlEscape(o.link)}" style="display:inline-block;background:#c41a2c;color:#ffffff;text-decoration:none;padding:14px 26px;border-radius:999px;font-weight:650;font-size:16px;">Send my application</a>
-  <p style="color:#8e8e98;font-size:14px;line-height:1.6;margin:28px 0 0;">If it's a fit, ${htmlEscape(coach)} emails you an invite link.</p>
-  <p style="color:#6f6f78;font-size:13px;line-height:1.6;margin:24px 0 0;padding-top:20px;border-top:1px solid #1d1d22;">Didn't apply? Ignore this email: nothing is sent without the link.</p>
-</div></body></html>`;
-  return { subject, html, text };
+  return PowaEmail.build({
+    subject: `Confirm your application to ${coach}`,
+    preheader: `${coach} sees nothing until you open the link. It works for 48 hours.`,
+    headline: `Send your application to ${coach}`,
+    blocks: [
+      `${coach} sees nothing until you open this. The link works for 48 hours.`,
+      what ? { facts: [['What you sent', what]] } : null,
+    ],
+    button: { label: 'Send my application', url: o.link },
+    after: [
+      { small: `If it's a fit, ${coach} emails you an invite link.` },
+      { small: 'Didn\'t apply? Ignore this email: nothing is sent without the link.' },
+    ],
+    footer: { why: 'You got this email because someone applied to a coach on POWALIFTA with this address.' },
+  });
 }
 
 // The coach's email: who applied, in one line; the rest (their note too) only in the app.
@@ -120,22 +116,14 @@ export function leadSummary(a: Record<string, unknown>): string {
 }
 export function coachEmail(o: { name: string; summary: string; link: string }): { subject: string; html: string; text: string } {
   const who = mailName(o.name, 'Someone');
-  const subject = `${who} applied to train with you`;
-  const text = `${who} applied to train with you on POWALIFTA${o.summary ? ': ' + o.summary : ''}.
-
-Read it and answer on Lifters, under New lifters:
-${o.link}
-
-POWALIFTA`;
-  const html = `<!DOCTYPE html><html><body style="margin:0;padding:0;background:#060607;color:#f5f5f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;">
-<div style="max-width:520px;margin:0 auto;padding:36px 24px;">
-  <div style="font-weight:800;font-size:15px;letter-spacing:0.08em;margin:0 0 30px;">POWALIFTA</div>
-  <h1 style="font-size:26px;line-height:1.2;letter-spacing:-0.02em;margin:0 0 14px;">${htmlEscape(who)} applied to train with you</h1>
-  ${o.summary ? `<p style="color:#b9b9c1;font-size:16px;line-height:1.6;margin:0 0 26px;">${htmlEscape(o.summary)}</p>` : ''}
-  <a href="${htmlEscape(o.link)}" style="display:inline-block;background:#c41a2c;color:#ffffff;text-decoration:none;padding:14px 26px;border-radius:999px;font-weight:650;font-size:16px;">Read it in POWALIFTA</a>
-  <p style="color:#6f6f78;font-size:13px;line-height:1.6;margin:28px 0 0;padding-top:20px;border-top:1px solid #1d1d22;">They confirmed their email. Their note and the rest are on Lifters, under New lifters.</p>
-</div></body></html>`;
-  return { subject, html, text };
+  return PowaEmail.build({
+    subject: `${who} applied to train with you`,
+    preheader: o.summary ? o.summary : 'Read it and answer on Lifters, under New lifters.',
+    headline: `${who} applied to train with you`,
+    blocks: [o.summary ? { facts: [['Their numbers', o.summary]] } : null, 'They confirmed their email. Their note and the rest are on Lifters, under New lifters.'],
+    button: { label: 'Read the application', url: o.link },
+    footer: { why: 'You got this email because a lifter applied from your POWALIFTA coach profile.' },
+  });
 }
 
 async function sendMail(to: string, m: { subject: string; html: string; text: string }): Promise<boolean> {

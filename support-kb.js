@@ -1380,6 +1380,24 @@ window.POWA_SUPPORT_KB = [
   "app": "Programs you own are under You → My programs: open one and tap **Start this program** (your old program is kept as a past block, and you can undo). Your program otherwise comes from your coach, or if you train on your own you write it yourself on the Program tab, or ask the assistant (**Ask** at the top) to draft one from your numbers."
  },
  {
+  "id": "bought-program-cant-find",
+  "q": "I bought a program and can't find it",
+  "t": [
+   "bought a program",
+   "can't find my program",
+   "cant find program",
+   "where is my program",
+   "where is the program i bought",
+   "program i paid for",
+   "paid but no program",
+   "purchase not showing",
+   "bought program missing",
+   "you bought email"
+  ],
+  "a": "Programs you buy are in **You → My programs**, on the account you bought them with. Buying never changes the program you run now: open it there and tap **Start this program** when you're ready. Right after paying it can take a minute or two to arrive: My programs shows \"Adding … to your account\" and updates by itself, no reload needed. The \"You bought\" email has an **Open your program** button that takes you straight there (the app on your iPhone if you have it, the website otherwise). Paid with a different email, or before you had an account? Sign up or log in with the email you paid with and it shows up in My programs; if your account uses another email, write to powalifta1320@gmail.com with the email you paid with and we'll move it. Still missing after an hour? Email us with the date and the program's name and we'll add it by hand.",
+  "app": "Programs you own are in **You → My programs**, on the account they belong to. Owning one never changes the program you run now: open it there and tap **Start this program** when you're ready. A new one can take a minute or two to arrive; if you bought it in the app and it isn't there after a few minutes, tap **Restore purchases** at the bottom of My programs. Make sure you're signed in with the right account. Still missing? Email powalifta1320@gmail.com with the date and the program's name and we'll sort it out."
+ },
+ {
   "id": "buy-program-in-app",
   "q": "Can I buy a program in the iPhone app? What if a purchase didn't show up?",
   "t": [

@@ -51,16 +51,41 @@
     return safe || (fallback == null ? '' : fallback);
   }
   // Only http(s) links ride a button or a link.
-  function safeUrl(u) { var s = String(u || '').trim(); return /^https:\/\/[^\s"'<>]+$/i.test(s) || /^http:\/\/(localhost|127\.0\.0\.1)[^\s"'<>]*$/i.test(s) ? s : SITE; }
+  // (A Supabase Auth template's {{ .ConfirmationURL }} passes too: supabase/templates, filled in by Supabase.)
+  function safeUrl(u) { var s = String(u || '').trim(); if (/^\{\{ \.[A-Za-z]+ \}\}$/.test(s)) return s; return /^https:\/\/[^\s"'<>]+$/i.test(s) || /^http:\/\/(localhost|127\.0\.0\.1)[^\s"'<>]*$/i.test(s) ? s : SITE; }
 
   var ST = {
     p: 'margin:0 0 16px;font-family:' + FONT + ';font-size:16px;line-height:1.55;color:' + C.t2[0] + ';',
     small: 'margin:0 0 12px;font-family:' + FONT + ';font-size:14px;line-height:1.55;color:' + C.t3[0] + ';'
   };
+  // Dark mode for HTML a caller built itself (the coach report's sections): every element whose inline style uses one
+  // of the light palette's colours gets the class that swaps it under prefers-color-scheme: dark.
+  var MARK = [
+    [new RegExp('(^|;)\\s*color:\\s*' + C.t1[0], 'i'), 'em-t1'], [new RegExp('(^|;)\\s*color:\\s*' + C.t2[0], 'i'), 'em-t2'], [new RegExp('(^|;)\\s*color:\\s*' + C.t3[0], 'i'), 'em-t3'],
+    [new RegExp('background:\\s*' + C.card[0], 'i'), 'em-card'], [new RegExp('background:\\s*' + C.raised[0], 'i'), 'em-raised'], [new RegExp('background:\\s*' + C.line[0], 'i'), 'em-bar0'],
+    [new RegExp('border[a-z-]*:[^;]*' + C.line[0], 'i'), 'em-line'],
+    [new RegExp('(^|;)\\s*color:\\s*' + TONE.pain[0], 'i'), 'em-tone-pain'], [new RegExp('(^|;)\\s*color:\\s*' + TONE.warn[0], 'i'), 'em-tone-warn'],
+    [new RegExp('(^|;)\\s*color:\\s*' + TONE.ok[0], 'i'), 'em-tone-ok'], [new RegExp('(^|;)\\s*color:\\s*' + TONE.gold[0], 'i'), 'em-tone-gold']
+  ];
+  function themeClasses(html) {
+    return String(html).replace(/<([a-z][a-z0-9]*)(\s[^>]*?)?\sstyle="([^"]*)"([^>]*)>/gi, function (all, tag, pre, style, post) {
+      var add = MARK.filter(function (m) { return m[0].test(style); }).map(function (m) { return m[1]; });
+      if (!add.length) return all;
+      var attrs = (pre || '') + (post || '');
+      if (/\sclass="/.test(attrs)) {
+        var re = /\sclass="([^"]*)"/;
+        pre = (pre || '').replace(re, function (_, c) { return ' class="' + c + ' ' + add.join(' ') + '"'; });
+        post = (post || '').replace(re, function (_, c) { return ' class="' + c + ' ' + add.join(' ') + '"'; });
+        return '<' + tag + (pre || '') + ' style="' + style + '"' + (post || '') + '>';
+      }
+      return '<' + tag + ' class="' + add.join(' ') + '"' + (pre || '') + ' style="' + style + '"' + (post || '') + '>';
+    });
+  }
+
   function blockHtml(b) {
     if (b == null || b === '') return '';
     if (typeof b === 'string') return '<p class="em-t2" style="' + ST.p + '">' + esc(b) + '</p>';
-    if (b.html != null) return String(b.html);
+    if (b.html != null) return themeClasses(b.html);
     if (b.p != null) return '<p class="em-t2" style="' + ST.p + '">' + esc(b.p) + '</p>';
     if (b.small != null) return '<p class="em-t3" style="' + ST.small + '">' + esc(b.small) + '</p>';
     if (b.quote != null) return '<p class="em-t1 em-line" style="margin:0 0 16px;padding:2px 0 2px 14px;border-left:3px solid ' + C.line[0] + ';font-family:' + FONT + ';font-size:16px;line-height:1.55;color:' + C.t1[0] + ';white-space:pre-wrap;">' + esc(b.quote) + '</p>';
@@ -185,6 +210,6 @@
 
   G.PowaEmail = {
     SITE: SITE, LOGO_URL: LOGO_URL, FONT: FONT, CRIMSON: CRIMSON, C: C, TONE: TONE, LIFT_COLOR: LIFT_COLOR,
-    esc: esc, mailName: mailName, firstName: firstName, safeUrl: safeUrl, button: button, blockHtml: blockHtml, blockText: blockText, build: build
+    esc: esc, themeClasses: themeClasses, mailName: mailName, firstName: firstName, safeUrl: safeUrl, button: button, blockHtml: blockHtml, blockText: blockText, build: build
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
