@@ -13721,7 +13721,7 @@ html body .pb-day-body > .pb-add-ex2.is-lead:active { filter: brightness(0.94); 
 /* D37 (13 Dec): drag to reorder in the phone builder (drag-reorder.js). The grip is quiet until held; only the grip
    starts a drag (touch-action: none there and nowhere else, so the page scrolls as before). The lifted row follows the
    finger as a fixed copy moved by transform; its siblings slide on transform; a line marks a slot in another day. */
-.pb-grip { width: 36px; height: 44px; border-radius: 12px; background: none; color: var(--text-3); cursor: grab;
+.pb-grip { position: relative; flex: none; display: grid; place-items: center; padding: 0; border: 0; width: 36px; height: 44px; border-radius: 12px; background: none; color: var(--text-3); cursor: grab;
   touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
 .pb-grip svg { width: 18px; height: 18px; }
 .pb-grip.dr-pressing, .pb-grip[aria-pressed="true"] { color: var(--text); background: var(--fill-2, rgba(255, 255, 255, 0.07)); }

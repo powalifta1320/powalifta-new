@@ -10648,7 +10648,7 @@ function renderSelfBuilder() {
 // only the days it touched are drawn again. Move up / down and Move to another day stay in the menus.
 const _SB_GRIP = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>';
 function _sbGrip(label) {
-  return el('button', { class: 'ui-icon-btn pb-grip', type: 'button', 'aria-label': label + ': hold and drag, or press Enter and use the arrow keys', 'aria-pressed': 'false', html: _SB_GRIP });
+  return el('button', { class: 'pb-grip', type: 'button', 'aria-label': label + ': hold and drag, or press Enter and use the arrow keys', 'aria-pressed': 'false', html: _SB_GRIP });
 }
 function _sbDragAttach(area) {
   if (!window.DragReorder || area._sbDrag) return;
