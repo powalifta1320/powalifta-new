@@ -11,7 +11,23 @@
   },
   "identifier": "9B67929A",
   "nonRenewingSubscriptions": [],
-  "products": [],
+  "products": [
+    {
+      "displayPrice": "49.99",
+      "familyShareable": false,
+      "internalID": "6739000101",
+      "localizations": [
+        {
+          "description": "A test marketplace program for Xcode runs only.",
+          "displayName": "Test program",
+          "locale": "en_US"
+        }
+      ],
+      "productID": "com.powalifta.app.program.xcode-test",
+      "referenceName": "Program: Xcode test",
+      "type": "NonConsumable"
+    }
+  ],
   "settings": {
     "_askToBuyEnabled": false,
     "_billingGracePeriodEnabled": false,

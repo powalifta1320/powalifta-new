@@ -8,6 +8,10 @@
 //      window.Capacitor.Plugins.PowaIAP.restore()
 //      window.Capacitor.Plugins.PowaIAP.getEntitlements()
 //      window.Capacitor.Plugins.PowaIAP.manageSubscriptions()
+//  and for marketplace programs (one-off, non-consumable; apple-programs.js in the web app):
+//      .getProgramProducts({ productIds })      .purchaseProgram({ productId, appAccountToken })
+//      .finishProgramTransaction({ transactionId })   .getProgramEntitlements()   .restorePrograms()
+//      event "iapProgramTransaction" { jws, productId, transactionId }
 //
 //  Design notes:
 //  - StoreKit 2 only (iOS 15+). On anything older every method rejects with
@@ -48,8 +52,29 @@ public class StoreKitPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getEntitlements", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "manageSubscriptions", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "isSupported", returnType: CAPPluginReturnPromise),
-        CAPPluginMethod(name: "requestReview", returnType: CAPPluginReturnPromise)
+        CAPPluginMethod(name: "requestReview", returnType: CAPPluginReturnPromise),
+        // Marketplace programs (non-consumables, com.powalifta.app.program.*), 13 Dec 2026:
+        CAPPluginMethod(name: "getProgramProducts", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "purchaseProgram", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "finishProgramTransaction", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getProgramEntitlements", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "restorePrograms", returnType: CAPPluginReturnPromise)
     ]
+
+    // Marketplace programs: each listing that sells in the app has its own non-consumable product, named
+    // com.powalifta.app.program.<slug> (marketplace_programs.apple_product_id; the database refuses any other
+    // shape). The ids are not listed here: the web app reads them from the published listings and asks for them.
+    // Unlike a plan, a program transaction is NOT finished on arrival: the web app sends it to apple-iap, and only
+    // when the server has recorded the sale (or answered for good) does it call finishProgramTransaction. Until
+    // then StoreKit hands it back through Transaction.updates at every launch, so a purchase whose first sync
+    // failed is sent again. The program stays the buyer's either way (currentEntitlements), and restorePrograms
+    // re-sends every one.
+    static let programPrefix = "com.powalifta.app.program."
+    static func isProgramId(_ id: String) -> Bool {
+        guard id.hasPrefix(programPrefix), id.count > programPrefix.count, id.count <= 100 else { return false }
+        let allowed = CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyz0123456789._-")
+        return id.unicodeScalars.allSatisfy { allowed.contains($0) }
+    }
 
     // The coach auto-renewable subscriptions (App Store Connect product ids): each plan monthly
     // and yearly, all in the "Coach Plans" group. Yearly ones that don't exist in App Store
@@ -74,6 +99,14 @@ public class StoreKitPlugin: CAPPlugin, CAPBridgedPlugin {
                 for await update in Transaction.updates {
                     guard case .verified(let txn) = update else { continue }
                     let jws = update.jwsRepresentation
+                    if StoreKitPlugin.isProgramId(txn.productID) {
+                        // A program (an Ask to Buy approval, a purchase made elsewhere, or one left unfinished last
+                        // time): kept unfinished until the server has recorded it (see programPrefix above).
+                        self?.notifyListeners("iapProgramTransaction", data: [
+                            "jws": jws, "productId": txn.productID, "transactionId": String(txn.id)
+                        ], retainUntilConsumed: true)
+                        continue
+                    }
                     await txn.finish()
                     self?.notifyListeners("iapTransaction", data: ["jws": jws], retainUntilConsumed: true)
                 }
@@ -250,6 +283,146 @@ public class StoreKitPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject(error.localizedDescription)
             }
         }
+    }
+
+    // ---- Marketplace programs ------------------------------------------------------------------------------
+    // The App Store's localized price for each program product the web app asks for (ids read from the published
+    // listings). Only well-formed program ids are asked for, at most 200; only non-consumables come back.
+    // Resolves like getProducts: { products, requested, returned, canMakePayments, storefront, environment, error? }.
+    @objc func getProgramProducts(_ call: CAPPluginCall) {
+        guard #available(iOS 15.0, *) else { call.reject("unavailable"); return }
+        let asked = (call.getArray("productIds", String.self) ?? []).filter { Self.isProgramId($0) }
+        let ids = Array(Set(asked)).prefix(200).map { $0 }
+        Task {
+            var info: [String: Any] = [
+                "requested": ids,
+                "canMakePayments": AppStore.canMakePayments,
+                "storefront": "",
+                "environment": ""
+            ]
+            var products: [Product] = []
+            if !ids.isEmpty {
+                do {
+                    products = try await Product.products(for: ids).filter { $0.type == .nonConsumable }
+                } catch {
+                    info["error"] = "products_failed: \(error.localizedDescription)"
+                }
+            }
+            info["products"] = products.map { p -> [String: Any] in
+                [
+                    "id": p.id,
+                    "displayName": p.displayName,
+                    "displayPrice": p.displayPrice,   // localized by the App Store, e.g. "$49.99", "49,99 €"
+                    "price": NSDecimalNumber(decimal: p.price).doubleValue
+                ]
+            }
+            info["returned"] = products.map { $0.id }
+            if products.isEmpty && !ids.isEmpty {
+                info["storefront"] = await Storefront.current?.countryCode ?? ""
+                info["environment"] = await Self.storeEnvironment()
+            }
+            call.resolve(info)
+        }
+    }
+
+    // Buy one program. As purchase: the caller's POWALIFTA user id rides along as appAccountToken (the server
+    // refuses a transaction signed for another account). The transaction is NOT finished here.
+    // Resolves { state: 'purchased', jws, productId, transactionId } | { state: 'cancelled' } | { state: 'pending' }.
+    // Buying a program this Apple ID already owns: the App Store says so in its own sheet and hands back the
+    // existing transaction (state 'purchased'); the server answers duplicate and the app says "You already own it".
+    @objc func purchaseProgram(_ call: CAPPluginCall) {
+        guard #available(iOS 15.0, *) else { call.reject("unavailable"); return }
+        guard let productId = call.getString("productId"), Self.isProgramId(productId) else {
+            call.reject("unknown_product"); return
+        }
+        guard let token = call.getString("appAccountToken").flatMap({ UUID(uuidString: $0) }) else {
+            call.reject("appAccountToken required"); return
+        }
+        Task {
+            do {
+                guard let product = try await Product.products(for: [productId]).first, product.type == .nonConsumable else {
+                    call.reject("unknown_product"); return
+                }
+                var options: Set<Product.PurchaseOption> = []
+                options.insert(.appAccountToken(token))
+                let result = try await product.purchase(options: options)
+                switch result {
+                case .success(let verification):
+                    guard case .verified(let txn) = verification else {
+                        call.reject("unverified"); return
+                    }
+                    call.resolve([
+                        "state": "purchased", "jws": verification.jwsRepresentation,
+                        "productId": productId, "transactionId": String(txn.id)
+                    ])
+                case .userCancelled:
+                    call.resolve(["state": "cancelled"])
+                case .pending:
+                    // Ask to Buy: arrives later through Transaction.updates ("iapProgramTransaction").
+                    call.resolve(["state": "pending"])
+                @unknown default:
+                    call.reject("unknown_state")
+                }
+            } catch {
+                call.reject("purchase_failed: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    // Called by the web app once apple-iap has recorded the sale (or answered for good). Only a program
+    // transaction is ever finished here. { finished: false } = nothing unfinished with that id (already done).
+    @objc func finishProgramTransaction(_ call: CAPPluginCall) {
+        guard #available(iOS 15.0, *) else { call.reject("unavailable"); return }
+        guard let idText = call.getString("transactionId"), let id = UInt64(idText) else {
+            call.reject("transactionId required"); return
+        }
+        Task {
+            for await result in Transaction.unfinished {
+                guard case .verified(let txn) = result else { continue }
+                if txn.id == id && Self.isProgramId(txn.productID) {
+                    await txn.finish()
+                    call.resolve(["finished": true])
+                    return
+                }
+            }
+            call.resolve(["finished": false])
+        }
+    }
+
+    // The programs this Apple ID owns (currentEntitlements: refunded ones are not there), each with its JWS.
+    @objc func getProgramEntitlements(_ call: CAPPluginCall) {
+        guard #available(iOS 15.0, *) else { call.reject("unavailable"); return }
+        Task { await self.collectProgramEntitlements(call) }
+    }
+
+    // "Restore purchases" for programs: sync with the App Store (it may ask for the Apple ID password), then the
+    // same list. `synced` false when the sign-in was cancelled or failed.
+    @objc func restorePrograms(_ call: CAPPluginCall) {
+        guard #available(iOS 15.0, *) else { call.reject("unavailable"); return }
+        Task {
+            var extra: [String: Any] = ["synced": true]
+            do {
+                try await AppStore.sync()
+            } catch StoreKitError.userCancelled {
+                extra = ["synced": false, "syncError": "userCancelled"]
+            } catch {
+                extra = ["synced": false, "syncError": error.localizedDescription]
+            }
+            await self.collectProgramEntitlements(call, extra: extra)
+        }
+    }
+
+    @available(iOS 15.0, *)
+    private func collectProgramEntitlements(_ call: CAPPluginCall, extra: [String: Any] = [:]) async {
+        var out: [[String: Any]] = []
+        for await entitlement in Transaction.currentEntitlements {
+            guard case .verified(let txn) = entitlement else { continue }
+            guard Self.isProgramId(txn.productID), txn.revocationDate == nil else { continue }
+            out.append(["productId": txn.productID, "jws": entitlement.jwsRepresentation, "transactionId": String(txn.id)])
+        }
+        var result = extra
+        result["entitlements"] = out
+        call.resolve(result)
     }
 
     @available(iOS 15.0, *)
