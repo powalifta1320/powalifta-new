@@ -3102,6 +3102,18 @@ test('leaderboardListed: 10 or more; anything unread is not listed (fail closed)
   eq(leaderboardListed(null), false, 'the count could not be read'); eq(leaderboardListed(undefined), false); eq(leaderboardListed(NaN), false); eq(leaderboardListed('12'), false);
 });
 
+group('D30: Find a coach lists coaches with a bio who said yes');
+test('coachListedInDirectory: the switch on, a bio, not hidden; a row from before the migration is not listed', () => {
+  eq(coachListedInDirectory({ bio: 'Raw coach.', directoryListed: true }), true, 'mapped row');
+  eq(coachListedInDirectory({ bio: 'Raw coach.', directory_listed: true }), true, 'database row');
+  eq(coachListedInDirectory({ bio: 'Raw coach.', directoryListed: false }), false, 'switch off');
+  eq(coachListedInDirectory({ bio: 'Raw coach.' }), false, 'no column yet (before the migration): not listed');
+  eq(coachListedInDirectory({ bio: '   ', directoryListed: true }), false, 'blank bio');
+  eq(coachListedInDirectory({ bio: '', directoryListed: true }), false, 'no bio');
+  eq(coachListedInDirectory({ bio: 'x', directory_listed: true, directory_hidden: true }), false, 'hidden by the admin');
+  eq(coachListedInDirectory(null), false);
+});
+
 group('D28: a first estimate is not a PR');
 test('e1rmMoment: first / pr / nothing, one rule', () => {
   eq(e1rmMoment(0, 120), 'first'); eq(e1rmMoment(null, 120), 'first'); eq(e1rmMoment(-Infinity, 120), 'first');

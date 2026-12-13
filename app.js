@@ -599,7 +599,7 @@ function _buildDemoData() {
     tiktok: 'demo.lifter',
     referralCode: 'DEMO42', referredByCode: null
   };
-  const coaches = [{ id: DC, name: 'Sam Ellis', email: 'coach@powalifta.com', bio: 'Raw powerlifting coach. Strength blocks, meet prep and first meets, every block written for the lifter in front of me. I read every session and answer within a day.', avatarUrl: null, countryCode: null, createdAt: Date.now() }];
+  const coaches = [{ id: DC, name: 'Sam Ellis', email: 'coach@powalifta.com', bio: 'Raw powerlifting coach. Strength blocks, meet prep and first meets, every block written for the lifter in front of me. I read every session and answer within a day.', avatarUrl: null, countryCode: null, directoryListed: true, createdAt: Date.now() }];   // D30: listed (a bio, and the switch on)
 
   // --- 16 weeks of logged history: Mon=squat, Wed=bench, Fri=deadlift ---
   const workoutLogs = [];
@@ -1564,6 +1564,9 @@ async function bootstrap(expectedType, onReady, opts) {
     countryCode: profile.country_code || null,
     instagram: profile.instagram || null,
     tiktok: profile.tiktok || null,
+    // D30: a coach is listed in Find a coach only with a bio and this switch on (profiles.directory_listed,
+    // migration-lifter-decisions-2026-12-13.sql); false until the coach turns it on, and before the migration runs.
+    directoryListed: profile.directory_listed === true,
     referralCode: profile.referral_code || null,
     referredByCode: profile.referred_by_code || null,
     // A coach's branding (migration-coach-brand-2026-10-22.sql); athletes see it only on Pro and up.
@@ -13251,6 +13254,17 @@ async function renderLeaderboard(container, opts = {}) {
   return ranked;
 }
 
+// D30 (the owner, 13 Dec): "only coaches with a bio, and they need to put in permission to be displayed". Who Find a
+// coach shows: a coach with a bio who switched on Show me in Find a coach (profiles.directory_listed). The database's
+// list_public_coaches() applies the same rule (migration-lifter-decisions-2026-12-13.sql); this is the app's copy (here, not in db.js, so tests.html reaches it), for
+// the fallback read and for rows from a database where that migration hasn't run (no directory_listed: not listed).
+// Pure: tests.html.
+function coachListedInDirectory(r) {
+  if (!r) return false;
+  const listed = r.directory_listed === true || r.directoryListed === true;
+  return listed && !r.directory_hidden && String(r.bio || '').trim().length > 0;
+}
+if (typeof window !== 'undefined') window.coachListedInDirectory = coachListedInDirectory;
 // D42 (the owner, 13 Dec): the public board stays out of the sitemap and out of the DOTS guide's links until 10 lifters
 // are on it, and the page asks search engines not to index it while it has fewer. leaderboardListed is the rule (pure);
 // leaderboardCountCached reads the real count once in 6 hours (DB.leaderboardCount, a head-only count) and gives null

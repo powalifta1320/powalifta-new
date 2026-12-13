@@ -442,6 +442,15 @@ with checks(n, migration, applied) as (values
                   and not has_any_column_privilege('anon', 'public.invite_programs', 'select')
                   and has_function_privilege('authenticated', 'public.invite_program_seen(text)', 'execute')
                   and not has_function_privilege('anon', 'public.invite_program_seen(text)', 'execute')
+             else false end),
+  (107, 'migration-lifter-decisions-2026-12-13.sql  (Find a coach lists only coaches with a bio who turned on Show me in Find a coach: profiles.directory_listed; D30; after row 15)',
+        -- CASE: a database without the column or the function reads false, not an error
+        case when exists (select 1 from information_schema.columns
+                           where table_schema = 'public' and table_name = 'profiles' and column_name = 'directory_listed')
+               and to_regprocedure('public.list_public_coaches()') is not null
+             then coalesce(position('directory_listed' in pg_get_function_result(to_regprocedure('public.list_public_coaches()'))) > 0, false)
+                  and has_function_privilege('anon', 'public.list_public_coaches()', 'execute')
+                  and has_column_privilege('authenticated', 'public.profiles', 'directory_listed', 'update')
              else false end)
 )
 select n, migration, applied from checks order by n;

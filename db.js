@@ -196,6 +196,7 @@ function mapDbProfileToCoach(r) {
     countryCode: r.country_code || null,
     instagram: r.instagram || null,
     tiktok: r.tiktok || null,
+    directoryListed: r.directory_listed === true,   // D30: Show me in Find a coach (false before the migration)
     referralCode: r.referral_code || null,
     referredByCode: r.referred_by_code || null,
     createdAt: r.created_at ? new Date(r.created_at).getTime() : Date.now()
@@ -1905,13 +1906,14 @@ const DB = {
     let { error } = await sb.from('profiles').update(rest).in('id', [userId]);
     let dropped = null;
     for (let i = 0; error && i < 2; i++) {
-      const col = _missingCol(error, ['instagram', 'tiktok'].filter(c => c in rest));
+      const col = _missingCol(error, ['instagram', 'tiktok', 'directory_listed'].filter(c => c in rest));
       if (!col) break;
       delete rest[col]; dropped = col;
       ({ error } = await sb.from('profiles').update(rest).in('id', [userId]));
     }
     if (!error && dropped) {
-      const e = new Error('Saved. ' + (dropped === 'tiktok' ? 'TikTok' : 'Instagram') + ' links switch on with the next update'); e.partial = true; throw e;
+      const e = new Error('Saved. ' + (dropped === 'directory_listed' ? 'Showing you in Find a coach switches on'
+        : (dropped === 'tiktok' ? 'TikTok' : 'Instagram') + ' links switch on') + ' with the next update'); e.partial = true; e.dropped = dropped; throw e;
     }
     if (error) throw error;
   },

@@ -11958,7 +11958,9 @@ window.leaveMyCoach = leaveMyCoach;
 // coach accepts on their Roster tab (see DB.createCoachRequest / accept_coach_request).
 async function renderFindCoach(area) {
   const s = Store.get();
-  const coaches = (s.coaches || []).slice();
+  // D30: only coaches with a bio who switched on Show me in Find a coach (app.js coachListedInDirectory; the database's
+  // list_public_coaches applies the same rule once its migration runs; before it, nobody is listed and this says so).
+  const coaches = (s.coaches || []).filter(c => typeof coachListedInDirectory === 'function' ? coachListedInDirectory(c) : !!(c && String(c.bio || '').trim()));
 
   // Which coaches I've already pinged (so the button reads "Requested"). Real
   // mode only — demo has no request loop.
@@ -11997,7 +11999,8 @@ async function renderFindCoach(area) {
 
   // --- Directory
   if (!coaches.length) {
-    area.appendChild(el('div', { class: 'empty' }, el('h3', {}, 'No coaches listed yet'), el('p', {}, 'Check back soon, or use an invite code above.')));
+    area.appendChild(el('div', { class: 'empty' }, el('h3', {}, 'No coaches listed yet'),
+      el('p', {}, 'Coaches show here once they choose to. Have a coach already? Ask them for their invite code and enter it above. Training on your own works too: Program writes your blocks.')));
     return;
   }
   area.appendChild(el('h3', { class: 'prog-sec' }, 'Available coaches'));
