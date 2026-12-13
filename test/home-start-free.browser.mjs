@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { needChromium } from './need.mjs';
 const chromium = await needChromium('home-start-free.browser');
-const BASE = process.env.BASE || 'http://127.0.0.1:4951/';
+const BASE = (process.env.BASE || 'http://127.0.0.1:4951').replace(/\/*$/, '/');   // the runner gives it with no slash
 const OUT = process.argv[2] || null;
 if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
