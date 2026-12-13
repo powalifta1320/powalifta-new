@@ -14382,6 +14382,7 @@ function uiActionSheet(title, actions, opts) {
   sheet.appendChild(el('div', { class: 'ui-sheet-grip', 'aria-hidden': 'true' }));
   if (title) sheet.appendChild(el('div', { class: 'ui-sheet-title' }, title));
   if (opts && opts.sub) sheet.appendChild(el('p', { class: 'ui-sheet-sub ui-sheet-ask' }, opts.sub));   // WALK2-N4: what the choice does
+  if (opts && opts.extra) sheet.appendChild(opts.extra);   // D14 (coach decisions): a choice the ask carries (Keep / Don't keep)
   let closed = false;
   const close = () => {
     if (closed) return; closed = true;
@@ -14416,13 +14417,58 @@ function uiActionSheet(title, actions, opts) {
 }
 // WALK2-N4: a yes/no about something that can't be taken back, in the app's own sheet (it was the browser's confirm()):
 // the question, what it does in words, one red that says what it does, and Cancel. → Promise<boolean>.
-function uiAskDanger(title, sub, label) {
+function uiAskDanger(title, sub, label, extra) {
   return new Promise((resolve) => {
     uiActionSheet(title, [{ label: label, danger: true, onClick: () => resolve(true) }],
-      { sub: sub, onClose: () => setTimeout(() => resolve(false), 0) });
+      { sub: sub, extra: extra || null, onClose: () => setTimeout(() => resolve(false), 0) });
   });
 }
 window.uiAskDanger = uiAskDanger;
+// ===== COACH DECISIONS (13 Dec 2026) =====
+// D14 (the owner: "ask coach bro"): when a lifter leaves, the coach decides whether they keep the program.
+// The coach's words, one place (pure). keep: true (they keep it, as their own copy) / false (it leaves their account;
+// what they logged stays theirs) / anything else (the server can't choose yet: today's words).
+function leaverProgramWords(keep, first) {
+  const who = String(first || '').trim();
+  if (keep === false) return 'Your program leaves ' + (who ? who + '’s' : 'their') + ' account. Everything they logged stays theirs: sessions, history and PRs. ' +
+    'You stop seeing their training. They’ll need a new invite to rejoin.';
+  return (who ? who + ' keeps' : 'They keep') + ' their training, including the program you wrote for them, as their own copy. ' +
+    'You stop seeing it. They’ll need a new invite to rejoin.';
+}
+// The lifter's Leave dialog (athlete.html leaveMyCoach): what they keep, by their coach's choice (coach.leaverKeepsProgram,
+// set by the database layer's hydrate from my_coach_leaver_keeps(); undefined before the update: today's words).
+function leaveCoachWords(coach) {
+  const name = String((coach && coach.name) || '').trim().split(/\s+/)[0] || 'your coach';
+  if (coach && coach.leaverKeepsProgram === false) return 'You keep everything you logged: your sessions, history and PRs. The program ' + name +
+    ' wrote leaves your account (their choice). They stop seeing your training. You’ll need a new invite code to rejoin a coach.';
+  return 'You keep your training, and the program they wrote stays as your own copy. ' +
+    'They stop seeing your training. You’ll need a new invite code to rejoin a coach.';
+}
+// After the lifter leaves, this device does what the server did: the coach's program becomes theirs (keep), or leaves
+// (don't keep; the server keeps the lifted sets as their own past block, which the next open reads). s: the Store state.
+function leaveCoachLocal(s, userId, coach) {
+  const drop = !!(coach && coach.leaverKeepsProgram === false);
+  if (drop) s.programs = (s.programs || []).filter(p => !(p.athleteId === userId && p.coachId && p.coachId !== userId));
+  else (s.programs || []).forEach(p => { if (p.athleteId === userId && p.coachId && p.coachId !== userId) p.coachId = userId; });
+}
+// D26 (the owner: "a sent template starts on the lifter's next training day"): the first of their training days
+// (['Mon', 'Wed', 'Fri'], the intake's) after todayIso, within a week; with none known, the coming Monday (today when it
+// is a Monday). The database's powa_next_training_day is the same rule. → 'YYYY-MM-DD'
+function nextTrainingDayISO(days, todayIso) {
+  const t = _isoDay(todayIso) || todayISO();
+  const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const set = Array.isArray(days) ? days.map(d => String(d).slice(0, 3)).filter(d => names.indexOf(d) >= 0) : [];
+  if (set.length) for (let i = 1; i <= 7; i++) { const d = _addDaysISO(t, i); if (set.indexOf(names[new Date(d + 'T12:00:00Z').getUTCDay()]) >= 0) return d; }
+  return nextMondayISO(t);
+}
+// The lifter's training days, as their intake says (Store intakes). → ['Mon', …] | null
+function lifterTrainingDays(athleteId) {
+  const it = ((typeof Store !== 'undefined' && Store.get().intakes) || []).find(i => i && i.athleteId === athleteId);
+  const d = it && it.answers && it.answers.days;
+  return Array.isArray(d) && d.length ? d.slice() : null;
+}
+Object.assign(window, { leaverProgramWords, leaveCoachWords, leaveCoachLocal, nextTrainingDayISO, lifterTrainingDays });
+// ===== end COACH DECISIONS
 var _lastInputWasKey = false;   // var: hoisted, so a sheet opened during boot reads false, never a dead-zone error
 document.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') _lastInputWasKey = true; }, true);
 document.addEventListener('pointerdown', () => { _lastInputWasKey = false; }, true);

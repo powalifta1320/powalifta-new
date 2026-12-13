@@ -2719,6 +2719,37 @@ function dkRenderMeets() {
 }
 
 // ---------- Settings › Invite athletes: the links still out, copy or revoke ----------
+// D14 (coach decisions, 13 Dec 2026): "When a lifter leaves": the coach's standing choice of what a lifter keeps when
+// they leave or join another coach (coach.html leaverState / saveLeaverKeeps, row 110). Not drawn before the server can
+// do it; read once, then the section redraws. Saved only when the server says so; the line under it says which.
+function dkSetLeaverRow(redraw) {
+  if (typeof leaverState !== 'function') return null;
+  if (!leaverReady()) { leaverState().then(function (r) { if (r && r.ready && redraw && _dk.setSec === 'athletes') redraw(); }); return null; }
+  var keep = _leaver.keep;
+  var words = function (k) { return k ? 'They keep the program you wrote, as their own copy. When you remove someone, you’re asked each time.'
+    : 'Your program leaves their account; everything they logged stays theirs. When you remove someone, you’re asked each time.'; };
+  var row = null;
+  var s = el('div', { class: 'dk-seg dk-leaver-seg', role: 'radiogroup', 'aria-label': 'When a lifter leaves' });
+  var paint = function (k) { [].forEach.call(s.children, function (b) { var on = (b.dataset.keep === '1') === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); };
+  [[true, 'They keep it'], [false, 'Remove it']].forEach(function (o) {
+    var b = el('button', { type: 'button', class: 'dk-seg-btn', role: 'radio', 'data-keep': o[0] ? '1' : '0' }, o[1]);
+    b.addEventListener('click', async function () {
+      if (s.getAttribute('aria-busy') === 'true' || _leaver.keep === o[0]) return;
+      s.setAttribute('aria-busy', 'true');
+      paint(o[0]);
+      var r = await saveLeaverKeeps(o[0]);
+      s.removeAttribute('aria-busy');
+      var sub = row.querySelector('.dk-set-val');
+      if (r.ok) { if (sub) sub.textContent = words(o[0]); toast(o[0] ? 'Saved: a lifter who leaves keeps your program' : 'Saved: your program leaves with them, their logs stay'); }
+      else { paint(!o[0]); toast('Not saved: ' + r.why); }
+    });
+    s.appendChild(b);
+  });
+  paint(keep);
+  row = dkSetRow('When a lifter leaves', words(keep), s);
+  row.classList.add('dk-leaver-row');
+  return row;
+}
 function dkSetAthletes(p, redraw) {
   var u = _dkUser() || {};
   var inv = (Store.get().invites || []).filter(function (i) { return i.coachId === u.id && inviteHoldsSeat(i); });
@@ -2726,8 +2757,9 @@ function dkSetAthletes(p, redraw) {
   p.appendChild(dkSetGroup([
     dkSetRow('Invite links', inv.length ? inv.length + ' waiting to be used' : 'None out', dkBtn('Invite', { cls: 'dk-btn-sm', icon: DK_IC.plus, onClick: function () { openInviteModal(); } })),
     dkSetRow('Bring a program in', 'From a photo, a screenshot, a PDF, a pasted block or a .csv file', dkBtn('Bring in', { cls: 'dk-btn-sm is-quiet', onClick: function () { openSheetImport(null); } })),
-    dkSetRow('Export your roster', 'Every lifter, their block and last session, as a CSV file', dkBtn('Export CSV', { cls: 'dk-btn-sm is-quiet', onClick: function () { exportRosterCsv(); } }))
-  ]));
+    dkSetRow('Export your roster', 'Every lifter, their block and last session, as a CSV file', dkBtn('Export CSV', { cls: 'dk-btn-sm is-quiet', onClick: function () { exportRosterCsv(); } })),
+    dkSetLeaverRow(redraw)
+  ].filter(Boolean)));
   if (!inv.length) return;
   p.appendChild(el('h3', { class: 'dk-sec-title' }, 'Waiting to be used'));
   p.appendChild(dkSetGroup(inv.map(function (i) {
