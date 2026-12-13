@@ -7652,6 +7652,8 @@ function exercisesFor(lift) { return ACCESSORY_EXERCISES[lift] || []; }
 const _SWAP_FIELDS = ['weight', 'weightHi', 'plannedWeight', 'pct', 'pctHi'];
 // A variant as a coach says it in a sentence: "pin squat", "close grip bench", "pin press", "RDL".
 function variantName(lift, variant) {
+  // D34: an accessory's "variant" in a swap is the exercise's own name ("cable row").
+  if (lift && !MAIN_LIFTS.includes(lift)) return String(variant || '').trim().toLowerCase() || 'another exercise';
   const v = String(variant || 'Competition');
   if (/^rdl$/i.test(v)) return 'RDL';
   if (/^pin press$/i.test(v)) return 'pin press';
@@ -7692,7 +7694,18 @@ function _swapConv(f, lift, fromV, toV, stepKg) {
 // undoable: every carried set is still there and none of them is logged.
 function exSwap(ex) {
   const sw = ex && ex.swap;
-  if (!sw || typeof sw !== 'object' || !MAIN_LIFTS.includes(ex.lift)) return null;
+  if (!sw || typeof sw !== 'object') return null;
+  // D34: an accessory swapped for another exercise (accSwapApply): the same shape, from / to being exercise names,
+  // with kind 'acc', fromLift and at (when). In place only, so src is null.
+  if (sw.kind === 'acc') {
+    if (MAIN_LIFTS.includes(ex.lift)) return null;
+    const recs = Array.isArray(sw.sets) ? sw.sets.filter(r => r && Number.isInteger(r.at)) : [];
+    const sets = ex.sets || [];
+    const here = (r) => { const s = sets[r.at]; return !!s && (r.id == null || s.id == null || String(s.id) === String(r.id)); };
+    const undoable = recs.length > 0 && recs.every(r => here(r) && !sets[r.at].completed);
+    return { kind: 'acc', from: String(sw.from || ''), fromLift: sw.fromLift || null, to: String(ex.exerciseName || ''), src: null, on: sw.on || null, at: sw.at || null, recs, undoable };
+  }
+  if (!MAIN_LIFTS.includes(ex.lift)) return null;
   const recs = Array.isArray(sw.sets) ? sw.sets.filter(r => r && Number.isInteger(r.at)) : [];
   const sets = ex.sets || [];
   const here = (r) => { const s = sets[r.at]; return !!s && (r.id == null || s.id == null || String(s.id) === String(r.id)); };
@@ -7702,7 +7715,51 @@ function exSwap(ex) {
 // What the coach reads on the session: "Swapped for pin squat", or '' (as written, or no swap).
 function swapLine(ex) {
   const sw = exSwap(ex);
+  if (sw && sw.kind === 'acc') return sw.to !== sw.from ? 'Swapped ' + variantName(sw.fromLift || 'other', sw.from) + ' for ' + variantName(ex.lift, sw.to) : '';
   return sw && sw.to !== sw.from ? 'Swapped for ' + variantName(ex.lift, sw.to) : '';
+}
+// D34 (the owner, 13 Dec): a coached lifter may swap an ACCESSORY in their coach's program for that day, never a main
+// lift (the squat, bench or deadlift in any variant: those keep "Swap for a variation") and never for one. Before any
+// set of it is logged. The coach's program keeps the exercise as written (exAsWritten / dayAsWritten put it back for
+// every copy and every builder that draws it), and the day's exercise records the swap:
+//   ex.swap = { kind: 'acc', from: the name as written, fromLift, fromVariant?, on: the session's date, at: when (ISO),
+//               sets: [{ at, id?, f: the set's load fields as written, seed? }] }
+// exSwap reads it like a variant swap, so the coach's views that already say "Swapped for pin squat" say
+// "Swapped lat pulldown for cable row" (swapLine, sessionSwapLine). Undo (swapUndo) while none of it is logged.
+// Pure over the caller's day; unit-tested.
+function canAccSwap(ex) {
+  return !!ex && !!ex.lift && !MAIN_LIFTS.includes(ex.lift) && ex.lift !== 'cardio' && Array.isArray(ex.sets) && ex.sets.length > 0 &&
+    !ex.sets.some(s => s && s.completed) && (!ex.swap || ex.swap.kind === 'acc');
+}
+const _accName = (s) => String(s || '').trim().toLowerCase();
+// Swap exercise exId of day for `to` ({ lift, name }). opts: { date, at }. Mutates day.
+// → { exId, undone? } or null (nothing to swap: a main lift, a logged set, the same exercise, a main lift or cardio as `to`).
+// The new exercise's sets keep their reps, RPE and every other field; their loads start at 0 (picked by feel), for the
+// caller to carry from the lifter's own last sets of it.
+function accSwapApply(day, exId, to, opts) {
+  opts = opts || {};
+  const exs = (day && day.exercises) || [];
+  const ex = exs.find(e => e && String(e.id) === String(exId));
+  if (!canAccSwap(ex) || !to || !to.lift || MAIN_LIFTS.includes(to.lift) || to.lift === 'cardio') return null;
+  const name = String(to.name || to.title || '').trim();
+  if (!name) return null;
+  const old = ex.swap && ex.swap.kind === 'acc' ? ex.swap : null;
+  const fromName = old ? String(old.from || '') : String(ex.exerciseName || ''), fromLift = old ? (old.fromLift || ex.lift) : ex.lift;
+  // Back to the exercise as written: that is the undo.
+  if (old && _accName(name) === _accName(fromName)) return swapUndo(day, ex.id) ? { exId: ex.id, undone: true } : null;
+  if (_accName(name) === _accName(ex.exerciseName) && to.lift === ex.lift) return null;
+  const recs = old ? old.sets : ex.sets.map((s, i) => {
+    const r = { at: i, f: _swapPick(s) };
+    if (s && s.id != null) r.id = s.id;
+    if (s && s.seed != null) r.seed = s.seed;
+    return r;
+  });
+  ex.sets.forEach(s => { if (!s) return; _swapSet(s, {}); delete s.seed; });
+  const fromVariant = old ? old.fromVariant : (ex.variant || '');
+  ex.lift = to.lift; ex.variant = ''; ex.exerciseName = name;
+  ex.swap = { kind: 'acc', from: fromName, fromLift, on: opts.date || (old && old.on) || null, at: opts.at || (old && old.at) || new Date().toISOString(), sets: recs };
+  if (fromVariant) ex.swap.fromVariant = fromVariant;
+  return { exId: ex.id, undone: false };
 }
 // The other variants of the lift, for the Swap sheet: [{ variant, mult, written, next: { kg, reps } | null }].
 // next is the first set still to do at that variant's load (kg 0: picked by feel). stepKg: loadStepKg(unit).
@@ -7775,6 +7832,18 @@ function swapUndo(day, exId) {
   const ei = exs.findIndex(e => e && String(e.id) === String(exId));
   const ex = exs[ei], sw = exSwap(ex);
   if (!sw || !sw.undoable) return false;
+  if (sw.kind === 'acc') {
+    // D34: the exercise as written, its sets' loads as written (a set added since stays, as it is).
+    ex.sets.forEach((s, i) => {
+      const r = sw.recs.find(x => x.at === i);
+      if (!r || !s) return;
+      _swapSet(s, r.f || {});
+      if (r.seed != null) s.seed = r.seed; else delete s.seed;
+    });
+    ex.lift = sw.fromLift || ex.lift; ex.exerciseName = sw.from; ex.variant = ex.swap.fromVariant || '';
+    delete ex.swap;
+    return true;
+  }
   const src = sw.src != null ? exs.find(e => e && e !== ex && String(e.id) === String(sw.src)) : null;
   if (src) {
     const extra = ex.sets.filter((s, i) => !sw.recs.some(r => r.at === i) && s && !s.completed);
@@ -7804,6 +7873,18 @@ function swapUndo(day, exId) {
 function exAsWritten(ex) {
   if (!ex || !ex.swap || typeof ex.swap !== 'object') return ex;
   const e = JSON.parse(JSON.stringify(ex)), sw = e.swap, recs = Array.isArray(sw.sets) ? sw.sets : [];
+  if (sw.kind === 'acc') {
+    // D34: the accessory as the coach wrote it, its loads as written.
+    (e.sets || []).forEach((s, i) => {
+      const r = recs.find(x => x && x.at === i);
+      if (!r || !s) return;
+      _swapSet(s, r.f || {});
+      if (r.seed != null) s.seed = r.seed; else delete s.seed;
+    });
+    e.lift = sw.fromLift || e.lift; e.exerciseName = String(sw.from || ''); e.variant = sw.fromVariant || '';
+    delete e.swap;
+    return e;
+  }
   const from = sw.from || 'Competition', cur = e.variant || 'Competition';
   (e.sets || []).forEach((s, i) => {
     if (!s) return;
@@ -7839,14 +7920,22 @@ function dayAsWritten(day) {
 // One session's swaps (the day whose sets were logged on date): "Swapped for pin squat", two "Swapped for
 // pin squat and close grip bench", or ''. What the coach's Last session says.
 function sessionSwapLine(prog, date) {
-  const names = [];
+  const names = [], accs = [];
   (((prog && prog.weeks) || [])).forEach(w => (w.days || []).forEach(d => {
     const exs = d.exercises || [];
     if (!exs.some(e => (e.sets || []).some(s => s && s.completed && String(s.completedAt || '').slice(0, 10) === date))) return;
-    exs.forEach(e => { const t = swapLine(e); if (t && !names.includes(t.slice(12))) names.push(t.slice(12)); });
+    exs.forEach(e => {
+      const sw = exSwap(e), t = swapLine(e);
+      if (!t) return;
+      // D34: an accessory's swap says both: "lat pulldown for cable row".
+      if (sw && sw.kind === 'acc') { const a = t.slice(8); if (!accs.includes(a)) accs.push(a); }
+      else if (!names.includes(t.slice(12))) names.push(t.slice(12));
+    });
   }));
-  if (!names.length) return '';
-  return 'Swapped for ' + (names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]);
+  if (!names.length && !accs.length) return '';
+  const parts = [];
+  if (names.length) parts.push('for ' + (names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1]));
+  return 'Swapped ' + parts.concat(accs).join('; ');
 }
 
 // =========================================================
@@ -15235,7 +15324,10 @@ function deskWeekReview(prog, opts) {
     const sw = exSwap(ex);
     const groups = groupSets(_deskPlanSets(sw && sw.to !== sw.from ? exAsWritten(ex) : ex));
     const splitOff = !!(sw && sw.src != null && (day.exercises || []).some(e => e && e !== ex && String(e.id) === String(sw.src)));
-    const same = sw
+    // D34: an accessory swapped for another one that day reads as the accessory written, next week's matched by it.
+    const same = sw && sw.kind === 'acc'
+      ? (e) => !!e && e.lift === (sw.fromLift || ex.lift) && String(e.exerciseName || '').toLowerCase() === String(sw.from || '').toLowerCase()
+      : sw
       ? (e) => !!e && e.lift === ex.lift && (e.variant || 'Competition') === sw.from && String(e.exerciseName || '') === String(ex.exerciseName || '')
       : (e) => !!e && e.lift === ex.lift && (e.variant || '') === (ex.variant || '') && String(e.exerciseName || '') === String(ex.exerciseName || '');
     // The swap's loads in the written lift's terms (a close grip bench 105 is a competition bench 114.5): next week's
@@ -15266,7 +15358,7 @@ function deskWeekReview(prog, opts) {
       const mark = nsets[0] && nsets[0].adj && typeof nsets[0].adj === 'object' ? nsets[0].adj : null;
       const acted = !!(mark && mark.sig === sig);
       const from = mark && !acted && _prgNum(mark.from) != null && Math.abs((_prgNum(mark.to) || 0) - cur) < 0.01 ? Number(mark.from) : cur;
-      const open = !!(top && ng && !locked && ng.pct == null);
+      const open = !!(top && ng && !locked && ng.pct == null && !(sw && sw.kind === 'acc'));   // D34: another exercise's sets say nothing about next week's
       let suggest = null;
       if (open && acted) suggest = { kg: cur, delta: 0, dir: 'hold', acted: true };
       else if (open && felt != null && tgt != null && ng.rpe != null && ng.rpe !== '') {
@@ -15277,7 +15369,7 @@ function deskWeekReview(prog, opts) {
         if (suggest && prg.fallback === 'keep') suggest = cur > 0 ? { kg: cur, delta: 0, dir: 'hold' } : null;
       }
       const row = {
-        key: last + '.' + di + '.' + ei + '.' + gi, di, ei, gi, day: day.name || ('Day ' + (di + 1)), title: _exShortTitle(sw ? Object.assign({}, ex, { variant: sw.from }) : ex), lift: ex.lift,
+        key: last + '.' + di + '.' + ei + '.' + gi, di, ei, gi, day: day.name || ('Day ' + (di + 1)), title: _exShortTitle(sw ? (sw.kind === 'acc' ? exAsWritten(ex) : Object.assign({}, ex, { variant: sw.from })) : ex), lift: sw && sw.kind === 'acc' ? (sw.fromLift || ex.lift) : ex.lift,
         swap: sw && sw.to !== sw.from ? { to: sw.to, text: swapLine(ex) } : null,
         target: g, count: sets.filter(s => !s.extra).length, sig,
         logged: top ? Object.assign({ weight: Number(top.weight) || 0, reps: Number(top.reps) || 0, rpe: felt, n: done.length, of: sets.length, short },

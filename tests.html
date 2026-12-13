@@ -3114,6 +3114,64 @@ test('coachListedInDirectory: the switch on, a bio, not hidden; a row from befor
   eq(coachListedInDirectory(null), false);
 });
 
+group('D34: a coached lifter swaps an accessory for the day');
+const _d34Day = () => ({ id: 'd1', name: 'Day 1', exercises: [
+  { id: 'sq', lift: 'squat', variant: 'Competition', exerciseName: '', sets: [{ id: 's1', weight: 150, reps: 5, rpe: 7 }] },
+  { id: 'lp', lift: 'pull', variant: '', exerciseName: 'Lat Pulldown', note: 'slow down', sets: [
+    { id: 'a1', weight: 60, reps: 10, rpe: 8, tempo: '3-1-1' }, { id: 'a2', weight: 60, reps: 10, rpe: 8, pct: null, weightHi: 65 }] }
+] });
+test('accSwapApply: the accessory becomes the pick for the day, every other set field kept, the swap recorded', () => {
+  const d = _d34Day();
+  const r = accSwapApply(d, 'lp', { lift: 'pull', name: 'Cable Row' }, { date: '2026-12-13', at: '2026-12-13T10:00:00.000Z' });
+  eq(r && r.exId, 'lp'); const ex = d.exercises[1];
+  eq(ex.exerciseName, 'Cable Row'); eq(ex.lift, 'pull'); eq(ex.note, 'slow down', 'the coach\'s cue stays');
+  eq(ex.sets[0].weight, 0, 'load by feel until carried'); eq(ex.sets[0].reps, 10); eq(ex.sets[0].rpe, 8); eq(ex.sets[0].tempo, '3-1-1', 'set fields carried');
+  eq(ex.swap.kind, 'acc'); eq(ex.swap.from, 'Lat Pulldown'); eq(ex.swap.fromLift, 'pull'); eq(ex.swap.on, '2026-12-13'); eq(ex.swap.at, '2026-12-13T10:00:00.000Z');
+  const sw = exSwap(ex);
+  eq(sw.kind, 'acc'); eq(sw.from, 'Lat Pulldown'); eq(sw.to, 'Cable Row'); eq(sw.undoable, true);
+  eq(swapLine(ex), 'Swapped lat pulldown for cable row', 'what the coach reads');
+  const w = exAsWritten(ex);
+  eq(w.exerciseName, 'Lat Pulldown'); eq(w.sets[0].weight, 60); eq(w.sets[1].weightHi, 65); eq(w.swap, undefined, 'the coach\'s program as written');
+  eq(ex.exerciseName, 'Cable Row', 'exAsWritten is a copy');
+  eq(dayAsWritten(d).exercises[1].exerciseName, 'Lat Pulldown');
+});
+test('never a main lift, never for one, never cardio, never once a set is logged', () => {
+  eq(accSwapApply(_d34Day(), 'sq', { lift: 'pull', name: 'Cable Row' }), null, 'the squat is not an accessory');
+  eq(accSwapApply(_d34Day(), 'lp', { lift: 'squat', variant: 'Paused', name: '' }), null, 'not for a main lift');
+  eq(accSwapApply(_d34Day(), 'lp', { lift: 'cardio', name: 'Rowing' }), null, 'not for cardio');
+  const d = _d34Day(); d.exercises[1].sets[0].completed = true;
+  eq(accSwapApply(d, 'lp', { lift: 'pull', name: 'Cable Row' }), null, 'a set is logged');
+  eq(canAccSwap(_d34Day().exercises[1]), true); eq(canAccSwap(_d34Day().exercises[0]), false);
+});
+test('Undo puts it back as written; a second swap keeps the first as written; back to the written one is the undo', () => {
+  const d = _d34Day();
+  accSwapApply(d, 'lp', { lift: 'pull', name: 'Cable Row' });
+  d.exercises[1].sets[0].weight = 55; d.exercises[1].sets[0].seed = 'last';
+  accSwapApply(d, 'lp', { lift: 'pull', name: 'Seated Row' });
+  eq(d.exercises[1].swap.from, 'Lat Pulldown', 'still swapped from what the coach wrote');
+  eq(swapUndo(d, 'lp'), true);
+  const ex = d.exercises[1];
+  eq(ex.exerciseName, 'Lat Pulldown'); eq(ex.sets[0].weight, 60); eq(ex.sets[1].weightHi, 65); eq(ex.sets[0].seed, undefined); eq(ex.swap, undefined);
+  const d2 = _d34Day();
+  accSwapApply(d2, 'lp', { lift: 'pull', name: 'Cable Row' });
+  eq(accSwapApply(d2, 'lp', { lift: 'pull', name: 'lat pulldown' }).undone, true, 'picking the written one undoes');
+  eq(d2.exercises[1].swap, undefined);
+  const d3 = _d34Day();
+  accSwapApply(d3, 'lp', { lift: 'pull', name: 'Cable Row' });
+  d3.exercises[1].sets[0].completed = true;
+  eq(exSwap(d3.exercises[1]).undoable, false, 'logged: no Undo'); eq(swapUndo(d3, 'lp'), false);
+});
+test('sessionSwapLine says the accessory swap beside a variation', () => {
+  const d = _d34Day();
+  swapApply(d, 'sq', 'Pin', { stepKg: 2.5, date: '2026-12-13' });
+  accSwapApply(d, 'lp', { lift: 'pull', name: 'Cable Row' }, { date: '2026-12-13' });
+  d.exercises[1].sets[0].completed = true; d.exercises[1].sets[0].completedAt = '2026-12-13T10:00:00Z';
+  const prog = { weeks: [{ days: [d] }] };
+  eq(sessionSwapLine(prog, '2026-12-13'), 'Swapped for pin squat; lat pulldown for cable row');
+  const only = _d34Day(); accSwapApply(only, 'lp', { lift: 'pull', name: 'Cable Row' }); only.exercises[1].sets[0].completed = true; only.exercises[1].sets[0].completedAt = '2026-12-13T09:00:00Z';
+  eq(sessionSwapLine({ weeks: [{ days: [only] }] }, '2026-12-13'), 'Swapped lat pulldown for cable row');
+});
+
 group('D28: a first estimate is not a PR');
 test('e1rmMoment: first / pr / nothing, one rule', () => {
   eq(e1rmMoment(0, 120), 'first'); eq(e1rmMoment(null, 120), 'first'); eq(e1rmMoment(-Infinity, 120), 'first');
