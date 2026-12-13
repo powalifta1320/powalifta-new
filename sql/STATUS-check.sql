@@ -435,8 +435,8 @@ with checks(n, migration, applied) as (values
         case when to_regclass('public.invite_programs') is not null and to_regprocedure('public.invite_program_seen(text)') is not null
                and to_regprocedure('public.lifter_invite_programs()') is not null
              then exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'invite_programs' and policyname = 'invite_programs_insert')
-                  and exists (select 1 from pg_trigger where tgname = 'invite_program_hand_over' and tgrelid = 'public.invites'::regclass)
-                  and exists (select 1 from pg_trigger where tgname = 'invite_programs_on_invite_delete' and tgrelid = 'public.invites'::regclass)
+                  and exists (select 1 from pg_trigger where tgname = 'invite_program_hand_over' and tgrelid = to_regclass('public.invites'))
+                  and exists (select 1 from pg_trigger where tgname = 'invite_programs_on_invite_delete' and tgrelid = to_regclass('public.invites'))
                   -- the coach never writes when or to whom it landed; anon reads nothing
                   and not has_column_privilege('authenticated', 'public.invite_programs', 'landed_at', 'update')
                   and not has_any_column_privilege('anon', 'public.invite_programs', 'select')
