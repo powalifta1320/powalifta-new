@@ -442,6 +442,13 @@ with checks(n, migration, applied) as (values
                   and not has_any_column_privilege('anon', 'public.invite_programs', 'select')
                   and has_function_privilege('authenticated', 'public.invite_program_seen(text)', 'execute')
                   and not has_function_privilege('anon', 'public.invite_program_seen(text)', 'execute')
-             else false end)
+             else false end),
+  (109, 'migration-meet-corrections-2026-12-13.sql  (editable meet attempts: a self-coached lifter plans their own attempts; a finished meet''s called attempt corrected through "Edit results"; after row 44)',
+        to_regprocedure('public.meet_plan_is_mine(uuid)') is not null
+        and to_regprocedure('public.correct_meet_day_attempt(uuid, uuid, text, integer, numeric, text)') is not null
+        and has_function_privilege('authenticated', 'public.correct_meet_day_attempt(uuid, uuid, text, integer, numeric, text)', 'execute')
+        and not has_function_privilege('anon', 'public.correct_meet_day_attempt(uuid, uuid, text, integer, numeric, text)', 'execute')
+        and exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = 'meets_attempt_plan_guard'
+          and p.prosrc like '%meet_plan_is_mine%'))
 )
 select n, migration, applied from checks order by n;

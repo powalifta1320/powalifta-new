@@ -2773,3 +2773,85 @@ html:not(.desk) body.powa-app .cp-invite { margin: -8px 0 20px; }
 html:not(.desk) body.powa-app .cp-invite-t { display: flex; align-items: baseline; gap: 8px; margin: 0; font-size: 15px; font-weight: 600; line-height: 1.35; color: var(--text); }
 html:not(.desk) body.powa-app .cp-invite-t::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); transform: translateY(-1px); }
 html:not(.desk) body.powa-app .cp-invite-s { margin: 4px 0 0 15px; font-size: 14px; line-height: 1.4; color: var(--text-3); }
+/* ---------------------------------------------------------------- a session, as they lifted it (13 Dec, WIDE-C15)
+   coach-app.js sessionsHtml / sessionHtml: what went differently first (a dot and words, never a wall of colour),
+   their words, then each exercise set by set in the order lifted: Set · Lifted · RPE · Written, one value a cell,
+   numbers tabular; a line under a set that went off. The lift colour is the exercise's dot; the one red is Message. */
+html:not(.desk) .ca-sesrow .ca-lrow-s { display: block; }
+html:not(.desk) .ca-sesdot { display: inline-block; width: 7px; height: 7px; margin: 0 7px 1px 0; border-radius: 50%; vertical-align: middle; background: var(--text-3); }
+html:not(.desk) .ca-sesrow.is-ok .ca-sesdot { background: var(--ca-up); }
+html:not(.desk) .ca-sesrow:is(.is-off, .is-pain) .ca-sesdot { background: var(--ca-warn); }
+html:not(.desk) .ca-sesrow.is-todo .ca-sesdot { background: none; box-shadow: inset 0 0 0 1.5px var(--text-3); }
+html:not(.desk) .ca-ses-open { margin: 2px 0 6px; font-size: 15px !important; }
+html:not(.desk) .ca-subt + .ca-ses-when { margin-top: -10px; }
+html:not(.desk) .ca-ses-when { margin: 0 0 14px; font-size: 15px; font-weight: 600; color: var(--text-2); }
+html:not(.desk) .ca-ses-sum { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -0.01em; line-height: 1.3; color: var(--text); }
+html:not(.desk) .ca-ses-sum > i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--text-3); }
+html:not(.desk) .ca-ses-sum.is-ok > i { background: var(--ca-up); }
+html:not(.desk) .ca-ses-sum:is(.is-off, .is-pain) > i { background: var(--ca-warn); }
+html:not(.desk) .ca-ses-sum.is-todo > i { background: none; box-shadow: inset 0 0 0 1.5px var(--text-3); }
+html:not(.desk) .ca-ses-sum > span:first-of-type { flex: 1; min-width: 0; }
+html:not(.desk) .ca-ses-of { flex: none; font-size: 15px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
+html:not(.desk) .ca-ses-none { margin: 8px 0 0; font-size: 15px; line-height: 1.45; color: var(--text-2); }
+html:not(.desk) .ca-ses-words { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; padding: 16px; background: var(--ca-card); border: 1px solid var(--ca-edge); border-radius: 20px; box-shadow: var(--pl-lip); }
+html:not(.desk) .ca-ses-k { display: block; margin-bottom: 4px; font-size: 13px; font-weight: 600; color: var(--text-3); }
+html:not(.desk) :is(.ca-ses-note, .ca-ses-mine) p { margin: 0; font-size: 16px; line-height: 1.45; color: var(--text); overflow-wrap: anywhere; white-space: pre-wrap; }
+html:not(.desk) .ca-ses-mine .ca-link { margin-top: 2px; }
+html:not(.desk) .ca-ses-pain { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; align-items: start; }
+html:not(.desk) .ca-ses-pain > svg { width: 20px; height: 20px; color: var(--ca-pain); }
+html:not(.desk) .ca-ses-pain.is-resolved > svg { color: var(--text-3); }
+html:not(.desk) .ca-ses-pain span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+html:not(.desk) .ca-ses-pain b { font-size: 16px; font-weight: 600; color: var(--text); }
+html:not(.desk) .ca-ses-pain small { font-size: 13px; color: var(--text-2); overflow-wrap: anywhere; }
+html:not(.desk) .ca-ses-prs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+html:not(.desk) .ca-ses-prs .ca-ses-k { flex-basis: 100%; margin: 0; }
+html:not(.desk) .ca-ses-pr { display: inline-flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+html:not(.desk) .ca-ses-pr::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--lcv, var(--pl-viz-gold)); }
+html:not(.desk) .ca-ses-cmt { margin: 0; }
+html:not(.desk) .ca-ses-edit { display: flex; flex-direction: column; gap: 10px; }
+html:not(.desk) .ca-ses-ta { width: 100%; min-height: 88px; padding: 12px 14px; border: 1px solid var(--ca-edge); border-radius: 14px; background: var(--pl-inset-2); color: var(--text); font: inherit; font-size: 16px; line-height: 1.4; resize: vertical; }
+html:not(.desk) .ca-ses-editacts { display: flex; align-items: center; gap: 16px; }
+html:not(.desk) .ca-ses-editacts .ca-btn { width: auto; min-height: 44px; padding: 0 18px; font-size: 15px !important; }
+html:not(.desk) .ca-ses-editacts .ca-link { margin: 0; align-self: center; }
+html:not(.desk) .ca-ses-meta { font-size: 13px; color: var(--text-3); }
+/* each exercise: its lift's dot, its name, the best e1RM of the day; then the sets */
+html:not(.desk) .ca-ses-ex { margin-top: 28px; }
+html:not(.desk) .ca-ses-ex.lift-squat { --lcv: var(--pl-viz-sq); }
+html:not(.desk) .ca-ses-ex.lift-bench { --lcv: var(--pl-viz-bp); }
+html:not(.desk) .ca-ses-ex.lift-deadlift { --lcv: var(--pl-viz-dl); }
+html:not(.desk) .ca-ses-pr.lift-squat { --lcv: var(--pl-viz-sq); }
+html:not(.desk) .ca-ses-pr.lift-bench { --lcv: var(--pl-viz-bp); }
+html:not(.desk) .ca-ses-pr.lift-deadlift { --lcv: var(--pl-viz-dl); }
+html:not(.desk) .ca-ses-exh { display: flex; align-items: center; gap: 10px; margin: 0 0 4px; font-family: var(--font-body); font-stretch: 100%; font-size: 20px; font-weight: 700; letter-spacing: -0.016em; line-height: 1.2; color: var(--text); }
+html:not(.desk) .ca-ses-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--lcv, var(--text-3)); }
+html:not(.desk) .ca-ses-ext { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+html:not(.desk) .ca-ses-e1 { flex: none; font-size: 15px; font-weight: 600; color: var(--text-2); font-variant-numeric: tabular-nums; }
+html:not(.desk) .ca-ses-exs { margin: 0 0 0 20px; font-size: 13px; line-height: 1.35; color: var(--text-3); }
+html:not(.desk) .ca-ses-tbl { margin-top: 10px; padding: 0 16px; background: var(--ca-card); border: 1px solid var(--ca-edge); border-radius: 20px; box-shadow: var(--pl-lip); }
+html:not(.desk) .ca-ses-r { display: grid; grid-template-columns: 26px minmax(0, 1fr) 40px minmax(0, 1fr); align-items: baseline; column-gap: 10px; row-gap: 4px; padding: 12px 0; font-variant-numeric: tabular-nums; }
+html:not(.desk) .ca-ses-r + .ca-ses-r { border-top: 1px solid var(--ca-hair); }
+html:not(.desk) .ca-ses-r.is-head { padding: 12px 0 8px; font-size: 13px; font-weight: 600; color: var(--text-3); }
+html:not(.desk) .ca-ses-r > :nth-child(3) { text-align: center; }
+html:not(.desk) .ca-ses-r > :nth-child(4) { text-align: right; }
+html:not(.desk) .ca-ses-n { font-size: 15px; font-weight: 600; color: var(--text-3); }
+html:not(.desk) .ca-ses-done { min-width: 0; font-size: 15px; color: var(--text); }
+html:not(.desk) .ca-ses-done b { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; }
+html:not(.desk) .ca-ses-dim { color: var(--text-3); font-weight: 600; }
+html:not(.desk) .ca-ses-rpe { font-size: 15px; font-weight: 600; color: var(--text); }
+html:not(.desk) .ca-ses-rx { min-width: 0; font-size: 15px; color: var(--text-2); overflow-wrap: anywhere; }
+html:not(.desk) .ca-ses-diff { grid-column: 2 / -1; display: flex; align-items: baseline; gap: 7px; font-size: 13px; line-height: 1.35; color: var(--text-2); overflow-wrap: anywhere; }
+html:not(.desk) .ca-ses-diff > i { flex: none; width: 6px; height: 6px; border-radius: 50%; transform: translateY(-1px); background: var(--text-3); }
+html:not(.desk) .ca-ses-r.is-off .ca-ses-diff > i, html:not(.desk) .ca-ses-skip > i { background: var(--ca-warn); }
+html:not(.desk) .ca-ses-skip > i { display: inline-block; width: 6px; height: 6px; margin: 0 7px 2px 0; border-radius: 50%; vertical-align: middle; }
+html:not(.desk) .ca-ses-diff.is-pr > i { background: var(--pl-viz-gold); }
+html:not(.desk) .ca-ses-r.is-extra .ca-ses-n { color: var(--text-2); }
+html:not(.desk) .ca-ses-r.is-open .ca-ses-n { color: var(--text-3); }
+html:not(.desk) .ca-ses-acts { display: flex; flex-direction: column; gap: 10px; margin-top: 28px; }
+html:not(.desk) .ca-seslist { margin-top: 0; }
+html:not(.desk) .ca-plain.ca-seslist .ca-lrow + .ca-lrow::before { left: 62px; }
+html:not(.desk) .ca-sesleaf { flex: none; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 12px; background: var(--pl-inset-2); font-variant-numeric: tabular-nums; line-height: 1; }
+html:not(.desk) .ca-sesleaf small { font-size: 11px; font-weight: 650; color: var(--text-3); }
+html:not(.desk) .ca-sesleaf b { margin-top: 3px; font-size: 18px; font-weight: 700; color: var(--text); }
+html:not(.desk) .ca-sesrow.is-todo .ca-sesleaf { background: none; box-shadow: inset 0 0 0 1.5px var(--ca-hair); }
+html:not(.desk) .ca-ses-tbl.is-free .ca-ses-r { grid-template-columns: 26px minmax(0, 1fr) 40px; }
+html:not(.desk) .ca-ses-words.is-bare { margin-top: 12px; padding: 0; background: none; border: 0; box-shadow: none; }

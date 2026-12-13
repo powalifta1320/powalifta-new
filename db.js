@@ -915,6 +915,9 @@ function mapDbReaction(r) {
 // programs.athlete_id is unique: an insert for a lifter who already has a program (WALK2-F1).
 const _isSlotTaken = (error) => !!error && (String(error.code) === '23505' || /duplicate key/i.test(String(error.message || ''))) &&
   /programs_athlete_id_key|athlete_id/i.test(String(error.message || '') + ' ' + String(error.details || ''));
+// A request that never reached the server (no network, a dropped connection): supabase-js answers it as an error.
+const _isOfflineErr = (error) => (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+  /failed to fetch|networkerror|load failed|network request failed|fetch failed/i.test(String((error && (error.message || error.details)) || ''));
 const _isNotReady = (error) => {
   const s = String((error && (error.message || error.details)) || '') + ' ' + (error && error.code);
   const hit = /does not exist|could not find|schema cache|PGRST20[0-9]|42P01|42703|42883/i.test(s);
@@ -5385,14 +5388,29 @@ Object.assign(DB, {
   // The coach's plan for one planned meet. → { ok, meet } | { ok: false, notReady }.
   async saveAttemptPlan(meetId, plan) {
     if (_noAttemptPlan) return { ok: false, notReady: true };
-    const { data, error } = await sb.from('meets').update({ attempt_plan: plan || null }).in('id', [meetId]).select('*');
+    let data, error;
+    try { ({ data, error } = await sb.from('meets').update({ attempt_plan: plan || null }).in('id', [meetId]).select('*')); }
+    catch (e) { return { ok: false, offline: true, error: e }; }
     if (error) {
       const nr = _isNotReady(error) || !!_missingCol(error, ['attempt_plan']);
       if (nr) _noAttemptPlan = true;
-      return { ok: false, notReady: nr, error };
+      return { ok: false, notReady: nr, offline: _isOfflineErr(error), error };
     }
     if (!data || !data.length) return { ok: false, error: new Error('Meet not found') };
+    // The guard puts a plan back it doesn't allow (a lifter's own before migration-meet-corrections-2026-12-13.sql,
+    // or a coached lifter over their coach's): the row answered is the truth, and "saved" waits for it (13 Dec).
+    const sig = (x) => x == null ? 'none' : JSON.stringify(['squat', 'bench', 'deadlift'].map(l => x[l] || null)) + '|' + (x.src || '') + '|' + (x.target || '');
+    if (sig(data[0].attempt_plan) !== sig(plan || null)) return { ok: false, refused: true, meet: mapDbMeet(data[0]) };
     return { ok: true, meet: mapDbMeet(data[0]) };
+  },
+  // A finished meet's called attempt, corrected through the board's Edit results (migration-meet-corrections-2026-12-13.sql).
+  // → { ok, attempt, meetId, squat, bench, deadlift, made, taken, notes } | { ok: false, notReady?, offline?, error }.
+  async correctMeetAttempt(dayId, lifterId, lift, n, kg, status) {
+    try {
+      const { data, error } = await sb.rpc('correct_meet_day_attempt', { p_day: dayId, p_lifter: lifterId, p_lift: lift, p_n: n, p_kg: kg, p_status: status });
+      if (error) return { ok: false, notReady: _isNotReady(error), offline: _isOfflineErr(error), error };
+      return Object.assign({ ok: true }, data || {});
+    } catch (e) { return { ok: false, offline: true, error: e }; }
   },
   async listMeetDays() {
     const { data, error } = await sb.from('meet_days').select('*').order('meet_date', { ascending: false }).limit(60);

@@ -178,6 +178,8 @@ var MeetDay = (function () {
     if (p.note) out.note = String(p.note).replace(/[<>]/g, '').slice(0, 280);
     if (p.at) out.at = String(p.at).slice(0, 30);
     if (p.by) out.by = String(p.by).slice(0, 60);
+    // Whose plan it is: 'lifter' for a self-coached lifter's own (13 Dec); the coach's otherwise.
+    if (p.src === 'lifter') out.src = 'lifter';
     return out;
   }
 
@@ -1034,7 +1036,8 @@ var MeetDay = (function () {
       .sort(function (a, b) { return iso(a.date) < iso(b.date) ? -1 : 1; })[0];
     var p = planOf(next);
     if (!p || !LIFTS.some(function (l) { return Array.isArray(p[l]) && p[l][0]; })) return null;
-    var out = { lifts: {}, total: 0, label: 'Your coach\'s plan', coach: true, meet: next, target: num(p.target) > 0 ? num(p.target) : null };
+    var own = p.src === 'lifter';
+    var out = { lifts: {}, total: 0, label: own ? 'Your plan' : 'Your coach\'s plan', coach: !own, own: own, meet: next, target: num(p.target) > 0 ? num(p.target) : null };
     LIFTS.forEach(function (l) {
       var a = p[l];
       if (!a || !a[0]) return;
@@ -1837,8 +1840,12 @@ var MeetDay = (function () {
     if (/INPUT|TEXTAREA|SELECT/.test(tag) || e.metaKey || e.ctrlKey || e.altKey) return;
     var k = e.key;
     if (k === 'p' || k === 'P') { e.preventDefault(); printCards(); return; }
+    if (B.view === 'board' && B.day.status === 'done' && B.fix && /^Arrow/.test(k)) { e.preventDefault(); moveSel(k); return; }
     if (B.view !== 'board' || B.day.status === 'done') return;
     var cur = currentEntry();
+    // A called attempt picked on the board: G and N change its call (a mis-tap, set right).
+    var picked = B.sel && B.cells[B.sel] && isResult(B.cells[B.sel].status) ? B.cells[B.sel] : null;
+    if (picked && /^[gGnN]$/.test(k)) { e.preventDefault(); act({ type: /g/i.test(k) ? 'good' : 'no', lifterId: picked.lifterId, lift: picked.lift, n: picked.n }); return; }
     if ((k === 'g' || k === 'G') && cur) { e.preventDefault(); act({ type: 'good', lifterId: cur.lifterId, lift: cur.lift, n: cur.n }); }
     else if ((k === 'n' || k === 'N') && cur) { e.preventDefault(); act({ type: 'no', lifterId: cur.lifterId, lift: cur.lift, n: cur.n }); }
     else if (k === '+' || k === '=' || k === '-' || k === '−') { e.preventDefault(); nudgeDraft(k === '+' || k === '=' ? STEP : -STEP); }
@@ -2093,7 +2100,7 @@ var MeetDay = (function () {
     var now = Date.now(), order = boardOrder(), pos = position(order), cur = pos < 0 ? null : order[pos];
     var t = etas(order, clockOpts(B.day, now));
     var byId = {}; B.lifters.forEach(function (l) { byId[l.id] = l; });
-    if (B.day.status === 'done') { side.appendChild(E('p', { class: 'md-quiet' }, 'This meet is finished. The results are in each lifter\'s meets.')); return; }
+    if (B.day.status === 'done') { paintFixSide(side, byId); return; }
     // On the platform
     var up = E('div', { role: 'region', class: 'md-card md-up' + (cur ? ' md-' + cur.lift : ''), 'aria-label': 'On the platform' });
     if (cur) {
@@ -2119,9 +2126,12 @@ var MeetDay = (function () {
       up.appendChild(btn('Finish meet', 'md-btn-primary md-btn-block', function () { openFinish(); }));
     }
     side.appendChild(up);
+    // A called attempt picked on the board: its call can be changed (a mis-tap on the platform, set right).
+    var pk = B.sel && B.cells[B.sel] && isResult(B.cells[B.sel].status) ? B.cells[B.sel] : null;
+    if (pk) side.appendChild(callCard(pk, byId));
     // Declare: the one red action on the board.
     var tg = target();
-    if (tg && cur) {
+    if (tg && cur && !pk) {
       var k = attemptKey(tg.lifterId, tg.lift, tg.n), tl = byId[tg.lifterId] || {};
       var dk = B.draft && B.draft.key === k ? B.draft.kg : num(tg.kg);
       var floor = floorFor(B.cells, tg.lifterId, tg.lift, tg.n);
@@ -2205,6 +2215,133 @@ var MeetDay = (function () {
         }
       }
     }
+  }
+  // ---------- changing a call (13 Dec: editable attempts) ----------
+  // While the meet runs: a called attempt picked on the board shows its call with Good lift / No lift (the other one
+  // is a tap: act, the board's outbox, as any call) and Undo back to declared (then its weight can change).
+  function callCard(c, byId) {
+    var l = byId[c.lifterId] || {}, k = attemptKey(c.lifterId, c.lift, c.n);
+    var card = E('div', { role: 'region', class: 'md-card md-fix', 'aria-label': 'Change the call' });
+    card.appendChild(E('div', { class: 'md-card-k' }, 'Change ' + first(l.name) + '\'s ' + ord(c.n) + ' ' + LIFT_NAME[c.lift].toLowerCase()));
+    card.appendChild(E('div', { class: 'md-dec-sub' }, kgText(c.kg) + ' kg · called ' + (c.status === 'good' ? 'good lift' : 'no lift')));
+    var calls = E('div', { class: 'md-calls' });
+    var g = btn('Good lift', 'md-btn-good' + (c.status === 'good' ? ' is-on' : ''), function () { if (c.status !== 'good') act({ type: 'good', lifterId: c.lifterId, lift: c.lift, n: c.n }); }, { 'aria-pressed': c.status === 'good' ? 'true' : 'false', 'aria-keyshortcuts': 'G' });
+    var n = btn('No lift', 'md-btn-no' + (c.status === 'no' ? ' is-on' : ''), function () { if (c.status !== 'no') act({ type: 'no', lifterId: c.lifterId, lift: c.lift, n: c.n }); }, { 'aria-pressed': c.status === 'no' ? 'true' : 'false', 'aria-keyshortcuts': 'N' });
+    calls.appendChild(g); calls.appendChild(n);
+    card.appendChild(calls);
+    var undo = E('button', { type: 'button', class: 'md-link' }, 'Undo the call, back to declared');
+    undo.addEventListener('click', function () { if (act({ type: 'undo', lifterId: c.lifterId, lift: c.lift, n: c.n })) { B.sel = k; paintBoard(); } });
+    card.appendChild(undo);
+    var back = E('button', { type: 'button', class: 'md-link' }, 'Back to the next declaration');
+    back.addEventListener('click', function () { B.sel = null; B.draft = null; paintBoard(); });
+    card.appendChild(back);
+    return card;
+  }
+  // A finished meet: its results are locked, and correcting one is a step of its own (Edit results), never a tap on
+  // the board by accident. Each correction goes to the server (correct_meet_day_attempt, which rewrites the lifter's
+  // result); offline it waits in the app's outbox and says so; before the update is installed nothing changes.
+  function paintFixSide(side, byId) {
+    var card = E('div', { role: 'region', class: 'md-card md-fixmode', 'aria-label': 'Results' });
+    if (!B.fix) {
+      card.appendChild(E('div', { class: 'md-card-k' }, 'Finished'));
+      card.appendChild(E('p', { class: 'md-quiet' }, 'The results are in each lifter\'s meets. A call that went in wrong can be corrected.'));
+      card.appendChild(btn('Edit results', 'md-btn-quiet md-btn-block', function () { B.fix = true; B.sel = null; B.fixDraft = null; paintBoard(); }));
+      side.appendChild(card);
+      return;
+    }
+    card.appendChild(E('div', { class: 'md-card-k' }, 'Editing results'));
+    var c = B.sel && B.cells[B.sel] ? B.cells[B.sel] : null;
+    if (!c) card.appendChild(E('p', { class: 'md-quiet' }, 'Pick the attempt to correct on the board. Each correction rewrites that lifter\'s result.'));
+    else if (!isResult(c.status)) card.appendChild(E('p', { class: 'md-quiet' }, 'That attempt was never called, so it is not in the results.'));
+    else {
+      var l = byId[c.lifterId] || {}, k = attemptKey(c.lifterId, c.lift, c.n);
+      var d = B.fixDraft && B.fixDraft.key === k ? B.fixDraft : (B.fixDraft = { key: k, kg: num(c.kg), status: c.status });
+      card.appendChild(E('div', { class: 'md-fix-who' }, E('b', {}, first(l.name) + '\'s ' + ord(c.n) + ' ' + LIFT_NAME[c.lift].toLowerCase()),
+        E('small', {}, 'In the results: ' + kgText(c.kg) + ' kg, ' + (c.status === 'good' ? 'good lift' : 'no lift') + (c.pending ? ' · correction not sent yet' : ''))));
+      var minus = btn('−', 'md-step md-step-lg', function () { d.kg = Math.max(MIN_BAR, rStep(d.kg - STEP, 0.5)); paintSide(); }, { 'aria-label': 'Lighter by 2.5' });
+      var plus = btn('+', 'md-step md-step-lg', function () { d.kg = Math.min(MAX_KG, rStep(d.kg + STEP, 0.5)); paintSide(); }, { 'aria-label': 'Heavier by 2.5' });
+      card.appendChild(E('div', { class: 'md-dec-kg' }, minus, E('b', {}, kgText(d.kg)), plus));
+      var calls = E('div', { class: 'md-calls' });
+      calls.appendChild(btn('Good lift', 'md-btn-good' + (d.status === 'good' ? ' is-on' : ''), function () { d.status = 'good'; paintSide(); }, { 'aria-pressed': d.status === 'good' ? 'true' : 'false' }));
+      calls.appendChild(btn('No lift', 'md-btn-no' + (d.status === 'no' ? ' is-on' : ''), function () { d.status = 'no'; paintSide(); }, { 'aria-pressed': d.status === 'no' ? 'true' : 'false' }));
+      card.appendChild(calls);
+      var same = d.kg === num(c.kg) && d.status === c.status;
+      var save = btn(same ? 'Nothing to correct' : 'Save correction', 'md-btn-primary md-btn-block', function () {
+        save.disabled = true; save.textContent = 'Saving…';
+        fixAttempt(k, d.kg, d.status).then(function (done) { if (done) { B.fixDraft = null; paintBoard(); } else { save.disabled = false; save.textContent = 'Save correction'; } });
+      });
+      if (same) save.disabled = true;
+      card.appendChild(save);
+    }
+    card.appendChild(btn('Done editing', 'md-btn-quiet md-btn-block', function () { B.fix = false; B.sel = null; B.fixDraft = null; paintBoard(); }));
+    side.appendChild(card);
+  }
+  // The lifter's result in the Store after a correction: the server's numbers when it sent them, else worked out from
+  // the board the way finish_meet_day writes them (finishResults).
+  function updateResultMeet(lifterId, srv) {
+    var l = B.lifters.filter(function (x) { return x.id === lifterId; })[0];
+    if (!l || !l.athleteId || !root.Store) return;
+    var res = finishResults(B.day, [l], B.cells)[0];
+    if (!res) return;
+    var patch = srv && srv.meetId ? { squat: srv.squat == null ? null : num(srv.squat), bench: srv.bench == null ? null : num(srv.bench), deadlift: srv.deadlift == null ? null : num(srv.deadlift), notes: srv.notes || res.notes }
+      : { squat: res.squat, bench: res.bench, deadlift: res.deadlift, notes: res.notes };
+    root.Store.update(function (x) {
+      (x.meets || []).forEach(function (m, i) {
+        var hit = srv && srv.meetId ? m.id === srv.meetId : m.athleteId === l.athleteId && iso(m.date) === iso(B.day.date) && !planned(m);
+        if (hit) x.meets[i] = Object.assign({}, m, patch);
+      });
+    });
+  }
+  function fixAttempt(k, kg, status) {
+    var c = B.cells[k];
+    if (!c || !isResult(c.status)) return Promise.resolve(false);
+    var who = first(((B.lifters.filter(function (x) { return x.id === c.lifterId; })[0]) || {}).name);
+    var put = function (srv, pending) {
+      B.cells = Object.assign({}, B.cells);
+      B.cells[k] = Object.assign({}, c, { kg: kg, status: status, changes: num(c.changes) + 1, at: Date.now(), pending: !!pending });
+      if (!pending) delete B.cells[k].pending;
+      persist();
+      updateResultMeet(c.lifterId, srv);
+    };
+    if (B.mode === 'demo') {
+      put(null, false);
+      var srv0 = lsGet(DEMO_SRV); if (srv0 && srv0.srv) { srv0.srv[k] = Object.assign({}, srv0.srv[k] || {}, { kg: kg, status: status }); lsSet(DEMO_SRV, srv0); }
+      say('Corrected. ' + who + '\'s result is updated');
+      return Promise.resolve(true);
+    }
+    if (B.mode !== 'remote' || !root.DB || !root.DB.correctMeetAttempt) { say('Correcting a finished meet needs the meet-corrections update. Nothing was changed'); return Promise.resolve(false); }
+    return root.DB.correctMeetAttempt(B.id, c.lifterId, c.lift, c.n, kg, status).then(function (r) {
+      if (r && r.ok) { put(r, false); say('Corrected. ' + who + '\'s result is updated'); return true; }
+      if (r && r.notReady) { say('Correcting a finished meet needs the meet-corrections update. Nothing was changed'); return false; }
+      if (r && r.offline && typeof root._enqueueOutbox === 'function') {
+        root._enqueueOutbox('meetFix', { dayId: B.id, lifterId: c.lifterId, lift: c.lift, n: c.n, kg: kg, status: status }, 'meetFix:' + B.id + ':' + k);
+        put(null, true);
+        say('Saved on this device, not sent yet. It goes up when you are back online');
+        return true;
+      }
+      say('Not corrected: ' + ((r && r.error && r.error.message) || 'try again'));
+      return false;
+    });
+  }
+  // A self-coached lifter's own attempts for their planned meet (athlete.html's Meet day sheet). plan: normalizePlan's
+  // shape; src 'lifter' is set here. → Promise<{ state: 'saved' | 'local' | 'queued' | 'failed', why? }>: saved = in
+  // the account; local = kept on this device (the meet-corrections update isn't installed, or the server put it back);
+  // queued = offline, in the app's outbox. Nothing says saved unless it is.
+  function saveLifterPlan(meetId, plan) {
+    var p = plan ? normalizePlan(Object.assign({}, plan, { src: 'lifter', at: new Date().toISOString() })) : null;
+    var put = function () { if (root.Store) root.Store.update(function (x) { (x.meets || []).forEach(function (m) { if (m.id === meetId) m.attemptPlan = p; }); }); };
+    var keepLocal = function () { var lp = localPlans(); if (p) lp[meetId] = p; else delete lp[meetId]; lsSet(LOCAL_PLANS, lp); };
+    if (isDemo()) { var lp0 = localPlans(); if (lp0[meetId]) { delete lp0[meetId]; lsSet(LOCAL_PLANS, lp0); } put(); return Promise.resolve({ state: 'saved' }); }
+    if (!root.DB || !root.DB.saveAttemptPlan) { keepLocal(); put(); return Promise.resolve({ state: 'local' }); }
+    return root.DB.saveAttemptPlan(meetId, p).then(function (r) {
+      if (r && r.ok && !r.refused) { var lp = localPlans(); if (lp[meetId]) { delete lp[meetId]; lsSet(LOCAL_PLANS, lp); } put(); return { state: 'saved' }; }
+      if (r && (r.notReady || r.refused)) { keepLocal(); put(); return { state: 'local' }; }
+      if (r && r.offline && typeof root._enqueueOutbox === 'function') { root._enqueueOutbox('attemptPlan', { meetId: meetId, plan: p }, 'attemptPlan:' + meetId); keepLocal(); put(); return { state: 'queued' }; }
+      return { state: 'failed', why: r && r.error && r.error.message };
+    }, function (e) {
+      if (typeof root._enqueueOutbox === 'function') { root._enqueueOutbox('attemptPlan', { meetId: meetId, plan: p }, 'attemptPlan:' + meetId); keepLocal(); put(); return { state: 'queued' }; }
+      return { state: 'failed', why: e && e.message };
+    });
   }
   // "Chance of 600 now: 52%" for one lifter on the board, when their saved plan has a target: their cells
   // (made, missed, to come; the attempt being declared at draftKg) against the board's maxes. '' otherwise.
@@ -2852,7 +2989,7 @@ var MeetDay = (function () {
   function planFor(athleteId) { if (hasDom && athleteId) openAttemptPlanner(athleteId); }
   // The desk demo: today's meet day and its planned meets in the roster from the start.
   function deskDemo() { if (isDemo() && me() && me().userType !== 'athlete') demoStoreMeets(demoSeed()); }
-  return { pure: pure, lifterPlan: lifterPlan, lifterNextEl: lifterNextEl, openMeetsScreen: openMeetsScreen, openTodayBoard: openTodayBoard, plannerLink: plannerLink, planFor: planFor, deskDemo: deskDemo, buildPrint: buildPrint,
+  return { pure: pure, lifterPlan: lifterPlan, saveLifterPlan: saveLifterPlan, fixAttempt: function (k, kg, st) { return B ? fixAttempt(k, kg, st) : Promise.resolve(false); }, lifterNextEl: lifterNextEl, openMeetsScreen: openMeetsScreen, openTodayBoard: openTodayBoard, plannerLink: plannerLink, planFor: planFor, deskDemo: deskDemo, buildPrint: buildPrint,
     oddsMax: oddsMax,
     platesPerSide: platesPerSide, DEMO_ID: DEMO_ID, _board: function () { return B; } };
 })();
