@@ -60,6 +60,8 @@
   border: 1px solid rgba(255,45,63,0.22);
   letter-spacing: 0.02em;
 }
+/* D8: where a coach's plan comes from (under the plan picker); Sandbox = a free Apple test purchase. */
+.plan-src.is-sandbox { color: var(--gold); font-weight: 600; }
 /* Clubs tab + club detail modal */
 .cd-sec { margin-top: 24px; }
 .cd-sec-title { display: flex; align-items: baseline; gap: 8px; font-weight: 700; font-size: 1.15rem; color: var(--text); margin-bottom: 10px; }
@@ -410,7 +412,8 @@ bootstrap('coach', async () => {
       DB.listAllGoals(),
       DB.listAllMarketplaceProgramsAdmin().catch(() => []),
       DB.listAllSalesAdmin().catch(() => []),
-      AdminTL.load().catch(() => [])   // the featured lifters: names on listings and in Payouts
+      AdminTL.load().catch(() => []),   // the featured lifters: names on listings and in Payouts
+      loadSandboxGrants()               // D8: plans that came from a free Apple test purchase
     ]);
     cache = { profiles, invites, programs, logs, bw, goals, marketplace: mp, sales };
     renderOverview();
@@ -423,6 +426,26 @@ bootstrap('coach', async () => {
 });
 
 function profileById(id) { return cache.profiles.find(p => p.id === id); }
+
+// D8 (13 Dec 2026): Apple Sandbox grants (sql/migration-apple-sandbox-grants-2026-12-13.sql, written by apple-iap only for
+// APPLE_SANDBOX_UIDS accounts). A plan is "Sandbox" while the coach's Apple original transaction id is one of these.
+// Before the migration runs (or on any error) the set is empty and nothing is marked.
+let sandboxTxnIds = new Set();
+async function loadSandboxGrants() {
+  try {
+    const { data, error } = await sb.from('apple_sandbox_grants').select('original_transaction_id');
+    if (!error && Array.isArray(data)) sandboxTxnIds = new Set(data.map(r => String(r.original_transaction_id)));
+  } catch (e) { /* not there yet */ }
+  return sandboxTxnIds;
+}
+// Who pays for this plan, in plain words. Pure apart from the set above.
+function planSource(p) {
+  const tier = p.subscription_tier || 'free';
+  if (tier === 'free') return '';
+  if (p.billing_provider === 'apple') return p.apple_original_transaction_id && sandboxTxnIds.has(String(p.apple_original_transaction_id)) ? 'Sandbox (Apple test, unpaid)' : 'App Store';
+  if (p.billing_provider === 'ls') return 'Web (Lemon Squeezy)';
+  return 'Free gift (admin)';
+}
 function nameById(id) { const p = profileById(id); return p ? p.name : '–'; }
 
 // #31 — Growth & revenue card at the top of the Overview. All figures come from
@@ -595,6 +618,8 @@ function renderCoaches() {
       planSelect.appendChild(opt);
     });
     planCell.appendChild(planSelect);
+    const src = planSource(c);
+    if (src) planCell.appendChild(el('div', { class: 'text-xs ' + (/^Sandbox/.test(src) ? 'plan-src is-sandbox' : 'dim plan-src'), style: 'margin-top:4px' }, src));
     tr.appendChild(nameCell);
     tr.appendChild(emailCell);
     tr.appendChild(planCell);

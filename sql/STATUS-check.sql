@@ -442,6 +442,12 @@ with checks(n, migration, applied) as (values
                   and not has_any_column_privilege('anon', 'public.invite_programs', 'select')
                   and has_function_privilege('authenticated', 'public.invite_program_seen(text)', 'execute')
                   and not has_function_privilege('anon', 'public.invite_program_seen(text)', 'execute')
+             else false end),
+  (109, 'migration-apple-sandbox-grants-2026-12-13.sql  (D8: which coach plans came from a free Apple test purchase; apple-iap writes it, admins read it; then row 60 again)',
+        case when to_regclass('public.apple_sandbox_grants') is not null
+             then exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'apple_sandbox_grants' and policyname = 'apple_sandbox_grants_select')
+                  and not has_table_privilege('anon', 'public.apple_sandbox_grants', 'select')
+                  and not has_table_privilege('authenticated', 'public.apple_sandbox_grants', 'insert')
              else false end)
 )
 select n, migration, applied from checks order by n;

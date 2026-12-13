@@ -121,6 +121,17 @@ subscription already on file, then the account id, then (only for a link without
 - Fix by hand (an old link without an id): find the LS subscription by the email they paid with, then
   set the plan from admin.html.
 
+### Apple test purchases (TestFlight, App Review) and APPLE_SANDBOX_UIDS (D8, 13 Dec 2026)
+A Sandbox purchase is free, so it switches a coach plan on only for the accounts in the `APPLE_SANDBOX_UIDS`
+secret (comma-separated POWALIFTA user ids). **Unset or empty = nobody** (since 13 Dec; before, an unset secret let
+every account's test purchase switch a real plan on). Owner step: Supabase → Edge Functions → Secrets →
+`APPLE_SANDBOX_UIDS` = the App Review demo coach's user id (admin.html → Coaches, or `select id from profiles where
+email = '<review account email>'`), plus your own test coach ids if you want them; then redeploy `apple-iap` and
+`apple-notifications` (`./deploy.sh functions`). Each Sandbox grant is logged in `apple_sandbox_grants`
+(`sql/migration-apple-sandbox-grants-2026-12-13.sql`, STATUS row 109); admin.html → Coaches says
+"Sandbox (Apple test, unpaid)" under that coach's plan. Tested: `node test/apple-sandbox-plan.test.mjs`,
+`test/apple-sandbox-sql.test.mjs` (PGlite).
+
 ### In-app purchases: Apple charged but the plan isn't on (9 Dec 2026 audit PAY-03)
 The app never says the plan is on unless apple-iap wrote it. Otherwise the coach reads "Your purchase went
 through with Apple, but your plan isn't on yet. We'll keep trying...", the transaction stays on the phone
