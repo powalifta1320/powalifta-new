@@ -9882,7 +9882,7 @@ const GLOSSARY = [
   { key: 'rpe', term: 'RPE', text: 'How hard a set was, out of 10. 10 means you had nothing left. 8 means you could have done two more reps. Most training sits between 6 and 9.' },
   { key: 'rir', term: 'Reps left in the tank', text: 'How many more reps you could have done with good form. It\'s RPE said the other way round: two reps left is RPE 8. Not sure? Pick the closer one. You get better at judging it every week.' },
   { key: 'e1rm', term: 'e1RM, your estimated max', text: 'The most you could lift once, worked out from a set you did. 100 kg for 5 at RPE 8 works out to about 125 kg. You never have to test it.' },
-  { key: 'pr', term: 'PR', text: 'Personal record: your best ever. Here it means your estimated max went up, so a better set of 5 counts as much as a heavier single.' },
+  { key: 'pr', term: 'PR', text: 'Personal record: your best ever. Here it means your estimated max went up, so a better set of 5 counts as much as a heavier single. Your first day on a lift sets the line; beating it later is a PR.' },
   { key: 'hard', term: 'Hard set', text: 'A set at RPE 7 or more, so three or fewer reps left. These are the sets that build strength, and the ones club points count.' },
   { key: 'top', term: 'Top set and back-off sets', text: 'The top set is the heaviest set of the day. Back-off sets come after it, a little lighter, for more good practice.' },
   { key: 'comp', term: 'Competition equivalent', text: 'Harder variations, like a paused squat, are scaled up to what that effort means for the normal lift, so your charts compare like with like.' },
@@ -11191,18 +11191,42 @@ function _prIndex(athleteId, lift) {
 function _prCounts(l) {
   return !MAIN_LIFTS.includes(l.lift) || !l.variant || l.variant === 'Competition';
 }
+// D28 (the owner, 13 Dec): a lift's first estimate is not a PR. What a new estimate is against the lift's best
+// before it: 'first' (nothing before: a new estimated max, the line a PR has to beat), 'pr' (beats that best by
+// more than 0.05 kg) or '' (neither). bestBefore: the best competition-equivalent e1RM before it, 0 / null / -Infinity
+// when there is none. Train, the session's end, Progress, Career, Wrapped and every share card go by this one rule.
+// Pure: tests.html.
+function e1rmMoment(bestBefore, value) {
+  const v = Number(value);
+  if (!(v > 0)) return '';
+  const b = Number(bestBefore);
+  if (!(b > 0)) return 'first';
+  return v > b + 0.05 ? 'pr' : '';
+}
+if (typeof window !== 'undefined') window.e1rmMoment = e1rmMoment;
+// The moment a set is, as it is logged or rated: 'first' | 'pr' | ''. The lift's first day sets the line (every set
+// of it is 'first': working up through heavier sets on day one is not a string of PRs, and Career and Wrapped count by
+// day); after that, e1rmMoment against every other set of this lift up to and including its day. isNewBestNow below
+// is its 'pr'. Pure over Store.
+function e1rmMomentNow(athleteId, log) {
+  if (!log || !_prCounts(log) || !(Number(log.e1rmComp) > 0)) return '';
+  let before = -Infinity, sameDay = -Infinity;
+  const d = String(log.date);
+  (Store.get().workoutLogs || []).forEach(l => {
+    if (l.athleteId !== athleteId || l.lift !== log.lift || l.id === log.id || !_prCounts(l) || String(l.date) > d) return;
+    const v = Number(l.e1rmComp);
+    if (String(l.date) < d) { if (v > before) before = v; } else if (v > sameDay) sameDay = v;
+  });
+  // Day one: 'first' while the set raises the day's line (a back-off under the top set is nothing new).
+  if (!(before > 0)) return Number(log.e1rmComp) > sameDay + 0.05 ? 'first' : '';
+  return e1rmMoment(Math.max(before, sameDay), log.e1rmComp);
+}
+if (typeof window !== 'undefined') window.e1rmMomentNow = e1rmMomentNow;
 // The PR MOMENT, as a set is logged or rated (20 Nov): does it beat every other set of this lift up to and including
 // its day? isPRForLog below orders a day's sets by their id, which is random (uuid), so a back-off set could be judged
 // before the heavier top set of the same day and claim a PR the lifter didn't set. Pure over Store: tests.html.
 function isNewBestNow(athleteId, log) {
-  if (!log || !_prCounts(log) || !(Number(log.e1rmComp) > 0)) return false;
-  let prev = -Infinity, any = false;
-  (Store.get().workoutLogs || []).forEach(l => {
-    if (l.athleteId !== athleteId || l.lift !== log.lift || l.id === log.id || !_prCounts(l) || String(l.date) > String(log.date)) return;
-    any = true;
-    if (Number(l.e1rmComp) > prev) prev = Number(l.e1rmComp);
-  });
-  return any && Number(log.e1rmComp) > prev + 0.05;   // a lift's first set beats nothing yet: no PR moment
+  return e1rmMomentNow(athleteId, log) === 'pr';   // a lift's first set beats nothing yet: no PR moment (D28)
 }
 if (typeof window !== 'undefined') window.isNewBestNow = isNewBestNow;
 function isPRForLog(athleteId, log) {
@@ -11216,8 +11240,9 @@ function isPRForLog(athleteId, log) {
         const mid = (lo + hi) >> 1, x = ix.arr[mid];
         if (x.date < log.date || (x.date === log.date && x.id < log.id)) lo = mid + 1; else hi = mid;
       }
-      if (!lo) return false;
-      return log.e1rmComp > ix.best[lo] + 0.05;
+      // The lift's first day sets the line (D28): none of its sets is a PR.
+      if (!lo || !(ix.arr[0].date < log.date)) return false;
+      return e1rmMoment(ix.best[lo], log.e1rmComp) === 'pr';
     }
   }
   const earlier = Store.get().workoutLogs.filter(l =>
@@ -11227,11 +11252,11 @@ function isPRForLog(athleteId, log) {
     l.id !== log.id &&
     (l.date < log.date || (l.date === log.date && l.id < log.id))
   );
-  // A lift's first set beats nothing yet: no PR moment, no club PR points on day one.
-  if (!earlier.length) return false;
+  // A lift's first day beats nothing yet: no PR moment, no club PR points on day one (D28).
+  if (!earlier.some(l => l.date < log.date)) return false;
   let prevMax = -Infinity;   // Math.max over them (no spread: a long history overflows the arguments)
   for (let i = 0; i < earlier.length; i++) prevMax = Math.max(prevMax, earlier[i].e1rmComp);
-  return log.e1rmComp > prevMax + 0.05;
+  return e1rmMoment(prevMax, log.e1rmComp) === 'pr';
 }
 
 function getLifetimePRs(athleteId) {
@@ -11249,20 +11274,24 @@ function getLifetimePRs(athleteId) {
 // Chronological PR feed — pure. Walks each main lift's logs oldest→newest,
 // tracking the running best competition-equivalent e1RM; every set that beats the
 // prior best (by >0.05) is a PR event. Returns events NEWEST-first:
-// { date, lift, e1rm, prev, jump } — prev 0 = first ever for that lift, jump = kg
-// over the old best. `opts.limit` caps the count. Never mutates input.
+// { date, lift, e1rm, prev, jump } — jump = kg over the old best. `opts.limit` caps the count.
+// D28: a lift's first estimate sets the line and is not a PR (e1rmMoment 'first'), and a variation's
+// estimate neither sets nor raises it (_prCounts), as in isPRForLog. Never mutates input.
 function prTimeline(logs, athleteId, opts) {
   opts = opts || {};
   const events = [];
   ['squat', 'bench', 'deadlift'].forEach(lift => {
     const mine = (logs || [])
-      .filter(l => l && l.athleteId === athleteId && l.lift === lift && Number(l.e1rmComp) > 0)
+      .filter(l => l && l.athleteId === athleteId && l.lift === lift && Number(l.e1rmComp) > 0 && _prCounts(l))
       .slice()
       .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id)));
-    let best = 0;
+    let best = 0, firstDay = null;
     mine.forEach(l => {
       const e = Number(l.e1rmComp);
-      if (e > best + 0.05) {
+      // The lift's first day sets the line, all of it (e1rmMomentNow).
+      const m = firstDay == null || String(l.date) === firstDay ? 'first' : e1rmMoment(best, e);
+      if (m === 'first') { if (firstDay == null) firstDay = String(l.date); if (e > best) best = e; }
+      else if (m === 'pr') {
         events.push({
           date: l.date, lift,
           e1rm: Math.round(e * 10) / 10,
@@ -15919,14 +15948,16 @@ function widgetLastPR(logs, athleteId, todayIso) {
   const today = todayIso || todayISO();
   let pr = null;
   MAIN_LIFTS.forEach(lift => {
-    const mine = (logs || []).filter(l => l && l.athleteId === athleteId && l.lift === lift && Number(l.e1rmComp) > 0 && String(l.date).slice(0, 10) <= today)
+    const mine = (logs || []).filter(l => l && l.athleteId === athleteId && l.lift === lift && Number(l.e1rmComp) > 0 && _prCounts(l) && String(l.date).slice(0, 10) <= today)
       .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id)));
     let best = 0;
+    const firstDay = mine.length ? String(mine[0].date).slice(0, 10) : '';
     mine.forEach(l => {
       const e = Number(l.e1rmComp);
       if (!(e > best + 0.05)) return;
       const date = String(l.date).slice(0, 10), id = String(l.id);
-      if (best > 0 && (!pr || date > pr.date || (date === pr.date && id > pr.id))) pr = { lift, e1rm: e, prev: best, date, id };
+      // D28: the lift's first day sets the line (e1rmMoment); a variation's estimate never is one (_prCounts).
+      if (best > 0 && date > firstDay && (!pr || date > pr.date || (date === pr.date && id > pr.id))) pr = { lift, e1rm: e, prev: best, date, id };
       best = e;
     });
   });
@@ -16417,7 +16448,7 @@ function strengthSeries(logs, lift, opts) {
     const b = ls.filter(l => l.date >= wk && l.date < end).sort((x, y) => Number(y.e1rmComp) - Number(x.e1rmComp))[0];
     if (!b) continue;
     const v = Number(b.e1rmComp);
-    out.push({ week: wk, value: v, pr: v > top + 0.01, top: { weight: b.weight, reps: b.reps, rpe: b.rpe, date: b.date } });
+    out.push({ week: wk, value: v, pr: e1rmMoment(top, v) === 'pr', top: { weight: b.weight, reps: b.reps, rpe: b.rpe, date: b.date } });
     top = Math.max(top, v);
   }
   return out;
@@ -18538,7 +18569,8 @@ function _wrapWeek(d) { const dt = new Date(String(d).slice(0, 10) + 'T12:00:00Z
 function _wrapDayBests(sortedLogs) {
   const out = [], at = {};
   sortedLogs.forEach(l => {
-    if (!WRAP_MAIN.includes(l.lift) || !(l.e1rmComp > 0)) return;
+    // D28: the competition lift's own estimate, as on Train (a variation's neither sets nor raises the bar).
+    if (!WRAP_MAIN.includes(l.lift) || !(l.e1rmComp > 0) || !_prCounts(l)) return;
     const d = String(l.date).slice(0, 10), k = d + '|' + l.lift;
     if (at[k] == null) { at[k] = out.length; out.push({ date: d, lift: l.lift, e1: l.e1rmComp }); }
     else if (l.e1rmComp > out[at[k]].e1) out[at[k]].e1 = l.e1rmComp;
@@ -18564,7 +18596,7 @@ function liftingWrap(logs, bw, athleteId, period) {
     const b = best[x.lift] || 0;
     if (inP(x.date)) {
       if (!(x.lift in before)) before[x.lift] = b || null;
-      if (b > 0 && x.e1 > b + 0.05) prs.push({ lift: x.lift, date: x.date, fromKg: b, toKg: x.e1 });
+      if (e1rmMoment(b, x.e1) === 'pr') prs.push({ lift: x.lift, date: x.date, fromKg: b, toKg: x.e1 });
     }
     if (x.e1 > b) best[x.lift] = x.e1;
   });
@@ -18677,7 +18709,7 @@ function wrapArchive(logs, athleteId, todayIso, opts) {
   mine.forEach(l => { const d = String(l.date).slice(0, 10); (days[d.slice(0, 7)] = days[d.slice(0, 7)] || new Set()).add(d); });
   _wrapDayBests(mine).forEach(x => {
     const b = best[x.lift] || 0;
-    if (b > 0 && x.e1 > b + 0.05) prs[x.date.slice(0, 7)] = (prs[x.date.slice(0, 7)] || 0) + 1;
+    if (e1rmMoment(b, x.e1) === 'pr') prs[x.date.slice(0, 7)] = (prs[x.date.slice(0, 7)] || 0) + 1;
     if (x.e1 > b) best[x.lift] = x.e1;
   });
   const out = [];

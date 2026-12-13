@@ -1993,7 +1993,9 @@ function rateLoggedSet(a, rpe) {
   try { hapticTick(); } catch (e) {}
   const fresh = (getCurrentDay() || { day: { exercises: [] } }).day.exercises.find(e => e.id === a.exId);
   const nextSmart = fresh ? planSmartNext(fresh, a.si, r) : null;
-  if (log && MAIN_LIFTS.includes(log.lift) && isNewBestNow(user.id, log)) showPRToast(log.lift, log.e1rmComp, log);
+  const moment = log && MAIN_LIFTS.includes(log.lift) ? e1rmMomentNow(user.id, log) : '';
+  if (moment === 'pr') showPRToast(log.lift, log.e1rmComp, log);
+  else if (moment === 'first' && Math.round(kgToDisplay(log.e1rmComp)) > 0) toast('RPE ' + r + ' · new estimated max ' + Math.round(kgToDisplay(log.e1rmComp)) + ' ' + unitLabel());
   else toast('RPE ' + r + (nextSmart ? ' · next set ' + (nextSmart.dir === 'down' ? 'lighter, ' : nextSmart.dir === 'up' ? 'heavier, ' : '') + formatWeight(nextSmart.kg) : ''));
   renderToday();
 }
@@ -5457,7 +5459,9 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
       // Your first bodyweight bench, a 1.5× squat… (relative, so fair to every size)
       bwm = newBwMilestone(prevBest, newLogObj.weight, latestBodyweight(user.id), ex.lift, getSexPref());
     }
-    const isPR = MAIN_LIFTS.includes(ex.lift) && newLogObj && isNewBestNow(user.id, newLogObj);
+    // D28: the lift's first estimate is a new estimated max, said in the toast; a PR (the moment) beats an earlier one.
+    const moment = MAIN_LIFTS.includes(ex.lift) && newLogObj ? e1rmMomentNow(user.id, newLogObj) : '';
+    const isPR = moment === 'pr';
     // A heavier single than ever (competition lift): a PR attempt, or a near-max one (RPE 9+), so
     // a light opener single at RPE 6 never claims to be a max.
     const singlePR = MAIN_LIFTS.includes(ex.lift) && newLogObj && Number(newLogObj.reps) === 1 &&
@@ -5479,7 +5483,10 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
     } else {
       const e1Now = rated && Number(set.weight) > 0 ? calcE1RM(set.weight, set.reps, actualRpe) : 0;
       // WALK2-F6: no estimate text without a real one (an unloaded accessory said "Logged · e1RM 0 kg").
+      const nextTxt = nextSmart ? 'next set ' + (nextSmart.dir === 'down' ? 'lighter, ' : nextSmart.dir === 'up' ? 'heavier, ' : '') + formatWeight(nextSmart.kg) : '';
+      const firstTxt = moment === 'first' && Math.round(kgToDisplay(newLogObj.e1rmComp)) > 0 ? 'New estimated max ' + Math.round(kgToDisplay(newLogObj.e1rmComp)) + ' ' + unitLabel() : '';
       const msg = ex.lift === 'cardio' || !rated ? 'Logged'
+        : firstTxt ? [firstTxt, nextTxt].filter(Boolean).join(' · ')
         : nextSmart ? 'Logged · next set ' + (nextSmart.dir === 'down' ? 'lighter, ' : nextSmart.dir === 'up' ? 'heavier, ' : '') + formatWeight(nextSmart.kg)
         : Math.round(kgToDisplay(e1Now)) > 0 ? 'Logged · e1RM ' + Math.round(kgToDisplay(e1Now)) + ' ' + unitLabel() : 'Logged';
       // In a coached plan, the set can go straight to the coach from the toast.

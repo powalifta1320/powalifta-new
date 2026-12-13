@@ -179,6 +179,9 @@
     meets.forEach(function (x) { dayOf(x.date).meets.push(x); });
 
     var best = { squat: 0, bench: 0, deadlift: 0 };              // best e1RM so far
+    // D28: the bar a PR beats, the competition lift's own best (a variation's estimate is a guess about this
+    // lifter, so it neither sets nor raises it, as on Train); a lift's first day sets it and is not a PR.
+    var prBest = { squat: 0, bench: 0, deadlift: 0 };
     var rep = { squat: {}, bench: {}, deadlift: {} };             // heaviest weight for 1 / 3 / 5 reps so far
     var bestMeetTotal = 0, prevClass = null, firstMeetSeen = false, stepAt = null;
     var sessions = [], events = [];
@@ -238,16 +241,19 @@
       // The day's best per lift against everything before it.
       var e1Today = [];
       LIFTS.forEach(function (L) {
-        var e1 = 0, top = {};
+        var e1 = 0, e1c = 0, top = {};
         D.logs.forEach(function (l) {
           if (l.lift !== L) return;
           var v = e1Of(l);
           if (v > e1) e1 = v;
+          if (isCompetition(l) && v > e1c) e1c = v;
           var r = Number(l.reps), w = pos(l.weight);
           if (w > 0 && REP_COUNTS.indexOf(r) >= 0 && isCompetition(l) && w > (top[r] || 0)) top[r] = w;
         });
         var parts = { e1: null, reps: [] };
-        if (e1 > 0 && best[L] > 0 && e1 > best[L] + 0.05) parts.e1 = { kg: e1, fromKg: best[L] };
+        var mo = typeof e1rmMoment === 'function' ? e1rmMoment(prBest[L], e1c) : (e1c > 0 && prBest[L] > 0 && e1c > prBest[L] + 0.05 ? 'pr' : '');
+        if (mo === 'pr') parts.e1 = { kg: e1c, fromKg: prBest[L] };
+        if (e1c > prBest[L]) prBest[L] = e1c;
         REP_COUNTS.forEach(function (r) {
           var w = top[r] || 0, was = rep[L][r] || 0;
           if (w > 0 && was > 0 && w > was + 0.01) parts.reps.push({ n: r, kg: w, fromKg: was });

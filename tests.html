@@ -3020,13 +3020,13 @@ test('escalating lifts → one event per new best, newest first', () => {
     _prL('4', 'squat', '2026-04-01', 220)
   ];
   const t = prTimeline(logs, 'A');
-  eq(t.length, 3);                 // 200, 210, 220
+  eq(t.length, 2);                 // 210, 220: the first 200 sets the line (D28), it is not a PR
   eq(t[0].date, '2026-04-01');     // newest first
   eq(t[0].e1rm, 220); eq(t[0].prev, 210); eq(t[0].jump, 10);
-  eq(t[2].prev, 0);                // first ever
+  eq(t[1].prev, 200);
 });
 test('limit caps the feed', () => {
-  const logs = [_prL('1','bench','2026-01-01',100), _prL('2','bench','2026-02-01',110), _prL('3','bench','2026-03-01',120)];
+  const logs = [_prL('1','bench','2026-01-01',100), _prL('2','bench','2026-02-01',110), _prL('3','bench','2026-03-01',120), _prL('4','bench','2026-04-01',130)];
   eq(prTimeline(logs, 'A', { limit: 2 }).length, 2);
 });
 test('ignores other athletes + non-positive e1RM', () => {
@@ -3062,7 +3062,45 @@ test('session + PR badges gate on counts', () => {
   eq(a.stats.totalSessions, 10);
   assert(a.badges.find(b => b.key === 'sessions-10').earned, '10 sessions earned');
   assert(!a.badges.find(b => b.key === 'sessions-50').earned, '50 not yet');
-  assert(a.badges.find(b => b.key === 'first-pr').earned, 'first PR from the first log');
+  assert(!a.badges.find(b => b.key === 'first-pr').earned, 'the same 200 every time: no PR (the first log is not one, D28)');
+});
+
+group('D28: a first estimate is not a PR');
+test('e1rmMoment: first / pr / nothing, one rule', () => {
+  eq(e1rmMoment(0, 120), 'first'); eq(e1rmMoment(null, 120), 'first'); eq(e1rmMoment(-Infinity, 120), 'first');
+  eq(e1rmMoment(120, 125), 'pr'); eq(e1rmMoment(120, 120.04), ''); eq(e1rmMoment(120, 110), '');
+  eq(e1rmMoment(0, 0), ''); eq(e1rmMoment(100, NaN), '');
+});
+test('Train, Progress, Career and Wrapped agree on a lift\'s first day and the day that beats it', () => {
+  resetState();
+  // Day one: squat worked up through three sets (each beats the one before); day two beats day one once.
+  seed({ workoutLogs: [
+    { id: 'd1a', athleteId: 'a1', lift: 'squat', variant: 'Competition', weight: 140, reps: 5, rpe: 7, e1rmComp: 170, date: '2026-11-02' },
+    { id: 'd1b', athleteId: 'a1', lift: 'squat', variant: 'Competition', weight: 150, reps: 5, rpe: 8, e1rmComp: 187, date: '2026-11-02' },
+    { id: 'd1c', athleteId: 'a1', lift: 'squat', variant: 'Competition', weight: 130, reps: 5, rpe: 6, e1rmComp: 155, date: '2026-11-02' },
+    { id: 'd2a', athleteId: 'a1', lift: 'squat', variant: 'Competition', weight: 155, reps: 5, rpe: 8, e1rmComp: 193, date: '2026-11-09' },
+    { id: 'd2p', athleteId: 'a1', lift: 'squat', variant: 'Paused', weight: 150, reps: 5, rpe: 8, e1rmComp: 200, date: '2026-11-09' },
+  ] });
+  const L = (id) => Store.get().workoutLogs.find(l => l.id === id);
+  const only = Store.get().workoutLogs.slice();
+  Store.set(Object.assign(defaultStore(), { workoutLogs: only.slice(0, 1) }));
+  eq(e1rmMomentNow('a1', L('d1a')), 'first', 'day one, the first set as it is logged: a new estimated max');
+  Store.set(Object.assign(defaultStore(), { workoutLogs: only }));
+  eq(e1rmMomentNow('a1', L('d1b')), 'first', 'day one, a heavier set: still the first estimate, not a PR');
+  eq(e1rmMomentNow('a1', L('d1c')), '', 'day one, a back-off: nothing new');
+  eq(['d1a', 'd1b', 'd1c'].some(id => isNewBestNow('a1', L(id)) || isPRForLog('a1', L(id))), false, 'no PR on day one, either rule');
+  eq(e1rmMomentNow('a1', L('d2a')), 'pr', 'day two beats day one: the PR');
+  eq(isPRForLog('a1', L('d2a')), true);
+  eq(e1rmMomentNow('a1', L('d2p')), '', 'a variation never is');
+  const logs = Store.get().workoutLogs;
+  eq(prTimeline(logs, 'a1').length, 1, 'Progress: one PR');
+  const w = liftingWrap(logs, [], 'a1', { year: 2026, month: 10 });
+  eq(w.prs, 1, 'Wrapped: one PR');
+  if (typeof Career !== 'undefined' && Career.careerEvents) {
+    const c = Career.careerEvents('a1', Store.get(), { today: '2026-12-01' });
+    eq(c.events.filter(e => e.kind === 'pr').length, 1, 'Career: one PR');
+  }
+  resetState();
 });
 
 group('e1RM trend');
@@ -8243,11 +8281,12 @@ test('PRs only when they beat the best before (the first time sets the bar)', ()
   eq(prs[0].detail, 'e1RM 128 kg (+3) · 102.5 kg × 5');
   eq(C.hero.prs, 1); eq(C.hero.sessions, 5); eq(C.hero.firstDate, '2026-01-05');
 });
-test('a variant counts for e1RM (competition equivalent), never as a rep PR', () => {
-  const C = CVK({ workoutLogs: [CVL('v1', '2026-02-02', 'squat', 100, 5, 8), CVL('v2', '2026-02-04', 'squat', 95, 5, 8, 'Paused'), CVL('v3', '2026-02-06', 'squat', 100, 3, 8, 'Paused')] });
+test('a variant is never a PR, e1RM or rep (D28: the same rule as Train, 20 Nov)', () => {
+  const C = CVK({ workoutLogs: [CVL('v1', '2026-02-02', 'squat', 100, 5, 8), CVL('v2', '2026-02-04', 'squat', 95, 5, 8, 'Paused'), CVL('v3', '2026-02-06', 'squat', 100, 3, 8, 'Paused'),
+    CVL('v4', '2026-02-09', 'squat', 102.5, 5, 8)] });
   const prs = C.events.filter(e => e.kind === 'pr');
-  eq(prs.length, 1, 'paused 95×5 is a bigger e1RM than 100×5 (×1.07); the paused triple is no rep PR');
-  eq(prs[0].date, '2026-02-04'); eq(prs[0].reps.length, 0); assert(prs[0].e1, 'an e1RM PR');
+  eq(prs.length, 1, 'paused 95×5 is a bigger e1RM than 100×5 (×1.07), but a guess: no PR; the competition 102.5×5 is');
+  eq(prs[0].date, '2026-02-09'); assert(prs[0].e1, 'an e1RM PR'); eq(prs[0].e1.fromKg, calcE1RM(100, 5, 8), 'from the competition best, not the paused guess');
 });
 test('same day: one event per lift, with the single, triple and five that day', () => {
   const C = CVK({ workoutLogs: [
@@ -10839,7 +10878,7 @@ group('data scale (index, memos, snapshot)');
   // The plain filter isPRForLog always was: the reference the index has to agree with.
   const prRef = (logs, aid, log) => {
     const earlier = logs.filter(l => l.athleteId === aid && l.lift === log.lift && l.id !== log.id && (l.date < log.date || (l.date === log.date && l.id < log.id)));
-    if (!earlier.length) return false;
+    if (!earlier.some(l => l.date < log.date)) return false;   // the lift's first day sets the line (D28)
     return log.e1rmComp > Math.max(...earlier.map(l => l.e1rmComp)) + 0.05;
   };
   let seed = 7;
