@@ -430,6 +430,9 @@ $$;
   end if;
 end $do$;
 
+-- The new foreign key gets its index (STATUS row 73; added live on 13 Dec).
+create index if not exists program_blocks_moved_by_idx on public.program_blocks (moved_by);
+
 commit;
 
 -- Check: run sql/STATUS-check.sql, row 103 says true.
