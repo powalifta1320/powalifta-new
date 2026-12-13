@@ -415,6 +415,12 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-coach-today-season' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.cl-c-season') },
   { name: 'w-coach-today-list' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.cl-yl') },
   { name: 'w-coach-lifters' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "deskGo('roster')" },
+  // The session as a table (dkOpenSession, 13 Dec) at 1440, 1280 and 1100; a day not logged; the comment open.
+  { name: 'w-coach-session' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "openAthletePage('demo-a3'); setTimeout(() => dkOpenSession('demo-a3', { date: sessionListFor('demo-a3').done.find(x => /Squat/.test(x.title)).date }), 600)" },
+  { name: 'w-coach-session-1280' + suf, page: C, mode: 'web', w: 1280, h: 720, theme, deskTheme: true, eval: "openAthletePage('demo-a3'); setTimeout(() => dkOpenSession('demo-a3', { date: sessionListFor('demo-a3').done[0].date }), 600)" },
+  { name: 'w-coach-session-1100' + suf, page: C, mode: 'web', w: 1100, h: 700, theme, deskTheme: true, eval: "openAthletePage('demo-a1'); setTimeout(() => dkOpenSession('demo-a1', { date: sessionListFor('demo-a1').done.find(x => / \\+ /.test(x.title)).date }), 600)" },
+  { name: 'w-coach-session-unlogged' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "openAthletePage('demo-a1'); setTimeout(() => dkOpenSession('demo-a1', { wi: 0, di: 2 }), 600)" },
+  { name: 'w-coach-session-comment' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "openAthletePage('demo-a3'); setTimeout(() => { dkOpenSession('demo-a3', { date: sessionListFor('demo-a3').done[0].date }); setTimeout(() => [...document.querySelectorAll('.dk-sesm-acts button')].find(b => /Comment|Answer/.test(b.innerText)).click(), 200); }, 600)" },
   { name: 'w-coach-view-check' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "deskGo('roster', { view: 'check' })" },
   { name: 'w-coach-view-meet' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "deskGo('roster', { view: 'meet' })" },
   { name: 'w-coach-view-pain' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "deskGo('roster', { view: 'pain' }); setTimeout(() => CoachLifters.select('demo-a2'), 300)" },

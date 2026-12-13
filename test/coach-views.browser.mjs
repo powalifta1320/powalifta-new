@@ -143,6 +143,87 @@ for (const theme of ['dark', 'light']) {
   await p.close();
 }
 
+// ---------- 2. the laptop: the session as a table ----------
+for (const [w, theme] of [[1440, 'dark'], [1280, 'light'], [1100, 'dark'], [1100, 'light']]) {
+  const p = await page('coach.html?demo=1', { w, theme });
+  await p.evaluate(() => openAthletePage('demo-a3'));
+  await p.waitForTimeout(1400);
+  const n = await p.locator('.dk-sess-open:visible').count();
+  ok('[' + w + ' ' + theme + '] desk: each logged session card on the lifter\'s page has Set by set', n >= 2, n + '');
+  await p.locator('.dk-sess-open:visible').first().click();
+  await p.waitForTimeout(500);
+  const m = await p.evaluate(() => {
+    const d = document.querySelector('.dk-sesm'), t = d && d.querySelector('.dk-sesm-tbl');
+    const r = d.getBoundingClientRect();
+    const heads = [...t.querySelectorAll('thead tr:last-child th')].map(x => x.innerText.trim());
+    const row2 = [...t.querySelectorAll('tr.dk-sesm-r')][1];
+    const cells = row2 ? [...row2.children].map(c => c.innerText.trim()) : [];
+    // numbers right-aligned on their head's right edge
+    const hs = [...t.querySelectorAll('thead tr:last-child th')], rowsR = [...t.querySelectorAll('tr.dk-sesm-r')].filter(x => x.children.length === 9);
+    let worst = 0;
+    rowsR.forEach(rr => { for (let i = 0; i < 6; i++) worst = Math.max(worst, Math.abs(rr.children[i + 1].getBoundingClientRect().right - hs[i].getBoundingClientRect().right)); });
+    return { focus: d.contains(document.activeElement), inView: r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight + 1, heads, cells, worst, tab: getComputedStyle(t).fontVariantNumeric, scrollX: d.querySelector('.dk-sesm-scroll').scrollWidth - d.querySelector('.dk-sesm-scroll').clientWidth };
+  });
+  ok('[' + w + ' ' + theme + '] desk: written and lifted, each in its own cell (load, reps, RPE), then e1RM', m.heads.join('|') === 'kg|Reps|RPE|kg|Reps|RPE' && m.cells.slice(0, 8).join('|') === '2|200|5|8|200|3|9.5|218', m.cells.join('|'));
+  ok('[' + w + ' ' + theme + '] desk: what went differently in words; numbers tabular and on their head\'s edge', /2 reps short · RPE 1.5 over/.test(m.cells[8] || '') && /tabular-nums/.test(m.tab) && m.worst < 1.5, 'worst ' + m.worst);
+  ok('[' + w + ' ' + theme + '] desk: the dialog fits the window, takes the focus and never scrolls sideways', m.inView && m.focus && m.scrollX <= 0, JSON.stringify({ inView: m.inView, focus: m.focus, x: m.scrollX }));
+  await shot(p, 'desk-session-' + w + '-' + theme);
+  const before = await text(p, '.dk-sesm-when');
+  await p.keyboard.press('ArrowLeft'); await p.waitForTimeout(250);
+  const after = await text(p, '.dk-sesm-when');
+  ok('[' + w + ' ' + theme + '] desk: ← steps to their earlier session', before !== after && !!after, before + ' → ' + after);
+  await p.keyboard.press('ArrowRight'); await p.waitForTimeout(250);
+  ok('[' + w + ' ' + theme + '] desk: → comes back', (await text(p, '.dk-sesm-when')) === before);
+  if (w === 1440) {
+    // Tab stays in the dialog; Esc closes and gives the focus back.
+    for (let i = 0; i < 12; i++) await p.keyboard.press('Tab');
+    ok('desk: Tab stays inside the dialog', await p.evaluate(() => document.querySelector('.dk-sesm').contains(document.activeElement)));
+    await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+    ok('desk: Esc closes and the focus goes back to Set by set', await p.evaluate(() => !document.querySelector('.dk-sesm') && document.activeElement && document.activeElement.classList.contains('dk-sess-open')));
+    // A comment the server refuses keeps the box and says so.
+    await p.locator('.dk-sess-open:visible').first().click(); await p.waitForTimeout(400);
+    await p.evaluate(() => { window._demoMode = false; DB.__real = DB.upsertCoachComment; DB.upsertCoachComment = () => Promise.reject(new Error('offline')); });
+    await clickIn(p, '.dk-sesm-acts button', '^Comment');
+    await p.fill('.dk-sesm-cmt textarea', 'Two reps short at 9.5: we hold 200 next week.');
+    await clickIn(p, '.dk-sesm-cmt button', 'Send'); await p.waitForTimeout(500);
+    const f = await p.evaluate(() => ({ box: !!document.querySelector('.dk-sesm-cmt textarea'), en: !document.querySelector('.dk-sesm-cmt button').disabled, toast: [...document.querySelectorAll('.toast')].map(t => t.innerText).join(' | '), mine: /You/.test((document.querySelector('.dk-sesm-words') || {}).innerText || '') }));
+    ok('desk: a refused comment keeps the words and says it did not go', f.box && f.en && !f.mine && /Could not send/.test(f.toast), JSON.stringify(f));
+    await p.evaluate(() => { DB.upsertCoachComment = DB.__real; window._demoMode = true; });
+    await clickIn(p, '.dk-sesm-cmt button', 'Send'); await p.waitForTimeout(500);
+    ok('desk: a comment that lands shows as yours in the dialog', /Two reps short at 9.5/.test(await text(p, '.dk-sesm-words')));
+    await clickIn(p, '.dk-sesm-acts button', 'Message Tom'); await p.waitForTimeout(400);
+    ok('desk: Message opens the composer with the session named, the table closed', await p.evaluate(() => !document.querySelector('.dk-sesm') && /^About squat day on /.test((document.querySelector('.dk-modal textarea') || {}).value || '')));
+    await p.keyboard.press('Escape');
+  }
+  await p.close();
+}
+{
+  // Today: an ask about one session opens it; the Messages side pane's sessions open too.
+  const p = await page('coach.html?demo=1');
+  await p.evaluate(() => {
+    const pr = Store.get().programs.find(x => x.athleteId === 'demo-a1'), s = pr.weeks[0].days[1].exercises[0].sets[0];
+    s.actualRpe = 9.5; Store.bump();
+    deskGo('today');
+  });
+  await p.waitForTimeout(900);
+  await p.evaluate(() => { if (typeof dkSelect === 'function') dkSelect('demo-a1'); else openAthletePage('demo-a1'); });
+  await p.waitForTimeout(900);
+  let found = await clickIn(p, '.dk-ask button', 'See the session');
+  if (!found) { await p.evaluate(() => openAthletePage('demo-a1')); await p.waitForTimeout(900); found = await clickIn(p, '.dk-ask button', 'See the session'); }
+  await p.waitForTimeout(500);
+  ok('desk: an ask about a top set over opens that session', found && /Bench/.test(await text(p, '.dk-sesm')), found ? '' : 'no See the session');
+  await p.keyboard.press('Escape');
+  await p.evaluate(() => deskGo('messages'));
+  await p.waitForTimeout(900);
+  await p.evaluate(() => { const r = document.querySelector('.dk-msg-row'); if (r) r.click(); });
+  await p.waitForTimeout(700);
+  const opened = await clickIn(p, 'button.dk-ses-row', '.');
+  await p.waitForTimeout(400);
+  ok('desk: the Messages side pane\'s last sessions open as a table', opened && !!(await p.$('.dk-sesm')));
+  ok('no page errors (desk)', p.errs.length === 0, p.errs.join(' / '));
+  await p.close();
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 await b.close();
 process.exit(fail ? 1 : 0);

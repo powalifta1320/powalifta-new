@@ -2993,6 +2993,7 @@ function dkWsNeeds(r, lane) {
     else if (x.type === 'pain' && x.painReport && typeof openPainResolveSheet === 'function') go = dkBtn('Resolve', { cls: 'dk-btn-sm', onClick: function () { openPainResolveSheet(x.painReport, dkWsRepaint); } });
     else if (x.type === 'pain') go = dkBtn('Ask', { cls: 'dk-btn-sm', onClick: function () { dkOpenCard('thread'); } });
     else if (/^(noprogram|blockdone|blockend|stalling)$/.test(x.type)) go = dkBtn('Program', { cls: 'dk-btn-sm', onClick: function () { openAthleteProgram(r.athlete.id); } });
+    else if (typeof reasonSessionDate === 'function' && reasonSessionDate(x) && x.type !== 'note') go = dkBtn('See the session', { cls: 'dk-btn-sm', onClick: function () { dkOpenSession(r.athlete.id, { date: reasonSessionDate(x) }); } });
     else if (/^(overshoot|drift|first)$/.test(x.type)) go = dkBtn('See the week', { cls: 'dk-btn-sm', onClick: function () { var w = _dkVis('.dk-ws[data-aid="' + CSS.escape(r.athlete.id) + '"] .dk-wk'); if (w) w.scrollIntoView({ block: 'start', behavior: _dkReduced() ? 'auto' : 'smooth' }); } });
     if (go) row.appendChild(go);
     box.appendChild(row);
@@ -3310,6 +3311,8 @@ function dkWsWeek(r) {
     who.appendChild(el('h4', { class: 'dk-sess-name' }, dd.name));
     who.appendChild(el('span', { class: 'dk-sess-meta' }, [live ? 'Lifting now' : ds ? ds.text : '', date ? dkDayLabel(date) : ''].filter(Boolean).join(' · ')));
     ch.appendChild(who);
+    // The session as a table, set by set (dkOpenSession): a day with something logged.
+    if (date) { var so = dkBtn('Set by set', { cls: 'dk-btn-sm is-quiet dk-sess-open', title: 'This session as a table: written, lifted, RPE, e1RM', onClick: function () { dkOpenSession(a.id, { date: date }); } }); who.appendChild(so); }
     if (N) ch.appendChild(el('span', { class: 'dk-sess-nx' }, 'Week ' + nn));
     card.appendChild(ch);
     dd.rows.forEach(function (row) {
@@ -3422,6 +3425,181 @@ function dkSessNote(a, n) {
   }
   return box;
 }
+// ---------- a session as a table (13 Dec 2026: the laptop's "as they lifted it", one session) ----------
+// Rows: the sets, grouped by exercise in the order lifted. Columns: what was written (load, reps, RPE), what was
+// lifted (load, reps, RPE), the e1RM the app works out, and what went differently, in words. One value a cell,
+// numbers tabular. ‹ › (or ← →) step through their logged sessions; Message is the one red; Esc closes.
+// From the session cards of the lifter's week (Set by set), Today's asks about one session (See the session) and
+// the Messages side pane's last sessions. key: { date } | { wi, di }. app.js sessionReviewFor builds the model.
+function dkOpenSession(aid, key) {
+  if (!aid || !key || typeof sessionReviewFor !== 'function') return null;
+  var old = document.querySelector('.dk-veil.is-ses');
+  if (old && old._close) old._close();
+  var prevFocus = document.activeElement;
+  var veil = el('div', { class: 'dk-veil is-ses' });
+  var box = el('div', { class: 'dk-modal dk-sesm', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Session', tabindex: '-1' });
+  veil.appendChild(box);
+  var cur = key;
+  var a = (Store.get().athletes || []).find(function (x) { return x.id === aid; }) || { name: '' };
+  function list() { var L = sessionListFor(aid, { limit: 60 }); return L.done; }
+  function paint() {
+    var m = sessionReviewFor(aid, cur), u = unitLabel(), c = m.counts, ref = m.refs[0];
+    box.innerHTML = '';
+    box.setAttribute('aria-label', (m.title || 'Session') + (m.date ? ', ' + dkDayLabel(m.date) : ''));
+    // Head: whose, which, when; the step through their sessions; close.
+    var head = el('div', { class: 'dk-sesm-head' });
+    var id = el('div', { class: 'dk-sesm-id' });
+    id.appendChild(el('span', { class: 'dk-sesm-who' }, a.name));
+    id.appendChild(el('h2', { class: 'dk-modal-title dk-sesm-title' }, m.title || 'Session'));
+    id.appendChild(el('span', { class: 'dk-sesm-when' }, [m.date ? dkDayLabel(m.date) : '', ref ? 'Week ' + ref.week : ''].filter(Boolean).join(' · ')));
+    head.appendChild(id);
+    var L = list(), at = m.date ? L.findIndex(function (x) { return x.date === m.date; }) : -1;
+    var nav = el('div', { class: 'dk-sesm-nav', role: 'group', 'aria-label': 'Their sessions' });
+    var older = at >= 0 && at + 1 < L.length ? L[at + 1] : (at < 0 && L.length ? L[0] : null), newer = at > 0 ? L[at - 1] : null;
+    var pb = dkIconBtn(DK_IC.chevL, older ? 'Earlier session, ' + dkDayLabel(older.date) : 'No earlier session', function () { if (older) { cur = older.key; paint(); } }, '←');
+    var nb = dkIconBtn(DK_IC.chevR, newer ? 'Later session, ' + dkDayLabel(newer.date) : 'No later session', function () { if (newer) { cur = newer.key; paint(); } }, '→');
+    pb.disabled = !older; nb.disabled = !newer;
+    nav.appendChild(pb);
+    nav.appendChild(el('span', { class: 'dk-sesm-pos' }, at >= 0 ? (L.length - at) + ' of ' + L.length : m.state === 'unlogged' ? 'Not logged' : ''));
+    nav.appendChild(nb);
+    head.appendChild(nav);
+    head.appendChild(dkIconBtn(DK_IC.x || '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>', 'Close', close, 'esc'));
+    box.appendChild(head);
+    box._older = older; box._newer = newer;
+    // What went differently, in words; the sets done of the sets written.
+    var tone = m.state === 'unlogged' ? 'todo' : m.pains.length ? 'pain' : (c.off || c.skipped || c.missed || c.open) ? 'off' : 'ok';
+    var sum = el('p', { class: 'dk-sesm-sum is-' + tone, role: 'status' }, el('i', { 'aria-hidden': 'true' }), el('span', {}, sessionSummaryText(m)));
+    if (m.state === 'logged' && c.planned) sum.appendChild(el('span', { class: 'dk-sesm-of' }, (c.done - c.extra) + ' of ' + c.planned + ' sets'));
+    box.appendChild(sum);
+    if (m.state === 'empty') { box.appendChild(el('p', { class: 'dk-sesm-none' }, 'This session is no longer in their program.')); return; }
+    if (m.state === 'unlogged') box.appendChild(el('p', { class: 'dk-sesm-none' }, 'Nothing from this day has been logged yet. This is what you wrote.'));
+    // Their words: the note, pain that day, PRs; your comment.
+    var words = el('div', { class: 'dk-sesm-words' });
+    if (m.note) words.appendChild(el('div', { class: 'dk-sesm-w' }, el('span', { class: 'dk-sesm-k' }, 'Their note'), el('p', {}, '“' + m.note + '”')));
+    m.pains.forEach(function (p) { words.appendChild(el('div', { class: 'dk-sesm-w is-pain' + (p.resolved ? ' is-resolved' : '') }, el('span', { class: 'dk-sesm-k' }, p.resolved ? 'Pain, resolved' : 'Pain'), el('p', {}, p.text + (p.note ? ' · “' + p.note + '”' : '')))); });
+    if (m.prs.length) words.appendChild(el('div', { class: 'dk-sesm-w is-pr' }, el('span', { class: 'dk-sesm-k' }, 'PR'), el('p', {}, m.prs.map(function (p) { return p.title + ' ' + p.text; }).join(' · '))));
+    if (m.coachComment) words.appendChild(el('div', { class: 'dk-sesm-w is-mine' }, el('span', { class: 'dk-sesm-k' }, 'You'), el('p', {}, m.coachComment)));
+    if (words.children.length) box.appendChild(words);
+    // The table.
+    var free = m.state === 'logsOnly';
+    var wrap = el('div', { class: 'dk-sesm-scroll' });
+    var t = el('table', { class: 'dk-sesm-tbl' + (free ? ' is-free' : '') });
+    t.appendChild(el('caption', { class: 'dk-sr' }, (m.title || 'Session') + ', set by set'));
+    var th = el('thead');
+    var r1 = el('tr');
+    r1.appendChild(el('th', { scope: 'col', rowspan: '2', class: 'is-set' }, 'Set'));
+    if (!free) r1.appendChild(el('th', { scope: 'colgroup', colspan: '3', class: 'is-grp' }, 'Written'));
+    r1.appendChild(el('th', { scope: 'colgroup', colspan: '3', class: 'is-grp' }, 'Lifted'));
+    r1.appendChild(el('th', { scope: 'col', rowspan: '2', class: 'is-num' }, 'e1RM'));
+    r1.appendChild(el('th', { scope: 'col', rowspan: '2', class: 'is-note' }, 'What went differently'));
+    var r2 = el('tr');
+    var sub = function (txt, cls) { r2.appendChild(el('th', { scope: 'col', class: 'is-num' + (cls ? ' ' + cls : '') }, txt)); };
+    if (!free) { sub(u, 'is-g0'); sub('Reps'); sub('RPE'); }
+    sub(u, 'is-g0'); sub('Reps'); sub('RPE');
+    th.appendChild(r1); th.appendChild(r2); t.appendChild(th);
+    var span = free ? 6 : 9;
+    m.exercises.forEach(function (ex) {
+      var tb = el('tbody', { class: 'lift-' + ex.liftKey });
+      var hr = el('tr', { class: 'dk-sesm-exr' });
+      var hc = el('th', { scope: 'rowgroup', colspan: String(span) });
+      hc.appendChild(el('i', { class: 'dk-lift-dot', 'aria-hidden': 'true' }));
+      hc.appendChild(el('span', { class: 'dk-sesm-exn' }, ex.title));
+      var fx = ''; ex.rows.some(function (x) { if (x.rx && x.rx.fields) { fx = x.rx.fields; return true; } return false; });
+      if (ex.swap || fx) hc.appendChild(el('span', { class: 'dk-sesm-exs' }, [ex.swap, fx].filter(Boolean).join(' · ')));
+      hr.appendChild(hc); tb.appendChild(hr);
+      ex.rows.forEach(function (x) {
+        var tr = el('tr', { class: 'dk-sesm-r' + (x.state === 'skipped' || x.state === 'missed' ? ' is-skip' : '') + (x.state === 'open' ? ' is-open' : '') + (x.extra ? ' is-extra' : '') });
+        var kinds = {}; x.diffs.forEach(function (d) { if (d.tone === 'off' || d.tone === 'add' || d.tone === 'under') kinds[d.k] = d.tone; });
+        var td = function (txt, cls) { tr.appendChild(el('td', { class: cls || 'is-num' }, txt == null || txt === '' ? '–' : String(txt))); };
+        tr.appendChild(el('th', { scope: 'row', class: 'is-set' }, x.extra ? 'Added' : String(x.n)));
+        if (!free) {
+          var rx = x.rx;
+          td(rx ? (rx.pct != null ? _num(rx.pct) + (rx.pctHi ? '–' + _num(rx.pctHi) : '') + '%' : rx.kg > 0 ? _num(kgToDisplay(rx.kg)) + (rx.kgHi ? '–' + _num(kgToDisplay(rx.kgHi)) : '') : 'By feel') : '', 'is-num is-g0' + (rx && !(rx.kg > 0) && rx.pct == null ? ' is-dim' : ''));
+          td(rx ? rx.reps : '');
+          td(rx ? (rx.effortShort || '').replace(/^@/, '') : '');
+        }
+        if (x.state === 'done') {
+          td(x.done.kg > 0 ? _num(kgToDisplay(x.done.kg)) : '', 'is-num is-g0' + (kinds.load ? ' is-chg' : ''));
+          td(x.done.reps, 'is-num' + (kinds.reps === 'off' ? ' is-off' : kinds.reps ? ' is-chg' : ''));
+          td(x.done.rpe != null ? _num(x.done.rpe) : '', 'is-num' + (kinds.rpe === 'off' ? ' is-off' : ''));
+        } else {
+          var lbl = el('td', { class: 'is-g0 is-state', colspan: '3' });
+          if (x.state !== 'open') lbl.appendChild(el('i', { class: 'dk-sesm-dot', 'aria-hidden': 'true' }));
+          lbl.appendChild(document.createTextNode(x.state === 'open' ? 'Not logged' : x.state === 'missed' ? 'Missed' : 'Skipped'));
+          tr.appendChild(lbl);
+        }
+        td(x.e1rm ? Math.round(kgToDisplay(x.e1rm)) : '');
+        var words2 = x.diffs.filter(function (d) { return d.k !== 'skip' && d.k !== 'miss' && d.k !== 'extra'; }).map(function (d) { return d.text; });
+        if (x.pr) words2.unshift('PR');
+        if (x.note) words2.push('“' + x.note + '”');
+        var nc = el('td', { class: 'is-note' });
+        if (words2.length) { nc.appendChild(el('i', { class: 'dk-sesm-dot' + (x.diffs.some(function (d) { return d.tone === 'off'; }) ? ' t-off' : x.pr ? ' t-pr' : ''), 'aria-hidden': 'true' })); nc.appendChild(document.createTextNode(words2.join(' · '))); }
+        tr.appendChild(nc);
+        tb.appendChild(tr);
+      });
+      t.appendChild(tb);
+    });
+    wrap.appendChild(t);
+    box.appendChild(wrap);
+    // The next thing to do.
+    var acts = el('div', { class: 'dk-modal-actions dk-sesm-acts' });
+    if (ref) acts.appendChild(dkBtn('Open ' + ref.name + ' in the program', { icon: DK_IC.prog, cls: 'is-quiet', onClick: function () {
+      close();
+      try { activeWeekIdx = ref.wi; } catch (e) {}
+      openAthleteProgram(aid);
+    } }));
+    if (m.date && m.state !== 'unlogged' && !m.coachComment) acts.appendChild(dkBtn(m.note ? 'Answer their note' : 'Comment', { cls: 'is-quiet', onClick: function () { comment(m); } }));
+    acts.appendChild(el('span', { class: 'dk-sp' }));
+    acts.appendChild(dkBtn('Message ' + _dkFirst(a.name), { primary: true, icon: DK_IC.messages, onClick: function () {
+      var text = 'About ' + (m.title || 'the session').replace(/\s\+\s/g, ' and ').toLowerCase() + (m.date ? ' on ' + dkDayLabel(m.date) : '') + ': ';
+      close();
+      dkCompose([aid], { title: 'Message ' + _dkFirst(a.name), text: text });
+    } }));
+    box.appendChild(acts);
+  }
+  // Answer their note, or comment on a session they left none on: the lifter hears it (dkAnswerNote).
+  function comment(m) {
+    var acts = box.querySelector('.dk-sesm-acts');
+    var row = el('div', { class: 'dk-tn-answer dk-sesm-cmt' });
+    var ta = el('textarea', { class: 'dk-ta dk-tn-ta', rows: '2', maxlength: '2000', 'aria-label': m.note ? 'Your answer to their note' : 'Your comment on this session' });
+    var send = dkBtn('Send', { cls: 'dk-btn-sm' });
+    var go = function () {
+      var body = ta.value.trim();
+      if (!body || send.disabled) { ta.focus(); return; }
+      send.disabled = true;
+      dkAnswerNote(aid, m.date, body).then(function (ok) { if (ok) paint(); else send.disabled = false; });
+    };
+    send.addEventListener('click', go);
+    ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(); } });
+    row.appendChild(ta); row.appendChild(send);
+    acts.parentNode.insertBefore(row, acts);
+    ta.focus();
+  }
+  function onKey(e) {
+    if (document.querySelector('.dk-pal, .wn-rmenu') || !document.body.contains(veil)) return;
+    var typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target && e.target.tagName) || '');
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (typing && box.querySelector('.dk-sesm-cmt')) { paint(); box.focus(); } else close(); return; }
+    if (typing) return;
+    if (e.key === 'ArrowLeft' && box._older) { e.preventDefault(); e.stopImmediatePropagation(); cur = box._older.key; paint(); }
+    else if (e.key === 'ArrowRight' && box._newer) { e.preventDefault(); e.stopImmediatePropagation(); cur = box._newer.key; paint(); }
+    else if (e.key === 'Tab') {
+      // Focus stays in the dialog.
+      var f = [].filter.call(box.querySelectorAll('button:not([disabled]), textarea, [tabindex]:not([tabindex="-1"])'), function (n) { return n.offsetParent !== null; });
+      if (!f.length) return;
+      if (e.shiftKey && (document.activeElement === f[0] || document.activeElement === box)) { e.preventDefault(); f[f.length - 1].focus(); }
+      else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+    }
+  }
+  function close() { document.removeEventListener('keydown', onKey, true); veil.remove(); try { if (prevFocus && document.body.contains(prevFocus)) prevFocus.focus(); } catch (e) {} }
+  veil._close = close;
+  veil.addEventListener('mousedown', function (e) { if (e.target === veil) close(); });
+  document.addEventListener('keydown', onKey, true);
+  paint();
+  document.body.appendChild(veil);
+  box.focus();
+  return veil;
+}
+window.dkOpenSession = dkOpenSession;
 // Next week's block for one exercise: the field, and the one suggestion from how it was lifted.
 function dkSxNext(r, prog, rev, row, nn, pend, inputs, paintCount, line) {
   var a = r.athlete;
@@ -6210,7 +6388,9 @@ function dkPaintMsgCtx() {
   if (ses.length) {
     var sl = el('div', { class: 'dk-ses' });
     ses.forEach(function (s) {
-      var row = el('div', { class: 'dk-ses-row' });
+      // A row opens that session as a table (dkOpenSession).
+      var row = el('button', { type: 'button', class: 'dk-ses-row is-open', 'aria-label': 'Session on ' + fmtDateShort(s.date) + ', set by set' });
+      row.addEventListener('click', function () { dkOpenSession(a.id, { date: s.date }); });
       row.appendChild(el('span', { class: 'dk-ses-date' }, fmtDateShort(s.date)));
       var tops = el('div', { class: 'dk-ses-tops' });
       s.tops.forEach(function (t) { tops.appendChild(el('span', { class: 'dk-ses-top lift-' + (MAIN_LIFTS.indexOf(t.lift) >= 0 ? t.lift : 'acc') }, el('i', { class: 'dk-lift-dot', 'aria-hidden': 'true' }), t.text)); });
@@ -6239,7 +6419,7 @@ function dkPaintMsgCtx() {
 // Their last n training days: the heaviest set of each lift, with its RPE.
 function dkLastSessions(aid, n) {
   var by = {}, prog = dkProgOf(aid);
-  (Store.get().workoutLogs || []).forEach(function (l) { if (l.athleteId === aid) (by[l.date] = by[l.date] || []).push(l); });
+  _logsOf(aid).forEach(function (l) { (by[l.date] = by[l.date] || []).push(l); });
   return Object.keys(by).sort().reverse().slice(0, n).map(function (d) {
     var top = {};
     by[d].forEach(function (l) { var k = l.lift + '|' + (l.variant || '') + '|' + (l.exerciseName || ''); if (!top[k] || Number(l.weight) > Number(top[k].weight)) top[k] = l; });

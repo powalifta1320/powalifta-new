@@ -14859,7 +14859,7 @@ function deskReasons(athleteId, opts) {
   }
   // 3 · RPE: a top set a full point over, or the week drifting half a point over
   const os = deskWorstOvershoot(prog, t);
-  if (os) add('overshoot', 3, os.title + ' @' + os.logged + ' vs @' + os.wrote, os.over >= 1.5 ? 'alert' : 'warn', 'Logged RPE ' + os.logged + ' where you wrote ' + os.wrote);
+  if (os) add('overshoot', 3, os.title + ' @' + os.logged + ' vs @' + os.wrote, os.over >= 1.5 ? 'alert' : 'warn', 'Logged RPE ' + os.logged + ' where you wrote ' + os.wrote, os.date ? { date: os.date } : null);
   else {
     const dr = deskRpeDrift(prog, t);
     if (dr && dr.avg >= 0.5 && dr.n >= 3) add('drift', 3, 'RPE +' + dr.avg + ' this week', 'warn', 'Across ' + dr.n + ' logged sets');
@@ -14870,7 +14870,7 @@ function deskReasons(athleteId, opts) {
   if (waiting.length) {
     const d = Math.max(0, _deskDays(waiting[0].date, t));
     // The note itself shows once, under "Their latest note"; here, how long it has waited.
-    add('note', 4, (waiting.length > 1 ? waiting.length + ' notes' : 'Note') + ' waiting' + (d ? ' ' + d + 'd' : ''), 'info', 'Waiting on your answer since ' + fmtDateShort(waiting[0].date));
+    add('note', 4, (waiting.length > 1 ? waiting.length + ' notes' : 'Note') + ' waiting' + (d ? ' ' + d + 'd' : ''), 'info', 'Waiting on your answer since ' + fmtDateShort(waiting[0].date), { date: String(waiting[0].date || '').slice(0, 10) });
   }
   // 4 · their first session, until the coach says something on it (firstSessionToReview)
   const fs = firstSessionToReview(athleteId, t);

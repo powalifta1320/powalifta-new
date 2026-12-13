@@ -3312,3 +3312,74 @@ html.desk #deskMeets.dk-meets, html.desk #deskMeets .md-screen { max-width: none
 html.desk body.powa-app input.is-check:not(.is-bad), html.desk body.powa-app textarea.is-check:not(.is-bad) { box-shadow: inset 0 0 0 1.5px var(--warn) !important; }
 /* Two days on one date (REV-C05). */
 .dp-day-date.is-clash { color: var(--warn); }
+
+/* ---------- a session as a table (13 Dec 2026, desk.js dkOpenSession) ----------
+   Written | Lifted | e1RM | what went differently. One value a cell, numbers tabular and right-aligned; colour only
+   where a set went off (the desk's one amber for "over what you wrote", never red: red is pain). Flat: no card in
+   the dialog, hairlines between rows, the exercise's lift dot on its group row. */
+.dk-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.dk-veil.is-ses { align-items: flex-start; padding-top: 6vh; }
+.dk-modal.dk-sesm { width: min(1040px, 100%); max-height: calc(100vh - 12vh); display: flex; flex-direction: column; padding: var(--s-5) var(--s-5) var(--s-4); }
+.dk-modal.dk-sesm:focus { outline: none; }
+.dk-sesm-head { display: flex; align-items: flex-start; gap: var(--s-4); }
+.dk-sesm-id { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.dk-sesm-who, .dk-sesm-when { font-size: var(--fs-2); color: var(--text-3); }
+.dk-sesm-who { font-weight: var(--fw-2, 600); color: var(--text-2); }
+html.desk body.powa-app .dk-sesm-title { font-size: var(--fs-5); }
+.dk-sesm-nav { display: flex; align-items: center; gap: var(--s-1); }
+.dk-sesm-pos { min-width: 64px; text-align: center; font-size: var(--fs-2); color: var(--text-3); font-variant-numeric: tabular-nums; }
+.dk-sesm-sum { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-4) 0 0; font-size: var(--fs-3); font-weight: 600; color: var(--text); }
+.dk-sesm-sum > i { flex: none; width: 8px; height: 8px; border-radius: var(--r-round); background: var(--text-4); }
+.dk-sesm-sum.is-ok > i { background: var(--dk-ok); }
+.dk-sesm-sum:is(.is-off, .is-pain) > i { background: var(--dk-over-fill); box-shadow: 0 0 0 1px var(--dk-over-edge); }
+.dk-sesm-sum.is-todo > i { background: none; box-shadow: inset 0 0 0 1.5px var(--text-4); }
+.dk-sesm-sum > span:first-of-type { flex: 1; }
+.dk-sesm-of { font-weight: 500; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.dk-sesm-none { margin: var(--s-2) 0 0; font-size: var(--fs-2); color: var(--text-3); }
+.dk-sesm-words { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--s-3) var(--s-5); margin-top: var(--s-4); padding: var(--s-3) 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.dk-sesm-k { display: block; font-size: var(--fs-1); color: var(--text-3); }
+.dk-sesm-w p { margin: 2px 0 0; font-size: var(--fs-3); line-height: var(--lh-2); color: var(--text); overflow-wrap: anywhere; white-space: pre-wrap; }
+.dk-sesm-w.is-pain .dk-sesm-k { color: var(--dk-alert); }
+.dk-sesm-w.is-pain.is-resolved .dk-sesm-k { color: var(--text-3); }
+.dk-sesm-w.is-pr .dk-sesm-k { color: var(--dk-gold); }
+.dk-sesm-scroll { min-height: 0; overflow: auto; margin-top: var(--s-3); }
+.dk-sesm-tbl { width: 100%; border-collapse: collapse; font-size: var(--fs-3); font-variant-numeric: tabular-nums; }
+.dk-sesm-tbl thead th { position: sticky; top: 0; z-index: 1; background: var(--bg-1); padding: 6px 10px; font-size: var(--fs-1); font-weight: 500; color: var(--text-3); text-align: left; white-space: nowrap; }
+html.desk[data-theme="light"] .dk-sesm-tbl thead th { background: #fff; }
+.dk-sesm-tbl thead tr:first-child th { padding-bottom: 0; }
+.dk-sesm-tbl thead tr:last-child th { top: 22px; border-bottom: 1px solid var(--line); }
+.dk-sesm-tbl th.is-grp { text-align: left; color: var(--text-2); font-weight: 600; padding-left: 18px; }
+.dk-sesm-tbl .is-num { text-align: right; width: 64px; }
+.dk-sesm-tbl .is-g0 { padding-left: 18px; }
+.dk-sesm-tbl .is-set { width: 52px; text-align: left; color: var(--text-3); font-weight: 500; }
+.dk-sesm-tbl .is-note { text-align: left; }
+.dk-sesm-tbl td, .dk-sesm-tbl tbody th { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: baseline; }
+.dk-sesm-exr th { padding: 14px 10px 6px !important; text-align: left; font-size: var(--fs-4); font-weight: 600; color: var(--text); border-bottom: 1px solid var(--line); }
+.dk-sesm-exr th .dk-lift-dot { display: inline-block; margin-right: 8px; vertical-align: 1px; }
+.dk-sesm-exs { margin-left: var(--s-3); font-size: var(--fs-1); font-weight: 400; color: var(--text-3); }
+.dk-sesm-r td { color: var(--text); }
+.dk-sesm-tbl:not(.is-free) .dk-sesm-r td:nth-of-type(-n+3) { color: var(--text-3); }
+.dk-sesm-r td.is-dim { color: var(--text-4) !important; }
+.dk-sesm-r td.is-off { color: var(--dk-over); font-weight: 600; }
+.dk-sesm-r td.is-chg { font-weight: 600; }
+.dk-sesm-r td.is-state { color: var(--text-3); }
+.dk-sesm-r.is-open td, .dk-sesm-r.is-open th { color: var(--text-4); }
+.dk-sesm-r.is-extra th { color: var(--text-2); }
+.dk-sesm-r td.is-note { color: var(--text-2); font-size: var(--fs-2); }
+.dk-sesm-dot { display: inline-block; width: 6px; height: 6px; margin-right: 8px; border-radius: var(--r-round); vertical-align: 1px; background: var(--text-4); }
+.dk-sesm-dot.t-off, .dk-sesm-r.is-skip .dk-sesm-dot { background: var(--dk-over-fill); box-shadow: 0 0 0 1px var(--dk-over-edge); }
+.dk-sesm-dot.t-pr { background: var(--dk-gold); }
+.dk-sesm-tbl tbody tr.dk-sesm-r:hover td, .dk-sesm-tbl tbody tr.dk-sesm-r:hover th { background: var(--dk-hover); }
+.dk-sesm-cmt { margin-top: var(--s-3); }
+.dk-sesm-acts { align-items: center; margin-top: var(--s-4); }
+.dk-sesm-acts .dk-sp { flex: 1; }
+.dk-sess-who .dk-sess-open { margin-left: auto; flex: none; }
+button.dk-ses-row.is-open { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: var(--r-1); }
+button.dk-ses-row.is-open:hover { background: var(--dk-hover); }
+button.dk-ses-row.is-open:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 1px; }
+html.desk body.powa-app .dk-sesm-tbl th, html.desk body.powa-app .dk-sesm-tbl td { text-transform: none; letter-spacing: normal; font-family: var(--font-body); }
+html.desk body.powa-app .dk-sesm-tbl tbody th { background: none; }
+html.desk body.powa-app .dk-sesm-tbl tbody td { background: none; }
+html.desk body.powa-app .dk-sesm-tbl tbody tr.dk-sesm-r:hover > * { background: var(--dk-hover); }
+html.desk body.powa-app .dk-sesm-tbl tbody tr:last-child > * { border-bottom: 0; }
+html.desk body.powa-app .dk-sesm-tbl tbody th.is-set { font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
