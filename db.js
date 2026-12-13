@@ -329,6 +329,15 @@ function _missingCol(error, cols) {
   if (col) _raWarn('missing column ' + col + ': ' + msg.slice(0, 160), null);   // TRUTH-28: a real gap now, said
   return col;
 }
+// A listing's App Store product id refused by the database (migration-apple-programs-2026-12-13.sql), in plain words;
+// any other error as it came.
+function _appleProductErr(error) {
+  const msg = String((error && (error.message || error.details)) || '');
+  if (/apple_product_id_key|duplicate key.*apple_product_id/i.test(msg)) return new Error('Another listing already uses that Apple product id.');
+  if (/apple_product_id_check/i.test(msg)) return new Error('The Apple product id must look like com.powalifta.app.program.your-program (lower case).');
+  if (/apple_product_id/i.test(msg) && /does not exist|Could not find/i.test(msg)) return new Error('Run sql/migration-apple-programs-2026-12-13.sql first, then save the Apple product id.');
+  return error;
+}
 // A friendly Error from a PostgREST/RPC failure. Before the migration runs the
 // tables/functions don't exist — say so plainly instead of leaking SQL.
 function _clubErr(error, notReadyMsg) {
@@ -733,6 +742,8 @@ function mapDbMarketplaceProgram(r) {
     seller: r.seller === 'platform' ? 'platform' : 'coach',
     featuredLifterId: r.featured_lifter_id || null,
     lifterSharePct: r.lifter_share_pct == null ? null : Number(r.lifter_share_pct),
+    // The App Store product that sells it in the iPhone app (migration-apple-programs-2026-12-13.sql); null = not in the app.
+    appleProductId: r.apple_product_id || null,
     reference1RMs: r.reference_1rms || null,
     soldCount: r.sold_count || 0,
     createdAt: r.created_at,
@@ -763,7 +774,7 @@ function mapDbSale(r) {
     coachId: r.coach_id,
     amountCents: r.amount_cents,
     // REV-S02: only the admin's read (admin_sales) carries the fee; a coach's own sales work it out (amount - payout).
-    platformFeeCents: r.platform_fee_cents != null ? r.platform_fee_cents : Math.max(0, (Number(r.amount_cents) || 0) - (Number(r.coach_payout_cents) || 0) - (Number(r.lifter_payout_cents) || 0)),
+    platformFeeCents: r.platform_fee_cents != null ? r.platform_fee_cents : Math.max(0, (Number(r.amount_cents) || 0) - (Number(r.coach_payout_cents) || 0) - (Number(r.lifter_payout_cents) || 0) - (Number(r.store_fee_cents) || 0)),
     coachPayoutCents: r.coach_payout_cents,
     payoutStatus: r.payout_status,
     paidAt: r.paid_at,
@@ -776,6 +787,13 @@ function mapDbSale(r) {
     // REV-S07: a tester's test-mode order (no payout owed, not a sale); REV-S08: refunded (after a payout if paidAt).
     testMode: r.test_mode === true,
     refundedAt: r.refunded_at || null,
+    // Who sold it (migration-apple-programs-2026-12-13.sql): 'lemonsqueezy' | 'apple' | 'manual'. Before that file
+    // runs a sale is a web one unless the manual delivery marked it. storeFeeCents = Apple's cut (bps on the row).
+    provider: r.provider || (/^manual-/.test(String(r.ls_event_id || '')) ? 'manual' : 'lemonsqueezy'),
+    storeFeeBps: Number(r.store_fee_bps) || 0,
+    storeFeeCents: Number(r.store_fee_cents) || 0,
+    appleTransactionId: r.apple_transaction_id || null,
+    appleEnvironment: r.apple_environment || null,
     createdAt: r.created_at
   };
 }
@@ -784,11 +802,15 @@ function mapDbSale(r) {
 // runs the read goes again without them (_salesRead).
 const SALE_COLS = 'id, marketplace_program_id, buyer_id, coach_id, amount_cents, coach_payout_cents, payout_status, paid_at, ls_order_id, created_at';
 const SALE_COLS_NEW = ', seller, featured_lifter_id, test_mode, refunded_at';
-let _noSaleNewCols = false;
+// migration-apple-programs-2026-12-13.sql: who sold it and Apple's cut (granted to signed-in readers). Asked for first;
+// without that file the read goes again without them, then (before review-fixes) without SALE_COLS_NEW too.
+const SALE_COLS_APPLE = ', provider, store_fee_bps, store_fee_cents';
+let _noSaleNewCols = false, _noSaleAppleCols = false;
 async function _salesRead(name, build) {
-  for (let i = 0; i < 2; i++) {
-    const cols = SALE_COLS + (_noSaleNewCols ? '' : SALE_COLS_NEW);
+  for (let i = 0; i < 3; i++) {
+    const cols = SALE_COLS + (_noSaleNewCols ? '' : SALE_COLS_NEW) + (_noSaleNewCols || _noSaleAppleCols ? '' : SALE_COLS_APPLE);
     const res = await _readAll(name, (countOpt) => build(cols, countOpt), { order: [['created_at', false]], count: false });
+    if (res.error && !_noSaleAppleCols && !_noSaleNewCols && _missingCol(res.error, ['provider', 'store_fee_bps', 'store_fee_cents'])) { _noSaleAppleCols = true; continue; }
     if (res.error && !_noSaleNewCols && _missingCol(res.error, ['seller', 'featured_lifter_id', 'test_mode', 'refunded_at'])) { _noSaleNewCols = true; continue; }
     return res;
   }
@@ -1497,6 +1519,41 @@ const DB = {
     } catch (e) {
       return { ok: false, reason: String((e && e.message) || e) };
     }
+  },
+  // A marketplace program bought in the iPhone app (apple-programs.js): the same apple-iap function, which verifies
+  // the signed transaction and records the sale. The whole answer comes back, with the HTTP status (0 = no answer),
+  // so the app can tell a final answer from one worth retrying: { ok, kind, programId, saleId, duplicate } or
+  // { ok: false, reason, status }.
+  async appleProgramSync(signedTransaction) {
+    try {
+      const { data, error } = await sb.functions.invoke('apple-iap', { body: { signedTransaction } });
+      if (error) {
+        let reason = error.message || String(error), status = 0;
+        try {
+          if (error.context) {
+            status = Number(error.context.status) || 0;
+            if (typeof error.context.clone === 'function') {
+              const body = await error.context.clone().json();
+              if (body && (body.error || body.reason)) reason = body.error || body.reason;
+            }
+          }
+        } catch (_) { /* body wasn't JSON */ }
+        return { ok: false, reason, status };
+      }
+      if (data && data.ok) return Object.assign({ status: 200 }, data);
+      return { ok: false, reason: (data && (data.reason || data.error)) || 'sync failed', status: 200 };
+    } catch (e) {
+      return { ok: false, reason: String((e && e.message) || e), status: 0 };
+    }
+  },
+  // The published listings sold in the iPhone app: [{ id, appleProductId }]. [] before
+  // migration-apple-programs-2026-12-13.sql runs (the column is missing) or when the read fails.
+  async listAppleProgramProducts() {
+    const { data, error } = await sb.from('marketplace_programs').select('id, apple_product_id')
+      .eq('status', 'published').not('apple_product_id', 'is', null);
+    // Before the migration the column is missing: quietly nothing (the shop stays hidden, as before).
+    if (error) { if (!/apple_product_id/.test(String(error.message || ''))) console.warn('listAppleProgramProducts', error); return []; }
+    return (data || []).filter(r => r.apple_product_id).map(r => ({ id: r.id, appleProductId: r.apple_product_id }));
   },
   // A password log-in. The first one after an email confirmation also finishes the sign-up (finishSignup below):
   // the coach's invite code is claimed and the welcome email goes out.
@@ -4693,6 +4750,17 @@ const DB = {
         });
       } else if (!_tlColsMissing(tl.error)) console.warn('listAllMarketplaceProgramsAdmin train like', tl.error);
     }
+    // The App Store product of each listing (migration-apple-programs-2026-12-13.sql), read apart for the same reason;
+    // rows.appleProducts says whether the column is there (the listing form says to run the file when it isn't).
+    rows.appleProducts = false;
+    {
+      const ap = await sb.from('marketplace_programs').select('id, apple_product_id');
+      if (!ap.error) {
+        rows.appleProducts = true;
+        const by = {}; (ap.data || []).forEach(r => { by[r.id] = r.apple_product_id || null; });
+        rows.forEach(r => { r.appleProductId = by[r.id] || null; });
+      }
+    }
     // The review queue needs the payloads: the RPC hands them to an admin.
     await Promise.all(rows.map(async r => { try { r.programPayload = await _marketplacePayload(r.id); } catch (e) { r.programPayload = null; } }));
     return rows;
@@ -4885,6 +4953,7 @@ const DB = {
       updated_at: new Date().toISOString()
     };
     if (m.category) row.category = m.category;
+    if (m.appleProductId) row.apple_product_id = m.appleProductId;
     if (m.check) { row.ls_test_mode = !!m.check.testMode; row.ls_price_cents = m.check.priceCents == null ? null : Number(m.check.priceCents); }
     let { error } = await sb.from('marketplace_programs').insert(row);
     if (error && m.check && _missingCol(error, ['ls_test_mode', 'ls_price_cents'])) {
@@ -4892,7 +4961,7 @@ const DB = {
       ({ error } = await sb.from('marketplace_programs').insert(row));
     }
     if (error && row.category && _missingCol(error, ['category'])) { delete row.category; ({ error } = await sb.from('marketplace_programs').insert(row)); }
-    if (error) throw error;
+    if (error) throw _appleProductErr(error);
     return id;
   },
   // Admin: change any listing (words, price, program, lifter, share, checkout). Only the fields given are sent.
@@ -4900,7 +4969,7 @@ const DB = {
     const row = { updated_at: new Date().toISOString() };
     const map = { title: 'title', description: 'description', tier: 'tier', category: 'category', priceCents: 'price_cents', weekCount: 'week_count',
       status: 'status', programPayload: 'program_payload', featuredLifterId: 'featured_lifter_id', lifterSharePct: 'lifter_share_pct',
-      lsProductId: 'ls_product_id', lsVariantId: 'ls_variant_id', lsCheckoutUrl: 'ls_checkout_url' };
+      lsProductId: 'ls_product_id', lsVariantId: 'ls_variant_id', lsCheckoutUrl: 'ls_checkout_url', appleProductId: 'apple_product_id' };
     Object.keys(map).forEach(k => { if (p[k] !== undefined) row[map[k]] = p[k] === '' ? null : p[k]; });
     if (p.check) { row.ls_test_mode = !!p.check.testMode; row.ls_price_cents = p.check.priceCents == null ? null : Number(p.check.priceCents); }
     let { error } = await sb.from('marketplace_programs').update(row).eq('id', id);
@@ -4908,7 +4977,7 @@ const DB = {
       delete row.ls_test_mode; delete row.ls_price_cents;
       ({ error } = await sb.from('marketplace_programs').update(row).eq('id', id));
     }
-    if (error) throw error;
+    if (error) throw _appleProductErr(error);
   },
 
   // ============================================================

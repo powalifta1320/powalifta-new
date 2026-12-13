@@ -1366,6 +1366,22 @@ window.POWA_SUPPORT_KB = [
   "app": "Programs you own are under You → My programs: open one and tap **Start this program** (your old program is kept as a past block, and you can undo). Your program otherwise comes from your coach, or if you train on your own you write it yourself on the Program tab, or ask the assistant (**Ask** at the top) to draft one from your numbers."
  },
  {
+  "id": "buy-program-in-app",
+  "q": "Can I buy a program in the iPhone app? What if a purchase didn't show up?",
+  "t": [
+   "app store purchase program",
+   "ask to buy",
+   "buy in the app",
+   "paid but no program",
+   "program not in my programs",
+   "purchase pending",
+   "refund a program",
+   "restore purchases"
+  ],
+  "a": "In the iPhone app, programs that are on sale there are bought with your Apple ID: You → Browse programs, tap a program, then Buy (the price is the App Store's, in your country's currency). Apple's sheet confirms it, and the program lands in You → My programs; nothing changes in the program you run now until you tap **Start this program**. If it says it's waiting for approval (Ask to Buy), it lands once the purchase is approved. If you paid and it isn't in My programs after a few minutes, open You → Browse programs (or My programs) and tap **Restore purchases** at the bottom. On another iPhone, Restore purchases brings back programs bought with the same Apple ID, on the POWALIFTA account that bought them. Refunds for App Store purchases are handled by Apple at reportaproblem.apple.com. Still missing? Email powalifta1320@gmail.com with the date and the program's name.",
+  "app": "Programs that are on sale in the app are bought with your Apple ID: You → Browse programs, tap a program, then Buy (the price is the App Store's). Apple's sheet confirms it, and the program lands in You → My programs; your current program stays until you tap **Start this program**. Waiting for approval (Ask to Buy)? It lands once the purchase is approved. Paid and it isn't in My programs after a few minutes: tap **Restore purchases** at the bottom of Browse programs or My programs. On another iPhone, Restore purchases brings back programs bought with the same Apple ID, on the POWALIFTA account that bought them. Refunds for App Store purchases are handled by Apple at reportaproblem.apple.com."
+ },
+ {
   "id": "train-like",
   "q": "What are Train like programs, and can I buy one if I have a coach?",
   "t": [

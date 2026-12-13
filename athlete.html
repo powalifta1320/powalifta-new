@@ -372,6 +372,7 @@
 <script src="lifter-home.js"></script><!-- HOME: the lifter's desk on a laptop only (LifterHome: #tab-home, #pane-home); never on a phone or in the app -->
 <script src="lifter-side.js"></script><!-- THE SIDEBAR on a laptop: folds to a rail, opens under the pointer, the pin; Settings as a place (LifterSide); never on a phone or in the app -->
 <script src="train-like.js"></script><!-- TRAIN LIKE: featured lifters, the demo lifter, the coached note (window.TrainLike) -->
+<script src="apple-programs.js"></script><!-- APPLE PROGRAMS: in the iPhone app, listings with an App Store product, bought with Apple in-app purchase (window.ApplePrograms) -->
 <script>
 let user;
 // The full program's selected week number (survives re-renders) and its opened day ids. Up here because
@@ -869,6 +870,8 @@ bootstrap('athlete', () => {
   maybeShowPurchaseToast();
   // Badge on the Library tab if there are purchases
   updateLibraryBadge();
+  // The iPhone app: the programs sold there with Apple in-app purchase (apple-programs.js; a no-op on the web)
+  if (window.ApplePrograms) ApplePrograms.start({ onChange: _appleShopChanged });
 
   // Onboarding tour — runs once on first dashboard visit (real users only; the demo
   // showcase stays clean, no hint tooltips explaining the UI).
@@ -4456,7 +4459,7 @@ function setupWrap(card) {
   wrap.appendChild(uiList([
     uiRow({ lead: _setupTile('sky', '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'), title: 'Write my own program', sub: 'Your weeks, days and sets', chevron: true, onClick: tab('program') }),
     uiRow({ lead: _setupTile('green', '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>'), title: 'Find a coach', sub: 'Get programmed by a real coach', chevron: true, onClick: tab('coach') }),
-    inShell ? null : uiRow({ lead: _setupTile('orange', '<path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/>'), title: 'Get a ready-made plan', sub: 'Programs from coaches on the marketplace', chevron: true, onClick: tab('marketplace') })
+    (inShell && !_appleShopOn()) ? null : uiRow({ lead: _setupTile('orange', '<path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/>'), title: 'Get a ready-made plan', sub: 'Programs from coaches on the marketplace', chevron: true, onClick: tab('marketplace') })
   ]));
   return wrap;
 }
@@ -7711,8 +7714,9 @@ function renderAthleteYou() {
         { label: 'Rest and sets', value: restSettingsSummary(), onClick: (row, v) => openRestSettings(() => { v.textContent = restSettingsSummary(); }) },
         // My programs: what you own, in the app too (owning and using only: no price, no buy, no link to buy; Apple
         // 3.1.1). Browsing and buying stay web only for now (TLX-05). Shown in the app once you own something.
-        (inShell && !(Store.get().myPurchases || []).length) ? null : { label: 'My programs', value: ownedCountValue(), onClick: go('library') },
-        inShell ? null : { label: 'Browse programs', onClick: go('marketplace') }
+        (inShell && !(Store.get().myPurchases || []).length && !_appleShopOn()) ? null : { label: 'My programs', value: ownedCountValue(), onClick: go('library') },
+        // In the app only when programs are sold there with Apple in-app purchase (apple-programs.js).
+        (inShell && !_appleShopOn()) ? null : { label: 'Browse programs', onClick: go('marketplace') }
       ] },
       { title: 'Community', rows: [
         { label: 'Leaderboard', value: '…', id: 'youLbRow', onClick: async (row, v) => {
@@ -10073,9 +10077,10 @@ async function renderLibrary() {
     area.appendChild(uiEmpty({
       icon: ICONS.bar,
       title: 'No programs yet',
-      text: inShell ? 'Programs you own show up here.' : 'Programs you buy land here. The program you run now stays until you start one.',
-      primary: inShell ? null : { label: 'Browse programs', onClick: () => document.getElementById('tab-marketplace')?.click() }
+      text: (inShell && !_appleShopOn()) ? 'Programs you own show up here.' : 'Programs you buy land here. The program you run now stays until you start one.',
+      primary: (inShell && !_appleShopOn()) ? null : { label: 'Browse programs', onClick: () => document.getElementById('tab-marketplace')?.click() }
     }));
+    if (inShell && _appleShopOn()) area.appendChild(_appleRestoreEl());
     return;
   }
   if (window.TrainLike) await TrainLike.loadLifters();
@@ -10095,8 +10100,32 @@ async function renderLibrary() {
     row.dataset.owned = p.marketplaceProgramId;
     return row;
   })));
+  if (inShell && _appleShopOn()) area.appendChild(_appleRestoreEl());
 }
 window.renderLibrary = renderLibrary;
+
+// ---- The iPhone app's shop (apple-programs.js): on only when a listing has an App Store product Apple priced ----
+// The real iPhone app: html.native without web-demo (a phone-width ?demo=1 on the website borrows the app's layout).
+function _inRealApp() { const c = document.documentElement.classList; return c.contains('native') && !c.contains('web-demo'); }
+function _appleShopOn() { return !!(window.ApplePrograms && ApplePrograms.on && _inRealApp()); }
+// Apple asks every app that sells one-off purchases for a way to restore them: a quiet line under the list.
+function _appleRestoreEl() {
+  const wrap = el('div', { class: 'mp-apple-restore' });
+  const b = el('button', { class: 'ui-text-btn', type: 'button', id: 'mpAppleRestore' }, 'Restore purchases');
+  b.addEventListener('click', () => ApplePrograms.restore(b));
+  wrap.appendChild(b);
+  return wrap;
+}
+// Prices came back (or a purchase landed while the app was open): redraw what is on screen.
+function _appleShopChanged() {
+  const shown = (id) => { const pane = document.getElementById('pane-' + id); return !!(pane && !pane.classList.contains('hidden')); };
+  try {
+    if (shown('you') && typeof renderAthleteYou === 'function') renderAthleteYou();
+    if (shown('library')) renderLibrary();
+    if (shown('marketplace')) renderMarketplaceList();
+  } catch (e) { console.warn('apple shop redraw', e); }
+}
+window._appleShopChanged = _appleShopChanged;
 
 // Adds a small numeric badge to the Library tab so unclaimed purchases are visible
 function updateLibraryBadge() {
@@ -10192,7 +10221,11 @@ function renderMarketplaceList() {
   const cat = document.getElementById('mpCategory')?.value || '';
   const purchased = new Set(_ownedSales().map(p => p.marketplaceProgramId));
 
-  const all = (_marketplaceCache || []).filter(p => p.status === 'published');
+  const inShell = document.documentElement.classList.contains('native');
+  const inApp = _inRealApp();
+  let all = (_marketplaceCache || []).filter(p => p.status === 'published');
+  // The iPhone app shows only the listings sold there with Apple in-app purchase, at the App Store's price.
+  if (inApp) all = window.ApplePrograms ? ApplePrograms.visible(all) : [];
   let progs = all;
   if (cat) progs = progs.filter(p => p.tier === cat);
   if (search) progs = progs.filter(p => p.title.toLowerCase().includes(search) || (p.description || '').toLowerCase().includes(search));
@@ -10226,9 +10259,10 @@ function renderMarketplaceList() {
     card.appendChild(el('div', { class: 'flex-between mb-8', style: 'gap: 8px;' },
       el('span', { class: 'tpl-name' }, p.title),
       owned ? el('span', { class: 'badge badge-green' }, 'Owned')
-            // Apple 3.1.1: no price badge inside the shell (tab is hidden there anyway).
-            : document.documentElement.classList.contains('native')
-              ? el('span', { class: 'badge' }, 'Program')
+            // In the app the App Store's own localized price (apple-programs.js), never ours (Apple 3.1.1).
+            : inApp
+              ? el('span', { class: 'badge', 'data-apple-price': '1' }, (window.ApplePrograms && ApplePrograms.priceOf(p)) || 'Program')
+              : inShell ? el('span', { class: 'badge' }, 'Program')
               : el('span', { class: 'badge' }, '$' + (p.priceCents / 100).toFixed(2))
     ));
     const by = window.TrainLike ? TrainLike.byHtml(p, true) : null;
@@ -10257,6 +10291,7 @@ function renderMarketplaceList() {
     area.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   if (mktPager) area.appendChild(mktPager);
+  if (_appleShopOn()) area.appendChild(_appleRestoreEl());
 }
 
 function openMarketplaceDetail(programId) {
@@ -10326,6 +10361,21 @@ function openMarketplaceDetail(programId) {
       actions.appendChild(startBtn);
     }
     actions.appendChild(el('div', { class: 'badge badge-green', style: 'align-self: center; padding: 6px 12px;' }, 'Owned'));
+  } else if (_inRealApp()) {
+    // The iPhone app: Apple in-app purchase at the App Store's own price (apple-programs.js), Apple's sheet, then
+    // "You own it". Never a web price, a checkout or a link out (Apple 3.1.1 / 3.1.3).
+    const price = window.ApplePrograms && ApplePrograms.priceOf(p);
+    if (!price) actions.appendChild(el('div', { class: 'dim' }, 'Not on sale in the app right now.'));
+    else {
+      const buyBtn = el('button', { class: 'btn btn-primary btn-lg btn-block', id: 'mpAppleBuyBtn', type: 'button' }, 'Buy for ' + price);
+      buyBtn.addEventListener('click', () => ApplePrograms.buy(p, buyBtn, { onOwned: (lp, out) => {
+        closeModal('mpDetailModal');
+        renderMarketplaceList();
+        if (out.kind === 'owned') openOwnedSheet(lp, { id: lp.id, greeting: true });
+      } }));
+      actions.appendChild(buyBtn);
+      actions.appendChild(el('p', { class: 'faded text-xs mp-apple-fine' }, 'One-time purchase with your Apple ID. No subscription.'));
+    }
   } else if (p.demo || (window._demoMode && !p.lsCheckoutUrl)) {
     // The demo: owning it is shown, nothing is charged (a made-up sale, in memory only).
     const buyBtn = el('button', { class: 'btn btn-primary btn-lg', id: 'mpBuyBtn' }, 'Buy for $' + (p.priceCents / 100).toFixed(2) + ' (demo)');

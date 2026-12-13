@@ -191,7 +191,7 @@
     </section>
 
     <section data-pane="payouts" class="hidden">
-      <div class="dash-header"><div><h2>Payouts</h2><p class="dim text-sm">Coaches keep 80% per sale. Pay them out monthly via Wise / Stripe / bank, then mark sales as paid here.</p></div></div>
+      <div class="dash-header"><div><h2>Payouts</h2><p class="dim text-sm">Coaches keep 80% per sale (of what is left after Apple's cut for a sale in the iPhone app). Pay them out monthly via Wise / Stripe / bank, then mark sales as paid here.</p></div></div>
       <div id="payoutsArea"></div>
     </section>
 
@@ -1575,7 +1575,8 @@ function renderAdminMarketplace() {
     // Existing LS info (when published)
     if (p.status === 'published') {
       card.appendChild(el('div', { class: 'mono text-xs faded', style: 'background: var(--bg-2); padding: 8px 12px; border-radius: 6px; margin: 10px 0; word-break: break-all;' },
-        'LS product: ' + (p.lsProductId || '–') + ' · variant: ' + (p.lsVariantId || '–') + ' · URL: ' + (p.lsCheckoutUrl || '–')
+        'LS product: ' + (p.lsProductId || '–') + ' · variant: ' + (p.lsVariantId || '–') + ' · URL: ' + (p.lsCheckoutUrl || '–') +
+        ' · iPhone app: ' + (p.appleProductId || 'not sold there')
       ));
     }
 
@@ -1860,6 +1861,9 @@ function renderAdminPayouts() {
     + recover.reduce((sum, s) => sum + AdminTL.owed(s), 0);
   const totalRecover = recover.reduce((sum, s) => sum + AdminTL.owed(s), 0);
   const totalPlatform = liveSales.reduce((sum, s) => sum + s.platformFeeCents, 0);
+  // App Store sales: what Apple kept (the coach's or lifter's amount above is already after it).
+  const appleSales = liveSales.filter(s => s.provider === 'apple');
+  const totalApple = appleSales.reduce((sum, s) => sum + (Number(s.storeFeeCents) || 0), 0);
 
   const tiles = el('div', { class: 'stat-grid' });
   [
@@ -1867,7 +1871,8 @@ function renderAdminPayouts() {
     { label: 'Lifetime paid',    val: '$' + (totalPaid / 100).toFixed(2) },
     { label: 'POWALIFTA fees',   val: '$' + (totalPlatform / 100).toFixed(2) },
     { label: 'Total sales',      val: String(sales.filter(s => !s.testMode).length) }
-  ].concat(recover.length ? [{ label: 'Refunded after payout: to recover', val: '$' + (totalRecover / 100).toFixed(2) }] : []).forEach(t => {
+  ].concat(appleSales.length ? [{ label: 'Kept by Apple (' + appleSales.length + ' App Store sale' + (appleSales.length === 1 ? '' : 's') + ')', val: '$' + (totalApple / 100).toFixed(2) }] : [])
+   .concat(recover.length ? [{ label: 'Refunded after payout: to recover', val: '$' + (totalRecover / 100).toFixed(2) }] : []).forEach(t => {
     const tile = el('div', { class: 'stat-tile' + (t.feat ? ' featured' : '') });
     tile.appendChild(el('div', { class: 'stat-label' }, t.label));
     tile.appendChild(el('div', { class: 'stat-value' }, t.val));
@@ -1918,7 +1923,9 @@ function renderAdminPayouts() {
       row.appendChild(cb);
       row.appendChild(el('div', { style: 'flex:1; min-width:0;' },
         el('div', { class: 'fw-700 text-sm' }, program ? program.title : '(program deleted)'),
-        el('div', { class: 'faded text-xs' }, fmtDate(s.createdAt ? s.createdAt.slice(0, 10) : '') + ' · order ' + (s.lsOrderId || '–'))
+        // Where it was sold (Lemon Squeezy, the App Store with Apple's cut, or by hand); the amount on the right is
+        // what is owed, already after Apple's cut for an App Store sale (migration-apple-programs-2026-12-13.sql).
+        el('div', { class: 'faded text-xs', 'data-provider': s.provider || 'lemonsqueezy' }, fmtDate(s.createdAt ? s.createdAt.slice(0, 10) : '') + ' · ' + AdminTL.providerLabel(s))
       ));
       row.appendChild(el('div', { class: 'mono fw-700' }, '$' + (AdminTL.owed(s) / 100).toFixed(2)));
       list.appendChild(row);

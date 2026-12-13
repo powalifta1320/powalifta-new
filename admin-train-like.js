@@ -242,9 +242,11 @@
         const cents = Math.round(Number(price.value) * 100) || 0;
         const sp = TrainLike.saleSplit(cents, platform ? { seller: 'platform', lifterSharePct: share && share.value !== '' ? Number(share.value) : null } : { seller: 'coach' });
         const l = lifterSel ? A.lifterById(lifterSel.value) : null;
+        const ap = sp ? A.appleSplit(cents, platform ? { seller: 'platform', lifterSharePct: share && share.value !== '' ? Number(share.value) : null } : { seller: 'coach' }, 3000) : null;
         pay.textContent = !cents ? 'Set a price to see the split.' : !sp ? 'Type the lifter\'s share to see the split.'
-          : platform ? 'Each sale at ' + money(cents) + ': ' + money(sp.lifterPayoutCents) + ' to ' + (l ? l.name : 'the lifter') + ', ' + money(sp.platformFeeCents) + ' to POWALIFTA (before Lemon Squeezy\'s fee).'
-          : 'Each sale at ' + money(cents) + ': ' + money(sp.coachPayoutCents) + ' to the coach (80%), ' + money(sp.platformFeeCents) + ' to POWALIFTA.';
+          : (platform ? 'Each sale at ' + money(cents) + ': ' + money(sp.lifterPayoutCents) + ' to ' + (l ? l.name : 'the lifter') + ', ' + money(sp.platformFeeCents) + ' to POWALIFTA (before Lemon Squeezy\'s fee).'
+            : 'Each sale at ' + money(cents) + ': ' + money(sp.coachPayoutCents) + ' to the coach (80%), ' + money(sp.platformFeeCents) + ' to POWALIFTA.')
+            + (ap ? ' In the iPhone app Apple keeps its cut first: at 30%, ' + money(ap.storeFeeCents) + ' to Apple and ' + money(platform ? ap.lifterPayoutCents : ap.coachPayoutCents) + ' to ' + (platform ? (l ? l.name : 'the lifter') : 'the coach') + ' (15% on the Small Business Program).' : '');
       }
       price.addEventListener('input', paySay); if (share) share.addEventListener('input', paySay); paySay();
       // the checkout (as the Approve form)
@@ -258,6 +260,18 @@
       ck.appendChild(live.wrap);
       ck.appendChild(field('Checkout price (USD cents, as Lemon Squeezy shows it)', ckPrice));
       m.appendChild(ck);
+      // The iPhone app (Apple in-app purchase, migration-apple-programs-2026-12-13.sql): the listing sells there only
+      // with an App Store product id; the app shows Apple's own price for it, never this one.
+      const ap = el('div', { style: 'padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-md);margin:4px 0 12px' });
+      ap.appendChild(el('div', { class: 'fw-700 mb-8' }, 'iPhone app (Apple in-app purchase)'));
+      const appleReady = (cache.marketplace || {}).appleProducts !== false;
+      const apple = input(p ? p.appleProductId : '', { id: 'tlAppleProduct', autocomplete: 'off', spellcheck: 'false', autocapitalize: 'off', maxlength: '100',
+        placeholder: 'com.powalifta.app.program.' + (slugify(p ? p.title : '') || 'your-program') });
+      if (!appleReady) apple.disabled = true;
+      ap.appendChild(field('Apple product id', apple, appleReady
+        ? 'Pattern: com.powalifta.app.program.<slug>. Make it in App Store Connect first (a non-consumable, Family Sharing off, priced near this listing). Empty = not sold in the app.'
+        : 'Run sql/migration-apple-programs-2026-12-13.sql first.'));
+      m.appendChild(ap);
       const status = el('select', {}); [['pending_review', 'Not on sale yet (draft)'], ['published', 'On sale'], ['unpublished', 'Hidden']].forEach(([v, t]) => status.appendChild(el('option', { value: v }, t)));
       status.value = p ? (p.status === 'rejected' ? 'unpublished' : p.status) : 'pending_review';
       m.appendChild(field('Status', status));
@@ -293,6 +307,9 @@
           const cp = ckPrice.value.trim() === '' ? null : Math.round(Number(ckPrice.value));
           if (cp != null && !(cp > 0)) return toast('Checkout price is a whole number of cents, like 4900.');
           rec.check = { testMode: !live.box.checked, priceCents: cp };
+          const apId = apple.value.trim();
+          if (apId && !A.APPLE_PRODUCT_RE.test(apId)) return toast('The Apple product id must look like com.powalifta.app.program.your-program (lower case).');
+          if ((apId || null) !== ((p && p.appleProductId) || null)) rec.appleProductId = apId || null;   // sent only when changed
           rec.status = status.value;
           if (!p && !rec.programPayload) return toast('Choose or paste the program.');
           save.disabled = true; save.textContent = 'Saving…';
@@ -330,6 +347,31 @@
     if (p.seller !== 'platform') return null;
     const l = A.lifterById(p.featuredLifterId);
     return 'Train like · ' + (l ? l.name : 'a lifter') + ' · their share ' + (p.lifterSharePct != null ? p.lifterSharePct + '%' : 'not set');
+  };
+
+  // The iPhone app (migration-apple-programs-2026-12-13.sql). The product id shape the database accepts, and the split
+  // of an App Store sale: Apple's cut first (bps; the server's APPLE_COMMISSION_PCT decides the real one and stores it
+  // on the sale), then the web's split of the rest. The same rule as supabase/functions/_shared/apple-programs.ts
+  // appleSaleSplit (test/apple-programs-ui.test.mjs checks they agree).
+  A.APPLE_PRODUCT_RE = /^com\.powalifta\.app\.program\.[a-z0-9]+([._-][a-z0-9]+)*$/;
+  A.appleSplit = function (totalCents, program, feeBps) {
+    const total = Math.max(0, Math.round(Number(totalCents) || 0));
+    const bps = Number.isFinite(Number(feeBps)) && Number(feeBps) >= 0 && Number(feeBps) <= 10000 ? Math.round(Number(feeBps)) : 3000;
+    const storeFee = Math.round(total * bps / 10000), net = total - storeFee;
+    if (program && program.seller === 'platform') {
+      const pct = program.lifterSharePct != null ? program.lifterSharePct : program.lifter_share_pct;
+      if (pct === null || pct === undefined || pct === '' || !Number.isFinite(Number(pct)) || Number(pct) < 0 || Number(pct) > 100) return null;
+      const lifter = Math.round(net * Number(pct) / 100);
+      return { storeFeeBps: bps, storeFeeCents: storeFee, platformFeeCents: net - lifter, coachPayoutCents: 0, lifterPayoutCents: lifter };
+    }
+    const fee = Math.round(net * 2000 / 10000);
+    return { storeFeeBps: bps, storeFeeCents: storeFee, platformFeeCents: fee, coachPayoutCents: net - fee, lifterPayoutCents: 0 };
+  };
+  // Payouts: where a sale came from, in words ("App Store, Apple kept $15.00 (30%)").
+  A.providerLabel = function (s) {
+    if (s.provider === 'apple') return 'App Store' + (s.testMode ? ' (test)' : '') + (s.storeFeeCents ? ', Apple kept ' + money(s.storeFeeCents) + ' (' + (s.storeFeeBps / 100) + '%)' : '');
+    if (s.provider === 'manual') return 'Delivered by hand' + (s.lsOrderId ? ' · order ' + s.lsOrderId : '');
+    return 'Lemon Squeezy · order ' + (s.lsOrderId || '–');
   };
 
   // Payouts: who a sale is owed to. A platform sale: its lifter (lifterPayoutCents); a coach sale: the coach.

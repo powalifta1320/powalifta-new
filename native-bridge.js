@@ -333,6 +333,44 @@
       if (!isNative || !P) return [];
       try { return (await P.getEntitlements()).entitlements || []; } catch (e) { return []; }
     },
+    // ---- Marketplace programs (StoreKitPlugin's program methods; apple-programs.js) ----------------------
+    // Old shells without these methods answer like the web: nothing to sell, nothing owned.
+    // The App Store's answer for the program products asked for: { products: [{ id, displayPrice, price }], error? }.
+    iapProgramProducts: async function (ids) {
+      var P = plugins().PowaIAP;
+      if (!isNative || !P || typeof P.getProgramProducts !== 'function') return { products: [], error: 'unavailable' };
+      try {
+        var r = (await P.getProgramProducts({ productIds: ids || [] })) || {};
+        r.products = r.products || [];
+        return r;
+      } catch (e) { return { products: [], error: String(e && e.message || e) }; }
+    },
+    // { state: 'purchased', jws, productId, transactionId } | cancelled | pending | { state: 'error', message } | unavailable
+    iapPurchaseProgram: async function (productId, uid) {
+      var P = plugins().PowaIAP;
+      if (!isNative || !P || typeof P.purchaseProgram !== 'function') return { state: 'unavailable' };
+      try { return await P.purchaseProgram({ productId: productId, appAccountToken: uid }); }
+      catch (e) { return { state: 'error', message: String(e && e.message || e) }; }
+    },
+    // Finish a program transaction once the server has recorded it. True when one was finished.
+    iapFinishProgram: async function (transactionId) {
+      var P = plugins().PowaIAP;
+      if (!isNative || !P || typeof P.finishProgramTransaction !== 'function' || !transactionId) return false;
+      try { return !!((await P.finishProgramTransaction({ transactionId: String(transactionId) })) || {}).finished; } catch (e) { return false; }
+    },
+    // The programs this Apple ID owns: { entitlements: [{ productId, jws, transactionId }], synced, syncError }.
+    // restore = true syncs with the App Store first (Restore purchases; it may ask for the Apple ID password).
+    iapProgramEntitlements: async function (restore) {
+      var P = plugins().PowaIAP;
+      var fn = P && (restore ? P.restorePrograms : P.getProgramEntitlements);
+      if (!isNative || !P || typeof fn !== 'function') return { entitlements: [], synced: false, syncError: 'unavailable' };
+      try {
+        var r = (await fn.call(P)) || {};
+        r.entitlements = r.entitlements || [];
+        if (r.synced === undefined) r.synced = true;
+        return r;
+      } catch (e) { return { entitlements: [], synced: false, syncError: String(e && e.message || e) }; }
+    },
     // Apple's manage-subscriptions sheet inside the app (iOS 15+). True once it has
     // been shown and closed; false on builds without it (the caller opens the
     // App Store's subscriptions page instead).
