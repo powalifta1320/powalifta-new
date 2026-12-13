@@ -4,7 +4,8 @@
    got 3x5 at 155 kg. So when a template is applied (coach.html applyTemplateToLifters):
    - with the maxes it was written for (payload.reference1RMs, kept by saveProgramAsTemplate) and the
      lifter's own max, each load is scaled by lifter max / written-for max, rounded to a loadable weight.
-     Accessories follow the average of the main lifts' ratios (they have no max of their own);
+     Accessories keep the kilos the coach wrote (D22, owner 13 Dec 2026: "accessories stay as written"): a row
+     or a press is picked by feel and the gym's dumbbells, not by a squat max. Only the main lifts and their variants scale;
    - without them, the coach chooses: clear the loads (reps and RPE stay) or keep the kilos as written;
    - % sets are worked out afterwards from the lifter's max (applyPctLoads), as before;
    - every load over the lifter's estimated max is flagged before anything is saved.
@@ -34,27 +35,37 @@
     return out;
   }
 
-  // Does the block carry any load written in kilos (not a % the lifter's max works out)?
+  // Does the block carry a main-lift load written in kilos (not a % the lifter's max works out)? Accessories don't
+  // count: their kilos stay as written whatever the coach picks (D22), so they never need the clear/keep question.
   function hasKgLoads(weeks) {
     return (weeks || []).some(function (w) { return (w.days || []).some(function (d) { return (d.exercises || []).some(function (e) {
-      return (e.sets || []).some(function (s) { return num(s.weight) > 0 && (s.pct == null || s.pct === ''); });
+      return isMain(e.lift) && (e.sets || []).some(function (s) { return num(s.weight) > 0 && (s.pct == null || s.pct === ''); });
+    }); }); });
+  }
+
+  // Does the block carry an accessory (not squat, bench or deadlift) with kilos written? The review says they stay.
+  function hasAccKg(weeks) {
+    return (weeks || []).some(function (w) { return (w.days || []).some(function (d) { return (d.exercises || []).some(function (e) {
+      return !isMain(e.lift) && (e.sets || []).some(function (s) { return num(s.weight) > 0; });
     }); }); });
   }
 
   // Fit the block's loads in place. opts: { ref, max, fallback: 'clear' | 'keep', round(kg) → kg, barKg }.
-  // A lift with a ratio is scaled; one without follows fallback (default 'clear'). % sets are left for
-  // applyPctLoads, except with no lifter max for that lift (their kilos were someone else's): fallback.
-  // → { scaled, cleared, kept } (counts of sets)
+  // A main lift (or its variant) with a ratio is scaled; one without follows fallback (default 'clear'). % sets are
+  // left for applyPctLoads, except with no lifter max for that lift (their kilos were someone else's): fallback.
+  // An accessory's kilos are copied exactly, whatever the ratios or the fallback (D22).
+  // → { scaled, cleared, kept, accKept } (counts of sets; accKept: accessory sets with kilos, left as written)
   function fit(weeks, opts) {
     opts = opts || {};
     var rt = ratios(opts.ref, opts.max);
     var fallback = opts.fallback === 'keep' ? 'keep' : 'clear';
     var round = typeof opts.round === 'function' ? opts.round : function (kg) { return Math.round(kg / 2.5) * 2.5; };
     var bar = num(opts.barKg) > 0 ? num(opts.barKg) : 20;
-    var out = { scaled: 0, cleared: 0, kept: 0 };
+    var out = { scaled: 0, cleared: 0, kept: 0, accKept: 0 };
     (weeks || []).forEach(function (w) { (w.days || []).forEach(function (d) { (d.exercises || []).forEach(function (e) {
       var main = isMain(e.lift);
-      var r = main ? rt[e.lift] : rt.other;
+      if (!main) { (e.sets || []).forEach(function (s) { if (!s.completed && num(s.weight) > 0) out.accKept++; }); return; }   // D22: as written
+      var r = rt[e.lift];
       var hasMax = main && opts.max && num(opts.max[e.lift]) > 0;
       (e.sets || []).forEach(function (s) {
         if (s.completed || !(num(s.weight) > 0)) return;
@@ -110,7 +121,7 @@
     return out;
   }
 
-  var api = { refMaxes: refMaxes, ratios: ratios, hasKgLoads: hasKgLoads, fit: fit, changes: changes, overMax: overMax };
+  var api = { refMaxes: refMaxes, ratios: ratios, hasKgLoads: hasKgLoads, hasAccKg: hasAccKg, fit: fit, changes: changes, overMax: overMax };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (root) root.TemplateFit = api;
 })(typeof window !== 'undefined' ? window : (typeof globalThis !== 'undefined' ? globalThis : this));

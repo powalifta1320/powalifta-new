@@ -5348,6 +5348,10 @@ function openTemplateReview(tpl, ids, opts) {
   const invited = ids.length === 1 && isInviteAid(ids[0]);   // WIDE-C05: kept on the invite, nothing is sent
   const desk = typeof isDesk === 'function' && isDesk();
   let reviews = [];
+  let accLine = null;
+  // D22 (owner, 13 Dec 2026): only squat, bench, deadlift and their variants are worked out; accessories keep the
+  // kilos as written. Said in one plain line, under the lead.
+  try { if (!ai && TemplateFit.hasAccKg && TemplateFit.hasAccKg(tpl.payload.weeks)) accLine = el('p', { class: 'tf-acc ' + (desk ? 'ds-pv-sub' : 'ui-sheet-sub') }, 'Accessories keep the kilos you wrote. Only squat, bench, deadlift and their variants are worked out for ' + (ids.length === 1 ? who : 'each lifter') + '.'); } catch (e) { accLine = null; }
   // WALK2-F4: the block starts on a date (default the coming Monday), so its weeks have dates and any day can be put on
   // one. The coach can change it here; nothing is sent before Send.
   let startsOn = nextMondayISO(todayISO());
@@ -5443,6 +5447,7 @@ function openTemplateReview(tpl, ids, opts) {
     const box = el('div', { class: 'dk-modal rb-modal tf-modal cl-root', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tfTitle' });
     box.appendChild(el('h2', { class: 'dk-modal-title', id: 'tfTitle' }, title));
     box.appendChild(lead);
+    if (accLine) box.appendChild(accLine);
     box.appendChild(body);
     const row = el('div', { class: 'dk-modal-actions' });
     const close = () => { document.removeEventListener('keydown', onKey, true); veil.remove(); setTimeout(() => done(false), 0); };
@@ -5460,6 +5465,7 @@ function openTemplateReview(tpl, ids, opts) {
   } else {
     uiSheet(title, (sheet, close) => {
       sheet.appendChild(lead);
+      if (accLine) sheet.appendChild(accLine);
       sheet.appendChild(body);
       const go = el('button', { type: 'button', class: 'btn btn-primary btn-lg btn-block rb-go' }, goLabel);
       go.addEventListener('click', () => { if (blocked()) return; close(); send(); });

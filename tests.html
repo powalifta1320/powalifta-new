@@ -13503,9 +13503,9 @@ group('a template fitted to the lifter (coach-template-fit.js, WIDE-C01)');
     eq(ex[1].sets[0].weight, 40); eq(ex[1].sets[0].weightHi, 40 < R(105 * 55 / 140) ? R(105 * 55 / 140) : undefined);
     eq(ex[2].sets[0].weight, 32.5, 'a variant scales by its lift');
     eq(ex[3].sets[0].weight, 130, 'a % set waits for applyPctLoads (the lifter has a squat max)');
-    eq(ex[4].sets[0].weight, R(60 * ((91 / 215 + 55 / 140 + 114 / 260) / 3)), 'an accessory follows the main lifts\' average');
+    eq(ex[4].sets[0].weight, 60, 'D22: an accessory keeps the kilos the coach wrote');
     eq(ex[5].sets[0].weight, 0, 'nothing to scale stays nothing');
-    eq(r.scaled, 6); eq(r.cleared, 0);
+    eq(r.scaled, 5); eq(r.cleared, 0); eq(r.accKept, 1);
   });
   test('reps, RPE and set fields are never touched; a logged set is never rescaled', () => {
     const w = block();
@@ -13522,6 +13522,20 @@ group('a template fitted to the lifter (coach-template-fit.js, WIDE-C01)');
     const b = block(); const rb = TF.fit(b, { ref: null, max: HANNAH, fallback: 'keep', round: R });
     eq(b[0].days[0].exercises[0].sets[0].weight, 155); assert(rb.kept >= 5 && rb.scaled === 0, JSON.stringify(rb));
     eq(TF.fit(block(), { ref: null, max: HANNAH, round: R }).scaled, 0, 'the default is clear');
+  });
+  test('D22: accessories stay as written whatever the ratios or the choice; main lifts and their variants still scale', () => {
+    const heavy = { squat: 300, bench: 200, deadlift: 340 };
+    for (const o of [{ ref: REF, max: HANNAH }, { ref: REF, max: heavy }, { ref: null, max: HANNAH, fallback: 'clear' }, { ref: null, max: HANNAH, fallback: 'keep' }]) {
+      const w = block(); w[0].days[0].exercises[4].sets[0].weightHi = 65;
+      TF.fit(w, Object.assign({ round: R }, o));
+      const acc = w[0].days[0].exercises[4].sets[0];
+      eq(acc.weight, 60, JSON.stringify(o)); eq(acc.weightHi, 65, 'a range stays too');
+    }
+    const w = block(); TF.fit(w, { ref: REF, max: heavy, round: R });
+    eq(w[0].days[0].exercises[2].sets[0].weight, R(85 * 200 / 140), 'close-grip bench (a variant) scales by bench');
+    eq(TF.hasAccKg(block()), true);
+    eq(TF.hasKgLoads([{ days: [{ exercises: [{ lift: 'other', exerciseName: 'Row', sets: [S(60, 10, 8)] }] }] }]), false, 'accessory kilos alone never ask clear or keep');
+    eq(TF.hasAccKg([{ days: [{ exercises: [{ lift: 'squat', sets: [S(100, 5, 8)] }] }] }]), false);
   });
   test('a lift the template has no reference for follows the choice; the others still scale', () => {
     const w = block();
