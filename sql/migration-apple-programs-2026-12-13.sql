@@ -14,8 +14,9 @@
 --      Only an admin (or the service role) sets or changes it: a coach can't point their listing at a product the
 --      owner made for another listing (mp_guard_apple_product).
 --   2. program_sales: provider ('lemonsqueezy' | 'apple' | 'manual'; old manual deliveries are back-filled),
---      apple_transaction_id (unique: one Apple transaction is one sale, however often it is sent),
---      apple_original_transaction_id, apple_environment, apple_currency + apple_price_milli (what Apple charged, in the
+--      apple_transaction_id (unique: Apple's ORIGINAL transaction id of the purchase, which a non-consumable keeps on
+--      every device, every restore and every re-download, so one purchase is one sale however often it is sent; the
+--      refund notification carries the same id), apple_environment, apple_currency + apple_price_milli (what Apple charged, in the
 --      storefront's currency, for reconciling with App Store Connect), and Apple's cut as a RATE ON THE ROW:
 --      store_fee_bps (3000 = 30 %, 1500 = 15 % on the Small Business Program) and store_fee_cents. On an Apple sale
 --      amount_cents = store_fee_cents + platform_fee_cents + coach_payout_cents + lifter_payout_cents: the coach's 80 %
@@ -84,7 +85,6 @@ create trigger mp_guard_apple_product_trig
 -- 2. The sale: who sold it, Apple's ids, Apple's cut -------------------------------------------------------------
 alter table public.program_sales add column if not exists provider text not null default 'lemonsqueezy';
 alter table public.program_sales add column if not exists apple_transaction_id text;
-alter table public.program_sales add column if not exists apple_original_transaction_id text;
 alter table public.program_sales add column if not exists apple_environment text;
 alter table public.program_sales add column if not exists apple_currency text;
 alter table public.program_sales add column if not exists apple_price_milli bigint;
@@ -109,7 +109,6 @@ begin
 end $$;
 -- Manual deliveries (admin, Deliver manually) were recorded with an ls_event_id of manual-...: say so.
 update public.program_sales set provider = 'manual' where provider = 'lemonsqueezy' and ls_event_id like 'manual-%';
-create index if not exists program_sales_apple_original_idx on public.program_sales (apple_original_transaction_id);
 
 -- Signed-in reads, column by column (REV-S02's allow-list plus the three new public ones). The Apple ids, the
 -- environment and the price are not on it: the admin reads them through admin_sales().
@@ -127,7 +126,7 @@ begin
 end $$;
 
 -- 3. Record an Apple sale (apple-iap, after Apple's signature, the bundle, the product and the account are checked) -
--- p: { buyer_id, listing_id, product_id, transaction_id, original_transaction_id, environment, currency, price_milli,
+-- p: { buyer_id, listing_id, product_id, transaction_id (Apple's original transaction id), environment, currency, price_milli,
 --      amount_cents, store_fee_bps, store_fee_cents, platform_fee_cents, coach_payout_cents, lifter_payout_cents,
 --      test_mode }
 -- → { status: 'recorded' | 'duplicate' | 'not_on_sale', sale_id?, cancelled?, buyer_id? }
@@ -173,10 +172,10 @@ begin
   end if;
   insert into public.program_sales (marketplace_program_id, buyer_id, coach_id, amount_cents, platform_fee_cents, coach_payout_cents,
       lifter_payout_cents, seller, featured_lifter_id, payout_status, test_mode, provider, apple_transaction_id,
-      apple_original_transaction_id, apple_environment, apple_currency, apple_price_milli, store_fee_bps, store_fee_cents)
+      apple_environment, apple_currency, apple_price_milli, store_fee_bps, store_fee_cents)
     values (v_l.id, v_buyer, v_l.coach_id, v_amount, v_plat, v_coach, v_lifter, coalesce(v_l.seller, 'coach'),
       case when v_l.seller = 'platform' then v_l.featured_lifter_id end, 'pending', v_test, 'apple', v_txn,
-      nullif(btrim(p->>'original_transaction_id'), ''), left(nullif(btrim(p->>'environment'), ''), 40),
+      left(nullif(btrim(p->>'environment'), ''), 40),
       left(nullif(btrim(p->>'currency'), ''), 8), nullif(p->>'price_milli', '')::bigint,
       coalesce((p->>'store_fee_bps')::integer, 0), v_fee)
     on conflict (apple_transaction_id) do nothing

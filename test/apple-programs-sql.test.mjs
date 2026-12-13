@@ -95,7 +95,7 @@ ok(!x.err && x.n === 1, 'the service role may set one too (dots and dashes allow
 
 // ---- recording a sale: the service role only, once per transaction
 const sale = (o) => JSON.stringify(Object.assign({ buyer_id: BUYER, listing_id: MP, product_id: 'com.powalifta.app.program.peaking-block', transaction_id: '2000000111',
-  original_transaction_id: '2000000111', environment: 'Production', currency: 'USD', price_milli: 49990, amount_cents: 4999, store_fee_bps: 3000,
+  environment: 'Production', currency: 'USD', price_milli: 49990, amount_cents: 4999, store_fee_bps: 3000,
   store_fee_cents: 1500, platform_fee_cents: 700, coach_payout_cents: 2799, lifter_payout_cents: 0 }, o || {}));
 const REC = `select public.apple_program_sale_record($1::jsonb) as r`;
 for (const who of [null, BUYER, COACH, ADMIN]) {
@@ -155,7 +155,7 @@ x = await as(db, BUYER, `select ${SALE_COLS} from public.program_sales`);
 ok(!x.err && x.rows.length === 3 && x.rows.every(r => r.buyer_id === BUYER && r.provider === 'apple'), 'the buyer reads their own sales with provider and fee (the app\'s columns): ' + (x.err || x.rows.length));
 x = await as(db, COACH, `select ${SALE_COLS} from public.program_sales`);
 ok(!x.err && x.rows.filter(r => r.provider === 'apple').length === 2, 'the coach reads their Apple sales (net of Apple\'s cut): ' + (x.err || x.rows.length));
-for (const col of ['apple_transaction_id', 'apple_original_transaction_id', 'apple_environment', 'apple_currency', 'apple_price_milli', 'platform_fee_cents', 'lifter_payout_cents']) {
+for (const col of ['apple_transaction_id', 'apple_environment', 'apple_currency', 'apple_price_milli', 'platform_fee_cents', 'lifter_payout_cents']) {
   x = await as(db, BUYER, `select ${col} from public.program_sales`);
   ok(x.err && /permission denied/.test(x.err), 'a buyer cannot read ' + col);
 }

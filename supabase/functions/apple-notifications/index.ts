@@ -36,6 +36,9 @@
 //   https://cxnotrikxvzncupswvio.supabase.co/functions/v1/apple-notifications
 // Version 2. Then "Request a Test Notification" — it should answer 200.
 //
+// Marketplace programs (13 Dec 2026): a REFUND / REVOKE for a program product (com.powalifta.app.program.*) voids its
+// sale, REFUND_REVERSED restores it (programNotification below); the subscription rules above don't apply to them.
+//
 // Env: SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (auto-injected). Optional
 // APPLE_ROOT_CA_B64. Deploy: NO_JWT group in deploy.sh.
 
@@ -43,6 +46,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { verifyAppleJws } from "../_shared/apple-jws.ts";
 import { clientIp, rateLimit, rateLimitResponse } from "../_shared/rate-limit.ts";
 import { lsLive, sandboxAllowed, selectProfilesSoft, updateProfileSoft } from "../_shared/billing.ts";
+import { isProgramProduct, programNotificationAction, saleKey } from "../_shared/apple-programs.ts";
 
 const BUNDLE_ID = "com.powalifta.app";
 // Keep in sync with apple-iap + StoreKitPlugin.productIds + App Store Connect.
@@ -122,6 +126,8 @@ Deno.serve(async (req) => {
   } catch (_e) {
     return json(400, { error: "invalid_transaction" });
   }
+  // A marketplace program (a one-off purchase): only a refund, a revoke or a reversed refund changes anything.
+  if (txn.bundleId === BUNDLE_ID && isProgramProduct(txn.productId)) return await programNotification(admin, type, txn);
   const productTier = PRODUCT_TIERS[String(txn.productId ?? "")];
   if (txn.bundleId !== BUNDLE_ID || !productTier) return json(200, { ignored: "unknown_product" });
 
@@ -171,3 +177,28 @@ Deno.serve(async (req) => {
 
   return json(200, { ok: true, tier: decision.tier });
 });
+
+// A program bought in the app (migration-apple-programs-2026-12-13.sql). As ls-marketplace-webhook's order_refunded:
+// the sale is voided (payout_status 'cancelled', refunded_at; paid_at kept so a refund after the payout shows in admin
+// Payouts as money to recover) and sold_count goes back down; a program the buyer already started stays (a refund stops
+// payout and future starts, it doesn't take a training block away). REFUND_REVERSED puts the sale back. The sale is
+// found by Apple's original transaction id, which apple-iap recorded it under. Any other notification: nothing to do.
+// deno-lint-ignore no-explicit-any
+async function programNotification(admin: any, type: string, txn: Record<string, any>): Promise<Response> {
+  const action = programNotificationAction(type, !!txn.revocationDate && type !== "REFUND_REVERSED");
+  if (!action) return json(200, { ok: true, unchanged: type, kind: "program" });
+  const key = saleKey(txn);
+  if (!key) return json(200, { ignored: "no_transaction", kind: "program" });
+  const { data, error } = await admin.rpc("apple_program_sale_refund", { p_transaction_id: key, p_reversed: action === "reverse" });
+  if (error) return json(500, { error: "refund_failed" });   // Apple retries a non-200
+  if (data?.status === "voided" && data.after_payout) {
+    try {
+      await admin.from("client_errors").insert({
+        kind: "mkt-refund-after-payout", ts: new Date().toISOString(), url: "apple-notifications",
+        msg: ("App Store purchase " + key + " was refunded after its payout of $" + ((Number(data.owed_cents) || 0) / 100).toFixed(2) + " was sent (sale " + data.sale_id +
+          "): recover it from the " + (data.seller === "platform" ? "featured lifter" : "coach") + ". Admin, Payouts lists it.").slice(0, 2000),
+      });
+    } catch (e) { console.error("apple-notifications: could not record the refund after payout", (e as Error)?.message); }
+  }
+  return json(200, { ok: true, kind: "program", action, result: data?.status ?? null });
+}

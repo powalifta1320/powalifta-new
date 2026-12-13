@@ -36,14 +36,22 @@
 //   APPLE_SANDBOX_UIDS — comma-separated POWALIFTA user ids a Sandbox purchase may upgrade:
 //     the App Review demo coach and the owner's own test accounts. SET IT BEFORE DEPLOYING,
 //     or App Review's sandbox purchase won't unlock the plan.
+//   APPLE_COMMISSION_PCT — Apple's cut on a marketplace program sold in the app, in percent: 30 (the default) or 15
+//     on the App Store Small Business Program. Stored on each sale (store_fee_bps); the coach's 80 % / the featured
+//     lifter's share is worked out on what is left.
+//
+// Marketplace programs (13 Dec 2026, migration-apple-programs-2026-12-13.sql): a product id com.powalifta.app.program.*
+// is a one-off (non-consumable) purchase of the listing whose apple_product_id it is: programPurchase() below, with the
+// same verification, records the sale (idempotent on Apple's original transaction id) instead of a plan.
 //
 // Deploy: WITH_JWT group in deploy.sh. Rate-limited via the #26 shared helper.
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { rateLimit, rateLimitResponse } from "../_shared/rate-limit.ts";
 import { verifyAppleJws } from "../_shared/apple-jws.ts";
-import { lsLive, sandboxAllowed, selectProfilesSoft, updateProfileSoft } from "../_shared/billing.ts";
+import { lsLive, missingColumn, sandboxAllowed, selectProfilesSoft, updateProfileSoft } from "../_shared/billing.ts";
 import { owesSecondFactor, SECOND_FACTOR } from "../_shared/aal.ts";
+import { appleAmountCents, appleSaleSplit, commissionBps, isProgramProduct, programTxnRefusal, saleKey } from "../_shared/apple-programs.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -126,6 +134,8 @@ Deno.serve(async (req) => {
   }
 
   const productId = String(payload.productId ?? "");
+  // A marketplace program (a non-consumable, com.powalifta.app.program.*): its own path below, any account may buy.
+  if (isProgramProduct(productId)) return await programPurchase(admin, uid, payload);
   const tier = PRODUCT_TIERS[productId];
   if (payload.bundleId !== BUNDLE_ID || !tier) return refuse(400, "unknown_product", { productId });
 
@@ -173,3 +183,87 @@ Deno.serve(async (req) => {
 
   return json(200, { ok: true, tier, expiresAt: new Date(expiresMs).toISOString() });
 });
+
+// ---- a marketplace program bought (or restored) in the iPhone app -------------------------------------------------
+// The JWS is already verified (Apple's chain + signature, verifyAppleJws above). Then, as the subscription path does:
+// the bundle and a program product id, the account (appAccountToken = the caller's uid, from the JWT only), not revoked,
+// Sandbox only for APPLE_SANDBOX_UIDS (and then marked test_mode: the tester owns it, nobody is paid, it isn't counted).
+// The listing is the one whose apple_product_id is this product, and it must be on sale; the sale is recorded once per
+// Apple purchase (its original transaction id) by apple_program_sale_record, which also counts it. Owning is that sale
+// row, as on the web: the app's My programs reads it and nothing the lifter runs now is touched.
+// Answers (the app's words follow them, apple-programs.js afterServer):
+//   200 { ok: true, kind: 'program', programId, saleId, duplicate? }   recorded, or already (a retry or a restore)
+//   200 { ok: false, reason: 'refunded' }                               this purchase was refunded: nothing re-granted
+//   200 { ok: false, reason: 'listing_not_on_sale' | 'sandbox_not_allowed' }   final; the first is logged for the owner
+//   4xx { error: 'unknown_product' | 'account_mismatch' | 'family_shared' | 'revoked' }
+//   503 { error: 'not_ready' } before migration-apple-programs-2026-12-13.sql; 500 { error: 'record_failed' }: try again
+// deno-lint-ignore no-explicit-any
+async function programPurchase(admin: any, uid: string, txn: Record<string, unknown>): Promise<Response> {
+  const productId = String(txn.productId ?? "");
+  const why = programTxnRefusal(txn, uid, BUNDLE_ID);
+  if (why) return refuse(why === "account_mismatch" ? 403 : 400, why, { productId, kind: "program" });
+  const env = String(txn.environment ?? "Production");
+  const test = env !== "Production";
+  if (test && !sandboxAllowed(uid)) {
+    console.warn("apple-iap: sandbox program purchase for a non-allowlisted account ignored", { env, productId });
+    return json(200, { ok: false, reason: "sandbox_not_allowed" });
+  }
+  const key = saleKey(txn);
+  if (!key) return refuse(400, "invalid_transaction", { productId, kind: "program", why: "no transaction id" });
+
+  // Already recorded (a retry, a restore on another iPhone, the listener and the purchase both sending it).
+  const prior = await admin.from("program_sales").select("id, buyer_id, marketplace_program_id, payout_status").eq("apple_transaction_id", key).limit(1);
+  if (prior.error) {
+    if (missingColumn(prior.error)) return refuse(503, "not_ready", { productId });
+    return refuse(500, "record_failed", { code: prior.error.code ?? null });
+  }
+  const had = prior.data?.[0];
+  if (had) return priorAnswer(had, uid);
+
+  const found = await admin.from("marketplace_programs").select("*").eq("apple_product_id", productId).limit(1);
+  if (found.error) {
+    if (missingColumn(found.error)) return refuse(503, "not_ready", { productId });
+    return refuse(500, "record_failed", { code: found.error.code ?? null });
+  }
+  const listing = found.data?.[0];
+  const amount = appleAmountCents(txn, listing);
+  const split = listing ? appleSaleSplit(amount, listing, commissionBps(Deno.env.get("APPLE_COMMISSION_PCT"))) : null;
+  if (!listing || listing.status !== "published" || !split) {
+    return await notOnSale(admin, productId, key, !listing ? "no listing has this product id" : !split ? "platform listing has no lifter share" : "listing not on sale");
+  }
+  const { data, error } = await admin.rpc("apple_program_sale_record", { p: {
+    buyer_id: uid, listing_id: listing.id, product_id: productId, transaction_id: key, environment: env,
+    currency: txn.currency ?? null, price_milli: Number.isFinite(Number(txn.price)) ? Math.round(Number(txn.price)) : null,
+    amount_cents: amount, store_fee_bps: split.storeFeeBps, store_fee_cents: split.storeFeeCents, platform_fee_cents: split.platformFeeCents,
+    coach_payout_cents: split.coachPayoutCents, lifter_payout_cents: split.lifterPayoutCents, test_mode: test,
+  } });
+  if (error) {
+    if (/PGRST202|42883|does not exist|Could not find the function/i.test(`${error.code ?? ""} ${error.message ?? ""}`)) return refuse(503, "not_ready", { productId });
+    return refuse(500, "record_failed", { code: error.code ?? null });
+  }
+  if (data?.status === "recorded") return json(200, { ok: true, kind: "program", programId: listing.id, saleId: data.sale_id });
+  if (data?.status === "duplicate") return priorAnswer({ id: data.sale_id, buyer_id: data.buyer_id, marketplace_program_id: listing.id, payout_status: data.cancelled ? "cancelled" : "pending" }, uid);
+  return await notOnSale(admin, productId, key, "listing taken off sale");
+}
+
+// deno-lint-ignore no-explicit-any
+function priorAnswer(sale: any, uid: string): Response {
+  if (String(sale.buyer_id).toLowerCase() !== uid.toLowerCase()) return refuse(403, "account_mismatch", { kind: "program" });
+  if (sale.payout_status === "cancelled") return json(200, { ok: false, reason: "refunded" });
+  return json(200, { ok: true, kind: "program", programId: sale.marketplace_program_id, saleId: sale.id, duplicate: true });
+}
+
+// Apple charged for a listing that isn't on sale (unpublished since, or a product id typed on no listing): nothing to
+// record, nobody to pay. A line in the error log (admin.html, Logs) lets the owner deliver it by hand (Deliver
+// manually) or tell the buyer to ask Apple for a refund (reportaproblem.apple.com). Final: the app stops sending it.
+// deno-lint-ignore no-explicit-any
+async function notOnSale(admin: any, productId: string, key: string, why: string): Promise<Response> {
+  console.warn("apple-iap: paid program not recorded", { productId, why });
+  try {
+    await admin.from("client_errors").insert({
+      kind: "apple-program-refused", ts: new Date().toISOString(), url: "apple-iap",
+      msg: ("App Store purchase " + key + " of " + productId + " was not recorded: " + why + ". Deliver it from admin (Marketplace, Deliver manually) or ask the buyer to request a refund from Apple.").slice(0, 2000),
+    });
+  } catch (e) { console.error("apple-iap: could not record the refusal", (e as Error)?.message); }
+  return json(200, { ok: false, reason: "listing_not_on_sale" });
+}
