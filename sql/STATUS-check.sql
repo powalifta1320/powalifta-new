@@ -501,6 +501,20 @@ with checks(n, migration, applied) as (values
              then exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'apple_sandbox_grants' and policyname = 'apple_sandbox_grants_select')
                   and not has_table_privilege('anon', 'public.apple_sandbox_grants', 'select')
                   and not has_table_privilege('authenticated', 'public.apple_sandbox_grants', 'insert')
+             else false end),
+  (113, 'migration-retention-2026-12-14.sql  (cash back for a paying coach''s referral reward, Mark refunded; archive a lifter as a frozen record, invite back; 14 days of grace when a roster is over its plan; after rows 108 and 110; then row 60 again)',
+        case when to_regclass('public.coach_archives') is not null
+             then exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'coach_archives' and policyname = 'coach_archives_select')
+                  and not has_table_privilege('authenticated', 'public.coach_archives', 'insert')
+                  and not has_table_privilege('authenticated', 'public.coach_archives', 'update')
+                  and to_regprocedure('public.coach_archive_lifter(uuid)') is not null
+                  and has_function_privilege('authenticated', 'public.coach_archive_lifter(uuid)', 'execute')
+                  and not has_function_privilege('anon', 'public.coach_archive_lifter(uuid)', 'execute')
+                  and to_regprocedure('public.coach_roster_state()') is not null
+                  and to_regprocedure('public.coach_roster_keep(uuid[])') is not null
+                  and to_regprocedure('public.admin_referral_refund_mark(uuid, integer, date, text, text)') is not null
+                  and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'roster_over_since')
+                  and exists (select 1 from pg_trigger where tgname = 'trg_powa_roster_on_plan')
              else false end)
 )
 select n, migration, applied from checks order by n;
