@@ -217,7 +217,8 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   ok('C06 Undo puts the block back', (await top()) === b0);
   await p.click('.cl-yl .cl-jr:has-text("Nina") .cl-sbtn'); await p.waitForTimeout(1100);
   const t2 = await p.evaluate(() => (document.querySelector('.toast') || {}).innerText || '');
-  ok('C06 Approve on a busy week says what moved, with Undo', /^Nina: /.test(t2) && /Undo/.test(t2), t2.replace(/\n/g, ' '));
+  // D25 (13 Dec 2026): Approve says who trains when, and its Undo also re-opens the request (busy-week.js approve).
+  ok('C06 Approve on a busy week says what moved, with Undo', /^Approved\. Nina /.test(t2) && /Undo/.test(t2), t2.replace(/\n/g, ' '));
   ok('C06 no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();
 }
@@ -299,9 +300,10 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   await click(p, 'button.po-card', 'Hannah Berg');
   await click(p, 'button', 'Start from a template');
   await click(p, '#applyTplModal button', 'Apply template', 900);
-  const want = await p.evaluate(() => nextMondayISO(todayISO()));
+  // D26 (13 Dec 2026): the lifter's next training day from their intake, else the coming Monday (nextTrainingDayISO).
+  const want = await p.evaluate(() => { const a = Store.get().athletes.find(x => /Hannah/.test(x.name)); return nextTrainingDayISO(lifterTrainingDays(a.id), todayISO()); });
   const val = await p.evaluate(() => { const i = document.querySelector('.tf-modal .tf-start-in'); return i ? i.value : null; });
-  ok('F4 the review asks when it starts, the coming Monday by default', val === want, val + ' vs ' + want);
+  ok('F4 the review asks when it starts: their next training day, else the coming Monday (D26)', val === want, val + ' vs ' + want);
   await shot(p, 'F4-review-starts');
   const later = await p.evaluate((w) => { const d = new Date(w + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + 7); return d.toISOString().slice(0, 10); }, want);
   await p.fill('.tf-modal .tf-start-in', later); await p.dispatchEvent('.tf-modal .tf-start-in', 'change');

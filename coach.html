@@ -725,6 +725,8 @@ function renderCoachYou() {
   const setup = fresh ? coachSetupSteps() : [];
   // The shared Settings rows, each once: the profile is the hero's Edit profile, the plan is the plan card.
   const settings = youSettingsRows('coach', () => renderCoachYou()).filter(r => r && r.label !== 'Profile' && !(window.CoachYou && r.label === 'Plan & billing'));
+  // D14: the standing choice is read once; You draws its row when it is in.
+  if (!_leaver || _leaver.p) leaverState().then(r => { const pn = document.querySelector('[data-pane="you"]'); if (r && r.ready && pn && !pn.classList.contains('hidden') && !_desk()) renderCoachYou(); });
   renderYouHub(area, {
     name: user.name,
     avatarUrl: user.avatarUrl,
@@ -755,6 +757,9 @@ function renderCoachYou() {
         // Results cards (night C): the block's gain and this week's PR wall as a card to post.
         window.CoachYou && CoachYou.resultsRow && roster.length ? CoachYou.resultsRow() : null,
         { label: 'Templates', onClick: go('templates') },
+        // D14: what a lifter keeps when they leave (row 110; not drawn before it, or while it is being read).
+        leaverReady() ? { id: 'youLeaver', label: 'When a lifter leaves', value: leaverSettingText(_leaver.keep), icon: svg('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>'), tint: 'gray',
+          onClick: (row, v) => openLeaverSheet((k) => { if (v) v.textContent = leaverSettingText(k); }) } : null,
         inShell ? null : { label: 'Marketplace listings', onClick: go('marketplace') },
         // A brand-new coach has the invite as the red above: the row would say it twice.
         fresh ? null : Object.assign({ label: 'Invite a lifter', onClick: () => openInviteModal() }, rowIcon('Invite an athlete'))
@@ -2418,6 +2423,49 @@ function openInviteProgramStart(code) {
     }
   }, { cls: 'ip-sheet' });
 }
+// D21 (coach decisions, 13 Dec 2026; invite-program's open risk): a coach's tab left open when the lifter joins. The
+// next save of the draft is refused (the invite is used, its program landed); instead of only saying so, the page finds
+// where it went (the landed note, the roster), carries the coach's latest edit over to the lifter's own program through
+// saveProgramNow (saved, queued or refused, said as it is), drops the draft and, if the editor was on it, opens the
+// lifter's block. → { why } when it handled it, null when it wasn't a landing (revoked, ran out, not read: the old words).
+async function inviteGoneRefresh(prog) {
+  if (window._demoMode || !prog || !isInviteAid(prog.athleteId) || !window.DB || typeof DB.listInviteDrafts !== 'function') return null;
+  const code = inviteAidCode(prog.athleteId);
+  const r = await DB.listInviteDrafts().catch(() => null);
+  const landed = r && r.ready && (r.landed || []).find(x => x.code === code);
+  if (!landed || !landed.athleteId) return null;
+  try { await reloadRoster(); } catch (e) {}
+  let real = (Store.get().programs || []).find(p => p.athleteId === landed.athleteId);
+  if (!real && landed.programId && DB.getProgramRow) {
+    const row = await DB.getProgramRow(landed.programId).catch(() => null);
+    if (row) { if (DB.rememberProgramBase) DB.rememberProgramBase(row); Store.update(s => { s.programs = (s.programs || []).filter(p => p.athleteId !== row.athleteId).concat([row]); }); real = row; }
+  }
+  const a = (Store.get().athletes || []).find(y => y.id === landed.athleteId);
+  const who = String((a && a.name) || landed.lifterName || 'Your lifter').trim().split(/\s+/)[0];
+  Store.update(s => { s.programs = (s.programs || []).filter(p => p.athleteId !== prog.athleteId); s.inviteLanded = (s.inviteLanded || []).filter(x => x.code !== code); });
+  try { DB.inviteProgramSeen(code); } catch (e) {}
+  let why;
+  if (real && real.coachId === user.id) {
+    // The lifter's copy is the draft as it was when they joined; the coach's newer edit goes on top of it (every set's
+    // fields come with the weeks as written).
+    Store.update(s => { const p = (s.programs || []).find(x => x.id === real.id); if (p) { p.weeks = JSON.parse(JSON.stringify(prog.weeks || [])); p.name = prog.name || p.name; if (prog.maxes) p.maxes = prog.maxes; if (prog.setFields) p.setFields = prog.setFields; } });
+    const live = (Store.get().programs || []).find(x => x.id === real.id);
+    const sv = await saveProgramNow(live);
+    why = sv.ok ? who + ' joined while you were writing: the program is theirs now, with your latest edit.'
+      : sv.queued ? who + ' joined while you were writing: the program is theirs now. Your latest edit is saved on this device and goes up when you’re back online.'
+      : who + ' joined while you were writing: the program is theirs now, but your latest edit wasn’t saved: ' + (sv.why || 'the server said no') + '.';
+  } else {
+    why = who + ' joined and has the program as it was when they joined. Your latest edit wasn’t saved there.';
+  }
+  toast(why, 8000);
+  // The editor that was on the draft opens the lifter's block (laptop), or the phone's builder for them.
+  try {
+    const onDraft = (window.DeskProgram && DeskProgram.currentAid && DeskProgram.currentAid() === prog.athleteId) || ((document.getElementById('progAthlete') || {}).value === prog.athleteId);
+    if (onDraft && typeof openAthleteProgram === 'function') openAthleteProgram(landed.athleteId);
+  } catch (e) {}
+  return { why };
+}
+window.inviteGoneRefresh = inviteGoneRefresh;
 // What landed since the coach last looked: "Sam joined and has your program", once (the server keeps it until told).
 function tellInvitesLanded() {
   const list = (Store.get().inviteLanded || []);
@@ -2519,25 +2567,121 @@ window.notifyAthleteAssigned = notifyAthleteAssigned;
 // A function, not a const: hoisted, so no first-render path can meet it in the TDZ.
 function _removeLifterWords() {
   return 'They keep their training, including the program you wrote for them, and you stop seeing it. ' +
-         'They\u2019ll need a new invite to rejoin.';
+         'They’ll need a new invite to rejoin.';
 }
-// opts.confirmed: the phone's sheet (openRemoveLifterSheet) has already asked. → true once they're off the roster.
+// ===== D14 (coach decisions, 13 Dec 2026; the owner: "ask coach bro"): when a lifter leaves, the coach decides
+// whether they keep the program. Removing someone asks once, in the confirm sheet ("Let Sam keep the program you
+// wrote?" Keep it / Don't keep it, starting on the coach's standing choice). When the LIFTER ends it, the standing
+// choice applies ("When a lifter leaves": phone You › Coaching, laptop Settings › Invite lifters). The server does it
+// (coach_release_lifter(p_athlete, p_keep) and the release trigger, row 110); "Don't keep" never touches what the lifter
+// logged. Before row 110 nothing is offered and removing works as before. var/function: hoisted, no TDZ.
+var _leaver = null;   // { ready, keep } once read; { p } while reading
+function leaverState() {
+  if (window._demoMode) {
+    let k = true; try { k = localStorage.getItem('powa-demo-leaver-keeps') !== 'off'; } catch (e) {}
+    _leaver = { ready: true, keep: k }; return Promise.resolve(_leaver);
+  }
+  if (_leaver && _leaver.p) return _leaver.p;
+  if (_leaver) return Promise.resolve(_leaver);
+  if (!window.DB || typeof DB.getLeaverKeeps !== 'function' || !user || !user.id) return Promise.resolve({ ready: false, keep: true });
+  const p = DB.getLeaverKeeps(user.id).then(r => { _leaver = { ready: !!(r && r.ready), keep: !(r && r.keep === false) }; return _leaver; })
+    .catch(() => { _leaver = null; return { ready: false, keep: true }; });
+  _leaver = { p };
+  return p;
+}
+function leaverReady() { return !!(_leaver && _leaver.ready); }
+// Save the standing choice; said only when the row came back with it. → { ok, why? }
+async function saveLeaverKeeps(keep) {
+  if (window._demoMode) { try { localStorage.setItem('powa-demo-leaver-keeps', keep ? 'on' : 'off'); } catch (e) {} _leaver = { ready: true, keep: keep }; return { ok: true }; }
+  const r = await DB.setLeaverKeeps(user.id, keep).catch(e => ({ ok: false, error: e }));
+  if (r && r.ok) { _leaver = { ready: true, keep: r.keep }; return { ok: true }; }
+  return { ok: false, why: r && r.notReady ? 'this needs the latest server update' : 'check your connection and try again' };
+}
+function leaverSettingText(keep) { return keep ? 'They keep my program' : 'My program is removed'; }
+// The coach's own program in this lifter's slot (the only thing the choice is about).
+function _hasCoachProgram(athleteId) {
+  const p = (Store.get().programs || []).find(x => x.athleteId === athleteId);
+  return !!(p && p.coachId && p.coachId !== athleteId && (p.weeks || []).length);
+}
+// The question in the sheet: "Let Sam keep the program you wrote?" with Keep it / Don't keep it (a radio pair).
+function leaverChoiceEl(first, keep, onPick) {
+  const wrap = el('div', { class: 'rm-keep-q' });
+  const lid = 'rmKeepL' + Math.random().toString(36).slice(2, 7);
+  wrap.appendChild(el('p', { class: 'rm-keep-l', id: lid }, 'Let ' + first + ' keep the program you wrote?'));
+  const seg = el('div', { class: 'ui-seg rm-keep-seg', role: 'radiogroup', 'aria-labelledby': lid });
+  const paint = (k) => [].forEach.call(seg.children, b => { const on = (b.dataset.keep === '1') === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+  [[true, 'Keep it'], [false, 'Don’t keep it']].forEach(([k, label]) => {
+    const b = el('button', { type: 'button', role: 'radio', 'data-keep': k ? '1' : '0' }, label);
+    b.addEventListener('click', (e) => { e.stopPropagation(); paint(k); onPick(k); });
+    seg.appendChild(b);
+  });
+  paint(keep);
+  wrap.appendChild(seg);
+  return wrap;
+}
+function _removedToast(first, keep) {
+  if (keep === false) return first + ' is off your roster. Your program left their account; what they logged stays theirs';
+  if (keep === true) return first + ' is off your roster and keeps your program';
+  return first + ' removed from roster';
+}
+// The standing choice, on the phone (You › Coaching): a sheet with the pair and what each means; saved as it lands.
+function openLeaverSheet(onDone) {
+  leaverState().then(lv => {
+    if (!lv.ready) { toast('This switches on with the next update'); return; }
+    uiSheet('When a lifter leaves', (sheet, close) => {
+      sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, 'When a lifter leaves you or joins another coach. When you remove someone, you’re asked each time.'));
+      const words = el('p', { class: 'ui-sheet-sub rm-keep-words' }, '');
+      const status = el('p', { class: 'rm-keep-status', role: 'status', 'aria-live': 'polite' }, '');
+      const seg = el('div', { class: 'ui-seg rm-keep-seg', role: 'radiogroup', 'aria-label': 'When a lifter leaves' });
+      const paint = (k) => { [].forEach.call(seg.children, b => { const on = (b.dataset.keep === '1') === k; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); words.textContent = k ? 'They keep the program you wrote, as their own copy.' : 'Your program leaves their account. Everything they logged stays theirs: sessions, history and PRs.'; };
+      [[true, 'They keep it'], [false, 'Remove it']].forEach(([k, label]) => {
+        const b = el('button', { type: 'button', role: 'radio', 'data-keep': k ? '1' : '0' }, label);
+        b.addEventListener('click', async () => {
+          if (seg.getAttribute('aria-busy') === 'true' || (_leaver && _leaver.keep === k)) return;
+          seg.setAttribute('aria-busy', 'true'); status.textContent = 'Saving…';
+          const r = await saveLeaverKeeps(k);
+          seg.removeAttribute('aria-busy');
+          if (r.ok) { paint(k); status.textContent = 'Saved'; if (onDone) onDone(k); }
+          else { paint(!k); status.textContent = 'Not saved: ' + r.why; }
+        });
+        seg.appendChild(b);
+      });
+      paint(lv.keep);
+      sheet.appendChild(seg);
+      sheet.appendChild(words);
+      sheet.appendChild(status);
+    }, { cls: 'rm-keep-sheet' });
+  });
+}
+// ===== end D14
+// opts.confirmed: the phone's sheet (openRemoveLifterSheet) has already asked; opts.keep its answer.
+// → true once they're off the roster.
 async function removeAthleteFromRoster(athleteId, athleteName, opts) {
   if (!athleteId) return false;
-  if (window._demoMode) { toast('Preview only in demo mode'); return false; }
-  // What the server does (coach_release_lifter, then trg_programs_release_on_coach_change): the program
-  // you wrote becomes the lifter's own copy, and you stop seeing their training.
+  const first = String(athleteName || '').trim().split(/\s+/)[0] || 'them';
+  let keep = opts && typeof opts.keep === 'boolean' ? opts.keep : undefined;
+  // What the server does (coach_release_lifter, then trg_programs_release_on_coach_change): the program you wrote
+  // becomes the lifter's own copy, or (D14, the coach's answer) leaves their account; you stop seeing their training.
   // WALK2-N4: asked in the app's own sheet (it was the browser's confirm()), in the same words.
-  if (!(opts && opts.confirmed) && !(await uiAskDanger('Remove ' + athleteName + ' from your roster?', _removeLifterWords(), 'Remove ' + String(athleteName || '').trim().split(/\s+/)[0]))) return false;
+  if (!(opts && opts.confirmed)) {
+    const lv = await leaverState();
+    const offer = lv.ready && _hasCoachProgram(athleteId);
+    let choice = lv.keep;
+    let extra = null;
+    if (offer) extra = leaverChoiceEl(first, choice, (k) => { choice = k; const sh = extra.parentNode; const sub = sh && sh.querySelector('.ui-sheet-ask'); if (sub) sub.textContent = leaverProgramWords(k, first); });
+    if (!(await uiAskDanger('Remove ' + athleteName + ' from your roster?', offer ? leaverProgramWords(choice, first) : _removeLifterWords(), 'Remove ' + first, extra))) return false;
+    if (offer) keep = choice;
+  }
+  if (window._demoMode) { toast('Preview only in demo mode'); return false; }
   try {
     // Through the server (DB.releaseLifter → coach_release_lifter): the coach's own update of the
     // lifter's profile is refused live (42501).
-    await DB.releaseLifter(athleteId);
+    await DB.releaseLifter(athleteId, keep);
     Store.update(s => {
       s.athletes = (s.athletes || []).filter(a => a.id !== athleteId);
       s.programs = (s.programs || []).filter(p => p.athleteId !== athleteId);
     });
-    toast(athleteName + ' removed from roster');
+    toast(_removedToast(first, keep));
     if (typeof renderRoster === 'function') renderRoster();
     return true;
   } catch (e) {
@@ -2547,27 +2691,32 @@ async function removeAthleteFromRoster(athleteId, athleteName, opts) {
   }
 }
 // The phone asks in the app's own sheet (the laptop's menu keeps the confirm above): who, what happens in the
-// same honest words, one red that says what it does, and the way out. From the demo nothing is sent (the red
-// says so in a toast, like everywhere else in the demo). opts.onDone(): after they're off the roster, so the
-// sheet it was opened from can close with it.
-function openRemoveLifterSheet(athleteId, athleteName, opts) {
+// same honest words, the program question (D14), one red that says what it does, and the way out. From the demo
+// nothing is sent (the red says so in a toast, like everywhere else in the demo). opts.onDone(): after they're off
+// the roster, so the sheet it was opened from can close with it.
+async function openRemoveLifterSheet(athleteId, athleteName, opts) {
   if (!athleteId) return;
   if (_desk() || typeof uiSheet !== 'function') { removeAthleteFromRoster(athleteId, athleteName); return; }
   const a = (Store.get().athletes || []).find(x => x.id === athleteId) || { name: athleteName };
   const name = String(athleteName || a.name || '').trim() || 'this lifter';
   const first = name.split(/\s+/)[0];
+  const lv = await leaverState();
+  const offer = lv.ready && _hasCoachProgram(athleteId);
+  let choice = lv.keep;
   uiSheet('Remove ' + name + ' from your roster?', (sheet, close) => {
     const h = sheet.querySelector('.ui-sheet-h');
     const face = el('span', { class: 'ui-av rm-face av-h' + avatarHue(name), 'data-name': name, 'aria-hidden': 'true' }, initials(name));
     if (a.avatarUrl) face.innerHTML = '<img src="' + escHtml(a.avatarUrl) + '" alt="">';
     if (h) sheet.insertBefore(face, h); else sheet.appendChild(face);
-    sheet.appendChild(el('p', { class: 'ui-sheet-sub rm-words' }, _removeLifterWords()));
+    const words = el('p', { class: 'ui-sheet-sub rm-words' }, offer ? leaverProgramWords(choice, first) : _removeLifterWords());
+    sheet.appendChild(words);
+    if (offer) sheet.appendChild(leaverChoiceEl(first, choice, (k) => { choice = k; words.textContent = leaverProgramWords(k, first); }));
     const go = el('button', { class: 'ca-btn is-red rm-go', type: 'button' }, 'Remove ' + first);
-    const keep = el('button', { class: 'ca-btn is-quiet rm-keep', type: 'button' }, 'Keep ' + first);
+    const keep = el('button', { class: 'ca-btn is-quiet rm-keep', type: 'button' }, offer ? 'Cancel' : 'Keep ' + first);   // beside "Keep it", "Keep Sam" would read as the same choice
     go.addEventListener('click', async () => {
       if (go.getAttribute('aria-busy') === 'true') return;
       go.setAttribute('aria-busy', 'true');
-      const ok = await removeAthleteFromRoster(athleteId, name, { confirmed: true });
+      const ok = await removeAthleteFromRoster(athleteId, name, offer ? { confirmed: true, keep: choice } : { confirmed: true });
       go.removeAttribute('aria-busy');
       close();
       if (!ok) return;
@@ -2582,6 +2731,7 @@ function openRemoveLifterSheet(athleteId, athleteName, opts) {
   }, { cls: 'rm-sheet' });
 }
 window.openRemoveLifterSheet = openRemoveLifterSheet;
+Object.assign(window, { leaverState, leaverReady, saveLeaverKeeps, leaverSettingText, openLeaverSheet });
 window.removeAthleteFromRoster = removeAthleteFromRoster;
 
 // Jump from the notes inbox to that athlete's progress view (where notes + replies live)
@@ -2674,6 +2824,9 @@ window.addEventListener('powa:program-merged', (e) => {
   if (!sel || !area || !e.detail || progIdForAthlete(sel.value) !== e.detail.id || !area.offsetParent) return;
   const a = document.activeElement;
   if (a && area.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
+  // D23: nor while the coach is moving round the Block sheet (a picked cell has the keys): a repaint mid-keystroke sent
+  // the next arrow to the page. It shows on the coach's next change, or when they leave the sheet.
+  if (a && area.contains(a) && a.matches && a.matches('td.bg-c')) { a.addEventListener('blur', function once() { a.removeEventListener('blur', once); setTimeout(() => { const b = document.activeElement; if (!(b && area.contains(b) && b.matches && b.matches('td.bg-c, textarea.bg-in'))) { try { loadProgram(); } catch (err) {} } }, 0); }); return; }
   try { loadProgram(); } catch (err) {}
 });
 // Pain flags arrive live (migration-pain-reports-2026-10-22.sql puts pain_reports in Realtime):
@@ -4326,17 +4479,14 @@ function loadProgram() {
   const blockOpen = _pbSets.length > 0 && _pbSets.some(s => !s.completed);
   const progActions = () => programMenuActions(prog, athleteId);
   progMore.addEventListener('click', () => uiActionSheet(prog.name || 'Program', progActions()));
-  // The desk (desk.js): the block builder. The header (name, maxes, Sessions | Progression, ⋯), then
-  // the weeks as a strip, one bar of tools and the week's sessions as cards, or each lift across the
-  // block. 'sets' is the set-by-set editor below, kept one click away.
+  // The desk (desk-program.js): Block or Week, each a sheet you type in (D23, 13 Dec 2026: the set-by-set view and the
+  // previous editor are gone from the laptop; the phone keeps its own builder below).
   if (desk) {
     const dview = deskPbView();
     area.appendChild(deskBuilderHead(prog, athleteId, progActions(), dview));
-    if (dview !== 'sets') {
-      area.appendChild(deskBuilderBody(prog, athleteId, dview));
-      _deskCall('deskBuilderDone');
-      return;
-    }
+    area.appendChild(deskBuilderBody(prog, athleteId, dview));
+    _deskCall('deskBuilderDone');
+    return;
   }
   headRow.appendChild(progMore);
   head.appendChild(headRow);
@@ -5348,9 +5498,20 @@ function openTemplateReview(tpl, ids, opts) {
   const invited = ids.length === 1 && isInviteAid(ids[0]);   // WIDE-C05: kept on the invite, nothing is sent
   const desk = typeof isDesk === 'function' && isDesk();
   let reviews = [];
-  // WALK2-F4: the block starts on a date (default the coming Monday), so its weeks have dates and any day can be put on
-  // one. The coach can change it here; nothing is sent before Send.
-  let startsOn = nextMondayISO(todayISO());
+  let accLine = null;
+  // D22 (owner, 13 Dec 2026): only squat, bench, deadlift and their variants are worked out; accessories keep the
+  // kilos as written. Said in one plain line, under the lead.
+  try { if (!ai && TemplateFit.hasAccKg && TemplateFit.hasAccKg(tpl.payload.weeks)) accLine = el('p', { class: 'tf-acc ' + (desk ? 'ds-pv-sub' : 'ui-sheet-sub') }, 'Accessories keep the kilos you wrote. Only squat, bench, deadlift and their variants are worked out for ' + (ids.length === 1 ? who : 'each lifter') + '.'); } catch (e) { accLine = null; }
+  // WALK2-F4: the block starts on a date, so its weeks have dates and any day can be put on one. D26 (the owner, 13 Dec
+  // 2026): by default each lifter's next training day (their intake's days, nextTrainingDayISO), else the coming Monday.
+  // Shown on each lifter's card and changeable there; nothing is sent before Send. An invited lifter's program gets its
+  // date when it lands (the server, row 110), so none is asked here.
+  const startOf = {}, startWhy = {};
+  ids.forEach(aid => {
+    const days = isInviteAid(aid) ? null : lifterTrainingDays(aid);
+    startOf[aid] = nextTrainingDayISO(days, todayISO());
+    startWhy[aid] = days ? 'their next training day (' + days.join(', ') + ')' : 'the coming Monday (no training days in their intake yet)';
+  });
   const body = el('div', { class: 'tf-body' });
   const lead = el('p', { class: desk ? 'ds-pv-sub' : 'ui-sheet-sub' });
   const paint = () => {
@@ -5361,12 +5522,6 @@ function openTemplateReview(tpl, ids, opts) {
       : 'Loads by % and RPE, worked out from each lifter\'s maxes. Nothing is sent until you send it.';
     if (invited) lead.textContent = inviteWaitText(who) + '. ' + inviteLoadsText(who);
     body.innerHTML = '';
-    const sw = el('div', { class: 'tf-start' });
-    sw.appendChild(el('span', { class: 'tf-start-l' }, 'Starts'));
-    const si = el('input', { type: 'date', class: 'tf-start-in', value: startsOn, 'aria-label': 'The block starts on' });
-    si.addEventListener('change', () => { if (/^\d{4}-\d{2}-\d{2}$/.test(si.value)) startsOn = si.value; else si.value = startsOn; });
-    sw.appendChild(si);
-    body.appendChild(sw);
     if (ask) {
       const seg = el('div', { class: 'ui-seg tf-seg', role: 'radiogroup', 'aria-label': 'The template\'s kilos' });
       [['clear', 'Clear the loads, keep reps and RPE'], ['keep', 'Keep the kilos as written']].forEach(([k, label]) => {
@@ -5383,6 +5538,18 @@ function openTemplateReview(tpl, ids, opts) {
       if (desk && typeof dkAv === 'function') head.appendChild(dkAv(r.athlete, 'is-sm'));
       head.appendChild(el('b', { class: 'rb-name' }, r.athlete.name || 'Lifter'));
       card.appendChild(head);
+      // D26: when this lifter's block starts, and why that day (changeable; a date the coach picks says so).
+      if (!isInviteAid(r.athlete.id)) {
+        const aid = r.athlete.id;
+        const sw = el('div', { class: 'tf-start' });
+        sw.appendChild(el('span', { class: 'tf-start-l' }, 'Starts'));
+        const si = el('input', { type: 'date', class: 'tf-start-in', value: startOf[aid], 'aria-label': (r.athlete.name || 'The lifter') + '\u2019s block starts on' });
+        const why = el('span', { class: 'tf-start-why' }, startWhy[aid]);
+        si.addEventListener('change', () => { if (/^\d{4}-\d{2}-\d{2}$/.test(si.value)) { startOf[aid] = si.value; startWhy[aid] = 'the day you picked'; why.textContent = startWhy[aid]; } else si.value = startOf[aid]; });
+        sw.appendChild(si);
+        sw.appendChild(why);
+        card.appendChild(sw);
+      }
       const lines = el('div', { class: 'rb-tops' });
       const dot = (lift) => el('i', { class: 'rb-dot' + (lift === 'squat' ? ' l-sq' : lift === 'bench' ? ' l-be' : lift === 'deadlift' ? ' l-dl' : ''), 'aria-hidden': 'true' });
       // The assistant's block: every exercise's loads as it wrote them (its heaviest, and the weeks), so the coach sees
@@ -5435,7 +5602,7 @@ function openTemplateReview(tpl, ids, opts) {
   const blocked = () => reviews.some(r => r.damaged);
   function syncGo() { if (goBtn) { goBtn.disabled = blocked(); goBtn.setAttribute('aria-disabled', String(blocked())); } }
   paint();
-  const send = () => { if (blocked()) return; finished = true; return commitTemplateToLifters(tpl, reviews.map(r => Object.assign(r.prog, { startsOn })), opts); };
+  const send = () => { if (blocked()) return; finished = true; return commitTemplateToLifters(tpl, reviews.map(r => isInviteAid(r.prog.athleteId) ? r.prog : Object.assign(r.prog, { startsOn: startOf[r.prog.athleteId] })), opts); };
   const title = (tpl.name || 'Template') + ' for ' + who;
   const goLabel = invited ? 'Keep it for ' + who : 'Send to ' + who;
   if (desk && typeof dkBtn === 'function') {
@@ -5443,6 +5610,7 @@ function openTemplateReview(tpl, ids, opts) {
     const box = el('div', { class: 'dk-modal rb-modal tf-modal cl-root', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tfTitle' });
     box.appendChild(el('h2', { class: 'dk-modal-title', id: 'tfTitle' }, title));
     box.appendChild(lead);
+    if (accLine) box.appendChild(accLine);
     box.appendChild(body);
     const row = el('div', { class: 'dk-modal-actions' });
     const close = () => { document.removeEventListener('keydown', onKey, true); veil.remove(); setTimeout(() => done(false), 0); };
@@ -5460,6 +5628,7 @@ function openTemplateReview(tpl, ids, opts) {
   } else {
     uiSheet(title, (sheet, close) => {
       sheet.appendChild(lead);
+      if (accLine) sheet.appendChild(accLine);
       sheet.appendChild(body);
       const go = el('button', { type: 'button', class: 'btn btn-primary btn-lg btn-block rb-go' }, goLabel);
       go.addEventListener('click', () => { if (blocked()) return; close(); send(); });

@@ -192,7 +192,21 @@ window.POWA_SUPPORT_KB = [
    "remove from roster",
    "remove lifter"
   ],
-  "a": "On the iPhone: open the lifter, tap Client, then Remove from roster at the bottom (or Clients, tap them, Remove from roster), and confirm in the sheet. On the laptop: Lifters, open the lifter, the ⋯ button at the top right, Remove from roster, and confirm. They keep their logs, bodyweight, goals and the program you wrote for them (you stop seeing them), and need a new invite code to rejoin."
+  "a": "On the iPhone: open the lifter, tap Client, then Remove from roster at the bottom (or Clients, tap them, Remove from roster), and confirm in the sheet. On the laptop: Lifters, open the lifter, the ⋯ button at the top right, Remove from roster, and confirm. The sheet asks \"Let <name> keep the program you wrote?\": Keep it (they keep it as their own copy) or Don't keep it (your program leaves their account). Either way they keep their logs, history, PRs, bodyweight and goals, you stop seeing them, and they need a new invite code to rejoin."
+ },
+ {
+  "id": "coach-lifter-leaves-program",
+  "q": "As a coach, what happens to my program when a lifter leaves?",
+  "t": [
+   "lifter leaves",
+   "athlete leaves",
+   "keep my program",
+   "program when they leave",
+   "lifter quits",
+   "joins another coach",
+   "when a lifter leaves"
+  ],
+  "a": "You decide. On the iPhone: You → Coaching → When a lifter leaves. On a laptop: Settings → Invite lifters → When a lifter leaves. Pick They keep it (your program stays with them as their own copy) or Remove it (your program leaves their account when they leave you or join another coach). Their own training is never removed: their logged sessions, history and PRs stay theirs, and the sets they lifted from your program stay in their past blocks. Their Leave screen tells them which you picked before they confirm. When you remove someone yourself, you're asked each time."
  },
  {
   "id": "coach-clients-payments",

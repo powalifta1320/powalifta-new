@@ -13694,9 +13694,9 @@ group('a template fitted to the lifter (coach-template-fit.js, WIDE-C01)');
     eq(ex[1].sets[0].weight, 40); eq(ex[1].sets[0].weightHi, 40 < R(105 * 55 / 140) ? R(105 * 55 / 140) : undefined);
     eq(ex[2].sets[0].weight, 32.5, 'a variant scales by its lift');
     eq(ex[3].sets[0].weight, 130, 'a % set waits for applyPctLoads (the lifter has a squat max)');
-    eq(ex[4].sets[0].weight, R(60 * ((91 / 215 + 55 / 140 + 114 / 260) / 3)), 'an accessory follows the main lifts\' average');
+    eq(ex[4].sets[0].weight, 60, 'D22: an accessory keeps the kilos the coach wrote');
     eq(ex[5].sets[0].weight, 0, 'nothing to scale stays nothing');
-    eq(r.scaled, 6); eq(r.cleared, 0);
+    eq(r.scaled, 5); eq(r.cleared, 0); eq(r.accKept, 1);
   });
   test('reps, RPE and set fields are never touched; a logged set is never rescaled', () => {
     const w = block();
@@ -13713,6 +13713,20 @@ group('a template fitted to the lifter (coach-template-fit.js, WIDE-C01)');
     const b = block(); const rb = TF.fit(b, { ref: null, max: HANNAH, fallback: 'keep', round: R });
     eq(b[0].days[0].exercises[0].sets[0].weight, 155); assert(rb.kept >= 5 && rb.scaled === 0, JSON.stringify(rb));
     eq(TF.fit(block(), { ref: null, max: HANNAH, round: R }).scaled, 0, 'the default is clear');
+  });
+  test('D22: accessories stay as written whatever the ratios or the choice; main lifts and their variants still scale', () => {
+    const heavy = { squat: 300, bench: 200, deadlift: 340 };
+    for (const o of [{ ref: REF, max: HANNAH }, { ref: REF, max: heavy }, { ref: null, max: HANNAH, fallback: 'clear' }, { ref: null, max: HANNAH, fallback: 'keep' }]) {
+      const w = block(); w[0].days[0].exercises[4].sets[0].weightHi = 65;
+      TF.fit(w, Object.assign({ round: R }, o));
+      const acc = w[0].days[0].exercises[4].sets[0];
+      eq(acc.weight, 60, JSON.stringify(o)); eq(acc.weightHi, 65, 'a range stays too');
+    }
+    const w = block(); TF.fit(w, { ref: REF, max: heavy, round: R });
+    eq(w[0].days[0].exercises[2].sets[0].weight, R(85 * 200 / 140), 'close-grip bench (a variant) scales by bench');
+    eq(TF.hasAccKg(block()), true);
+    eq(TF.hasKgLoads([{ days: [{ exercises: [{ lift: 'other', exerciseName: 'Row', sets: [S(60, 10, 8)] }] }] }]), false, 'accessory kilos alone never ask clear or keep');
+    eq(TF.hasAccKg([{ days: [{ exercises: [{ lift: 'squat', sets: [S(100, 5, 8)] }] }] }]), false);
   });
   test('a lift the template has no reference for follows the choice; the others still scale', () => {
     const w = block();
@@ -13836,6 +13850,70 @@ group('a session, as they lifted it (sessionReview, WIDE-C15)');
   test('sessionReview escapes nothing itself: the text is handed to the screens raw (they escape)', () => {
     const p = prog(); p.weeks[0].days[0].name = '<b>Day</b>';
     eq(sessionReview(p, [], { date: D1 }, {}).title, '<b>Day</b>');
+  });
+})();
+
+group('coach decisions, 13 Dec 2026 (D14 what a leaving lifter keeps, D26 the next training day)');
+(() => {
+  test('D14: the coach\'s words say what each choice does; today\'s words before the server can choose', () => {
+    assert(/Sam keeps their training, including the program you wrote/.test(leaverProgramWords(true, 'Sam')));
+    const no = leaverProgramWords(false, 'Sam');
+    assert(/leaves Sam’s account/.test(no) && /Everything they logged stays theirs: sessions, history and PRs/.test(no), no);
+    assert(/They keep their training/.test(leaverProgramWords(undefined, '')), 'no name, no choice: today\'s sense');
+  });
+  test('D14: the lifter\'s Leave dialog tells the truth before they confirm', () => {
+    assert(/program they wrote stays as your own copy/.test(leaveCoachWords({ name: 'Nina Park', leaverKeepsProgram: true })));
+    assert(/program they wrote stays as your own copy/.test(leaveCoachWords({ name: 'Nina Park' })), 'before row 110: today\'s words');
+    const no = leaveCoachWords({ name: 'Nina Park', leaverKeepsProgram: false });
+    assert(/You keep everything you logged/.test(no) && /The program Nina wrote leaves your account/.test(no), no);
+  });
+  test('D14: leaving on this device does what the server did; the lifter\'s own program never moves', () => {
+    const st = () => ({ programs: [{ id: 'p1', athleteId: 'me', coachId: 'nina' }, { id: 'p2', athleteId: 'other', coachId: 'nina' }] });
+    const a = st(); leaveCoachLocal(a, 'me', { leaverKeepsProgram: true });
+    eq(a.programs.find(p => p.id === 'p1').coachId, 'me'); eq(a.programs.find(p => p.id === 'p2').coachId, 'nina');
+    const b = st(); leaveCoachLocal(b, 'me', { leaverKeepsProgram: false });
+    eq(b.programs.map(p => p.id).join(), 'p2', 'the coach\'s program goes from this device');
+    const c = { programs: [{ id: 'p3', athleteId: 'me', coachId: 'me' }] }; leaveCoachLocal(c, 'me', { leaverKeepsProgram: false });
+    eq(c.programs.length, 1, 'their own stays');
+  });
+  test('D26: the next training day is the first of their days after today; else the coming Monday', () => {
+    const MWF = ['Mon', 'Wed', 'Fri'];
+    eq(nextTrainingDayISO(MWF, '2026-12-15'), '2026-12-16', 'Tue: Wednesday');
+    eq(nextTrainingDayISO(MWF, '2026-12-16'), '2026-12-18', 'Wed (a training day): the next one, Friday');
+    eq(nextTrainingDayISO(MWF, '2026-12-19'), '2026-12-21', 'Sat: Monday');
+    eq(nextTrainingDayISO(['Sun'], '2026-12-13'), '2026-12-20', 'Sun only, on a Sunday: next Sunday');
+    eq(nextTrainingDayISO(null, '2026-12-17'), '2026-12-21', 'none known: the coming Monday');
+    eq(nextTrainingDayISO([], '2026-12-14'), '2026-12-14', 'none known, on a Monday: today (as nextMondayISO)');
+    eq(nextTrainingDayISO(['Monday', 'xx'], '2026-12-15'), '2026-12-21', 'long names read by their first three letters');
+  });
+  // A 4-week block, 3 days a week. done: how many of week 1's days are lifted (dates in the start week, or later).
+  const blk = (startsOn, doneDays, doneOn) => ({ id: 'p', athleteId: 'a', startsOn, weeks: [1, 2, 3, 4].map(n => ({ number: n, days: [0, 1, 2].map(di => ({ name: 'D' + (di + 1),
+    exercises: [{ lift: 'squat', sets: [Object.assign({ weight: 100, reps: 5, rpe: 8, completed: false }, n === 1 && di < doneDays ? { completed: true, completedAt: (doneOn || [])[di] + 'T18:00:00Z' } : {})] }] })) })) });
+  test('D26 week maths: a block that starts midweek counts Monday weeks, week 1 being the week it starts in', () => {
+    const p = blk('2026-12-16');   // a Wednesday
+    eq(programStartsOn(p), '2026-12-14', 'no today: the Monday of the start week');
+    eq(programStartsOn(p, '2026-12-15'), '2026-12-14', 'before it starts (Tue)');
+    eq(programStartsOn(p, '2026-12-18'), '2026-12-14', 'during week 1');
+    eq(programEndsOn(p, '2026-12-18'), '2027-01-10', 'four Monday weeks: ends Sunday 10 Jan');
+    eq(programWeekLabels(p).map(l => l.start).join(), '2026-12-14,2026-12-21,2026-12-28,2027-01-04');
+  });
+  test('D26 week maths: a short week 1 carried into the next Monday is still week 1 there; on time, nothing moves', () => {
+    const behind = blk('2026-12-16', 2, ['2026-12-16', '2026-12-18']);   // Wed and Fri lifted, D3 left for Monday
+    eq(programStartsOn(behind, '2026-12-21'), '2026-12-21', 'Mon 21: they are on week 1, so the block sits from this Monday');
+    eq(programEndsOn(behind, '2026-12-21'), '2027-01-17');
+    const onTime = blk('2026-12-16', 3, ['2026-12-16', '2026-12-18', '2026-12-20']);   // all three that week (Sun too)
+    eq(programStartsOn(onTime, '2026-12-21'), '2026-12-14', 'week 1 done: week 2 is this week, nothing moves');
+    const notYet = blk('2026-12-16', 0);
+    eq(programStartsOn(notYet, '2026-12-21'), '2026-12-21', 'nothing lifted by the next Monday: week 1 is this week');
+  });
+  test('D26 week maths: a start saved on a Monday never moves (as before), however far behind', () => {
+    const p = blk('2026-12-14', 1, ['2026-12-14']);
+    eq(programStartsOn(p, '2026-12-28'), '2026-12-14');
+    eq(programStartsOn(blk('2026-12-14'), '2026-12-28'), '2026-12-14');
+  });
+  test('D26 week maths: a team\'s week line counts from the Monday of a midweek start', () => {
+    const line = teamBlockLine({ name: 'T', programName: 'Block', startsOn: '2026-12-16', weeks: [{}, {}, {}, {}] }, '2026-12-21');
+    eq(line.idx, 1); eq(line.state, 'now'); assert(/week 2 of 4/.test(line.line), line.line);
   });
 })();
 

@@ -483,6 +483,19 @@ with checks(n, migration, applied) as (values
         and not has_function_privilege('anon', 'public.correct_meet_day_attempt(uuid, uuid, text, integer, numeric, text)', 'execute')
         and exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = 'meets_attempt_plan_guard'
           and p.prosrc like '%meet_plan_is_mine%')),
+  (110, 'migration-coach-decisions-2026-12-13.sql  (the coach decides what a leaving lifter keeps: leaver_keeps_program, coach_release_lifter(uuid, boolean); Undo after Approve re-opens the request; an invite''s program lands with a start date; D14, D25, D26; after rows 59, 103 and 105)',
+        exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'leaver_keeps_program')
+        and to_regprocedure('public.coach_release_lifter(uuid, boolean)') is not null
+        and has_function_privilege('authenticated', 'public.coach_release_lifter(uuid, boolean)', 'execute')
+        and not has_function_privilege('anon', 'public.coach_release_lifter(uuid, boolean)', 'execute')
+        and to_regprocedure('public.my_coach_leaver_keeps()') is not null
+        and to_regprocedure('public.reopen_schedule_request(uuid)') is not null
+        and not has_function_privilege('anon', 'public.reopen_schedule_request(uuid)', 'execute')
+        and exists (select 1 from pg_proc p join pg_namespace s on s.oid = p.pronamespace where s.nspname = 'public' and p.proname = 'programs_release_on_coach_change'
+          and p.prosrc like '%powa_logged_only%')
+        -- an invite's program lands with a start date, where invites can carry a program (row 105)
+        and (to_regclass('public.invite_programs') is null
+             or exists (select 1 from pg_trigger where tgname = 'invite_program_landed_start' and tgrelid = to_regclass('public.invite_programs')))),
   (111, 'migration-apple-sandbox-grants-2026-12-13.sql  (D8: which coach plans came from a free Apple test purchase; apple-iap writes it, admins read it; then row 60 again)',
         case when to_regclass('public.apple_sandbox_grants') is not null
              then exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'apple_sandbox_grants' and policyname = 'apple_sandbox_grants_select')

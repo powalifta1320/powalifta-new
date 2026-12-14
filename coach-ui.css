@@ -2691,3 +2691,20 @@ body.powa-app input.ip-name { display: block; width: 100%; box-sizing: border-bo
 .ip-tpls-l { margin: 22px 0 8px; font-size: 15px; font-weight: 600; color: var(--text-2); }
 .ip-tpls { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 4px; }
 .ip-tpls .ip-tpls-l { flex-basis: 100%; margin: 0 0 2px; font-size: 13px; }
+
+/* ===== D14 (coach decisions, 13 Dec 2026): "Let Sam keep the program you wrote?" in the remove ask (laptop confirm,
+   phone sheet) and the standing choice's sheet. One radio pair; the red stays the one action. ===== */
+.rm-keep-q { margin: 4px 0 20px; }
+.rm-keep-l { margin: 0 0 8px; font-size: 15px; font-weight: 600; line-height: 20px; color: var(--text); }
+.ui-sheet.is-plain .rm-keep-q { margin: 8px 0 12px; text-align: center; }
+html body.powa-app .ui-seg.rm-keep-seg button { min-height: 44px; height: auto; }
+.rm-keep-sheet .rm-keep-seg { margin: 16px 0 12px; }
+.rm-keep-sheet .rm-keep-words { margin: 0 0 8px; }
+.rm-keep-status { min-height: 20px; margin: 0; font-size: 13px; color: var(--text-3); }
+html:not(.desk) body.powa-app .rm-sheet .rm-keep-q + .rm-acts { margin-top: 0; }
+html:not(.desk) body.powa-app .rm-sheet .rm-words + .rm-keep-q { margin-top: -8px; }
+/* D26: each lifter's start in the template review: the date, then why that day, quietly. */
+.rb-who .tf-start { flex-wrap: wrap; row-gap: 4px; margin: 8px 0 4px 34px; }
+.rb-sheet .rb-who .tf-start { margin-left: 40px; }
+body.powa-app .rb-who .tf-start input.tf-start-in[type=date] { width: auto; flex: none; min-width: 0; height: 40px; min-height: 40px; }
+.tf-start-why { flex: 1 1 160px; min-width: 0; font-size: 13px; line-height: 18px; color: var(--text-3); }

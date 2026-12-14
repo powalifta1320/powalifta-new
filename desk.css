@@ -1186,25 +1186,10 @@ button.dk-qrow.is-sel { background: var(--dk-sel); }
   background: var(--bg);
 }
 .dk-pbid { display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; min-width: 0; }
-html.desk body.powa-app input.dk-pbname {
-  flex: none; field-sizing: content; min-width: 96px; max-width: 100%; width: 220px; height: 32px !important; min-height: 0 !important;
-  margin: 0 0 0 -6px; padding: 0 6px !important; border: 0 !important; border-radius: var(--r-1); background: none !important; box-shadow: none !important;
-  color: var(--text); font: var(--fw-4) var(--fs-5)/1 var(--font-body); letter-spacing: -0.015em;
-  transition: background-color var(--t-fast) ease;
-}
-@supports (field-sizing: content) { html.desk body.powa-app input.dk-pbname { width: auto; } }
-@media (hover: hover) and (pointer: fine) { html.desk body.powa-app input.dk-pbname:hover { background: var(--dk-hover) !important; } }
-html.desk body.powa-app input.dk-pbname:focus { outline: none; background: var(--dk-fill) !important; }
 .dk-pbtitle { margin: 0; font-size: var(--fs-5); font-weight: var(--fw-4); line-height: var(--lh-1); letter-spacing: -0.01em; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dk-pbmeta { display: flex; align-items: center; flex-wrap: nowrap; overflow: hidden; gap: 0 6px; min-width: 0; font-size: var(--fs-1); line-height: 18px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 .dk-pbmeta > * { white-space: nowrap; }
-.dk-pbmeta > .dk-pbsf { min-width: 0; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
 .dk-pbmeta > * + *::before { content: '·'; margin-right: 6px; color: var(--text-4); }
-.dk-pbmeta-btn { min-height: 24px; padding: 0; border: 0; border-radius: var(--r-1); background: none; cursor: pointer; color: var(--text-3); font: inherit; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; transition: color var(--t-fast) ease, text-decoration-color var(--t-fast) ease; }
-@media (hover: hover) and (pointer: fine) { .dk-pbmeta-btn:hover { color: var(--text); text-decoration-color: var(--line-2); } }
-.dk-pbmeta-btn b { font-weight: var(--fw-2); color: var(--text-2); }
-@media (hover: hover) and (pointer: fine) { .dk-pbmeta-btn:hover b { color: var(--text); } }
-.dk-pbpub { display: inline-flex; flex: none; }
 .dk-pbhead .dk-seg { flex: none; }
 /* A narrow centre (the inspector open on a laptop): the meta line wraps; the segmented control steps into ⋯. */
 @container dkpb (max-width: 760px) { #programArea .dk-pbmeta .dk-pbsf { display: none; } }
@@ -1216,12 +1201,6 @@ html.desk body.powa-app input.dk-pbname:focus { outline: none; background: var(-
    The block as a strip of weeks; one quiet bar of tools; the week's sessions as cards (each
    exercise one line, written in place); or each lift across the block. Same surfaces, type and
    marks as Today and the lifter page: nothing here is a grid of cells. */
-.dk-pbmax { display: inline-flex; align-items: center; gap: var(--s-2); }
-.dk-pbmax-k { color: var(--text-3); }
-.dk-pbmax-v { display: inline-flex; align-items: center; gap: var(--s-1); color: var(--text-2); font-weight: var(--fw-2); }
-.dk-pbmax-v .dk-lift-dot { width: 6px; height: 6px; }
-.dk-pbmax-u { color: var(--text-4); }
-@media (hover: hover) and (pointer: fine) { .dk-pbmax:hover .dk-pbmax-v { color: var(--text); } }
 .dk-bxv { padding-bottom: var(--s-6); }
 .dk-bxv.is-ro { padding-bottom: 0; }
 .dk-bxv.is-ro .dk-tl { margin-bottom: var(--s-4); }
@@ -1256,13 +1235,7 @@ html.desk body.powa-app input.dk-pbname:focus { outline: none; background: var(-
 .dk-tl-end { display: flex; flex-direction: column; justify-content: center; gap: 2px; flex: none; padding: 0 var(--s-3); font-size: var(--fs-1); color: var(--text-3); white-space: nowrap; }
 .dk-tl-end svg { width: var(--ic-1); height: var(--ic-1); color: var(--dk-gold); }
 .dk-tl-end b { font-size: var(--fs-2); font-weight: var(--fw-3); color: var(--dk-gold); }
-.dk-tl-add { display: grid; place-items: center; flex: none; width: 40px; border: 0; border-radius: var(--r-1); background: none; cursor: pointer; color: var(--text-3); transition: background-color var(--t-fast) ease, color var(--t-fast) ease; }
-.dk-tl-add svg { width: var(--ic-2); height: var(--ic-2); }
-@media (hover: hover) and (pointer: fine) { .dk-tl-add:hover { background: var(--dk-hover); color: var(--text); } }
-.dk-tl-add:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: -2px; }
 /* The tools: one quiet row; the save state (or Notify, the one red) at its end. */
-.dk-pbtools { display: flex; align-items: center; gap: var(--s-1); margin: var(--s-3) 0 var(--s-4); }
-.dk-pbtools-gap { flex: 1; }
 .dk-btn-caret { display: inline-grid; margin-right: -4px; color: var(--text-4); }
 .dk-btn-caret svg { width: 12px; height: 12px; }
 .dk-pb-undo:disabled { opacity: 0.35; cursor: default; background: none; }
@@ -1279,18 +1252,7 @@ html.desk body.powa-app input.dk-pbname:focus { outline: none; background: var(-
 .dk-bxd.is-rest { padding-bottom: 0; background: none; box-shadow: inset 0 0 0 1px var(--line); }
 .dk-bxd-head { display: flex; align-items: center; gap: var(--s-2); min-height: 48px; padding: var(--s-1) var(--s-2) 0 var(--s-4); box-sizing: border-box; }
 .dk-bxd-title { margin: 0; font-size: var(--fs-3); font-weight: var(--fw-3); color: var(--text); white-space: nowrap; }
-html.desk body.powa-app input.dk-bxd-name {
-  flex: 0 1 auto; field-sizing: content; min-width: 64px; max-width: 60%; width: 160px; height: 28px !important; min-height: 0 !important; margin: 0 0 0 -6px; padding: 0 6px !important;
-  border: 0 !important; border-radius: var(--r-1); background: none !important; box-shadow: none !important;
-  color: var(--text); font: var(--fw-3) var(--fs-3)/1 var(--font-body); transition: background-color var(--t-fast) ease;
-}
-@supports (field-sizing: content) { html.desk body.powa-app input.dk-bxd-name { width: auto; } }
-@media (hover: hover) and (pointer: fine) { html.desk body.powa-app input.dk-bxd-name:hover { background: var(--dk-hover) !important; } }
-html.desk body.powa-app input.dk-bxd-name:focus { outline: none; background: var(--dk-fill) !important; }
 .dk-bxd-meta { flex: 1; min-width: 0; font-size: var(--fs-1); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.dk-bxd-more { opacity: 0.6; }
-.dk-bxd-more:focus-visible, .dk-bxd-more[aria-expanded="true"] { opacity: 1; }
-@media (hover: hover) and (pointer: fine) { .dk-bxd:hover .dk-bxd-more { opacity: 1; } }
 /* An exercise: the lift, what's written (edited in place), what was lifted, its menu. */
 .dk-bx {
   position: relative; display: grid; grid-template-columns: var(--bx-cols); column-gap: var(--s-3); align-items: center;
@@ -1343,12 +1305,6 @@ html.desk body.powa-app input.dk-bx-in[readonly]:focus { box-shadow: inset 0 0 0
 @media (hover: hover) and (pointer: fine) { .dk-bx-cn.is-btn:hover { color: var(--text-2); } }
 .dk-bx-cn.is-btn:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 2px; }
 .dk-bx-an { color: var(--text-2); text-wrap: pretty; }
-html.desk body.powa-app input.dk-bx-notein {
-  flex: 1; min-width: 0; height: 28px !important; min-height: 0 !important; margin: 0 0 0 calc(-1 * var(--s-2)); padding: 0 var(--s-2) !important; box-sizing: border-box;
-  border: 0 !important; border-radius: var(--r-1); background: var(--bg) !important; box-shadow: 0 0 0 2px var(--dk-focus) !important; outline: none;
-  color: var(--text); font: var(--fw-1) var(--fs-2) var(--font-body);
-}
-html.desk[data-theme="light"] body.powa-app input.dk-bx-notein { background: #fff !important; }
 /* Add an exercise as it's written. */
 .dk-bx-add { display: flex; align-items: center; gap: var(--s-2); margin: var(--s-1) var(--s-2) 0 var(--s-3); padding: 0 var(--s-1) 0 var(--s-2); border-radius: var(--r-1); color: var(--text-4); transition: background-color var(--t-fast) ease; }
 .dk-bx-add > svg { width: var(--ic-1); height: var(--ic-1); flex: none; }
@@ -1361,12 +1317,6 @@ html.desk body.powa-app input.dk-bx-addin {
 }
 html.desk body.powa-app input.dk-bx-addin::placeholder { color: var(--text-3); opacity: 1; }
 html.desk body.powa-app input.dk-bx-addin.is-bad { color: var(--dk-alert); }
-.dk-bx-full { flex: none; height: 24px; padding: 0 var(--s-2); border: 0; border-radius: var(--r-1); background: none; cursor: pointer; color: var(--text-3); font: var(--fw-2) var(--fs-1)/1 var(--font-body); opacity: 0; transition: opacity var(--t-fast) ease, background-color var(--t-fast) ease; }
-.dk-bx-add:focus-within .dk-bx-full, .dk-bx-full:focus-visible { opacity: 1; }
-@media (hover: hover) and (pointer: fine) { .dk-bx-add:hover .dk-bx-full { opacity: 1; } }
-@media (hover: hover) and (pointer: fine) { .dk-bx-full:hover { background: var(--dk-fill-2); color: var(--text); } }
-.dk-bx-full:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 2px; }
-.dk-bx-adddays { display: flex; gap: var(--s-1); margin-top: var(--s-3); }
 /* A narrow card: the exercise on its own line, the writing under it, what was lifted under that. */
 @container dkbx (max-width: 559px) {
   .dk-bx, .has-lifted .dk-bx { grid-template-columns: minmax(0, 1fr) 32px; grid-template-areas: 'id more' 'rx rx' 'got got'; row-gap: 0; padding-top: var(--s-2); padding-bottom: var(--s-2); }
@@ -1387,8 +1337,6 @@ html.desk .dk-pg-k-dot.t-alert { background: var(--dk-over-fill); box-shadow: in
 .dk-pg-name { margin: 0 var(--s-2) 0 0; font-size: var(--fs-3); font-weight: var(--fw-3); color: var(--text); }
 .dk-pg-sum { font-size: var(--fs-1); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .dk-pg-sum + .dk-pg-sum::before { content: '·'; margin-right: var(--s-2); color: var(--text-4); }
-.dk-pg-chart { margin-top: var(--s-1); min-height: 150px; }
-.dk-pg-chart svg { display: block; overflow: visible; }
 .dk-pg-grid { stroke: var(--line); stroke-width: 1; }
 .dk-pg-ax { fill: var(--text-3); font: var(--fw-1) var(--fs-1) var(--font-body); font-variant-numeric: tabular-nums; }
 .dk-pg-ax.is-sel { fill: var(--text); font-weight: var(--fw-3); }
@@ -3387,3 +3335,13 @@ html.desk body.powa-app .dk-sesm-tbl tbody td { background: none; }
 html.desk body.powa-app .dk-sesm-tbl tbody tr.dk-sesm-r:hover > * { background: var(--dk-hover); }
 html.desk body.powa-app .dk-sesm-tbl tbody tr:last-child > * { border-bottom: 0; }
 html.desk body.powa-app .dk-sesm-tbl tbody th.is-set { font-size: var(--fs-2); font-variant-numeric: tabular-nums; }
+
+/* ===== D24 (owner, 13 Dec 2026: one body size): Meets, Teams and Messages set their body text in 15 px like Today,
+   Lifters, Clients and Settings (--fs-3). Meta (dates, counts, column heads, tabs, buttons) stays --fs-1/--fs-2,
+   as it does on Today. ===== */
+html.desk section[data-pane="meets"] .md-screen :is(.md-meet-season, .md-meet-meta, .md-meet-who, .md-meet-plans, .md-today-txt small, .md-screen-sub, .md-sub) { font-size: var(--fs-3); line-height: 1.4; }
+html.desk section[data-pane="teams"] :is(.ds-tlist-note, .ds-sec-sub, .ds-note, .ds-loads .ds-sec-sub, .dp-sub, .dp-rest, .dp-lline) { font-size: var(--fs-3); line-height: 1.4; }
+html.desk #messagesArea .dk-msg-prev { font-size: var(--fs-3); line-height: 1.4; }
+/* Messages' side pane: a session's date never breaks over two lines ("Nov / 30" at 1280). */
+html.desk .dk-ses-row { grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--s-3); }
+html.desk .dk-ses-date { white-space: nowrap; min-width: 44px; }

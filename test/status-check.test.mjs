@@ -8,7 +8,7 @@ import { ROOT, read } from './sql-world.mjs';
 import { maybePGlite, exitFor } from './need.mjs';
 // Row numbers held for a branch that has not merged yet (its migration will take that number). Delete an entry the
 // moment its migration lands: the test fails if a reserved number is ALSO a row, so a stale entry cannot hide a repeat.
-const RESERVED = [110];
+const RESERVED = [];
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL', m); } };
 const STATUS = read('sql/STATUS-check.sql');

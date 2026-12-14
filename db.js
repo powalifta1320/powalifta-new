@@ -1924,9 +1924,11 @@ const DB = {
   // theirs) through coach_release_lifter: a coach's direct update of the lifter's profile is refused
   // live (42501). Throws a plain-words Error; .notReady when this database doesn't have the function
   // yet, and then nothing has changed.
-  async releaseLifter(athleteId) {
+  // keep (D14, coach decisions 13 Dec 2026): true / false, the coach's answer for this lifter (coach_release_lifter's
+  // two-argument form, row 110); left out, the one-argument form (the coach's standing choice on the server).
+  async releaseLifter(athleteId, keep) {
     if (!athleteId) throw new Error('No lifter to remove');
-    const { data, error } = await sb.rpc('coach_release_lifter', { p_athlete: athleteId });
+    const { data, error } = await sb.rpc('coach_release_lifter', typeof keep === 'boolean' ? { p_athlete: athleteId, p_keep: keep } : { p_athlete: athleteId });
     if (error) {
       if (error.code === 'PGRST202' || error.code === '42883' || /could not find the function|schema cache/i.test(String(error.message || ''))) {
         const e = new Error('Removing a lifter switches on with the next update. Nothing changed.'); e.notReady = true; e.cause = error; throw e;
@@ -1935,6 +1937,33 @@ const DB = {
     }
     return data;
   },
+  // ===== D14 (coach decisions, 13 Dec 2026): when a lifter leaves, the coach decides what they keep.
+  // profiles.leaver_keeps_program (row 110): the coach's standing choice. Before the migration runs every read says
+  // { ready: false } and the app offers no choice (it behaves as before).
+  //   getLeaverKeeps(userId)        → { ready, keep }
+  //   setLeaverKeeps(userId, keep)  → { ok, keep } | { ok: false, notReady?, error }   (saved only when the row says so)
+  //   myCoachLeaverKeeps()          → true | false | null (no coach) | undefined (not ready / failed)
+  async getLeaverKeeps(userId) {
+    if (!userId) return { ready: false, keep: true };
+    const { data, error } = await sb.from('profiles').select('leaver_keeps_program').eq('id', userId).maybeSingle();
+    if (error || !data || typeof data.leaver_keeps_program !== 'boolean') return { ready: false, keep: true, error: error || null };
+    return { ready: true, keep: data.leaver_keeps_program };
+  },
+  async setLeaverKeeps(userId, keep) {
+    if (!userId || typeof keep !== 'boolean') return { ok: false, error: new Error('Nothing to save') };
+    const { data, error } = await sb.from('profiles').update({ leaver_keeps_program: keep }).eq('id', userId).select('leaver_keeps_program').maybeSingle();
+    if (error) return { ok: false, notReady: _isNotReady(error) || !!_missingCol(error, ['leaver_keeps_program']), error };
+    if (!data || data.leaver_keeps_program !== keep) return { ok: false, error: new Error('Not saved') };
+    return { ok: true, keep: data.leaver_keeps_program };
+  },
+  async myCoachLeaverKeeps() {
+    try {
+      const { data, error } = await sb.rpc('my_coach_leaver_keeps');
+      if (error) return undefined;
+      return typeof data === 'boolean' ? data : null;
+    } catch (e) { return undefined; }
+  },
+  // ===== end D14
   async listCoaches() {
     // Public directory: safe columns only (migration-profiles-privacy.sql). Before
     // that migration runs the function doesn't exist and we fall back to the old read.
@@ -3551,6 +3580,19 @@ const DB = {
     if (error) return { ok: false, notReady: _isNotReady(error), error };
     if (!data) return { ok: false, error: new Error('Already decided, or not one of yours') };
     return { ok: true, request: mapDbScheduleRequest(data) };
+  },
+  // ===== D25 (coach decisions, 13 Dec 2026): Undo after Approve re-opens the lifter's request. The coach's update
+  // policy only moves a pending request, so going back goes through reopen_schedule_request (security definer, the
+  // lifter's current coach, an answer given in the last hour; migration-coach-decisions-2026-12-13.sql).
+  // → { ok, request } | { ok: false, notReady?, error }
+  async reopenScheduleRequest(id) {
+    if (!id) return { ok: false, error: new Error('No request') };
+    const { data, error } = await sb.rpc('reopen_schedule_request', { p_id: id });
+    if (error) return { ok: false, notReady: _isNotReady(error), error };
+    const row = Array.isArray(data) ? data[0] : data;
+    if (!row || row.status !== 'pending') return { ok: false, error: new Error('Not re-opened') };
+    return { ok: true, request: mapDbScheduleRequest(row) };
+    // ===== end D25
   },
 
   // ---------- APPLICATIONS (migration-coach-applications-2026-10-30.sql, the apply-to-coach edge function) ----------
@@ -5280,6 +5322,13 @@ const DB = {
       // Athlete also needs to see their own profile + their coach
       empty.athletes = [mapDbProfileToAthlete(profile)];
       // Coach already in coaches list from listCoaches()
+      // D14 (coach decisions): their coach's choice of what a leaving lifter keeps, on the coach they already read
+      // (coach.leaverKeepsProgram: true / false; left unset before row 110, so the Leave dialog keeps today's words).
+      if (profile.coach_id) {
+        const lk = await this.myCoachLeaverKeeps();
+        const mine = (empty.coaches || []).find(c => c && c.id === profile.coach_id);
+        if (mine && typeof lk === 'boolean') mine.leaverKeepsProgram = lk;
+      }
     }
 
     return empty;
