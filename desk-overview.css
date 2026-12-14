@@ -1,0 +1,249 @@
+/* =====================================================================================================================
+   OVERVIEW, the laptop coach's first screen (coach-lifters.js renderToday, renderFirstRun; 14 Dec 2026). html.desk only:
+   the phone and the lifter app never match a rule here.
+     the head        Overview, today's facts, the week's progress
+     .ov-top         Needs you (the centrepiece, the wide column) | the side (Today, To answer, Getting started)
+     .ov-team        Your team: the five numbers on one strip on hairlines (a roster of three or fewer: a line each)
+     below           This week, Wins this week, Where everyone is, the business line
+   One raised surface per thing (the card); nothing inside a card has its own fill or radius. The type is the desk's six
+   roles (desk.css --type-*): 13 label, 15 body, 16 row title, 20 section, 28 number, 32 page title. Space on 4.
+   ===================================================================================================================== */
+html.desk .ov {
+  container: ov / inline-size;
+  /* status as a word in its colour, one per row (never a dot before it) */
+  --ov-pain: #ff6f7d; --ov-warn: #ff9f45; --ov-bw: #6cb8ff; --ov-meet: #ffbf3c; --ov-msg: #34d982; --ov-write: #7da2ff; --ov-ok: #3fd99a;
+  --ov-sq: #38c6ff; --ov-bp: #a98bff; --ov-dl: #ffbf3c;
+  --ov-row-h: 68px; --ov-side: 340px; --ov-gap: 32px;
+}
+html.desk[data-theme="light"] .ov {
+  /* light: the darker shades, 4.5:1 or better on white and on the canvas; pain is a rose so it never reads as the crimson */
+  --ov-pain: #b4235a; --ov-warn: #b4410c; --ov-bw: #036f9c; --ov-meet: #8a5a00; --ov-msg: #0f7d47; --ov-write: #2c53c4; --ov-ok: #0f7d47;
+  --ov-sq: #0b6f99; --ov-bp: #6a4fd6; --ov-dl: #8a5a00;
+}
+@media (max-width: 1360px) { html.desk .ov { --ov-side: 300px; --ov-gap: 24px; } }
+html.desk .ov [data-lift="squat"] { color: var(--ov-sq); }
+html.desk .ov [data-lift="bench"] { color: var(--ov-bp); }
+html.desk .ov [data-lift="deadlift"] { color: var(--ov-dl); }
+
+/* ---------- the head ---------- */
+html.desk .ov .ov-head { align-items: flex-start; margin-bottom: 32px; }
+html.desk .ov .ov-head .cl-sub { margin-top: 8px; font-size: var(--type-body, 15px); line-height: 20px; }
+html.desk .ov .ov-prog { padding-top: 8px; gap: 10px; font-size: var(--type-body, 15px); }
+html.desk .ov .ov-prog .cl-pbar { width: 180px; }
+html.desk .ov .ov-cta { height: 40px; padding: 0 20px; border-radius: 999px; font-size: var(--type-body, 15px); font-weight: 600; }
+
+/* ---------- the two columns ---------- */
+html.desk .ov .ov-top { display: grid; grid-template-columns: minmax(0, 1fr) var(--ov-side); gap: var(--ov-gap); align-items: start; }
+html.desk .ov .ov-col { min-width: 0; }
+html.desk .ov .ov-aside { display: flex; flex-direction: column; gap: 32px; }
+/* the section heads of both columns: one height, so the cards under them start on one line */
+html.desk .ov :is(.ov-sh, .ov-sh2) { display: flex; align-items: center; gap: 12px; min-height: 32px; margin: 0 0 12px; }
+html.desk .ov :is(.ov-sh, .ov-sh2) h2 { margin: 0; font-family: var(--font-body); font-size: var(--type-section, 20px); line-height: 24px; font-weight: 700; letter-spacing: -0.012em; color: var(--text); white-space: nowrap; }
+html.desk .ov :is(.ov-sh, .ov-sh2) > span:not(.cl-sh-end) { min-width: 0; font-size: var(--type-body, 15px); line-height: 20px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the one surface: a card (the app's material) */
+html.desk .ov :is(.ov-list, .ov-card) {
+  margin: 0; border: 1px solid var(--dk-card-edge); border-radius: 20px; background-color: var(--dk-card); background-image: var(--dk-card-sheen); box-shadow: var(--dk-card-lit);
+}
+
+/* ---------- Needs you: the tabs on the head's line, words with an ink underline ---------- */
+html.desk .ov .ov-need { display: flex; flex-direction: column; }
+html.desk .ov .ov-tabs { margin-left: auto; flex: none; display: flex; gap: 4px; padding: 0; border: 0; background: none; min-height: 32px; }
+html.desk .ov .ov-tabs .cl-tab { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border: 0; border-radius: 0; background: none; box-shadow: none;
+  font: 500 var(--type-body, 15px)/1 var(--font-body); color: var(--text-3); cursor: pointer; }
+html.desk .ov .ov-tabs .cl-tab em { font-style: normal; font-size: var(--type-label, 13px); font-weight: 600; font-variant-numeric: tabular-nums; color: inherit; background: none; padding: 0; }
+html.desk .ov .ov-tabs .cl-tab.on { color: var(--text); background: none; border: 0; outline: 0; box-shadow: inset 0 -2px 0 currentColor; }
+@media (hover: hover) and (pointer: fine) { html.desk .ov .ov-tabs .cl-tab:not(.on):hover { color: var(--text-2); } }
+html.desk .ov .ov-tabs .cl-tab:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 2px; border-radius: 6px; }
+
+/* a row: who | what | the one action, on hairlines inset 16 */
+html.desk .ov .ov-list { display: flex; flex-direction: column; overflow: hidden; }
+html.desk .ov .ov-row { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 16px; height: var(--ov-row-h); padding-right: 16px; transition: background-color 150ms ease-out; }
+html.desk .ov .ov-row + .ov-row::before { content: ''; position: absolute; top: 0; left: 16px; right: 16px; height: 1px; background: var(--line); }
+@media (hover: hover) and (pointer: fine) { html.desk .ov .ov-row:not(.is-done):hover { background: var(--dk-hover); } }
+html.desk .ov .ov-main { display: grid; grid-template-columns: 264px minmax(0, 1fr); column-gap: 24px; align-items: center; height: 100%; min-width: 0; padding: 0 0 0 16px;
+  border: 0; border-radius: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+html.desk .ov .ov-main:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: -4px; border-radius: 14px; }
+html.desk .ov .ov-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+html.desk .ov .ov-who > .ui-av { flex: none; width: 36px; height: 36px; font-size: 13px; box-shadow: none; }
+/* a meet today: the meet's own mark, gold, in the face's place */
+html.desk .ov .ov-mark { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 999px; background: color-mix(in srgb, var(--ov-meet) 16%, transparent); color: var(--ov-meet); }
+html.desk .ov .ov-mark svg { width: 18px; height: 18px; }
+html.desk .ov .ov-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+html.desk .ov :is(.ov-nm, .ov-k, .ov-what > *) { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.desk .ov .ov-nm { font-size: var(--type-row, 16px); line-height: 22px; font-weight: 600; color: var(--text); }
+html.desk .ov .ov-k { font-size: var(--type-body, 15px); line-height: 20px; font-weight: 500; color: var(--text-3); }
+html.desk .ov .ov-what { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+html.desk .ov .ov-what b { font-size: var(--type-body, 15px); line-height: 22px; font-weight: 600; color: var(--text); }
+html.desk .ov .ov-what > span { font-size: var(--type-body, 15px); line-height: 20px; color: var(--text-3); }
+html.desk .ov .ov-what .cl-vplay { display: inline-flex; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; color: var(--ov-msg); }
+html.desk .ov .ov-what .cl-vplay svg { width: 14px; height: 14px; fill: currentColor; }
+html.desk .ov .tone-pain .ov-k { color: var(--ov-pain); }
+html.desk .ov .tone-warn .ov-k { color: var(--ov-warn); }
+html.desk .ov .tone-bw .ov-k { color: var(--ov-bw); }
+html.desk .ov .tone-meet .ov-k { color: var(--ov-meet); }
+html.desk .ov .tone-msg .ov-k { color: var(--ov-msg); }
+html.desk .ov .tone-write .ov-k { color: var(--ov-write); }
+/* the action: a pill; the top row's is the screen's one crimson */
+html.desk .ov :is(.ov-fix, .ov-sbtn, .ov-more) { height: 36px; padding: 0 16px; border-radius: 999px; font-size: var(--type-body, 15px); font-weight: 600; }
+html.desk .ov .ov-fix { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+html.desk .ov .ov-fix[aria-busy="true"] { opacity: 0.7; cursor: progress; }
+html.desk .ov .ov-row.is-done { opacity: 0.55; }
+html.desk .ov .ov-done { display: inline-flex; align-items: center; gap: 6px; font-size: var(--type-body, 15px); font-weight: 600; color: var(--ov-ok); }
+html.desk .ov .ov-done svg { width: 16px; height: 16px; }
+html.desk .ov .ov-more { align-self: flex-start; margin-top: 12px; }
+html.desk .ov .ov-calm { margin: 0; padding: 22px 24px; border: 1px solid var(--dk-card-edge); border-radius: 20px; background: var(--dk-card); font-size: var(--type-body, 15px); line-height: 22px; color: var(--text-3); }
+html.desk .ov .ov-calm b { color: var(--text); font-weight: 600; }
+
+/* ---------- the side ---------- */
+html.desk .ov .ov-sh2 .ov-gs-more { margin-left: auto; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--text-3); cursor: pointer; }
+html.desk .ov .ov-gs-more svg { width: 18px; height: 18px; }
+@media (hover: hover) and (pointer: fine) { html.desk .ov .ov-gs-more:hover { background: var(--dk-hover); color: var(--text); } }
+html.desk .ov .ov-day .ov-card, html.desk .ov .ov-ans .ov-card { padding: 4px 20px; }
+html.desk .ov .ov-tl { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; min-height: 64px; padding: 10px 0; }
+html.desk .ov .ov-tl + .ov-tl { box-shadow: inset 0 1px 0 var(--line); }
+html.desk .ov .ov-tl-n { font-family: var(--font-num); font-stretch: var(--num-stretch, 112%); font-size: 24px; line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text); }
+html.desk .ov .ov-tl-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+html.desk .ov .ov-tl-k { white-space: nowrap; font-size: var(--type-body, 15px); line-height: 20px; font-weight: 600; color: var(--text); }
+html.desk .ov .ov-tl.k-live .ov-tl-k { color: var(--ov-ok); }
+html.desk .ov .ov-tl.k-missed:not(.is-none) .ov-tl-k { color: var(--ov-warn); }
+html.desk .ov .ov-tl-w { font-size: var(--type-body, 15px); line-height: 20px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.desk .ov .ov-tl.is-none :is(.ov-tl-n, .ov-tl-k) { color: var(--text-4); font-weight: 500; }
+html.desk .ov .ov-tl .ov-sbtn { height: 32px; padding: 0 12px; }
+html.desk .ov :is(.ov-nb) { display: inline; margin: 0 -2px; padding: 0 2px; border: 0; border-radius: 4px; background: none; font: inherit; color: var(--text-2); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { html.desk .ov .ov-nb:hover { color: var(--text); text-decoration: underline; text-underline-offset: 3px; } }
+html.desk .ov .ov-nb:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 1px; }
+html.desk .ov .ov-tl-meet { margin: 0; padding: 12px 0 14px; box-shadow: inset 0 1px 0 var(--line); font-size: var(--type-body, 15px); line-height: 20px; color: var(--ov-meet); }
+html.desk .ov .ov-tl-meet .ov-nb { color: var(--ov-meet); font-weight: 600; }
+html.desk .ov .ov-ans-t { text-wrap: pretty; margin: 0; padding: 16px 0 12px; font-size: var(--type-body, 15px); line-height: 22px; color: var(--text-2); }
+html.desk .ov .ov-acts { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 16px; }
+
+/* Getting started (the side for a roster of one to three; the whole left column for a new coach) */
+html.desk .ov .ov-steps { list-style: none; padding: 4px 0; }
+html.desk .ov .ov-step + .ov-step { box-shadow: inset 0 1px 0 var(--line); margin: 0 20px; padding: 0; }
+html.desk .ov .ov-step:first-child { margin: 0 20px; }
+html.desk .ov .ov-step-b { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: 12px; align-items: start; width: 100%; padding: 16px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; }
+html.desk .ov button.ov-step-b { cursor: pointer; }
+html.desk .ov button.ov-step-b:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 2px; border-radius: 10px; }
+html.desk .ov .ov-step-n { display: inline-flex; align-items: center; justify-content: center; height: 22px; font-size: var(--type-body, 15px); font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-4); }
+html.desk .ov .ov-step-n svg { width: 18px; height: 18px; color: var(--ov-ok); }
+html.desk .ov .ov-step-w { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+html.desk .ov .ov-step-w b { font-size: var(--type-row, 16px); line-height: 22px; font-weight: 600; color: var(--text-2); }
+html.desk .ov .ov-step-w span { font-size: var(--type-body, 15px); line-height: 21px; color: var(--text-3); }
+html.desk .ov .ov-step.is-next .ov-step-w b, html.desk .ov .ov-step.is-next .ov-step-n { color: var(--text); }
+html.desk .ov .ov-step.is-done .ov-step-w b { color: var(--text-3); }
+@media (hover: hover) and (pointer: fine) { html.desk .ov button.ov-step-b:hover .ov-step-w b { color: var(--text); } }
+html.desk .ov .ov-gs.is-compact .ov-step-b { padding: 12px 0; }
+/* the invite link, in place under step 1 */
+html.desk .ov .ov-inv { padding: 0 0 18px 40px; }
+html.desk .ov .ov-inv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+html.desk .ov .ov-inv-url { flex: 1 1 120px; min-width: 0; height: 36px; padding: 0 14px; border-radius: 10px; background: var(--dk-fill); font-family: var(--font-num); font-size: var(--type-body, 15px); line-height: 36px; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: all; }
+html.desk .ov .ov-inv-url.is-blank { color: var(--text-4); user-select: none; }
+html.desk .ov .ov-inv-note { margin: 10px 0 0; font-size: var(--type-body, 15px); line-height: 20px; color: var(--text-3); }
+html.desk .ov .ov-inv-qr { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
+html.desk .ov .ov-inv-qr svg { width: 132px; height: 132px; border-radius: 10px; }
+html.desk .ov .ov-inv-qr p { margin: 0; font-size: var(--type-body, 15px); line-height: 21px; color: var(--text-3); }
+
+/* ---------- Your team: five numbers on one strip, hairlines between ---------- */
+html.desk .ov .ov-team > .cl-sh, html.desk .ov .ov-below .cl-sh, html.desk .ov .ov-season { margin-top: 40px; }
+html.desk .ov .pn-host:not([hidden]) { margin: 24px 0 0; }
+html.desk .ov .pn-host:not([hidden]) > * { margin: 0; }
+html.desk .ov .ov-team > .cl-sh { margin-bottom: 12px; }
+html.desk .ov .ov-team .cl-sh-end { margin-left: auto; }
+html.desk .ov .ov-strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: hidden; }
+html.desk .ov .ov-strip > .cl-card { grid-column: auto; padding: 20px 20px 18px; gap: 12px; border: 0; border-radius: 0; background: none; box-shadow: -1px -1px 0 var(--line); }
+html.desk .ov .ov-strip .cl-card-n b { font-size: var(--type-number, 28px); letter-spacing: -0.02em; }
+html.desk .ov .ov-strip .cl-card-n > span { font-size: var(--type-body, 15px); line-height: 20px; }
+html.desk .ov .ov-strip .cl-card-f { font-size: var(--type-body, 15px); line-height: 20px; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; }
+html.desk .ov .ov-mts { display: flex; flex-direction: column; gap: 8px; }
+html.desk .ov .ov-mt { display: flex; flex-direction: column; min-width: 0; font-size: var(--type-body, 15px); line-height: 20px; }
+html.desk .ov .ov-mt b { font-weight: 600; color: var(--ov-meet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.desk .ov .ov-mt span { color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.desk .ov .ov-warn { color: var(--ov-warn); }
+html.desk .ov .ov-strip :is(.cl-ring, .dd-ring) { display: none; }   /* a share is said in words beside its number, never a ring */
+html.desk .ov .ov-strip .cl-card-main { gap: 8px; }
+html.desk .ov .ov-strip .dd-flags { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+html.desk .ov .ov-strip .dd-flag { display: flex; justify-content: space-between; gap: 8px; font-size: var(--type-body, 15px); line-height: 20px; }
+html.desk .ov .ov-strip .dd-flag-l { color: var(--text-3); }
+html.desk .ov .ov-strip .dd-flag-l i { display: none; }
+html.desk .ov .ov-strip .dd-flag.k-pain .dd-flag-l { color: var(--ov-pain); }
+html.desk .ov .ov-strip .dd-ok i { display: none; }
+html.desk .ov .ov-strip .dd-act { height: 32px; padding: 0 12px; border-radius: 999px; font-size: var(--type-body, 15px); }
+/* strength: each lift's name in its colour, no dot before it */
+html.desk .ov .cl-lbar .cl-lbar-n { font-size: var(--type-body, 15px); }
+html.desk .ov .cl-lbar .cl-lbar-n::before { display: none; }
+html.desk .ov .cl-lbar.lb-sq .cl-lbar-n { color: var(--ov-sq); }
+html.desk .ov .cl-lbar.lb-be .cl-lbar-n { color: var(--ov-bp); }
+html.desk .ov .cl-lbar.lb-dl .cl-lbar-n { color: var(--ov-dl); }
+/* effort: the share's three parts, counted */
+html.desk .ov .ov-ebar { display: flex; gap: 2px; height: 8px; }
+html.desk .ov .ov-ebar i { display: block; min-width: 4px; border-radius: 4px; }
+html.desk .ov .ov-ebar .is-at { background: var(--ov-ok); }
+html.desk .ov .ov-ebar .is-half { box-shadow: inset 0 0 0 1.5px var(--ov-warn); }
+html.desk .ov .ov-ebar .is-over { background: var(--ov-warn); }
+html.desk .ov .ov-ekey { display: flex; flex-direction: column; gap: 2px; margin-top: 10px; font-size: var(--type-body, 15px); line-height: 20px; color: var(--text-3); }
+html.desk .ov .ov-ekey b { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--text); }
+html.desk .ov .ov-ekey .k-half b, html.desk .ov .ov-ekey .k-over b { color: var(--ov-warn); }
+/* a roster of one to three: a line each */
+html.desk .ov .ov-few { display: flex; flex-direction: column; padding: 4px 0; }
+html.desk .ov .ov-fr { display: grid; grid-template-columns: 36px minmax(0, 2fr) repeat(3, minmax(0, 1fr)); column-gap: 16px; align-items: center; height: var(--ov-row-h); margin: 0 4px; padding: 0 12px; border: 0; border-radius: 14px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+html.desk .ov .ov-fr + .ov-fr { box-shadow: inset 0 1px 0 var(--line); border-radius: 0; }
+@media (hover: hover) and (pointer: fine) { html.desk .ov .ov-fr:hover { background: var(--dk-hover); } }
+html.desk .ov .ov-fr:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: -2px; }
+html.desk .ov .ov-fr .ui-av { width: 36px; height: 36px; font-size: 13px; }
+html.desk .ov .ov-fr-n { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+html.desk .ov .ov-fr-n b { font-size: var(--type-row, 16px); line-height: 22px; font-weight: 600; }
+html.desk .ov :is(.ov-fr-n span, .ov-fr-c) { font-size: var(--type-body, 15px); line-height: 20px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- below: This week, Wins, Where everyone is, the business line (desk-day.js and coach-lifters.js markup) ---------- */
+html.desk .ov .ov-below .cl-sh { margin-bottom: 12px; }
+html.desk .ov .ov-below .dd-ag-t i { display: none; }   /* the kind says itself in its colour, no dot */
+html.desk .ov .ov-below .dd-ag-it.t-gold .dd-ag-t b { color: var(--ov-meet); }
+html.desk .ov .ov-below .dd-ag-it.t-amber .dd-ag-t b { color: var(--ov-warn); }
+html.desk .ov .ov-below .dd-ag-it.t-cyan .dd-ag-t b { color: var(--ov-write); }
+html.desk .ov .ov-below .dd-ag-x i { display: none; }
+html.desk .ov .ov-below .dd-ag-x { color: var(--ov-warn); }
+html.desk .ov .ov-below .dd-lt { display: none; }   /* the lift's letter tile: its name in its colour says it */
+html.desk .ov .ov-below .dd-win.dl-sq .dd-win-h b { color: var(--ov-sq); }
+html.desk .ov .ov-below .dd-win.dl-be .dd-win-h b { color: var(--ov-bp); }
+html.desk .ov .ov-below .dd-win.dl-dl .dd-win-h b { color: var(--ov-dl); }
+html.desk .ov .ov-below :is(.dd-win-m, .dd-ag-w) { font-size: var(--type-body, 15px); }
+html.desk .ov .ov-season .cl-c-season { margin: 0; }
+html.desk .ov .cl-biz { margin-top: 32px; padding-bottom: 48px; }
+html.desk .ov .cl-biz-p.k-overdue i { display: none; }
+html.desk .ov .cl-biz-p.k-overdue { color: var(--ov-warn); }
+
+/* ---------- a new coach: Getting started beside the Example ---------- */
+html.desk .ov.ov-fresh .ov-top { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
+html.desk .ov.ov-fresh { padding-bottom: 48px; }
+/* The Example (dkExample): the real page's own markup, faded and inert, under the word. One component for every empty page. */
+html.desk .dk-ex { min-width: 0; }
+html.desk .dk-ex-k { display: flex; align-items: center; gap: 12px; min-height: 32px; margin: 0 0 12px; font-size: var(--type-body, 15px); line-height: 20px; color: var(--text-3); }
+html.desk .dk-ex-k b { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: var(--dk-fill); font-size: var(--type-label, 13px); font-weight: 700; color: var(--text); }
+html.desk .dk-ex-a { margin-left: auto; color: var(--text-2); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+@media (hover: hover) and (pointer: fine) { html.desk .dk-ex-a:hover { color: var(--text); } }
+html.desk .dk-ex-body { opacity: 0.62; pointer-events: none; user-select: none; }
+html.desk[data-theme="light"] .dk-ex-body { opacity: 0.7; }
+html.desk .ov .ov-ex .ov-sh { margin-bottom: 12px; }
+html.desk .ov .ov-ex .ov-main { grid-template-columns: 210px minmax(0, 1fr); cursor: default; }
+html.desk .ov .ov-ex .ov-fix { display: inline-flex; align-items: center; }
+html.desk .ov .ov-exstrip { display: flex; gap: 0; margin-top: 16px; border: 1px solid var(--dk-card-edge); border-radius: 20px; background: var(--dk-card); overflow: hidden; }
+html.desk .ov .ov-exstrip span { flex: 1 1 0; min-width: 0; padding: 16px 18px; box-shadow: -1px 0 0 var(--line); font-size: var(--type-body, 15px); line-height: 20px; color: var(--text-3); }
+html.desk .ov .ov-exstrip b { display: block; margin-bottom: 4px; font-family: var(--font-num); font-stretch: var(--num-stretch, 112%); font-size: var(--type-number, 28px); line-height: 1; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text); }
+
+/* ---------- narrower windows: the side moves under Needs you; the strip folds to three, then two ---------- */
+@container ov (max-width: 1060px) {
+  html.desk .ov .ov-main { grid-template-columns: 220px minmax(0, 1fr); column-gap: 16px; }
+  html.desk .ov .ov-strip { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@container ov (max-width: 900px) {
+  html.desk .ov .ov-top, html.desk .ov.ov-fresh .ov-top { grid-template-columns: minmax(0, 1fr); }
+  html.desk .ov .ov-aside { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; }
+  html.desk .ov .ov-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) { html.desk .ov :is(.ov-row, .ov-fr) { transition: none; } }
+
+/* the shared pieces inside Overview speak at the body size; faces on the meets' track wear no ring */
+html.desk .ov :is(.cl-sbtn, .dd-nice) { height: 32px; padding: 0 12px; font-size: var(--type-body, 15px) !important; }
+html.desk .ov :is(.cl-sh-end button, .dd-sh-btn, .cl-sn-all) { font-size: var(--type-body, 15px); }
+html.desk .ov .cl-tm .ui-av { box-shadow: 0 0 0 2px var(--dk-card); border: 0; outline: 0; }
+html.desk .ov .cl-tm { border: 0; box-shadow: none; }

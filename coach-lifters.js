@@ -1405,22 +1405,6 @@
       (o.pic ? '<div class="cl-card-pic">' + o.pic + '</div>' : '') + '<div class="cl-card-f">' + (o.foot || '') + '</div></div>';
   }
   function emptyCard(cls, title, win, head, sub) { return '<div class="cl-card ' + cls + ' is-empty">' + cardHead(title, win) + '<p class="cl-card-none"><b>' + esc(head) + '</b>' + esc(sub) + '</p></div>'; }
-  // Every lifter at a glance: four lanes (Need you, Meet in 8 weeks, On plan, Quiet), a big count and the faces in each.
-  function rosterCardHtml(lanes, n) {
-    return '<div class="cl-card cl-c-roster">' + cardHead('Roster', plural(n, 'lifter')) + '<div class="cl-lanes">' + lanes.map(function (L) {
-      var cap = 14, faces = L.rows.length > cap + 1 ? L.rows.slice(0, cap) : L.rows, more = L.rows.length - faces.length;
-      var names = L.rows.map(function (r) { return first(r.athlete.name); });
-      return '<button type="button" class="cl-lane k-' + L.key + '" data-golist="' + esc(L.tab || '') + '"' + (L.tab ? '' : ' data-gogroup="' + L.key + '"') + ' aria-label="' + esc(L.title + ': ' + L.rows.length + (names.length ? ', ' + namesList(names, 6) : '') + '. Show them on Lifters') + '">' +
-        '<span class="cl-lane-n" aria-hidden="true"><b>' + L.rows.length + '</b><span>' + esc(L.title) + '</span></span>' +
-        '<span class="cl-lane-f" aria-hidden="true">' + (faces.length ? faces.map(function (r) { var rg = clRingOf(r); return '<span class="cl-face' + (rg ? ' ring-' + rg : '') + '" title="' + esc(r.athlete.name) + '">' + avHtml(r.athlete) + '</span>'; }).join('') +
-          (more > 0 ? '<span class="cl-lane-more">+' + more + '</span>' : '') : '<span class="cl-lane-none">Nobody</span>') + '</span></button>';
-    }).join('') + '</div></div>';
-  }
-  function ringHtml(pct) {
-    var S = 48, r = 20, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, pct / 100));
-    return '<span class="cl-ring" aria-hidden="true"><svg width="' + S + '" height="' + S + '" viewBox="0 0 ' + S + ' ' + S + '"><circle class="cl-ring-t" cx="24" cy="24" r="' + r + '"/>' +
-      '<circle class="cl-ring-v" cx="24" cy="24" r="' + r + '" stroke-dasharray="' + (c * f).toFixed(2) + ' ' + c.toFixed(2) + '" transform="rotate(-90 24 24)"/></svg><b>' + Math.round(pct) + '%</b></span>';
-  }
   // The last 7 days, a column a day (today last, in ink), as tall as the day's sessions against the busiest.
   function weekPicHtml(tr) {
     var max = Math.max(1, Math.max.apply(null, tr.perDay));
@@ -1433,9 +1417,8 @@
   function weekCardHtml(T) {
     var tr = T.training;
     if (!tr.planned) return emptyCard('cl-c-week', 'Training', 'Last 7 days', 'No blocks running', 'Sessions land here as they’re logged.');
-    var pct = tr.done / tr.planned * 100;
     var foot = tr.behind.length ? 'Behind: ' + nameBtns(tr.behind, 3, function (x) { return first(x.r.athlete.name) + ' ' + x.n + '/' + x.p; }) : 'Everyone on track';
-    return cardHtml({ cls: 'cl-c-week', title: 'Training', win: 'Last 7 days', go: 'data-golist="check"', num: String(tr.done), unit: 'of ' + tr.planned + ' sessions', aside: ringHtml(pct), pic: weekPicHtml(tr), foot: foot,
+    return cardHtml({ cls: 'cl-c-week', title: 'Training', win: 'Last 7 days', go: 'data-golist="check"', num: String(tr.done), unit: 'of ' + tr.planned + ' sessions', pic: weekPicHtml(tr), foot: foot,
       aria: tr.done + ' of ' + tr.planned + ' sessions in the last 7 days. ' + (tr.behind.length ? tr.behind.length + ' behind' : 'Everyone on track') + '. Show who to check on' });
   }
   // Where the sets landed against what was written: easier, a little under, as written, half a point over, a point or
@@ -1493,7 +1476,7 @@
     for (var d = 1; d < span; d++) { var iso = addDays(S.from, d); if (iso.slice(8, 10) === '01') { var mx = (d + 0.5) / span; if (Math.abs(mx - S.now) > 0.07) months.push('<span style="--x:' + mx.toFixed(4) + '">' + esc(localDate(iso, { month: 'short' })) + '</span>'); } }
     var axis = '<div class="cl-sn-head" aria-hidden="true"><span></span><span class="cl-sn-ax">' + months.join('') + '<span class="is-now" style="--x:' + S.now.toFixed(4) + '">Today</span></span><span class="cl-sn-dh">Meet</span></div>';
     var body = lines.map(function (L) {
-      var a = L.r.athlete, segs = '', rg = clRingOf(L.r);
+      var a = L.r.athlete, segs = '';
       if (L.bar) for (var k = 0; k < L.bar.weeks; k++) {
         var w = L.bar.from + k;
         if (w < 0 || w >= S.weeks) continue;
@@ -1504,7 +1487,7 @@
       var days = L.meet ? (L.meet.days <= 0 ? 'Today' : L.meet.days === 1 ? 'Tomorrow' : L.meet.days + ' days') : '–';
       var title = a.name + ': ' + L.week + (L.meet ? '. ' + L.meet.name + ' ' + daysText(L.meet.days) + (L.meet.wn ? ' (' + L.meet.wn + ')' : '') : '. No meet planned');
       return '<button type="button" class="cl-sn-l" data-pick="' + esc(a.id) + '" title="' + esc(title) + '" aria-label="' + esc(title) + '">' +
-        '<span class="cl-sn-who"><span class="cl-face' + (rg ? ' ring-' + rg : '') + '">' + avHtml(a) + '</span><span class="cl-sn-n"><b>' + esc(a.name) + '</b><span>' + esc(L.week) + '</span></span></span>' +
+        '<span class="cl-sn-who"><span class="cl-face">' + avHtml(a) + '</span><span class="cl-sn-n"><b>' + esc(a.name) + '</b><span>' + esc(L.week) + '</span></span></span>' +
         '<span class="cl-sn-t"><i class="cl-sn-rail"></i>' + segs + flag + '<i class="cl-sn-now" style="--x:' + S.now.toFixed(4) + '"></i></span>' +
         '<span class="cl-sn-d' + (L.meet ? '' : ' is-none') + '">' + esc(days) + '</span></button>';
     }).join('');
@@ -1533,61 +1516,284 @@
     if (typeof _dk !== 'undefined') { _dk.rmode = 'calendar'; _dk.rmodeTemp = true; }
     if (typeof deskGo === 'function') deskGo('roster', { view: null, keepMode: true });
   }
-  function teamHtml(M, X) {
-    var n = M.rows.length, skip = {};
-    // a meet today that Do first already leads with: the Meets card's line names the next one
-    (X.doFirst || []).forEach(function (it) { if (it.type === 'meetday' && it.meet) skip[String(it.meet.name || 'Meet').trim().toLowerCase() + '|' + String(it.meet.date || '').slice(0, 10)] = 1; });
-    return '<div class="cl-sh"><h2>Your team</h2><span class="cl-sh-end">' + (window.CoachReportUI && n ? CoachReportUI.entryHtml() : '') + (window.WeeklyNote ? WeeklyNote.todayEntryHtml(M.rows) : '') + '</span></div>' +
-      '<div class="cl-team-grid">' + rosterCardHtml(X.lanes, n) + weekCardHtml(X.T) +
-        // The day's desk (desk-day.js): Check-ins (who sent one, what the answers flag) takes the Meets card's place, the
-        // meets reading in This week (the next 7 days) and Where everyone is (8 weeks, the count in its head).
-        (X.D ? DeskDay.checkinsCardHtml(X.D.ci) + effortCardHtml(X.T, X.bins) + strengthCardHtml(X.T, X.lifts) : effortCardHtml(X.T, X.bins) + strengthCardHtml(X.T, X.lifts) + meetsCardHtml(X.T, skip)) +
-        seasonCardHtml(X.season, n, X.D ? X.T.meets : null) + '</div>' + bizHtml(X.biz);
+  /* =====================================================================================
+     OVERVIEW (laptop, 14 Dec 2026; was Today). The owner's calls for this screen: the page is called Overview, with
+     Today a block inside it; "Needs you" is the centrepiece (the list of lifters who need the coach comes first and is
+     the biggest thing on the screen); the five summary panels (Health, Training, Strength, Effort, Meets) are quieter,
+     one strip under it; each row carries only an action that really works today; the one crimson is the fix on the
+     top row (pain first); one frosted window, nothing else glass.
+       the head      Overview, today's facts, the week's progress (goal gradient)
+       Needs you     every open job, most urgent first (jobCmp: pain, a meet today, then how soon), tabs by kind; the
+                     lifter, the kind as a word in its colour, the evidence, one real action
+       the side      Today (lifting now, done, still to come, missed yesterday), what's waiting to be answered, and for a
+                     roster of one to three, Getting started until it is done
+       Your team     the five numbers on one strip on hairlines (a roster of three or fewer: one line per lifter)
+       below         This week (the next 7 days), Wins this week, Where everyone is, the business line
+     Every click goes through wire() and DeskDay.onClick, as the old Today's did: the same data-* attributes.
+     ===================================================================================== */
+  var OV_SHOW = 8;
+  var OV_KIND = { pain: 'Pain', busy: 'Busy week', weight: 'Bodyweight', offpace: 'Bodyweight', meet: 'Meet', overshoot: 'Over what you wrote', drift: 'Over what you wrote',
+    message: 'Message', note: 'Session note', formcheck: 'Form check', first: 'First session', checkin: 'Check-in', nocheckin: 'Check-in', readiness: 'Check-in',
+    quiet: 'Training', missed: 'Training', never: 'Training', write: 'Program', unpub: 'Program', blockend: 'Program', blockdone: 'Program', noprogram: 'Program', stalling: 'Strength' };
+  // The kind word already says it: the title drops the same words at its start.
+  var OV_TRIM = { busy: /^Busy week · /, formcheck: /^Form check · /, first: /^First session · / };
+  function ovCap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+  // Lift names wear their lift's colour wherever a line says them (escaped text in, HTML out).
+  function liftWords(h) {
+    return String(h).replace(/\b(Squats?|Bench|Deadlifts?|squats?|bench|deadlifts?)\b/g, function (w) {
+      var k = /^s/i.test(w) ? 'squat' : /^b/i.test(w) ? 'bench' : 'deadlift';
+      return '<span class="ov-lift" data-lift="' + k + '">' + w + '</span>';
+    });
   }
-  // Your list: every job but Do first's, most urgent first, one line each (face, name, the kind's mark and why, one quiet
-  // fix), tabs by kind; 8 shown, then all; done jobs last.
-  function ylRowHtml(it) {
+  function ovFixLabel(fix) { var l = String((fix && fix.label) || ''); return /^Message /.test(l) ? l : shortLabel(fix); }
+  // One job, one row: who (the face, the name, the kind in its colour), what (the evidence), the one action.
+  function ovRowHtml(it, o) {
+    o = o || {};
     var t = jobText(it), fix = fixForJob(it), who = it.r ? [it.r] : (it.rows || []);
     var openId = it.r ? it.r.athlete.id : (who[0] ? who[0].athlete.id : '');
-    var face = it.r ? '<span class="cl-face">' + avHtml(it.r.athlete) + '</span>' : '<span class="cl-stack">' + who.slice(0, 3).map(function (r) { return avHtml(r.athlete); }).join('') + '</span>';
-    var name = it.r ? it.r.athlete.name : String(it.name || 'Meet');
-    var title = (it.type === 'busy' && t.short) || t.title;
+    var meet = it.type === 'meetday';
+    var face = meet ? '<span class="ov-mark" aria-hidden="true">' + ic('trophy') + '</span>' : avHtml(it.r.athlete);
+    var name = meet ? String(it.name || 'Meet') : it.r.athlete.name;
+    var kind = meet ? (it.days <= 0 ? 'Meet today' : 'Meet tomorrow') : (OV_KIND[it.type] || 'Worth a look');
+    var title = (it.type === 'busy' && t.short) || t.title, detail = t.detail || '';
+    if (OV_TRIM[it.type]) title = ovCap(title.replace(OV_TRIM[it.type], ''));
+    if (meet) { var bits = String(detail).split(' · '); title = bits.shift() || ''; detail = bits.join(' · '); }
     // A one-click change says what it will write before the click (WIDE-C06): "Bench 145 × 3 @8 next week (your rule)".
-    if (fix && fix.k === 'apply' && fix.short && fix.label) t = Object.assign({}, t, { detail: fix.label });
-    var full = name + ': ' + title + (t.detail ? ' · ' + t.detail : '');
-    return '<div class="cl-jr tone-' + t.tone + ' k-' + esc(it.kind || 'check') + (it.done ? ' is-done' : '') + '" data-job="' + esc(it.key) + '">' +
-      '<button type="button" class="cl-jr-main" data-open="' + esc(openId) + '" title="' + esc(full) + '">' + face + '<span class="cl-jr-n">' + esc(name) + '</span>' +
-        '<span class="cl-jr-ic" aria-hidden="true">' + ic(t.icon) + '</span><span class="cl-jr-t"><b>' + esc(title) + '</b>' + (t.detail ? '<span>' + esc(t.detail) + '</span>' : '') + '</span></button>' +
-      (it.done ? '<span class="cl-jr-done">' + ic('check', 2.4) + 'Done</span>'
-        : '<button type="button" class="cl-sbtn" data-fix="' + esc(it.key) + '" aria-label="' + esc(fix.label) + '" title="' + esc(fix.label) + '">' + esc(shortLabel(fix)) + '</button>') + '</div>';
+    if (fix && fix.k === 'apply' && fix.short && fix.label) detail = fix.label;
+    var full = name + ': ' + kind + '. ' + title + (detail ? '. ' + detail : '');
+    var play = t.voice ? '<i class="cl-vplay" aria-hidden="true">' + ic('play') + '</i>' : '';
+    return '<div class="ov-row tone-' + t.tone + (it.done ? ' is-done' : '') + (o.red ? ' is-first' : '') + '" role="listitem" data-job="' + esc(it.key) + '">' +
+      '<button type="button" class="ov-main" data-open="' + esc(openId) + '" title="' + esc(full) + '" aria-label="' + esc(full + '. Open ' + (meet ? first(who[0] ? who[0].athlete.name : '') : first(name))) + '">' +
+        '<span class="ov-who">' + face + '<span class="ov-id"><b class="ov-nm">' + esc(name) + '</b><span class="ov-k">' + esc(kind) + '</span></span></span>' +
+        '<span class="ov-what"><b>' + liftWords(esc(title)) + '</b>' + (detail ? '<span>' + play + liftWords(esc(detail)) + '</span>' : '') + '</span></button>' +
+      (it.done ? '<span class="ov-done">' + ic('check', 2.4) + 'Done</span>'
+        : '<button type="button" class="dk-btn ov-fix' + (o.red ? ' is-primary' : '') + '" data-fix="' + esc(it.key) + '" aria-label="' + esc(fix.label + (meet ? '' : ', ' + name)) + '">' + esc(ovFixLabel(fix)) + '</button>') + '</div>';
   }
-  function yourListHtml(M, rest) {
-    var tab = S.yl || null, list = rest.filter(function (it) { return inKind(it, tab); });
+  function peopleOf(list) { var p = {}; list.forEach(function (it) { (it.r ? [it.r] : it.rows || []).forEach(function (r) { p[r.athlete.id] = 1; }); }); return Object.keys(p).length; }
+  // Needs you: every open job (the old Do first and Your list are one list now), most urgent first, tabs by kind.
+  function yourListHtml(M) {
+    var tab = S.yl || null, open = M.open, list = open.filter(function (it) { return inKind(it, tab); });
     var doneList = M.jobs.filter(function (it) { return it.done && inKind(it, tab); });
-    var shown = S.ylAll ? list : list.slice(0, 8), more = list.length - shown.length;
-    var tabs = '<div class="cl-tabs" role="tablist" aria-label="Your list">' + [[null, 'All']].concat(KINDS.map(function (k) { return [k[0], k[1]]; })).map(function (x) {
-      return tabBtn(x[0], x[1], rest.filter(function (it) { return inKind(it, x[0]); }).length, tab === x[0]);
+    var shown = S.ylAll ? list : list.slice(0, OV_SHOW), more = list.length - shown.length, top = open[0] || null;
+    var tabs = '<div class="cl-tabs ov-tabs" role="tablist" aria-label="Needs you, by kind">' + [[null, 'All']].concat(KINDS.map(function (k) { return [k[0], k[1]]; })).map(function (x) {
+      return tabBtn(x[0], x[1], open.filter(function (it) { return inKind(it, x[0]); }).length, tab === x[0]);
     }).join('') + '</div>';
-    var rows = shown.concat(more > 0 ? [] : doneList).map(ylRowHtml).join('');
-    return '<div class="cl-sh"><h2>Your list</h2><span>' + plural(rest.length, 'job') + ', most urgent first' + (M.done ? ' · ' + M.done + ' done' : '') + '</span></div>' + tabs +
-      (rows ? '<div class="cl-jlist">' + rows + '</div>' : '<p class="cl-none">' + (tab ? 'Nothing here.' : 'Nothing else on your list.') + '</p>') +
-      (more > 0 ? '<button type="button" class="cl-morebtn cl-ylmore" data-ylmore>Show all ' + list.length + '</button>' : '');
+    var rows = shown.concat(more > 0 ? [] : doneList).map(function (it) { return ovRowHtml(it, { red: it === top }); }).join('');
+    var np = peopleOf(open);
+    var sub = open.length ? plural(np, 'lifter') + ', most urgent first' : (M.done ? M.done + ' done this week' : '');
+    return '<div class="cl-sh ov-sh"><h2 id="ovNeedH">Needs you</h2>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + (open.length || doneList.length ? tabs : '') + '</div>' +
+      (rows ? '<div class="ov-list" role="list" aria-labelledby="ovNeedH">' + rows + '</div>'
+        : '<p class="ov-calm"><b>' + (tab ? 'Nothing of this kind.' : 'Nobody needs you right now.') + '</b> ' + (tab ? 'The rest are under All.' : 'Everyone is on plan. The week is below.') + '</p>') +
+      (more > 0 ? '<button type="button" class="dk-btn ov-more" data-ylmore>Show all ' + list.length + '</button>' : '');
   }
   function paintYourList(host, o) {
     var box = host.querySelector('.cl-yl');
     if (!box || !host._clM) return;
-    box.innerHTML = yourListHtml(host._clM, host._clRest || []);
+    box.innerHTML = yourListHtml(host._clM);
     if (o && o.focus) { var nt = box.querySelector('.cl-tab[data-tab="' + (S.yl || '') + '"]'); if (nt) nt.focus({ preventScroll: true }); }
+  }
+  // Names as buttons that open the lifter (desk-day.js data-dd-open), four at most and "+n".
+  function ovNames(list, max) {
+    max = max || 4;
+    var shown = list.slice(0, list.length > max + 1 ? max : list.length);
+    return shown.map(function (x) { var a = (x.r || x).athlete; return '<button type="button" class="ov-nb" data-dd-open="' + esc(a.id) + '">' + esc(first(a.name)) + '</button>'; }).join('<span class="ov-sep">, </span>') +
+      (list.length > shown.length ? '<span class="ov-plus"> +' + (list.length - shown.length) + '</span>' : '');
+  }
+  // The side: Today (who trains today), what's waiting to be answered, Getting started for a small roster.
+  var OV_TT = [['live', 'Lifting now'], ['done', 'Done today'], ['todo', 'Still to come'], ['missed', 'Missed yesterday']];
+  function ovSideHtml(M, D) {
+    var h = '';
+    if (D && D.tt) {
+      var T = D.tt;
+      h += '<div class="ov-sec ov-day" role="region" aria-labelledby="ovDayH"><div class="ov-sh2"><h2 id="ovDayH">Today</h2><span>' + esc(localDate(T.today, { weekday: 'long', day: 'numeric', month: 'long' })) + '</span></div><div class="ov-card">' +
+        OV_TT.map(function (L) {
+          var list = T[L[0]] || [];
+          var tip = L[0] === 'todo' ? ' title="A session put on today (by you in Programs, or by them), else the day they have trained on 3 of the last 4 weeks"' : '';
+          var act = L[0] === 'missed' && list.length ? '<button type="button" class="dk-btn ov-sbtn" data-dd="msg-missed" aria-label="' + esc(list.length === 1 ? 'Message ' + first(list[0].r.athlete.name) : 'Message the ' + list.length + ' who missed') + '">Message</button>' : '';
+          return '<div class="ov-tl k-' + L[0] + (list.length ? '' : ' is-none') + '"><b class="ov-tl-n">' + list.length + '</b><span class="ov-tl-t"><span class="ov-tl-k"' + tip + '>' + esc(L[1]) + '</span>' +
+            '<span class="ov-tl-w">' + (list.length ? ovNames(list) : 'Nobody') + '</span></span>' + act + '</div>';
+        }).join('') +
+        (T.meet.length ? '<p class="ov-tl-meet">' + esc(plural(T.meet.length, 'lifter') + ' competing today: ') + ovNames(T.meet, 4) + '</p>' : '') + '</div></div>';
+    }
+    var ans = M.open.filter(function (it) { return inKind(it, 'answer'); });
+    if (ans.length) {
+      var by = {}; ans.forEach(function (it) { by[it.type] = (by[it.type] || 0) + 1; });
+      var parts = [['message', 'message'], ['note', 'session note'], ['formcheck', 'form check'], ['first', 'first session'], ['busy', 'busy week']].filter(function (x) { return by[x[0]]; })
+        .map(function (x) { return plural(by[x[0]], x[1]); });
+      h += '<div class="ov-sec ov-ans" role="region" aria-labelledby="ovAnsH"><div class="ov-sh2"><h2 id="ovAnsH">To answer</h2><span>' + ans.length + ' waiting</span></div><div class="ov-card">' +
+        '<p class="ov-ans-t">' + esc(parts.join(', ')) + '. Each one is in Needs you.</p>' +
+        '<div class="ov-acts"><button type="button" class="dk-btn ov-sbtn" data-tab="answer">Show only these</button><button type="button" class="dk-btn ov-sbtn" data-ov="messages">Open Messages</button></div></div></div>';
+    }
+    if (M.rows.length <= 3) h += ovStepsHtml({ compact: true });
+    return h;
+  }
+  // Getting started (desk.js dkFirstRunSteps): the five steps, the next one lit; for a new coach the first is open in
+  // place with the invite link. compact: the side's version for a roster of one to three (gone when every step is done).
+  function ovStepsHtml(o) {
+    o = o || {};
+    var steps = typeof dkFirstRunSteps === 'function' ? dkFirstRunSteps() : [];
+    if (!steps.length) return '';
+    var done = steps.filter(function (x) { return x.done; }).length, next = steps.findIndex(function (x) { return !x.done; });
+    if (o.compact && done === steps.length) return '';
+    var list = steps.map(function (x, i) {
+      var cls = 'ov-step' + (x.done ? ' is-done' : i === next ? ' is-next' : '');
+      var mark = '<span class="ov-step-n" aria-hidden="true">' + (x.done ? ic('check', 2.6) : (i + 1)) + '</span>';
+      var words = '<span class="ov-step-w"><b>' + esc(x.title) + '</b>' + (i === next || (x.done && !o.compact) ? '<span>' + esc(x.sub || '') + '</span>' : '') + '</span>';
+      var row = x.run ? '<button type="button" class="ov-step-b" data-ov="step" data-i="' + i + '"' + (x.done ? ' aria-label="' + esc(x.title + ', done') + '"' : '') + '>' + mark + words + '</button>' : '<div class="ov-step-b">' + mark + words + '</div>';
+      var inv = !o.compact && i === 0 ? ovInviteHtml() : '';
+      return '<li class="' + cls + '">' + row + inv + '</li>';
+    }).join('');
+    return '<div class="ov-sec ov-gs' + (o.compact ? ' is-compact' : '') + '" role="region" aria-labelledby="ovGsH"><div class="ov-sh2"><h2 id="ovGsH">Getting started</h2><span>' + done + ' of ' + steps.length + ' done</span>' +
+      (o.compact ? '' : '<button type="button" class="lf-ib ov-gs-more" data-ov="gs-more" aria-haspopup="menu" aria-expanded="false" aria-label="More ways to start">' + lfIc('more', 2.4) + '</button>') + '</div>' +
+      '<ol class="ov-card ov-steps">' + list + '</ol></div>';
+  }
+  // The coach's own invite link, in the page: an unused one already out, or made the moment they copy it or show the QR
+  // (an invite holds a seat, so none is made just by opening the page).
+  function ovOpenInvite() {
+    var me = typeof _dkUser === 'function' ? _dkUser() : null, s = typeof Store !== 'undefined' ? Store.get() : {};
+    var inv = (s.invites || []).filter(function (i) { return i && !i.email && (!me || i.coachId === me.id) && (typeof inviteHoldsSeat !== 'function' || inviteHoldsSeat(i)); })
+      .sort(function (a, b) { return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0); })[0];
+    return inv ? { code: inv.code, url: typeof _inviteUrl === 'function' ? _inviteUrl(inv.code) : 'https://www.powalifta.com/j/' + inv.code } : null;
+  }
+  function ovInviteHtml() {
+    var cur = ovOpenInvite();
+    var url = cur ? cur.url.replace(/^https:\/\/(www\.)?/, '') : 'powalifta.com/j/······';
+    return '<div class="ov-inv"><div class="ov-inv-row"><span class="ov-inv-url' + (cur ? '' : ' is-blank') + '" aria-label="' + esc(cur ? 'Your invite link: ' + cur.url : 'Your invite link is made when you copy it') + '">' + esc(url) + '</span>' +
+      '<button type="button" class="dk-btn ov-sbtn" data-ov="copy">Copy link</button><button type="button" class="dk-btn ov-sbtn" data-ov="qr" aria-expanded="' + (S.ovQr ? 'true' : 'false') + '">' + (S.ovQr ? 'Hide QR code' : 'Show QR code') + '</button>' +
+      '<button type="button" class="dk-btn ov-sbtn" data-ov="invite">Email it…</button></div>' +
+      (S.ovQr && cur && typeof qrSvg === 'function' ? '<div class="ov-inv-qr">' + qrSvg(cur.url, { dark: '#0b0b0c', light: '#ffffff', quiet: 2 }) + '<p>Point their phone camera at this. Code ' + esc(cur.code) + '.</p></div>' : '') +
+      '<p class="ov-inv-note">Each link is for one lifter and holds a seat until they join.</p></div>';
+  }
+  function ovInvite(host, how) {
+    var cur = ovOpenInvite(), me = typeof _dkUser === 'function' ? _dkUser() : null;
+    if (how === 'qr' && S.ovQr) { S.ovQr = false; renderFirstRun(host); return; }
+    if (!cur) {
+      if (typeof canAddAthlete === 'function' && me && !canAddAthlete(me.id)) { if (typeof openUpgradeModal === 'function') openUpgradeModal('cap'); return; }
+      if (typeof _newInvite !== 'function') { if (typeof openInviteModal === 'function') openInviteModal(); return; }
+      var n = _newInvite('');
+      cur = { code: n.code, url: n.url };
+    }
+    if (how === 'copy') {
+      var text = (typeof _inviteMessage === 'function' ? _inviteMessage() + ' ' : '') + cur.url;
+      var p = typeof _copyText === 'function' ? _copyText(text) : (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject());
+      p.then(function () { if (typeof toast === 'function') toast('Invite link copied. Paste it in a message'); }).catch(function () { if (typeof toast === 'function') toast(cur.url); });
+    }
+    if (how === 'qr') S.ovQr = true;
+    renderFirstRun(host);
+  }
+  // The Example (one component for every empty page): the real page's own markup, faded and inert, under the word.
+  function dkExampleHtml(inner, o) {
+    o = o || {};
+    return '<div class="dk-ex' + (o.cls ? ' ' + o.cls : '') + '" role="group" aria-label="' + esc('Example' + (o.caption ? ': ' + o.caption : '')) + '">' +
+      '<p class="dk-ex-k"><b>Example</b>' + (o.caption ? '<span>' + esc(o.caption) + '</span>' : '') + (o.link ? o.link : '') + '</p>' +
+      '<div class="dk-ex-body" inert aria-hidden="true">' + inner + '</div></div>';
+  }
+  if (typeof window !== 'undefined' && !window.dkExample) window.dkExample = dkExampleHtml;
+  // What Overview becomes, for a coach with nobody yet: the demo's people, never a number from their account.
+  function ovExampleHtml() {
+    var ex = function (nm, tone, kind, title, detail, act) {
+      return '<div class="ov-row tone-' + tone + '"><span class="ov-main"><span class="ov-who">' + avHtml({ name: nm }) + '<span class="ov-id"><b class="ov-nm">' + esc(nm) + '</b><span class="ov-k">' + esc(kind) + '</span></span></span>' +
+        '<span class="ov-what"><b>' + liftWords(esc(title)) + '</b><span>' + liftWords(esc(detail)) + '</span></span></span><span class="dk-btn ov-fix' + (red ? ' is-ex' : '') + '">' + esc(act) + '</span></div>';
+    };
+    var inner = '<div class="cl-sh ov-sh"><h2>Needs you</h2><span>3 lifters · 3 jobs, most urgent first</span></div>' +
+      '<div class="ov-list">' + ex('Priya Shah', 'pain', 'Pain', 'Pain on the check-in', 'Meet today · Autumn Open', 'Message Priya') +
+      ex('Marcus Doyle', 'warn', 'Over what you wrote', 'Bench @9.5, you wrote 8', 'Bench 145 × 3 @8 next week (your rule)', 'Apply rule') +
+      ex('Kofi Mensah', 'msg', 'Message', 'Wrote you · 1 day ago', '“Can we move Friday to Saturday this week? Work trip.”', 'Reply') + '</div>' +
+      '<div class="ov-exstrip"><span><b>45</b> of 55 sessions</span><span><b>17</b> of 20 stronger</span><span><b>95%</b> at or under what you wrote</span></div>';
+    return dkExampleHtml(inner, { cls: 'ov-ex', caption: 'Overview with twenty lifters', link: '<a class="dk-ex-a" href="coach.html?demo=1">Open the example desk</a>' });
+  }
+  // A coach with nobody yet (coach-home.js renderDesk): the head with the one crimson, Getting started with the invite
+  // link in place, and the Example beside it.
+  function renderFirstRun(host) {
+    var date = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    var plan = typeof dkPlanLine === 'function' ? dkPlanLine([]) : '';
+    var invited = !!ovOpenInvite() || (typeof dkFirstRunSteps === 'function' && (dkFirstRunSteps()[0] || {}).done);
+    host.classList.add('is-setup');
+    host.innerHTML = '<div class="ch-home cl-root cl-today ov ov-fresh">' +
+      '<header class="cl-thead ov-head"><div><h1 class="cl-h1x">Overview</h1><p class="cl-sub"><b>' + esc(date) + '</b>' + (plan ? ' · ' + esc(plan) : '') + '</p></div>' +
+        '<button type="button" class="dk-btn is-primary ov-cta" data-ov="invite">' + (invited ? 'Add a lifter…' : 'Add your first lifter…') + '</button></header>' +
+      '<div class="ov-top"><div class="ov-col">' + ovStepsHtml() + '</div><aside class="ov-col ov-aside" aria-label="Example">' + ovExampleHtml() + '</aside></div></div>';
+    host._clToday = false; host._clM = null;
+    if (!host._clWired) { host._clWired = true; wire(host, { today: true }); }
+    return true;
+  }
+  function ovStep(host, i) {
+    var steps = typeof dkFirstRunSteps === 'function' ? dkFirstRunSteps() : [];
+    var x = steps[Number(i)];
+    if (x && x.run) x.run();
+  }
+  function ovGsMore(btn) {
+    if (typeof dkPopMenu !== 'function') return;
+    if (btn.getAttribute('aria-expanded') === 'true') { if (typeof closeDkMenus === 'function') closeDkMenus(); return; }
+    var raw = typeof coachSetupSteps === 'function' ? coachSetupSteps() : [];
+    var team = typeof dkCoachStyle === 'function' && dkCoachStyle() === 'team';
+    dkPopMenu(btn, [
+      typeof dkSetCoachStyle === 'function' ? { label: team ? 'I coach each lifter on their own program' : 'I coach a team on one plan', run: function () { dkSetCoachStyle(team ? 'solo' : 'team'); } } : null,
+      raw[0] && !raw[0].done ? { label: 'Paste a block you already wrote', run: raw[0].onClick } : null,
+      raw[2] ? { label: raw[2].done ? 'Your photo and a line' : 'Add your photo and a line', run: raw[2].onClick } : null,
+      '-',
+      { label: 'Open the example desk', run: function () { location.href = 'coach.html?demo=1'; } }
+    ].filter(Boolean), { alignRight: true });
+  }
+  // A roster of one to three: one line per lifter (a five-number strip about one person reads as broken).
+  function ovFewHtml(M) {
+    return '<div class="ov-card ov-few" role="list">' + M.rows.map(function (r) {
+      var a = r.athlete, st = r.status || {}, se = st.sessions || {}, top = clTopJob(r, M.jobs), n = clNumber(r);
+      var wk = st.program ? (se.planned ? (se.done || 0) + ' of ' + plural(se.planned, 'session') + ' this week' : clip(st.program.name, 30)) : 'No block yet';
+      var meet = r.meet && r.meet.days >= 0 ? clip(r.meet.meet.name || 'Meet', 24) + ' ' + daysText(r.meet.days) : 'No meet planned';
+      return '<button type="button" class="ov-fr" role="listitem" data-dd-open="' + esc(a.id) + '">' + avHtml(a) + '<span class="ov-fr-n"><b>' + esc(a.name) + '</b><span>' + liftWords(esc(clLine(r, top))) + '</span></span>' +
+        '<span class="ov-fr-c">' + esc(wk) + '</span><span class="ov-fr-c">' + esc(n.tone === 'none' ? 'No trend yet' : n.text + ' ' + unit() + ' in 4 weeks') + '</span><span class="ov-fr-c">' + esc(meet) + '</span></button>';
+    }).join('') + '</div>';
+  }
+  // Effort, with its counts beside the share so the number and the picture agree: at or under what was written, half a
+  // point over, a point or more over (clTeam's own three bins).
+  function ovEffortHtml(T) {
+    var ef = T.effort;
+    if (!ef.total) return emptyCard('cl-c-effort', 'Effort', 'Last 7 days', 'No RPE logged yet', 'Each set lands here against the RPE you wrote.');
+    var seg = function (n, cls) { return n ? '<i class="' + cls + '" style="flex-grow:' + n + '"></i>' : ''; };
+    var foot = ef.who.length ? 'Over: ' + nameBtns(ef.who, 2, function (x) { return first(x.r.athlete.name) + ' ' + x.text; }) : 'Nobody over what you wrote';
+    var pic = '<span class="ov-ebar" aria-hidden="true">' + seg(ef.at, 'is-at') + seg(ef.half, 'is-half') + seg(ef.over, 'is-over') + '</span>' +
+      '<span class="ov-ekey"><span><b>' + ef.at + '</b> of ' + ef.total + ' sets as written or easier</span><span class="k-half"><b>' + ef.half + '</b> half a point over</span><span class="k-over"><b>' + ef.over + '</b> a point or more</span></span>';
+    return cardHtml({ cls: 'cl-c-effort', title: 'Effort', win: 'Last 7 days', go: 'data-golist="check"', num: ef.pct + '%', unit: 'at or under what you wrote', pic: pic, foot: foot,
+      aria: ef.at + ' of ' + plural(ef.total, 'set') + ' at or under the RPE you wrote in the last 7 days, ' + ef.half + ' half a point over, ' + ef.over + ' a point or more over. Show who to check on' });
+  }
+  function ovTeamHtml(M, X) {
+    var n = M.rows.length;
+    var ends = (window.CoachReportUI && n ? CoachReportUI.entryHtml() : '') + (window.WeeklyNote ? WeeklyNote.todayEntryHtml(M.rows) : '');
+    var head = '<div class="cl-sh ov-sh"><h2>Your team</h2><span>' + esc(plural(n, 'lifter')) + '</span>' + (ends ? '<span class="cl-sh-end">' + ends + '</span>' : '') + '</div>';
+    if (n <= 3) return head + ovFewHtml(M);
+    var skip = {};
+    var health = X.D ? DeskDay.checkinsCardHtml(X.D.ci) : '';
+    return head + '<div class="ov-card ov-strip">' + health + weekCardHtml(X.T) + strengthCardHtml(X.T, X.lifts) + ovEffortHtml(X.T) + ovMeetsHtml(X.T) + '</div>';
+  }
+  // Meets, the next 8 weeks: the count, then the next three meets as lines (the name in gold, when, who); a track of
+  // faces is too tight in a fifth of the page.
+  function ovMeetsHtml(T) {
+    var mt = T.meets;
+    if (!mt.list.length) return emptyCard('cl-c-meets', 'Meets', 'Next 8 weeks', 'No meets in 8 weeks', 'Plan one from a lifter’s page and it counts down here.');
+    var lines = mt.list.slice(0, 3).map(function (g) {
+      var when = g.days <= 0 ? 'Today' : g.days === 1 ? 'Tomorrow' : g.days + ' days';
+      return '<span class="ov-mt"><b>' + esc(clip(g.name, 22)) + '</b><span>' + esc(when + ' · ' + namesList(g.rows.map(function (r) { return first(r.athlete.name); }), 2)) + '</span></span>';
+    }).join('');
+    var over = mt.bw[0];
+    var foot = over ? '<span class="ov-warn">' + esc(first(over.r.athlete.name) + ' ' + num(kgShow(over.over)) + ' ' + unit() + ' over the ' + clsText(over.cls)) + '</span>' : (mt.list.length > 3 ? '+' + (mt.list.length - 3) + ' more on Meets' : 'Everyone on weight');
+    return cardHtml({ cls: 'cl-c-meets', title: 'Meets', win: 'Next 8 weeks', go: 'data-golist="meet"', num: String(mt.lifters), unit: (mt.lifters === 1 ? 'lifter' : 'lifters') + ' in ' + plural(mt.list.length, 'meet'),
+      pic: '<span class="ov-mts">' + lines + '</span>', foot: foot, aria: mt.lifters + ' lifters in ' + plural(mt.list.length, 'meet') + ' in the next 8 weeks. Show them on Lifters' });
+  }
+  // The business line: what the packages bring in, who's overdue, who wants in, the seats (lifters and unused invites,
+  // said apart so "21 of 25 seats" and "20 lifters" never read as two different rosters).
+  function ovBiz(X, n) {
+    var inv = 0;
+    try { var me = typeof _dkUser === 'function' ? _dkUser() : null; if (me && typeof getPendingInviteCount === 'function') inv = getPendingInviteCount(me.id); } catch (e) { inv = 0; }
+    return (X.biz || []).map(function (p) { return p.key === 'seats' && inv > 0 ? { key: p.key, text: p.text + ' (' + plural(n, 'lifter') + ', ' + plural(inv, 'invite') + ')' } : p; });
   }
   function renderToday(host, opts) {
     var M = model({ reuse: !!(opts && opts.reuse) });
     var firstPaint = !host._clToday;
     host._clToday = true;
-    var urgent = M.open.filter(function (it) { return it.tier <= 1; });
-    var doFirst = urgent.slice(0, 3);
-    var rest = M.open.filter(function (it) { return doFirst.indexOf(it) < 0; });
+    host.classList.remove('is-setup');
     var X = teamModel(M);
-    X.doFirst = doFirst;
+    X.doFirst = [];
     // The day's desk (desk-day.js): Training today, This week, Wins, Check-ins, the form checks waiting. The laptop only.
     var D = null;
     if (window.DeskDay && isDeskNow()) { try { D = DeskDay.todayData(M.rows); } catch (e) { console.warn('DeskDay', e); D = null; } }
@@ -1595,27 +1801,20 @@
     var total = M.jobs.length, pct = total ? Math.round(M.done / total * 100) : 0;
     var rz = function (i) { return firstPaint ? ' rise" style="--i:' + i : ''; };
     var date = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-    var html = '<div class="ch-home cl-root cl-today">' +
-      '<header class="cl-thead' + rz(0) + '"><div><h1 class="cl-h1x">Today</h1><p class="cl-sub">' + esc(date) + ' · ' + plural(M.rows.length, 'lifter') + (M.live.length ? ' · <b class="t-live">' + M.live.length + ' under the bar</b>' : '') + (D ? DeskDay.formChecksBit(D.fc) : '') + (window.ClientsUI ? ClientsUI.todayBit() : '') + '</p></div>' +
-        (total ? '<div class="cl-prog"><span><b>' + (total - M.done) + '</b> to do this week' + (M.done ? ' · <b>' + M.done + '</b> done' : '') + '</span>' + (M.done ? '<span class="cl-pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></span>' : '') + '</div>' : '') + '</header>';
-    // One count on Today: the rail, the header and Do first + Also on your list all add up to the same jobs.
-    html += '<div class="cl-sh' + rz(1) + '"><h2>Do first</h2></div>';
-    html += doFirst.length ? '<div class="cl-do' + rz(2) + '">' + doFirst.map(function (it, i) { return jobHtml(it, { big: true, red: i === 0 }); }).join('') + '</div>'
-      : '<div class="cl-calm' + rz(2) + '"><span class="cl-tic">' + ic('check') + '</span><span><b>Nothing urgent.</b> ' + (M.open.length ? 'The rest is below, by job.' : 'Everyone is on plan.') + '</span></div>';
-    // Your list comes straight after Do first (WIDE-C03, 9 Dec): the coach's jobs in their order (pain, a meet soon,
-    // over what was written, check-ins, messages) are on the first screen at 1440x900 and 1280x720; the day's desk and
-    // Your team's charts follow it, kept whole (the owner's four charts as one grid, 30 Oct), one scroll down.
-    if (rest.length || M.done) html += '<div class="cl-yl' + rz(3) + '" id="clYourList">' + yourListHtml(M, rest) + '</div>';
+    var html = '<div class="ch-home cl-root cl-today ov">' +
+      '<header class="cl-thead ov-head' + rz(0) + '"><div><h1 class="cl-h1x">Overview</h1><p class="cl-sub">' + esc(date) + ' · ' + plural(M.rows.length, 'lifter') + (M.live.length ? ' · <b class="t-live">' + M.live.length + ' lifting now</b>' : '') + (D ? DeskDay.formChecksBit(D.fc) : '') + (window.ClientsUI ? ClientsUI.todayBit() : '') + '</p></div>' +
+        (total ? '<div class="cl-prog ov-prog"><span><b>' + (total - M.done) + '</b> to do this week' + (M.done ? ' · <b>' + M.done + '</b> done' : '') + '</span>' + (M.done ? '<span class="cl-pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></span>' : '') + '</div>' : '') + '</header>';
+    html += '<div class="ov-top"><div class="ov-col ov-need cl-yl' + rz(1) + '" id="clYourList" aria-labelledby="ovNeedH">' + yourListHtml(M) + '</div>' +
+      '<aside class="ov-col ov-aside' + rz(2) + '" aria-label="Today">' + ovSideHtml(M, D) + '</aside></div>';
     html += PN_SPOT;
-    // Training today, This week and the week's wins (desk-day.js): after the notify card's spot, before Your team.
-    if (D) html += '<div class="dd-day' + rz(4) + '">' + DeskDay.trainingTodayHtml(D.tt) + DeskDay.agendaHtml(D.ag) + DeskDay.winsHtml(D.wins, { sent: DeskDay.sent() }) + '</div>';
-    // Your team (its header carries this week's quiet ways on: last week's report, coach-report-ui.js, and the week's
-    // notes, weekly-note.js). The wrapper keeps .cl-pweek: the notify card's spot sits between the jobs and it.
-    html += '<div class="cl-pweek cl-team' + rz(4) + '">' + teamHtml(M, X) + '</div>';
+    html += '<div class="cl-pweek cl-team ov-team' + rz(3) + '">' + ovTeamHtml(M, X) + '</div>';
+    if (D) html += '<div class="dd-day ov-below' + rz(4) + '">' + DeskDay.agendaHtml(D.ag) + DeskDay.winsHtml(D.wins, { sent: DeskDay.sent() }) + '</div>';
+    if (M.rows.length > 3) html += '<div class="ov-season' + rz(4) + '">' + seasonCardHtml(X.season, M.rows.length, X.T.meets) + '</div>';
+    html += bizHtml(ovBiz(X, M.rows.length));
     html += '</div>';
     host.innerHTML = html;
     placeNotify(host, M.rows.length);
-    host._clM = M; host._clRest = rest; host._ddT = D; host._ddWins = D ? D.wins : null;
+    host._clM = M; host._clRest = M.open; host._ddT = D; host._ddWins = D ? D.wins : null;
     if (!host._clWired) { host._clWired = true; wire(host, { today: true }); }
     paint(host);
     host.querySelectorAll('.rise').forEach(function (n) { n.addEventListener('animationend', function () { n.classList.remove('rise'); }, { once: true }); });
@@ -2599,6 +2798,17 @@
       if ((b = t.closest('[data-newl]'))) { e.preventDefault(); if (typeof openNewLifters === 'function') openNewLifters(); return; }
       if ((b = t.closest('[data-pick]'))) { e.preventDefault(); var pk0 = b.getAttribute('data-pick'); if (o.desk) select(pk0); else open(pk0); return; }
       if ((b = t.closest('[data-next]'))) { e.preventDefault(); select(b.getAttribute('data-next'), { key: false }); return; }
+      // Overview's own buttons: the invite link in place, Getting started, Open Messages.
+      if (o.today && (b = t.closest('[data-ov]'))) {
+        e.preventDefault();
+        var ok = b.getAttribute('data-ov');
+        if (ok === 'messages') { if (typeof deskGo === 'function') deskGo('messages'); }
+        else if (ok === 'invite') { if (typeof openInviteModal === 'function') openInviteModal(); }
+        else if (ok === 'copy' || ok === 'qr') ovInvite(host, ok);
+        else if (ok === 'step') ovStep(host, b.getAttribute('data-i'));
+        else if (ok === 'gs-more') ovGsMore(b);
+        return;
+      }
       if ((b = t.closest('[data-biz]'))) { e.preventDefault(); bizGo(b.getAttribute('data-biz')); return; }
       if ((b = t.closest('[data-season-all]'))) { e.preventDefault(); openSeason(); return; }
       if ((b = t.closest('[data-ylmore]'))) { e.preventDefault(); S.ylAll = true; paintYourList(host); return; }
@@ -2716,7 +2926,7 @@
   }
 
   window.CoachLifters = { blockChanges: blockChanges, model: model, renderToday: renderToday, renderDesk: renderDesk, repaintSide: repaintSide, renderPhone: renderPhone, renderPane: renderPane, open: open, select: select, refresh: refresh, offDesk: offDesk, openCount: openCount,
-    teamTilesHtml: teamTilesHtml, paint: paint,
+    teamTilesHtml: teamTilesHtml, paint: paint, renderFirstRun: renderFirstRun, liftWords: liftWords,
     // for the iPhone app's screens (coach-app.js): a job's fix and running it, a message, a lifter's data and charts
     fixForJob: fixForJob, shortLabel: shortLabel, runFix: run, message: message, clLifter: clLifter, chartsHtml: chartsHtml, rowOf: rowOf, selected: function () { return S.sel; },
     clRing: clRing, clTier: clTier, clJobs: clJobs, clTopJob: clTopJob, clTeam: clTeam, clWeeks: clWeeks, clEffort: clEffort, clBw: clBw,

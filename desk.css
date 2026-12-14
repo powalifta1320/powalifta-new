@@ -63,6 +63,13 @@ html.desk body.powa-app {
   --fs-5: 20px;   /* section titles, an overlay's title */
   --fs-6: 22px;   /* the athlete's name, a big number */
   --fs-7: 28px;   /* the page title: one per screen, the same on every screen */
+  /* the type roles (14 Dec, the plan's stage 0): six sizes, each with one job. A label is never a sentence. */
+  --type-label: 13px;    /* a column head, a chip, a timestamp, a unit */
+  --type-body: 15px;     /* every sentence, a name in a list, an input, a button */
+  --type-row: 16px;      /* a row's title (600) */
+  --type-section: 20px;  /* a section's title (700) */
+  --type-number: 28px;   /* a number set as a number (800, tabular) */
+  --type-title: 32px;    /* the page's title (800, 125% wide), one per screen */
   --fw-1: 400; --fw-2: 500; --fw-3: 600; --fw-4: 700;
   --lh-1: 1.2; --lh-2: 1.45;
   /* shape */

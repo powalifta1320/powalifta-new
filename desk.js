@@ -550,7 +550,7 @@ function dkOnTab(tab) {
 }
 // coach.html calls this when the athlete page opens: the rail keeps the screen it came from.
 function deskOnAthletePage() { if (!isDesk()) return; closeDkMenus(); dkSyncCtx(); dkPaintCard(); dkPaintRail(); }
-function deskBackLabel() { return ({ today: 'Today', roster: 'Lifters', meets: 'Meets', teams: 'Teams', messages: 'Messages', clients: 'Clients', programs: 'Programs', club: 'Club', settings: 'Settings' })[_dk.screen] || 'Lifters'; }
+function deskBackLabel() { return ({ today: 'Overview', roster: 'Lifters', meets: 'Meets', teams: 'Teams', messages: 'Messages', clients: 'Clients', programs: 'Programs', club: 'Club', settings: 'Settings' })[_dk.screen] || 'Lifters'; }
 function dkOnResize() {
   var on = isDesk();
   document.documentElement.classList.toggle('desk', on);
@@ -725,7 +725,7 @@ function dkBuildRail() {
   rail.appendChild(find);
 
   var nav = el('nav', { class: 'dk-nav', 'aria-label': 'Places' });
-  nav.appendChild(dkRailItem('today', 'Today', DK_SIDE_IC.today, function () { deskGo('today'); }, { go: true, count: true }));
+  nav.appendChild(dkRailItem('today', 'Overview', DK_SIDE_IC.today, function () { deskGo('today'); }, { go: true, count: true }));
   nav.appendChild(dkRailItem('roster', 'Lifters', DK_SIDE_IC.lifters, function () { deskGo('roster'); }, { go: true, count: true }));
   nav.appendChild(dkRailItem('programs', 'Programs', DK_IC.programs, function () { deskGo('programs'); }, { go: true }));
   // Teams, right after Programs: desk-season.js draws it into this slot through window.deskProgramsSubnav(slot)
@@ -2368,7 +2368,7 @@ function dkCommands() {
       run: function () { openAthletePage(r.athlete.id); } });
   });
   var onPage = !!document.querySelector('[data-pane="athlete"]:not(.hidden)');
-  [['today', 'Today'], ['roster', 'Lifters'], ['programs', 'Programs'], ['teams', 'Teams'], ['meets', 'Meets'], ['messages', 'Messages'], ['clients', 'Clients'], ['club', 'Club'], ['settings', 'Settings']].forEach(function (x) {
+  [['today', 'Overview'], ['roster', 'Lifters'], ['programs', 'Programs'], ['teams', 'Teams'], ['meets', 'Meets'], ['messages', 'Messages'], ['clients', 'Clients'], ['club', 'Club'], ['settings', 'Settings']].forEach(function (x) {
     if (x[0] === 'meets' && !dkPlannedMeets().length) return;
     if (x[0] === 'teams' && typeof dsRenderTeams !== 'function') return;
     if (x[0] === 'clients' && !window.ClientsUI) return;

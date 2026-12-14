@@ -354,8 +354,10 @@
     var R0 = rows();
     host.classList.add('ch-host');
     host.classList.remove('is-setup');
+    // Nobody yet: Overview's first run (coach-lifters.js renderFirstRun: Getting started with the invite link, an Example).
+    if (!R0.rows.length && window.CoachLifters && CoachLifters.renderFirstRun && !/\boldhome=1\b/.test(location.search)) { CoachLifters.renderFirstRun(host); return; }
     if (!R0.rows.length) { host.classList.add('is-setup'); host.innerHTML = ''; host._clToday = false; var c = document.createElement('div'); c.className = 'dk-setup'; try { c.appendChild(dkFirstRun()); } catch (e) {} host.appendChild(c); return; }
-    // Today (coach-lifters.js): Do first, This week, then every other job by kind.
+    // Overview (coach-lifters.js renderToday): Needs you, Today beside it, then the team, the week and the season.
     if (window.CoachLifters && CoachLifters.renderToday && !/\boldhome=1\b/.test(location.search)) { CoachLifters.renderToday(host, { reuse: true }); return; }
     var M = model();
     var W = workFor(M), G = groupsHtml(M);
