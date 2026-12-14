@@ -164,6 +164,14 @@ window.coachSessionCards = coachSessionCards;
 function _sesDate(s) { return String((s && s.completedAt) || '').slice(0, 10); }
 function _sesTouched(s) { return !!(s && (s.completed || s.skipped || s.missed)); }
 function _sesKg(v) { return _num(kgToDisplay(v)); }
+// One rule for "how far off the written load" (14 Dec 2026, walk 4 F1): a load range counts from its top for a set above
+// it and from its bottom for a set under it; inside the range, or no load written, it is 0 (as written). Signed kg,
+// pure; every screen that says "+5 heavier" goes through it (the session review, the laptop's Set by set column).
+function loadOffPlan(kg, lo, hi) {
+  kg = Number(kg) || 0; lo = Number(lo) || 0; hi = Number(hi) > lo ? Number(hi) : lo;
+  if (!(kg > 0) || !(lo > 0)) return 0;
+  return kg > hi ? kg - hi : kg < lo ? kg - lo : 0;
+}
 // What went differently from the plan on one set, as words: [{ k, text, tone }]. tone: 'off' (short, skipped, over,
 // missed), 'add' (added on the day, more reps), 'under' (easier than written), 'pr' (a PR attempt made).
 function sessionSetDiffs(s, opts) {
@@ -181,9 +189,9 @@ function sessionSetDiffs(s, opts) {
     if (pr > 0 && reps < pr) add('reps', (pr - reps) + (pr - reps === 1 ? ' rep short' : ' reps short'), 'off');
     else if (pr > 0 && reps > pr) add('reps', (reps - pr) + (reps - pr === 1 ? ' more rep' : ' more reps'), 'add');
     // The load against the plan's (a range counts from its nearer end); a swapped lift moved its load on purpose.
-    const pw = Number(planWeight(s)) || 0, hi = Number(s.weightHi) > pw ? Number(s.weightHi) : pw, kg = Number(s.weight) || 0;
+    const pw = Number(planWeight(s)) || 0, kg = Number(s.weight) || 0;
     if (!(opts && opts.swapped) && pw > 0 && kg > 0) {
-      const d = kg > hi ? kg - hi : kg < pw ? kg - pw : 0;
+      const d = loadOffPlan(kg, pw, s.weightHi);
       if (Math.abs(d) >= 0.5) add('load', (d > 0 ? '+' : '−') + _sesKg(Math.abs(d)) + ' ' + unitLabel() + (d > 0 ? ' heavier' : ' lighter'), d > 0 ? 'add' : 'under');
     }
   }
@@ -372,7 +380,7 @@ function reasonSessionDate(x) {
   const d = String(x.date || '').slice(0, 10);
   return /^(overshoot|first|note)$/.test(x.type) && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
 }
-Object.assign(window, { sessionSetDiffs, sessionReview, sessionSummaryText, sessionRxText, sessionDoneText, sessionList, sessionReviewFor, sessionListFor, reasonSessionDate });
+Object.assign(window, { loadOffPlan, sessionSetDiffs, sessionReview, sessionSummaryText, sessionRxText, sessionDoneText, sessionList, sessionReviewFor, sessionListFor, reasonSessionDate });
 // Tell the lifter the coach said something on a session (the reply used to be silent, though the notification
 // switch promises "Get a ping when your coach replies"). Fire and forget, never in the demo. → true when sent.
 function pushLifterCoachComment(coach, athleteId, date, comment) {
@@ -2564,6 +2572,12 @@ function formatWeight(kg, decimals) {
   const v = kgToDisplay(kg, decimals);
   if (v == null) return '–';
   return v + ' ' + unitLabel();
+}
+// An estimated max as it reads: a whole number IN THE LIFTER'S UNIT ("176 lbs"). Rounding the kg first and converting
+// after gave "176.4 lbs" on the session ending beside "176 lbs" in the set toast (walk 4, 14 Dec).
+function formatE1rm(kg) {
+  const v = kgToDisplay(kg);
+  return v == null ? '–' : Math.round(v) + ' ' + unitLabel();   // as the set toast and every other e1RM reads (Math.round(kgToDisplay(kg)))
 }
 // A planned load the lifter can put on the bar, in kg (LIFTER-01). A weight that is already a clean number in
 // the lifter's unit (101 kg, 175 lb) stays as written; one that isn't (a pound plan read in kg: 77.111, a kg plan
@@ -7389,7 +7403,7 @@ async function renderMessageThread(container, opts) {
     c.appendChild(top);
     c.appendChild(el('div', { class: 'mc-nums', html: (w > 0 ? '<b>' + kgToDisplay(w) + '</b><small>' + unitLabel() + '</small><i>×</i>' : '') +
       '<b>' + escHtml(String(meta.reps || 0)) + '</b>' + (meta.rpe ? '<span class="mc-rpe" style="--rc:' + rpeColor(meta.rpe) + '">RPE ' + escHtml(String(meta.rpe)) + '</span>' : '') }));
-    if (meta.e1rmKg) c.appendChild(el('div', { class: 'mc-e1' }, 'e1RM ' + formatWeight(Math.round(meta.e1rmKg))));
+    if (meta.e1rmKg) c.appendChild(el('div', { class: 'mc-e1' }, 'e1RM ' + formatE1rm(meta.e1rmKg)));
     return c;
   }
 
@@ -9160,9 +9174,12 @@ function weightClassLine(bwKg, sex) {
   if (!wc) return '';
   const u = unitLabel();
   const g = (kg) => (Math.round(kgToDisplay(kg) * 10) / 10).toFixed(1);
-  const over = wc.toCutKg != null && wc.toCutKg > 0.05 && wc.toCutKg <= 3 ? g(wc.toCutKg) + ' ' + u + ' over ' + wc.belowLimit + ' kg' : '';
+  // A class is named in kg whatever the lifter's unit: on a pounds account the gap says so ("7.0 lbs under the 83 kg class"),
+  // so a lbs figure is never read against a bare "83 kg" (14 Dec 2026, walk 4); the same words as meetWeighLine's.
+  const lbsAcct = getUnit() === 'lbs', cn = (kg) => lbsAcct ? 'the ' + kg + ' kg class' : kg + ' kg';
+  const over = wc.toCutKg != null && wc.toCutKg > 0.05 && wc.toCutKg <= 3 ? g(wc.toCutKg) + ' ' + u + ' over ' + cn(wc.belowLimit) : '';
   if (wc.isTop) return (over ? over + ' · top' : 'Top') + ' class (' + wc.belowLimit + ' kg+)';
-  const under = wc.toCeiling < 0.05 ? 'right on ' + wc.limit + ' kg' : g(wc.toCeiling) + (over ? '' : ' ' + u) + ' under ' + wc.limit + ' kg';
+  const under = wc.toCeiling < 0.05 ? 'right on ' + (lbsAcct ? 'the ' + wc.limit + ' kg limit' : wc.limit + ' kg') : g(wc.toCeiling) + (over ? '' : ' ' + u) + ' under ' + cn(wc.limit);
   return over ? over + ' · ' + under : under.charAt(0).toUpperCase() + under.slice(1);
 }
 
@@ -10728,6 +10745,17 @@ function loadInputText(s, pctMode) {
 function weightRangeText(loKg, hiKg) {
   if (!(Number(loKg) > 0)) return '';
   return kgToDisplay(loKg) + (Number(hiKg) > Number(loKg) ? '–' + kgToDisplay(hiKg) : '') + ' ' + unitLabel();
+}
+// A logged set's load, said once (walk 4, 14 Dec): a set written as a range keeps the written bottom in plannedWeight and
+// the top in weightHi, and logging replaces `weight` with what was lifted, so weight..weightHi can be high-low (95-90) or
+// a lifted 85 folded into "85–90". Show what was lifted, then the range as written: "95 kg (written 80–90 kg)". A set
+// that is not logged, or has no range, reads as weightRangeText does.
+function loggedLoadText(s) {
+  if (!s) return '';
+  if (!s.completed || !(Number(s.weightHi) > 0)) return weightRangeText(s.weight, s.weightHi);
+  const lo = Number(planWeight(s)) || 0, hi = Number(s.weightHi);
+  if (!(hi > lo) || !(lo > 0)) return weightRangeText(s.weight, 0);
+  return weightRangeText(s.weight, 0) + ' (written ' + weightRangeText(lo, hi) + ')';
 }
 // The prescription fields a copy of a set must carry (only the ones it has), and its set fields
 // (tempo, pause, bands / chains, the coach's own columns: setFieldsOf).
@@ -16369,7 +16397,7 @@ function meetWeighLine(o) {
   if (!(cls > 0) || !(bw > 0) || days == null) return null;
   const lbs = o.unit === 'lbs', u = lbs ? 'lbs' : 'kg';
   const disp = (kg) => (Math.round((lbs ? kg / KG_PER_LB : kg) * 10) / 10).toFixed(1);
-  const clsTxt = String(Math.round(cls * 10) / 10) + (lbs ? ' kg' : '');   // a class keeps its kg name
+  const clsTxt = lbs ? 'the ' + String(Math.round(cls * 10) / 10) + ' kg class' : String(Math.round(cls * 10) / 10);   // a class keeps its kg name
   const over = Math.round((bw - cls) * 10) / 10;
   const meet = days === 0 ? 'Meet today' : days === 1 ? 'Meet tomorrow' : 'Meet in ' + days + ' days';
   const p = cutPace({ over, gap: bw - cls, days, slope: o.slope });

@@ -633,7 +633,8 @@ var SwitchKit = (function () {
       });
       var was = (existing || []).filter(function (l) { return l.lift === L; }).reduce(function (m, l) { return Math.max(m, Number(l.e1rmComp) || 0); }, 0);
       out[L] = { best: { kg: Number(top.e1rmComp), date: top.date, weight: top.weight, reps: top.reps, rpe: top.rpe, variant: top.variant },
-        prs: prs, newBest: Number(top.e1rmComp) > was + 0.05, wasKg: was || null };
+        // A lift's first estimate is not a best to beat (13 Dec, e1rmMoment): with no history here, nothing is "New best".
+        prs: prs, newBest: typeof e1rmMoment === 'function' ? e1rmMoment(was, top.e1rmComp) === 'pr' : (was > 0 && Number(top.e1rmComp) > was + 0.05), wasKg: was || null };
       out.total += prs;
     });
     return out;
