@@ -411,6 +411,7 @@
     var color = /^#[0-9a-f]{6}$/i.test(String(coach.brand_color || '')) ? coach.brand_color : '';
     var team = String(coach.brand_name || '').trim().slice(0, 40);
     document.body.classList.toggle('cpg-branded', !!(color || team));
+    document.body.classList.toggle('cpg-brand-color', !!color);
     if (color) document.body.style.setProperty('--cpg-brand', color); else document.body.style.removeProperty('--cpg-brand');
 
     // Notes for the coach looking at their own page (or the editor's preview).

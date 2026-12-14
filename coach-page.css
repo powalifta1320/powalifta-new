@@ -4,20 +4,18 @@
    hairlines; only the testimonials sit on cards. Coach branding (Pro / Premium) colours the team line, the
    initials and the "best total" mark, never the action: the action stays the crimson. */
 
-body.site .cpg { --cpg-brand: var(--text); padding-bottom: 0; }
-body.site.cpg-branded .cpg { --cpg-accent: var(--cpg-brand); }
 
 /* ---------- The coach */
 body.site .cpg-hero { padding: clamp(28px, 5vw, 72px) 0 0; }
 body.site .cpg-hero-in > * { max-width: var(--col); }
 body.site .cpg-team { display: inline-flex; align-items: center; gap: 10px; margin: 0 0 20px; font-size: 15px; font-weight: 700; color: var(--text); }
-body.site .cpg-team::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: var(--cpg-brand); }
+body.site .cpg-team::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: var(--cpg-brand, var(--text)); }
 body.site .cpg-team:has(img)::before { content: none; }
 body.site .cpg-team img { width: 28px; height: 28px; border-radius: 7px; object-fit: cover; }
 body.site .cpg-id { display: flex; align-items: center; gap: clamp(16px, 2.4vw, 28px); }
 body.site .cpg-av { display: grid; place-items: center; flex: none; width: clamp(80px, 9vw, 120px); height: clamp(80px, 9vw, 120px); overflow: hidden; border-radius: 50%;
   background: var(--bg-3); color: var(--text); font: 800 clamp(28px, 3vw, 40px)/1 var(--font-display); letter-spacing: -0.02em; }
-body.site.cpg-branded .cpg-av.is-initials { background: var(--cpg-brand); color: #fff; }
+body.site.cpg-brand-color .cpg-av.is-initials { background: var(--cpg-brand); color: #fff; }
 body.site .cpg-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
 body.site .cpg-nm { min-width: 0; }
 body.site .cpg-name { margin: 0; overflow-wrap: anywhere; font-size: clamp(32px, 1rem + 3vw, 58px); line-height: 1.02; letter-spacing: -0.034em; }
@@ -64,7 +62,7 @@ body.site .cpg-l i { width: 8px; height: 8px; border-radius: 50%; background: va
 body.site .cpg-l b { color: var(--text); font-variant-numeric: tabular-nums; }
 body.site .cpg-l.is-sq { --lc: #38c6ff; } body.site .cpg-l.is-be { --lc: #a98bff; } body.site .cpg-l.is-dl { --lc: #ffbf3c; }
 body.site .cpg-best { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--fill-2); color: var(--text); font-size: 13px; font-weight: 700; }
-body.site.cpg-branded .cpg-best { box-shadow: inset 0 0 0 1.5px var(--cpg-brand); background: none; }
+body.site.cpg-branded .cpg-best { box-shadow: inset 0 0 0 1.5px var(--cpg-brand, var(--text)); background: none; }
 
 /* What lifters say: the page's only cards. */
 body.site .cpg-words { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--cg); margin: 24px 0 0; padding: 0; list-style: none; }
