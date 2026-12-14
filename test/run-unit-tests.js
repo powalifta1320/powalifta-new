@@ -243,7 +243,10 @@ const appSrc = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8') + '\n;\n' +
   // HOME: the lifter's week on a laptop, its pure parts (tests.html "lifter home (lifter-home.js)")
   (fs.existsSync(path.join(ROOT, 'lifter-home.js')) ? fs.readFileSync(path.join(ROOT, 'lifter-home.js'), 'utf8') : '') + '\n;\n' +
   // LIFTER DAILY: carry a set forward, the session's ending, next week from this one (tests.html "lifter daily (lifter-daily.js)")
-  (fs.existsSync(path.join(ROOT, 'lifter-daily.js')) ? fs.readFileSync(path.join(ROOT, 'lifter-daily.js'), 'utf8') : '');
+  (fs.existsSync(path.join(ROOT, 'lifter-daily.js')) ? fs.readFileSync(path.join(ROOT, 'lifter-daily.js'), 'utf8') : '') + '\n;\n' +
+  // BRING YOUR SPREADSHEET: the hand-off record and the reading side (tests.html "bring your spreadsheet")
+  (fs.existsSync(path.join(ROOT, 'sheet-handoff.js')) ? fs.readFileSync(path.join(ROOT, 'sheet-handoff.js'), 'utf8') : '') + '\n;\n' +
+  (fs.existsSync(path.join(ROOT, 'sheet-preview-core.js')) ? fs.readFileSync(path.join(ROOT, 'sheet-preview-core.js'), 'utf8') : '');
 // ---- a function declared twice: the later one silently wins for the whole page ------------
 // (27 Oct 2026: a second rpeLoadPct, a percent where the first was a fraction, made every
 // RPE-only load suggestion 100× too heavy on the live site.) Top-level declarations only.

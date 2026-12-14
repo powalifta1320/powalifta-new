@@ -426,6 +426,7 @@
 <script src="video-review.js"></script><!-- VIDEO REVIEW hook: the form-check review tool (openVideoReview) -->
 <script src="meetday.js"></script><!-- MEET DAY hook: attempt planner + meet-day board (openAttemptPlanner, openMeetDayBoard, renderMeetsScreen) -->
 <script src="program-photo.js"></script><!-- Program from a photo: the AI reads a picture or PDF into the builder's cells; the coach checks every one (PhotoImport) -->
+<script src="sheet-handoff.js"></script><!-- Bring your spreadsheet: the program a coach previewed before signing up, saved as a template on first open (SheetHandoff) -->
 <script src="notify.js"></script><!-- ALLOW NOTIFICATIONS: PowaNotify.coachCard() returns the ask for coach Home (where it goes: notify.js header) -->
 <script src="feedback.js"></script><!-- FEEDBACK: an idea or a problem to the founder (PowaFeedback): You › Help on the phone; the rail, Settings › Help & account and ⌘K on the laptop (desk.js) -->
 <script>
@@ -600,6 +601,8 @@ function _coachReady() {
   if (!isTourDone('coach') && !window._demoMode && !_desk()) {   // the tour points at the phone's tabs
     setTimeout(maybeStartCoachTour, 700);
   }
+  // Bring your spreadsheet (bring-your-spreadsheet.html): a program read before sign-up lands as a template, once.
+  if (window.SheetHandoff) setTimeout(() => SheetHandoff.take({ save: importSaveTemplate, templates: () => (Store.get().programTemplates || []), user, demo: !!window._demoMode }), 1200);
 }
 
 // =========================================================
