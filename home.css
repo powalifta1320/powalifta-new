@@ -593,6 +593,11 @@ html.m .lf-l { display: block; position: absolute; z-index: 2; left: calc(var(--
 .plans-head { grid-column: 1 / span 7; }
 .plans-head .lead { margin-top: var(--s3); }
 .plans-head .plans-cta { margin-top: var(--s4); }
+/* What a coach can count on, under the action: quiet words in a row, a small tick each (never a second action). */
+.commit { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: var(--s2) 0 0; padding: 0; list-style: none; font-size: 14px; font-weight: 550; line-height: 1.45; color: var(--text-3); }
+.commit li { position: relative; padding-left: 18px; }
+body.home .modal .su-commit { margin: -12px 0 18px; line-height: 1.5; }
+.commit li::before { content: ''; position: absolute; left: 1px; top: 0.36em; width: 9px; height: 5px; border: solid currentColor; border-width: 0 0 1.6px 1.6px; transform: rotate(-45deg); opacity: 0.85; }
 .brand-ph { position: relative; grid-column: 9 / span 4; justify-self: end; margin: 0 calc(var(--pw) * 0.0305 + 3px) 0 0; --pw: clamp(240px, 18.5vw, 268px); width: var(--pw); }
 /* The crop ends just under Log set (500 of the capture's 520 pt), on the scale's rule. */
 .bp-crop { height: calc(var(--pw) * 500 / 393 + var(--pw) * 0.0305 + 2px); overflow: hidden; padding: calc(var(--pw) * 0.0305 + 2px) calc(var(--pw) * 0.0305 + 5px) 0; margin: 0 calc((var(--pw) * 0.0305 + 5px) * -1); }

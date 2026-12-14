@@ -297,7 +297,9 @@
         <a class="act-btn" href="/index.html#signup-coach" data-intent>Start free</a>
         <span class="demo-pick" role="group" aria-label="Try the demo"><span class="dp-l">Try the demo:</span><a href="/coach-preview/desk/overview.html" aria-label="Try the demo as a coach">Coach</a><a href="/athlete.html?demo=1" aria-label="Try the demo as a lifter with a coach">Lifter</a><a href="/athlete.html?demo=1&amp;solo=1" aria-label="Try the demo as a lifter training on their own" title="A lifter training on their own">Solo</a></span>
       </div>
-      <p class="cta-note">Free for lifters. Coach three lifters free.</p>
+      <!-- What starting costs, said once and only what is true (13 Dec): no card; the free plan seats 3 lifters and never
+           expires (TIER_LIMITS.free, effectiveTier never lapses free; enforce_athlete_limit). Not in the iPhone app (3.1.1). -->
+      <p class="cta-note web-only">No card. Lifters use it free, and your first 3 lifters are free with no time&nbsp;limit.</p>
       <!-- The iPhone app, beside the website's own way in (the owner, 23 Nov); Android is said plainly, with its month. -->
       <p class="get-app"><a class="app-dl" href="https://apps.apple.com/app/powalifta/id6788506689" rel="noopener"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M16.37 12.45c-.02-2.330 1.9-3.45 1.99-3.5-1.08-1.59-2.77-1.81-3.37-1.83-1.43-.15-2.8.84-3.53.84-.73 0-1.850-.82-3.04-.8-1.56.02-3 .91-3.81 2.31-1.62 2.82-.41 6.99 1.17 9.28.77 1.12 1.69 2.38 2.89 2.33 1.16-.05 1.6-.75 3-.75s1.8.75 3.03.73c1.25-.02 2.04-1.14 2.81-2.26.88-1.3 1.25-2.56 1.27-2.62-.03-.01-2.43-.93-2.41-3.730zM14.06 5.6c.64-.78 1.07-1.85.95-2.93-.92.04-2.04.61-2.7 1.39-.59.69-1.11 1.79-.97 2.85 1.03.08 2.07-.52 2.72-1.31z"/></svg>Download for iPhone</a><span class="app-soon"><span>Android: coming late December</span><span>Apple Health: December</span></span></p>
     </div>
@@ -794,6 +796,12 @@
         <div class="cta plans-cta" id="plansCta">
           <a class="act-btn" href="/index.html#signup-coach" data-intent>Start coaching free</a>
         </div>
+        <!-- The commitments, each checked against the code on 13 Dec (fixes/site-trust.md has the proof of each). -->
+        <ul class="commit web-only" aria-label="What you can count on">
+          <li>First 3 lifters free, no time limit</li>
+          <li>Export everything, any time</li>
+          <li>Write it your way: RPE, %, ranges, your own columns</li>
+        </ul>
       </header>
       <!-- The only difference between plans, shown: the lifter app wearing the coach's branding (athlete.html?demo=1&brand=1).
            With motion a ring visits what branding changes (the team's name and logo, then Log set in its colour). -->
@@ -1006,6 +1014,8 @@
     </div>
     <div id="signupForm">
     <h3 id="signupTitle">Sign up</h3>
+    <!-- The coach path only (onSignupTypeChange), never in the iPhone app (3.1.1: no pricing there). -->
+    <p class="su-commit dim text-sm web-only" id="signupCoachNote" hidden>No card. Your first 3 lifters are free, with no time limit. Your lifters use it free, and you can export everything any&nbsp;time.</p>
     <div class="auth-seg auth-seg-3" data-for="signupType" role="radiogroup" aria-label="I am a">
       <button type="button" data-v="solo" class="on"><b>Lifter</b><span>On my own</span></button>
       <button type="button" data-v="athlete"><b>Lifter</b><span>With a coach</span></button>
@@ -1449,6 +1459,8 @@ function onSignupTypeChange() {
   const t = document.getElementById('signupType').value;
   // Coach gets the bio field
   document.getElementById('bioGroup').style.display = t === 'coach' ? 'block' : 'none';
+  const coachNote = document.getElementById('signupCoachNote');
+  if (coachNote) coachNote.hidden = t !== 'coach';
   // Invite code shown only for "athlete with a coach"
   document.getElementById('codeGroup').style.display = t === 'athlete' ? 'block' : 'none';
   // Title copy
