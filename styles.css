@@ -13766,3 +13766,9 @@ html body .dr-ghost.dr-ghost { overflow: hidden; background: var(--bg-2, #1a1a1d
 .dr-kb { outline: 2px solid var(--acc, var(--text-2)); outline-offset: -2px; border-radius: 14px; }
 .dr-live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 html[data-theme="light"] body .dr-ghost.dr-ghost { background: #fff; box-shadow: 0 18px 40px rgba(15, 15, 25, 0.18), 0 0 0 1px rgba(15, 15, 25, 0.1); }
+
+/* D30 hand-over: Show me in Find a coach (app.js openDirectorySheet / desk.js dkSetDirectoryRow) */
+.dir-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; }
+.dir-switch-txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.dir-switch-say { color: var(--text-2); font-size: 14px; line-height: 1.4; }
+.dir-switch { flex: none; }

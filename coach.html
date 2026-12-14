@@ -764,6 +764,9 @@ function renderCoachYou() {
         // D14: what a lifter keeps when they leave (row 110; not drawn before it, or while it is being read).
         leaverReady() ? { id: 'youLeaver', label: 'When a lifter leaves', value: leaverSettingText(_leaver.keep), icon: svg('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>'), tint: 'gray',
           onClick: (row, v) => openLeaverSheet((k) => { if (v) v.textContent = leaverSettingText(k); }) } : null,
+        // D30: Show me in Find a coach (app.js openDirectorySheet; profiles.directory_listed, row 107).
+        typeof openDirectorySheet === 'function' ? { id: 'youDirectory', label: 'Show me in Find a coach', value: user.directoryListed ? 'On' : 'Off', icon: svg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'), tint: 'gray',
+          onClick: (row, v) => openDirectorySheet((on) => { if (v) v.textContent = on ? 'On' : 'Off'; }) } : null,
         inShell ? null : { label: 'Marketplace listings', onClick: go('marketplace') },
         // A brand-new coach has the invite as the red above: the row would say it twice.
         fresh ? null : Object.assign({ label: 'Invite a lifter', onClick: () => openInviteModal() }, rowIcon('Invite an athlete'))

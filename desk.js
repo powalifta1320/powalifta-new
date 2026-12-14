@@ -6059,8 +6059,19 @@ function dkSetProfile(p, redraw) {
   p.appendChild(dkSetGroup([
     dkSetRow('Photo', u.avatarUrl ? 'Shown to your lifters' : 'None yet', dkBtn(u.avatarUrl ? 'Change' : 'Add a photo', { cls: 'dk-btn-sm is-quiet', onClick: function () { pickAvatar(redraw); } })),
     dkSetRow('Instagram', u.instagram ? '@' + u.instagram : 'Not linked', dkBtn('Edit', { cls: 'dk-btn-sm is-quiet', onClick: function () { openProfileSheet(redraw); } })),
-    dkSetRow('Public profile', 'What lifters see before they join', el('a', { class: 'dk-btn dk-btn-sm is-quiet', href: 'coach-profile.html?id=' + encodeURIComponent(u.id || ''), target: '_blank', rel: 'noopener' }, 'Open'))
+    dkSetRow('Public profile', 'What lifters see before they join', el('a', { class: 'dk-btn dk-btn-sm is-quiet', href: 'coach-profile.html?id=' + encodeURIComponent(u.id || ''), target: '_blank', rel: 'noopener' }, 'Open')),
+    dkSetDirectoryRow()
   ]));
+}
+// D30: Show me in Find a coach (app.js directorySwitch: the words, the save, the switch put back when it didn't land).
+function dkSetDirectoryRow() {
+  if (typeof directorySwitch !== 'function') return null;
+  var d = directorySwitch();
+  var row = dkSetRow('Show me in Find a coach', null, d.sw);
+  d.say.classList.add('dk-set-val');
+  row.querySelector('.dk-set-txt').appendChild(d.say);
+  row.classList.add('dk-dir-row');
+  return row;
 }
 function dkSetPlan(p) {
   var t = getCurrentTier(), u = _dkUser() || {};

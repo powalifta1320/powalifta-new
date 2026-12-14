@@ -14740,6 +14740,67 @@ function lifterTrainingDays(athleteId) {
   return Array.isArray(d) && d.length ? d.slice() : null;
 }
 Object.assign(window, { leaverProgramWords, leaveCoachWords, leaveCoachLocal, nextTrainingDayISO, lifterTrainingDays });
+// ===== D30 HAND-OVER (14 Dec 2026): the coach's "Show me in Find a coach" switch =====
+// One place for the words and the save, used by the phone You (coach.html renderCoachYou → openDirectorySheet) and the
+// laptop Settings › Profile (desk.js dkSetProfile). Lifters only see coaches with a bio who switched this on
+// (list_public_coaches, row 107). The switch shows what the server holds: saved → on; refused or not ready → back off.
+function directorySwitchWords(u) {
+  u = u || {};
+  const bio = String(u.bio || '').trim();
+  if (!bio) return u.directoryListed ? 'On, but lifters only see coaches with a bio. Add one in Edit profile.'
+    : 'Add a bio first: lifters only see coaches with one. Edit profile has it.';
+  return u.directoryListed ? 'Lifters looking for a coach can find you and open your profile.'
+    : 'Off. Lifters can’t find you there; your own lifters still see you.';
+}
+// → { ok: true } | { ok: false, why, notReady?, demo? }. Sets _user.directoryListed only when the server has it.
+async function saveDirectoryListed(on) {
+  const u = window._user;
+  if (!u || !u.id) return { ok: false, why: 'Sign in first' };
+  if (window._demoMode) return { ok: false, demo: true, why: 'Preview only in demo mode' };
+  try {
+    await DB.updateProfile(u.id, { directory_listed: !!on });
+    u.directoryListed = !!on;
+    return { ok: true };
+  } catch (e) {
+    // The column isn't there yet (row 107 not run): nothing was saved, the switch stays off.
+    if (e && e.partial && e.dropped === 'directory_listed') { u.directoryListed = false; return { ok: false, notReady: true, why: String(e.message || '').replace(/^Saved\.\s*/, '') }; }
+    return { ok: false, why: (e && e.message) ? String(e.message).slice(0, 120) : 'check your connection and try again' };
+  }
+}
+// A switch (uiSwitch) and the line that explains it, wired: blank bio and off = can't switch on; each change saved,
+// the switch put back when the save didn't land. onSaved(on) after a save that landed.
+function directorySwitch(onSaved) {
+  const u = window._user || {};
+  const say = el('span', { class: 'dir-switch-say' }, directorySwitchWords(u));
+  let busy = false;
+  const sw = uiSwitch(!!u.directoryListed, async (on) => {
+    const cur = window._user || {};
+    if (busy) { sw.input.checked = !!cur.directoryListed; return; }
+    if (on && !String(cur.bio || '').trim()) { sw.input.checked = false; say.textContent = directorySwitchWords(cur); toast('Add a bio first: lifters only see coaches with one'); return; }
+    busy = true; sw.setAttribute('aria-busy', 'true');
+    const r = await saveDirectoryListed(on);
+    busy = false; sw.removeAttribute('aria-busy');
+    sw.input.checked = !!(window._user || {}).directoryListed;
+    say.textContent = directorySwitchWords(window._user);
+    if (r.ok) { toast(on ? 'Saved: you show in Find a coach' : 'Saved: you’re hidden from Find a coach'); if (onSaved) onSaved(on); }
+    else toast(r.demo ? r.why : r.notReady ? r.why : 'Not saved: ' + r.why);
+  }, 'Show me in Find a coach');
+  sw.classList.add('dir-switch');
+  return { sw, say };
+}
+function openDirectorySheet(onSaved) {
+  uiSheet('Show me in Find a coach', (sheet) => {
+    sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, 'Lifters looking for a coach see your name, photo and bio there, and can open your public profile.'));
+    const d = directorySwitch(onSaved);
+    const row = el('div', { class: 'dir-switch-row' });
+    const tx = el('div', { class: 'dir-switch-txt' });
+    tx.appendChild(el('b', {}, 'Listed in Find a coach'));
+    tx.appendChild(d.say);
+    row.appendChild(tx); row.appendChild(d.sw);
+    sheet.appendChild(row);
+  });
+}
+Object.assign(window, { directorySwitchWords, saveDirectoryListed, directorySwitch, openDirectorySheet });
 // ===== end COACH DECISIONS
 var _lastInputWasKey = false;   // var: hoisted, so a sheet opened during boot reads false, never a dead-zone error
 document.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') _lastInputWasKey = true; }, true);
