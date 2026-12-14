@@ -16,6 +16,7 @@
   <!-- D42 (13 Dec 2026): leaderboard.html comes back here once the board has 10 lifters (app.js LEADERBOARD_MIN_LIFTERS). -->
   <url><loc>https://www.powalifta.com/switch.html</loc><lastmod>2026-11-20</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://www.powalifta.com/vs-google-sheets.html</loc><lastmod>2026-12-14</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
+  <url><loc>https://www.powalifta.com/bring-your-spreadsheet</loc><lastmod>2026-12-13</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>
   <url><loc>https://www.powalifta.com/data.html</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://www.powalifta.com/about.html</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>
   <url><loc>https://www.powalifta.com/faq.html</loc><lastmod>2026-12-09</lastmod><changefreq>monthly</changefreq><priority>0.6</priority></url>

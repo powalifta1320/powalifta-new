@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- iPhone app: tag the document as native before first paint (same snippet as athlete.html). -->
+<script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}}catch(e){}})();</script>
+<title>Bring your spreadsheet | POWALIFTA</title>
+<meta name="description" content="Paste the program you run in Google Sheets or Excel and see it as a POWALIFTA program, with day 1 as your lifter sees it. Read in your browser, no account needed.">
+<meta property="og:title" content="Bring your spreadsheet | POWALIFTA">
+<meta property="og:description" content="Paste the program you run in Google Sheets or Excel and see it as a POWALIFTA program, with day 1 as your lifter sees it. Read in your browser, no account needed.">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://www.powalifta.com/bring-your-spreadsheet">
+<meta property="og:url" content="https://www.powalifta.com/bring-your-spreadsheet">
+<meta property="og:image" content="https://www.powalifta.com/og-home.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The powerlifting app for coaches and their lifters: Sam’s laptop with his lifters and Arjun’s page, and Arjun’s phone mid-session, his top set of 182.5 kg for 5 ready to log.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Bring your spreadsheet | POWALIFTA">
+<meta name="twitter:description" content="Paste your program from Google Sheets or Excel and see it as a POWALIFTA program.">
+<meta name="twitter:image" content="https://www.powalifta.com/og-home.jpg">
+<meta name="twitter:image:alt" content="The powerlifting app for coaches and their lifters: Sam’s laptop with his lifters and Arjun’s page, and Arjun’s phone mid-session, his top set of 182.5 kg for 5 ready to log.">
+<meta name="theme-color" content="#0b0b0c">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  "name": "Bring your spreadsheet",
+  "url": "https://www.powalifta.com/bring-your-spreadsheet",
+  "description": "Paste the program you run in Google Sheets or Excel and see it as a POWALIFTA program, with day 1 as your lifter sees it. Read in your browser, no account needed.",
+  "isPartOf": { "@type": "WebSite", "name": "POWALIFTA", "url": "https://www.powalifta.com/" },
+  "mainEntity": {
+    "@type": "HowTo",
+    "name": "Bring a spreadsheet program into POWALIFTA",
+    "step": [
+      { "@type": "HowToStep", "name": "Copy your cells", "text": "Select the program's cells in Google Sheets or Excel and copy them, or save the tab as a CSV file." },
+      { "@type": "HowToStep", "name": "Paste or open the file", "text": "Paste on this page, or open the .csv, .tsv or .xlsx file. It is read in your browser." },
+      { "@type": "HowToStep", "name": "Check what was read", "text": "Every cell that could not be read is listed with your original text and why. Fix it in place and the program updates." },
+      { "@type": "HowToStep", "name": "Keep it", "text": "Sign up as a coach and the program is waiting in your templates, ready to give a lifter." }
+    ]
+  }
+}
+</script>
+<script>/* The theme: on the website the visitor's own setting, followed live (the stored powa-theme is the dashboards' own); inside the iPhone app its stored theme, as before. */(function(){try{var h=document.documentElement,C=window.Capacitor,app=h.classList.contains('native')||!!(C&&C.isNativePlatform&&C.isNativePlatform());var q=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)');var s=app?localStorage.getItem('powa-theme'):null;var t=(s==='light'||s==='dark')?s:(q&&q.matches?'light':'dark');h.setAttribute('data-theme',t);if(t==='light'){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#ffffff');}if(!app&&q&&q.addEventListener)q.addEventListener('change',function(e){var v=e.matches?'light':'dark';if(window.applyTheme)applyTheme(v);else{h.setAttribute('data-theme',v);var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute('content',v==='light'?'#ffffff':'#0b0b0c');}});}catch(e){}})();</script>
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="POWALIFTA">
+<link rel="preload" href="/fonts/archivo-tw.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="sheet-preview.css">
+<script>/* Plausible counts a page by its path (utm_ tags kept): never its query or hash, which carry reset, sign-in and email tokens; an invite link counts as /j/ (sweep 2026-10-28 #13) */window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)};plausible('pageview',{u:location.origin+location.pathname.replace(/^\/j\/[^/]+/,'/j/')+(location.search.match(/[?&]utm_[a-z]+=[^&#]*/g)||[]).join('').replace(/^&/,'?')})</script><script defer data-domain="powalifta.com" src="https://plausible.io/js/script.manual.js"></script>
+<script defer src="error-log.js"></script>
+<script defer src="cookie-consent.js"></script>
+</head>
+<body class="site sp-page">
+
+<a class="skip-link" href="#main">Skip to content</a>
+<!-- The bar (site.css): the homepage's chapters, Log in and Start free; app.js renderNav swaps in a signed-in
+     visitor's dashboard. The same bar as the homepage's. -->
+<header class="bar" id="nav">
+  <a class="bar-brand" href="/" aria-label="POWALIFTA home"><svg class="bar-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="14.6" width="29" height="2.8" rx="1.4" fill="currentColor"/><rect x="8" y="3" width="7.5" height="26" rx="2.2" fill="#ff2d3f"/><rect x="17" y="7.5" width="4" height="17" rx="1.6" fill="currentColor"/><rect x="22.5" y="12" width="2.6" height="8" rx="1.1" fill="currentColor"/></svg><span class="bar-word">POWALIFTA</span></a>
+  <nav class="bar-r" aria-label="Site">
+    <div class="bar-toc web-only"><a class="bar-link" href="/#today">Today</a><a class="bar-link" href="/#answers">Answers</a><a class="bar-link" href="/#program">Next week</a><a class="bar-link" href="/#meet">Meet day</a><a class="bar-link" href="/#lifters">Lifters</a><a class="bar-link" href="/#pricing">Pricing</a></div>
+    <a class="bar-link" href="/index.html#login" data-bar="login">Log in</a>
+    <a class="bar-pill" href="/index.html#signup-coach" data-bar="cta">Start free</a>
+  </nav>
+</header>
+
+<main id="main">
+  <div class="s-wrap">
+    <header class="s-page-head sp-head">
+      <h1>Bring your spreadsheet.</h1>
+      <p>Paste the program you run in Google Sheets or Excel. You see it as a POWALIFTA program, and day 1 as your lifter sees it on their phone. Your notation stays yours: 3x5&nbsp;@8, 2&nbsp;RIR, 75%, 1x3&nbsp;@8 then 3x5.</p>
+    </header>
+
+    <!-- The three ways in, in order: paste (anywhere on the page), a file, the sample. -->
+    <section class="sp-in" aria-labelledby="spInTitle">
+      <h2 id="spInTitle" class="sp-sr">Your program</h2>
+      <label class="sp-drop" for="spPaste">
+        <span class="sp-drop-t">Paste your cells here</span>
+        <span class="sp-drop-s">Select the program in Sheets or Excel, copy, then <kbd class="sp-key" data-key>Ctrl</kbd>&nbsp;<kbd class="sp-key">V</kbd> anywhere on this page.</span>
+      </label>
+      <textarea id="spPaste" class="sp-paste" rows="7" spellcheck="false" autocomplete="off" aria-describedby="spLimit spErr"
+        placeholder="Exercise&#9;Week 1&#9;Week 2&#10;Day 1&#10;Squat&#9;3x5 @7&#9;3x5 @8&#10;Bench&#9;4x6 72.5%&#9;4x5 75%"></textarea>
+      <div class="sp-ways">
+        <button type="button" class="btn sp-file-btn" id="spFileBtn">Open a file</button>
+        <input type="file" id="spFile" accept=".csv,.tsv,.txt,.xlsx,text/csv,text/tab-separated-values,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
+        <button type="button" class="btn" id="spSample">Try a sample</button>
+        <div class="sp-unit" role="group" aria-label="Loads in your sheet">
+          <span class="sp-unit-l" aria-hidden="true">Loads in</span>
+          <button type="button" class="sp-unit-b" data-unit="kg" aria-pressed="true">kg</button>
+          <button type="button" class="sp-unit-b" data-unit="lbs" aria-pressed="false">lbs</button>
+        </div>
+      </div>
+      <p class="sp-limit" id="spLimit">A .csv, .tsv or .xlsx file, or up to 3,000 rows and 500 KB of pasted text. Formulas come in as the value your sheet shows; a formula's own text is never worked out.</p>
+      <p class="sp-err" id="spErr" role="alert" hidden></p>
+      <p class="sp-privacy" id="spPrivacy"><b>Read on this device.</b> Your sheet is read here in your browser. Nothing you paste or open is sent anywhere or stored on a server, and you don't need an account. If you choose to keep the program, it waits in this browser for 7 days and is sent to your account only when you sign up.</p>
+    </section>
+
+    <!-- The read: what came in, what needs a look, the program and day 1 on the phone. -->
+    <section class="sp-out" id="spOut" aria-labelledby="spSummary" hidden>
+      <div class="sp-sum">
+        <h2 id="spSummary" class="sp-sum-t" tabindex="-1"></h2>
+        <p class="sp-how" id="spHow"></p>
+        <ul class="sp-notes" id="spNotes"></ul>
+        <p class="sp-live sp-sr" id="spLive" role="status" aria-live="polite"></p>
+      </div>
+
+      <div class="sp-issues" id="spIssues" hidden>
+        <h3>Cells that need a look</h3>
+        <p class="sp-issues-s">Each one shows your text and why. Change it here and the program reads it again. Where the reader was unsure, the load or RPE it doubted is left out and your words go in the exercise's note, so your lifter reads what you meant.</p>
+        <ol class="sp-iss-list" id="spIssList"></ol>
+      </div>
+
+      <div class="sp-view">
+        <div class="sp-prog" aria-labelledby="spProgTitle">
+          <div class="sp-prog-top">
+            <h3 id="spProgTitle">The program</h3>
+            <div class="sp-weeks" id="spWeeks" role="group" aria-label="Week"></div>
+          </div>
+          <div class="sp-days" id="spDays"></div>
+        </div>
+        <figure class="sp-phone-wrap">
+          <div class="sp-phone">
+            <iframe class="sp-phone-f" id="spPhone" src="sheet-preview-phone.html" title="Day 1 on your lifter's phone" loading="lazy"></iframe>
+          </div>
+          <figcaption id="spPhoneCap">Day 1 on your lifter's phone, drawn with the app's own Train screen.</figcaption>
+        </figure>
+      </div>
+
+      <div class="sp-keep" id="spKeep">
+        <div class="sp-keep-l">
+          <label for="spName">Program name</label>
+          <input type="text" id="spName" maxlength="80" value="Imported program" autocomplete="off">
+        </div>
+        <div class="sp-keep-r">
+          <button type="button" class="btn btn-primary btn-lg" id="spKeepBtn" disabled>Start free and keep this program</button>
+          <p class="sp-keep-s" id="spKeepSay">It waits in this browser for 7 days. Sign up as a coach and it is in your templates, ready to give a lifter.</p>
+        </div>
+      </div>
+    </section>
+
+    <div class="s-prose sp-prose">
+      <h2>What it reads</h2>
+      <p>The layouts coaches use: exercises down with a column for each week; a table with Week, Day, Exercise, Sets, Reps, Load and RPE columns; tables for each day with Week and Day lines between them; and written lines like Week&nbsp;1, Day&nbsp;1, Squat&nbsp;3x5&nbsp;@8.</p>
+      <p>Prescriptions read the way you write them: sets x reps with a load, an RPE or RIR, a percentage, ranges like @7-8 or 70-75%, top sets with back-offs like 1x3&nbsp;@8,&nbsp;3x3&nbsp;-10%, tempo, pauses, bands and chains. Columns of your own, like Bar or Belt, are kept as your own columns on every set. Columns that only add up numbers, like Volume, are not brought in, and the page says which.</p>
+      <h2>Saving a CSV file</h2>
+      <p>Pasting is quickest. For a file: in Google Sheets, open the program's tab, then File, Download, Comma-separated values (.csv). In Excel, File, Save As, then choose CSV UTF-8 (Comma delimited). An Excel workbook (.xlsx) opens here as it is.</p>
+      <h2>Why there is no Sheets link</h2>
+      <p>Reading a Google Sheets link means sending the link to our server, which fetches the sheet from Google. That breaks the promise above that nothing leaves your browser, so this page reads pasted cells and files only. Copying the cells takes two keys.</p>
+    </div>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <div class="foot-brand">
+      <span class="bar-brand"><svg class="bar-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="14.6" width="29" height="2.8" rx="1.4" fill="currentColor"/><rect x="8" y="3" width="7.5" height="26" rx="2.2" fill="#ff2d3f"/><rect x="17" y="7.5" width="4" height="17" rx="1.6" fill="currentColor"/><rect x="22.5" y="12" width="2.6" height="8" rx="1.1" fill="currentColor"/></svg><span class="bar-word">POWALIFTA</span></span>
+      <p>Built for the barbell.</p>
+    </div>
+    <nav class="foot-cols" aria-label="More">
+      <div><p class="fc-h">Coaching</p><a href="/coach-preview/desk/overview.html">Coach demo</a><a href="/#meet">Meet day</a><a class="web-only" href="/#pricing">Pricing</a><a href="/switch.html">Bring your history in</a></div>
+      <div><p class="fc-h">Learn</p><a href="/guides.html">Guides</a><a href="/faq.html">Questions</a><a href="/leaderboard.html">Leaderboard</a></div>
+      <div><p class="fc-h">POWALIFTA</p><a href="/about.html">About</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></div>
+    </nav>
+    <p class="foot-c"><span>© 2026 POWALIFTA. Sam, Arjun, Tom and the rest of the team are the app’s demo coach and&nbsp;lifters.</span></p>
+  </div>
+</footer>
+
+<script src="supabase.js"></script>
+<script src="db.js"></script>
+<script src="app.js"></script>
+<script src="switch-kit.js"></script>
+<script src="sheet-handoff.js"></script>
+<script src="sheet-preview-core.js"></script>
+<script src="sheet-preview.js"></script>
+<script>
+bootstrap(null, () => renderNav('#nav'), { staticPublic: true });
+SheetPreview.start();
+</script>
+</body>
+</html>
