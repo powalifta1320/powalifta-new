@@ -141,11 +141,16 @@
       }
       return c;
     }
-    function own() { mine = true; }
-    range.addEventListener('input', function () { own(); paint(range.value); });
-    num.addEventListener('input', function () { if (num.value === '' || !(Number(num.value) >= 1)) return; own(); paint(Math.min(999, Number(num.value))); });
+    /* The funnel (track.js): the reader used the calculator, once a visit; with which part (the count or their fee). */
+    var told = {};
+    function own(what) {
+      mine = true;
+      if (!told[what] && window.powaTrack) { told[what] = true; window.powaTrack('Pricing used', { action: what }); }
+    }
+    range.addEventListener('input', function () { own('roster'); paint(range.value); });
+    num.addEventListener('input', function () { if (num.value === '' || !(Number(num.value) >= 1)) return; own('roster'); paint(Math.min(999, Number(num.value))); });
     num.addEventListener('blur', function () { paint(Math.min(999, Math.max(1, Number(num.value) || 1))); });
-    if (fee) fee.addEventListener('input', function () { own(); paint(shown > 0 ? shown : range.value); });
+    if (fee) fee.addEventListener('input', function () { own('fee'); paint(shown > 0 ? shown : range.value); });
     paint(20);
     return { set: function (n) { if (!mine) paint(n); }, touched: function () { return mine; }, cost: rosterCost };
   })();

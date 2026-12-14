@@ -171,6 +171,7 @@
 <script>/* Plausible counts a page by its path (utm_ tags kept): never its query or hash, which carry reset, sign-in and email tokens; an invite link counts as /j/ (sweep 2026-10-28 #13) */window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)};plausible('pageview',{u:location.origin+location.pathname.replace(/^\/j\/[^/]+/,'/j/')+(location.search.match(/[?&]utm_[a-z]+=[^&#]*/g)||[]).join('').replace(/^&/,'?')})</script><script defer data-domain="powalifta.com" src="https://plausible.io/js/script.manual.js"></script>
 <script defer src="/error-log.js"></script>
 <script defer src="/cookie-consent.js"></script>
+<script defer src="/track.js"></script>
 </head>
 <body class="home">
 <!-- The first link on the page (before the app's welcome, whose links come next in the HTML): site.css draws it on the
@@ -255,7 +256,7 @@
 <script>if (document.documentElement.classList.contains('native')) document.write('<template id="siteInert">');</script>
 <div class="s-home">
 
-<header class="bar" id="nav">
+<header class="bar" id="nav" data-track-source="bar">
   <a class="bar-brand" href="#top" aria-label="POWALIFTA home">
     <svg class="bar-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="14.6" width="29" height="2.8" rx="1.4" fill="currentColor"/><rect x="8" y="3" width="7.5" height="26" rx="2.2" fill="#ff2d3f"/><rect x="17" y="7.5" width="4" height="17" rx="1.6" fill="currentColor"/><rect x="22.5" y="12" width="2.6" height="8" rx="1.1" fill="currentColor"/></svg>
     <span class="bar-word">POWALIFTA</span>
@@ -293,9 +294,9 @@
     <div class="open-copy" id="openCopy">
       <h1 id="open-h" class="h1">The powerlifting app for coaches and their&nbsp;lifters.</h1>
       <p class="lede"><b>Lifters</b> log every set. <b>Coaches</b> see it land and know who needs them&nbsp;today.</p>
-      <div class="cta" id="heroCta">
+      <div class="cta" id="heroCta" data-track-source="hero">
         <a class="act-btn" href="/index.html#signup-coach" data-intent>Start free</a>
-        <span class="demo-pick" role="group" aria-label="Try the demo"><span class="dp-l">Try the demo:</span><a href="/coach-preview/desk/overview.html" aria-label="Try the demo as a coach">Coach</a><a href="/athlete.html?demo=1" aria-label="Try the demo as a lifter with a coach">Lifter</a><a href="/athlete.html?demo=1&amp;solo=1" aria-label="Try the demo as a lifter training on their own" title="A lifter training on their own">Solo</a></span>
+        <span class="demo-pick" role="group" aria-label="Try the demo"><span class="dp-l">Try the demo:</span><a href="/coach-preview/desk/overview.html" aria-label="Try the demo as a coach" data-track="Demo opened" data-track-props="role:coach">Coach</a><a href="/athlete.html?demo=1" aria-label="Try the demo as a lifter with a coach" data-track="Demo opened" data-track-props="role:lifter">Lifter</a><a href="/athlete.html?demo=1&amp;solo=1" data-track="Demo opened" data-track-props="role:solo" aria-label="Try the demo as a lifter training on their own" title="A lifter training on their own">Solo</a></span>
       </div>
       <!-- What starting costs, said once and only what is true (13 Dec): no card; the free plan seats 3 lifters and never
            expires (TIER_LIMITS.free, effectiveTier never lapses free; enforce_athlete_limit). Not in the iPhone app (3.1.1). -->
@@ -719,7 +720,7 @@
     <div class="lifter-copy">
       <h2 id="lifter-h" class="h2">Lifters watch their max&nbsp;climb.</h2>
       <p class="lead">Each PR lands as it’s logged, and Progress shows where they rank in their&nbsp;class.</p>
-      <p class="lf-try"><a class="quiet" href="/athlete.html?demo=1">Try it as a lifter</a></p>
+      <p class="lf-try" data-track-source="lifters"><a class="quiet" href="/athlete.html?demo=1" data-track="Demo opened" data-track-props="role:lifter">Try it as a lifter</a></p>
     </div>
   </div>
 </section>
@@ -730,7 +731,7 @@
 <section class="solo t-dark" id="solo" aria-label="Lifters training on their own">
   <div class="wrap solo-in">
     <p><b>Training on your own?</b> Free, with the program&nbsp;builder.</p>
-    <a class="quiet" href="/athlete.html?demo=1&amp;solo=1">Try it solo</a>
+    <a class="quiet" href="/athlete.html?demo=1&amp;solo=1" data-track="Demo opened" data-track-props="role:solo,source:solo">Try it solo</a>
   </div>
 </section>
 
@@ -793,7 +794,7 @@
       <header class="plans-head">
         <h2 id="plans-h" class="h2">Lifters are free. Coaches pay by roster&nbsp;size.</h2>
         <p class="lead">Every plan has every feature. Pro and Premium put your team’s branding on their&nbsp;app.</p>
-        <div class="cta plans-cta" id="plansCta">
+        <div class="cta plans-cta" id="plansCta" data-track-source="pricing">
           <a class="act-btn" href="/index.html#signup-coach" data-intent>Start coaching free</a>
         </div>
         <!-- The commitments, each checked against the code on 13 Dec (fixes/site-trust.md has the proof of each). -->
@@ -884,7 +885,7 @@
   <div class="wrap faq-in">
     <div class="faq-side">
       <h2 id="faq-h" class="h2">Questions coaches&nbsp;ask</h2>
-      <p class="faq-demo"><a class="quiet" href="/coach-preview/desk/overview.html">Open the coach demo</a></p>
+      <p class="faq-demo" data-track-source="faq"><a class="quiet" href="/coach-preview/desk/overview.html" data-track="Demo opened" data-track-props="role:coach">Open the coach demo</a></p>
     </div>
     <div class="qs-cols">
     <div class="qs">
@@ -926,9 +927,9 @@
   <div class="wrap close-in">
     <h2 id="close-h" class="h2 close-h">Start with three lifters,&nbsp;free.</h2>
     <p class="lead">Send them a link&nbsp;today.</p>
-    <div class="cta" id="closeCta">
+    <div class="cta" id="closeCta" data-track-source="close">
       <a class="act-btn" href="/index.html#signup-coach" data-intent>Start coaching free</a>
-      <a class="quiet" href="/coach-preview/desk/overview.html">Open the coach demo</a>
+      <a class="quiet" href="/coach-preview/desk/overview.html" data-track="Demo opened" data-track-props="role:coach">Open the coach demo</a>
       <a class="quiet" href="https://apps.apple.com/app/powalifta/id6788506689">Get the iPhone app</a>
     </div>
   </div>
@@ -947,14 +948,14 @@
 
 </main>
 
-<footer class="foot">
+<footer class="foot" data-track-source="footer">
   <div class="foot-in">
     <div class="foot-brand">
       <span class="bar-brand"><svg class="bar-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="14.6" width="29" height="2.8" rx="1.4" fill="currentColor"/><rect x="8" y="3" width="7.5" height="26" rx="2.2" fill="#ff2d3f"/><rect x="17" y="7.5" width="4" height="17" rx="1.6" fill="currentColor"/><rect x="22.5" y="12" width="2.6" height="8" rx="1.1" fill="currentColor"/></svg><span class="bar-word">POWALIFTA</span></span>
       <p>Built for the barbell.</p>
     </div>
     <nav class="foot-cols" aria-label="More">
-      <div><p class="fc-h">Coaching</p><a href="/coach-preview/desk/overview.html">Coach demo</a><a href="#meet">Meet day</a><a href="#pricing">Pricing</a><a href="/switch.html">Bring your history in</a></div>
+      <div><p class="fc-h">Coaching</p><a href="/coach-preview/desk/overview.html" data-track="Demo opened" data-track-props="role:coach">Coach demo</a><a href="#meet">Meet day</a><a href="#pricing">Pricing</a><a href="/switch.html">Bring your history in</a></div>
       <div><p class="fc-h">Learn</p><a href="/guides.html">Guides</a><a href="/faq.html">Questions</a><a href="/leaderboard.html">Leaderboard</a></div>
       <div><p class="fc-h">POWALIFTA</p><a href="/about.html">About</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></div>
     </nav>
@@ -1474,7 +1475,26 @@ function openSignupModal(type) {
   signupShowForm();
   onSignupTypeChange();
   if (window._syncSeg_signupType) window._syncSeg_signupType();
+  _trackSignupStarted(document.getElementById('signupType').value, window.__powaIntent);
   openModal('signupModal');
+}
+// The funnel (track.js, docs/funnel-tracking.md): the sheet opened, once a role per visit, with where it began. No
+// personal data: role and source are plain words. Switching role inside the sheet counts that role too.
+function _trackSignupStarted(type, from, src) {
+  const seen = window._signupStartedFor = window._signupStartedFor || {};   // not a top-level let: a #signup link opens the sheet before this line has run
+  // track.js is deferred: a sheet opened from the address (#signup-coach) opens before it has run, so wait for it once.
+  if (!window.powaTrack) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => _trackSignupStarted(type, from, src), { once: true }); return; }
+  if (seen[type]) return;
+  seen[type] = true;
+  const source = src || powaTrackSource(from);
+  powaTrack('Signup started', { role: type === 'coach' ? 'coach' : 'lifter', kind: type === 'coach' ? null : (type === 'solo' ? 'solo' : 'coached'), source });
+  try { sessionStorage.removeItem('powa-track-src'); } catch (e) {}
+}
+// Sign-up done (an account was created): once per account in this browser, keyed by a one-way hash of the email
+// (track.js powaTrackOnce; the email is never stored or sent). Calls next() when sent, or at once if it can't be.
+function _trackSignupCompleted(type, email, next) {
+  if (!window.powaTrackOnce) { if (next) next(); return; }
+  powaTrackOnce('Signup completed', 'email:' + email, { role: type === 'coach' ? 'coach' : 'lifter', kind: type === 'coach' ? null : (type === 'solo' ? 'solo' : 'coached'), method: 'email' }, next ? { callback: next } : null);
 }
 function onSignupTypeChange() {
   const t = document.getElementById('signupType').value;
@@ -1482,6 +1502,9 @@ function onSignupTypeChange() {
   document.getElementById('bioGroup').style.display = t === 'coach' ? 'block' : 'none';
   const coachNote = document.getElementById('signupCoachNote');
   if (coachNote) coachNote.hidden = t !== 'coach';
+  // A role picked inside the open sheet counts as that role's start too (once a visit).
+  const sm = document.getElementById('signupModal');
+  if (sm && sm.classList.contains('open')) _trackSignupStarted(t, null, 'switch');
   // Invite code shown only for "athlete with a coach"
   document.getElementById('codeGroup').style.display = t === 'athlete' ? 'block' : 'none';
   // Title copy
@@ -1574,6 +1597,7 @@ async function doSignup() {
     // signUp may auto-sign-in OR require email confirmation depending on Auth settings
     const session = await DB.getSession();
     if (!session) {
+      _trackSignupCompleted(type, email);
       // Confirm email is on: the modal says what to do next and stays until they're done with it.
       document.getElementById('signupSentTo').textContent = email;
       document.getElementById('signupForm').hidden = true;
@@ -1585,9 +1609,10 @@ async function doSignup() {
     // A coached lifter lands on Train only when the code linked them; otherwise on the Coach tab, which holds the code
     // and says why it didn't link (db.js finishSignup keeps it). Before 8 Dec a failed code was dropped silently.
     const joined = !!(acct && acct.claim && acct.claim.claimed);
-    location.href = type === 'coach' ? 'coach.html'
+    const dest = type === 'coach' ? 'coach.html'
       : (type === 'athlete' && !joined) ? 'athlete.html?tab=coach'
       : 'athlete.html';
+    _trackSignupCompleted(type, email, () => { location.href = dest; });
   } catch (e) {
     toast(typeof authErrorText === 'function' ? authErrorText(e, 'Signup failed') : (e.message || 'Signup failed'));
     if (btn) { btn.disabled = false; btn.textContent = 'Create account'; }
