@@ -1695,7 +1695,7 @@
       return '<div class="ov-row tone-' + tone + '"><span class="ov-main"><span class="ov-who">' + avHtml({ name: nm }) + '<span class="ov-id"><b class="ov-nm">' + esc(nm) + '</b><span class="ov-k">' + esc(kind) + '</span></span></span>' +
         '<span class="ov-what"><b>' + liftWords(esc(title)) + '</b><span>' + liftWords(esc(detail)) + '</span></span></span><span class="dk-btn ov-fix">' + esc(act) + '</span></div>';
     };
-    var inner = '<div class="cl-sh ov-sh"><h2>Needs you</h2><span>3 lifters · 3 jobs, most urgent first</span></div>' +
+    var inner = '<div class="cl-sh ov-sh"><h2>Needs you</h2><span>3 lifters, most urgent first</span></div>' +
       '<div class="ov-list">' + ex('Priya Shah', 'pain', 'Pain', 'Pain on the check-in', 'Meet today · Autumn Open', 'Message Priya') +
       ex('Marcus Doyle', 'warn', 'Over what you wrote', 'Bench @9.5, you wrote 8', 'Bench 145 × 3 @8 next week (your rule)', 'Apply rule') +
       ex('Kofi Mensah', 'msg', 'Message', 'Wrote you · 1 day ago', '“Can we move Friday to Saturday this week? Work trip.”', 'Reply') + '</div>' +

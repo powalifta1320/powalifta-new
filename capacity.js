@@ -562,10 +562,24 @@
     try {
       var M = model(), e = M.est;
       if (!e.minPerLifter) return '';
+      // The plan's seats come first when they are fewer than the hours allow (14 Dec: a Free coach read "Room for 22
+      // more lifters" with 3 seats). Seats taken are lifters and unused invites (getOccupiedSlots), as the rail's.
+      var left = seatsLeft();
       if (M.n && e.overMinutes > 0) return durText(e.overMinutes) + ' over';
+      if (left != null && left <= 0) return 'Plan full';
+      if (left != null && (!M.n || e.more == null || left < e.more)) return 'Room for ' + left;
       if (e.more > 0) return 'Room for ' + e.more;
       return 'Full';
     } catch (err) { return ''; }
+  }
+  function seatsLeft() {
+    try {
+      if (!showPlan() || typeof getCurrentTierLimit !== 'function') return null;
+      var lim = getCurrentTierLimit(), me = coachId();
+      if (!(lim > 0) || lim >= 9999) return null;
+      var taken = typeof getOccupiedSlots === 'function' && me ? getOccupiedSlots(me) : null;
+      return taken == null ? null : Math.max(0, lim - taken);
+    } catch (e) { return null; }
   }
   function registerSaver(key, fn) { if (key && typeof fn === 'function') OPENERS[key] = fn; }
 

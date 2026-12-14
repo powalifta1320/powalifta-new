@@ -137,7 +137,7 @@ html.desk .ov .ov-gs.is-compact .ov-step-b { padding: 12px 0; }
 /* the invite link, in place under step 1 */
 html.desk .ov .ov-inv { padding: 0 0 18px 40px; }
 html.desk .ov .ov-inv-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-html.desk .ov .ov-inv-url { flex: 1 1 120px; min-width: 0; height: 36px; padding: 0 14px; border-radius: 10px; background: var(--dk-fill); font-family: var(--font-num); font-size: var(--type-body, 15px); line-height: 36px; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: all; }
+html.desk .ov .ov-inv-url { flex: 1 1 100%; min-width: 0; height: 36px; padding: 0 14px; border-radius: 10px; background: var(--dk-fill); font-family: var(--font-num); font-size: var(--type-body, 15px); line-height: 36px; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: all; }
 html.desk .ov .ov-inv-url.is-blank { color: var(--text-4); user-select: none; }
 html.desk .ov .ov-inv-note { margin: 10px 0 0; font-size: var(--type-body, 15px); line-height: 20px; color: var(--text-3); }
 html.desk .ov .ov-inv-qr { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
@@ -245,6 +245,7 @@ html.desk .ov .ov-exstrip b { display: block; margin-bottom: 4px; font-family: v
 
 /* the shared pieces inside Overview speak at the body size; faces on the meets' track wear no ring */
 html.desk .ov :is(.cl-sbtn, .dd-nice) { height: 32px; padding: 0 12px; font-size: var(--type-body, 15px) !important; }
-html.desk .ov :is(.cl-sh-end button, .dd-sh-btn, .cl-sn-all) { font-size: var(--type-body, 15px); }
+html.desk .ov :is(.cl-sh-end button, .dd-sh-btn, .cl-sn-all) { font-size: var(--type-body, 15px) !important; }   /* the shared quiet buttons set 13 with !important */
 html.desk .ov .cl-tm .ui-av { box-shadow: 0 0 0 2px var(--dk-card); border: 0; outline: 0; }
 html.desk .ov .cl-tm { border: 0; box-shadow: none; }
+html.desk body.powa-app .ov .cl-c-season :is(.cl-card-h > span, .cl-sn-all) { font-size: var(--type-body, 15px); line-height: 20px; }

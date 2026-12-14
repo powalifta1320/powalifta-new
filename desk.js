@@ -5893,7 +5893,7 @@ function dkSetState() {
   if (window.CapacityUI && CapacityUI.rowValue) {
     try {
       var v = CapacityUI.rowValue(), m = /^Room for (\d+)$/.exec(v || '');
-      week = m ? 'Room for ' + m[1] + ' more ' + (m[1] === '1' ? 'lifter' : 'lifters') : /over$/.test(v || '') ? v + ' your hours' : v === 'Full' ? 'Full: your hours are taken' : '';
+      week = m ? 'Room for ' + m[1] + ' more ' + (m[1] === '1' ? 'lifter' : 'lifters') : /over$/.test(v || '') ? v + ' your hours' : v === 'Full' ? 'Full: your hours are taken' : v === 'Plan full' ? 'Plan full: every seat is taken' : '';
     } catch (e) { week = ''; }
   }
   var rules = null;

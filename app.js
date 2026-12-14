@@ -1943,7 +1943,7 @@ function getTheme() {
   const site = _siteTheme();
   if (site) return site;
   try {
-    if (document.documentElement.classList.contains('desk')) { const m = deskThemeMode(); if (m !== 'auto') return m; }
+    if (document.documentElement.classList.contains('desk')) { const m = deskThemeMode(); if (m !== 'auto') return m; return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; }
   } catch {}
   try {
     const stored = localStorage.getItem(_themeKey());

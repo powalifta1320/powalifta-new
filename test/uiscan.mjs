@@ -449,6 +449,13 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-coach-today-team' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.cl-team') },
   { name: 'w-coach-today-season' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.cl-c-season') },
   { name: 'w-coach-today-list' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.cl-yl') },
+  // Overview (14 Dec): the week below the strip, 1280x720, a new coach after Copy link (the link and the QR in place), a
+  // roster of three (a line per lifter), and the narrowest desk.
+  { name: 'w-coach-overview-week' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.ov-below') },
+  { name: 'w-coach-overview-1280' + suf, page: C, mode: 'web', w: 1280, h: 720, theme, deskTheme: true, eval: "deskGo('today')" },
+  { name: 'w-coach-overview-1100' + suf, page: C, mode: 'web', w: 1100, h: 760, theme, deskTheme: true, eval: "deskGo('today')" },
+  { name: 'w-coach-overview-fresh-link' + suf, page: F, mode: 'web', theme, deskTheme: true, eval: "deskGo('today'); setTimeout(() => { document.querySelector('.ov-inv [data-ov=\"copy\"]').click(); setTimeout(() => document.querySelector('.ov-inv [data-ov=\"qr\"]').click(), 200); }, 300)" },
+  { name: 'w-coach-overview-few' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "Store.update(s => { s.athletes = s.athletes.slice(0, 3); s.invites = []; }); deskGo('roster'); deskGo('today')" },
   { name: 'w-coach-lifters' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "deskGo('roster')" },
   // The session as a table (dkOpenSession, 13 Dec) at 1440, 1280 and 1100; a day not logged; the comment open.
   { name: 'w-coach-session' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "openAthletePage('demo-a3'); setTimeout(() => dkOpenSession('demo-a3', { date: sessionListFor('demo-a3').done.find(x => /Squat/.test(x.title)).date }), 600)" },
