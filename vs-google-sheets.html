@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- iPhone app: tag the document as native before first paint (same snippet as athlete.html). -->
+<script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}}catch(e){}})();</script>
+<title>POWALIFTA vs Google Sheets for powerlifting coaches</title>
+<meta name="description" content="Coaching lifters in Google Sheets? Where a sheet is still better, where it costs you time, and how to bring your sheet over. Free for your first 3 lifters.">
+<meta property="og:title" content="POWALIFTA vs Google Sheets for powerlifting coaches">
+<meta property="og:description" content="Where a sheet is still better, where it costs you time, and how to bring your sheet over.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://www.powalifta.com/vs-google-sheets.html">
+<meta property="og:url" content="https://www.powalifta.com/vs-google-sheets.html">
+<meta property="og:image" content="https://www.powalifta.com/og-home.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The powerlifting app for coaches and their lifters: Sam’s laptop with his lifters and Arjun’s page, and Arjun’s phone mid-session, his top set of 182.5 kg for 5 ready to log.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="POWALIFTA vs Google Sheets for powerlifting coaches">
+<meta name="twitter:description" content="Where a sheet is still better, where it costs you time, and how to bring your sheet over.">
+<meta name="twitter:image" content="https://www.powalifta.com/og-home.jpg">
+<meta name="twitter:image:alt" content="The powerlifting app for coaches and their lifters: Sam’s laptop with his lifters and Arjun’s page, and Arjun’s phone mid-session, his top set of 182.5 kg for 5 ready to log.">
+<meta name="theme-color" content="#0b0b0c">
+<script>/* The theme: on the website the visitor's own setting, followed live (the stored powa-theme is the dashboards' own); inside the iPhone app its stored theme, as before. */(function(){try{var h=document.documentElement,C=window.Capacitor,app=h.classList.contains('native')||!!(C&&C.isNativePlatform&&C.isNativePlatform());var q=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)');var s=app?localStorage.getItem('powa-theme'):null;var t=(s==='light'||s==='dark')?s:(q&&q.matches?'light':'dark');h.setAttribute('data-theme',t);if(t==='light'){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#ffffff');}if(!app&&q&&q.addEventListener)q.addEventListener('change',function(e){var v=e.matches?'light':'dark';if(window.applyTheme)applyTheme(v);else{h.setAttribute('data-theme',v);var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute('content',v==='light'?'#ffffff':'#0b0b0c');}});}catch(e){}})();</script>
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="POWALIFTA">
+<link rel="preload" href="/fonts/archivo-tw.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="pages.css">
+<script>/* Plausible counts a page by its path (utm_ tags kept): never its query or hash, which carry reset, sign-in and email tokens; an invite link counts as /j/ (sweep 2026-10-28 #13) */window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)};plausible('pageview',{u:location.origin+location.pathname.replace(/^\/j\/[^/]+/,'/j/')+(location.search.match(/[?&]utm_[a-z]+=[^&#]*/g)||[]).join('').replace(/^&/,'?')})</script><script defer data-domain="powalifta.com" src="https://plausible.io/js/script.manual.js"></script>
+<script defer src="error-log.js"></script>
+<script defer src="cookie-consent.js"></script>
+<script defer src="track.js"></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://www.powalifta.com/vs-google-sheets.html",
+      "name": "POWALIFTA vs Google Sheets for powerlifting coaches",
+      "url": "https://www.powalifta.com/vs-google-sheets.html",
+      "description": "Where a Google Sheet is still better for coaching powerlifters, where it costs you time, and how to bring your sheet into POWALIFTA.",
+      "inLanguage": "en",
+      "dateModified": "2026-12-14",
+      "isPartOf": { "@type": "WebSite", "@id": "https://www.powalifta.com/#website", "name": "POWALIFTA", "url": "https://www.powalifta.com/" },
+      "publisher": { "@type": "Organization", "@id": "https://www.powalifta.com/#org", "name": "POWALIFTA", "url": "https://www.powalifta.com/", "logo": "https://www.powalifta.com/icon-512.png" },
+      "breadcrumb": { "@type": "BreadcrumbList", "itemListElement": [
+        { "@type": "ListItem", "position": 1, "name": "POWALIFTA", "item": "https://www.powalifta.com/" },
+        { "@type": "ListItem", "position": 2, "name": "POWALIFTA vs Google Sheets", "item": "https://www.powalifta.com/vs-google-sheets.html" }
+      ] }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        { "@type": "Question", "name": "Can I bring my Google Sheet into POWALIFTA?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Copy the cells and paste them into the program builder, or download the workbook as .xlsx and bring it in whole. You see what was read before anything is saved." } },
+        { "@type": "Question", "name": "Can I take my data back out?", "acceptedAnswer": { "@type": "Answer", "text": "Yes. Download everything as one zip of CSV files that open in Google Sheets: logs, programs, past blocks, weigh-ins, notes and messages." } }
+      ]
+    }
+  ]
+}
+</script>
+</head>
+<body class="site">
+
+<a class="skip-link" href="#main">Skip to content</a>
+<!-- The bar (site.css): the homepage's chapters, Log in and Start free; app.js renderNav swaps in a signed-in
+     visitor's dashboard. The same bar as the homepage's. -->
+<header class="bar" id="nav" data-track-source="vs-google-sheets">
+  <a class="bar-brand" href="/" aria-label="POWALIFTA home"><svg class="bar-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="14.6" width="29" height="2.8" rx="1.4" fill="currentColor"/><rect x="8" y="3" width="7.5" height="26" rx="2.2" fill="#ff2d3f"/><rect x="17" y="7.5" width="4" height="17" rx="1.6" fill="currentColor"/><rect x="22.5" y="12" width="2.6" height="8" rx="1.1" fill="currentColor"/></svg><span class="bar-word">POWALIFTA</span></a>
+  <nav class="bar-r" aria-label="Site">
+    <div class="bar-toc web-only"><a class="bar-link" href="/#today">Today</a><a class="bar-link" href="/#answers">Answers</a><a class="bar-link" href="/#program">Next week</a><a class="bar-link" href="/#meet">Meet day</a><a class="bar-link" href="/#lifters">Lifters</a><a class="bar-link" href="/#pricing">Pricing</a></div>
+    <a class="bar-link" href="/index.html#login" data-bar="login">Log in</a>
+    <a class="bar-pill" href="/index.html#signup" data-bar="cta">Start free</a>
+  </nav>
+</header>
+
+<!-- Written for a coach who runs lifters in Google Sheets today (the owner, 13 Dec: "do the vs gsheets thing"). Google
+     Sheets is a tool, not a rival: respectful, and plain about where it is better. Every POWALIFTA line is something the
+     product does today (fixes/site-trust.md lists the proof of each). No other product is named. -->
+<main id="main" data-track-source="vs-google-sheets">
+  <div class="s-wrap s-narrow vs">
+    <header class="s-page-head">
+      <h1>POWALIFTA vs Google&nbsp;Sheets</h1>
+      <p>Plenty of good coaches run their lifters from a spreadsheet, and some do it for years. Here is where a sheet is still the better tool, where it costs you time, and how to bring yours over if you move.</p>
+    </header>
+
+    <div class="s-prose">
+      <h2>Where Google Sheets is better</h2>
+      <ul>
+        <li><b>It is free, for any number of lifters.</b> <span class="web-only">POWALIFTA is free for your first 3 lifters, then a monthly plan.</span></li>
+        <li><b>Any layout you want.</b> Your own columns, tabs, colours and notes, laid out exactly how you think.</li>
+        <li><b>Nothing new for your lifters.</b> They already have it on their phone, and they already know how it works.</li>
+        <li><b>Formulas for anything.</b> Your own percentage tables, waves, volume totals and checks.</li>
+        <li><b>You already know it.</b> No new tool to learn this week.</li>
+      </ul>
+      <p>If a sheet is working for you and your lifters, that is a fine reason to keep it.</p>
+
+      <h2>Where a sheet costs you time</h2>
+      <p>The cost shows up as the roster grows. Each point below is something POWALIFTA does instead.</p>
+    </div>
+
+    <ol class="s-steps vs-costs">
+      <li><b>Logging at the bar.</b><span>Small cells on a phone, zooming in between sets. In POWALIFTA a lifter logs each set with one tap and how it felt (RPE), with a rest timer, and it saves without signal and sends once they are back online.</span></li>
+      <li><b>No history of maxes.</b><span>A sheet holds what you write into it. POWALIFTA turns every logged set into an estimated max (e1RM) and charts it for each lift, with variations like paused squats counted as the competition lift.</span></li>
+      <li><b>No one tells you who needs you.</b><span>You find out by opening every lifter's tab. POWALIFTA puts them in one list, first things first: pain on a check-in, a set logged harder than the RPE you wrote, RPE creeping up across a week, missed sessions, nobody logging for five days, a meet coming, a lifter over their weight class.</span></li>
+      <li><b>Copies of copies.</b><span>One file per lifter, old versions, a lifter reading last week's tab. In POWALIFTA each lifter has one program; a new week reaches them when you publish it, and each finished block is kept with what it gained.</span></li>
+      <li><b>Copying weeks by hand.</b><span>Duplicate a week, save a block as a template for any lifter, or start the next block from the last one with the main lifts a little heavier.</span></li>
+    </ol>
+
+    <!-- Real captures from the demo team (site-img, the homepage's own): Arjun's set on his phone, Sam's Needs you. -->
+    <div class="vs-shots" role="group" aria-label="What it looks like">
+      <figure class="vs-ph">
+        <picture>
+          <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/lifter-train2-590.avif 590w, /site-img/home-light/lifter-train2-786.avif 786w" sizes="(min-width: 760px) 260px, 62vw">
+          <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/lifter-train2-590.webp 590w, /site-img/home-light/lifter-train2-786.webp 786w" sizes="(min-width: 760px) 260px, 62vw">
+          <source type="image/avif" srcset="/site-img/home/lifter-train2-590.avif 590w, /site-img/home/lifter-train2-786.avif 786w" sizes="(min-width: 760px) 260px, 62vw">
+          <img src="/site-img/home/lifter-train2-590.webp" srcset="/site-img/home/lifter-train2-590.webp 590w, /site-img/home/lifter-train2-786.webp 786w" sizes="(min-width: 760px) 260px, 62vw" width="393" height="852" loading="lazy" decoding="async"
+            alt="The lifter app on Arjun’s phone, Train: Squat Day, week 3. Competition squat, set 1 of 3: 182.5 kg for 5, belt on, RPE 8 picked on the scale, and the Log set button.">
+        </picture>
+        <figcaption>The lifter's phone: the set, the RPE, one tap.</figcaption>
+      </figure>
+      <figure class="vs-desk">
+        <picture>
+          <source media="(prefers-color-scheme: light)" type="image/avif" srcset="/site-img/home-light/needs5-560.avif 560w, /site-img/home-light/needs5-1120.avif 1120w, /site-img/home-light/needs5-1560.avif 1560w" sizes="(min-width: 1000px) 640px, 92vw">
+          <source media="(prefers-color-scheme: light)" type="image/webp" srcset="/site-img/home-light/needs5-560.webp 560w, /site-img/home-light/needs5-1120.webp 1120w, /site-img/home-light/needs5-1560.webp 1560w" sizes="(min-width: 1000px) 640px, 92vw">
+          <source type="image/avif" srcset="/site-img/home/needs5-560.avif 560w, /site-img/home/needs5-1120.avif 1120w, /site-img/home/needs5-1560.avif 1560w" sizes="(min-width: 1000px) 640px, 92vw">
+          <img src="/site-img/home/needs5-1120.webp" srcset="/site-img/home/needs5-560.webp 560w, /site-img/home/needs5-1120.webp 1120w, /site-img/home/needs5-1560.webp 1560w" sizes="(min-width: 1000px) 640px, 92vw" width="560" height="301" loading="lazy" decoding="async"
+            alt="The coach's Overview, Needs you: a table of lifter, why now and next step. Priya Shah, pain on today’s check-in. Sarah Kim, low back 6 of 10 on deadlift: swap to block pulls at RPE 6. Tom Boyle, 0.3 kg over before his meet: reply to Tom. Elena Rossi, 1.4 kg over the 57 kg class: plan the cut.">
+        </picture>
+        <figcaption>The coach's laptop: who needs you first, and why.</figcaption>
+      </figure>
+    </div>
+
+    <div class="s-prose">
+      <h2>Side by side</h2>
+    </div>
+    <!-- A real table; on a phone each row stacks (pages.css .vs-table), so the page never scrolls sideways. -->
+    <table class="vs-table">
+      <caption class="sr-only">Google Sheets and POWALIFTA, compared for coaching powerlifters</caption>
+      <thead><tr><th scope="col"><span class="sr-only">Topic</span></th><th scope="col">Google Sheets</th><th scope="col">POWALIFTA</th></tr></thead>
+      <tbody>
+        <tr class="web-only"><th scope="row">Price</th><td data-l="Google Sheets">Free, any roster</td><td data-l="POWALIFTA">Free for 3 lifters, then from $24.99 a month. Lifters use it free.</td></tr>
+        <tr><th scope="row">Layout</th><td data-l="Google Sheets">Anything you build</td><td data-l="POWALIFTA">Weeks, days and sets, with RPE, %, RIR, ranges, tempo, pauses and your own columns</td></tr>
+        <tr><th scope="row">Logging a set</th><td data-l="Google Sheets">Typing into cells</td><td data-l="POWALIFTA">One tap with RPE, rest timer, works offline</td></tr>
+        <tr><th scope="row">Estimated maxes</th><td data-l="Google Sheets">Your own formulas</td><td data-l="POWALIFTA">From every set, charted per lift</td></tr>
+        <tr><th scope="row">Who needs you</th><td data-l="Google Sheets">Open each tab</td><td data-l="POWALIFTA">One list: pain, RPE over plan, quiet, missed, meets</td></tr>
+        <tr><th scope="row">Next week</th><td data-l="Google Sheets">Copy and edit by hand</td><td data-l="POWALIFTA">Duplicate a week, templates, next block from the last</td></tr>
+        <tr><th scope="row">Your lifters</th><td data-l="Google Sheets">Nothing to install</td><td data-l="POWALIFTA">The iPhone app or a browser, free</td></tr>
+        <tr><th scope="row">Leaving</th><td data-l="Google Sheets">It is already yours</td><td data-l="POWALIFTA">Export everything as CSV files</td></tr>
+      </tbody>
+    </table>
+
+    <div class="s-prose">
+      <h2>Bring your sheet with you</h2>
+      <p>You don't retype anything. Copy the cells from your sheet and paste them into the program builder. It reads exercises down with a column for each week, a table with headed columns (week, day, exercise, sets, reps, load, RPE), or plain lines under week and day headings, and writes like <code>3x5 @8</code>, <code>75%</code> and <code>2 RIR</code> the way you wrote them. You see what it read before anything is saved.</p>
+      <p>For a whole workbook, download it from Google Sheets as an Excel file (.xlsx) and choose it in <b>Bring your coaching in</b>. A training log becomes a lifter's history with estimated maxes and PRs, a program opens for you to check, and a client list becomes invite links. <a href="/switch.html">How coaches move over</a>.</p>
+
+      <h2>You can leave</h2>
+      <p>Your data stays yours. Download everything as one zip of CSV files that open in Google Sheets: training logs, programs and past blocks, weigh-ins, notes and messages, for every lifter on your roster. Any single program exports as a CSV file too.</p>
+    </div>
+
+    <div class="s-actions" data-track-source="vs-google-sheets">
+      <a class="btn btn-primary btn-lg" href="/index.html#signup-coach">Start free</a>
+      <a class="quiet" href="/coach-preview/desk/overview.html" data-track="Demo opened" data-track-props="role:coach">Open the coach demo<svg class="arr" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg></a>
+    </div>
+    <p class="vs-fine web-only">No card. Your first 3 lifters are free, with no time&nbsp;limit.</p>
+  </div>
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <div class="foot-brand">
+      <span class="bar-brand"><svg class="bar-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="14.6" width="29" height="2.8" rx="1.4" fill="currentColor"/><rect x="8" y="3" width="7.5" height="26" rx="2.2" fill="#ff2d3f"/><rect x="17" y="7.5" width="4" height="17" rx="1.6" fill="currentColor"/><rect x="22.5" y="12" width="2.6" height="8" rx="1.1" fill="currentColor"/></svg><span class="bar-word">POWALIFTA</span></span>
+      <p>Built for the barbell.</p>
+    </div>
+    <nav class="foot-cols" aria-label="More">
+      <div><p class="fc-h">Coaching</p><a href="/coach-preview/desk/overview.html">Coach demo</a><a href="/#meet">Meet day</a><a class="web-only" href="/#pricing">Pricing</a><a href="/switch.html">Bring your history in</a><a href="/vs-google-sheets.html">Coming from Google Sheets</a></div>
+      <div><p class="fc-h">Learn</p><a href="/guides.html">Guides</a><a href="/faq.html">Questions</a><a href="/leaderboard.html">Leaderboard</a></div>
+      <div><p class="fc-h">POWALIFTA</p><a href="/about.html">About</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></div>
+    </nav>
+    <p class="foot-c"><span>© 2026 POWALIFTA. Sam, Arjun, Tom and the rest of the team are the app’s demo coach and&nbsp;lifters.</span></p>
+  </div>
+</footer>
+
+<script src="supabase.js"></script>
+<script src="db.js"></script>
+<script src="app.js"></script>
+<script>
+bootstrap(null, () => renderNav('#nav'), { staticPublic: true });
+</script>
+</body>
+</html>

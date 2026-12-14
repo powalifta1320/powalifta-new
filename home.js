@@ -81,6 +81,81 @@
     });
   });
 
+  /* --- Pricing: what a roster costs (13 Dec). The reader moves the count (or types it); the plan in force, its monthly
+     price and the price per lifter follow, and with what they charge a lifter, the share of that income the plan takes.
+     The score below may fill Sam's roster from 11 to 20 as the scale arrives; once the reader touches the count, the
+     count is theirs and the score leaves it alone. --- */
+  // HOME-PRICE: the plans as the app has them (TIER_LIMITS and TIER_PRICES; test/home-price.test.mjs compares them).
+  var PLANS = [
+    { key: 'free', name: 'Free', max: 3, price: 0 },
+    { key: 'basic', name: 'Basic', max: 10, price: 24.99 },
+    { key: 'pro', name: 'Pro', max: 25, price: 49.99 },
+    { key: 'premium', name: 'Premium', max: Infinity, price: 99.99 }
+  ];
+  /* What n lifters cost, and (with a monthly fee per lifter) the share of the coach's income it is. Pure.
+     → { n, plan, index, name, price, perLifter, income, share } (income and share null without a fee). */
+  function rosterCost(n, fee) {
+    n = Math.max(1, Math.floor(Number(n) || 1));
+    var i = 0;
+    while (n > PLANS[i].max) i++;
+    var p = PLANS[i], f = Number(fee);
+    var income = f > 0 && isFinite(f) ? n * f : null;
+    return { n: n, plan: p.key, index: i, name: p.name, price: p.price, perLifter: p.price / n,
+      income: income, share: income ? p.price / income * 100 : null };
+  }
+  function money(v) { return '$' + (Math.round(v * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function moneyWhole(v) { return '$' + Math.round(v).toLocaleString('en-US'); }
+  function pctText(s) { return s === 0 ? '0%' : s < 0.1 ? 'under 0.1%' : (s < 10 ? (Math.round(s * 10) / 10) : Math.round(s)) + '%'; }
+  /* The sentence under the numbers: where the count sits in its plan, honest at both edges. */
+  function rosterNote(c) {
+    if (c.plan === 'free') return 'free with up to 3 lifters, with no time limit.';
+    if (c.plan === 'premium') return 'sit on Premium, with no upper limit.';
+    return 'sit on ' + c.name + ', up to ' + PLANS[c.index].max + '.';
+  }
+  function shareText(c) {
+    if (c.income == null) return 'Add your fee to see what share of your coaching income the plan is.';
+    if (c.price === 0) return 'Your plan is free: POWALIFTA takes 0% of ' + moneyWhole(c.income) + ' a month.';
+    return money(c.price) + ' of the ' + moneyWhole(c.income) + ' you take a month: ' + pctText(c.share) + '.';
+  }
+  // /HOME-PRICE
+  var rc = (function () {
+    var range = $('#rcRange'), num = $('#rcNum'), fee = $('#rcFee');
+    if (!range || !num) return { set: function () {}, touched: function () { return true; } };
+    var bands = $$('#scale .band'), seats = $$('#scale .f:not(.f-open)'), mine = false, shown = -1;
+    var out = { plan: $('#rcPlan'), price: $('#rcPrice'), per: $('#rcPer'), share: $('#rcShare'), note: $('#rcNote') };
+    function paint(n) {
+      var c = rosterCost(n, fee && fee.value);
+      range.value = String(Math.min(60, c.n));
+      range.setAttribute('aria-valuetext', c.n + (c.n === 1 ? ' lifter' : ' lifters') + ', ' + c.name);
+      if (document.activeElement !== num) num.value = String(c.n);
+      range.style.setProperty('--fill', ((Math.min(60, c.n) - 1) / 59 * 100) + '%');
+      out.plan.textContent = c.name;
+      out.price.textContent = c.price ? money(c.price) : '$0';
+      out.per.textContent = c.price ? money(c.perLifter) : '$0';
+      out.share.textContent = shareText(c);
+      out.note.innerHTML = '<span class="sc-n"><b class="num" id="scN">' + c.n + '</b> ' + (c.n === 1 ? 'lifter' : 'lifters') + '</span> ' + rosterNote(c);
+      if (c.n !== shown) {
+        shown = c.n;
+        bands.forEach(function (el, i) { el.classList.toggle('is-on', i === c.index); });
+        seats.forEach(function (f, i) { f.classList.toggle('is-open', i >= c.n); });   // an open seat is empty
+      }
+      return c;
+    }
+    /* The funnel (track.js): the reader used the calculator, once a visit; with which part (the count or their fee). */
+    var told = {};
+    function own(what) {
+      mine = true;
+      if (!told[what] && window.powaTrack) { told[what] = true; window.powaTrack('Pricing used', { action: what }); }
+    }
+    range.addEventListener('input', function () { own('roster'); paint(range.value); });
+    num.addEventListener('input', function () { if (num.value === '' || !(Number(num.value) >= 1)) return; own('roster'); paint(Math.min(999, Number(num.value))); });
+    num.addEventListener('blur', function () { paint(Math.min(999, Math.max(1, Number(num.value) || 1))); });
+    if (fee) fee.addEventListener('input', function () { own('fee'); paint(shown > 0 ? shown : range.value); });
+    paint(20);
+    return { set: function (n) { if (!mine) paint(n); }, touched: function () { return mine; }, cost: rosterCost };
+  })();
+  window.__powaRoster = rc;
+
   /* --- The true-size window onto Arjun's page: 1:1 when it fits (or on a phone, where it shows his page's left side at
      its real size), scaled to fit on tablets. The score's zoom ends where this holds it. --- */
   var fwPort = $('#fwA .fw-port'), fwDesk = $('#fwDesk');
@@ -747,18 +822,13 @@
       .to(h, i ? { autoAlpha: 0, duration: 0.5, ease: OUT } : { autoAlpha: 0, y: 10, duration: 0.32, ease: INOUT }, at + (i ? 1.0 : 0.6));
   });
   onState(bpRings, { trigger: '.brand-ph', start: 'bottom 92%' });
-  var seats = $$('#scale .f:not(.f-open)'), bands = $$('#scale .band'), scN = $('#scN'), plan = $('#scPlan');
-  var planKids = plan ? Array.prototype.slice.call(plan.children) : [];
+  /* The roster's count is the page layer's calculator (rc, above): the score only moves it until the reader does. */
   var shown = -1;
   function paintRoster(n) {
     if (n === shown) return; shown = n;
-    seats.forEach(function (f, i) { f.classList.toggle('is-open', i >= n); });   // an open seat is empty; its initials come back as it fills
-    var t = n <= 3 ? 0 : n <= 10 ? 1 : 2;
-    bands.forEach(function (el, i) { el.classList.toggle('is-on', i === t); });
-    scN.textContent = String(n);
-    planKids.forEach(function (k, i) { k.style.visibility = i === t ? 'visible' : 'hidden'; });
+    rc.set(n);
   }
-  paintRoster(11);
+  if (!rc.touched()) paintRoster(11);
   var R = { n: 11 };
   var rosterTl = gsap.timeline({ paused: true }).fromTo(R, { n: 11 }, { n: 20, duration: 1.35, ease: 'power1.inOut', onUpdate: function () { paintRoster(Math.round(R.n)); } }, 0.1);
   onState(rosterTl, { trigger: '#scale', start: function () { return small() ? 'top 70%' : 'top 76%'; } });

@@ -24,7 +24,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PAGES = [
   'index.html', 'marketplace.html', 'leaderboard.html', 'guides.html',
   'guide-rpe.html', 'guide-e1rm.html', 'guide-dots.html', 'guide-peaking.html',
-  'exercises.html', 'tools.html', 'tools-dots.html', 'tools-rpe.html', 'tools-plates.html', 'tools-attempts.html', 'about.html', 'faq.html', 'privacy.html', 'terms.html',
+  'exercises.html', 'tools.html', 'tools-dots.html', 'tools-rpe.html', 'tools-plates.html', 'tools-attempts.html', 'about.html', 'faq.html', 'privacy.html', 'terms.html', 'vs-google-sheets.html',
   'athlete.html?demo=1', 'coach.html?demo=1',
 ];
 const WIDTH = 375, TOL = 1;
