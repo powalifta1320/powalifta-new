@@ -1560,6 +1560,7 @@
     if (meet) { var bits = String(detail).split(' · '); title = bits.shift() || ''; detail = bits.join(' · '); }
     // A one-click change says what it will write before the click (WIDE-C06): "Bench 145 × 3 @8 next week (your rule)".
     if (fix && fix.k === 'apply' && fix.short && fix.label) detail = fix.label;
+    if (detail === kind) detail = '';   // the kind already says it ("Over what you wrote")
     var full = name + ': ' + kind + '. ' + title + (detail ? '. ' + detail : '');
     var play = t.voice ? '<i class="cl-vplay" aria-hidden="true">' + ic('play') + '</i>' : '';
     return '<div class="ov-row tone-' + t.tone + ' k-' + esc(it.kind || 'check') + (it.done ? ' is-done' : '') + (o.red ? ' is-first' : '') + '" role="listitem" data-job="' + esc(it.key) + '">' +
@@ -1621,7 +1622,7 @@
       var parts = [['message', 'message'], ['note', 'session note'], ['formcheck', 'form check'], ['first', 'first session'], ['busy', 'busy week']].filter(function (x) { return by[x[0]]; })
         .map(function (x) { return plural(by[x[0]], x[1]); });
       h += '<div class="ov-sec ov-ans" role="region" aria-labelledby="ovAnsH"><div class="ov-sh2"><h2 id="ovAnsH">To answer</h2><span>' + ans.length + ' waiting</span></div><div class="ov-card">' +
-        '<p class="ov-ans-t">' + esc(parts.join(', ')) + '. Each one is in Needs you.</p>' +
+        '<p class="ov-ans-t">' + parts.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join(', ') + '. Each one is in Needs you.</p>' +
         '<div class="ov-acts"><button type="button" class="dk-btn ov-sbtn" data-tab="answer">Show only these</button><button type="button" class="dk-btn ov-sbtn" data-ov="messages">Open Messages</button></div></div></div>';
     }
     if (M.rows.length <= 3) h += ovStepsHtml({ compact: true });

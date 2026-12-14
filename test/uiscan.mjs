@@ -475,7 +475,7 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
 const PAGE_AT = (id, sel, view) => "deskGo('roster'" + (view ? ", { view: '" + view + "' }" : '') + "); new Promise((r) => setTimeout(() => { CoachLifters.select('" + id + "'); setTimeout(() => { const pg = document.getElementById('clPage'), n = document.querySelector('" + sel + "'); if (pg && n) pg.scrollTop = n.offsetTop - 24; r(true); }, 300); }, 400))";
 const PICK3 = "deskGo('roster'); new Promise((r) => setTimeout(() => { const rows = document.querySelectorAll('.cl-desk .cl-row'); [1, 2, 3].forEach((i) => rows[i].querySelector('.cl-pick').dispatchEvent(new MouseEvent('click', { bubbles: true }))); r(true); }, 500))";
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
-  { name: 'w-coach-today-training' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.dd-tt') },
+  { name: 'w-coach-today-training' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.ov-day') },
   { name: 'w-coach-today-week' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.dd-ag') },
   { name: 'w-coach-today-wins' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.dd-wins') },
   { name: 'w-coach-today-checkins' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.cl-c-checkins') },
@@ -488,7 +488,7 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-coach-lifters-picked' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: PICK3 });
 // …at a smaller laptop (1280 x 720) and the folded rail at 1100 x 800: the same blocks, composed for the width.
 for (const [w, h, sz] of [[1280, 720, '-1280'], [1100, 800, '-1100']]) screens.push(
-  { name: 'w-coach-today-training' + sz, page: C, mode: 'web', w, h, deskTheme: true, eval: TODAY_AT('.dd-tt') },
+  { name: 'w-coach-today-training' + sz, page: C, mode: 'web', w, h, deskTheme: true, eval: TODAY_AT('.ov-day') },
   { name: 'w-coach-today-week' + sz, page: C, mode: 'web', w, h, deskTheme: true, eval: TODAY_AT('.dd-ag') },
   { name: 'w-coach-today-wins' + sz, page: C, mode: 'web', w, h, deskTheme: true, eval: TODAY_AT('.dd-wins') },
   { name: 'w-coach-lifter-week' + sz, page: C, mode: 'web', w, h, deskTheme: true, eval: PAGE_AT('demo-a1', '.dd-wk') },
