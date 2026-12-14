@@ -1,0 +1,111 @@
+/* coach-page.css: a coach's public page (coach-page.js on coach-profile.html, 14 Dec 2026).
+   The website's own system (pages.css tokens: the frame, Archivo, hairlines, the one crimson). Mobile first: the
+   visitor comes from an Instagram bio on a phone. No boxes inside boxes: sections are separated by space and
+   hairlines; only the testimonials sit on cards. Coach branding (Pro / Premium) colours the team line, the
+   initials and the "best total" mark, never the action: the action stays the crimson. */
+
+body.site .cpg { --cpg-brand: var(--text); padding-bottom: 0; }
+body.site.cpg-branded .cpg { --cpg-accent: var(--cpg-brand); }
+
+/* ---------- The coach */
+body.site .cpg-hero { padding: clamp(28px, 5vw, 72px) 0 0; }
+body.site .cpg-hero-in > * { max-width: var(--col); }
+body.site .cpg-team { display: inline-flex; align-items: center; gap: 10px; margin: 0 0 20px; font-size: 15px; font-weight: 700; color: var(--text); }
+body.site .cpg-team::before { content: ''; width: 10px; height: 10px; border-radius: 3px; background: var(--cpg-brand); }
+body.site .cpg-team:has(img)::before { content: none; }
+body.site .cpg-team img { width: 28px; height: 28px; border-radius: 7px; object-fit: cover; }
+body.site .cpg-id { display: flex; align-items: center; gap: clamp(16px, 2.4vw, 28px); }
+body.site .cpg-av { display: grid; place-items: center; flex: none; width: clamp(80px, 9vw, 120px); height: clamp(80px, 9vw, 120px); overflow: hidden; border-radius: 50%;
+  background: var(--bg-3); color: var(--text); font: 800 clamp(28px, 3vw, 40px)/1 var(--font-display); letter-spacing: -0.02em; }
+body.site.cpg-branded .cpg-av.is-initials { background: var(--cpg-brand); color: #fff; }
+body.site .cpg-av img { width: 100%; height: 100%; object-fit: cover; display: block; }
+body.site .cpg-nm { min-width: 0; }
+body.site .cpg-name { margin: 0; overflow-wrap: anywhere; font-size: clamp(32px, 1rem + 3vw, 58px); line-height: 1.02; letter-spacing: -0.034em; }
+body.site .cpg-role { margin: 8px 0 0; font-size: 16px; font-weight: 600; color: var(--text-2); }
+body.site .cpg-line { margin: clamp(22px, 3vw, 32px) 0 0; font-size: clamp(20px, 0.95rem + 0.9vw, 26px); font-weight: 650; line-height: 1.3; letter-spacing: -0.016em; color: var(--text); text-wrap: balance; overflow-wrap: anywhere; }
+body.site .cpg-bio { margin: 14px 0 0; font-size: clamp(17px, 0.9rem + 0.3vw, 19px); line-height: 1.55; color: var(--text-2); white-space: pre-line; overflow-wrap: anywhere; }
+body.site .cpg-facts { display: flex; flex-wrap: wrap; gap: 6px 0; margin: 20px 0 0; padding: 0; list-style: none; font-size: 15px; font-weight: 600; color: var(--text-2); }
+body.site .cpg-facts { flex-direction: column; gap: 4px; }
+@media (min-width: 761px) { body.site .cpg-facts { flex-direction: row; } body.site .cpg-facts li + li::before { content: '·'; margin: 0 10px; color: var(--text-3); } }
+body.site .cpg-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 18px 0 0; }
+body.site .cpg-links .social-chips { margin: 0; }
+body.site .cpg-site { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; font-weight: 600; color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); }
+body.site .cpg-act { margin: clamp(26px, 3.4vw, 36px) 0 0; }
+body.site .cpg-go { min-width: min(100%, 260px); }
+body.site .cpg-act-fine { margin: 12px 0 0; font-size: 14px; color: var(--text-3); }
+body.site .cpg-go:not(.btn-primary) { background: var(--fill-2); color: var(--text); box-shadow: none; }
+
+/* ---------- Sections */
+body.site .cpg-sec { padding: clamp(56px, 7vw, 104px) 0 0; }
+body.site .cpg-head { max-width: var(--col); }
+body.site .cpg-head h2 { font-size: clamp(26px, 0.95rem + 1.6vw, 40px); line-height: 1.06; letter-spacing: -0.03em; }
+body.site .cpg-head p { margin: 12px 0 0; max-width: 34em; font-size: 16px; line-height: 1.5; color: var(--text-3); }
+body.site .cpg-note { max-width: var(--col); margin: 18px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-3); }
+
+/* What I offer: hairline rows, two columns on a laptop. */
+body.site .cpg-offer { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 var(--cg); margin: 24px 0 0; padding: 0; list-style: none; }
+body.site .cpg-svc { padding: 22px 0 24px; border-top: 1px solid var(--hair); }
+body.site .cpg-svc h3 { margin: 0; font-size: 19px; overflow-wrap: anywhere; }
+body.site .cpg-svc p { margin: 8px 0 0; font-size: 16px; line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; }
+body.site .cpg-svc .cpg-price { margin-top: 12px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+
+/* Meet results: one row each, the total on the right, the lifts in their colours. */
+body.site .cpg-res { max-width: 880px; margin: 24px 0 0; padding: 0; list-style: none; }
+body.site .cpg-r { padding: 20px 0 22px; border-top: 1px solid var(--hair); }
+body.site .cpg-r:last-child { border-bottom: 1px solid var(--hair); }
+body.site .cpg-r-top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+body.site .cpg-r-name { min-width: 0; font-size: 18px; font-weight: 700; overflow-wrap: anywhere; }
+body.site .cpg-r-total { flex: none; font-size: 15px; color: var(--text-2); white-space: nowrap; }
+body.site .cpg-r-total b { font: 800 22px/1 var(--font-num); font-stretch: var(--num-stretch); font-variant-numeric: tabular-nums; color: var(--text); letter-spacing: -0.02em; }
+body.site .cpg-r-meet { margin: 6px 0 0; font-size: 15px; color: var(--text-3); overflow-wrap: anywhere; }
+body.site .cpg-r-lifts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin: 12px 0 0; font-size: 15px; color: var(--text-2); }
+body.site .cpg-l { display: inline-flex; align-items: center; gap: 7px; }
+body.site .cpg-l i { width: 8px; height: 8px; border-radius: 50%; background: var(--lc); }
+body.site .cpg-l b { color: var(--text); font-variant-numeric: tabular-nums; }
+body.site .cpg-l.is-sq { --lc: #38c6ff; } body.site .cpg-l.is-be { --lc: #a98bff; } body.site .cpg-l.is-dl { --lc: #ffbf3c; }
+body.site .cpg-best { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--fill-2); color: var(--text); font-size: 13px; font-weight: 700; }
+body.site.cpg-branded .cpg-best { box-shadow: inset 0 0 0 1.5px var(--cpg-brand); background: none; }
+
+/* What lifters say: the page's only cards. */
+body.site .cpg-words { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--cg); margin: 24px 0 0; padding: 0; list-style: none; }
+body.site .cpg-q { display: flex; flex-direction: column; justify-content: space-between; gap: 18px; padding: 24px; border-radius: 20px; background: var(--card); box-shadow: var(--card-sh); }
+body.site .cpg-q blockquote { margin: 0; padding: 0; border: 0; }
+body.site .cpg-q blockquote p { margin: 0; font-size: 17px; line-height: 1.55; color: var(--text); overflow-wrap: anywhere; }
+body.site .cpg-q blockquote p::before { content: '“'; } body.site .cpg-q blockquote p::after { content: '”'; }
+body.site .cpg-q-by { display: flex; flex-direction: column; gap: 2px; margin: 0; font-size: 14px; color: var(--text-3); }
+body.site .cpg-q-by b { font-size: 15px; color: var(--text); overflow-wrap: anywhere; }
+
+/* Programs in the shop: quiet links. */
+body.site .cpg-progs { max-width: var(--col); margin: 20px 0 0; padding: 0; list-style: none; }
+body.site .cpg-prog { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 14px 0; border-top: 1px solid var(--hair); text-decoration: none; color: var(--text); }
+body.site .cpg-progs li:last-child .cpg-prog { border-bottom: 1px solid var(--hair); }
+body.site .cpg-prog b { flex: 1; min-width: 0; font-size: 17px; overflow-wrap: anywhere; }
+body.site .cpg-prog span { font-size: 15px; color: var(--text-3); }
+body.site .cpg-prog .arr { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Train with: the steps and the form (pages.css .cp-apply). */
+body.site .cpg-apply .cp-steps { margin-top: 24px; }
+body.site .cpg-apply .cp-apply { margin-top: 28px; }
+body.site .cpg-made { padding-top: clamp(56px, 7vw, 96px); padding-bottom: var(--end); }
+body.site .cpg-made p { max-width: 34em; margin: 0 0 6px; padding-top: 24px; border-top: 1px solid var(--hair); font-size: 15px; color: var(--text-3); }
+body.site .cpg-own { padding-top: 16px; }
+body.site .cpg-own p { display: inline; margin: 0 12px 0 0; font-size: 15px; color: var(--text-2); }
+body.site .cpg-own + .cpg-own { padding-top: 6px; }
+
+/* The phone's action bar: in reach once the hero scrolls away, gone where the form is. */
+body.site .cpg-bar { display: none; }
+@media (max-width: 760px) {
+  body.site .cpg-bar { display: block; position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; padding: 12px max(16px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: inset 0 1px 0 var(--hair);
+    transform: translateY(110%); visibility: hidden; transition: transform var(--dur-sheet) var(--ease-drawer), visibility 0s linear var(--dur-sheet); }
+  body.site .cpg-bar.is-on { transform: none; visibility: visible; transition: transform var(--dur-sheet) var(--ease-drawer), visibility 0s; }
+  body.site .cpg-bar-go { width: 100%; }
+  body.site .cpg-go { width: 100%; }
+  body.site .cpg-made { padding-bottom: calc(var(--end) + 40px); }
+}
+@media (min-width: 761px) {
+  body.site .cpg-offer { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 1040px; }
+}
+@media (prefers-reduced-motion: reduce) { body.site .cpg-bar, body.site .cpg-bar.is-on { transition: none; } }
+/* Light: the lift colours as text-legible dots stay bright (dots, not text). */
+html[data-theme="light"] body.site .cpg-best { color: var(--text); }
