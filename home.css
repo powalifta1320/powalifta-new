@@ -662,8 +662,8 @@ html.m .b-pro:not(.is-on) .band-k b, html.m .b-pro:not(.is-on) .price b { color:
 .rc-out dd.num { font-family: var(--font-num); font-stretch: var(--num-stretch); font-variant-numeric: tabular-nums; }
 .rc-money { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 17px; font-weight: 700; color: var(--text-2); }
 .rc-money input[type="number"] { width: 6.2em; }
-.rc-share { margin-top: 10px; min-height: 3em; font-size: 15px; line-height: 1.5; color: var(--text-2); font-variant-numeric: tabular-nums; }
-.rc-note { grid-column: 1 / span 2; font-size: clamp(17px, 0.9rem + 0.32vw, 19px); font-weight: 650; color: var(--text); }
+.rc-share { margin-top: 10px; min-height: 4.5em; font-size: 15px; line-height: 1.5; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.rc-note { grid-column: 1 / span 2; line-height: 1.4; font-size: clamp(17px, 0.9rem + 0.32vw, 19px); font-weight: 650; color: var(--text); }
 .rc .fine { justify-self: end; text-align: right; }
 
 /* =====================================================================
@@ -886,7 +886,7 @@ html.m .hphone { animation: easeUp 1200ms var(--ease-enter) 320ms both; }
   .price b { font-size: 26px; }
   .scale-cap { flex-direction: column; align-items: flex-start; margin-top: var(--s3); }
   .scale-cap.rc { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
-  .rc-note { grid-column: auto; }
+  .rc-note { grid-column: auto; min-height: 2.8em; }
   .rc .fine { justify-self: start; text-align: left; }
   .rc-out dd { font-size: 22px; }
   .q summary { font-size: 17px; padding: 16px 0; }
