@@ -55,6 +55,8 @@ const ALL = {
   'referral approved': RR.rewardEmail({ name: EVIL, decision: 'approved', plan: 'pro', months: 3, until: '2027-03-13', coach: true }),
   'referral declined': RR.rewardEmail({ name: EVIL, decision: 'declined' }),
   'referral revoked': RR.rewardEmail({ name: EVIL, decision: 'revoked', plan: 'basic' }),
+  'referral cash back': RR.rewardEmail({ name: EVIL, decision: 'approved', plan: 'basic', months: 1, coach: true, credit: 2499, currency: 'USD' }),
+  'referral refunded': RR.rewardEmail({ name: EVIL, decision: 'refunded', plan: 'basic', months: 1, coach: true, credit: 2499, currency: 'USD', refunded: 2499, refundedOn: '2027-01-03' }),
 };
 
 for (const [name, m] of Object.entries(ALL)) {
@@ -101,6 +103,12 @@ await t('the Supabase Auth templates are current and carry {{ .ConfirmationURL }
     eq(file, T.render(n), n + ' is stale: run node test/email-auth-templates.mjs');
     ok(/class="em-btn-a" href="\{\{ \.ConfirmationURL \}\}"/.test(file), n + ': the button');
   }
+});
+await t('referral cash back (14 Dec): the sum and the card, then refunded with the day; never the admin note', async () => {
+  const a = RR.rewardEmail({ name: 'Nina', decision: 'approved', plan: 'basic', months: 1, coach: true, credit: 2499, currency: 'USD' });
+  ok(/\$24\.99 is being refunded to the card you pay with/.test(a.text) && !/nothing to pay/.test(a.text), 'approved: being refunded, not "on your account"');
+  const r = RR.rewardEmail({ name: 'Nina', decision: 'refunded', plan: 'basic', months: 1, coach: true, credit: 2499, currency: 'USD', refunded: 2000, refundedOn: '2027-01-03' });
+  ok(/Refunded: \$20\.00/.test(r.text) && /On: 3 January 2027/.test(r.text) && /refunded/.test(r.subject), 'refunded: the amount refunded and the day: ' + r.text.slice(0, 300));
 });
 await t('the hourly retry: sales whose email didn\'t go, not refunded, 10 minutes to 3 days old; held orders once', async () => {
   const now = Date.now(), iso = (ms) => new Date(now - ms).toISOString();

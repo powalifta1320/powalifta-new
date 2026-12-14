@@ -8,6 +8,11 @@
 //   - a referrer opened: each referred account's facts (coach, email confirmed, age, lifters and active lifters, plan and
 //     who pays, last sign-in), why it does or doesn't look qualified, same-person signals; Count it / Don't count with a
 //     note; their rewards with Approve / Decline / Apply (a reward kept while they paid) / Revoke
+//   - 14 Dec (sql/migration-retention-2026-12-14.sql, row 113): a coach who pays on the web gets the reward's cash value
+//     back. The row shows the sum with its working (the server's, stored at Approve), who bills them, and Mark refunded:
+//     the owner refunds by hand in Lemon Squeezy's dashboard and records amount, date and the Lemon Squeezy reference
+//     here (once only; Undo if entered by mistake). An App Store payer can't be refunded from here: the screen says so
+//     and the reward stays kept until they stop paying (Apply).
 // Loaded by admin.html after the shared library (escHtml, el, toast, fmtDate, the referral helpers). Every call goes
 // through AdminRef.api (a test swaps it for a recorder). Nothing here writes a table directly.
 (function () {
@@ -32,8 +37,11 @@
     decide: (id, decision, note) => rpc('admin_referral_reward_decide', { p_claim: id, p_decision: decision, p_note: note || null }),
     apply: (id) => rpc('admin_referral_reward_apply', { p_claim: id }),
     revoke: (id, note) => rpc('admin_referral_reward_revoke', { p_claim: id, p_note: note || null }),
+    refundMark: (id, cents, on, ref, note) => rpc('admin_referral_refund_mark', { p_claim: id, p_amount_cents: cents, p_refunded_on: on, p_ref: ref, p_note: note || null }),
+    refundUndo: (id, note) => rpc('admin_referral_refund_undo', { p_claim: id, p_note: note || null }),
     // EMAIL HOOK (hand-over to the email work): tell the referrer by email that a reward was decided. Calls an edge
     // function named send-referral-reward with { claim_id, decision } if one is deployed; until then it does nothing.
+    // decision: 'approved' | 'declined' | 'revoked' | 'refunded' (the function reads the amount and date from the claim).
     // The referrer is already told in the app (the shared library's referralRewardNews, on the web).
     notifyReferralReward: async (claimId, decision) => {
       try { await sb.functions.invoke('send-referral-reward', { body: { claim_id: claimId, decision } }); } catch (e) { /* not deployed yet */ }
@@ -83,6 +91,15 @@
     if (r.comped) return plan + ', a free gift (not paid)';
     return plan + ', no live payment';
   };
+  // Pure: money in the claim's currency ($24.99 for USD, else "24.99 EUR").
+  R.money = function (cents, cur) {
+    const v = (Math.round(Number(cents) || 0) / 100).toFixed(2);
+    return !cur || cur === 'USD' ? '$' + v : v + ' ' + cur;
+  };
+  // Pure: who bills them, in words.
+  R.billerText = function (p) {
+    return p === 'ls' ? 'Pays on the web (Lemon Squeezy)' : p === 'apple' ? 'Pays through the App Store' : 'Nobody bills them (free or a gift)';
+  };
   // Pure: the reward's state for the admin.
   R.rewardText = function (c) {
     const label = c.label || tierLabel(c.tier_at);
@@ -90,7 +107,10 @@
     if (c.status === 'declined') return label + ': declined';
     if (c.status === 'revoked') return label + ': revoked' + (c.plan_restored === true ? ', plan put back' : c.plan_restored === false ? ', plan left as it was (it had changed since)' : '');
     const out = { badge: 'approved (a badge, no plan)', granted: 'approved, plan given', extended: 'approved, added on to the last reward',
-      banked_paying: 'approved, kept: they pay for a plan (Apply when they stop)', already_covered: 'approved, their plan already covers it' }[c.outcome] || 'approved';
+      banked_paying: 'approved, kept: they pay for a plan (Apply when they stop)', already_covered: 'approved, their plan already covers it',
+      credit_refund: c.refund_state === 'refunded' ? 'approved, ' + R.money(c.refunded_cents, c.credit_currency) + ' refunded' + (c.refunded_on ? ' on ' + day(c.refunded_on) : '')
+        : 'approved, cash back ' + R.money(c.credit_cents, c.credit_currency) + ' to refund by hand in Lemon Squeezy' }[c.outcome] || 'approved';
+    if (c.outcome === 'credit_refund') return label + ': ' + out;
     return label + ': ' + out + (c.granted_until ? ', until ' + day(c.granted_until) : (c.outcome === 'granted' || c.outcome === 'extended') ? ', for good' : '');
   };
   const facts = (r) => ({ userType: r.user_type, emailConfirmed: r.email_confirmed, accountDays: r.account_days, liftersActive: r.lifters_active });
@@ -109,7 +129,7 @@
 
     const rule = el('div', { class: 'ref-adm-rule' });
     rule.appendChild(el('p', { class: 'ref-adm-rule-text' }, referralRuleText(R.rule)));
-    rule.appendChild(el('p', { class: 'dim text-sm' }, 'The rule lives in one place: powa_referral_rule() in sql/migration-referrals-2026-12-13.sql. Only counted referrals reach a reward; a reward is given only when you approve it. A coach who pays keeps the paid plan and the reward is kept for later.'));
+    rule.appendChild(el('p', { class: 'dim text-sm' }, 'The rule lives in one place: powa_referral_rule() in sql/migration-referrals-2026-12-13.sql. Only counted referrals reach a reward; a reward is given only when you approve it. A coach who pays on the web gets the reward\'s cash value back: you refund it by hand in Lemon Squeezy, then Mark refunded here. A coach who pays through the App Store can\'t be refunded from here: the reward is kept until they stop paying, then Apply.'));
     area.appendChild(rule);
 
     // Rewards waiting for review.
@@ -152,7 +172,12 @@
     const main = el('div', { class: 'ref-adm-reward-main' });
     main.appendChild(el('div', { class: 'ref-adm-line' }, (c.referrer_name ? c.referrer_name + ' · ' : '') + R.rewardText(c)));
     if (c.status === 'requested') main.appendChild(el('div', { class: 'dim text-sm' }, c.approved_count + ' of ' + c.tier_at + ' referrals counted' + (c.approved_count < c.tier_at ? ': count more before approving' : '') +
-      ' · now on ' + (PLAN[c.plan_in_force] || 'Free') + (c.billing_provider ? ' (paid)' : '')));
+      ' · now on ' + (PLAN[c.plan_in_force] || 'Free') + (c.billing_provider ? ' · ' + R.billerText(c.billing_provider) : '')));
+    if (c.status === 'requested' && c.plan && c.billing_provider && c.plan_in_force && c.plan_in_force !== 'free') main.appendChild(el('div', { class: 'dim text-sm', 'data-hint': 'approve' },
+      c.billing_provider === 'ls' && c.months ? 'Approving gives the cash value back (worked out on Approve); you refund it by hand in Lemon Squeezy.'
+        : c.billing_provider === 'apple' ? 'Approving keeps the reward until they stop paying: an App Store payment can\'t be refunded from here.'
+        : 'Approving keeps the reward until they stop paying (a reward with no end has no cash value).'));
+    if ((c.status === 'approved' || c.status === 'fulfilled') && (c.outcome === 'credit_refund' || c.outcome === 'banked_paying')) main.appendChild(creditBox(c));
     if (c.note) main.appendChild(el('div', { class: 'dim text-sm' }, 'Note: ' + c.note + (c.decided_by_name ? ' (' + c.decided_by_name + ', ' + day(c.decided_at) + ')' : '')));
     if (c.revoke_note) main.appendChild(el('div', { class: 'dim text-sm' }, 'Revoked: ' + c.revoke_note));
     row.appendChild(main);
@@ -180,6 +205,7 @@
         apl.addEventListener('click', () => go(apl, () => R.api.apply(c.claim_id), () => { R.api.notifyReferralReward(c.claim_id, 'approved'); return 'Applied'; }));
         acts.appendChild(apl);
       }
+      if (c.refund_state === 'refunded') { row.appendChild(acts); return row; }   // undo Mark refunded first (the server says the same)
       acts.appendChild(note);
       const rv = el('button', { class: 'btn btn-sm btn-danger', type: 'button', 'data-act': 'revoke' }, 'Revoke');
       rv.addEventListener('click', () => {
@@ -194,6 +220,57 @@
     }
     row.appendChild(acts);
     return row;
+  }
+
+  // The cash back (or why there is none): the sum and its working, who bills them, and Mark refunded / Undo.
+  function creditBox(c) {
+    const box = el('div', { class: 'ref-adm-credit', 'data-credit': c.claim_id });
+    box.appendChild(el('div', { class: 'ref-adm-line' }, R.billerText(c.credit_provider || c.billing_provider)));
+    if (c.outcome === 'banked_paying') {
+      box.appendChild(el('p', { class: 'dim text-sm' }, (c.credit_provider || c.billing_provider) === 'apple'
+        ? 'An App Store payment can\'t be refunded from here (Apple refunds only through the person\'s own request to Apple). The reward is kept until they stop paying; then press Apply now.'
+        : 'No cash value (a reward with no end date). The reward is kept until they stop paying; then press Apply now.'));
+      return box;
+    }
+    box.appendChild(el('div', { class: 'ref-adm-sum' }, 'Cash value: ' + R.money(c.credit_cents, c.credit_currency) + ' ' + (c.credit_currency || 'USD')));
+    if (c.credit_working) box.appendChild(el('p', { class: 'dim text-sm ref-adm-working' }, 'How: ' + c.credit_working));
+    const go = async (btn, fn, done) => {
+      btn.disabled = true;
+      try { const out = await fn(); toast(done(out)); await R.render(true); if (R._openId) R.open(R._openId, true); }
+      catch (e) { btn.disabled = false; toast('Not saved: ' + (e.message || e)); }
+    };
+    if (c.refund_state === 'refunded') {
+      box.appendChild(el('p', { class: 'text-sm', 'data-refunded': '1' }, 'Refunded ' + R.money(c.refunded_cents, c.credit_currency) + ' on ' + day(c.refunded_on) +
+        (c.refund_ref ? ' · Lemon Squeezy: ' + c.refund_ref : '') + (c.refunded_by_name ? ' · recorded by ' + c.refunded_by_name + ', ' + day(c.refunded_at) : '')));
+      const undo = el('button', { class: 'btn btn-sm', type: 'button', 'data-act': 'refund-undo' }, 'Undo Mark refunded');
+      undo.addEventListener('click', () => {
+        if (!confirm('Undo Mark refunded? Use this only if it was entered by mistake. The coach will read "being refunded" again.')) return;
+        go(undo, () => R.api.refundUndo(c.claim_id, ''), (out) => { const o = Array.isArray(out) ? out[0] : out; return o && o.changed === false ? 'Already back to due' : 'Back to due: not refunded yet'; });
+      });
+      box.appendChild(el('div', { class: 'ref-adm-acts' }, undo));
+      return box;
+    }
+    box.appendChild(el('p', { class: 'dim text-sm' }, 'To do: refund this in Lemon Squeezy (Orders, their latest order, Refund, a partial amount), then record it here. Nothing moves from this screen.'));
+    const f = el('div', { class: 'ref-adm-acts ref-adm-refund' });
+    const amt = el('input', { type: 'number', class: 'ref-adm-note', step: '0.01', min: '0.01', max: String((Number(c.credit_cents) || 0) / 100), value: ((Number(c.credit_cents) || 0) / 100).toFixed(2), 'aria-label': 'Amount refunded (' + (c.credit_currency || 'USD') + ')', style: 'max-width:110px' });
+    const on = el('input', { type: 'date', class: 'ref-adm-note', value: isoLocal(new Date()), 'aria-label': 'Date refunded', style: 'max-width:160px' });
+    const ref = el('input', { type: 'text', class: 'ref-adm-note', maxlength: '200', placeholder: 'Lemon Squeezy order or refund number', 'aria-label': 'Lemon Squeezy reference' });
+    const mark = el('button', { class: 'btn btn-sm', type: 'button', 'data-act': 'refund-mark' }, 'Mark refunded');
+    mark.addEventListener('click', () => {
+      const cents = Math.round(Number(amt.value) * 100);
+      if (!(cents > 0) || cents > Number(c.credit_cents)) { toast('Enter the amount you refunded, up to ' + R.money(c.credit_cents, c.credit_currency)); return; }
+      if (!on.value) { toast('Enter the day you refunded it'); return; }
+      if (!ref.value.trim()) { toast('Add the Lemon Squeezy order or refund number'); return; }
+      go(mark, () => R.api.refundMark(c.claim_id, cents, on.value, ref.value.trim(), ''), (out) => {
+        const o = Array.isArray(out) ? out[0] : out;
+        if (o && o.changed === false) return 'Already marked refunded: nothing changed';
+        R.api.notifyReferralReward(c.claim_id, 'refunded');
+        return 'Marked refunded: ' + R.money(cents, c.credit_currency) + ' on ' + day(on.value);
+      });
+    });
+    f.appendChild(amt); f.appendChild(on); f.appendChild(ref); f.appendChild(mark);
+    box.appendChild(f);
+    return box;
   }
 
   // ---------------------------------------------------------------- a referrer opened
