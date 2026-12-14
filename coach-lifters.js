@@ -1545,7 +1545,9 @@
       return '<span class="ov-lift" data-lift="' + k + '">' + w + '</span>';
     });
   }
-  function ovFixLabel(fix) { var l = String((fix && fix.label) || ''); return /^Message /.test(l) ? l : shortLabel(fix); }
+  // The action in full when it is short ("Review the session", "Open meet day", "Message Priya"); a long one (a rule's
+  // whole change) by its verb, the change itself on the row's second line.
+  function ovFixLabel(fix) { var l = String((fix && fix.label) || ''); return l.length <= 20 ? l : shortLabel(fix); }
   // One job, one row: who (the face, the name, the kind in its colour), what (the evidence), the one action.
   function ovRowHtml(it, o) {
     o = o || {};

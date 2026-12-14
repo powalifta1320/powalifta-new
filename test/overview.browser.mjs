@@ -86,7 +86,7 @@ const visCrimson = (p) => p.evaluate(() => [...document.querySelectorAll('#deskT
 
 // ---------- 1b. every kind of row action does its thing ----------
 {
-  const labels = [['Message', 'pain'], ['Approve', 'busy'], ['Reply', 'message'], ['Meet day', 'meetday'], ['Apply rule', 'overshoot'], ['Cut plan', 'weight'], ['Review', 'formcheck']];
+  const labels = [['Message', 'pain'], ['Approve', 'busy'], ['Reply', 'message'], ['Open meet day', 'meetday'], ['Apply rule', 'overshoot'], ['See the cut plan', 'weight'], ['Review', 'formcheck']];
   for (const [label, type] of labels) {
     const p = await page('coach.html?demo=1');
     await p.evaluate(() => { const b0 = document.querySelector('[data-ylmore]'); if (b0) b0.click(); });
