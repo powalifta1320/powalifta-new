@@ -6089,7 +6089,7 @@ function dkSetPlan(p) {
   p.appendChild(dkSetGroup([
     dkSetRow('Plan', (TIER_LABELS[t] || t) + (end && t !== 'free' ? ' · renews ' + end.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''), dkBtn(t === 'free' ? 'See plans' : 'Change plan', { cls: 'dk-btn-sm', onClick: function () { openPlanSheet(); } })),
     dkSetRow('Pending invites', seats.invites ? seats.invites + (seats.invites === 1 ? ' link' : ' links') + ' waiting to be used' : 'None out', dkBtn('Invite', { cls: 'dk-btn-sm is-quiet', onClick: function () { dkSetOpen('athletes'); } })),
-    dkSetRow('Refer a coach', 'A month free for each one who subscribes', dkBtn('Get your link', { cls: 'dk-btn-sm is-quiet', onClick: function () { openReferralSheet(); } }))
+    dkSetRow('Refer a coach', 'Rewards for coaches who join, reviewed before they’re granted', dkBtn('Get your link', { cls: 'dk-btn-sm is-quiet', onClick: function () { openReferralSheet(); } }))
   ]));
   // Your coaching week (capacity.js): the hours the roster needs against yours, under the seats.
   if (window.CapacityUI) { try { CapacityUI.renderDesk(p); } catch (e) { console.warn('capacity', e); } }
