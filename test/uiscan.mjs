@@ -286,6 +286,10 @@ for (const [w, h, suf] of [[1440, 900, ''], [390, 844, '-m']]) {
   for (const p of MORE_PUBLIC) screens.push({ name: pubName(p) + suf, page: p, mode: 'web', w, h });
   for (const p of ALL_PUBLIC) screens.push({ name: pubName(p) + suf + '-l', page: p, mode: 'web', w, h, theme: 'light' });
 }
+// BRING YOUR SPREADSHEET (sheet-preview.js): the page empty and with the sample read, dark and light, laptop and phone.
+for (const [w, h, suf] of [[1440, 900, ''], [390, 844, '-m']]) for (const [theme, t] of [['dark', ''], ['light', '-l']]) screens.push(
+  { name: 'w-bring-sheet' + suf + t, page: 'bring-your-spreadsheet.html', mode: 'web', w, h, theme },
+  { name: 'w-bring-sheet-read' + suf + t, page: 'bring-your-spreadsheet.html', mode: 'web', w, h, theme, eval: "document.getElementById('spSample').click(); new Promise(r => setTimeout(() => r(true), 600))" });
 // The desk's Settings › Plan & seats with Your coaching week (capacity.js), dark and light, with room and past 10 h.
 // The desk takes its theme from applyTheme (as w-ws-swap and the rest), not from the stored key alone.
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push({ name: 'w-capacity' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + "deskGo('settings', { sec: 'plan' })" },
