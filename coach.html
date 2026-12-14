@@ -3997,7 +3997,7 @@ function openNextBlockSheet(progId, athleteId) {
     sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, (programHasTraining(prog) ? '"' + (prog.name || 'This block') + '" is kept as a past block, with everything they logged. ' : '') + 'Start the next one from:'));
     const go = (fn) => () => { close(); setTimeout(fn, 230); };
     sheet.appendChild(uiList([
-      uiRow({ title: 'The same block, heavier', sub: 'Every week again: main lifts +' + (lbs ? '5 lb' : '2.5 kg') + ' (or +2.5% on % sets). Named "' + nextName + '".', chevron: true, onClick: go(async () => {
+      uiRow({ title: 'The same block, heavier', sub: 'Every week again: main lifts +' + (lbs ? '5 lbs' : '2.5 kg') + ' (or +2.5% on % sets). Named "' + nextName + '".', chevron: true, onClick: go(async () => {
         await startSameBlockHeavier(progId, athleteId);
         activeWeekIdx = 0;
         toast('"' + nextName + '" is ready');
@@ -4035,7 +4035,7 @@ function buildProgramGrid(prog, athleteId, opts) {
   const deskLook = document.documentElement.classList.contains('desk');
   const wrap = el('div', { class: 'pg-grid-wrap' + (ro ? ' is-ro' : '') });
   const lbs = getUnit() === 'lbs';
-  const unitTag = lbs ? 'lb' : 'kg';
+  const unitTag = lbs ? 'lbs' : 'kg';
   const weeks = prog.weeks || [];
   // Rows: every day position, every exercise position any week has there.
   const rows = [];
@@ -4066,7 +4066,7 @@ function buildProgramGrid(prog, athleteId, opts) {
   const fillLbl = el('span', { class: 'pg-fill-lbl' }, 'Pick a cell, then fill the weeks after it:');
   tools.appendChild(fillLbl);
   const stepKg = lbs ? 5 * KG_PER_LB : 2.5;
-  [['same', 'Same'], ['kg1', '+' + (lbs ? '5 lb' : '2.5 kg') + ' a week'], ['kg2', '+' + (lbs ? '10 lb' : '5 kg') + ' a week'], ['rpe', '+0.5 RPE a week'], ['pct', '+2.5% a week']].forEach(([k, t]) => {
+  [['same', 'Same'], ['kg1', '+' + (lbs ? '5 lbs' : '2.5 kg') + ' a week'], ['kg2', '+' + (lbs ? '10 lbs' : '5 kg') + ' a week'], ['rpe', '+0.5 RPE a week'], ['pct', '+2.5% a week']].forEach(([k, t]) => {
     const b = el('button', { class: 'pg-fill-btn', type: 'button', 'data-fill': k }, t);
     b.addEventListener('mousedown', (e) => e.preventDefault());   // keep the cell focused
     b.addEventListener('click', () => fillRight(k));
@@ -4145,7 +4145,7 @@ function buildProgramGrid(prog, athleteId, opts) {
     const proto = rows[r].proto;
     const base = _gridParse(src.value.trim(), athleteId, proto ? proto.lift : '', prog);
     if (!base || !base.length) { toast('That cell has no sets to fill from'); return; }
-    if (kind === 'pct' && !base.some(x => x.pct != null)) { toast('That cell has no % in it. Try +' + (lbs ? '5 lb' : '2.5 kg') + ' a week'); return; }
+    if (kind === 'pct' && !base.some(x => x.pct != null)) { toast('That cell has no % in it. Try +' + (lbs ? '5 lbs' : '2.5 kg') + ' a week'); return; }
     if (kind === 'rpe' && !base.some(x => x.rpe != null)) { toast('That cell has no RPE in it'); return; }
     const maxKg = proto && MAIN_LIFTS.includes(proto.lift) ? programMaxKg(prog, athleteId, proto.lift) : 0;
     const group = [];
@@ -4289,7 +4289,7 @@ function buildProgramGrid(prog, athleteId, opts) {
     footCells[L] = weeks.map(() => { const td = el('td'); fr.appendChild(td); return td; });
     tfoot.appendChild(fr);
   });
-  const ton = (kg) => { const v = kgToDisplay(kg); return v >= 1000 ? (Math.round(v / 100) / 10) + (lbs ? 'k lb' : ' t') : Math.round(v) + ' ' + unitTag; };
+  const ton = (kg) => { const v = kgToDisplay(kg); return v >= 1000 ? (Math.round(v / 100) / 10) + (lbs ? 'k lbs' : ' t') : Math.round(v) + ' ' + unitTag; };
   const paintFoot = () => {
     const p = ro ? prog : Store.get().programs.find(x => x.id === prog.id);
     (p ? p.weeks : []).forEach((w, wi) => {
@@ -4342,7 +4342,7 @@ function buildProgramGrid(prog, athleteId, opts) {
 // typed text.
 function _gridCellHtml(ex) {
   if (!ex || !(ex.sets || []).length) return '<span class="pg-none">–</span>';
-  const unitTag = getUnit() === 'lbs' ? 'lb' : 'kg';
+  const unitTag = getUnit() === 'lbs' ? 'lbs' : 'kg';
   const plan = ex.sets.map(s => Object.assign({}, s, { weight: planWeight(s), reps: s.plannedReps || s.reps }));
   return groupSets(plan).map(b => {
     let t = b.count + '×' + b.reps;

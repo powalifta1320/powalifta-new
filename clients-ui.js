@@ -493,7 +493,7 @@
   // A number keeps its unit and a date stays whole on a narrow row (LOOK-21: "265" then "kg", "meet Feb" then "1, 2027").
   function leadLine(l) {
     var s = C().leadLine(l, liftNum, unitNow(), { bw: bwNum, date: function (iso) { return String(dateShort(iso)).replace(/ /g, '\u00a0'); }, today: today() });
-    return String(s).replace(/(\d) (kg|lb)\b/g, '$1\u00a0$2');
+    return String(s).replace(/(\d) (kg|lbs?)\b/g, '$1\u00a0$2');
   }
   // Lifters' New lifters, Home's row, the tab's count: they all follow a change here.
   function leadsChanged() {

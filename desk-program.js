@@ -132,7 +132,7 @@
     return r ? { text: t.replace('-', '–') + ' RIR', edit: t + ' RIR', rir: true } : { text: '@' + t.replace('-', '–'), edit: '@' + t, rir: false };
   }
   function fieldsCell(g, unit) {
-    return { text: typeof setFieldsShort === 'function' ? setFieldsShort(g) : '', edit: typeof setFieldsCellText === 'function' ? setFieldsCellText(g, unit === 'lb' ? 'lb' : 'kg') : '' };
+    return { text: typeof setFieldsShort === 'function' ? setFieldsShort(g) : '', edit: typeof setFieldsCellText === 'function' ? setFieldsCellText(g, unit === 'lb' || unit === 'lbs' ? 'lbs' : 'kg') : '' };
   }
   // What they lifted on a line: "185 × 3 @9" (one set), "3 × 5 @7.5" (+ " · 165" when the load wasn't what was written),
   // "2 of 3 × 5", "Skipped". gap: the colour of the line's top set against the RPE written. null: nothing logged.
@@ -910,7 +910,7 @@
   function athleteOf(aid) { return (Store.get().athletes || []).find(function (a) { return a.id === aid; }) || (typeof pendingLifterOf === 'function' ? pendingLifterOf(aid) : null); }
   function invited(aid) { return typeof isInviteAid === 'function' && isInviteAid(aid); }
   function wn(prog, wi) { var w = prog && prog.weeks[wi]; return w ? Number(w.number) || wi + 1 : wi + 1; }
-  function unitTag() { return typeof getUnit === 'function' && getUnit() === 'lbs' ? 'lb' : 'kg'; }
+  function unitTag() { return typeof getUnit === 'function' && getUnit() === 'lbs' ? 'lbs' : 'kg'; }   // D29: the word on screen is "lbs"
   function showKg(kg) { return n2(typeof kgToDisplay === 'function' ? kgToDisplay(kg) : kg); }
   function today() { return typeof todayISO === 'function' ? todayISO() : new Date().toISOString().slice(0, 10); }
   function fmtDay(iso) { return iso ? new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) : ''; }
@@ -2609,7 +2609,7 @@
      Enter or typing to write, Tab, Esc, Delete, Shift for a range, ⌘C / ⌘V with Sheets and Excel, ⌘R fills right. A range
      moves on a step a week, fills right or deloads. Every write is one undo (dkPbRemember) through mutate, as the Week's.
      ==================================================================================================== */
-  function bgSteps() { var lbs = unitTag() === 'lb'; return [['kg1', '+' + (lbs ? '5 lb' : '2.5 kg') + ' a week'], ['kg2', '+' + (lbs ? '10 lb' : '5 kg') + ' a week'], ['pct', '+2.5% a week'], ['rpe', '+0.5 RPE a week']]; }
+  function bgSteps() { var lbs = unitTag() === 'lbs'; return [['kg1', '+' + (lbs ? '5 lbs' : '2.5 kg') + ' a week'], ['kg2', '+' + (lbs ? '10 lbs' : '5 kg') + ' a week'], ['pct', '+2.5% a week'], ['rpe', '+0.5 RPE a week']]; }
   function bgLocked(ex) { return !!ex && (!!swapOf(ex) || (ex.sets || []).some(isLogged)); }
   function bgExAt(prog, row, c) { var D = prog.weeks[c] && prog.weeks[c].days[row.di], i = row.at[c]; return D && i >= 0 ? D.exercises[i] || null : null; }
   function bgText(ex) { return ex && typeof gridCellText === 'function' ? gridCellText({ sets: (ex.sets || []).filter(function (s) { return !s.extra; }) }) : ''; }
@@ -4241,8 +4241,8 @@
   // The lifter app's three starter blocks, as a coach's template: every set as written (reps, RPE, %), no kg (each
   // lifter's load comes from their own max when it's theirs).
   var STARTERS = [
-    { id: 'first-meet', name: 'First meet', for: 'A first meet 8 to 16 weeks away', how: 'Builds, gets heavier, then peaks on meet week', make: function () { return typeof generateMeetPrep === 'function' ? generateMeetPrep({ weeks: 12, e1rms: typeof starterE1rms === 'function' ? starterE1rms() : {}, unit: unitTag() === 'lb' ? 'lbs' : 'kg' }) : null; } },
-    { id: 'first-8', name: 'First 8 weeks', for: 'New lifters, or anyone new to RPE', how: '3 × 5 on three full-body days, starting light', make: function () { return typeof generateStarterProgram === 'function' ? generateStarterProgram({ weeks: 8, unit: unitTag() === 'lb' ? 'lbs' : 'kg' }) : null; } },
+    { id: 'first-meet', name: 'First meet', for: 'A first meet 8 to 16 weeks away', how: 'Builds, gets heavier, then peaks on meet week', make: function () { return typeof generateMeetPrep === 'function' ? generateMeetPrep({ weeks: 12, e1rms: typeof starterE1rms === 'function' ? starterE1rms() : {}, unit: unitTag() === 'lbs' ? 'lbs' : 'kg' }) : null; } },
+    { id: 'first-8', name: 'First 8 weeks', for: 'New lifters, or anyone new to RPE', how: '3 × 5 on three full-body days, starting light', make: function () { return typeof generateStarterProgram === 'function' ? generateStarterProgram({ weeks: 8, unit: unitTag() === 'lbs' ? 'lbs' : 'kg' }) : null; } },
     { id: 'strength-base', name: 'Strength base', for: 'One to three years lifting', how: 'Four days a week, top sets climbing by RPE', make: function () { return typeof generateProgram === 'function' ? generateProgram({ weeks: 8, daysPerWeek: 4, e1rms: typeof starterE1rms === 'function' ? starterE1rms() : {} }) : null; } }
   ];
   function starterPlan(s) {
@@ -4510,7 +4510,7 @@
   }
   function editMember(T, mb, W, wi, col, c, btn) {
     var unitLb = mb.unit === 'lbs' || mb.unit === 'lb';
-    var inp = E('input', { type: 'text', inputmode: 'decimal', class: 'dp-mem-in', 'aria-label': first(mb.name) + '’s ' + col.label + ' load in ' + (unitLb ? 'lb' : 'kg') });
+    var inp = E('input', { type: 'text', inputmode: 'decimal', class: 'dp-mem-in', 'aria-label': first(mb.name) + '’s ' + col.label + ' load in ' + (unitLb ? 'lbs' : 'kg') });
     var cur = Number(c.kg) || 0;
     inp.value = cur > 0 ? String(unitLb ? Math.round(cur / KG_PER_LB * 10) / 10 : n2(cur)) : '';
     var v = btn.querySelector('.dp-mem-v');
