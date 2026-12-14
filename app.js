@@ -1935,6 +1935,9 @@ function getTheme() {
   const site = _siteTheme();
   if (site) return site;
   try {
+    if (document.documentElement.classList.contains('desk')) { const m = deskThemeMode(); if (m !== 'auto') return m; }
+  } catch {}
+  try {
     const stored = localStorage.getItem(_themeKey());
     if (stored === 'light' || stored === 'dark') return stored;
   } catch {}
@@ -1944,9 +1947,10 @@ function getTheme() {
   try {
     if (document.documentElement.classList.contains('native')) return 'dark';
   } catch {}
-  // The coach's laptop desk is dark by default; light is one toggle away (and remembered).
+  // The coach's laptop desk follows the computer's own setting (D45, 14 Dec) until the coach picks Light or Dark;
+  // 'auto' stored is that choice made on purpose (Settings › Preferences).
   try {
-    if (document.documentElement.classList.contains('desk')) return 'dark';
+    if (document.documentElement.classList.contains('desk')) return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   } catch {}
   // Web: honor system preference for first-time visitors (a11y). Dark otherwise —
   // the brand is dark-first; only auto-adopt an explicit "light" OS pref.
@@ -1957,10 +1961,32 @@ function getTheme() {
   } catch {}
   return 'dark';
 }
-function applyTheme(theme) {
+// The desk's theme mode: 'auto' (the computer's setting, the default), 'light' or 'dark' (the coach's pick, kept).
+// Before 14 Dec every desk load stored 'dark' whether or not the coach chose it, so a stored 'dark' counts as a choice
+// only with powa-desk-theme-set beside it (written whenever the coach picks); a stored 'light' was always a choice.
+const DESK_THEME_SET = 'powa-desk-theme-set';
+function deskThemeMode() {
+  try {
+    const v = localStorage.getItem(DESK_THEME_KEY);
+    if (v === 'light') return 'light';
+    if (v === 'dark' && localStorage.getItem(DESK_THEME_SET) === '1') return 'dark';
+    return 'auto';
+  } catch { return 'auto'; }
+}
+function setDeskThemeMode(mode) {
+  const m = mode === 'light' || mode === 'dark' ? mode : 'auto';
+  try { localStorage.setItem(DESK_THEME_KEY, m); localStorage.setItem(DESK_THEME_SET, '1'); } catch {}
+  applyTheme(m === 'auto' ? getTheme() : m, { keep: true });
+}
+window.deskThemeMode = deskThemeMode; window.setDeskThemeMode = setDeskThemeMode;
+function _deskAuto() {
+  try { return document.documentElement.classList.contains('desk') && deskThemeMode() === 'auto'; } catch { return false; }
+}
+// o.keep: show it without storing it (the desk on Auto paints the computer's setting and keeps 'auto').
+function applyTheme(theme, o) {
   const t = (theme === 'light') ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', t);
-  if (!_siteTheme()) { try { localStorage.setItem(_themeKey(), t); } catch {} }
+  if (!_siteTheme() && !(o && o.keep)) { try { localStorage.setItem(_themeKey(), t); if (_themeKey() === DESK_THEME_KEY) localStorage.setItem(DESK_THEME_SET, '1'); } catch {} }
   // Update theme-color meta so mobile chrome/safari status bar matches.
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', t === 'light' ? '#ffffff' : '#0b0b0c');
@@ -1972,8 +1998,12 @@ function toggleTheme() {
   applyTheme(getTheme() === 'light' ? 'dark' : 'light');
 }
 window.toggleTheme = toggleTheme;
-// Apply ASAP, before paint, so we don't get a dark flash in light mode.
-applyTheme(getTheme());
+// Apply ASAP, before paint, so we don't get a dark flash in light mode. The desk on Auto stores nothing and follows
+// the computer when it switches (sunset, a schedule).
+applyTheme(getTheme(), { keep: _deskAuto() });
+try {
+  if (window.matchMedia) window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (_deskAuto()) applyTheme(getTheme(), { keep: true }); });
+} catch {}
 
 // =========================================================
 // PWA — service worker registration + install prompt banner

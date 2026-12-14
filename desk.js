@@ -6148,7 +6148,8 @@ function dkSetPrefs(p, redraw) {
     return s;
   };
   p.appendChild(dkSetGroup([
-    dkSetRow('Theme', null, seg('Theme', [['dark', 'Dark'], ['light', 'Light']], light ? 'light' : 'dark', function () { toggleTheme(); redraw(); })),
+    // Auto follows the computer's light or dark (the default); Light or Dark is kept as the coach's own pick.
+    dkSetRow('Theme', null, seg('Theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], typeof deskThemeMode === 'function' ? deskThemeMode() : (light ? 'light' : 'dark'), function (m) { if (typeof setDeskThemeMode === 'function') setDeskThemeMode(m); else toggleTheme(); redraw(); })),
     dkSetRow('Weights', null, seg('Units', [['kg', 'kg'], ['lbs', 'lb']], getUnit(), function () { toggleUnit(); })),
     dkSetRow('Rows', null, seg('Row density', [['comfy', 'Comfortable'], ['compact', 'Compact']], compact ? 'compact' : 'comfy', function () { dkToggleDensity(); redraw(); }))
   ]));
