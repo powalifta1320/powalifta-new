@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Day 1 on the phone | POWALIFTA</title>
+<!-- /bring-your-spreadsheet's phone: the lifter app's own stylesheets (styles.css, then Train's train.css, as athlete.html
+     loads them) under body.powa-app, in a frame so they never touch the website around it. The page that holds this
+     frame (sheet-preview.js) writes day 1 into #todayArea, every word escaped; this file runs no script of its own. -->
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="dash-fx.css">
+<link rel="stylesheet" href="train.css">
+<style>
+  html, body { margin: 0; background: var(--bg); }
+  body.powa-app { --font-display: 'Archivo', 'Archivo Fallback', system-ui, sans-serif; --font-body: 'Archivo', 'Archivo Fallback', system-ui, -apple-system, sans-serif; --font-num: 'Archivo', 'Archivo Fallback', system-ui, sans-serif;
+    min-height: 100vh; padding: 0 18px 28px; box-sizing: border-box; font-family: var(--font-body); overflow-x: hidden; }
+  body.powa-app::before { content: none; }
+  .spp-status { display: flex; justify-content: space-between; padding: 14px 6px 0; font: 650 13px/1 var(--font-num); color: var(--text); }
+  .spp-head { padding: 22px 2px 20px; }
+  .spp-k { font-size: 13px; font-weight: 650; color: var(--text-3); }
+  .spp-t { margin: 4px 0 0; font-family: var(--font-display); font-stretch: 112%; font-weight: 800; font-size: 28px; line-height: 1.1; letter-spacing: -0.02em; color: var(--text); overflow-wrap: anywhere; }
+  .spp-s { margin-top: 6px; font-size: 14px; color: var(--text-2); }
+  .spp-more { margin: -12px 0 0 2px; font-size: 13px; color: var(--text-3); }
+  #todayArea .tx-head-hit { display: none; }
+  #todayArea .tx-title h3 { overflow-wrap: anywhere; }
+</style>
+</head>
+<body class="powa-app" data-accent="fire">
+  <div class="spp-status" aria-hidden="true"><span>9:41</span><span>Train</span></div>
+  <div class="spp-head" id="sppHead"></div>
+  <div id="todayArea"></div>
+</body>
+</html>

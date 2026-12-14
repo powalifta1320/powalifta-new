@@ -127,7 +127,7 @@ var SheetPreviewCore = (function () {
     (parsed.unsure || []).forEach(function (u) {
       var kind = u.check ? 'check' : u.exercise < 0 ? 'skipped' : 'doubt';
       if (kind === 'skipped') skippedTxt[u.text] = (skippedTxt[u.text] || 0) + 1;
-      issues.push({ kind: kind, week: u.week, day: u.day, text: u.text, why: u.why, from: 'unsure' });
+      issues.push({ kind: kind, week: u.week, day: u.day, ex: u.exercise, text: u.text, why: u.why, from: 'unsure' });
     });
     (parsed.warnings || []).forEach(function (w) {
       if (skippedTxt[w]) { skippedTxt[w]--; return; }

@@ -1,0 +1,107 @@
+/* =====================================================================
+   sheet-preview.css: /bring-your-spreadsheet (bring-your-spreadsheet.html, sheet-preview.js), 13 Dec 2026.
+   The public pages' own system (pages.css tokens: --card, --card-sh, --hair, --fill-*, the text shades, the lift
+   colours --sq / --be / --dl), nothing new: a paste box, a summary, the cells to look at, the program, the phone.
+   One crimson action: Start free and keep this program. Every rule under body.sp-page.
+   ===================================================================== */
+body.sp-page .sp-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+body.sp-page .sp-head { max-width: 860px; }
+body.sp-page .sp-head p { max-width: 38em; }
+
+/* ---------- In: the paste box, the other ways, the promise */
+body.sp-page .sp-in { max-width: 920px; }
+body.sp-page .sp-drop { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; cursor: text; }
+body.sp-page .sp-drop-t { font: 700 19px/1.3 var(--font-body); letter-spacing: -0.012em; color: var(--text); }
+body.sp-page .sp-drop-s { font-size: 15px; font-weight: 500; color: var(--text-2); }
+body.sp-page .sp-key { display: inline-block; min-width: 1.6em; padding: 1px 7px; border-radius: 6px; background: var(--fill-2); color: var(--text); font: 650 13px/1.5 var(--font-num); text-align: center; }
+body.sp-page textarea.sp-paste { min-height: 188px; padding: 16px 18px; border-radius: 16px; background: var(--card); box-shadow: var(--card-sh); font: 500 15px/1.55 var(--font-num); font-variant-numeric: tabular-nums; tab-size: 14; white-space: pre; overflow: auto; resize: vertical; }
+body.sp-page textarea.sp-paste:focus { box-shadow: inset 0 0 0 1.5px var(--text); }
+body.sp-page textarea.sp-paste.is-drop { box-shadow: inset 0 0 0 2px var(--text); }
+body.sp-page .sp-ways { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 14px; }
+body.sp-page .sp-unit { display: inline-flex; align-items: center; gap: 2px; margin-left: auto; padding: 3px; border-radius: 999px; background: var(--fill-2); }
+body.sp-page .sp-unit-l { padding: 0 8px 0 10px; font-size: 14px; font-weight: 600; color: var(--text-2); }
+body.sp-page .sp-unit-b { min-width: 52px; height: 38px; padding: 0 14px; border: 0; border-radius: 999px; background: transparent; color: var(--text-2); font: 650 14px/1 var(--font-body); cursor: pointer; transition: background-color var(--t-state) ease, color var(--t-state) ease; }
+body.sp-page .sp-unit-b[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+body.sp-page .sp-limit { margin-top: 14px; font-size: 14px; line-height: 1.5; color: var(--text-3); }
+body.sp-page .sp-err { margin-top: 12px; font-size: 15px; font-weight: 600; color: var(--soft-alert); }
+body.sp-page .sp-privacy { margin-top: 24px; padding: 18px 20px; border-radius: 16px; background: var(--card); box-shadow: var(--card-sh); font-size: 16px; line-height: 1.55; color: var(--text-2); }
+body.sp-page .sp-privacy b { color: var(--text); font-weight: 700; }
+
+/* ---------- Out: the summary */
+body.sp-page .sp-out { margin-top: clamp(48px, 6vw, 80px); scroll-margin-top: 88px; }
+body.sp-page .sp-sum { max-width: 860px; }
+body.sp-page .sp-sum-t { font-size: clamp(24px, 0.95rem + 0.85vw, 28px); outline: none; }
+body.sp-page .sp-how { margin-top: 10px; font-size: 17px; color: var(--text-2); }
+body.sp-page .sp-notes { margin: 14px 0 0; padding: 0; list-style: none; }
+body.sp-page .sp-notes li { position: relative; padding: 6px 0 6px 18px; font-size: 15px; line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; }
+body.sp-page .sp-notes li::before { content: ''; position: absolute; left: 2px; top: 15px; width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); }
+body.sp-page .sp-tabpick { display: inline-flex; align-items: center; gap: 10px; }
+body.sp-page .sp-tabpick label { margin: 0; }
+body.sp-page .sp-tabpick select { width: auto; min-width: 180px; height: 40px; }
+
+/* ---------- The cells that need a look: each with the coach's text in a box */
+body.sp-page .sp-issues { max-width: 860px; margin-top: 36px; }
+body.sp-page .sp-issues h3 { font-size: 20px; }
+body.sp-page .sp-issues-s { margin-top: 6px; font-size: 15px; color: var(--text-2); max-width: 44em; }
+body.sp-page .sp-iss-list { margin: 16px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--hair); }
+body.sp-page .sp-iss { padding: 16px 0 18px; border-bottom: 1px solid var(--hair); }
+body.sp-page .sp-iss-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+body.sp-page .sp-iss-k { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--fill-2); font-size: 13px; font-weight: 700; color: var(--text); }
+body.sp-page .sp-iss.is-doubt .sp-iss-k, body.sp-page .sp-iss.is-check .sp-iss-k { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); }
+body.sp-page .sp-iss-w { font-size: 14px; font-weight: 600; color: var(--text-3); overflow-wrap: anywhere; }
+body.sp-page .sp-iss-why { margin-top: 8px; font-size: 15px; line-height: 1.5; color: var(--text-2); overflow-wrap: anywhere; }
+body.sp-page .sp-iss-came { margin-top: 4px; font-size: 14px; color: var(--text-3); overflow-wrap: anywhere; }
+body.sp-page .sp-iss-came span { font-weight: 650; color: var(--text-2); }
+body.sp-page .sp-iss-f { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+body.sp-page input.sp-fix { flex: 1 1 220px; max-width: 520px; height: 44px; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
+body.sp-page .sp-iss-lost { font-size: 14px; color: var(--text-3); overflow-wrap: anywhere; }
+
+/* ---------- The program and the phone */
+body.sp-page .sp-view { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: clamp(24px, 3vw, 48px); align-items: start; margin-top: 44px; }
+body.sp-page .sp-prog-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+body.sp-page .sp-prog-top h3 { font-size: 20px; }
+body.sp-page .sp-weeks { display: flex; gap: 6px; max-width: 100%; overflow-x: auto; padding: 2px; scrollbar-width: thin; }
+body.sp-page .sp-wk { flex: none; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--fill-2); color: var(--text-2); font: 650 14px/1 var(--font-body); cursor: pointer; transition: background-color var(--t-state) ease, color var(--t-state) ease; }
+body.sp-page .sp-wk[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+@media (hover: hover) and (pointer: fine) { body.sp-page .sp-wk:hover:not([aria-pressed="true"]) { background: var(--fill-3); color: var(--text); } }
+body.sp-page .sp-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 16px; margin-top: 18px; }
+body.sp-page .sp-day { min-width: 0; padding: 18px 20px 14px; border-radius: 18px; background: var(--card); box-shadow: var(--card-sh); }
+body.sp-page .sp-day h4 { font-size: 17px; overflow-wrap: anywhere; }
+body.sp-page .sp-day-s { margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--text-3); }
+body.sp-page .sp-exs { margin: 12px 0 0; padding: 0; list-style: none; }
+body.sp-page .sp-ex { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-top: 1px solid var(--hair); }
+body.sp-page .sp-dot { width: 9px; height: 9px; margin-top: 7px; border-radius: 50%; background: var(--text-3); }
+body.sp-page .sp-dot.lift-squat { background: var(--sq); }
+body.sp-page .sp-dot.lift-bench { background: var(--be); }
+body.sp-page .sp-dot.lift-deadlift { background: var(--dl); }
+body.sp-page .sp-ex-b { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+body.sp-page .sp-ex-b b { font-size: 15px; font-weight: 700; color: var(--text); overflow-wrap: anywhere; }
+body.sp-page .sp-ex-r { font: 500 14px/1.45 var(--font-num); font-variant-numeric: tabular-nums; color: var(--text-2); overflow-wrap: anywhere; }
+body.sp-page .sp-ex-n { font-size: 13px; line-height: 1.45; color: var(--text-3); overflow-wrap: anywhere; }
+body.sp-page .sp-ex.is-look .sp-ex-n { color: var(--warn); }
+
+body.sp-page .sp-phone-wrap { margin: 0; position: sticky; top: 96px; }
+body.sp-page .sp-phone { width: 340px; height: 700px; max-width: 100%; margin: 0 auto; padding: 10px; border-radius: 48px; background: #0b0b0d; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 30px 60px -30px rgba(0, 0, 0, 0.55); box-sizing: border-box; }
+body.sp-page .sp-phone-f { display: block; width: 100%; height: 100%; border: 0; border-radius: 38px; background: #050506; }
+body.sp-page .sp-phone-wrap figcaption { max-width: 340px; margin: 12px auto 0; font-size: 14px; line-height: 1.45; color: var(--text-3); text-align: center; }
+
+/* ---------- Keep it: the one crimson action */
+body.sp-page .sp-keep { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 20px 32px; margin-top: 48px; padding: 24px; border-radius: 20px; background: var(--card); box-shadow: var(--card-sh); }
+body.sp-page .sp-keep-l { flex: 1 1 260px; min-width: 0; }
+body.sp-page .sp-keep-r { flex: 1 1 320px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+body.sp-page .sp-keep-s { font-size: 14px; line-height: 1.5; color: var(--text-2); max-width: 32em; }
+
+body.sp-page .sp-prose { max-width: var(--col); margin-top: clamp(64px, 8vw, 112px); padding-bottom: var(--end); }
+
+@media (max-width: 1099px) {
+  body.sp-page .sp-view { grid-template-columns: minmax(0, 1fr); }
+  body.sp-page .sp-phone-wrap { position: static; order: -1; }
+}
+@media (max-width: 560px) {
+  body.sp-page .sp-unit { margin-left: 0; }
+  body.sp-page .sp-ways .btn { flex: 1 1 auto; }
+  body.sp-page .sp-phone { width: 100%; max-width: 340px; height: 640px; }
+  body.sp-page .sp-keep { padding: 20px; }
+  body.sp-page .sp-keep-r .btn { width: 100%; white-space: normal; height: auto; min-height: 54px; padding: 12px 20px; text-align: center; }
+}
+@media (prefers-reduced-motion: reduce) { body.sp-page .sp-out { scroll-behavior: auto; } }
