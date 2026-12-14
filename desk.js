@@ -1074,7 +1074,7 @@ function dkMeMenu(anchor) {
   if (window.PowaFeedback) items.push({ label: 'Feedback', run: function () { PowaFeedback.open({ from: anchor }); } });
   items.push('-',
     { label: light ? 'Dark mode' : 'Light mode', run: function () { toggleTheme(); } },
-    { label: 'Show weights in ' + (getUnit() === 'kg' ? 'lb' : 'kg'), run: function () { toggleUnit(); } },
+    { label: 'Show weights in ' + (getUnit() === 'kg' ? 'lbs' : 'kg'), run: function () { toggleUnit(); } },
     { label: compact ? 'Comfortable rows' : 'Compact rows', run: dkToggleDensity },
     { label: 'Keyboard shortcuts', hint: '?', run: openDeskKeys },
     '-',
@@ -2391,7 +2391,7 @@ function dkCommands() {
   var light = document.documentElement.getAttribute('data-theme') === 'light';
   cmds.push({ group: 'Actions', label: compact ? 'Comfortable rows' : 'Compact rows', keys: 'density', run: dkToggleDensity });
   cmds.push({ group: 'Actions', label: light ? 'Dark theme' : 'Light theme', keys: 'appearance mode', run: function () { toggleTheme(); } });
-  cmds.push({ group: 'Actions', label: 'Show weights in ' + (getUnit() === 'kg' ? 'lb' : 'kg'), keys: 'units pounds kilos', run: function () { toggleUnit(); } });
+  cmds.push({ group: 'Actions', label: 'Show weights in ' + (getUnit() === 'kg' ? 'lbs' : 'kg'), keys: 'units pounds kilos', run: function () { toggleUnit(); } });
   cmds.push({ group: 'Actions', label: document.documentElement.classList.contains('rail-min') ? 'Keep the sidebar open' : 'Fold the sidebar', hint: '[', keys: 'sidebar pin rail expand collapse', run: dkToggleRail });
   cmds.push({ group: 'Actions', label: 'Open or close the side card', hint: ']', keys: 'thread notes pane', run: dkToggleCtx });
   cmds.push({ group: 'Actions', label: 'Keyboard shortcuts', hint: '?', run: openDeskKeys });
@@ -3099,7 +3099,7 @@ function dkGroupInput(g) {
   var t = g.count + '×' + g.reps;   // the notation every screen writes; typing x still parses
   if (g.pct != null) t += ' ' + _num(g.pct) + (Number(g.pctHi) > Number(g.pct) ? '-' + _num(g.pctHi) : '') + '%';
   // A bare load reads in the coach's unit; under 20 the parser wants the unit said.
-  else if (Number(g.weight) > 0) t += ' ' + _num(kgToDisplay(g.weight)) + (Number(g.weightHi) > Number(g.weight) ? '-' + _num(kgToDisplay(g.weightHi)) : '') + (kgToDisplay(g.weight) < 20 ? (getUnit() === 'lbs' ? 'lb' : 'kg') : '');
+  else if (Number(g.weight) > 0) t += ' ' + _num(kgToDisplay(g.weight)) + (Number(g.weightHi) > Number(g.weight) ? '-' + _num(kgToDisplay(g.weightHi)) : '') + (kgToDisplay(g.weight) < 20 ? unitLabel() : '');
   if (g.rpe != null && g.rpe !== '') t += g.rir ? ' ' + effortInputText(g, true) + 'RIR' : ' @' + effortInputText(g, false);
   // Its set fields too, so an edit typed here (read back by _gridParse) keeps them.
   var fx = typeof setFieldsCellText === 'function' ? setFieldsCellText(g) : '';
@@ -3376,7 +3376,7 @@ function dkWsWeek(r) {
       if (row.logged) {
         var pw = Number(row.target.weight) || 0;
         // Lifted as written (load, reps, every set, RPE on target): a check, the sets in the tooltip.
-        var asWritten = !row.swap && !row.logged.skipped && pw > 0 && Math.abs((row.logged.weight || 0) - pw) < 0.5 && String(row.logged.reps) === String(row.target.reps) &&
+        var asWritten = !row.swap && !row.logged.skipped && pw > 0 && Math.abs(loadOffPlan(row.logged.weight || 0, pw, row.target.weightHi)) < 0.5 && String(row.logged.reps) === String(row.target.reps) &&
           row.logged.n >= row.logged.of && (row.delta == null || _dkGapCls(row.delta) === 'on');
         if (asWritten) {
           var aw0 = el('span', { class: 'dk-sx-ok', html: DK_IC.check }, el('span', {}, 'As written'));
@@ -3385,8 +3385,8 @@ function dkWsWeek(r) {
         } else got.appendChild(dkLoggedRich(row.logged));
         // A swap moved the load to the variant's at the same effort: a close grip 105 against a bench 115 isn't "−10"
         // (the RPE against what was written is the comparison), so no load difference is said for it.
-        if (!row.swap && !row.logged.skipped && pw > 0 && row.logged.weight > 0 && Math.abs(row.logged.weight - pw) >= 0.5) {
-          var dl = row.logged.weight - pw;
+        var dl = !row.swap && !row.logged.skipped && pw > 0 && row.logged.weight > 0 ? loadOffPlan(row.logged.weight, pw, row.target.weightHi) : 0;
+        if (Math.abs(dl) >= 0.5) {
           got.appendChild(el('span', { class: 'dk-sx-ld' }, (dl > 0 ? '+' : '−') + _num(kgToDisplay(Math.abs(dl)))));
         }
         var tn = _dkGapCls(row.delta);
@@ -4760,7 +4760,7 @@ function dkBxTimeline(box, prog, starts, wi, now, meet) {
     var intTxt = st.rpe != null ? '@' + _num(Math.round(st.rpe * 10) / 10) : st.pct != null ? Math.round(st.pct) + '%' : '';
     rd.appendChild(el('span', { class: 'dk-tl-int' }, intTxt));
     b.appendChild(rd);
-    var ton = kgToDisplay(st.ton), tonTxt = ton >= 1000 ? _num(Math.round(ton / 100) / 10) + (unit === 'lb' ? 'k lb' : ' t') : Math.round(ton) + ' ' + unit;
+    var ton = kgToDisplay(st.ton), tonTxt = ton >= 1000 ? _num(Math.round(ton / 100) / 10) + (unit === 'lbs' ? 'k lbs' : ' t') : Math.round(ton) + ' ' + unit;
     var said = 'Week ' + wn + (starts[i] ? ', from ' + fmtDateShort(starts[i]) : '') + (i === now ? ', this week' : '') + ': ' + st.n + (st.n === 1 ? ' set' : ' sets') + (st.reps ? ', ' + st.reps + ' reps' : '') + (st.ton > 0 ? ', ' + tonTxt : '') +
       (st.rpe != null ? ', average @' + _num(Math.round(st.rpe * 10) / 10) : '') + (st.done ? ', ' + st.done + ' logged' : '') + (wout != null && wout >= 0 && wout <= 24 ? (wout ? ', ' + wout + (wout === 1 ? ' week' : ' weeks') + ' out from ' + meet.name : ', ' + meet.name + ' week') : '');
     b.setAttribute('aria-label', said);
@@ -4805,7 +4805,7 @@ function dkBxTimeline(box, prog, starts, wi, now, meet) {
 // The steps a block can move on by, each week after the one it starts from.
 function dkPbKinds() {
   var lbs = getUnit() === 'lbs';
-  return [['kg1', '+' + (lbs ? '5 lb' : '2.5 kg') + ' a week', 'Loads'], ['kg2', '+' + (lbs ? '10 lb' : '5 kg') + ' a week', 'Loads'], ['rpe', '+0.5 RPE a week', 'RPE'], ['pct', '+2.5% a week', '% sets'], ['same', 'The same each week', 'All']];
+  return [['kg1', '+' + (lbs ? '5 lbs' : '2.5 kg') + ' a week', 'Loads'], ['kg2', '+' + (lbs ? '10 lbs' : '5 kg') + ' a week', 'Loads'], ['rpe', '+0.5 RPE a week', 'RPE'], ['pct', '+2.5% a week', '% sets'], ['same', 'The same each week', 'All']];
 }
 // Base sets moved on k weeks (the fill the grid had, now behind "Progress the block").
 function dkPbStep(base, kind, k, maxKg) {
@@ -6059,8 +6059,19 @@ function dkSetProfile(p, redraw) {
   p.appendChild(dkSetGroup([
     dkSetRow('Photo', u.avatarUrl ? 'Shown to your lifters' : 'None yet', dkBtn(u.avatarUrl ? 'Change' : 'Add a photo', { cls: 'dk-btn-sm is-quiet', onClick: function () { pickAvatar(redraw); } })),
     dkSetRow('Instagram', u.instagram ? '@' + u.instagram : 'Not linked', dkBtn('Edit', { cls: 'dk-btn-sm is-quiet', onClick: function () { openProfileSheet(redraw); } })),
-    dkSetRow('Public profile', 'What lifters see before they join', el('a', { class: 'dk-btn dk-btn-sm is-quiet', href: 'coach-profile.html?id=' + encodeURIComponent(u.id || ''), target: '_blank', rel: 'noopener' }, 'Open'))
+    dkSetRow('Public profile', 'What lifters see before they join', el('a', { class: 'dk-btn dk-btn-sm is-quiet', href: 'coach-profile.html?id=' + encodeURIComponent(u.id || ''), target: '_blank', rel: 'noopener' }, 'Open')),
+    dkSetDirectoryRow()
   ]));
+}
+// D30: Show me in Find a coach (app.js directorySwitch: the words, the save, the switch put back when it didn't land).
+function dkSetDirectoryRow() {
+  if (typeof directorySwitch !== 'function') return null;
+  var d = directorySwitch();
+  var row = dkSetRow('Show me in Find a coach', null, d.sw);
+  d.say.classList.add('dk-set-val');
+  row.querySelector('.dk-set-txt').appendChild(d.say);
+  row.classList.add('dk-dir-row');
+  return row;
 }
 function dkSetPlan(p) {
   var t = getCurrentTier(), u = _dkUser() || {};
@@ -6078,7 +6089,7 @@ function dkSetPlan(p) {
   p.appendChild(dkSetGroup([
     dkSetRow('Plan', (TIER_LABELS[t] || t) + (end && t !== 'free' ? ' · renews ' + end.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''), dkBtn(t === 'free' ? 'See plans' : 'Change plan', { cls: 'dk-btn-sm', onClick: function () { openPlanSheet(); } })),
     dkSetRow('Pending invites', seats.invites ? seats.invites + (seats.invites === 1 ? ' link' : ' links') + ' waiting to be used' : 'None out', dkBtn('Invite', { cls: 'dk-btn-sm is-quiet', onClick: function () { dkSetOpen('athletes'); } })),
-    dkSetRow('Refer a coach', 'A month free for each one who subscribes', dkBtn('Get your link', { cls: 'dk-btn-sm is-quiet', onClick: function () { openReferralSheet(); } }))
+    dkSetRow('Refer a coach', 'Rewards for coaches who join, reviewed before they’re granted', dkBtn('Get your link', { cls: 'dk-btn-sm is-quiet', onClick: function () { openReferralSheet(); } }))
   ]));
   // Your coaching week (capacity.js): the hours the roster needs against yours, under the seats.
   if (window.CapacityUI) { try { CapacityUI.renderDesk(p); } catch (e) { console.warn('capacity', e); } }
@@ -6150,7 +6161,7 @@ function dkSetPrefs(p, redraw) {
   p.appendChild(dkSetGroup([
     // Auto follows the computer's light or dark (the default); Light or Dark is kept as the coach's own pick.
     dkSetRow('Theme', null, seg('Theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], typeof deskThemeMode === 'function' ? deskThemeMode() : (light ? 'light' : 'dark'), function (m) { if (typeof setDeskThemeMode === 'function') setDeskThemeMode(m); else toggleTheme(); redraw(); })),
-    dkSetRow('Weights', null, seg('Units', [['kg', 'kg'], ['lbs', 'lb']], getUnit(), function () { toggleUnit(); })),
+    dkSetRow('Weights', null, seg('Units', [['kg', 'kg'], ['lbs', 'lbs']], getUnit(), function () { toggleUnit(); })),
     dkSetRow('Rows', null, seg('Row density', [['comfy', 'Comfortable'], ['compact', 'Compact']], compact ? 'compact' : 'comfy', function () { dkToggleDensity(); redraw(); }))
   ]));
   // Notifications, Security and Your data are cards of their own on the overview: one way to each, not two.

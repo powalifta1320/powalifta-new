@@ -164,6 +164,14 @@ window.coachSessionCards = coachSessionCards;
 function _sesDate(s) { return String((s && s.completedAt) || '').slice(0, 10); }
 function _sesTouched(s) { return !!(s && (s.completed || s.skipped || s.missed)); }
 function _sesKg(v) { return _num(kgToDisplay(v)); }
+// One rule for "how far off the written load" (14 Dec 2026, walk 4 F1): a load range counts from its top for a set above
+// it and from its bottom for a set under it; inside the range, or no load written, it is 0 (as written). Signed kg,
+// pure; every screen that says "+5 heavier" goes through it (the session review, the laptop's Set by set column).
+function loadOffPlan(kg, lo, hi) {
+  kg = Number(kg) || 0; lo = Number(lo) || 0; hi = Number(hi) > lo ? Number(hi) : lo;
+  if (!(kg > 0) || !(lo > 0)) return 0;
+  return kg > hi ? kg - hi : kg < lo ? kg - lo : 0;
+}
 // What went differently from the plan on one set, as words: [{ k, text, tone }]. tone: 'off' (short, skipped, over,
 // missed), 'add' (added on the day, more reps), 'under' (easier than written), 'pr' (a PR attempt made).
 function sessionSetDiffs(s, opts) {
@@ -181,9 +189,9 @@ function sessionSetDiffs(s, opts) {
     if (pr > 0 && reps < pr) add('reps', (pr - reps) + (pr - reps === 1 ? ' rep short' : ' reps short'), 'off');
     else if (pr > 0 && reps > pr) add('reps', (reps - pr) + (reps - pr === 1 ? ' more rep' : ' more reps'), 'add');
     // The load against the plan's (a range counts from its nearer end); a swapped lift moved its load on purpose.
-    const pw = Number(planWeight(s)) || 0, hi = Number(s.weightHi) > pw ? Number(s.weightHi) : pw, kg = Number(s.weight) || 0;
+    const pw = Number(planWeight(s)) || 0, kg = Number(s.weight) || 0;
     if (!(opts && opts.swapped) && pw > 0 && kg > 0) {
-      const d = kg > hi ? kg - hi : kg < pw ? kg - pw : 0;
+      const d = loadOffPlan(kg, pw, s.weightHi);
       if (Math.abs(d) >= 0.5) add('load', (d > 0 ? '+' : '−') + _sesKg(Math.abs(d)) + ' ' + unitLabel() + (d > 0 ? ' heavier' : ' lighter'), d > 0 ? 'add' : 'under');
     }
   }
@@ -372,7 +380,7 @@ function reasonSessionDate(x) {
   const d = String(x.date || '').slice(0, 10);
   return /^(overshoot|first|note)$/.test(x.type) && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
 }
-Object.assign(window, { sessionSetDiffs, sessionReview, sessionSummaryText, sessionRxText, sessionDoneText, sessionList, sessionReviewFor, sessionListFor, reasonSessionDate });
+Object.assign(window, { loadOffPlan, sessionSetDiffs, sessionReview, sessionSummaryText, sessionRxText, sessionDoneText, sessionList, sessionReviewFor, sessionListFor, reasonSessionDate });
 // Tell the lifter the coach said something on a session (the reply used to be silent, though the notification
 // switch promises "Get a ping when your coach replies"). Fire and forget, never in the demo. → true when sent.
 function pushLifterCoachComment(coach, athleteId, date, comment) {
@@ -2603,6 +2611,12 @@ function formatWeight(kg, decimals) {
   if (v == null) return '–';
   return v + ' ' + unitLabel();
 }
+// An estimated max as it reads: a whole number IN THE LIFTER'S UNIT ("176 lbs"). Rounding the kg first and converting
+// after gave "176.4 lbs" on the session ending beside "176 lbs" in the set toast (walk 4, 14 Dec).
+function formatE1rm(kg) {
+  const v = kgToDisplay(kg);
+  return v == null ? '–' : Math.round(v) + ' ' + unitLabel();   // as the set toast and every other e1RM reads (Math.round(kgToDisplay(kg)))
+}
 // A planned load the lifter can put on the bar, in kg (LIFTER-01). A weight that is already a clean number in
 // the lifter's unit (101 kg, 175 lb) stays as written; one that isn't (a pound plan read in kg: 77.111, a kg plan
 // read in pounds: 220.46) comes to the gym's smallest jump (gymPlates), so Train, Lift mode and the log agree.
@@ -3908,6 +3922,8 @@ async function saveProgramNow(prog, opts) {
     _supersedeQueuedProgram(prog.id, t0);
     delete _progSaveWhy[prog.id];
     _progSaveSay(prog.id, 'saved');
+    // The funnel (track.js): a coach's first saved program, once per account; plain labels only.
+    try { const u = window._user; if (u && u.userType === 'coach' && u.id && window.powaTrackOnce) powaTrackOnce('Program created', 'user:' + u.id, { role: 'coach' }); } catch (e) {}
     return { ok: true, tookSlot: (r && r.tookSlot) || null };
   } catch (e) {
     console.error('saveProgramNow', e);
@@ -4879,8 +4895,16 @@ window.addEventListener('online', () => { setTimeout(flushPendingLogs, 800); });
 window.addEventListener('load', () => { setTimeout(() => { if (navigator.onLine) flushPendingLogs(); }, 3500); });
 
 async function persistAddLog(log) {
-  if (window._demoMode) return;
-  try { await DB.addLog(log); }
+  if (window._demoMode) {
+    // The funnel (track.js): the demo's own event, once a page, never a real milestone.
+    try { if (!window._demoLogged && window.powaTrack) { window._demoLogged = true; powaTrack('Demo action', { role: 'lifter', action: 'log-set' }, { demo: true }); } } catch (e) {}
+    return;
+  }
+  try {
+    await DB.addLog(log);
+    // The funnel (track.js): the first set that reached the server, once per account; plain labels only.
+    try { const u = window._user; if (u && u.id && u.userType !== 'coach' && window.powaTrackOnce) powaTrackOnce('Session logged', 'user:' + u.id, { role: 'lifter', kind: u.coachId ? 'coached' : 'solo' }); } catch (e) {}
+  }
   catch (e) {
     console.error('addLog', e);
     _queuePendingLog(log);
@@ -5084,6 +5108,9 @@ async function refreshMyPlan(force) {
         try { _saveSnapshot(u, Store.get()); } catch (e) {}
         const detail = { tier: getCurrentTier(), shown: false };
         try { _settlePlanWait(detail); } catch (e) {}
+        // The funnel (track.js): a paid plan seen on this account, once per plan; the plan's name and the biller only.
+        // Inside the iPhone app track.js sends nothing (App Store sales are counted in App Store Connect).
+        try { const t = detail.tier; if (t && t !== 'free' && window.powaTrackOnce) powaTrackOnce('Paid plan', 'user:' + u.id + ':' + t, { plan: t, store: u.billingProvider === 'apple' ? 'apple' : 'web' }); } catch (e) {}
         try { document.querySelectorAll('[data-plan-card]').forEach(b => renderPlanManageCard(b)); } catch (e) {}
         // An open plan picker shows the plan as it was: draw it again (unless it is showing the result).
         try {
@@ -7414,7 +7441,7 @@ async function renderMessageThread(container, opts) {
     c.appendChild(top);
     c.appendChild(el('div', { class: 'mc-nums', html: (w > 0 ? '<b>' + kgToDisplay(w) + '</b><small>' + unitLabel() + '</small><i>×</i>' : '') +
       '<b>' + escHtml(String(meta.reps || 0)) + '</b>' + (meta.rpe ? '<span class="mc-rpe" style="--rc:' + rpeColor(meta.rpe) + '">RPE ' + escHtml(String(meta.rpe)) + '</span>' : '') }));
-    if (meta.e1rmKg) c.appendChild(el('div', { class: 'mc-e1' }, 'e1RM ' + formatWeight(Math.round(meta.e1rmKg))));
+    if (meta.e1rmKg) c.appendChild(el('div', { class: 'mc-e1' }, 'e1RM ' + formatE1rm(meta.e1rmKg)));
     return c;
   }
 
@@ -9185,9 +9212,12 @@ function weightClassLine(bwKg, sex) {
   if (!wc) return '';
   const u = unitLabel();
   const g = (kg) => (Math.round(kgToDisplay(kg) * 10) / 10).toFixed(1);
-  const over = wc.toCutKg != null && wc.toCutKg > 0.05 && wc.toCutKg <= 3 ? g(wc.toCutKg) + ' ' + u + ' over ' + wc.belowLimit + ' kg' : '';
+  // A class is named in kg whatever the lifter's unit: on a pounds account the gap says so ("7.0 lbs under the 83 kg class"),
+  // so a lbs figure is never read against a bare "83 kg" (14 Dec 2026, walk 4); the same words as meetWeighLine's.
+  const lbsAcct = getUnit() === 'lbs', cn = (kg) => lbsAcct ? 'the ' + kg + ' kg class' : kg + ' kg';
+  const over = wc.toCutKg != null && wc.toCutKg > 0.05 && wc.toCutKg <= 3 ? g(wc.toCutKg) + ' ' + u + ' over ' + cn(wc.belowLimit) : '';
   if (wc.isTop) return (over ? over + ' · top' : 'Top') + ' class (' + wc.belowLimit + ' kg+)';
-  const under = wc.toCeiling < 0.05 ? 'right on ' + wc.limit + ' kg' : g(wc.toCeiling) + (over ? '' : ' ' + u) + ' under ' + wc.limit + ' kg';
+  const under = wc.toCeiling < 0.05 ? 'right on ' + (lbsAcct ? 'the ' + wc.limit + ' kg limit' : wc.limit + ' kg') : g(wc.toCeiling) + (over ? '' : ' ' + u) + ' under ' + cn(wc.limit);
   return over ? over + ' · ' + under : under.charAt(0).toUpperCase() + under.slice(1);
 }
 
@@ -10753,6 +10783,17 @@ function loadInputText(s, pctMode) {
 function weightRangeText(loKg, hiKg) {
   if (!(Number(loKg) > 0)) return '';
   return kgToDisplay(loKg) + (Number(hiKg) > Number(loKg) ? '–' + kgToDisplay(hiKg) : '') + ' ' + unitLabel();
+}
+// A logged set's load, said once (walk 4, 14 Dec): a set written as a range keeps the written bottom in plannedWeight and
+// the top in weightHi, and logging replaces `weight` with what was lifted, so weight..weightHi can be high-low (95-90) or
+// a lifted 85 folded into "85–90". Show what was lifted, then the range as written: "95 kg (written 80–90 kg)". A set
+// that is not logged, or has no range, reads as weightRangeText does.
+function loggedLoadText(s) {
+  if (!s) return '';
+  if (!s.completed || !(Number(s.weightHi) > 0)) return weightRangeText(s.weight, s.weightHi);
+  const lo = Number(planWeight(s)) || 0, hi = Number(s.weightHi);
+  if (!(hi > lo) || !(lo > 0)) return weightRangeText(s.weight, 0);
+  return weightRangeText(s.weight, 0) + ' (written ' + weightRangeText(lo, hi) + ')';
 }
 // The prescription fields a copy of a set must carry (only the ones it has), and its set fields
 // (tempo, pause, bands / chains, the coach's own columns: setFieldsOf).
@@ -14765,6 +14806,67 @@ function lifterTrainingDays(athleteId) {
   return Array.isArray(d) && d.length ? d.slice() : null;
 }
 Object.assign(window, { leaverProgramWords, leaveCoachWords, leaveCoachLocal, nextTrainingDayISO, lifterTrainingDays });
+// ===== D30 HAND-OVER (14 Dec 2026): the coach's "Show me in Find a coach" switch =====
+// One place for the words and the save, used by the phone You (coach.html renderCoachYou → openDirectorySheet) and the
+// laptop Settings › Profile (desk.js dkSetProfile). Lifters only see coaches with a bio who switched this on
+// (list_public_coaches, row 107). The switch shows what the server holds: saved → on; refused or not ready → back off.
+function directorySwitchWords(u) {
+  u = u || {};
+  const bio = String(u.bio || '').trim();
+  if (!bio) return u.directoryListed ? 'On, but lifters only see coaches with a bio. Add one in Edit profile.'
+    : 'Add a bio first: lifters only see coaches with one. Edit profile has it.';
+  return u.directoryListed ? 'Lifters looking for a coach can find you and open your profile.'
+    : 'Off. Lifters can’t find you there; your own lifters still see you.';
+}
+// → { ok: true } | { ok: false, why, notReady?, demo? }. Sets _user.directoryListed only when the server has it.
+async function saveDirectoryListed(on) {
+  const u = window._user;
+  if (!u || !u.id) return { ok: false, why: 'Sign in first' };
+  if (window._demoMode) return { ok: false, demo: true, why: 'Preview only in demo mode' };
+  try {
+    await DB.updateProfile(u.id, { directory_listed: !!on });
+    u.directoryListed = !!on;
+    return { ok: true };
+  } catch (e) {
+    // The column isn't there yet (row 107 not run): nothing was saved, the switch stays off.
+    if (e && e.partial && e.dropped === 'directory_listed') { u.directoryListed = false; return { ok: false, notReady: true, why: String(e.message || '').replace(/^Saved\.\s*/, '') }; }
+    return { ok: false, why: (e && e.message) ? String(e.message).slice(0, 120) : 'check your connection and try again' };
+  }
+}
+// A switch (uiSwitch) and the line that explains it, wired: blank bio and off = can't switch on; each change saved,
+// the switch put back when the save didn't land. onSaved(on) after a save that landed.
+function directorySwitch(onSaved) {
+  const u = window._user || {};
+  const say = el('span', { class: 'dir-switch-say' }, directorySwitchWords(u));
+  let busy = false;
+  const sw = uiSwitch(!!u.directoryListed, async (on) => {
+    const cur = window._user || {};
+    if (busy) { sw.input.checked = !!cur.directoryListed; return; }
+    if (on && !String(cur.bio || '').trim()) { sw.input.checked = false; say.textContent = directorySwitchWords(cur); toast('Add a bio first: lifters only see coaches with one'); return; }
+    busy = true; sw.setAttribute('aria-busy', 'true');
+    const r = await saveDirectoryListed(on);
+    busy = false; sw.removeAttribute('aria-busy');
+    sw.input.checked = !!(window._user || {}).directoryListed;
+    say.textContent = directorySwitchWords(window._user);
+    if (r.ok) { toast(on ? 'Saved: you show in Find a coach' : 'Saved: you’re hidden from Find a coach'); if (onSaved) onSaved(on); }
+    else toast(r.demo ? r.why : r.notReady ? r.why : 'Not saved: ' + r.why);
+  }, 'Show me in Find a coach');
+  sw.classList.add('dir-switch');
+  return { sw, say };
+}
+function openDirectorySheet(onSaved) {
+  uiSheet('Show me in Find a coach', (sheet) => {
+    sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, 'Lifters looking for a coach see your name, photo and bio there, and can open your public profile.'));
+    const d = directorySwitch(onSaved);
+    const row = el('div', { class: 'dir-switch-row' });
+    const tx = el('div', { class: 'dir-switch-txt' });
+    tx.appendChild(el('b', {}, 'Listed in Find a coach'));
+    tx.appendChild(d.say);
+    row.appendChild(tx); row.appendChild(d.sw);
+    sheet.appendChild(row);
+  });
+}
+Object.assign(window, { directorySwitchWords, saveDirectoryListed, directorySwitch, openDirectorySheet });
 // ===== end COACH DECISIONS
 var _lastInputWasKey = false;   // var: hoisted, so a sheet opened during boot reads false, never a dead-zone error
 document.addEventListener('keydown', (e) => { if (e.key === 'Tab' || e.key === 'Enter' || e.key === ' ') _lastInputWasKey = true; }, true);
@@ -16333,7 +16435,7 @@ function meetWeighLine(o) {
   if (!(cls > 0) || !(bw > 0) || days == null) return null;
   const lbs = o.unit === 'lbs', u = lbs ? 'lbs' : 'kg';
   const disp = (kg) => (Math.round((lbs ? kg / KG_PER_LB : kg) * 10) / 10).toFixed(1);
-  const clsTxt = String(Math.round(cls * 10) / 10) + (lbs ? ' kg' : '');   // a class keeps its kg name
+  const clsTxt = lbs ? 'the ' + String(Math.round(cls * 10) / 10) + ' kg class' : String(Math.round(cls * 10) / 10);   // a class keeps its kg name
   const over = Math.round((bw - cls) * 10) / 10;
   const meet = days === 0 ? 'Meet today' : days === 1 ? 'Meet tomorrow' : 'Meet in ' + days + ' days';
   const p = cutPace({ over, gap: bw - cls, days, slope: o.slope });
@@ -18829,6 +18931,15 @@ function parseProgramSheet(text, opts) {
       lastEx = target;
     }
     const doubt = (p.doubt || []).slice();
+    // A cell of words only ("heavy", "see notes"): no set is made from it (it was one set of 0 reps). The words stay
+    // as the exercise's note and the cell is listed as not read, so the coach writes the numbers (sheet-preview item 9a).
+    if (!doubt.length && !(p.sets > 0) && !(p.reps > 0) && !(p.kg > 0) && !(p.pct > 0) && p.rpe == null) {
+      const text = String(raw || name).replace(/\t+/g, ' · ').replace(/\s+/g, ' ').trim().slice(0, 160);
+      unsure.push({ week: wk.number, day: day.name, exercise: day.exercises.indexOf(target), text, why: 'No sets or reps here, so no set was made. The words are kept as a note. Write it as sets x reps, like 3x8', unread: true });
+      const said = 'As written: ' + text;
+      if ((target.note || '').indexOf(said) < 0) target.note = (target.note ? target.note + ' · ' : '') + said;
+      return;
+    }
     // Hard limits, whichever column the numbers came from (REV-C02).
     if (p.sets > 20 && !doubt.some(d => (d.drop || []).indexOf('sets') >= 0)) doubt.push({ why: p.sets + ' sets is more than 20', drop: ['sets'] });
     if (p.reps > 50 && !doubt.some(d => (d.drop || []).indexOf('reps') >= 0)) doubt.push({ why: p.reps + ' reps is more than 50', drop: ['sets', 'reps'] });
@@ -18925,8 +19036,12 @@ function parseProgramSheet(text, opts) {
       cells.forEach((c, ci) => { const m = String(c).trim().match(WEEK_CELL); if (m) wcols.push({ ci, n: +m[1] }); });
       if (wcols.length >= 2) {
         let ex = cells.findIndex(c => /^(exercise|exercises|lift|lifts|movement|movements)$/i.test(String(c).trim()));
+        // A Day column left of the exercise names (sheet-preview item 9b): its label starts each day.
+        let dc = cells.findIndex(c => /^(day|days|day\s*#|session|sessions)$/i.test(String(c).trim()));
+        if (ex < 0 && dc === 0 && wcols[0].ci > 1) ex = 1;
         if (ex < 0 && wcols[0].ci > 0) ex = 0;
-        if (ex >= 0) across = { hi: i, ex, weeks: wcols, guessed: false };
+        if (!(dc >= 0 && dc < ex)) dc = -1;
+        if (ex >= 0) across = { hi: i, ex, dc, weeks: wcols, guessed: false };
       }
     }
     if (!across) {
@@ -18945,6 +19060,9 @@ function parseProgramSheet(text, opts) {
     lines.slice(across.hi + 1).forEach(line => {
       const c = _sheetCells(line, delim);
       const name = String(c[across.ex] || '').trim();
+      // The Day column's label (on a day's first row, blanks under it as a merged cell pastes): a new day from here.
+      const dayLab = across.dc >= 0 ? String(c[across.dc] || '').trim().replace(/[:\s]+$/, '') : '';
+      if (dayLab) dayName = /^\d+$/.test(dayLab) ? 'Day ' + dayLab : dayLab;
       const cellsOf = across.weeks.map(w => ({ n: w.n, t: String(c[w.ci] || '').trim() }));
       const filled = cellsOf.filter(x => x.t);
       // A "Notes" row isn't an exercise: left out, and the preview says so (REV-C03).

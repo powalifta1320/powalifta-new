@@ -506,6 +506,17 @@
     var userType = userTypeOf(choice.role);
     var name = cleanName(choice.name);
     await DB.finishSocialSignup(userType, name);
+    // The funnel (track.js): once per account, plain labels only (never the name or email). Waits at most 350 ms for the
+    // send, since go() navigates. A missing track.js changes nothing.
+    try {
+      if (window.powaTrackOnce && user && user.id) {
+        var prov = String((ident && ident.provider) || '').toLowerCase();
+        var tp = { role: userType === 'coach' ? 'coach' : 'lifter' };
+        if (userType !== 'coach') tp.kind = choice.role === 'athlete' ? 'coached' : 'solo';
+        if (prov === 'apple' || prov === 'google') tp.method = prov;
+        await new Promise(function (res) { if (!window.powaTrackOnce('Signup completed', 'user:' + user.id, tp, { callback: res })) res(); });
+      }
+    } catch (e) {}
     var linked = false;
     if (userType === 'athlete' && choice.role === 'athlete' && choice.code) {
       try { await DB.claimInviteCode(choice.code); linked = true; }

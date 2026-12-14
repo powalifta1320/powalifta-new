@@ -47,6 +47,7 @@
 <link rel="stylesheet" href="coach-glass.css"><!-- THE GLASS LOOK on the coach's phone (27 Nov): the lifter app's glass, dark theme only, never the laptop desk (last on purpose: a skin over coach-app.css) -->
 <script>/* Plausible counts a page by its path (utm_ tags kept): never its query or hash, which carry reset, sign-in and email tokens; an invite link counts as /j/ (sweep 2026-10-28 #13) */window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)};plausible('pageview',{u:location.origin+location.pathname.replace(/^\/j\/[^/]+/,'/j/')+(location.search.match(/[?&]utm_[a-z]+=[^&#]*/g)||[]).join('').replace(/^&/,'?')})</script><script defer data-domain="powalifta.com" src="https://plausible.io/js/script.manual.js"></script>
 <script defer src="error-log.js"></script>
+<script defer src="track.js"></script><!-- the funnel milestones (track.js); sends nothing in the app, a demo, or off powalifta.com -->
 </head>
 <body class="powa-app">
 
@@ -764,6 +765,9 @@ function renderCoachYou() {
         // D14: what a lifter keeps when they leave (row 110; not drawn before it, or while it is being read).
         leaverReady() ? { id: 'youLeaver', label: 'When a lifter leaves', value: leaverSettingText(_leaver.keep), icon: svg('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>'), tint: 'gray',
           onClick: (row, v) => openLeaverSheet((k) => { if (v) v.textContent = leaverSettingText(k); }) } : null,
+        // D30: Show me in Find a coach (app.js openDirectorySheet; profiles.directory_listed, row 107).
+        typeof openDirectorySheet === 'function' ? { id: 'youDirectory', label: 'Show me in Find a coach', value: user.directoryListed ? 'On' : 'Off', icon: svg('<circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/>'), tint: 'gray',
+          onClick: (row, v) => openDirectorySheet((on) => { if (v) v.textContent = on ? 'On' : 'Off'; }) } : null,
         inShell ? null : { label: 'Marketplace listings', onClick: go('marketplace') },
         // A brand-new coach has the invite as the red above: the row would say it twice.
         fresh ? null : Object.assign({ label: 'Invite a lifter', onClick: () => openInviteModal() }, rowIcon('Invite an athlete'))
@@ -3994,7 +3998,7 @@ function openNextBlockSheet(progId, athleteId) {
     sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, (programHasTraining(prog) ? '"' + (prog.name || 'This block') + '" is kept as a past block, with everything they logged. ' : '') + 'Start the next one from:'));
     const go = (fn) => () => { close(); setTimeout(fn, 230); };
     sheet.appendChild(uiList([
-      uiRow({ title: 'The same block, heavier', sub: 'Every week again: main lifts +' + (lbs ? '5 lb' : '2.5 kg') + ' (or +2.5% on % sets). Named "' + nextName + '".', chevron: true, onClick: go(async () => {
+      uiRow({ title: 'The same block, heavier', sub: 'Every week again: main lifts +' + (lbs ? '5 lbs' : '2.5 kg') + ' (or +2.5% on % sets). Named "' + nextName + '".', chevron: true, onClick: go(async () => {
         await startSameBlockHeavier(progId, athleteId);
         activeWeekIdx = 0;
         toast('"' + nextName + '" is ready');
@@ -4032,7 +4036,7 @@ function buildProgramGrid(prog, athleteId, opts) {
   const deskLook = document.documentElement.classList.contains('desk');
   const wrap = el('div', { class: 'pg-grid-wrap' + (ro ? ' is-ro' : '') });
   const lbs = getUnit() === 'lbs';
-  const unitTag = lbs ? 'lb' : 'kg';
+  const unitTag = lbs ? 'lbs' : 'kg';
   const weeks = prog.weeks || [];
   // Rows: every day position, every exercise position any week has there.
   const rows = [];
@@ -4063,7 +4067,7 @@ function buildProgramGrid(prog, athleteId, opts) {
   const fillLbl = el('span', { class: 'pg-fill-lbl' }, 'Pick a cell, then fill the weeks after it:');
   tools.appendChild(fillLbl);
   const stepKg = lbs ? 5 * KG_PER_LB : 2.5;
-  [['same', 'Same'], ['kg1', '+' + (lbs ? '5 lb' : '2.5 kg') + ' a week'], ['kg2', '+' + (lbs ? '10 lb' : '5 kg') + ' a week'], ['rpe', '+0.5 RPE a week'], ['pct', '+2.5% a week']].forEach(([k, t]) => {
+  [['same', 'Same'], ['kg1', '+' + (lbs ? '5 lbs' : '2.5 kg') + ' a week'], ['kg2', '+' + (lbs ? '10 lbs' : '5 kg') + ' a week'], ['rpe', '+0.5 RPE a week'], ['pct', '+2.5% a week']].forEach(([k, t]) => {
     const b = el('button', { class: 'pg-fill-btn', type: 'button', 'data-fill': k }, t);
     b.addEventListener('mousedown', (e) => e.preventDefault());   // keep the cell focused
     b.addEventListener('click', () => fillRight(k));
@@ -4142,7 +4146,7 @@ function buildProgramGrid(prog, athleteId, opts) {
     const proto = rows[r].proto;
     const base = _gridParse(src.value.trim(), athleteId, proto ? proto.lift : '', prog);
     if (!base || !base.length) { toast('That cell has no sets to fill from'); return; }
-    if (kind === 'pct' && !base.some(x => x.pct != null)) { toast('That cell has no % in it. Try +' + (lbs ? '5 lb' : '2.5 kg') + ' a week'); return; }
+    if (kind === 'pct' && !base.some(x => x.pct != null)) { toast('That cell has no % in it. Try +' + (lbs ? '5 lbs' : '2.5 kg') + ' a week'); return; }
     if (kind === 'rpe' && !base.some(x => x.rpe != null)) { toast('That cell has no RPE in it'); return; }
     const maxKg = proto && MAIN_LIFTS.includes(proto.lift) ? programMaxKg(prog, athleteId, proto.lift) : 0;
     const group = [];
@@ -4286,7 +4290,7 @@ function buildProgramGrid(prog, athleteId, opts) {
     footCells[L] = weeks.map(() => { const td = el('td'); fr.appendChild(td); return td; });
     tfoot.appendChild(fr);
   });
-  const ton = (kg) => { const v = kgToDisplay(kg); return v >= 1000 ? (Math.round(v / 100) / 10) + (lbs ? 'k lb' : ' t') : Math.round(v) + ' ' + unitTag; };
+  const ton = (kg) => { const v = kgToDisplay(kg); return v >= 1000 ? (Math.round(v / 100) / 10) + (lbs ? 'k lbs' : ' t') : Math.round(v) + ' ' + unitTag; };
   const paintFoot = () => {
     const p = ro ? prog : Store.get().programs.find(x => x.id === prog.id);
     (p ? p.weeks : []).forEach((w, wi) => {
@@ -4339,7 +4343,7 @@ function buildProgramGrid(prog, athleteId, opts) {
 // typed text.
 function _gridCellHtml(ex) {
   if (!ex || !(ex.sets || []).length) return '<span class="pg-none">–</span>';
-  const unitTag = getUnit() === 'lbs' ? 'lb' : 'kg';
+  const unitTag = getUnit() === 'lbs' ? 'lbs' : 'kg';
   const plan = ex.sets.map(s => Object.assign({}, s, { weight: planWeight(s), reps: s.plannedReps || s.reps }));
   return groupSets(plan).map(b => {
     let t = b.count + '×' + b.reps;
@@ -5585,7 +5589,7 @@ function openTemplateReview(tpl, ids, opts) {
       });
       if (!(ai && fallback === 'keep') && r.changes.length > 8) lines.appendChild(el('p', { class: 'rb-line is-quiet' }, 'and ' + (r.changes.length - 8) + ' more exercises the same way'));
       card.appendChild(lines);
-      const ml = ['squat', 'bench', 'deadlift'].filter(l => r.max[l] > 0).map(l => l.charAt(0).toUpperCase() + l.slice(1) + ' ' + formatWeight(Math.round(r.max[l])));
+      const ml = ['squat', 'bench', 'deadlift'].filter(l => r.max[l] > 0).map(l => l.charAt(0).toUpperCase() + l.slice(1) + ' ' + formatE1rm(r.max[l]));
       card.appendChild(el('p', { class: 'rb-note' }, (ml.length ? firstOf(r.athlete.name) + '\'s maxes: ' + ml.join(', ') : 'No maxes for ' + firstOf(r.athlete.name) + ' yet: % sets go by RPE until there is one') + (r.hasProg ? '. Replaces the current block; anything logged in it is kept in past blocks.' : '')));
       const warn = (t) => { const x = el('p', { class: 'rb-warn tf-warn' }); x.appendChild(el('i', { class: 'rb-wdot', 'aria-hidden': 'true' })); x.appendChild(el('span', {}, t)); card.appendChild(x); };
       // Over their max: one line per exercise, its heaviest load (weeks listed), so it reads, not a wall.

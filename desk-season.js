@@ -443,7 +443,7 @@ function dsChipEdit(team, mb, W, wi, col, c, chip) {
   var unitLb = mb.unit === 'lbs' || mb.unit === 'lb';
   var v = chip.querySelector('.ds-lchip-v');
   if (!v) return;
-  var inp = el('input', { type: 'text', inputmode: 'decimal', class: 'ds-lchip-in', 'aria-label': _dkFirst(mb.name) + '’s ' + col.label + ' load in ' + (unitLb ? 'lb' : 'kg') });
+  var inp = el('input', { type: 'text', inputmode: 'decimal', class: 'ds-lchip-in', 'aria-label': _dkFirst(mb.name) + '’s ' + col.label + ' load in ' + (unitLb ? 'lbs' : 'kg') });
   var cur = Number(c.kg) || 0;
   inp.value = cur > 0 ? String(unitLb ? Math.round(cur / KG_PER_LB * 10) / 10 : _num(cur)) : '';
   v.replaceWith(inp);
@@ -1688,7 +1688,7 @@ function dsBlockEnd(r, prog) {
     nx.appendChild(el('p', { class: 'ds-end-sub' }, (nm ? nm + ' ' : '') + 'Nothing is written after week ' + ((prog.weeks[prog.weeks.length - 1] || {}).number || prog.weeks.length) + '.'));
   }
   acts.appendChild(dkBtn('Write the next block', { primary: !mw, cls: mw ? 'is-quiet' : '', onClick: function () { if (typeof openNextBlockSheet === 'function') openNextBlockSheet(prog.id, a.id); else openAthleteProgram(a.id); } }));
-  var heavier = dkBtn('The same block, heavier', { icon: DK_IC.spark, cls: mw ? 'is-quiet' : '', title: 'Every week again from ' + fmtDateShort(nextMon) + ', main lifts +' + (getUnit() === 'lbs' ? '5 lb' : '2.5 kg') + ' (or +2.5% on % sets). This block is kept as a past block' });
+  var heavier = dkBtn('The same block, heavier', { icon: DK_IC.spark, cls: mw ? 'is-quiet' : '', title: 'Every week again from ' + fmtDateShort(nextMon) + ', main lifts +' + (getUnit() === 'lbs' ? '5 lbs' : '2.5 kg') + ' (or +2.5% on % sets). This block is kept as a past block' });
   heavier.addEventListener('click', async function () {
     if (heavier.disabled || typeof startSameBlockHeavier !== 'function') return;
     heavier.disabled = true;

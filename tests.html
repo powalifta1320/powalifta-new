@@ -1319,6 +1319,14 @@ test('weight ranges: 140-145 kg, 70-75%, carried, progressed, capped', () => {
     setUnit('kg');
     eq(loadInputText({ weight: 140, weightHi: 145 }), '140-145'); eq(loadInputText({ weight: 140 }), '140');
     eq(loadInputText({ pct: 70, pctHi: 75, weight: 140 }, true), '70-75'); eq(loadInputText({ weight: 0 }), '');
+    eq(loggedLoadText({ completed: true, plannedWeight: 80, weight: 95, weightHi: 90 }), '95 kg (written 80–90 kg)', 'over the range: what was lifted, then the range as written, never 95–90');
+    eq(loggedLoadText({ completed: true, plannedWeight: 80, weight: 85, weightHi: 90 }), '85 kg (written 80–90 kg)', 'inside: not folded into 85–90');
+    eq(loggedLoadText({ completed: true, plannedWeight: 80, weight: 75, weightHi: 90 }), '75 kg (written 80–90 kg)');
+    eq(loggedLoadText({ weight: 80, weightHi: 90 }), '80–90 kg', 'not logged: the range as written');
+    eq(loggedLoadText({ completed: true, weight: 100 }), '100 kg', 'no range: the load');
+    eq(formatE1rm(80.4), '80 kg'); eq(formatE1rm(null), '–');
+    setUnit('lbs');
+    try { eq(formatE1rm(80), '176 lbs', 'an e1RM is rounded in the lifter\'s unit (it read 176.4 lbs when the kg were rounded first)'); eq(formatE1rm(56), String(Math.round(kgToDisplay(56))) + ' lbs', 'the same as the set toast\'s Math.round(kgToDisplay(kg))'); } finally { setUnit('kg'); }
     eq(weightRangeText(140, 145), '140–145 kg'); eq(weightRangeText(140, 0), '140 kg'); eq(weightRangeText(0, 145), '');
     eq(setLoadText({ pct: 70, pctHi: 75, weight: 140, weightHi: 150 }), '70–75% · 140–150 kg');
     eq(JSON.stringify(rxOf({ weight: 140, weightHi: 145, pct: null })), JSON.stringify({ weightHi: 145 }));
@@ -4362,7 +4370,7 @@ test('switch kit: the PRs an import makes', () => {
   const r = SK.planHistoryImport(csv, { athleteId: 'a1', unit: 'kg', existing, today: SK_TODAY });
   eq(r.prs.squat.prs, 2);           // 145 beats 140, 160 beats the 150 already there
   eq(r.prs.squat.newBest, true); eq(r.prs.squat.best.weight, 160); close(r.prs.squat.wasKg, calcE1RM(150, 5, 8), 0.01);
-  eq(r.prs.bench.prs, 0); eq(r.prs.bench.newBest, true); eq(r.prs.deadlift, undefined); eq(r.prs.total, 2);
+  eq(r.prs.bench.prs, 0); eq(r.prs.bench.newBest, false, 'a lift with no history: its first estimate is not a "New best" (e1rmMoment)'); eq(r.prs.deadlift, undefined); eq(r.prs.total, 2);
 });
 test('switch kit: a past block laid out like a program', () => {
   const block = ['Week 1', 'Day 1', 'Squat 3x5 @7 160kg', 'Bench 4x6 @7 100kg', 'Day 2', 'Deadlift 3x3 @8 200kg', 'Week 2', 'Day 1', 'Squat 3x5 @8 165kg'].join('\n');
@@ -12265,7 +12273,11 @@ group('the meet on the weigh-in (app.js meetWeighLine)');
     eq(L({ days: 56, cls: 83, bw: 89, slope: -0.8 }).verdict, 'on pace', 'eight weeks, 6 over, losing 0.8: the trend gets there');
   });
   test('pounds: the gap and the pace in pounds, the class by its kg name; nothing to say without a class, a weigh-in or a date', () => {
-    eq(meetWeighLine({ days: 23, cls: 83, bw: 84.6, slope: 0, unit: 'lbs' }).text, 'Meet in 23 days · 3.5 lbs over 83 kg · 1.1 lbs a week gets there');
+    eq(meetWeighLine({ days: 23, cls: 83, bw: 84.6, slope: 0, unit: 'lbs' }).text, 'Meet in 23 days · 3.5 lbs over the 83 kg class · 1.1 lbs a week gets there');
+    // One sentence on every screen (walk 4): a class keeps its kg name, a pounds account's gap says so.
+    eq(weightClassLine(80, 'male'), '3.0 kg under 83 kg');
+    setUnit('lbs');
+    try { eq(weightClassLine(80, 'male'), '6.6 lbs under the 83 kg class'); } finally { setUnit('kg'); }
     eq(L({ days: 23, cls: 0, bw: 84 }), null); eq(L({ days: 23, cls: 83, bw: 0 }), null); eq(L({ days: null, cls: 83, bw: 84 }), null);
   });
   test('a trend needs a week: at least 4 weigh-ins over 7 mornings (two a day apart are water)', () => {
@@ -13598,6 +13610,34 @@ group('the spreadsheets coaches have, pasted (parseProgramSheet, WIDE-C02)');
     const d = P('Exercise\tWeek 1\tWeek 2\nMonday\t\t\nSquat\t3x5\t3x5\nHeavy day\t\t\nBench\t3x5\t3x5\nLower:\t\t\nRDL\t3x8\t3x8');
     eq(d.weeks[0].days.map(x => x.name).join(','), 'Monday,Heavy day,Lower');
   });
+  test('9a: a week cell of words only is never a set: the words stay as the note, the cell is listed as not read', () => {
+    const r = P('Exercise\tWeek 1\tWeek 2\nSquat\t3x5 @7\theavy\nBench\t4x5\tsee notes\nRow\t3x10\t<b>x</b>');
+    const all = []; r.weeks.forEach(w => w.days.forEach(d => d.exercises.forEach(e => e.sets.forEach(s => all.push(s)))));
+    assert(!all.some(s => !(Number(s.reps) > 0)), 'no set with 0 reps: ' + all.filter(s => !(s.reps > 0)).length);
+    eq(r.weeks[0].days[0].exercises[0].sets.length, 3, 'week 1 squat read as before');
+    const sq2 = r.weeks[1].days[0].exercises[0];
+    eq(sq2.lift, 'squat'); eq(sq2.sets.length, 0); assert(/heavy/.test(sq2.note), sq2.note);
+    const un = r.unsure.filter(u => u.unread);
+    eq(un.length, 3, JSON.stringify(r.unsure));
+    eq(un[0].week, 2); eq(un[0].exercise, 0); assert(/heavy/.test(un[0].text));
+    eq(r.stats.sets, 3 + 4 + 3, 'only the written sets count');
+    // A cell with numbers is untouched (AMRAP keeps its own doubt path; @8 alone keeps its RPE).
+    const k = P('Exercise\tWeek 1\tWeek 2\nSquat\t3x5\t1x5 @8');
+    eq(k.unsure.length, 0); eq(k.weeks[1].days[0].exercises[0].sets[0].rpe, 8);
+  });
+  test('9b: a Day column left of the exercise names splits the days (labels on a day\'s first row, blanks under)', () => {
+    const want = 'W1:Day 1=Competition squat 3x5+Competition bench 4x5|Day 2=Competition deadlift 3x3+Row 3x10 / W2:Day 1=Competition squat 3x5+Competition bench 4x5|Day 2=Competition deadlift 3x3+Row 3x10';
+    const r = P('Day\tExercise\tWeek 1\tWeek 2\nDay 1\tSquat\t3x5 @7\t3x5 @8\n\tBench\t4x5\t4x5\nDay 2\tDeadlift\t3x3\t3x3\n\tRow\t3x10\t3x10');
+    eq(shape(r), want); eq(r.warnings.length, 0, r.warnings.join(' | '));
+    // Numbers as labels, an unnamed exercise heading, a label alone on its row, and a CSV.
+    eq(shape(P('Day\t\tWeek 1\tWeek 2\n1\tSquat\t3x5\t3x5\n\tBench\t4x5\t4x5\n2\t\t\t\n\tDeadlift\t3x3\t3x3\n\tRow\t3x10\t3x10')), want);
+    eq(shape(P('Session,Exercise,Week 1,Week 2\nDay 1,Squat,3x5,3x5\n,Bench,4x5,4x5\nDay 2,Deadlift,3x3,3x3\n,Row,3x10,3x10')), want);
+    // The page's own Day-column lift (sheet-preview-core) gives the same days.
+    const C = window.SheetPreviewCore;
+    if (C) { const s = C.liftDayColumn(C.fromText('Day\tExercise\tWeek 1\tWeek 2\nDay 1\tSquat\t3x5 @7\t3x5 @8\n\tBench\t4x5\t4x5\nDay 2\tDeadlift\t3x3\t3x3\n\tRow\t3x10\t3x10').source).source; eq(shape(C.read(s, {}).parsed), want); }
+    // A Day column to the RIGHT of the names is not a day column (unchanged).
+    eq(P('Exercise\tWeek 1\tWeek 2\tDay\nSquat\t3x5\t3x5\t1').weeks[0].days.length, 1);
+  });
   test('REV-C04: a semicolon CSV with decimal commas (a German Excel export)', () => {
     const r = P('Exercise;Week 1;Week 2;Week 3\nTag 1;;;\nKniebeuge squat;3x5 72,5%;3x5 75%;3x4 77,5%\nBench;4x5 @7,5;4x5 @8;4x4 @8,5\nDeadlift;3x3 142,5kg;3x3 145kg;2x3 150kg');
     eq(r.layout, 'weeks-across'); eq(r.stats.weeks, 3);
@@ -13790,6 +13830,21 @@ group('a session, as they lifted it (sessionReview, WIDE-C15)');
     eq(sessionSetDiffs(done({ plannedWeight: 150, weight: 155, actualRpe: 8 }))[0].text, '+5 kg heavier');
     eq(sessionSetDiffs(done({ weight: 155, weightHi: 150, plannedWeight: 140, actualRpe: 8 }))[0].text, '+5 kg heavier', 'over the top of a range counts from its top');
     eq(sessionSetDiffs(done({ weight: 145, weightHi: 150, actualRpe: 8 })).length, 0, 'inside a range: nothing');
+    // loadOffPlan: one rule for a load off the written one (walk 4 F1)
+    eq(loadOffPlan(95, 80, 90), 5, 'above a range: from its top');
+    eq(loadOffPlan(75, 80, 90), -5, 'below a range: from its bottom');
+    eq(loadOffPlan(85, 80, 90), 0, 'inside a range: as written');
+    eq(loadOffPlan(90, 80, 90), 0, 'on the top end: as written');
+    eq(loadOffPlan(105, 100), 5, 'a single load, above');
+    eq(loadOffPlan(95, 100, null), -5, 'a single load, below');
+    eq(loadOffPlan(95, 0, 0), 0, 'no load written: nothing to compare');
+    eq(loadOffPlan(0, 100, 110), 0, 'no load logged: nothing');
+    eq(loadOffPlan(95, 100, 90), -5, 'a top under the bottom is no range');
+    // The row the coach saw: written 80-90, lifted 95 (stored weight 95, weightHi 90, plannedWeight 80): +5 in words too.
+    eq(sessionSetDiffs(done({ plannedWeight: 80, weight: 95, weightHi: 90, actualRpe: 8 }))[0].text, '+5 kg heavier', 'the stored over-range set');
+    setUnit('lbs');
+    try { eq(sessionSetDiffs(done({ plannedWeight: 90.72, weight: 104.33, weightHi: 99.79, actualRpe: 8 }))[0].text, '+10 lbs heavier', 'lbs: from the top of the range'); }
+    finally { setUnit('kg'); }
     eq(sessionSetDiffs(done({ actualRpe: 7.5 })).length, 0, 'half a point easier: nothing');
     eq(sessionSetDiffs(done({ actualRpe: 6.5 }))[0].text, 'RPE 1.5 under');
     eq(sessionSetDiffs(done({ rir: true, rpe: 8, actualRpe: 9 }))[0].text, '1 rep closer to failure');
