@@ -12218,17 +12218,17 @@ async function leaveMyCoach(coachName) {
   if (!user.coachId) return;
   if (window._demoMode) { toast('Preview only in demo mode'); return; }
   // WALK2-N4: asked in the app's own sheet (it was the browser's confirm()), in the same words.
-  const words = 'You keep your training, and the program they wrote stays as your own copy. ' +
-                'They stop seeing your training. You\'ll need a new invite code to rejoin a coach.';
+  // D14: the words follow the coach's choice (coach.leaverKeepsProgram; unset before row 110 = today's words).
+  const coach = (Store.get().coaches || []).find(c => c.id === user.coachId) || { name: coachName };
+  const words = leaveCoachWords(coach);
   if (!(await uiAskDanger('Leave ' + coachName + '?', words, 'Leave ' + coachName))) return;
   try {
     await DB.updateProfile(user.id, { coach_id: null });
     user.coachId = null;
     window._user = user;
-    // As the server does (trg_programs_release_on_coach_change, TRUTH-13): their program becomes your own copy.
-    Store.update(s => {
-      (s.programs || []).forEach(p => { if (p.athleteId === user.id && p.coachId && p.coachId !== user.id) p.coachId = user.id; });
-    });
+    // As the server does (trg_programs_release_on_coach_change, TRUTH-13): their program becomes your own copy,
+    // or leaves when the coach chose "don't keep" (D14).
+    Store.update(s => leaveCoachLocal(s, user.id, coach));
     toast('You left ' + coachName);
     _applyCoachShape();   // the bar and the sidebar say Program (and Coach goes under You as Find a coach) without a reload
     renderCoach();
