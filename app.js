@@ -9155,9 +9155,12 @@ function weightClassLine(bwKg, sex) {
   if (!wc) return '';
   const u = unitLabel();
   const g = (kg) => (Math.round(kgToDisplay(kg) * 10) / 10).toFixed(1);
-  const over = wc.toCutKg != null && wc.toCutKg > 0.05 && wc.toCutKg <= 3 ? g(wc.toCutKg) + ' ' + u + ' over ' + wc.belowLimit + ' kg' : '';
+  // A class is named in kg whatever the lifter's unit: on a pounds account the gap says so ("7.0 lbs under the 83 kg class"),
+  // so a lbs figure is never read against a bare "83 kg" (14 Dec 2026, walk 4); the same words as meetWeighLine's.
+  const lbsAcct = getUnit() === 'lbs', cn = (kg) => lbsAcct ? 'the ' + kg + ' kg class' : kg + ' kg';
+  const over = wc.toCutKg != null && wc.toCutKg > 0.05 && wc.toCutKg <= 3 ? g(wc.toCutKg) + ' ' + u + ' over ' + cn(wc.belowLimit) : '';
   if (wc.isTop) return (over ? over + ' · top' : 'Top') + ' class (' + wc.belowLimit + ' kg+)';
-  const under = wc.toCeiling < 0.05 ? 'right on ' + wc.limit + ' kg' : g(wc.toCeiling) + (over ? '' : ' ' + u) + ' under ' + wc.limit + ' kg';
+  const under = wc.toCeiling < 0.05 ? 'right on ' + (lbsAcct ? 'the ' + wc.limit + ' kg limit' : wc.limit + ' kg') : g(wc.toCeiling) + (over ? '' : ' ' + u) + ' under ' + cn(wc.limit);
   return over ? over + ' · ' + under : under.charAt(0).toUpperCase() + under.slice(1);
 }
 
@@ -16314,7 +16317,7 @@ function meetWeighLine(o) {
   if (!(cls > 0) || !(bw > 0) || days == null) return null;
   const lbs = o.unit === 'lbs', u = lbs ? 'lbs' : 'kg';
   const disp = (kg) => (Math.round((lbs ? kg / KG_PER_LB : kg) * 10) / 10).toFixed(1);
-  const clsTxt = String(Math.round(cls * 10) / 10) + (lbs ? ' kg' : '');   // a class keeps its kg name
+  const clsTxt = lbs ? 'the ' + String(Math.round(cls * 10) / 10) + ' kg class' : String(Math.round(cls * 10) / 10);   // a class keeps its kg name
   const over = Math.round((bw - cls) * 10) / 10;
   const meet = days === 0 ? 'Meet today' : days === 1 ? 'Meet tomorrow' : 'Meet in ' + days + ' days';
   const p = cutPace({ over, gap: bw - cls, days, slope: o.slope });

@@ -12270,7 +12270,11 @@ group('the meet on the weigh-in (app.js meetWeighLine)');
     eq(L({ days: 56, cls: 83, bw: 89, slope: -0.8 }).verdict, 'on pace', 'eight weeks, 6 over, losing 0.8: the trend gets there');
   });
   test('pounds: the gap and the pace in pounds, the class by its kg name; nothing to say without a class, a weigh-in or a date', () => {
-    eq(meetWeighLine({ days: 23, cls: 83, bw: 84.6, slope: 0, unit: 'lbs' }).text, 'Meet in 23 days · 3.5 lbs over 83 kg · 1.1 lbs a week gets there');
+    eq(meetWeighLine({ days: 23, cls: 83, bw: 84.6, slope: 0, unit: 'lbs' }).text, 'Meet in 23 days · 3.5 lbs over the 83 kg class · 1.1 lbs a week gets there');
+    // One sentence on every screen (walk 4): a class keeps its kg name, a pounds account's gap says so.
+    eq(weightClassLine(80, 'male'), '3.0 kg under 83 kg');
+    setUnit('lbs');
+    try { eq(weightClassLine(80, 'male'), '6.6 lbs under the 83 kg class'); } finally { setUnit('kg'); }
     eq(L({ days: 23, cls: 0, bw: 84 }), null); eq(L({ days: 23, cls: 83, bw: 0 }), null); eq(L({ days: null, cls: 83, bw: 84 }), null);
   });
   test('a trend needs a week: at least 4 weigh-ins over 7 mornings (two a day apart are water)', () => {
