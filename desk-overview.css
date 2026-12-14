@@ -20,7 +20,7 @@ html.desk[data-theme="light"] .ov {
   --ov-pain: #b4235a; --ov-warn: #b4410c; --ov-bw: #036f9c; --ov-meet: #8a5a00; --ov-msg: #0f7d47; --ov-write: #2c53c4; --ov-ok: #0f7d47;
   --ov-sq: #0b6f99; --ov-bp: #6a4fd6; --ov-dl: #8a5a00;
 }
-@media (max-width: 1360px) { html.desk .ov { --ov-side: 300px; --ov-gap: 24px; } }
+@media (max-width: 1360px) { html.desk .ov { --ov-side: 320px; --ov-gap: 24px; } }
 html.desk .ov [data-lift="squat"] { color: var(--ov-sq); }
 html.desk .ov [data-lift="bench"] { color: var(--ov-bp); }
 html.desk .ov [data-lift="deadlift"] { color: var(--ov-dl); }
