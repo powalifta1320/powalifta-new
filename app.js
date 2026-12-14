@@ -164,6 +164,14 @@ window.coachSessionCards = coachSessionCards;
 function _sesDate(s) { return String((s && s.completedAt) || '').slice(0, 10); }
 function _sesTouched(s) { return !!(s && (s.completed || s.skipped || s.missed)); }
 function _sesKg(v) { return _num(kgToDisplay(v)); }
+// One rule for "how far off the written load" (14 Dec 2026, walk 4 F1): a load range counts from its top for a set above
+// it and from its bottom for a set under it; inside the range, or no load written, it is 0 (as written). Signed kg,
+// pure; every screen that says "+5 heavier" goes through it (the session review, the laptop's Set by set column).
+function loadOffPlan(kg, lo, hi) {
+  kg = Number(kg) || 0; lo = Number(lo) || 0; hi = Number(hi) > lo ? Number(hi) : lo;
+  if (!(kg > 0) || !(lo > 0)) return 0;
+  return kg > hi ? kg - hi : kg < lo ? kg - lo : 0;
+}
 // What went differently from the plan on one set, as words: [{ k, text, tone }]. tone: 'off' (short, skipped, over,
 // missed), 'add' (added on the day, more reps), 'under' (easier than written), 'pr' (a PR attempt made).
 function sessionSetDiffs(s, opts) {
@@ -181,9 +189,9 @@ function sessionSetDiffs(s, opts) {
     if (pr > 0 && reps < pr) add('reps', (pr - reps) + (pr - reps === 1 ? ' rep short' : ' reps short'), 'off');
     else if (pr > 0 && reps > pr) add('reps', (reps - pr) + (reps - pr === 1 ? ' more rep' : ' more reps'), 'add');
     // The load against the plan's (a range counts from its nearer end); a swapped lift moved its load on purpose.
-    const pw = Number(planWeight(s)) || 0, hi = Number(s.weightHi) > pw ? Number(s.weightHi) : pw, kg = Number(s.weight) || 0;
+    const pw = Number(planWeight(s)) || 0, kg = Number(s.weight) || 0;
     if (!(opts && opts.swapped) && pw > 0 && kg > 0) {
-      const d = kg > hi ? kg - hi : kg < pw ? kg - pw : 0;
+      const d = loadOffPlan(kg, pw, s.weightHi);
       if (Math.abs(d) >= 0.5) add('load', (d > 0 ? '+' : '−') + _sesKg(Math.abs(d)) + ' ' + unitLabel() + (d > 0 ? ' heavier' : ' lighter'), d > 0 ? 'add' : 'under');
     }
   }
@@ -372,7 +380,7 @@ function reasonSessionDate(x) {
   const d = String(x.date || '').slice(0, 10);
   return /^(overshoot|first|note)$/.test(x.type) && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
 }
-Object.assign(window, { sessionSetDiffs, sessionReview, sessionSummaryText, sessionRxText, sessionDoneText, sessionList, sessionReviewFor, sessionListFor, reasonSessionDate });
+Object.assign(window, { loadOffPlan, sessionSetDiffs, sessionReview, sessionSummaryText, sessionRxText, sessionDoneText, sessionList, sessionReviewFor, sessionListFor, reasonSessionDate });
 // Tell the lifter the coach said something on a session (the reply used to be silent, though the notification
 // switch promises "Get a ping when your coach replies"). Fire and forget, never in the demo. → true when sent.
 function pushLifterCoachComment(coach, athleteId, date, comment) {

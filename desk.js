@@ -3376,7 +3376,7 @@ function dkWsWeek(r) {
       if (row.logged) {
         var pw = Number(row.target.weight) || 0;
         // Lifted as written (load, reps, every set, RPE on target): a check, the sets in the tooltip.
-        var asWritten = !row.swap && !row.logged.skipped && pw > 0 && Math.abs((row.logged.weight || 0) - pw) < 0.5 && String(row.logged.reps) === String(row.target.reps) &&
+        var asWritten = !row.swap && !row.logged.skipped && pw > 0 && Math.abs(loadOffPlan(row.logged.weight || 0, pw, row.target.weightHi)) < 0.5 && String(row.logged.reps) === String(row.target.reps) &&
           row.logged.n >= row.logged.of && (row.delta == null || _dkGapCls(row.delta) === 'on');
         if (asWritten) {
           var aw0 = el('span', { class: 'dk-sx-ok', html: DK_IC.check }, el('span', {}, 'As written'));
@@ -3385,8 +3385,8 @@ function dkWsWeek(r) {
         } else got.appendChild(dkLoggedRich(row.logged));
         // A swap moved the load to the variant's at the same effort: a close grip 105 against a bench 115 isn't "−10"
         // (the RPE against what was written is the comparison), so no load difference is said for it.
-        if (!row.swap && !row.logged.skipped && pw > 0 && row.logged.weight > 0 && Math.abs(row.logged.weight - pw) >= 0.5) {
-          var dl = row.logged.weight - pw;
+        var dl = !row.swap && !row.logged.skipped && pw > 0 && row.logged.weight > 0 ? loadOffPlan(row.logged.weight, pw, row.target.weightHi) : 0;
+        if (Math.abs(dl) >= 0.5) {
           got.appendChild(el('span', { class: 'dk-sx-ld' }, (dl > 0 ? '+' : '−') + _num(kgToDisplay(Math.abs(dl)))));
         }
         var tn = _dkGapCls(row.delta);

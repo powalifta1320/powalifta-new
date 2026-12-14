@@ -13790,6 +13790,21 @@ group('a session, as they lifted it (sessionReview, WIDE-C15)');
     eq(sessionSetDiffs(done({ plannedWeight: 150, weight: 155, actualRpe: 8 }))[0].text, '+5 kg heavier');
     eq(sessionSetDiffs(done({ weight: 155, weightHi: 150, plannedWeight: 140, actualRpe: 8 }))[0].text, '+5 kg heavier', 'over the top of a range counts from its top');
     eq(sessionSetDiffs(done({ weight: 145, weightHi: 150, actualRpe: 8 })).length, 0, 'inside a range: nothing');
+    // loadOffPlan: one rule for a load off the written one (walk 4 F1)
+    eq(loadOffPlan(95, 80, 90), 5, 'above a range: from its top');
+    eq(loadOffPlan(75, 80, 90), -5, 'below a range: from its bottom');
+    eq(loadOffPlan(85, 80, 90), 0, 'inside a range: as written');
+    eq(loadOffPlan(90, 80, 90), 0, 'on the top end: as written');
+    eq(loadOffPlan(105, 100), 5, 'a single load, above');
+    eq(loadOffPlan(95, 100, null), -5, 'a single load, below');
+    eq(loadOffPlan(95, 0, 0), 0, 'no load written: nothing to compare');
+    eq(loadOffPlan(0, 100, 110), 0, 'no load logged: nothing');
+    eq(loadOffPlan(95, 100, 90), -5, 'a top under the bottom is no range');
+    // The row the coach saw: written 80-90, lifted 95 (stored weight 95, weightHi 90, plannedWeight 80): +5 in words too.
+    eq(sessionSetDiffs(done({ plannedWeight: 80, weight: 95, weightHi: 90, actualRpe: 8 }))[0].text, '+5 kg heavier', 'the stored over-range set');
+    setUnit('lbs');
+    try { eq(sessionSetDiffs(done({ plannedWeight: 90.72, weight: 104.33, weightHi: 99.79, actualRpe: 8 }))[0].text, '+10 lbs heavier', 'lbs: from the top of the range'); }
+    finally { setUnit('kg'); }
     eq(sessionSetDiffs(done({ actualRpe: 7.5 })).length, 0, 'half a point easier: nothing');
     eq(sessionSetDiffs(done({ actualRpe: 6.5 }))[0].text, 'RPE 1.5 under');
     eq(sessionSetDiffs(done({ rir: true, rpe: 8, actualRpe: 9 }))[0].text, '1 rep closer to failure');
