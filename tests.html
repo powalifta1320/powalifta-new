@@ -1319,6 +1319,11 @@ test('weight ranges: 140-145 kg, 70-75%, carried, progressed, capped', () => {
     setUnit('kg');
     eq(loadInputText({ weight: 140, weightHi: 145 }), '140-145'); eq(loadInputText({ weight: 140 }), '140');
     eq(loadInputText({ pct: 70, pctHi: 75, weight: 140 }, true), '70-75'); eq(loadInputText({ weight: 0 }), '');
+    eq(loggedLoadText({ completed: true, plannedWeight: 80, weight: 95, weightHi: 90 }), '95 kg (written 80–90 kg)', 'over the range: what was lifted, then the range as written, never 95–90');
+    eq(loggedLoadText({ completed: true, plannedWeight: 80, weight: 85, weightHi: 90 }), '85 kg (written 80–90 kg)', 'inside: not folded into 85–90');
+    eq(loggedLoadText({ completed: true, plannedWeight: 80, weight: 75, weightHi: 90 }), '75 kg (written 80–90 kg)');
+    eq(loggedLoadText({ weight: 80, weightHi: 90 }), '80–90 kg', 'not logged: the range as written');
+    eq(loggedLoadText({ completed: true, weight: 100 }), '100 kg', 'no range: the load');
     eq(weightRangeText(140, 145), '140–145 kg'); eq(weightRangeText(140, 0), '140 kg'); eq(weightRangeText(0, 145), '');
     eq(setLoadText({ pct: 70, pctHi: 75, weight: 140, weightHi: 150 }), '70–75% · 140–150 kg');
     eq(JSON.stringify(rxOf({ weight: 140, weightHi: 145, pct: null })), JSON.stringify({ weightHi: 145 }));

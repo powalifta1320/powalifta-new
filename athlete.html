@@ -1763,7 +1763,7 @@ function formatSetsSummary(sets, isCardio) {
     }
     // Unfilled weights (fresh marketplace programs) read as "4 × 5 reps" instead of "0kg × 5"
     const pctTxt = g.pct != null ? _num(g.pct) + (Number(g.pctHi) > Number(g.pct) ? '–' + _num(g.pctHi) : '') + '%' : '';
-    const wPart = g.weight > 0 ? loadToDisplay(g.weight) + (Number(g.weightHi) > Number(g.weight) ? '–' + loadToDisplay(g.weightHi) : '') + ' ' + unitLabel() + (pctTxt ? ' (' + pctTxt + ')' : '') + ' × ' + g.reps : (pctTxt ? pctTxt + ' × ' + g.reps : g.reps + ' reps');
+    const wPart = g.weight > 0 ? (g.completed && Number(g.weightHi) > 0 ? loggedLoadText(g) : loadToDisplay(g.weight) + (Number(g.weightHi) > Number(g.weight) ? '–' + loadToDisplay(g.weightHi) : '') + ' ' + unitLabel()) + (pctTxt ? ' (' + pctTxt + ')' : '') + ' × ' + g.reps : (pctTxt ? pctTxt + ' × ' + g.reps : g.reps + ' reps');
     return (g.count > 1 ? g.count + ' × ' : '') + wPart + rpePart;
   }).join('   ·   ');
 }

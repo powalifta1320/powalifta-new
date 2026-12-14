@@ -10724,6 +10724,17 @@ function weightRangeText(loKg, hiKg) {
   if (!(Number(loKg) > 0)) return '';
   return kgToDisplay(loKg) + (Number(hiKg) > Number(loKg) ? '–' + kgToDisplay(hiKg) : '') + ' ' + unitLabel();
 }
+// A logged set's load, said once (walk 4, 14 Dec): a set written as a range keeps the written bottom in plannedWeight and
+// the top in weightHi, and logging replaces `weight` with what was lifted, so weight..weightHi can be high-low (95-90) or
+// a lifted 85 folded into "85–90". Show what was lifted, then the range as written: "95 kg (written 80–90 kg)". A set
+// that is not logged, or has no range, reads as weightRangeText does.
+function loggedLoadText(s) {
+  if (!s) return '';
+  if (!s.completed || !(Number(s.weightHi) > 0)) return weightRangeText(s.weight, s.weightHi);
+  const lo = Number(planWeight(s)) || 0, hi = Number(s.weightHi);
+  if (!(hi > lo) || !(lo > 0)) return weightRangeText(s.weight, 0);
+  return weightRangeText(s.weight, 0) + ' (written ' + weightRangeText(lo, hi) + ')';
+}
 // The prescription fields a copy of a set must carry (only the ones it has), and its set fields
 // (tempo, pause, bands / chains, the coach's own columns: setFieldsOf).
 function rxOf(s) {

@@ -123,6 +123,20 @@ const toastText = (p) => p.evaluate(() => [...document.querySelectorAll('.toast'
   await p.context().close();
 }
 
+// ---------- R3: a logged set never reads high-low, and a lifted load is not folded into the written range ----------
+{
+  const p = await page('athlete.html?demo=1&solo=1', { phone: true });
+  const t = await p.evaluate(() => {
+    const L = (w, wi) => ({ completed: true, plannedWeight: 80, weight: w, weightHi: wi, reps: 5, rpe: 8 });
+    return { over: formatSetsSummary([L(95, 90), L(95, 90)]), inside: formatSetsSummary([L(85, 90), L(85, 90)]), open: formatSetsSummary([{ weight: 80, weightHi: 90, reps: 5, rpe: 8 }, { weight: 80, weightHi: 90, reps: 5, rpe: 8 }]) };
+  });
+  ok('R3 over the range: lifted load, then the range as written', t.over === '2 × 95 kg (written 80–90 kg) × 5 @ RPE 8', JSON.stringify(t));
+  ok('R3 inside the range: not folded into "85–90"', /^2 × 85 kg \(written 80–90 kg\)/.test(t.inside), JSON.stringify(t));
+  ok('R3 a set not logged still reads as its range', t.open === '2 × 80–90 kg × 5 @ RPE 8', JSON.stringify(t));
+  ok('R3 no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
 await b.close();
 console.log('\nwalk4-fixes: ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
