@@ -32,6 +32,7 @@
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="dash-fx.css">
 <link rel="stylesheet" href="ai-chat.css"><!-- AI assistant (ai-chat branch, localhost only) -->
+<link rel="stylesheet" href="retention.css"><!-- Archived lifters and the over-plan grace (retention.js) -->
 <link rel="stylesheet" href="desk.css"><!-- the laptop coach desk: html.desk only -->
 <link rel="stylesheet" href="desk-shell.css"><!-- the desk's shell, as the website advertises it (coach-preview/desk): the sidebar that opens under the pointer, the page's window in its place's colour; html.desk only -->
 <link rel="stylesheet" href="coach-ui.css"><!-- the coach side's new screens (coach-home.js): Home on the desk and the phone -->
@@ -417,6 +418,7 @@
 <script src="reuse-block.js"></script><!-- Reuse a block: give a good block to other lifters, scaled to their maxes (ReuseBlock; from Block DNA on the desk and the phone) -->
 <script src="progression.js"></script><!-- Progression rules: how next week moves, in the coach's words (ProgressionUI; Settings on the desk, You › Progression rules on the phone) -->
 <script src="clients.js"></script><!-- Clients + payments and the intake: the pure helpers (window.Clients) for the coach's clients page and a lifter's About -->
+<script src="retention.js"></script><!-- Archive a lifter (a read-only record, no seat), Archived on Lifters, invite back; 14 days of grace over the plan (PowaRetention) -->
 <script src="clients-ui.js"></script><!-- Clients: the screens (ClientsUI): the Clients page, a lifter's Client + About blocks, mark paid, packages, reminders -->
 <script src="coach-widget.js"></script><!-- The coach's Home Screen widgets: Need you, Next meet, Clients, Team week (CoachWidget.build over the Store; CoachWidget.sync, native only) -->
 <script src="career.js"></script><!-- Career: a lifter's lifelong record (careerEvents), read-only from their page: a sheet on the phone, a panel on the desk -->
@@ -603,6 +605,8 @@ function _coachReady() {
   }
   // Bring your spreadsheet (bring-your-spreadsheet.html): a program read before sign-up lands as a template, once.
   if (window.SheetHandoff) setTimeout(() => SheetHandoff.take({ save: importSaveTemplate, templates: () => (Store.get().programTemplates || []), user, demo: !!window._demoMode }), 1200);
+  // Retention (14 Dec): the over-plan grace told once, the Archived row filled in.
+  if (window.PowaRetention) setTimeout(() => PowaRetention.coachBoot(), 1500);
 }
 
 // =========================================================

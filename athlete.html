@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="dash-fx.css">
 <link rel="stylesheet" href="ai-chat.css"><!-- AI assistant (ai-chat branch, localhost only) -->
+<link rel="stylesheet" href="retention.css"><!-- a coach ended coaching / invited you back, once (retention.js) -->
 <link rel="stylesheet" href="challenges.css"><!-- COACH CHALLENGES: the coach's challenge at the top of Club (challenges.js) -->
 <link rel="stylesheet" href="notify.css"><!-- ALLOW NOTIFICATIONS: the card after a finished session (notify.js) -->
 <link rel="stylesheet" href="daily-check.css"><!-- MORNING CHECK: the once-a-day weigh-in + how you feel sheet (daily-check.js) -->
@@ -352,6 +353,7 @@
 <script src="health.js"></script>
 <script src="qr.js"></script>
 <script src="clubs.js"></script>
+<script src="retention.js"></script><!-- once: a coach ended coaching for now, or invited you back (PowaRetention.lifterBoot) -->
 <script src="lifter-program.js"></script><!-- PROGRAM BUILDER on a laptop (self-coached only): the coach desk's Programs editor, solo, in #pane-program (LifterProgram) -->
 <script src="challenges.js"></script><!-- COACH CHALLENGES: your coach's challenge at the top of Club and its board (window.Challenges) -->
 <script src="switch-kit.js"></script><!-- SWITCH KIT hook: export everything -->
@@ -617,6 +619,7 @@ bootstrap('athlete', () => {
   try { applyCoachBrand(user.coachId ? Store.get().coachBrand : null); } catch (e) {}
   // Apple Health (on this iPhone, when on): weigh-ins in, last night + heart rate, clashes asked.
   setTimeout(healthRefreshNow, 1500);
+  if (window.PowaRetention) setTimeout(() => PowaRetention.lifterBoot(), 2500);   // retention (14 Dec): coaching ended / invited back, once
   document.addEventListener('visibilitychange', () => { if (!document.hidden) healthRefreshNow(); });
 
   const setLbl = _setTabLabel;
