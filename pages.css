@@ -667,3 +667,39 @@ body.site .cp-apply-own { margin: 0; max-width: 34em; padding: 20px 24px; border
 @keyframes cpSentIn { from { opacity: 0.45; transform: translateY(6px); } }
 @media (prefers-reduced-motion: reduce) { body.site .cp-sent { animation: none; } }
 @media (max-width: 420px) { body.site .cp-lifts-row { grid-template-columns: repeat(3, minmax(0, 1fr)); } body.site .cp-unit { grid-column: 1 / -1; justify-self: start; } }
+
+/* ---------- POWALIFTA vs Google Sheets (vs-google-sheets.html, 14 Dec 2026). The text page's column; the pictures and
+   the table a little wider. On a phone the table's rows stack (each cell names its column), so the page never scrolls
+   sideways. No new colour: ink, hairlines, the one crimson action. */
+body.site .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+body.site .vs .s-prose + .s-steps { margin-top: 24px; }
+body.site .vs .s-steps + .vs-shots { margin-top: 48px; }
+body.site .vs > .vs-shots { max-width: 960px; display: grid; grid-template-columns: 260px minmax(0, 1fr); align-items: end; gap: 32px; }
+body.site .vs-shots figure { min-width: 0; }
+body.site .vs-shots img { display: block; width: 100%; height: auto; border-radius: 22px; box-shadow: var(--card-sh); background: var(--bg-1); }
+body.site .vs-desk img { border-radius: 12px; }
+body.site .vs-ph img { aspect-ratio: 393 / 852; }
+body.site .vs-desk img { aspect-ratio: 560 / 301; }
+body.site .vs-shots figcaption { margin-top: 12px; font-size: 15px; line-height: 1.45; color: var(--text-3); }
+body.site .vs .vs-shots + .s-prose { margin-top: 56px; }
+body.site .vs > .vs-table { max-width: 860px; }
+body.site .vs-table { width: 100%; margin-top: 20px; border-collapse: collapse; font-size: 16px; line-height: 1.45; color: var(--text-2); }
+body.site .vs-table :is(th, td) { border-bottom: 0; background: none !important; text-transform: none; letter-spacing: -0.006em; font-size: 16px; }
+body.site .vs-table thead th { padding: 0 16px 12px 0; font-size: 14px; font-weight: 650; text-align: left; color: var(--text-3); }
+body.site .vs-table tbody th { width: 22%; padding: 16px 16px 16px 0; font-size: 16px; font-weight: 700; text-align: left; vertical-align: top; color: var(--text); }
+body.site .vs-table td { width: 39%; padding: 16px 16px 16px 0; vertical-align: top; }
+body.site .vs-table td:last-child { color: var(--text); }
+body.site .vs-table tbody tr { border-top: 1px solid var(--hair); }
+body.site .vs-table tbody tr:last-child { border-bottom: 1px solid var(--hair); }
+body.site .vs-table + .s-prose { margin-top: 56px; }
+body.site .vs-fine { margin-top: 20px; font-size: 15px; color: var(--text-3); }
+@media (max-width: 759px) {
+  body.site .vs > .vs-shots { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  body.site .vs-ph { width: min(240px, 62vw); }
+  body.site .vs-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  body.site .vs-table, body.site .vs-table tbody, body.site .vs-table tr, body.site .vs-table th, body.site .vs-table td { display: block; width: auto; }
+  body.site .vs-table tbody tr { padding: 14px 0; }
+  body.site .vs-table tbody th { width: auto; padding: 0 0 8px; }
+  body.site .vs-table td { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; padding: 4px 0; }
+  body.site .vs-table td::before { content: attr(data-l); font-size: 14px; font-weight: 650; color: var(--text-3); }
+}
