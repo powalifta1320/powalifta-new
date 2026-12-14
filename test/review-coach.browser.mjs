@@ -241,9 +241,9 @@ await run('copy last week', async () => {
 });
 await run('apply rule', async () => {
   const p = await page('coach.html?demo=1');
-  const row = await p.evaluate(() => { const r = [...document.querySelectorAll('.cl-yl .cl-jr')].find(e => /Marcus/.test(e.innerText)); return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
+  const row = await p.evaluate(() => { const r = [...document.querySelectorAll('.cl-yl .ov-row')].find(e => /Marcus/.test(e.innerText)); return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
   ok('apply rule: the row says what it will write before the click', /Bench \d.* next week/.test(row), row);
-  await p.click('.cl-yl .cl-jr:has-text("Marcus") .cl-sbtn'); await p.waitForTimeout(1100);
+  await p.click('.cl-yl .ov-row:has-text("Marcus") .ov-fix'); await p.waitForTimeout(1100);
   const t = await toastText(p);
   ok('apply rule: the toast names the change, with Undo', /Bench week \d+: [\d.]+ → [\d.]+ kg/.test(t) && /Undo/.test(t), t);
   ok('apply rule: no page errors', !p.errs.length, p.errs.join(' | '));

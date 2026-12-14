@@ -13,7 +13,7 @@ html.desk .ov {
   /* status as a word in its colour, one per row (never a dot before it) */
   --ov-pain: #ff6f7d; --ov-warn: #ff9f45; --ov-bw: #6cb8ff; --ov-meet: #ffbf3c; --ov-msg: #34d982; --ov-write: #7da2ff; --ov-ok: #3fd99a;
   --ov-sq: #38c6ff; --ov-bp: #a98bff; --ov-dl: #ffbf3c;
-  --ov-row-h: 68px; --ov-side: 340px; --ov-gap: 32px;
+  --ov-row-h: 64px; --ov-side: 340px; --ov-gap: 32px;
 }
 html.desk[data-theme="light"] .ov {
   /* light: the darker shades, 4.5:1 or better on white and on the canvas; pain is a rose so it never reads as the crimson */
@@ -47,7 +47,8 @@ html.desk .ov :is(.ov-list, .ov-card) {
 
 /* ---------- Needs you: the tabs on the head's line, words with an ink underline ---------- */
 html.desk .ov .ov-need { display: flex; flex-direction: column; }
-html.desk .ov .ov-tabs { margin-left: auto; flex: none; display: flex; gap: 4px; padding: 0; border: 0; background: none; min-height: 32px; }
+html.desk .ov .cl-yl .ov-tabs { margin: 0 0 0 auto; flex: none; }
+html.desk .ov .ov-tabs { flex: none; display: flex; gap: 4px; padding: 0; border: 0; background: none; min-height: 32px; }
 html.desk .ov .ov-tabs .cl-tab { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border: 0; border-radius: 0; background: none; box-shadow: none;
   font: 500 var(--type-body, 15px)/1 var(--font-body); color: var(--text-3); cursor: pointer; }
 html.desk .ov .ov-tabs .cl-tab em { font-style: normal; font-size: var(--type-label, 13px); font-weight: 600; font-variant-numeric: tabular-nums; color: inherit; background: none; padding: 0; }

@@ -418,7 +418,7 @@ async function open(url, o = {}) {
   });
   await k.page.waitForTimeout(900);
   // Today's job lists put it under Answer, its button one word (coach-lifters.js shortLabel): Answer, where it said Reply.
-  const ans = k.page.locator('.cl-jr.k-answer:visible', { hasText: 'Knee felt off' }).locator('button', { hasText: /^\s*Answer( Lena)?\s*$/ }).first();
+  const ans = k.page.locator('.ov-row.k-answer:visible', { hasText: 'Knee felt off' }).locator('button', { hasText: /^\s*Answer( Lena)?\s*$/ }).first();
   ok(await ans.count() > 0, 'Lena\'s note is a job whose button says Answer (it said Reply and sent a message)');
   await ans.click();
   await k.page.waitForTimeout(1500);

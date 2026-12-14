@@ -4,7 +4,7 @@
 //      (WIDE-C01).
 //   2. the five spreadsheet layouts a coach pastes are read as written, a guess says so, and a sheet pasted into the
 //      grid opens Bring a block in with it read (WIDE-C02).
-//   3. Today's jobs (Do first, then Your list) are on the first screen at 1440x900 and 1280x720 (WIDE-C03).
+//   3. Overview's jobs (Needs you, one list since 14 Dec) are on the first screen at 1440x900 and 1280x720 (WIDE-C03).
 //   4. a new coach's first run: no promise to type a lifter in; step 3 opens a place to write the block now (WIDE-C05).
 //   5. the coach puts a planned day on a date of its week; Today's Still to come reads it (WIDE-C04).
 //   6. a one-click fix on Today says what it changed in the toast, with Undo (WIDE-C06).
@@ -142,12 +142,13 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   const p = await page('coach.html?demo=1', { w, h });
   const r = await p.evaluate((h) => {
     const top = (sel) => { const e = document.querySelector(sel); return e ? Math.round(e.getBoundingClientRect().top) : null; };
-    const rows = [...document.querySelectorAll('.cl-do > *, .cl-yl .cl-jr')].filter(e => e.getBoundingClientRect().bottom <= h).map(e => e.innerText.replace(/\s+/g, ' '));
+    const rows = [...document.querySelectorAll('.cl-yl .ov-row')].filter(e => e.getBoundingClientRect().bottom <= h).map(e => e.innerText.replace(/\s+/g, ' '));
     return { yl: top('.cl-yl'), team: top('.cl-team'), day: top('.dd-day'), rows };
   }, h);
   const seen = r.rows.join(' || ');
-  ok('C03 ' + w + 'x' + h + ': Your list starts on the first screen, before the day and the charts', r.yl < h && r.yl < r.day && r.day < r.team, JSON.stringify({ yl: r.yl, day: r.day, team: r.team }));
-  ok('C03 ' + w + 'x' + h + ': pain, the meet, an overshoot and a message waiting are all in view', /Pain/.test(seen) && /Autumn Open is today/.test(seen) && /you wrote 8/.test(seen) && /Wrote you/.test(seen), r.rows.length + ' rows in view');
+  // Since 14 Dec (the owner: Needs you first, the summary quieter under it): Needs you, then the team, then the week.
+  ok('C03 ' + w + 'x' + h + ': Needs you starts on the first screen, before the team and the week', r.yl < h && r.yl < r.team && r.team < r.day, JSON.stringify({ yl: r.yl, day: r.day, team: r.team }));
+  ok('C03 ' + w + 'x' + h + ': pain, the meet, an overshoot and a message waiting are all in view', /Pain/.test(seen) && /Autumn Open/.test(seen) && /Meet today/.test(seen) && /you wrote 8/.test(seen) && /Wrote you/.test(seen), r.rows.length + ' rows in view');
   ok('C03 ' + w + 'x' + h + ': the four charts are still there', await p.evaluate(() => document.querySelectorAll('.cl-team .cl-card').length >= 4));
   await p.context().close();
 }
@@ -155,9 +156,9 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
 // ---------- 4. WIDE-C05: a new coach's first run promises only what it can do ----------
 {
   const p = await page('coach.html?demo=1&fresh=1');
-  const t = await p.evaluate(() => (document.querySelector('.dk-gs') || {}).innerText || '');
+  const t = await p.evaluate(() => (document.querySelector('.ov-gs') || {}).innerText || '');
   ok('C05 no promise to type a lifter in', !/type them in yourself/i.test(t) && /link, a QR code or an email/.test(t));
-  await click(p, 'button.dk-gs-row', 'first block', 1200);
+  await click(p, 'button.ov-step-b', 'first block', 1200);
   const sheet = await p.evaluate(() => (document.querySelector('.ui-sheet-veil') || {}).innerText || '');
   ok('C05 step 3 opens a place to write the block now (no "invite first" wall)', /Bring your program in/.test(sheet) && /Save as template/.test(sheet) && !/Invite a lifter first/i.test(sheet), sheet.slice(0, 60));
   await p.fill('.ui-sheet-veil textarea.imp-text', 'Week 1\nDay 1\nSquat 3x5 @7\nBench 4x5 @7');
@@ -194,7 +195,7 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
     // The same field, on today (the week shown above may be next week): Today's Still to come reads it.
     await p.evaluate((di) => { const a = Store.get().athletes.find(x => /Marcus/.test(x.name)); Store.update(s => { const pr = s.programs.find(x => x.athleteId === a.id); const wk = pr.weeks.find(w => w.days.some(d => !(d.exercises || []).some(e => (e.sets || []).some(x => x.completed)) && (d.exercises || []).length)); const d = wk.days.find(d => !(d.exercises || []).some(e => (e.sets || []).some(x => x.completed)) && (d.exercises || []).length); d.scheduledDate = todayISO(); }); }, di);
     await p.evaluate(() => { location.hash = '#today'; }); await p.waitForTimeout(900);
-    const tt = await p.evaluate(() => (document.querySelector('.dd-day') || {}).innerText || '');
+    const tt = await p.evaluate(() => (document.querySelector('.ov-day') || {}).innerText || '');   // Overview's Today, beside Needs you since 14 Dec
     ok('C04 Today\'s Still to come names a lifter put on today (Marcus: not done, not usual today)', /Marcus/.test(tt.split('Still to come')[1] || ''), (tt.split('Still to come')[1] || '').slice(0, 120).replace(/\n/g, ' '));
   }
   ok('C04 no page errors', !p.errs.length, p.errs.join(' | '));
@@ -204,18 +205,18 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
 // ---------- 6. WIDE-C06: a one-click fix says what it changed, with Undo ----------
 {
   const p = await page('coach.html?demo=1');
-  const row = await p.evaluate(() => { const r = [...document.querySelectorAll('.cl-yl .cl-jr')].find(e => /Marcus/.test(e.innerText)); return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
+  const row = await p.evaluate(() => { const r = [...document.querySelectorAll('.cl-yl .ov-row')].find(e => /Marcus/.test(e.innerText)); return r ? r.innerText.replace(/\s+/g, ' ') : ''; });
   ok('C06 the row says what Apply rule will write, before the click', /Bench \d.* next week/.test(row), row);
   const top = () => p.evaluate(() => { const a = Store.get().athletes.find(x => /Marcus/.test(x.name)); const pr = Store.get().programs.find(x => x.athleteId === a.id); return JSON.stringify(pr.weeks.map(w => w.days.map(d => d.exercises.map(e => e.sets.map(x => x.weight).join('/')).join(',')).join(';'))); });
   const b0 = await top();
-  await p.click('.cl-yl .cl-jr:has-text("Marcus") .cl-sbtn'); await p.waitForTimeout(1100);
+  await p.click('.cl-yl .ov-row:has-text("Marcus") .ov-fix'); await p.waitForTimeout(1100);
   const t = await p.evaluate(() => (document.querySelector('.toast') || {}).innerText || '');
   ok('C06 the toast names the change ("Bench week 3: 155 → 145 kg")', /Bench week \d+: [\d.]+ → [\d.]+ kg/.test(t) && /Undo/.test(t), t.replace(/\n/g, ' '));
   await shot(p, 'c06-after-applyrule-toast-1440');
   ok('C06 the block changed', (await top()) !== b0);
   await p.click('.toast .ta-btn'); await p.waitForTimeout(500);
   ok('C06 Undo puts the block back', (await top()) === b0);
-  await p.click('.cl-yl .cl-jr:has-text("Nina") .cl-sbtn'); await p.waitForTimeout(1100);
+  await p.click('.cl-yl .ov-row:has-text("Nina") .ov-fix'); await p.waitForTimeout(1100);
   const t2 = await p.evaluate(() => (document.querySelector('.toast') || {}).innerText || '');
   // D25 (13 Dec 2026): Approve says who trains when, and its Undo also re-opens the request (busy-week.js approve).
   ok('C06 Approve on a busy week says what moved, with Undo', /^Approved\. Nina /.test(t2) && /Undo/.test(t2), t2.replace(/\n/g, ' '));
@@ -281,8 +282,10 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
 // ---------- 9. the frame: WIDE-C18 (title), C19 (right edge), C20 (headings and chips on the edge) ----------
 for (const [w, h] of [[1440, 900], [1280, 720]]) {
   const p = await page('coach.html?demo=1', { w, h });
-  const t = await p.evaluate(() => { const h1 = document.querySelector('.cl-today h1').getBoundingClientRect().left; const h2 = [...document.querySelectorAll('.cl-today .cl-sh h2')].map(e => Math.round(e.getBoundingClientRect().left)); const chip = document.querySelector('.cl-yl .cl-tabs .cl-tab').getBoundingClientRect().left; const card = document.querySelector('.cl-do').getBoundingClientRect(); return { h1: Math.round(h1), h2, chip: Math.round(chip), card: Math.round(card.left), right: Math.round(card.right) }; });
-  ok('C20 ' + w + ': every Today heading and the first chip on the title and cards\' edge', t.h2.every(x => x === t.h1) && t.chip === t.card && t.card === t.h1, JSON.stringify(t));
+  // Overview (14 Dec): headings of the main column sit on the title's edge, the side's on the side's own edge; Needs you's
+  // card starts on the title's edge, its tabs end on the card's right edge, and the page's right edge is the side's.
+  const t = await p.evaluate(() => { const L = (e) => Math.round(e.getBoundingClientRect().left); const h1 = L(document.querySelector('.cl-today h1')); const h2 = [...document.querySelectorAll('.cl-today .cl-sh h2')].filter(e => !e.closest('.ov-aside')).map(L); const side = [...document.querySelectorAll('.ov-aside h2')].map(L); const sideL = L(document.querySelector('.ov-aside')); const tabs = document.querySelector('.cl-yl .cl-tabs').getBoundingClientRect(); const card = document.querySelector('.ov-list').getBoundingClientRect(); return { h1, h2, side, sideL, tabsR: Math.round(tabs.right), card: Math.round(card.left), cardR: Math.round(card.right), right: Math.round(document.querySelector('.ov-top').getBoundingClientRect().right) }; });
+  ok('C20 ' + w + ': every Overview heading on its column\'s edge, the list on the title\'s, the tabs on the list\'s right', t.h2.every(x => x === t.h1) && t.side.every(x => x === t.sideL) && t.card === t.h1 && Math.abs(t.tabsR - t.cardR) <= 1, JSON.stringify(t));
   const titles = [];
   for (const hsh of ['today', 'roster', 'programs', 'meets', 'clients', 'settings']) {
     await p.evaluate((x) => { location.hash = '#' + x; }, hsh); await p.waitForTimeout(700);

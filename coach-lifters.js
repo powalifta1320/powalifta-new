@@ -1562,7 +1562,7 @@
     if (fix && fix.k === 'apply' && fix.short && fix.label) detail = fix.label;
     var full = name + ': ' + kind + '. ' + title + (detail ? '. ' + detail : '');
     var play = t.voice ? '<i class="cl-vplay" aria-hidden="true">' + ic('play') + '</i>' : '';
-    return '<div class="ov-row tone-' + t.tone + (it.done ? ' is-done' : '') + (o.red ? ' is-first' : '') + '" role="listitem" data-job="' + esc(it.key) + '">' +
+    return '<div class="ov-row tone-' + t.tone + ' k-' + esc(it.kind || 'check') + (it.done ? ' is-done' : '') + (o.red ? ' is-first' : '') + '" role="listitem" data-job="' + esc(it.key) + '">' +
       '<button type="button" class="ov-main" data-open="' + esc(openId) + '" title="' + esc(full) + '" aria-label="' + esc(full + '. Open ' + (meet ? first(who[0] ? who[0].athlete.name : '') : first(name))) + '">' +
         '<span class="ov-who">' + face + '<span class="ov-id"><b class="ov-nm">' + esc(name) + '</b><span class="ov-k">' + esc(kind) + '</span></span></span>' +
         '<span class="ov-what"><b>' + liftWords(esc(title)) + '</b>' + (detail ? '<span>' + play + liftWords(esc(detail)) + '</span>' : '') + '</span></button>' +
@@ -1693,7 +1693,7 @@
   function ovExampleHtml() {
     var ex = function (nm, tone, kind, title, detail, act) {
       return '<div class="ov-row tone-' + tone + '"><span class="ov-main"><span class="ov-who">' + avHtml({ name: nm }) + '<span class="ov-id"><b class="ov-nm">' + esc(nm) + '</b><span class="ov-k">' + esc(kind) + '</span></span></span>' +
-        '<span class="ov-what"><b>' + liftWords(esc(title)) + '</b><span>' + liftWords(esc(detail)) + '</span></span></span><span class="dk-btn ov-fix' + (red ? ' is-ex' : '') + '">' + esc(act) + '</span></div>';
+        '<span class="ov-what"><b>' + liftWords(esc(title)) + '</b><span>' + liftWords(esc(detail)) + '</span></span></span><span class="dk-btn ov-fix">' + esc(act) + '</span></div>';
     };
     var inner = '<div class="cl-sh ov-sh"><h2>Needs you</h2><span>3 lifters · 3 jobs, most urgent first</span></div>' +
       '<div class="ov-list">' + ex('Priya Shah', 'pain', 'Pain', 'Pain on the check-in', 'Meet today · Autumn Open', 'Message Priya') +
