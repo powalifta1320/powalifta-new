@@ -76,13 +76,13 @@ const BIG = () => {
   }
   return weeks;
 };
-async function openEditor(p, view, weeks) {
-  await p.evaluate(([view, weeks]) => {
-    if (weeks) Store.update(s => { const pr = s.programs.find(x => x.athleteId === 'demo-a1'); pr.weeks = weeks; delete pr.meetDate; delete pr.startsOn; });
+async function openEditor(p, view, weeks, aid) {
+  await p.evaluate(([view, weeks, aid]) => {
+    if (weeks) Store.update(s => { const pr = s.programs.find(x => x.athleteId === aid); pr.weeks = weeks; delete pr.meetDate; delete pr.startsOn; });
     deskSetPbView(view); deskGo('programs');
-    document.getElementById('progAthlete').value = 'demo-a1';
-    DeskProgram.forLifter('demo-a1'); loadProgram();
-  }, [view, weeks || null]);
+    document.getElementById('progAthlete').value = aid;
+    DeskProgram.forLifter(aid); loadProgram();
+  }, [view, weeks || null, aid || 'demo-a1']);
   await p.waitForTimeout(900);
 }
 const prog1 = (p) => p.evaluate(() => JSON.parse(JSON.stringify(Store.get().programs.find(x => x.athleteId === 'demo-a1'))));
@@ -173,12 +173,14 @@ if (run('d23')) {
   await p.keyboard.press(MOD + '+Shift+z');
   await p.waitForTimeout(150);
   ok('D23 Block: ⇧⌘Z redoes it', (await cellText(p, 6, 0, 1)) === filled[1]);
-  // 50 undo steps
+  // 50 undo steps, on Sarah (Arjun is lifting live in the demo: his sets land while the coach types; see the report)
+  await openEditor(p, 'progress', BIG(), 'demo-a2');
   await p.click('td.bg-c[data-r="4"][data-c="8"]');
-  const before50 = await cellText(p, 8, 0, 4);
+  const cellA2 = () => p.evaluate(() => { const ex = Store.get().programs.find(x => x.athleteId === 'demo-a2').weeks[8].days[0].exercises[4]; return gridCellText({ sets: ex.sets.filter(s => !s.extra) }); });
+  const before50 = await cellA2();
   const u0 = await p.evaluate(() => (_dk.pbUndo || []).length);
   const seq = [];
-  for (let i = 0; i < 52; i++) { await p.keyboard.type((i % 9 + 1) + 'x5 @8'); await p.keyboard.press('Enter'); await p.keyboard.press('ArrowUp'); seq.push(await cellText(p, 8, 0, 4)); }
+  for (let i = 0; i < 52; i++) { await p.keyboard.type((i % 9 + 1) + 'x5 @8'); await p.keyboard.press('Enter'); await p.keyboard.press('ArrowUp'); seq.push(await cellA2()); }
   const missed = seq.map((v, i) => v === (i % 9 + 1) + 'x5 @8' ? null : i + ':' + v).filter(Boolean);
   if (missed.length) console.log('     edits that did not land as typed:', JSON.stringify(missed));
   const u1 = await p.evaluate(() => (_dk.pbUndo || []).length);
@@ -186,7 +188,7 @@ if (run('d23')) {
   for (let i = 0; i < 52; i++) { await p.keyboard.press(MOD + '+z'); await p.waitForTimeout(40); }
   await p.waitForTimeout(200);
   console.log('     undo entries after 52 undos:', await p.evaluate(() => (_dk.pbUndo || []).length));
-  ok('D23 Block: at least 50 cell edits undo one by one, back to how it was', (await cellText(p, 8, 0, 4)) === before50, (await cellText(p, 8, 0, 4)) + ' vs ' + before50);
+  ok('D23 Block: at least 50 cell edits undo one by one, back to how it was', (await cellA2()) === before50, (await cellA2()) + ' vs ' + before50);
 
   // ---- input delay on the 12 × 5 block (Event Timing: processing of each keydown)
   await openEditor(p, 'progress', BIG());
