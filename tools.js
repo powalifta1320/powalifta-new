@@ -250,9 +250,9 @@
   var ROUND_OPTS = { kg: [2.5, 1.25, 1, 0.5], lbs: [5, 2.5, 1] };
   function rpePage() {
     function fillRound(unit) {
-      var sel = document.getElementById('rnd'), cur = sel.value, opts = ROUND_OPTS[unit];
+      var sel = document.getElementById('rnd'), opts = ROUND_OPTS[unit];
       sel.innerHTML = opts.map(function (o) { return '<option value="' + o + '">' + o + ' ' + unit + '</option>'; }).join('');
-      sel.value = opts.indexOf(Number(cur)) >= 0 ? cur : String(opts[0]);
+      sel.value = String(opts[0]);
     }
     return {
       unitChanged: fillRound,
