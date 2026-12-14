@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- iPhone app: tag the document as native before first paint (same snippet as athlete.html). -->
+<script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}}catch(e){}})();</script>
+<title>Free powerlifting tools: DOTS, RPE, plates and attempts | POWALIFTA</title>
+<meta name="description" content="Free powerlifting calculators: DOTS score, RPE and estimated 1RM, barbell plates and meet attempts. No account, kg or lbs, worked out the way the POWALIFTA app does it.">
+<meta property="og:title" content="Free powerlifting tools: DOTS, RPE, plates and attempts">
+<meta property="og:description" content="Free powerlifting calculators: DOTS score, RPE and estimated 1RM, barbell plates and meet attempts. No account, kg or lbs, worked out the way the POWALIFTA app does it.">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://www.powalifta.com/tools.html">
+<meta property="og:url" content="https://www.powalifta.com/tools.html">
+<meta property="og:image" content="https://www.powalifta.com/og-home.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The powerlifting app for coaches and their lifters: Sam’s laptop with his lifters and Arjun’s page, and Arjun’s phone mid-session, his top set of 182.5 kg for 5 ready to log.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Free powerlifting tools: DOTS, RPE, plates and attempts">
+<meta name="twitter:description" content="Free powerlifting calculators: DOTS score, RPE and estimated 1RM, barbell plates and meet attempts. No account, kg or lbs, worked out the way the POWALIFTA app does it.">
+<meta name="twitter:image" content="https://www.powalifta.com/og-home.jpg">
+<meta name="twitter:image:alt" content="The powerlifting app for coaches and their lifters: Sam’s laptop with his lifters and Arjun’s page, and Arjun’s phone mid-session, his top set of 182.5 kg for 5 ready to log.">
+<meta name="theme-color" content="#0b0b0c">
+<script>/* The theme: on the website the visitor's own setting, followed live (the stored powa-theme is the dashboards' own); inside the iPhone app its stored theme, as before. */(function(){try{var h=document.documentElement,C=window.Capacitor,app=h.classList.contains('native')||!!(C&&C.isNativePlatform&&C.isNativePlatform());var q=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)');var s=app?localStorage.getItem('powa-theme'):null;var t=(s==='light'||s==='dark')?s:(q&&q.matches?'light':'dark');h.setAttribute('data-theme',t);if(t==='light'){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#ffffff');}if(!app&&q&&q.addEventListener)q.addEventListener('change',function(e){var v=e.matches?'light':'dark';if(window.applyTheme)applyTheme(v);else{h.setAttribute('data-theme',v);var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute('content',v==='light'?'#ffffff':'#0b0b0c');}});}catch(e){}})();</script>
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="POWALIFTA">
+<link rel="preload" href="/fonts/archivo-tw.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="tools.css">
+<script>/* Plausible counts a page by its path (utm_ tags kept): never its query or hash, which carry reset, sign-in and email tokens; an invite link counts as /j/ (sweep 2026-10-28 #13) */window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)};plausible('pageview',{u:location.origin+location.pathname.replace(/^\/j\/[^/]+/,'/j/')+(location.search.match(/[?&]utm_[a-z]+=[^&#]*/g)||[]).join('').replace(/^&/,'?')})</script><script defer data-domain="powalifta.com" src="https://plausible.io/js/script.manual.js"></script>
+<script defer src="error-log.js"></script>
+<script defer src="cookie-consent.js"></script>
+<script type="application/ld+json">
+[
+  {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    "name": "Free powerlifting tools",
+    "url": "https://www.powalifta.com/tools.html",
+    "description": "Free powerlifting calculators: DOTS score, RPE and estimated 1RM, barbell plates and meet attempts. No account, kg or lbs, worked out the way the POWALIFTA app does it.",
+    "mainEntity": {
+      "@type": "ItemList",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "DOTS calculator",
+          "url": "https://www.powalifta.com/tools-dots.html"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "RPE calculator",
+          "url": "https://www.powalifta.com/tools-rpe.html"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Plate calculator",
+          "url": "https://www.powalifta.com/tools-plates.html"
+        },
+        {
+          "@type": "ListItem",
+          "position": 4,
+          "name": "Attempt planner",
+          "url": "https://www.powalifta.com/tools-attempts.html"
+        }
+      ]
+    }
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Home",
+        "item": "https://www.powalifta.com/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Tools",
+        "item": "https://www.powalifta.com/tools.html"
+      }
+    ]
+  }
+]
+</script>
+</head>
+<body class="site" data-tool="index">
+
+<a class="skip-link" href="#main">Skip to content</a>
+<!-- The bar (site.css): the homepage's chapters, Log in and Start free; app.js renderNav swaps in a signed-in
+     visitor's dashboard. The same bar as the homepage's. -->
+<header class="bar" id="nav">
+  <a class="bar-brand" href="/" aria-label="POWALIFTA home"><svg class="bar-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="14.6" width="29" height="2.8" rx="1.4" fill="currentColor"/><rect x="8" y="3" width="7.5" height="26" rx="2.2" fill="#ff2d3f"/><rect x="17" y="7.5" width="4" height="17" rx="1.6" fill="currentColor"/><rect x="22.5" y="12" width="2.6" height="8" rx="1.1" fill="currentColor"/></svg><span class="bar-word">POWALIFTA</span></a>
+  <nav class="bar-r" aria-label="Site">
+    <div class="bar-toc web-only"><a class="bar-link" href="/#today">Today</a><a class="bar-link" href="/#answers">Answers</a><a class="bar-link" href="/#program">Next week</a><a class="bar-link" href="/#meet">Meet day</a><a class="bar-link" href="/#lifters">Lifters</a><a class="bar-link" href="/#pricing">Pricing</a></div>
+    <a class="bar-link" href="/index.html#login" data-bar="login">Log in</a>
+    <a class="bar-pill" href="/index.html#signup" data-bar="cta">Start free</a>
+  </nav>
+</header>
+
+<main id="main">
+<div class="s-wrap">
+  <header class="s-page-head">
+    <h1>Free powerlifting tools</h1>
+    <p>Four small calculators that use the same maths as the app. No account, nothing to install, kg or lbs.</p>
+  </header>
+  <h2 class="tl-index-h">Calculators</h2>
+  <div class="guides-hub-grid" style="margin-top:16px">
+    <a class="guide-hub-card" href="/tools-dots.html">
+      <h3>DOTS calculator</h3>
+      <p>Your total adjusted for bodyweight, and the total that takes you to the next round number.</p>
+    </a>
+    <a class="guide-hub-card" href="/tools-rpe.html">
+      <h3>RPE calculator</h3>
+      <p>A set of any weight, reps and RPE becomes an estimated max, and a chart of loads for each reps and RPE.</p>
+    </a>
+    <a class="guide-hub-card" href="/tools-plates.html">
+      <h3>Plate calculator</h3>
+      <p>The plates for each side of the bar, for your bar, collars and the plates your gym has.</p>
+    </a>
+    <a class="guide-hub-card" href="/tools-attempts.html">
+      <h3>Attempt planner</h3>
+      <p>A suggested opener, second and third attempt for each lift, from a recent heavy single or an estimated max.</p>
+    </a>
+  </div>
+  <h2 class="tl-index-h">Guides</h2>
+  <div class="guides-hub-grid" style="margin-top:16px">
+    <a class="guide-hub-card" href="/guide-rpe.html">
+      <h3>RPE and RIR, explained</h3>
+      <p>What 8 at RPE 9 means, and why rating a set beats chasing percentages of an old max.</p>
+    </a>
+    <a class="guide-hub-card" href="/guide-e1rm.html">
+      <h3>Estimated 1RM</h3>
+      <p>How a set of any weight and reps becomes a max, and why that is a better progress signal than testing one.</p>
+    </a>
+    <a class="guide-hub-card" href="/guide-dots.html">
+      <h3>DOTS score, explained</h3>
+      <p>How lifters of different bodyweights are compared, and what counts as a good score.</p>
+    </a>
+    <a class="guide-hub-card" href="/guide-peaking.html">
+      <h3>How to peak for a meet</h3>
+      <p>Turning training maxes into openers and thirds, and a taper that leaves you fresh.</p>
+    </a>
+  </div>
+  <div class="tl-cta web-only"><p>POWALIFTA logs your sets, works out your max and plans your meet for you. Free for lifters.</p><a class="btn btn-primary btn-lg" href="/index.html#signup">Start free</a></div>
+  <div style="padding-bottom:var(--end)"></div>
+</div>
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <div class="foot-brand">
+      <span class="bar-brand"><svg class="bar-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="14.6" width="29" height="2.8" rx="1.4" fill="currentColor"/><rect x="8" y="3" width="7.5" height="26" rx="2.2" fill="#ff2d3f"/><rect x="17" y="7.5" width="4" height="17" rx="1.6" fill="currentColor"/><rect x="22.5" y="12" width="2.6" height="8" rx="1.1" fill="currentColor"/></svg><span class="bar-word">POWALIFTA</span></span>
+      <p>Built for the barbell.</p>
+    </div>
+    <nav class="foot-cols" aria-label="More">
+      <div><p class="fc-h">Coaching</p><a href="/coach-preview/desk/overview.html">Coach demo</a><a href="/#meet">Meet day</a><a class="web-only" href="/#pricing">Pricing</a><a href="/switch.html">Bring your history in</a></div>
+      <div><p class="fc-h">Learn</p><a href="/tools.html">Tools</a><a href="/guides.html">Guides</a><a href="/faq.html">Questions</a><a href="/leaderboard.html">Leaderboard</a></div>
+      <div><p class="fc-h">POWALIFTA</p><a href="/about.html">About</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></div>
+    </nav>
+    <p class="foot-c"><span>© 2026 POWALIFTA. Sam, Arjun, Tom and the rest of the team are the app’s demo coach and&nbsp;lifters.</span></p>
+  </div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,105 @@
+/* tools.css: the free tools (tools.html, tools-dots, tools-rpe, tools-plates, tools-attempts).
+   Nothing new: the public pages' own system (pages.css: the card, the hairline, the fields, the crimson action,
+   the quiet link). This file only lays the tool out: inputs on the left, the answer on the right (stacked on a
+   phone), the segmented choices, the table and the plates. Loaded after pages.css; every rule is under body.site. */
+
+body.site .tl { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--cg); align-items: start; }
+body.site .tl-in, body.site .tl-out { box-sizing: border-box; padding: clamp(20px, 2.4vw, 32px); border-radius: 20px; background: var(--card); box-shadow: var(--card-sh); min-width: 0; margin: 0; }
+body.site .tl-out { min-height: 340px; }
+@media (max-width: 859px) { body.site .tl { grid-template-columns: minmax(0, 1fr); } body.site .tl-out { min-height: 300px; } }
+
+body.site .tl-in, body.site .tl-out { display: flex; flex-direction: column; gap: 20px; }
+body.site .tl-field { display: block; margin: 0; }
+body.site .tl-field > label, body.site .tl-lab { display: block; margin: 0 0 8px; padding: 0; font: 600 15px/1.3 var(--font-body); letter-spacing: -0.005em; color: var(--text); }
+body.site .tl-field > label .tl-hint { font-weight: 500; color: var(--text-3); }
+body.site .tl-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+body.site .tl-input { font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 17px; min-height: 48px; }
+body.site .tl-input[aria-invalid="true"] { box-shadow: inset 0 0 0 1.5px var(--soft-alert); }
+body.site select.tl-input { appearance: none; -webkit-appearance: none; padding-right: 38px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%), linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
+  background-position: calc(100% - 20px) 55%, calc(100% - 15px) 55%; background-size: 5px 5px, 5px 5px; background-repeat: no-repeat; }
+body.site .tl-in fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+body.site .tl-in legend { padding: 0; }
+body.site .tl-in [hidden] { display: none !important; }
+
+/* The segmented choice: radios you can reach with the keyboard, drawn as one pill row, 44 px tall. */
+body.site .tl-seg { display: flex; flex-wrap: wrap; gap: 8px; }
+body.site .tl-seg label { position: relative; flex: 1 1 0; min-width: 0; margin: 0; cursor: pointer; }
+body.site .tl-seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+body.site .tl-seg span { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--fill-2); color: var(--text-2); text-align: center;
+  font: 600 15px/1.2 var(--font-body); letter-spacing: -0.005em; transition: background-color var(--t-state) ease, color var(--t-state) ease; -webkit-tap-highlight-color: transparent; }
+body.site .tl-seg input:checked + span { background: var(--text); color: var(--bg); }
+body.site .tl-seg input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { body.site .tl-seg input:not(:checked):hover + span { background: var(--fill-3); color: var(--text); } }
+
+body.site .tl-check { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; font: 600 15px/1.3 var(--font-body); color: var(--text); cursor: pointer; }
+body.site .tl-check input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--text); cursor: pointer; }
+body.site .tl-check .tl-hint { font-weight: 500; color: var(--text-3); }
+
+/* Plates you have: one tap each */
+body.site .tl-platebox { display: flex; flex-wrap: wrap; gap: 8px; }
+body.site .tl-plate { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 52px; height: 48px; padding: 0 12px; border: 0; border-radius: 12px; cursor: pointer;
+  background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text-3); font: 650 15px/1 var(--font-num); font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent; transition: background-color var(--t-state) ease, box-shadow var(--t-state) ease; }
+body.site .tl-plate span { display: inline-flex; align-items: center; gap: 8px; }
+body.site .tl-plate span::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--pc); box-shadow: inset 0 0 0 1px rgba(128, 128, 136, 0.45); opacity: 0.4; }
+body.site .tl-plate[aria-pressed="true"] { background: var(--fill-2); box-shadow: inset 0 0 0 1.5px var(--text); color: var(--text); }
+body.site .tl-plate[aria-pressed="true"] span::before { opacity: 1; }
+body.site .tl-plate:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* The answer */
+body.site .tl-k { margin: 0; font: 600 15px/1.3 var(--font-body); color: var(--text-3); }
+body.site .tl-big { margin: 6px 0 0; font: 800 clamp(52px, 5.6vw, 76px)/1 var(--font-num); font-stretch: var(--num-stretch); font-variant-numeric: tabular-nums; letter-spacing: -0.03em; color: var(--text); overflow-wrap: anywhere; }
+body.site .tl-unit { font-size: 0.4em; font-weight: 700; letter-spacing: 0; color: var(--text-2); }
+body.site .tl-sub { margin: 10px 0 0; font-size: 16px; color: var(--text-2); }
+body.site .tl-wait { margin: 0; font-size: 17px; color: var(--text-3); }
+body.site .tl-warn { margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--soft-alert); color: var(--text); font-size: 16px; line-height: 1.5; }
+body.site .tl-note { margin: 0; font-size: 15px; line-height: 1.5; color: var(--text-3); }
+body.site .tl-next { margin: 0; font-size: 17px; line-height: 1.5; color: var(--text-2); }
+body.site .tl-next strong { color: var(--text); font-weight: 700; }
+body.site .tl-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin: 0; padding: 16px 0 0; border-top: 1px solid var(--hair); }
+body.site .tl-facts dt { margin: 0; font: 500 14px/1.3 var(--font-body); color: var(--text-3); }
+body.site .tl-facts dd { margin: 2px 0 0; font: 700 18px/1.3 var(--font-num); font-variant-numeric: tabular-nums; color: var(--text); }
+
+body.site .tl-tablewrap { overflow-x: auto; margin-inline: -4px; padding-inline: 4px; -webkit-overflow-scrolling: touch; }
+body.site .tl-tablewrap:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; border-radius: 8px; }
+body.site .tl-table { width: 100%; border-collapse: collapse; font: 600 15px/1.3 var(--font-num); font-variant-numeric: tabular-nums; color: var(--text); }
+body.site .tl-table th, body.site .tl-table td { padding: 10px 6px; text-align: right; border-top: 1px solid var(--hair); white-space: nowrap; }
+body.site .tl-table thead th { border-top: 0; font-weight: 600; font-size: 13px; color: var(--text-3); padding-top: 0; }
+body.site .tl-table tbody th { text-align: left; font-weight: 700; padding-left: 0; }
+body.site .tl-table thead th:first-child { text-align: left; padding-left: 0; }
+body.site .tl-cap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+body.site .tl-sub2 { display: block; font: 500 13px/1.3 var(--font-body); color: var(--text-3); }
+body.site .tl-att th, body.site .tl-att td { padding: 14px 8px; font-size: 20px; }
+body.site .tl-att thead th { font-size: 13px; }
+body.site .tl-att tbody th { font-size: 17px; }
+@media (max-width: 480px) { body.site .tl-table { font-size: 14px; } body.site .tl-table th, body.site .tl-table td { padding-inline: 4px; } body.site .tl-att th, body.site .tl-att td { padding-inline: 6px; font-size: 18px; } }
+
+body.site .tl-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+body.site .tl-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 0 12px 0 10px; border-radius: 999px; background: var(--fill-2); color: var(--text); font: 650 15px/1 var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+body.site .tl-chip::before { content: ''; width: 11px; height: 11px; border-radius: 50%; background: var(--pc, #9aa0aa); box-shadow: inset 0 0 0 1px rgba(128, 128, 136, 0.5); }
+body.site .tl-chip i { font-style: normal; color: var(--text-3); }
+body.site .tl-chip.is-bar::before { display: none; }
+body.site .tl-bar { display: block; width: 100%; max-width: 560px; height: 120px; }
+
+/* After the tool: the plain explanation, then the one invitation */
+body.site .tl-prose { margin-top: clamp(48px, 6vw, 88px); max-width: var(--col); }
+body.site .tl-cta { margin-top: clamp(40px, 5vw, 64px); max-width: var(--col); }
+body.site .tl-cta p { margin: 0 0 20px; font-size: 19px; line-height: 1.5; color: var(--text); max-width: 28em; }
+body.site .tl-more { margin-top: clamp(40px, 5vw, 64px); padding-bottom: var(--end); }
+body.site .tl-more h2 { font-size: 20px; letter-spacing: -0.01em; margin-bottom: 8px; }
+body.site .tl-more ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 28px; }
+body.site .tl-more a { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; text-decoration-color: var(--line-2); }
+@media (hover: hover) and (pointer: fine) { body.site .tl-more a:hover { text-decoration-color: currentColor; } }
+body.site .tl-prose + .tl-cta { margin-top: 48px; }
+body.site .tl-cta + .tl-more { margin-top: clamp(40px, 5vw, 64px); }
+
+/* The index: the guides' list, with a kicker */
+body.site .tl-index-h { margin: clamp(48px, 5vw, 72px) 0 0; font-size: 20px; letter-spacing: -0.01em; }
+body.site .tl-index-h:first-of-type { margin-top: 0; }
+body.site .guide-hub-card h3 { grid-column: 1; margin: 0; font-size: clamp(24px, 0.95rem + 0.85vw, 28px); line-height: 1.12; letter-spacing: -0.024em; text-transform: none; font-stretch: 100%; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); }
+@media (hover: hover) and (pointer: fine) { body.site .guide-hub-card:hover h3 { text-decoration-color: currentColor; } }
+body.site .tl-in [data-mode="lifts"] { display: flex; flex-direction: column; gap: 16px; }
+body.site .tl-table :is(th, td) { background: none; text-transform: none; letter-spacing: 0; }
+body.site .tl-table tbody th { font-size: 15px; color: var(--text); }
+body.site .tl-table thead th { font-size: 13px; font-weight: 600; }
+body.site .tl-bar { height: 140px; }

@@ -279,7 +279,7 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
 // Every other public page (29 Oct: pages.css carries the homepage's look to them), and every public page in the light
 // theme too (the website follows the visitor's setting, the homepage too since 3 Nov: the screens set it, below). Offline, the shop is empty, a coach's profile says the coach
 // isn't found, email preferences say the link isn't valid; the leaderboard's demo board is local.
-const MORE_PUBLIC = ['data.html', 'switch.html', 'guide-e1rm.html', 'guide-dots.html', 'guide-peaking.html', 'coach-profile.html?id=none', 'unsubscribe.html', 'leaderboard.html?demo=1', '404.html'];
+const MORE_PUBLIC = ['tools.html', 'tools-dots.html', 'tools-rpe.html', 'tools-plates.html', 'tools-attempts.html', 'data.html', 'switch.html', 'guide-e1rm.html', 'guide-dots.html', 'guide-peaking.html', 'coach-profile.html?id=none', 'unsubscribe.html', 'leaderboard.html?demo=1', '404.html'];
 const ALL_PUBLIC = ['about.html', 'faq.html', 'guides.html', 'guide-rpe.html', 'marketplace.html', 'leaderboard.html', 'exercises.html', 'join.html?code=ABC234', 'reset-password.html', 'privacy.html', 'terms.html'].concat(MORE_PUBLIC);
 const pubName = (p) => 'w-' + p.replace(/\.html.*/, '') + (p.includes('demo=1') ? '-demo' : '');
 for (const [w, h, suf] of [[1440, 900, ''], [390, 844, '-m']]) {

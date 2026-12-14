@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- iPhone app: tag the document as native before first paint (same snippet as athlete.html). -->
+<script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}}catch(e){}})();</script>
+<title>DOTS calculator: score your powerlifting total | POWALIFTA</title>
+<meta name="description" content="Free DOTS calculator. Enter your bodyweight and total, or squat, bench and deadlift, to get your DOTS score and the total you need for the next round number. kg or lbs, men and women.">
+<meta property="og:title" content="DOTS calculator: score your powerlifting total">
+<meta property="og:description" content="Free DOTS calculator. Enter your bodyweight and total, or squat, bench and deadlift, to get your DOTS score and the total you need for the next round number. kg or lbs, men and women.">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://www.powalifta.com/tools-dots.html">
+<meta property="og:url" content="https://www.powalifta.com/tools-dots.html">
+<meta property="og:image" content="https://www.powalifta.com/og-home.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="The powerlifting app for coaches and their lifters: Sam’s laptop with his lifters and Arjun’s page, and Arjun’s phone mid-session, his top set of 182.5 kg for 5 ready to log.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="DOTS calculator: score your powerlifting total">
+<meta name="twitter:description" content="Free DOTS calculator. Enter your bodyweight and total, or squat, bench and deadlift, to get your DOTS score and the total you need for the next round number. kg or lbs, men and women.">
+<meta name="twitter:image" content="https://www.powalifta.com/og-home.jpg">
+<meta name="twitter:image:alt" content="The powerlifting app for coaches and their lifters: Sam’s laptop with his lifters and Arjun’s page, and Arjun’s phone mid-session, his top set of 182.5 kg for 5 ready to log.">
+<meta name="theme-color" content="#0b0b0c">
+<script>/* The theme: on the website the visitor's own setting, followed live (the stored powa-theme is the dashboards' own); inside the iPhone app its stored theme, as before. */(function(){try{var h=document.documentElement,C=window.Capacitor,app=h.classList.contains('native')||!!(C&&C.isNativePlatform&&C.isNativePlatform());var q=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)');var s=app?localStorage.getItem('powa-theme'):null;var t=(s==='light'||s==='dark')?s:(q&&q.matches?'light':'dark');h.setAttribute('data-theme',t);if(t==='light'){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#ffffff');}if(!app&&q&&q.addEventListener)q.addEventListener('change',function(e){var v=e.matches?'light':'dark';if(window.applyTheme)applyTheme(v);else{h.setAttribute('data-theme',v);var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute('content',v==='light'?'#ffffff':'#0b0b0c');}});}catch(e){}})();</script>
+<link rel="icon" href="/favicon.ico" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="POWALIFTA">
+<link rel="preload" href="/fonts/archivo-tw.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="site.css">
+<link rel="stylesheet" href="pages.css">
+<link rel="stylesheet" href="tools.css">
+<script>/* Plausible counts a page by its path (utm_ tags kept): never its query or hash, which carry reset, sign-in and email tokens; an invite link counts as /j/ (sweep 2026-10-28 #13) */window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)};plausible('pageview',{u:location.origin+location.pathname.replace(/^\/j\/[^/]+/,'/j/')+(location.search.match(/[?&]utm_[a-z]+=[^&#]*/g)||[]).join('').replace(/^&/,'?')})</script><script defer data-domain="powalifta.com" src="https://plausible.io/js/script.manual.js"></script>
+<script defer src="error-log.js"></script>
+<script defer src="cookie-consent.js"></script>
+<script type="application/ld+json">
+[
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "DOTS calculator",
+    "url": "https://www.powalifta.com/tools-dots.html",
+    "description": "Free DOTS calculator. Enter your bodyweight and total, or squat, bench and deadlift, to get your DOTS score and the total you need for the next round number. kg or lbs, men and women.",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "isAccessibleForFree": true,
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "POWALIFTA",
+      "url": "https://www.powalifta.com/"
+    }
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Home",
+        "item": "https://www.powalifta.com/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Tools",
+        "item": "https://www.powalifta.com/tools.html"
+      },
+      {
+        "@type": "ListItem",
+        "position": 3,
+        "name": "DOTS calculator",
+        "item": "https://www.powalifta.com/tools-dots.html"
+      }
+    ]
+  }
+]
+</script>
+<script defer src="tools.js"></script>
+</head>
+<body class="site" data-tool="dots">
+
+<a class="skip-link" href="#main">Skip to content</a>
+<!-- The bar (site.css): the homepage's chapters, Log in and Start free; app.js renderNav swaps in a signed-in
+     visitor's dashboard. The same bar as the homepage's. -->
+<header class="bar" id="nav">
+  <a class="bar-brand" href="/" aria-label="POWALIFTA home"><svg class="bar-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="14.6" width="29" height="2.8" rx="1.4" fill="currentColor"/><rect x="8" y="3" width="7.5" height="26" rx="2.2" fill="#ff2d3f"/><rect x="17" y="7.5" width="4" height="17" rx="1.6" fill="currentColor"/><rect x="22.5" y="12" width="2.6" height="8" rx="1.1" fill="currentColor"/></svg><span class="bar-word">POWALIFTA</span></a>
+  <nav class="bar-r" aria-label="Site">
+    <div class="bar-toc web-only"><a class="bar-link" href="/#today">Today</a><a class="bar-link" href="/#answers">Answers</a><a class="bar-link" href="/#program">Next week</a><a class="bar-link" href="/#meet">Meet day</a><a class="bar-link" href="/#lifters">Lifters</a><a class="bar-link" href="/#pricing">Pricing</a></div>
+    <a class="bar-link" href="/index.html#login" data-bar="login">Log in</a>
+    <a class="bar-pill" href="/index.html#signup" data-bar="cta">Start free</a>
+  </nav>
+</header>
+
+<main id="main">
+<div class="s-wrap">
+  <header class="s-page-head">
+    <h1>DOTS calculator</h1>
+    <p>Your total, adjusted for bodyweight, so a 60 kg lifter and a 120 kg lifter can be compared. Free, no account.</p>
+  </header>
+  <div class="tl" role="group" aria-label="DOTS calculator">
+    <form class="tl-in" novalidate>
+      <fieldset class="tl-field"><legend class="tl-lab">Unit</legend><div class="tl-seg"><label><input type="radio" name="unit" value="kg" checked><span>kg</span></label><label><input type="radio" name="unit" value="lbs"><span>lbs</span></label></div></fieldset>
+      <fieldset class="tl-field"><legend class="tl-lab">Sex</legend><div class="tl-seg"><label><input type="radio" name="sex" value="male" checked><span>Male</span></label><label><input type="radio" name="sex" value="female"><span>Female</span></label></div></fieldset>
+      <div class="tl-field"><label for="bw">Bodyweight (<span data-u>kg</span>)</label><input class="tl-input" id="bw" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="83"></div>
+      <fieldset class="tl-field"><legend class="tl-lab">Enter</legend><div class="tl-seg"><label><input type="radio" name="mode" value="total" checked><span>A total</span></label><label><input type="radio" name="mode" value="lifts"><span>Three lifts</span></label></div></fieldset>
+      <div data-mode="total"><div class="tl-field"><label for="tot">Total (<span data-u>kg</span>)</label><input class="tl-input" id="tot" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="600"></div></div>
+      <div data-mode="lifts" hidden><div class="tl-pair"><div class="tl-field"><label for="sq">Squat (<span data-u>kg</span>)</label><input class="tl-input" id="sq" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="215"></div><div class="tl-field"><label for="bp">Bench (<span data-u>kg</span>)</label><input class="tl-input" id="bp" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="140"></div></div><div class="tl-pair" ><div class="tl-field"><label for="dl">Deadlift (<span data-u>kg</span>)</label><input class="tl-input" id="dl" type="text" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="245"></div></div></div>
+    </form>
+    <div class="tl-out" data-out role="status" aria-live="polite"><p class="tl-wait">Enter your bodyweight and total to see your DOTS.</p></div>
+  </div>
+  <div class="s-prose tl-prose">
+    <h2>How the number is worked out</h2>
+    <p>DOTS multiplies your total in kilos by a coefficient that depends on your bodyweight and sex. The coefficient is 500 divided by a fourth-degree polynomial in bodyweight, using the published constants for men and for women. Lighter lifters get a coefficient above 1 and heavier lifters one below 1, which is what lets two totals from different weight classes be compared.</p>
+    <p>Bodyweight is limited to the range the formula was fitted on: 40 to 210 kg for men and 40 to 150 kg for women. Pounds are converted to kilos first. The next round number is the next multiple of 10 above your score, and the total needed for it is rounded up to the smallest jump you can load, 2.5 kg or 5 lbs.</p>
+    <p>This is the same calculation POWALIFTA runs on your logged lifts. For what the number means, what counts as a good score and how it replaced Wilks, read <a href="/guide-dots.html">the DOTS guide</a>.</p>
+  </div>
+  <div class="tl-cta web-only"><p>POWALIFTA works out your DOTS from the lifts you log and keeps it next to your max. Free for lifters.</p><a class="btn btn-primary btn-lg" href="/index.html#signup">Start free</a></div>
+  <nav class="tl-more" aria-label="More free tools"><h2>More free tools</h2><ul><li><a href="/tools-rpe.html">RPE calculator</a></li><li><a href="/tools-plates.html">Plate calculator</a></li><li><a href="/tools-attempts.html">Attempt planner</a></li><li><a href="/guides.html">Guides</a></li></ul></nav>
+</div>
+</main>
+
+<footer class="foot">
+  <div class="foot-in">
+    <div class="foot-brand">
+      <span class="bar-brand"><svg class="bar-mark" viewBox="0 0 32 32" aria-hidden="true"><rect x="1.5" y="14.6" width="29" height="2.8" rx="1.4" fill="currentColor"/><rect x="8" y="3" width="7.5" height="26" rx="2.2" fill="#ff2d3f"/><rect x="17" y="7.5" width="4" height="17" rx="1.6" fill="currentColor"/><rect x="22.5" y="12" width="2.6" height="8" rx="1.1" fill="currentColor"/></svg><span class="bar-word">POWALIFTA</span></span>
+      <p>Built for the barbell.</p>
+    </div>
+    <nav class="foot-cols" aria-label="More">
+      <div><p class="fc-h">Coaching</p><a href="/coach-preview/desk/overview.html">Coach demo</a><a href="/#meet">Meet day</a><a class="web-only" href="/#pricing">Pricing</a><a href="/switch.html">Bring your history in</a></div>
+      <div><p class="fc-h">Learn</p><a href="/tools.html">Tools</a><a href="/guides.html">Guides</a><a href="/faq.html">Questions</a><a href="/leaderboard.html">Leaderboard</a></div>
+      <div><p class="fc-h">POWALIFTA</p><a href="/about.html">About</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></div>
+    </nav>
+    <p class="foot-c"><span>© 2026 POWALIFTA. Sam, Arjun, Tom and the rest of the team are the app’s demo coach and&nbsp;lifters.</span></p>
+  </div>
+</footer>
+</body>
+</html>
