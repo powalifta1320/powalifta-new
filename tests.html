@@ -1324,6 +1324,9 @@ test('weight ranges: 140-145 kg, 70-75%, carried, progressed, capped', () => {
     eq(loggedLoadText({ completed: true, plannedWeight: 80, weight: 75, weightHi: 90 }), '75 kg (written 80–90 kg)');
     eq(loggedLoadText({ weight: 80, weightHi: 90 }), '80–90 kg', 'not logged: the range as written');
     eq(loggedLoadText({ completed: true, weight: 100 }), '100 kg', 'no range: the load');
+    eq(formatE1rm(80.4), '80 kg'); eq(formatE1rm(null), '–');
+    setUnit('lbs');
+    try { eq(formatE1rm(80), '176 lbs', 'an e1RM is rounded in the lifter\'s unit (it read 176.4 lbs when the kg were rounded first)'); eq(formatE1rm(56), String(Math.round(kgToDisplay(56))) + ' lbs', 'the same as the set toast\'s Math.round(kgToDisplay(kg))'); } finally { setUnit('kg'); }
     eq(weightRangeText(140, 145), '140–145 kg'); eq(weightRangeText(140, 0), '140 kg'); eq(weightRangeText(0, 145), '');
     eq(setLoadText({ pct: 70, pctHi: 75, weight: 140, weightHi: 150 }), '70–75% · 140–150 kg');
     eq(JSON.stringify(rxOf({ weight: 140, weightHi: 145, pct: null })), JSON.stringify({ weightHi: 145 }));

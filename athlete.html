@@ -2275,7 +2275,7 @@ function buildSessionDone(cur) {
       });
       hero.appendChild(strip);
       const anyE = bests.filter(bx => bx.e1 > 0);
-      if (anyE.length) hero.appendChild(el('div', { class: 'tx-done-note' }, 'Best estimate today: ' + anyE.map(bx => LIFT_LABELS[bx.lift] + ' ' + formatWeight(Math.round(bx.e1))).join(', ')));
+      if (anyE.length) hero.appendChild(el('div', { class: 'tx-done-note' }, 'Best estimate today: ' + anyE.map(bx => LIFT_LABELS[bx.lift] + ' ' + formatE1rm(bx.e1)).join(', ')));
     }
   }
   // Sets left unrated: one quiet ask (an unrated set has no estimate, so it can't count).
@@ -3384,7 +3384,7 @@ function openPRAttemptSheet(exId) {
   uiSheet('PR attempt', (sheet, close) => {
     const facts = [];
     if (single) facts.push('Best single ' + formatWeight(single.kg) + (single.source === 'meet' ? ', ' + single.meet : ', ' + fmtDateShort(single.date)));
-    if (e1 > 0) facts.push('e1RM ' + formatWeight(Math.round(e1)));
+    if (e1 > 0) facts.push('e1RM ' + formatE1rm(e1));
     sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, exTitleOf(ex) + (facts.length ? ' · ' + facts.join(' · ') : '. No single on record yet.')));
     const show = el('div', { class: 'pa-load' });
     const bar = el('span', { class: 'tx-bar is-static pa-bar' });
@@ -3621,7 +3621,7 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
       const plan = [];
       if (set.plannedWeight > 0 && Math.abs(set.plannedWeight - set.weight) > 0.01) plan.push(formatWeight(set.plannedWeight));
       if (set.plannedReps > 0 && set.plannedReps !== set.reps) plan.push(set.plannedReps + ' reps');
-      sub = (set.attempt ? 'PR attempt · ' : '') + 'e1RM ' + formatWeight(Math.round(e1)) + (plan.length ? ' · plan ' + plan.join(', ') : '');
+      sub = (set.attempt ? 'PR attempt · ' : '') + 'e1RM ' + formatE1rm(e1) + (plan.length ? ' · plan ' + plan.join(', ') : '');
     } else if (set.missed) { sub = 'Missed attempt'; subTone = ' is-alert'; }
     else if (set.skipped) sub = 'Skipped';
     else if (smart) sub = smart.fromKg > 0 ? 'Moved from ' + formatWeight(smart.fromKg) : 'From today\'s sets';
@@ -4144,7 +4144,7 @@ function openSetSheet(ex, si) {
         sheet.appendChild(uiList([uiRow({ title: 'No RPE logged', sub: 'No estimated max from this set until it has one' })]));
       } else if (lr != null) sheet.appendChild(uiList([
         uiRow({ title: 'Logged at RPE ' + lr, sub: rpeTankText(lr) }),
-        (!isCardio && set.weight > 0 && e1 > 0) ? uiRow({ title: 'Estimated max', end: formatWeight(Math.round(e1)) }) : null
+        (!isCardio && set.weight > 0 && e1 > 0) ? uiRow({ title: 'Estimated max', end: formatE1rm(e1) }) : null
       ]));
       const acts = el('div', { class: 'set-sheet-acts' });
       if (set.plannedReps > 0 && set.plannedReps !== set.reps) acts.appendChild(el('p', { class: 'ui-sheet-sub' }, 'The plan was ' + set.plannedReps + ' reps.'));
@@ -8677,8 +8677,8 @@ function openLoadFinder() {
         '<span class="tx-bar is-static">' + uiBarbell(kg) + '</span></div>' +
         '<div class="tx-plates"><span class="tx-plates-lbl">Per side</span>' + plateChipsHtml(kg) + '</div>' +
         '<p class="pm-note">' + (drift
-          ? 'About ' + Math.round(pct * 100) + '% of the max your heavy ' + LIFT_LABELS[lift].toLowerCase() + ' sets imply, ' + formatWeight(Math.round(base)) + '. Corrected ' + (drift > 0 ? '+' : '') + drift.toFixed(1) + ' RPE for how you call ' + _rpeBucket(reps) + ' reps.'
-          : 'About ' + Math.round(pct * 100) + '% of your best ' + LIFT_LABELS[lift].toLowerCase() + ' e1RM, ' + formatWeight(Math.round(e1)) + '.') + '</p>';
+          ? 'About ' + Math.round(pct * 100) + '% of the max your heavy ' + LIFT_LABELS[lift].toLowerCase() + ' sets imply, ' + formatE1rm(base) + '. Corrected ' + (drift > 0 ? '+' : '') + drift.toFixed(1) + ' RPE for how you call ' + _rpeBucket(reps) + ' reps.'
+          : 'About ' + Math.round(pct * 100) + '% of your best ' + LIFT_LABELS[lift].toLowerCase() + ' e1RM, ' + formatE1rm(e1) + '.') + '</p>';
     }
     paint();
   }, { cls: 'plate-sheet lf-sheet' });

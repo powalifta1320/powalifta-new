@@ -5584,7 +5584,7 @@ function openTemplateReview(tpl, ids, opts) {
       });
       if (!(ai && fallback === 'keep') && r.changes.length > 8) lines.appendChild(el('p', { class: 'rb-line is-quiet' }, 'and ' + (r.changes.length - 8) + ' more exercises the same way'));
       card.appendChild(lines);
-      const ml = ['squat', 'bench', 'deadlift'].filter(l => r.max[l] > 0).map(l => l.charAt(0).toUpperCase() + l.slice(1) + ' ' + formatWeight(Math.round(r.max[l])));
+      const ml = ['squat', 'bench', 'deadlift'].filter(l => r.max[l] > 0).map(l => l.charAt(0).toUpperCase() + l.slice(1) + ' ' + formatE1rm(r.max[l]));
       card.appendChild(el('p', { class: 'rb-note' }, (ml.length ? firstOf(r.athlete.name) + '\'s maxes: ' + ml.join(', ') : 'No maxes for ' + firstOf(r.athlete.name) + ' yet: % sets go by RPE until there is one') + (r.hasProg ? '. Replaces the current block; anything logged in it is kept in past blocks.' : '')));
       const warn = (t) => { const x = el('p', { class: 'rb-warn tf-warn' }); x.appendChild(el('i', { class: 'rb-wdot', 'aria-hidden': 'true' })); x.appendChild(el('span', {}, t)); card.appendChild(x); };
       // Over their max: one line per exercise, its heaviest load (weeks listed), so it reads, not a wall.

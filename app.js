@@ -2573,6 +2573,12 @@ function formatWeight(kg, decimals) {
   if (v == null) return '–';
   return v + ' ' + unitLabel();
 }
+// An estimated max as it reads: a whole number IN THE LIFTER'S UNIT ("176 lbs"). Rounding the kg first and converting
+// after gave "176.4 lbs" on the session ending beside "176 lbs" in the set toast (walk 4, 14 Dec).
+function formatE1rm(kg) {
+  const v = kgToDisplay(kg);
+  return v == null ? '–' : Math.round(v) + ' ' + unitLabel();   // as the set toast and every other e1RM reads (Math.round(kgToDisplay(kg)))
+}
 // A planned load the lifter can put on the bar, in kg (LIFTER-01). A weight that is already a clean number in
 // the lifter's unit (101 kg, 175 lb) stays as written; one that isn't (a pound plan read in kg: 77.111, a kg plan
 // read in pounds: 220.46) comes to the gym's smallest jump (gymPlates), so Train, Lift mode and the log agree.
@@ -7384,7 +7390,7 @@ async function renderMessageThread(container, opts) {
     c.appendChild(top);
     c.appendChild(el('div', { class: 'mc-nums', html: (w > 0 ? '<b>' + kgToDisplay(w) + '</b><small>' + unitLabel() + '</small><i>×</i>' : '') +
       '<b>' + escHtml(String(meta.reps || 0)) + '</b>' + (meta.rpe ? '<span class="mc-rpe" style="--rc:' + rpeColor(meta.rpe) + '">RPE ' + escHtml(String(meta.rpe)) + '</span>' : '') }));
-    if (meta.e1rmKg) c.appendChild(el('div', { class: 'mc-e1' }, 'e1RM ' + formatWeight(Math.round(meta.e1rmKg))));
+    if (meta.e1rmKg) c.appendChild(el('div', { class: 'mc-e1' }, 'e1RM ' + formatE1rm(meta.e1rmKg)));
     return c;
   }
 
