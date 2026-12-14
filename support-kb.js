@@ -2363,3 +2363,11 @@ window.POWA_SUPPORT_KB = [
     if (on) e.app += ' A week you add there is a draft too, until ⋯ › Publish week N.';
   });
 })();
+// BRING YOUR SPREADSHEET (13 Dec 2026): one entry for the public page /bring-your-spreadsheet (sheet-preview.js).
+window.POWA_SUPPORT_KB.push({
+  "id": "bring-your-spreadsheet",
+  "q": "Can I bring my spreadsheet?",
+  "t": ["spreadsheet", "google sheets", "excel", "my sheet", "bring my program", "import program", "paste program", "csv", "xlsx", "keep my style"],
+  "a": "Yes. Copy the program's cells in Google Sheets or Excel and paste them: on the website at powalifta.com/bring-your-spreadsheet (no account needed, it is read in your browser), or in **Templates › Bring your program in** once you coach here. It reads exercises down with a column per week, a table with Sets, Reps, Load and RPE columns, or written lines like Squat 3x5 @8, and your notation as you write it (RPE, RIR, %, ranges, top sets with back-offs, tempo, pauses). Every cell it could not read is listed with your text and why, so you can fix it before saving. Columns of your own, like Bar or Belt, are kept on every set. A .csv, .tsv or .xlsx file opens too.",
+  "app": "Yes. Copy the program's cells in Google Sheets or Excel and paste them in **Templates › Bring your program in**. It reads exercises down with a column per week, a table with Sets, Reps, Load and RPE columns, or written lines like Squat 3x5 @8. Every cell it could not read is listed with your text and why, so you can fix it before saving."
+});
