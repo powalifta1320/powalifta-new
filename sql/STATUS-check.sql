@@ -501,6 +501,19 @@ with checks(n, migration, applied) as (values
              then exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'apple_sandbox_grants' and policyname = 'apple_sandbox_grants_select')
                   and not has_table_privilege('anon', 'public.apple_sandbox_grants', 'select')
                   and not has_table_privilege('authenticated', 'public.apple_sandbox_grants', 'insert')
+             else false end),
+  (112, 'migration-coach-page-2026-12-14.sql  (a coach''s public page at powalifta.com/@handle: coach_pages, held old handles, the lifter''s own consent and testimonial; coach_page_public() reads only a published page''s public fields; after rows 44 and 107; then row 60 again)',
+        case when to_regclass('public.coach_pages') is not null and to_regclass('public.coach_page_lifters') is not null and to_regclass('public.coach_handle_holds') is not null
+             then to_regprocedure('public.coach_page_public(text, uuid)') is not null
+                  and has_function_privilege('anon', 'public.coach_page_public(text, uuid)', 'execute')
+                  and to_regprocedure('public.coach_handle_available(text)') is not null
+                  and not has_function_privilege('anon', 'public.coach_handle_available(text)', 'execute')
+                  and not has_table_privilege('anon', 'public.coach_pages', 'select')
+                  and not has_table_privilege('anon', 'public.coach_page_lifters', 'select')
+                  and not has_table_privilege('authenticated', 'public.coach_handle_holds', 'select')
+                  and exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'coach_page_lifters' and policyname = 'coach_page_lifters_insert')
+                  and exists (select 1 from pg_trigger where tgname = 'trg_coach_page_lifters_guard')
+                  and exists (select 1 from pg_trigger where tgname = 'trg_coach_pages_guard')
              else false end)
 )
 select n, migration, applied from checks order by n;

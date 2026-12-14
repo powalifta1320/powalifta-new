@@ -359,6 +359,7 @@
 <script src="video-review.js"></script><!-- VIDEO REVIEW hook: the coach's drawings replayed on a form check -->
 <script src="meetday.js"></script><!-- MEET DAY hook: the coach's attempt plan in meet mode + "your next attempt" -->
 <script src="clients.js"></script><!-- INTAKE: the questionnaire's helpers (window.Clients.intakeLines / intakeMaxes); nothing about billing is shown here -->
+<script src="coach-page-core.js"></script><script src="coach-page-lifter.js"></script><!-- COACH PAGE: the lifter's own choices for their coach's public page (CoachPageLifter) -->
 <script src="intake.js"></script><!-- INTAKE: the lifter's questionnaire for their coach (IntakeUI: the Train row, the sheet, You › Your intake) -->
 <script src="career.js"></script><!-- CAREER: the lifelong record (careerEvents) and its screen, You › Career -->
 <script src="busy-week.js"></script><!-- BUSY WEEKS: the days you can train this week, the plan, sent to your coach (BusyWeekUI: Train's row, the sheet, the picker's entry) -->
@@ -7931,6 +7932,7 @@ function renderAthleteYou() {
             v.textContent = proxy.getAttribute('data-on') === '1' ? 'On' : 'Off';
           } },
         selfCoached ? { label: 'Find a coach', onClick: go('coach') } : null,
+        window.CoachPageLifter ? CoachPageLifter.youRow() : null,   // what of yours shows on your coach's public page (coach-page-lifter.js)
         selfCoached ? null : { label: 'Name on your coach’s posts', value: nameOnResultsOn() ? 'On' : 'Off',
           onClick: async (row, v) => { v.textContent = (await toggleNameOnResults()) ? 'On' : 'Off'; } },
         { label: 'Refer a lifter', onClick: () => openReferralSheet() }

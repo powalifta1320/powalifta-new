@@ -294,6 +294,16 @@ for (const [w, h, suf] of [[1440, 900, ''], [390, 844, '-m']]) {
 for (const [w, h, suf] of [[1440, 900, ''], [390, 844, '-m']]) for (const [theme, t] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-bring-sheet' + suf + t, page: 'bring-your-spreadsheet.html', mode: 'web', w, h, theme },
   { name: 'w-bring-sheet-read' + suf + t, page: 'bring-your-spreadsheet.html', mode: 'web', w, h, theme, eval: "document.getElementById('spSample').click(); new Promise(r => setTimeout(() => r(true), 600))" });
+// COACH PAGE (coach-page.js, 14 Dec): the public page's demo (full, empty, applications off, branded), dark and light,
+// laptop and phone; the coach's My public page (phone, both themes) and the lifter's own choices.
+for (const [w, h, suf] of [[1440, 900, ''], [390, 844, '-m']]) for (const [theme, t] of [['dark', ''], ['light', '-l']]) screens.push(
+  { name: 'w-coach-page' + suf + t, page: 'coach-profile.html?demo=1', mode: 'web', w, h, theme },
+  { name: 'w-coach-page-empty' + suf + t, page: 'coach-profile.html?demo=1&empty=1', mode: 'web', w, h, theme },
+  { name: 'w-coach-page-closed' + suf + t, page: 'coach-profile.html?demo=1&closed=1', mode: 'web', w, h, theme },
+  { name: 'w-coach-page-brand' + suf + t, page: 'coach-profile.html?demo=1&brand=1', mode: 'web', w, h, theme });
+for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
+  { name: 'sh-coach-page' + suf, page: C, theme, eval: "CoachPage.open(); new Promise(r => setTimeout(() => r(true), 700))" },
+  { name: 'sh-coach-page-lifter' + suf, page: A, theme, eval: "CoachPageLifter.open(); new Promise(r => setTimeout(() => r(true), 500))" });
 // The desk's Settings › Plan & seats with Your coaching week (capacity.js), dark and light, with room and past 10 h.
 // The desk takes its theme from applyTheme (as w-ws-swap and the rest), not from the stored key alone.
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push({ name: 'w-capacity' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + "deskGo('settings', { sec: 'plan' })" },

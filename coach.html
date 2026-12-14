@@ -398,6 +398,7 @@
 <script src="app.js"></script>
 <script src="voice.js"></script>
 <script src="qr.js"></script>
+<script src="coach-page-core.js"></script><script src="coach-page-editor.js"></script><!-- COACH PAGE: My public page, powalifta.com/@handle (CoachPage.youRow, deskRow; coach.html#page) -->
 <script src="clubs.js"></script>
 <script src="challenges.js"></script><!-- COACH CHALLENGES: the coach's challenges at the top of Club, their boards, New challenge (window.Challenges) -->
 <script src="desk.js"></script>
@@ -757,6 +758,8 @@ function renderCoachYou() {
         { label: 'Check-in questions', value: String((Store.get().checkinQuestions || []).filter(q => q.coachId === user.id && q.active !== false).length || ''), icon: svg('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M9 14.5l2 2 4-4"/>'), tint: 'blue', onClick: () => openCheckinQuestionsSheet() },
         // How next week moves (progression.js): a screen of its own, pushed from here.
         window.ProgressionUI && roster.length ? { label: 'Progression rules', value: ProgressionUI.summary(), icon: ProgressionUI.ICON, tint: 'teal', onClick: go('rules') } : null,
+        // The coach's public page for an Instagram bio (coach-page-editor.js).
+        window.CoachPage ? CoachPage.youRow() : null,
         brandRow(tier, showPlan),
         // Results cards (night C): the block's gain and this week's PR wall as a card to post.
         window.CoachYou && CoachYou.resultsRow && roster.length ? CoachYou.resultsRow() : null,
