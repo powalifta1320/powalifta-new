@@ -1,10 +1,13 @@
 {
   "redirects": [
+    { "source": "/c/:handle", "destination": "/@:handle", "permanent": false },
     { "source": "/:page(marketplace|guides|guide-rpe|guide-e1rm|guide-dots|guide-peaking|exercises|leaderboard|switch|vs-google-sheets|data|about|faq|privacy|terms|athlete|coach|tools|tools-dots|tools-rpe|tools-plates|tools-attempts)", "destination": "/:page.html", "permanent": true }
   ],
   "rewrites": [
     { "source": "/bring-your-spreadsheet", "destination": "/bring-your-spreadsheet.html" },
     { "source": "/j/:code", "destination": "/join.html" },
+    { "source": "/@:handle", "has": [{ "type": "header", "key": "user-agent", "value": "(.*)(facebookexternalhit|Facebot|Twitterbot|WhatsApp|TelegramBot|Slackbot|Discordbot|LinkedInBot|Pinterest|SkypeUriPreview|redditbot|Embedly|Iframely)(.*)" }], "destination": "/api/coach-card?handle=:handle" },
+    { "source": "/@:handle", "destination": "/coach-profile.html" },
     { "source": "/open", "destination": "/open.html" },
     { "source": "/open/:dest*", "destination": "/open.html" }
   ],
@@ -18,6 +21,12 @@
     },
     {
       "source": "/open/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/@(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=0, must-revalidate" }
       ]
