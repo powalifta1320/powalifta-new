@@ -6355,7 +6355,7 @@ function deskSeedDemo(store, h) {
   var S = store;
   // The four from the phone demo join the scale: Nina is new this month.
   (S.athletes || []).forEach(function (a) { a.createdAt = now - (a.id === 'demo-a4' ? 9 : 160) * DAY; });
-  dkSeedBaseline(S, 'demo-a2', [115, 65, 145], daysAgo(64), 900);
+  dkSeedBaseline(S, 'demo-a2', [120, 70, 150], daysAgo(64), 900);
   dkSeedBaseline(S, 'demo-a3', [195, 135, 245], daysAgo(66), 950);
   people.forEach(function (p, pi) {
     var id = 'demo-d' + (pi + 1);
@@ -6379,7 +6379,8 @@ function deskSeedDemo(store, h) {
         var lift = MAIN_LIFTS[x[1]], base = p.b[x[1]];
         // Sets of five at about 82% of the base: an e1RM near the base, not 25% over it.
         // Each lifter moves at their own rate (and bench slower), so no two trends read the same.
-        var rate = [1, 0.7, 1.3, 0.5, 1.6, 0.9, 1.2][pi % 7] * [1, 0.6, 1.15][x[1]];
+        // Kept believable (14 Dec): a trained lifter's total moves a few percent a block, not 15 to 17.
+        var rate = [0.8, 0.7, 0.9, 0.5, 0.9, 0.9, 1.2][pi % 7] * [1, 0.6, 1.15][x[1]];
         var top = base * 0.82 + (shape[Math.max(0, shape.length - (p.streak || weeks) + x[2])] || 0) * rate;
         [[5, 7.5], [5, 8], [3, 8.5]].forEach(function (rr, si) {
           var wgt = Math.round((top - si * 2.5) / 2.5) * 2.5;

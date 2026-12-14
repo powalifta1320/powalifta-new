@@ -1067,11 +1067,19 @@ function _buildCoachDemoData() {
     return { user, store: { coaches: [], athletes: [], invites: [], programs: [], programTemplates: [], workoutLogs: [], bodyweight: [], sessionNotes: [], goals: [], restDays: [], checkins: [], messages: [], meets: [], messageReactions: [], marketplacePrograms: [], mySales: [], myPurchases: [], checkinQuestions: [], checkinAnswers: [], painReports: [], coachNotes: [], clientBilling: [], clientPayments: [], intakes: [], scheduleRequests: [] } };
   }
 
+  // Tom's block peaks into today's meet: meet week is this week (from this Monday), week 2 the week before, week 1 the
+  // one before that. His week-2 sessions sit inside week 2 on every weekday (14 Dec: on a Monday "10 days ago" fell in
+  // week 1 and landed on week 1's deadlift day, so two sessions read as one): squat about 10 days ago, bench and
+  // deadlift a day later, never before week 2's Monday. His last session sets how long he has been quiet.
+  const _tomWk2 = _addDaysISO(_monISO(daysAgo(14)), 7);
+  const _tomSq = daysAgo(10) > _tomWk2 ? daysAgo(10) : _tomWk2;
+  const _tomBp = daysAgo(9) > _addDaysISO(_tomWk2, 1) ? daysAgo(9) : _addDaysISO(_tomWk2, 1);
+  const _tomAgo = Math.round((Date.parse(daysAgo(0) + 'T12:00:00Z') - Date.parse(_tomBp + 'T12:00:00Z')) / 864e5);
   // Roster engineered to show every flag state
   const roster = [
     { id: 'demo-a1', name: 'Arjun Mehta', email: 'arjun@demo.com', lastTrained: 0, base: { s: 170, b: 110, d: 210 } },
-    { id: 'demo-a2', name: 'Sarah Kim', email: 'sarah@demo.com', lastTrained: 2, base: { s: 120, b: 70, d: 150 }, rise: 1.8 },
-    { id: 'demo-a3', name: 'Tom Boyle', email: 'tom@demo.com', lastTrained: 9, base: { s: 200, b: 140, d: 250 }, rise: 0.5 },
+    { id: 'demo-a2', name: 'Sarah Kim', email: 'sarah@demo.com', lastTrained: 2, base: { s: 120, b: 70, d: 150 }, rise: 1.2 },
+    { id: 'demo-a3', name: 'Tom Boyle', email: 'tom@demo.com', lastTrained: _tomAgo, base: { s: 200, b: 140, d: 250 }, rise: 0.5 },
     { id: 'demo-a4', name: 'Nina Petrova', email: 'nina@demo.com', lastTrained: null, base: { s: 90, b: 50, d: 110 } }
   ];
   const igs = { 'demo-a1': 'arjun.pulls', 'demo-a2': 'sarah.lifts' };
@@ -1158,7 +1166,7 @@ function _buildCoachDemoData() {
       tp.weeks.forEach((w, wi) => w.days.forEach((d, di) => d.exercises.forEach(e => e.sets.forEach(st => {
         const done = wi === 0 || (wi === 1 && di < 3);
         st.completed = done; st.actualRpe = done ? st.rpe : null;
-        st.completedAt = done ? (wi === 0 ? _addDaysISO(start, di * 2) : daysAgo(di === 0 ? 10 : 9)) : null;
+        st.completedAt = done ? (wi === 0 ? _addDaysISO(start, di * 2) : di === 0 ? _tomSq : _tomBp) : null;
       }))));
       // Week 2 as a tired lifter's week goes (13 Dec, the coach's session view): squat day's second set two reps
       // short at a harder RPE and a back-off added on the day; bench day's second set skipped.
@@ -1180,7 +1188,7 @@ function _buildCoachDemoData() {
 
   const sessionNotes = [
     { id: 'demo-cn-1', athleteId: 'demo-a1', weekId: null, dayId: null, date: daysAgo(0), note: 'Top set moved like an opener. Want to try 175 next week?', coachComment: null, coachCommentAt: null, coachId: null },
-    { id: 'demo-cn-2', athleteId: 'demo-a3', weekId: null, dayId: null, date: daysAgo(9), note: 'Work has been brutal, missed two sessions. Back Monday.', coachComment: null, coachCommentAt: null, coachId: null },
+    { id: 'demo-cn-2', athleteId: 'demo-a3', weekId: null, dayId: null, date: _tomBp, note: 'Work has been brutal, missed two sessions. Back Monday.', coachComment: null, coachCommentAt: null, coachId: null },
     { id: 'demo-cn-3', athleteId: 'demo-a2', weekId: null, dayId: null, date: daysAgo(2), note: 'Bench paused reps felt way stronger.', coachComment: 'That\'s the pause work paying off. Same weights next week, then we move.', coachCommentAt: daysAgo(1) + 'T09:00:00Z', coachId: DC }
   ];
   const checkins = [
