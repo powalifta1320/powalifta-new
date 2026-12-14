@@ -128,6 +128,8 @@
 <script src="feedback.js"></script>
 <script src="lifter-home.js"></script>
 <script src="lifter-daily.js"></script><!-- LIFTER DAILY: carry forward, the session's ending, next week from this one (tests "lifter daily") -->
+<script src="sheet-handoff.js"></script><!-- BRING YOUR SPREADSHEET: the hand-off record (tests "bring your spreadsheet") -->
+<script src="sheet-preview-core.js"></script><!-- BRING YOUR SPREADSHEET: the reading side over parseProgramSheet -->
 <script>
 /* ===========================================================
    Tiny zero-dependency test framework
@@ -13836,6 +13838,100 @@ group('a session, as they lifted it (sessionReview, WIDE-C15)');
   test('sessionReview escapes nothing itself: the text is handed to the screens raw (they escape)', () => {
     const p = prog(); p.weeks[0].days[0].name = '<b>Day</b>';
     eq(sessionReview(p, [], { date: D1 }, {}).title, '<b>Day</b>');
+  });
+})();
+
+group('bring your spreadsheet (sheet-preview-core.js, sheet-handoff.js)');
+(() => {
+  const C = SheetPreviewCore, H = SheetHandoff;
+  const go = (t, hint, unit) => { let s = C.fromText(t, hint).source; const d = C.liftDayColumn(s); s = d.source; const r = C.read(s, { unit: unit || 'kg' }); return { s, r, d }; };
+  const at = (s, it) => s.kind === 'lines' ? s.lines[it.row] : it.col >= 0 ? s.rows[it.row][it.col] : s.rows[it.row].join('|');
+  test('a paste with tabs is a table, plain text is lines, a .csv with semicolons is a table', () => {
+    eq(C.fromText('Exercise\tWeek 1\nSquat\t3x5').source.kind, 'table');
+    eq(C.fromText('Day 1\nSquat 3x5 @8, 3x3 -10%').source.kind, 'lines', 'commas in a written line never split it');
+    const c = C.fromText('Exercise;Week 1;Week 2\nSquat;3x5 72,5%;3x5 75%', 'csv');
+    eq(c.source.kind, 'table'); eq(c.source.rows[1][1], '3x5 72,5%');
+  });
+  test('a Sheets cell with a line break stays one cell; the limits are refused with a reason', () => {
+    const s = C.fromText('Exercise\tWeek 1\tWeek 2\nSquat\t"1x3 @8\n3x5 75%"\t3x5 @7').source;
+    eq(s.rows.length, 2); eq(s.rows[1][1], '1x3 @8, 3x5 75%');
+    eq(go('Exercise\tWeek 1\tWeek 2\nSquat\t"1x3 @8\n3x5 75%"\t3x5 @7').r.parsed.weeks[0].days[0].exercises[0].sets.length, 4);
+    eq(C.fromText('Squat 3x5\n'.repeat(3001)).error, 'rows');
+    eq(C.fromText('x'.repeat(500001)).error, 'big');
+    eq(C.fromText(Array(62).fill('a').join('\t')).error, 'cols');
+    eq(C.fromText('   ').error, 'empty');
+  });
+  test('the five layouts read through the one reader', () => {
+    eq(go('Exercise\tWeek 1\tWeek 2\nDay 1\nSquat\t3x5 @7\t3x5 @8\nDay 2\nBench\t4x5 @7\t4x5 @8').r.layout, 'weeks-across');
+    eq(go('Exercise,Week 1,Week 2,Week 3\nSquat,3x5 @7,3x5 @7.5,3x4 @8', 'csv').r.stats.weeks, 3);
+    const t3 = go('Week 1\nDay 1\nExercise\tSets\tReps\tLoad\tRPE\nSquat\t3\t5\t140\t7\nWeek 2\nDay 1\nExercise\tSets\tReps\tLoad\tRPE\nSquat\t3\t5\t142.5\t7.5');
+    eq(t3.r.layout, 'columns'); eq(t3.r.stats.weeks, 2);
+    eq(go('Week 1\nDay 1\nSquat 3x5 @7\nWeek 2\nDay 1\nSquat 3x5 @8').r.layout, 'lines');
+    const t5 = go('Week\tDay\tExercise\tSets\tReps\tLoad\tRPE\n1\t1\tSquat\t3\t5\t140\t7\n2\t1\tSquat\t3\t5\t142.5\t7.5');
+    eq(t5.r.stats.weeks, 2); eq(t5.r.issues.length, 0);
+  });
+  test('a Day column with merged-looking blanks becomes the days (it was one day for everything)', () => {
+    const { r, d } = go('Day\tExercise\tWeek 1\tWeek 2\nDay 1\tSquat\t3x5 @7\t3x5 @8\n\tBench\t4x5 @7\t4x5 @8\nDay 2\tDeadlift\t3x3 @8\t3x3 @8.5\n\tRDL\t3x8\t3x8');
+    eq(d.days, 2); eq(r.parsed.weeks[0].days.map(x => x.name).join(','), 'Day 1,Day 2');
+    eq(r.parsed.weeks[1].days[1].exercises.length, 2);
+  });
+  test('every cell the reader was unsure of is listed at its own cell, the name cell never wins', () => {
+    const { s, r } = go('Exercise\tWeek 1\tWeek 2\tNotes\nDay 1\nSquat\t3x5 315lbs\t3x5 325 lbs\tbelt\nBench\t4x5 =B3*0.9\t4x6 @7,5\nLeg press\t3x8-10\t3x10\nNotes\tgo easy\nCurl\t<scr' + 'ipt>alert(1)</scr' + 'ipt>\t3x12', null, 'kg');
+    const by = (k, re) => r.issues.find(i => i.kind === k && re.test(i.text));
+    eq(at(s, by('doubt', /=B3/)), '4x5 =B3*0.9', 'a formula string is text, listed');
+    eq(at(s, by('doubt', /Leg press/)), '3x8-10');
+    assert(by('notes', /go easy/), 'the notes row is said');
+    eq(at(s, by('skipped', /script/)), '<scr' + 'ipt>alert(1)</scr' + 'ipt>', 'a script tag is a cell like any other, listed');
+    eq(r.parsed.weeks[0].days[0].exercises[0].sets[0].weight, Math.round(315 * 0.45359237 * 100) / 100, 'lbs read as lbs');
+    eq(r.parsed.weeks[1].days[0].exercises[1].sets[0].rpe, 7.5, 'a decimal comma');
+  });
+  test('a cell of words is never a silent set with no reps', () => {
+    const { s, r } = go('Exercise\tWeek 1\tWeek 2\nSquat\t3x5 @7\theavy\nBench\t4x5\t4x5');
+    const it = r.issues.find(i => i.text === 'Competition squat' || /squat/i.test(i.text));
+    assert(it, JSON.stringify(r.issues)); eq(it.week, 2); eq(at(s, it), 'heavy');
+  });
+  test('a table row: the cell with most of the line wins; own columns kept; unused columns found, Week and Day are not unused', () => {
+    const { s, r } = go('Week\tDay\tExercise\tSets\tReps\tLoad\tRPE\tBar\tVolume\n1\t1\tSquat\t3\t5\t140\t7\tSSB\t2100\n1\t1\tRow\t3\t10-12');
+    eq(at(s, r.issues[0]), '10-12'); eq(r.ownColumns.join(), 'Bar');
+    eq(C.unusedColumns(s, {}).map(u => u.letter + ':' + u.head).join(), 'I:Volume');
+  });
+  test('a fix in place reads again; the issue goes; a lines skip is the line', () => {
+    let { s, r } = go('Exercise\tWeek 1\tWeek 2\nLeg press\t3x8-10\t3x10');
+    const it = r.issues[0];
+    s = C.setCell(s, it.row, it.col, '3x8');
+    const r2 = C.read(s, {});
+    eq(r2.issues.length, 0); eq(r2.parsed.weeks[0].days[0].exercises[0].note || '', '');
+    const l = go('Week 1\nDay 1\nSquat 3x5 @7\nhello world 5');
+    eq(at(l.s, l.r.issues[0]), 'hello world 5');
+    eq(C.summary(l.r, l.s), 'Read 1 week, 1 day, 3 sets. 1 line needs a look.');
+  });
+  test('the sample: 4 weeks, 4 days a week, two cells to look at in two different weeks', () => {
+    const { s, r } = go(C.sampleText());
+    eq(r.stats.weeks, 4); eq(r.stats.days, 16); eq(r.issues.length, 2);
+    eq(r.issues.map(i => i.col).join(), '1,2'); eq(at(s, r.issues[0]), '3x8-12');
+  });
+  test('the template payload is the app\'s own: kg, every prescription field carried', () => {
+    const r = go('Week 1\nDay 1\nSquat 3x5 315 @7-8\nBench 4x6 70-75%\nRow 3x8 2RIR\nTempo squat 3x5 @6 tempo 3-1-0', null, 'lbs').r;
+    const p = C.templatePayload(r.parsed), ex = p.weeks[0].days[0].exercises;
+    eq(ex[0].sets[0].weight, Math.round(315 * 0.45359237 * 100) / 100); eq(ex[0].sets[0].rpeHi, 8);
+    eq(ex[1].sets[0].pct, 70); eq(ex[1].sets[0].pctHi, 75); eq(ex[2].sets[0].rir, true); eq(ex[3].sets[0].tempo, '3-1-0');
+    assert(!('id' in ex[0].sets[0]), 'no ids in a template');
+  });
+  test('the hand-off: kept 7 days, then gone; a bad record is refused; the same program has one fingerprint', () => {
+    const p = C.templatePayload(go(C.sampleText()).r.parsed);
+    const now = Date.UTC(2026, 11, 13);
+    const k = H.pack(p, 'Block 3', { now });
+    eq(k.ok, true);
+    const u = H.unpack(k.json, now + 6 * 86400000);
+    eq(u.ok, true); eq(u.record.name, 'Block 3'); eq(u.record.stats.sets, 154); eq(u.record.fp, k.record.fp);
+    eq(H.unpack(k.json, now + 7 * 86400000 + 1).reason, 'expired');
+    eq(H.unpack('{"v":1', now).reason, 'bad'); eq(H.unpack(null, now).reason, 'none');
+    const rev = JSON.parse(JSON.stringify(p.weeks, (key, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).reverse()) : v)));
+    eq(H.fingerprint(H.cleanWeeks(rev)), k.record.fp, 'keys in another order (a database) give the same fingerprint');
+    const evil = H.pack({ weeks: [{ number: 1, days: [{ name: 'D', exercises: [{ lift: 'rm -rf', exerciseName: '<img src=x>', sets: Array(40).fill({ reps: 5, weight: '1e9', rpe: 99 }) }] }] }] }, 'x', { now });
+    const ex = evil.record.payload.weeks[0].days[0].exercises[0];
+    eq(ex.lift, 'other'); eq(ex.sets.length, 20); eq(ex.sets[0].rpe, null); eq(ex.exerciseName, '<img src=x>', 'kept as text: every render escapes it');
+    eq(H.pack({ weeks: [] }, 'x').reason, 'empty');
   });
 })();
 

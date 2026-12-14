@@ -34,7 +34,7 @@ var SheetPreviewCore = (function () {
     var s = String(text == null ? '' : text).replace(/^﻿/, '').replace(/\r\n?/g, '\n');
     if (!s.trim()) return { ok: false, error: 'empty' };
     if (s.length > LIMITS.chars) return { ok: false, error: 'big' };
-    var SK = G.SwitchKit;
+    var SK = typeof SwitchKit !== "undefined" ? SwitchKit : G.SwitchKit;
     var delim = hint === 'tsv' ? '\t' : hint === 'csv' ? (SK ? SK.detectDelim(s) : null) || (s.indexOf('\t') >= 0 ? '\t' : null) : (s.indexOf('\t') >= 0 ? '\t' : null);
     if (delim && SK) {
       var rows = SK.splitRows(s, delim).map(function (r) { return trimRow(r.cells.map(cleanCell)); }).filter(function (r) { return r.length; });
@@ -92,7 +92,7 @@ var SheetPreviewCore = (function () {
   // ---------------------------------------------------------------- the read
   function read(source, opts) {
     opts = opts || {};
-    var parsed = G.parseProgramSheet(serialize(source), { unit: opts.unit === 'lbs' ? 'lbs' : 'kg', name: opts.name || 'Imported program' });
+    var parsed = parseProgramSheet(serialize(source), { unit: opts.unit === 'lbs' ? 'lbs' : 'kg', name: opts.name || 'Imported program' });
     var issues = buildIssues(parsed, source);
     return { parsed: parsed, issues: issues, stats: parsed.stats, layout: parsed.layout, ownColumns: (parsed.setFields && parsed.setFields.cols) || [] };
   }
@@ -278,7 +278,7 @@ var SheetPreviewCore = (function () {
 
   // The app's template payload from a read: what coach.html importSaveTemplate stores (weights in kg).
   function templatePayload(parsed) {
-    var rx = G.rxOf;
+    var rx = rxOf;
     return { weeks: parsed.weeks.map(function (wk) { return { number: wk.number, days: wk.days.map(function (d) { return { name: d.name,
       exercises: d.exercises.map(function (ex) { return { lift: ex.lift, variant: ex.variant, exerciseName: ex.exerciseName, note: ex.note,
         sets: ex.sets.map(function (x) { return Object.assign({ weight: x.weight, reps: x.reps, rpe: x.rpe }, rx(x)); }) }; }) }; }) }; }),
