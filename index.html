@@ -848,8 +848,29 @@
           <p class="price"><b>$99.99</b><small>a month</small></p>
         </div>
       </div>
-      <div class="scale-cap" id="scale-cap">
-        <span class="sc-state"><span class="sc-n"><b class="num" id="scN">20</b> lifters</span><span class="sc-sep" aria-hidden="true"></span><span class="swap" id="scPlan"><span>Free, $0</span><span>Basic, $24.99 a&nbsp;month</span><span>Pro, $49.99 a&nbsp;month</span></span></span>
+      <!-- What a roster costs (13 Dec): the reader moves the count (or types it) and reads the plan, its monthly price and
+           the price per lifter; with what they charge a lifter, the share of that income the plan takes. The maths is
+           home.js HOME-PRICE (test/home-price.test.mjs checks it against the app's TIER_LIMITS and TIER_PRICES). Without
+           JavaScript the still reads Sam's twenty. -->
+      <div class="scale-cap rc" id="scale-cap">
+        <div class="rc-in">
+          <label class="rc-k" for="rcRange">Lifters you coach</label>
+          <div class="rc-row">
+            <input type="range" id="rcRange" min="1" max="60" step="1" value="20" aria-describedby="rcOut">
+            <input type="number" class="rc-num" id="rcNum" min="1" max="999" step="1" value="20" inputmode="numeric" aria-label="Lifters you coach, as a number">
+          </div>
+        </div>
+        <dl class="rc-out" id="rcOut" aria-live="polite">
+          <div><dt>Plan</dt><dd id="rcPlan">Pro</dd></div>
+          <div><dt>A month</dt><dd class="num" id="rcPrice">$49.99</dd></div>
+          <div><dt>Per lifter</dt><dd class="num" id="rcPer">$2.50</dd></div>
+        </dl>
+        <div class="rc-fee">
+          <label class="rc-k" for="rcFee">What you charge a lifter a month <span>(optional)</span></label>
+          <span class="rc-money"><span aria-hidden="true">$</span><input type="number" id="rcFee" min="0" max="100000" step="1" inputmode="decimal" placeholder="150" aria-describedby="rcShare"></span>
+          <p class="rc-share" id="rcShare">Add your fee to see what share of your coaching income the plan&nbsp;is.</p>
+        </div>
+        <p class="rc-note" id="rcNote"><span class="sc-n"><b class="num" id="scN">20</b> lifters</span> sit on Pro, up to&nbsp;25.</p>
         <span class="fine">No card to start. Billed monthly, cancel any&nbsp;time.</span>
       </div>
     </figure>
