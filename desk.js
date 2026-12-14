@@ -2965,7 +2965,7 @@ function dkWsHead(r, opts) {
       { label: 'Export their program', run: function () { if (typeof exportProgramCsv === 'function') exportProgramCsv(a.id, a.name); } }
     ];
     if (window.SwitchKit) items.push({ label: 'Import their history', run: function () { SwitchKit.openHistoryImport(a.id); } });   // SWITCH KIT hook
-    if (window.PowaRetention) items.push('-', { label: 'Archive (keep their record)', run: function () { PowaRetention.archive(a.id, a.name); } });   // retention.js
+    if (window.PowaRetention && PowaRetention.ready()) items.push('-', { label: 'Archive (keep their record)', run: function () { PowaRetention.archive(a.id, a.name); } });   // retention.js
     items.push('-', { label: 'Remove from roster', danger: true, run: function () { removeAthleteFromRoster(a.id, a.name); } });
     dkPopMenu(more, items, { alignRight: true });
   });

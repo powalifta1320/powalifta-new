@@ -31,4 +31,10 @@
 .rt-count { margin: 10px 0 0; font-family: var(--font-num); color: var(--text-2); }
 .rt-count.is-over { color: var(--warn, #e0a33a); }
 .rt-pick { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 6px 2px; border-bottom: 1px solid var(--line); color: var(--text); cursor: pointer; }
-.rt-pick input { width: 20px; height: 20px; flex: 0 0 auto; accent-color: var(--crimson, #dc2637); }
+.rt-pick { position: relative; }
+/* The whole row is the checkbox (a 46 px target); the box beside the name is drawn. */
+.rt-pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.rt-box { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--text-3); position: relative; }
+.rt-pick input:checked + .rt-box { background: var(--crimson, #dc2637); border-color: var(--crimson, #dc2637); }
+.rt-pick input:checked + .rt-box::after { content: ''; position: absolute; left: 7px; top: 3px; width: 5px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.rt-pick input:focus-visible + .rt-box { outline: 2px solid var(--text); outline-offset: 2px; }

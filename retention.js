@@ -327,7 +327,7 @@ var PowaRetention = (function () {
         var lab = el('label', { class: 'rt-pick' });
         var cb = el('input', { type: 'checkbox', value: a.id, 'aria-label': a.name });
         cb.addEventListener('change', function () { if (cb.checked) picked[a.id] = 1; else delete picked[a.id]; paint(); });
-        lab.appendChild(cb); lab.appendChild(el('span', {}, a.name || 'Lifter'));
+        lab.appendChild(cb); lab.appendChild(el('i', { class: 'rt-box', 'aria-hidden': 'true' })); lab.appendChild(el('span', {}, a.name || 'Lifter'));
         box.appendChild(lab);
       });
       go.addEventListener('click', function () {
@@ -423,7 +423,9 @@ var PowaRetention = (function () {
     });
   }
 
-  return { api: api, state: S, load: load, mount: mount, repaint: repaint, archive: archive, openList: openList, openRecord: openRecord,
+  // Offered only once the server can do it (row 113 in) — before that, Archive simply isn't in the menus.
+  function ready() { return demo() || (!S.notReady && !!S.roster); }
+  return { api: api, state: S, ready: ready, load: load, mount: mount, repaint: repaint, archive: archive, openList: openList, openRecord: openRecord,
     openGrace: openGrace, openPick: openPick, coachBoot: coachBoot, lifterBoot: lifterBoot, noticeFor: noticeFor, newsWords: newsWords,
     graceWords: graceWords, archiveWords: archiveWords, recordBody: recordBody };
 })();

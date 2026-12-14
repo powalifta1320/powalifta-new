@@ -126,6 +126,16 @@ const crimsonInSheet = (p) => p.evaluate(() => { const s = [...document.querySel
   await p.context().close();
 }
 
+// ------------------------------------------------------------------ before the migration: nothing offered
+{
+  const p = await page('coach.html?demo=1#roster');
+  await p.evaluate(() => { window._demoMode = false; PowaRetention.state.notReady = true; PowaRetention.state.roster = null; PowaRetention.state.archives = []; PowaRetention.repaint(); });
+  await p.locator('.lf-more:visible').first().click();
+  await p.waitForSelector('.dk-menu');
+  ok('not migrated: no Archive in the menu, no Archived row', !/Archive/.test(await p.locator('.dk-menu').innerText()) && await p.locator('.rt-slot .rt-arch').count() === 0);
+  await p.context().close();
+}
+
 // ------------------------------------------------------------------ over the plan (demo &over=1), laptop
 {
   const p = await page('coach.html?demo=1&over=1#roster', { wait: 3200 });

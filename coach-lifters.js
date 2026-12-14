@@ -2300,7 +2300,7 @@
     if (prog && typeof exportProgramCsv === 'function') items.push({ label: 'Export their program', run: function () { exportProgramCsv(a.id, a.name); } });
     if (window.SwitchKit && SwitchKit.openHistoryImport) items.push({ label: 'Import their history', run: function () { SwitchKit.openHistoryImport(a.id); } });
     var rm = typeof openRemoveLifterSheet === 'function' ? openRemoveLifterSheet : typeof removeAthleteFromRoster === 'function' ? removeAthleteFromRoster : null;
-    if (window.PowaRetention) items.push('-', { label: 'Archive (keep their record)', run: function () { PowaRetention.archive(a.id, a.name); } });
+    if (window.PowaRetention && PowaRetention.ready()) items.push('-', { label: 'Archive (keep their record)', run: function () { PowaRetention.archive(a.id, a.name); } });
     if (rm) items.push('-', { label: 'Remove from roster', danger: true, run: function () { rm(a.id, a.name); } });
     dkPopMenu(anchor, items, { alignRight: true });
   }

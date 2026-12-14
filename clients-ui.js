@@ -365,7 +365,7 @@
       go.addEventListener('click', function () { close(); openLifter(aid); });
       ends.appendChild(go);
     }
-    if (window.PowaRetention) { var arc = el('button', { class: 'cs-remove cs-archive', type: 'button' }, 'Archive (keep their record)'); arc.addEventListener('click', function () { PowaRetention.archive(aid, athleteOf(aid).name, { onDone: close }); }); ends.appendChild(arc); }
+    if (window.PowaRetention && PowaRetention.ready()) { var arc = el('button', { class: 'cs-remove cs-archive', type: 'button' }, 'Archive (keep their record)'); arc.addEventListener('click', function () { PowaRetention.archive(aid, athleteOf(aid).name, { onDone: close }); }); ends.appendChild(arc); }
     var out = el('button', { class: 'cs-remove', type: 'button' }, 'Remove from roster');
     out.addEventListener('click', function () { openRemove(aid, close); });
     ends.appendChild(out);
@@ -473,7 +473,7 @@
       }
     }
     // The phone's way off the roster: last, quiet, with its own ask (openRemove).
-    if (o.phone && !isDeskNow() && window.PowaRetention) html += '<button type="button" class="cs-remove cs-archive" data-cs="archive" data-aid="' + esc(aid) + '">Archive (keep their record)</button>';
+    if (o.phone && !isDeskNow() && window.PowaRetention && PowaRetention.ready()) html += '<button type="button" class="cs-remove cs-archive" data-cs="archive" data-aid="' + esc(aid) + '">Archive (keep their record)</button>';
     if (o.phone && !isDeskNow()) html += '<button type="button" class="cs-remove" data-cs="remove" data-aid="' + esc(aid) + '">Remove from roster</button>';
     return html + '</div>';
   }
