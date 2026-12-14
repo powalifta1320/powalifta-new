@@ -3870,6 +3870,8 @@ async function saveProgramNow(prog, opts) {
     _supersedeQueuedProgram(prog.id, t0);
     delete _progSaveWhy[prog.id];
     _progSaveSay(prog.id, 'saved');
+    // The funnel (track.js): a coach's first saved program, once per account; plain labels only.
+    try { const u = window._user; if (u && u.userType === 'coach' && u.id && window.powaTrackOnce) powaTrackOnce('Program created', 'user:' + u.id, { role: 'coach' }); } catch (e) {}
     return { ok: true, tookSlot: (r && r.tookSlot) || null };
   } catch (e) {
     console.error('saveProgramNow', e);
@@ -4841,8 +4843,16 @@ window.addEventListener('online', () => { setTimeout(flushPendingLogs, 800); });
 window.addEventListener('load', () => { setTimeout(() => { if (navigator.onLine) flushPendingLogs(); }, 3500); });
 
 async function persistAddLog(log) {
-  if (window._demoMode) return;
-  try { await DB.addLog(log); }
+  if (window._demoMode) {
+    // The funnel (track.js): the demo's own event, once a page, never a real milestone.
+    try { if (!window._demoLogged && window.powaTrack) { window._demoLogged = true; powaTrack('Demo action', { role: 'lifter', action: 'log-set' }, { demo: true }); } } catch (e) {}
+    return;
+  }
+  try {
+    await DB.addLog(log);
+    // The funnel (track.js): the first set that reached the server, once per account; plain labels only.
+    try { const u = window._user; if (u && u.id && u.userType !== 'coach' && window.powaTrackOnce) powaTrackOnce('Session logged', 'user:' + u.id, { role: 'lifter', kind: u.coachId ? 'coached' : 'solo' }); } catch (e) {}
+  }
   catch (e) {
     console.error('addLog', e);
     _queuePendingLog(log);
@@ -5046,6 +5056,9 @@ async function refreshMyPlan(force) {
         try { _saveSnapshot(u, Store.get()); } catch (e) {}
         const detail = { tier: getCurrentTier(), shown: false };
         try { _settlePlanWait(detail); } catch (e) {}
+        // The funnel (track.js): a paid plan seen on this account, once per plan; the plan's name and the biller only.
+        // Inside the iPhone app track.js sends nothing (App Store sales are counted in App Store Connect).
+        try { const t = detail.tier; if (t && t !== 'free' && window.powaTrackOnce) powaTrackOnce('Paid plan', 'user:' + u.id + ':' + t, { plan: t, store: u.billingProvider === 'apple' ? 'apple' : 'web' }); } catch (e) {}
         try { document.querySelectorAll('[data-plan-card]').forEach(b => renderPlanManageCard(b)); } catch (e) {}
         // An open plan picker shows the plan as it was: draw it again (unless it is showing the result).
         try {

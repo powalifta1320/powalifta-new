@@ -2262,6 +2262,8 @@ const DB = {
   async addInvite(invite) {
     const { error } = await sb.from('invites').insert(mapJsInvite(invite));
     if (error) throw error;
+    // The funnel (track.js): a coach's first invite, once per account; plain labels only (never the code or email).
+    try { if (invite && invite.coachId && window.powaTrackOnce) powaTrackOnce('Lifter invited', 'user:' + invite.coachId, { role: 'coach' }); } catch (e) {}
   },
   async deleteInvite(code) {
     const { error } = await sb.from('invites').delete().eq('code', code);
@@ -6083,6 +6085,8 @@ Object.assign(DB, {
       if (error) { console.warn('imAddInvites', error); return { ok: false, saved, error }; }
       rows.forEach(r => saved.push(r.code));
     }
+    // The funnel (track.js): as addInvite, once per account.
+    try { const cid = invites[0] && invites[0].coachId; if (saved.length && cid && window.powaTrackOnce) powaTrackOnce('Lifter invited', 'user:' + cid, { role: 'coach' }); } catch (e) {}
     return { ok: true, saved };
   },
   // A lifter's own weigh-ins from their file, 500 a request, one a day (their own rows: RLS).
