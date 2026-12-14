@@ -18804,6 +18804,15 @@ function parseProgramSheet(text, opts) {
       lastEx = target;
     }
     const doubt = (p.doubt || []).slice();
+    // A cell of words only ("heavy", "see notes"): no set is made from it (it was one set of 0 reps). The words stay
+    // as the exercise's note and the cell is listed as not read, so the coach writes the numbers (sheet-preview item 9a).
+    if (!doubt.length && !(p.sets > 0) && !(p.reps > 0) && !(p.kg > 0) && !(p.pct > 0) && p.rpe == null) {
+      const text = String(raw || name).replace(/\t+/g, ' · ').replace(/\s+/g, ' ').trim().slice(0, 160);
+      unsure.push({ week: wk.number, day: day.name, exercise: day.exercises.indexOf(target), text, why: 'No sets or reps here, so no set was made. The words are kept as a note. Write it as sets x reps, like 3x8', unread: true });
+      const said = 'As written: ' + text;
+      if ((target.note || '').indexOf(said) < 0) target.note = (target.note ? target.note + ' · ' : '') + said;
+      return;
+    }
     // Hard limits, whichever column the numbers came from (REV-C02).
     if (p.sets > 20 && !doubt.some(d => (d.drop || []).indexOf('sets') >= 0)) doubt.push({ why: p.sets + ' sets is more than 20', drop: ['sets'] });
     if (p.reps > 50 && !doubt.some(d => (d.drop || []).indexOf('reps') >= 0)) doubt.push({ why: p.reps + ' reps is more than 50', drop: ['sets', 'reps'] });
@@ -18900,8 +18909,12 @@ function parseProgramSheet(text, opts) {
       cells.forEach((c, ci) => { const m = String(c).trim().match(WEEK_CELL); if (m) wcols.push({ ci, n: +m[1] }); });
       if (wcols.length >= 2) {
         let ex = cells.findIndex(c => /^(exercise|exercises|lift|lifts|movement|movements)$/i.test(String(c).trim()));
+        // A Day column left of the exercise names (sheet-preview item 9b): its label starts each day.
+        let dc = cells.findIndex(c => /^(day|days|day\s*#|session|sessions)$/i.test(String(c).trim()));
+        if (ex < 0 && dc === 0 && wcols[0].ci > 1) ex = 1;
         if (ex < 0 && wcols[0].ci > 0) ex = 0;
-        if (ex >= 0) across = { hi: i, ex, weeks: wcols, guessed: false };
+        if (!(dc >= 0 && dc < ex)) dc = -1;
+        if (ex >= 0) across = { hi: i, ex, dc, weeks: wcols, guessed: false };
       }
     }
     if (!across) {
@@ -18920,6 +18933,9 @@ function parseProgramSheet(text, opts) {
     lines.slice(across.hi + 1).forEach(line => {
       const c = _sheetCells(line, delim);
       const name = String(c[across.ex] || '').trim();
+      // The Day column's label (on a day's first row, blanks under it as a merged cell pastes): a new day from here.
+      const dayLab = across.dc >= 0 ? String(c[across.dc] || '').trim().replace(/[:\s]+$/, '') : '';
+      if (dayLab) dayName = /^\d+$/.test(dayLab) ? 'Day ' + dayLab : dayLab;
       const cellsOf = across.weeks.map(w => ({ n: w.n, t: String(c[w.ci] || '').trim() }));
       const filled = cellsOf.filter(x => x.t);
       // A "Notes" row isn't an exercise: left out, and the preview says so (REV-C03).

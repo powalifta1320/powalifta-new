@@ -13598,6 +13598,34 @@ group('the spreadsheets coaches have, pasted (parseProgramSheet, WIDE-C02)');
     const d = P('Exercise\tWeek 1\tWeek 2\nMonday\t\t\nSquat\t3x5\t3x5\nHeavy day\t\t\nBench\t3x5\t3x5\nLower:\t\t\nRDL\t3x8\t3x8');
     eq(d.weeks[0].days.map(x => x.name).join(','), 'Monday,Heavy day,Lower');
   });
+  test('9a: a week cell of words only is never a set: the words stay as the note, the cell is listed as not read', () => {
+    const r = P('Exercise\tWeek 1\tWeek 2\nSquat\t3x5 @7\theavy\nBench\t4x5\tsee notes\nRow\t3x10\t<b>x</b>');
+    const all = []; r.weeks.forEach(w => w.days.forEach(d => d.exercises.forEach(e => e.sets.forEach(s => all.push(s)))));
+    assert(!all.some(s => !(Number(s.reps) > 0)), 'no set with 0 reps: ' + all.filter(s => !(s.reps > 0)).length);
+    eq(r.weeks[0].days[0].exercises[0].sets.length, 3, 'week 1 squat read as before');
+    const sq2 = r.weeks[1].days[0].exercises[0];
+    eq(sq2.lift, 'squat'); eq(sq2.sets.length, 0); assert(/heavy/.test(sq2.note), sq2.note);
+    const un = r.unsure.filter(u => u.unread);
+    eq(un.length, 3, JSON.stringify(r.unsure));
+    eq(un[0].week, 2); eq(un[0].exercise, 0); assert(/heavy/.test(un[0].text));
+    eq(r.stats.sets, 3 + 4 + 3, 'only the written sets count');
+    // A cell with numbers is untouched (AMRAP keeps its own doubt path; @8 alone keeps its RPE).
+    const k = P('Exercise\tWeek 1\tWeek 2\nSquat\t3x5\t1x5 @8');
+    eq(k.unsure.length, 0); eq(k.weeks[1].days[0].exercises[0].sets[0].rpe, 8);
+  });
+  test('9b: a Day column left of the exercise names splits the days (labels on a day\'s first row, blanks under)', () => {
+    const want = 'W1:Day 1=Competition squat 3x5+Competition bench 4x5|Day 2=Competition deadlift 3x3+Row 3x10 / W2:Day 1=Competition squat 3x5+Competition bench 4x5|Day 2=Competition deadlift 3x3+Row 3x10';
+    const r = P('Day\tExercise\tWeek 1\tWeek 2\nDay 1\tSquat\t3x5 @7\t3x5 @8\n\tBench\t4x5\t4x5\nDay 2\tDeadlift\t3x3\t3x3\n\tRow\t3x10\t3x10');
+    eq(shape(r), want); eq(r.warnings.length, 0, r.warnings.join(' | '));
+    // Numbers as labels, an unnamed exercise heading, a label alone on its row, and a CSV.
+    eq(shape(P('Day\t\tWeek 1\tWeek 2\n1\tSquat\t3x5\t3x5\n\tBench\t4x5\t4x5\n2\t\t\t\n\tDeadlift\t3x3\t3x3\n\tRow\t3x10\t3x10')), want);
+    eq(shape(P('Session,Exercise,Week 1,Week 2\nDay 1,Squat,3x5,3x5\n,Bench,4x5,4x5\nDay 2,Deadlift,3x3,3x3\n,Row,3x10,3x10')), want);
+    // The page's own Day-column lift (sheet-preview-core) gives the same days.
+    const C = window.SheetPreviewCore;
+    if (C) { const s = C.liftDayColumn(C.fromText('Day\tExercise\tWeek 1\tWeek 2\nDay 1\tSquat\t3x5 @7\t3x5 @8\n\tBench\t4x5\t4x5\nDay 2\tDeadlift\t3x3\t3x3\n\tRow\t3x10\t3x10').source).source; eq(shape(C.read(s, {}).parsed), want); }
+    // A Day column to the RIGHT of the names is not a day column (unchanged).
+    eq(P('Exercise\tWeek 1\tWeek 2\tDay\nSquat\t3x5\t3x5\t1').weeks[0].days.length, 1);
+  });
   test('REV-C04: a semicolon CSV with decimal commas (a German Excel export)', () => {
     const r = P('Exercise;Week 1;Week 2;Week 3\nTag 1;;;\nKniebeuge squat;3x5 72,5%;3x5 75%;3x4 77,5%\nBench;4x5 @7,5;4x5 @8;4x4 @8,5\nDeadlift;3x3 142,5kg;3x3 145kg;2x3 150kg');
     eq(r.layout, 'weeks-across'); eq(r.stats.weeks, 3);
