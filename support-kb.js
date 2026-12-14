@@ -17,7 +17,7 @@ window.POWA_SUPPORT_KB = [
    "refer a lifter",
    "free months referral"
   ],
-  "a": "Settings → Refer a lifter has your own link. Everyone who signs up through it shows up there with their first name and a status: Joined, Waiting for review, Counted or Not counted. A referral counts once we have checked the person is a real coach using POWALIFTA with their lifters (a coach account, email confirmed, at least 14 days old, at least 2 lifters who logged a set in the last 30 days). Rewards are reached by counted referrals, and every reward is reviewed before it is granted: you see it as Waiting for review, then Approved (with its end date) or Not approved. If you already pay for a plan, your paid plan stays as it is and the reward is kept for you.",
+  "a": "Settings → Refer a lifter has your own link. Everyone who signs up through it shows up there with their first name and a status: Joined, Waiting for review, Counted or Not counted. A referral counts once we have checked the person is a real coach using POWALIFTA with their lifters (a coach account, email confirmed, at least 14 days old, at least 2 lifters who logged a set in the last 30 days). Rewards are reached by counted referrals, and every reward is reviewed before it is granted: you see it as Waiting for review, then Approved (with its end date) or Not approved. If you already pay for a plan on the web, your plan stays as it is and the reward's cash value is refunded to the card you pay with: the reward shows \"being refunded\", then \"refunded on\" the day it went back. If you pay through the App Store, we can't refund an App Store payment, so the reward is kept for you and starts when that plan ends.",
   "app": "Settings → Refer a lifter has your own link. Everyone who signs up through it shows up there with their first name and a status: Joined, Waiting for review, Counted or Not counted. A referral counts once we have checked the person is a real coach using POWALIFTA with their lifters."
  },
  {
@@ -180,6 +180,39 @@ window.POWA_SUPPORT_KB = [
    "lifter hasn't joined"
   ],
   "a": "Yes. Invite them first, then write their program while you wait. On the iPhone: Lifters, tap the invite under Pending invites, then Write their program. On a laptop: Programs, the Invited, not joined yet group, or Settings → Invite athletes → Write program. Give them a name, then start a blank block or a template, in the same builder as everyone else. The header says \"Waiting for <name> to join · they get this when they do\": nobody sees it yet. They have no maxes yet, so write loads as RPE or %; the loads fill in from their maxes once they enter them. The moment they join with that link or code the program is theirs, and you are told the next time you open the app. If they already had a program of their own, it is kept in their past blocks. Revoking the invite deletes the program with it, and an invite that runs out (60 days) takes its program too. It doesn't use a seat beyond the one the invite already holds."
+ },
+ {
+  "id": "coach-archive-athlete",
+  "q": "As a coach, how do I archive a lifter and keep their history?",
+  "t": [
+   "archive",
+   "archive lifter",
+   "archived",
+   "keep their history",
+   "past lifters",
+   "former lifter",
+   "invite back",
+   "restore lifter",
+   "free a seat"
+  ],
+  "a": "Archive frees the seat at once and keeps a read-only record for you: their blocks and program as you wrote them, your notes, their sessions and meet results up to that day, and their Clients payments. On the iPhone: open the lifter, tap Client, then Archive. On the laptop: Lifters, open the lifter, the ⋯ button, Archive. Your archived lifters are under Archived at the bottom of Lifters. Archiving ends coaching for them exactly as removing does: you stop seeing anything they log from then on, they keep all their own training, and the program follows your \"When a lifter leaves\" choice (while you're over your plan they always keep it). They're told kindly that coaching has ended for now, never that they were removed. To bring them back, open the record and tap Invite back: it needs a free seat, they accept it like any invite, and their history comes back with them. If they delete their account, the record keeps only what you wrote (the program and payments), with no name."
+ },
+ {
+  "id": "coach-over-plan",
+  "q": "What happens if my roster is bigger than my plan?",
+  "t": [
+   "over my plan",
+   "over the limit",
+   "plan ended",
+   "downgrade",
+   "too many lifters",
+   "grace",
+   "subscription lapsed",
+   "lifter limit",
+   "pick who stays"
+  ],
+  "a": "Nobody already on your roster is locked out or loses their program because of billing. If your plan gets smaller or ends while you have more lifters than it allows, you get 14 days in which everything keeps working; you just can't add new lifters until you're within your plan. Lifters shows how many days are left and three ways out: upgrade, archive some lifters (their record stays with you), or pick who stays. If you don't choose in 14 days, the lifters who joined you first stay, up to your plan, and the rest are archived (they keep their training and your program, and you can invite them back). Nothing is deleted.",
+  "app": "Nobody already on your roster is locked out or loses their program because of billing. If your plan gets smaller or ends while you have more lifters than it allows, you get 14 days in which everything keeps working; you just can't add new lifters until you're within your plan. Lifters shows how many days are left and three ways out: change your plan in the app, archive some lifters (their record stays with you), or pick who stays. If you don't choose in 14 days, the lifters who joined you first stay, up to your plan, and the rest are archived (they keep their training and your program, and you can invite them back). Nothing is deleted."
  },
  {
   "id": "coach-remove-athlete",

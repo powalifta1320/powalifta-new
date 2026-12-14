@@ -1443,6 +1443,7 @@
     area.appendChild(wrap);
     wrap._X = X;
     paintRows(wrap);
+    if (window.PowaRetention) PowaRetention.mount(wrap);   // Archived, and the over-plan line (retention.js)
     wireHub(wrap);
     try { if (/#lifter=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     return true;

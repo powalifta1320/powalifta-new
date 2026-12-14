@@ -306,6 +306,23 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'sh-coach-page-lifter' + suf, page: A, theme, eval: "CoachPageLifter.open(); new Promise(r => setTimeout(() => r(true), 500))" });
 // The desk's Settings › Plan & seats with Your coaching week (capacity.js), dark and light, with room and past 10 h.
 // The desk takes its theme from applyTheme (as w-ws-swap and the rest), not from the stored key alone.
+// Retention (14 Dec, retention.js): Archive's sheet, an archived lifter's record, the over-plan grace and Pick who stays, the
+// Lifters slot (Archived + the over line), the lifter's "coaching ended / invited you back"; the phone (app layout) and the laptop.
+const RT_CLEAN = "document.querySelectorAll('.ui-sheet-veil').forEach(v => v.remove())";
+const RT_WAIT = (ms) => 'new Promise(r => setTimeout(() => r(true), ' + (ms || 600) + '))';
+for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
+  const L = theme === 'light' ? "applyTheme('light'); " : '';
+  screens.push(
+    { name: 'rt-archive' + suf, page: C, theme, eval: RT_WAIT(1700) + ".then(() => { " + RT_CLEAN + "; const a = Store.get().athletes[0]; PowaRetention.archive(a.id, a.name); return " + RT_WAIT() + "; })" },
+    { name: 'rt-record' + suf, page: C, theme, eval: RT_WAIT(1700) + ".then(() => { " + RT_CLEAN + "; return PowaRetention.load(); }).then(() => { PowaRetention.openRecord('demo-arch-1'); return " + RT_WAIT() + "; })" },
+    { name: 'rt-grace' + suf, page: C + '&over=1', theme, eval: RT_WAIT(1700) + ".then(() => { " + RT_CLEAN + "; PowaRetention.openGrace(); return " + RT_WAIT() + "; })" },
+    { name: 'rt-pick' + suf, page: C + '&over=1', theme, eval: RT_WAIT(1700) + ".then(() => { " + RT_CLEAN + "; PowaRetention.openPick(); document.querySelector('.rt-pick input').click(); return " + RT_WAIT() + "; })" },
+    { name: 'rt-lifters' + suf, page: C + '&over=1', theme, eval: RT_WAIT(1700) + ".then(() => { " + RT_CLEAN + "; " + tab('athletes') + "; return " + RT_WAIT(900) + "; }).then(() => { const s = document.querySelector('.rt-slot'); if (s) s.scrollIntoView({ block: 'center' }); return true; })" },
+    { name: 'rt-news' + suf, page: A + '&ended=1&invited=1', theme, eval: RT_WAIT(3200) },
+    { name: 'w-rt-grace' + suf, page: C + '&over=1', mode: 'web', theme, eval: L + RT_WAIT(1700) + ".then(() => { " + RT_CLEAN + "; PowaRetention.openGrace(); return " + RT_WAIT() + "; })" },
+    { name: 'w-rt-record' + suf, page: C, mode: 'web', theme, eval: L + RT_WAIT(1700) + ".then(() => { " + RT_CLEAN + "; return PowaRetention.load(); }).then(() => { PowaRetention.openRecord('demo-arch-1'); return " + RT_WAIT() + "; })" },
+    { name: 'w-rt-lifters' + suf, page: C + '#roster', mode: 'web', theme, eval: L + RT_WAIT(1700) + ".then(() => { const s = document.querySelector('.cl-scroll .rt-slot'); if (s) s.scrollIntoView({ block: 'center' }); return true; })" });
+}
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push({ name: 'w-capacity' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + "deskGo('settings', { sec: 'plan' })" },
   { name: 'w-capacity-over' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + "CoachSettings.set('capacity', { v: 2, hours: 10 }); deskGo('settings', { sec: 'plan' })" });
 // The desk's Career panel (coach.html at laptop width), dark and light.

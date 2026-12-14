@@ -1,0 +1,40 @@
+/* retention.css — the Archived row, the over-plan line and their sheets (retention.js). Quiet by design: one crimson
+   action per sheet (.btn-primary), everything else graphite. */
+.rt-slot { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 6px; }
+.rt-slot:empty { display: none; }
+.rt-over, .rt-arch {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 48px;
+  padding: 10px 14px; border-radius: var(--r-sm, 12px); border: 1px solid var(--line); background: transparent;
+  color: var(--text-2); font: inherit; font-size: 15px; text-align: left; cursor: pointer;
+}
+.rt-arch b { font-family: var(--font-num); font-weight: 600; color: var(--text-3); }
+.rt-over { flex-direction: column; align-items: flex-start; gap: 2px; border-color: color-mix(in srgb, var(--warn, #e0a33a) 45%, var(--line)); }
+.rt-over-t { color: var(--text); font-weight: 600; }
+.rt-over-s { color: var(--text-2); font-size: 13.5px; }
+.rt-sheet .ui-sheet-sub { line-height: 1.5; }
+.rt-acts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.rt-acts .btn { min-height: 44px; flex: 1 1 auto; }
+.rt-acts.rt-col { flex-direction: column; }
+.rt-line { margin: 8px 0 0; color: var(--text-2); font-size: 14.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.rt-quote { color: var(--text); }
+.rt-fine { margin: 14px 0 0; color: var(--text-3); font-size: 13px; line-height: 1.5; }
+.rt-list { display: flex; flex-direction: column; margin-top: 10px; max-height: 52vh; overflow: auto; }
+.rt-row { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 2px; min-height: 48px;
+  border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.rt-row-n { font-weight: 600; font-size: 15.5px; }
+.rt-row-s { color: var(--text-3); font-size: 13px; }
+.rt-sec { margin-top: 16px; }
+.rt-sec-h { margin: 0; font-size: 15px; font-weight: 700; color: var(--text); }
+.rt-record { max-height: 86vh; overflow: auto; }
+.rt-code { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.rt-code code { font-family: var(--font-num); font-size: 13.5px; color: var(--text); overflow-wrap: anywhere; }
+.rt-count { margin: 10px 0 0; font-family: var(--font-num); color: var(--text-2); }
+.rt-count.is-over { color: var(--warn, #e0a33a); }
+.rt-pick { display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 6px 2px; border-bottom: 1px solid var(--line); color: var(--text); cursor: pointer; }
+.rt-pick { position: relative; }
+/* The whole row is the checkbox (a 46 px target); the box beside the name is drawn. */
+.rt-pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.rt-box { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--text-3); position: relative; }
+.rt-pick input:checked + .rt-box { background: var(--crimson, #dc2637); border-color: var(--crimson, #dc2637); }
+.rt-pick input:checked + .rt-box::after { content: ''; position: absolute; left: 7px; top: 3px; width: 5px; height: 10px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.rt-pick input:focus-visible + .rt-box { outline: 2px solid var(--text); outline-offset: 2px; }

@@ -2345,7 +2345,10 @@ const DB = {
   async listMyRewardClaims(userId) {
     const rpc = await sb.rpc('my_referral_rewards');
     if (!rpc.error) return (rpc.data || []).map(r => ({ tierAt: r.tier_at, status: r.status || 'requested', outcome: r.outcome || null,
-      grantedUntil: r.granted_until || null, seen: r.seen !== false, approvedCount: Number(r.approved_count) || 0 }));
+      grantedUntil: r.granted_until || null, seen: r.seen !== false, approvedCount: Number(r.approved_count) || 0,
+      // row 113 (cash back for a coach who pays on the web); absent before it runs
+      creditCents: r.credit_cents == null ? null : Number(r.credit_cents), creditCurrency: r.credit_currency || null,
+      refundState: r.refund_state || null, refundedCents: r.refunded_cents == null ? null : Number(r.refunded_cents), refundedOn: r.refunded_on || null }));
     if (!_isNotReady(rpc.error)) { console.warn('listMyRewardClaims', rpc.error); return []; }
     return this._listMyRewardClaimsOld(userId);
   },

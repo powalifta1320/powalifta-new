@@ -6331,7 +6331,8 @@ function referralRewardsLedger(count, claimed) {
   const byTier = {};
   (claimed || []).forEach(c => {
     if (typeof c === 'number') byTier[c] = { status: 'requested' };
-    else if (c && c.tierAt != null) byTier[c.tierAt] = { status: c.status === 'fulfilled' ? 'approved' : (c.status || 'requested'), outcome: c.outcome || null, grantedUntil: c.grantedUntil || null };
+    else if (c && c.tierAt != null) byTier[c.tierAt] = { status: c.status === 'fulfilled' ? 'approved' : (c.status || 'requested'), outcome: c.outcome || null, grantedUntil: c.grantedUntil || null,
+      creditCents: c.creditCents || null, creditCurrency: c.creditCurrency || null, refundState: c.refundState || null, refundedCents: c.refundedCents || null, refundedOn: c.refundedOn || null };
   });
   return REFERRAL_TIERS.map(t => {
     const c = byTier[t.at];
@@ -6342,14 +6343,24 @@ function referralRewardsLedger(count, claimed) {
       status: c ? c.status : null,
       outcome: c ? c.outcome : null,
       grantedUntil: c ? c.grantedUntil : null,
+      creditCents: c ? c.creditCents : null, creditCurrency: c ? c.creditCurrency : null,
+      refundState: c ? c.refundState : null, refundedCents: c ? c.refundedCents : null, refundedOn: c ? c.refundedOn : null,
       remaining: Math.max(0, t.at - n)
     };
   });
 }
 // Pure: what a step says. Nothing reads as yours before the admin approves it.
+// 14 Dec (sql/migration-retention-2026-12-14.sql): a coach who pays on the web gets the reward's cash value back to
+// their card ("being refunded", then "refunded on <date>"); an App Store payer's reward is kept until that plan ends.
+function referralMoneyText(cents, cur) {
+  const v = (Math.round(Number(cents) || 0) / 100).toFixed(2);
+  return !cur || cur === 'USD' ? '$' + v : v + ' ' + cur;
+}
 function referralRewardStateText(r) {
   if (r.status === 'approved') {
-    if (r.outcome === 'banked_paying') return 'Approved: kept for you while you pay for a plan';
+    if (r.outcome === 'credit_refund' && r.refundState === 'refunded') return 'Approved: ' + referralMoneyText(r.refundedCents || r.creditCents, r.creditCurrency) + ' refunded to your card' + (r.refundedOn ? ' on ' + fmtDate(String(r.refundedOn).slice(0, 10)) : '');
+    if (r.outcome === 'credit_refund') return 'Approved: ' + referralMoneyText(r.creditCents, r.creditCurrency) + ' is being refunded to your card';
+    if (r.outcome === 'banked_paying') return 'Approved: kept for you while you pay for a plan; it starts when that plan ends';
     if (r.outcome === 'already_covered') return 'Approved: your plan already covers it';
     if ((r.outcome === 'granted' || r.outcome === 'extended') && r.grantedUntil) return 'Approved: yours until ' + fmtDate(isoLocal(new Date(r.grantedUntil)));
     if (r.outcome === 'granted' || r.outcome === 'extended') return 'Approved: yours for good';
@@ -6489,7 +6500,8 @@ window.claimReferralReward = claimReferralReward;
 function referralNewsText(c) {
   const t = REFERRAL_TIERS.find(x => x.at === c.tierAt);
   const what = t ? t.reward : 'a referral reward';
-  if (c.status === 'approved') return 'Referral reward approved: ' + what + '. ' + referralRewardStateText({ status: 'approved', outcome: c.outcome, grantedUntil: c.grantedUntil }).replace(/^Approved: ?/, '').replace(/^./, s => s.toUpperCase()) + '.';
+  if (c.status === 'approved') return 'Referral reward approved: ' + what + '. ' + referralRewardStateText({ status: 'approved', outcome: c.outcome, grantedUntil: c.grantedUntil,
+    creditCents: c.creditCents, creditCurrency: c.creditCurrency, refundState: c.refundState, refundedCents: c.refundedCents, refundedOn: c.refundedOn }).replace(/^Approved: ?/, '').replace(/^./, s => s.toUpperCase()) + '.';
   if (c.status === 'declined') return 'A referral reward was reviewed and not approved this time (' + what + ').';
   if (c.status === 'revoked') return 'A referral reward was withdrawn (' + what + ').';
   return '';

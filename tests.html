@@ -550,6 +550,15 @@ test('rewards html (D11): each decided state in words; nothing reads as yours be
   eq(referralRewardStateText({ status: 'approved', outcome: 'already_covered' }), 'Approved: your plan already covers it');
   eq(referralRewardsLedger(3, [{ tierAt: 3, status: 'fulfilled' }])[1].status, 'approved', 'an old fulfilled claim reads as approved');
 });
+test('rewards (14 Dec retention): a paying web coach is told the cash back honestly, refunding then refunded', () => {
+  const due = referralRewardsLedger(3, [{ tierAt: 3, status: 'approved', outcome: 'credit_refund', creditCents: 2499, creditCurrency: 'USD', refundState: 'due' }])[1];
+  eq(referralRewardStateText(due), 'Approved: $24.99 is being refunded to your card');
+  const done = referralRewardsLedger(3, [{ tierAt: 3, status: 'approved', outcome: 'credit_refund', creditCents: 2499, creditCurrency: 'USD', refundState: 'refunded', refundedCents: 2000, refundedOn: '2027-01-03' }])[1];
+  eq(referralRewardStateText(done), 'Approved: $20.00 refunded to your card on ' + fmtDate('2027-01-03'), 'the amount actually refunded, and the day');
+  eq(referralMoneyText(7497, 'USD'), '$74.97'); eq(referralMoneyText(1000, 'EUR'), '10.00 EUR');
+  assert(/refunded to your card/.test(referralNewsText({ tierAt: 3, status: 'approved', outcome: 'credit_refund', creditCents: 2499, refundState: 'refunded', refundedOn: '2027-01-03' })), 'the news line says refunded');
+  assert(!/refund/i.test(referralRewardStateText({ status: 'requested' })), 'nothing about money before approval');
+});
 test('referral status words (D11): what the referrer sees per person', () => {
   eq(referralStatusWord('joined'), 'Joined'); eq(referralStatusWord('qualified'), 'Waiting for review');
   eq(referralStatusWord('approved'), 'Counted'); eq(referralStatusWord('not_counted'), 'Not counted'); eq(referralStatusWord('x'), 'Joined');
