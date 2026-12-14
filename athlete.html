@@ -5415,6 +5415,13 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
         renderToday();
         return;
       }
+      // Walk 4: an accessory swapped for one with no history starts with no load, and its first Log must not write 0 unasked.
+      // Asked once (nothing written); a second tap logs it, for a swap to something bodyweight. A swap away from an
+      // exercise that was itself bodyweight (no load written) never asks.
+      if (!(set.weight > 0) && ex.swap && ex.swap.kind === 'acc' && (ex.swap.sets || []).some(r => Number(((r && r.f) || {}).weight) > 0)) {
+        const asked = (window._swapLoadAsked = window._swapLoadAsked || {});
+        if (!asked[key]) { asked[key] = 1; toast('Enter the weight for this set first'); focusSetRow(exerciseId, setIndex, 'wt'); return; }
+      }
       // WIDE-L14: a typo (100 kg × 55) asks before it is saved, and before it can fire a milestone.
       const repsNow = Number((opts && opts.reps) || set.reps) || 0;
       if (MAIN_LIFTS.includes(ex.lift) && repsNow > 20 && !(opts && opts.repsOk)) {
