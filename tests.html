@@ -4370,7 +4370,7 @@ test('switch kit: the PRs an import makes', () => {
   const r = SK.planHistoryImport(csv, { athleteId: 'a1', unit: 'kg', existing, today: SK_TODAY });
   eq(r.prs.squat.prs, 2);           // 145 beats 140, 160 beats the 150 already there
   eq(r.prs.squat.newBest, true); eq(r.prs.squat.best.weight, 160); close(r.prs.squat.wasKg, calcE1RM(150, 5, 8), 0.01);
-  eq(r.prs.bench.prs, 0); eq(r.prs.bench.newBest, true); eq(r.prs.deadlift, undefined); eq(r.prs.total, 2);
+  eq(r.prs.bench.prs, 0); eq(r.prs.bench.newBest, false, 'a lift with no history: its first estimate is not a "New best" (e1rmMoment)'); eq(r.prs.deadlift, undefined); eq(r.prs.total, 2);
 });
 test('switch kit: a past block laid out like a program', () => {
   const block = ['Week 1', 'Day 1', 'Squat 3x5 @7 160kg', 'Bench 4x6 @7 100kg', 'Day 2', 'Deadlift 3x3 @8 200kg', 'Week 2', 'Day 1', 'Squat 3x5 @8 165kg'].join('\n');
