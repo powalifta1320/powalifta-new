@@ -27,10 +27,10 @@
     s.textContent = [
       '.cpe .cpe-sec{margin:22px 4px 0}.cpe .cpe-sec>h4{margin:0 0 8px;font-size:17px;font-weight:700;letter-spacing:-.01em}',
       '.cpe .cpe-p{margin:0 0 10px;font-size:14px;line-height:1.45;color:var(--text-3)}',
-      '.cpe label.cpe-l{display:block;margin:12px 0 6px;font-size:14px;font-weight:650;color:var(--text-2)}',
+      '.cpe label.cpe-l{display:block;margin:12px 0 6px;font-size:14px;font-weight:650;color:var(--text-2);text-transform:none;letter-spacing:0}',
       '.cpe input[type=text],.cpe input[type=url],.cpe textarea{width:100%;box-sizing:border-box}',
       '.cpe .cpe-handle{display:flex;align-items:center;gap:0;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line-2);padding-left:12px}',
-      '.cpe .cpe-handle span{flex:none;color:var(--text-3);font-size:16px}.cpe .cpe-handle input{flex:1;min-width:0;border:0!important;box-shadow:none!important;background:none!important;padding-left:2px!important}',
+      '.cpe .cpe-handle span{flex:none;color:var(--text-3);font-size:16px}.cpe .cpe-handle input{flex:1;min-width:0;border:0!important;box-shadow:none!important;background:none!important;padding-left:0!important;text-indent:0}',
       '.cpe .cpe-say{min-height:20px;margin:6px 0 0;font-size:14px;color:var(--text-3)}.cpe .cpe-say.is-ok{color:var(--ok,#34d982)}.cpe .cpe-say.is-bad{color:var(--soft-alert,#ff8f80)}',
       '.cpe .cpe-svc{padding:12px 0;border-top:1px solid var(--line)}.cpe .cpe-svc:first-of-type{border-top:0}',
       '.cpe .cpe-svc-h{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:650;color:var(--text-2)}',
@@ -237,7 +237,7 @@
     line.addEventListener('input', function () { draft.headline = line.value; touch(); });
     words.appendChild(el('label', { class: 'cpe-l', for: 'cpeLine' }, 'A short line under your name'));
     words.appendChild(line);
-    var site = el('input', { type: 'url', id: 'cpeSite', maxlength: '300', value: draft.link_url || '', placeholder: 'https://' });
+    var site = el('input', { type: 'text', inputmode: 'url', autocapitalize: 'off', spellcheck: 'false', id: 'cpeSite', maxlength: '300', value: draft.link_url || '', placeholder: 'https://' });
     site.addEventListener('input', function () { draft.link_url = site.value.trim(); touch(); });
     words.appendChild(el('label', { class: 'cpe-l', for: 'cpeSite' }, 'Your website (optional)'));
     words.appendChild(site);
@@ -378,11 +378,13 @@
     return r;
   }
   // coach.html#page (the public page's "Edit my page"): open once the coach is in.
+  var askedOnLoad = location.hash === '#page';   // read now: the desk's router moves the hash to #today at boot
   function openFromHash() {
-    if (location.hash !== '#page') return;
+    if (!askedOnLoad) return;
+    askedOnLoad = false;
     var tries = 0;
     (function wait() {
-      if (me() && typeof uiSheet === 'function' && (demo() || window.sb)) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} open(); return; }
+      if (me() && typeof uiSheet === 'function' && (demo() || window.sb)) { if (location.hash === '#page') { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} } open(); return; }
       if (tries++ < 60) setTimeout(wait, 250);
     })();
   }

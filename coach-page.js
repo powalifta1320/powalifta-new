@@ -519,8 +519,10 @@
       go.classList.toggle('btn-primary', !applySeen);
     };
     new IntersectionObserver(function (es) { es.forEach(function (e) { heroSeen = e.isIntersecting; }); paint(); }).observe(go);
-    var ap = root.querySelector('#apply-form, #apply .cp-steps') || document.getElementById('apply');
-    if (ap) new IntersectionObserver(function (es) { es.forEach(function (e) { applySeen = e.isIntersecting; }); paint(); }, { rootMargin: '0px 0px -20% 0px' }).observe(ap);
+    // The steps and the form (or the request / confirm box): while any of them is on screen, the action is there.
+    var seen = new Set();
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) seen.add(e.target); else seen.delete(e.target); }); applySeen = seen.size > 0; paint(); }, { rootMargin: '0px 0px -12% 0px' });
+    root.querySelectorAll('#apply .cp-steps, #apply-form').forEach(function (n) { io.observe(n); });
   }
 
   // ================= The old profile (no published page, or before the migration) =================

@@ -120,9 +120,8 @@
         upsert({ display_name: name, testimonial: words || null }).then(function (r) {
           save.disabled = false;
           if (!r.ok) { toast(errText(r.error)); return; }
-          var now = mine();
-          state.textContent = now && now.testimonial ? (now.coach_shows_testimonial ? 'On ' + f + '’s page.' : 'Saved. Waiting for ' + f + ' to show it.') : 'Saved.';
           toast('Saved');
+          paint(body, close);   // the new state, and Remove me once there is something to remove
         });
       });
       body.appendChild(save);

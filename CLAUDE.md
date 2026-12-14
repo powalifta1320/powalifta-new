@@ -43,7 +43,8 @@ Each top-level page is its own HTML file with inline `<script>` glue at the bott
 - `join.html` — the invite-link landing page (`/j/CODE`, see `invites`).
 - `leaderboard.html` — public opt-in DOTS leaderboard (`renderLeaderboard`; sex filter, sign-in/up CTA)
 - `guides.html` + `guide-rpe|e1rm|dots|peaking.html` — SEO articles (JSON-LD; their math mirrors `app.js`), all in `sitemap.xml`.
-- `api/opl.js` (the OpenPowerlifting proxy, see Gotchas) and `api/sheet.js` (reads a Google Sheets link for the coach import) are the two Vercel functions.
+- Vercel functions (plain CommonJS, `module.exports = handler`): `api/opl.js` (OpenPowerlifting proxy), `api/sheet.js` (a Google Sheets link), `api/coach-card.js` (link previews of a coach page: only unfurlers' requests for `/@handle`, by user agent in vercel.json).
+- A coach's public page `/@handle` (14 Dec): `coach-page*.js`, `coach-profile.html` (`?demo=1`), row 112. Published = reachable by link; Find a coach = `directory_listed`.
 - The website and both dashboards share `app.js` (store, modals, sign-up / log-in, RPE math, charts, programming helpers) and `db.js` (Supabase client + mappers).
 - **`supabase.js` (repo root) is the VENDORED `@supabase/supabase-js` v2.110.0 UMD build** — never re-add a CDN `<script>` (a hung jsDelivr once froze every page). Any third-party script: vendor it or load it `async`.
 
