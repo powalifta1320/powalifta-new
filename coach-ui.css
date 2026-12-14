@@ -2697,7 +2697,7 @@ body.powa-app input.ip-name { display: block; width: 100%; box-sizing: border-bo
 .rm-keep-q { margin: 4px 0 20px; }
 .rm-keep-l { margin: 0 0 8px; font-size: 15px; font-weight: 600; line-height: 20px; color: var(--text); }
 .ui-sheet.is-plain .rm-keep-q { margin: 8px 0 12px; text-align: center; }
-.rm-keep-seg button { min-height: 44px; }
+html body.powa-app .ui-seg.rm-keep-seg button { min-height: 44px; height: auto; }
 .rm-keep-sheet .rm-keep-seg { margin: 16px 0 12px; }
 .rm-keep-sheet .rm-keep-words { margin: 0 0 8px; }
 .rm-keep-status { min-height: 20px; margin: 0; font-size: 13px; color: var(--text-3); }

@@ -306,7 +306,7 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-msg-swap' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + SWAP_INJ + "; deskGo('messages'); new Promise(r => setTimeout(r, 400)).then(() => { dkOpenThread('demo-a1'); return true; })" });
 // The desk's program editor (desk-program.js, 2 Nov): Arjun's week, a load cell being typed in, the weeks to the meet
 // written as drafts with drafts on (Publish week N is the crimson), Marcus's lifted week (Take 1 suggestion, the Lifted caption), Progress the week's menu, a team's week with every lifter's load, dark
-// and light; the previous editor (?pb=v1); and the phone's builder on a draft week (its quiet Draft, ⋯ with Publish).
+// and light; and the phone's builder on a draft week (its quiet Draft, ⋯ with Publish).
 // WK: these screens are the week, day by day. Programs opens on the Block sheet (20 Nov), so each one asks for the week first.
 const WK = "deskSetPbView('sessions'); ";
 const PB = (theme, js) => (theme === 'light' ? "applyTheme('light'); " : '') + WK + "deskGo('programs'); DeskProgram.openLifter('demo-a1'); " + (js || '');
@@ -332,7 +332,6 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-programs-invited' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + "deskGo('programs'); " + IP_WAIT },
   { name: 'w-pb-invited' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + WK + "deskGo('programs'); setTimeout(() => openInviteProgram('DEMO42'), 200); " + IP_WAIT },
   { name: 'w-invite-start' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + IP_NEW + "deskGo('programs'); setTimeout(() => openInviteProgram('NEWX12'), 200); " + IP_WAIT });
-screens.push({ name: 'w-pb-v1', page: C + '&pb=v1', mode: 'web', eval: WK + "deskGo('programs'); const s = document.getElementById('progAthlete'); if (s) { s.value = 'demo-a1'; loadProgram(); }" });
 // The Programs redo (3 Nov): week 1 as lifted, the week scrolled under the sticky head and days, the add-exercise picker
 // (empty and searched), the suggestions popover, Progress's preview, a day's ⋯, Preview as the lifter, the Block view, a
 // lifter with no program, a long block of drafts, Teams scrolled, dark and light; 1280 x 720, 1100 x 800 and the folded rail.

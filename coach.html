@@ -2824,6 +2824,9 @@ window.addEventListener('powa:program-merged', (e) => {
   if (!sel || !area || !e.detail || progIdForAthlete(sel.value) !== e.detail.id || !area.offsetParent) return;
   const a = document.activeElement;
   if (a && area.contains(a) && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
+  // D23: nor while the coach is moving round the Block sheet (a picked cell has the keys): a repaint mid-keystroke sent
+  // the next arrow to the page. It shows on the coach's next change, or when they leave the sheet.
+  if (a && area.contains(a) && a.matches && a.matches('td.bg-c')) { a.addEventListener('blur', function once() { a.removeEventListener('blur', once); setTimeout(() => { const b = document.activeElement; if (!(b && area.contains(b) && b.matches && b.matches('td.bg-c, textarea.bg-in'))) { try { loadProgram(); } catch (err) {} } }, 0); }); return; }
   try { loadProgram(); } catch (err) {}
 });
 // Pain flags arrive live (migration-pain-reports-2026-10-22.sql puts pain_reports in Realtime):
@@ -4476,17 +4479,14 @@ function loadProgram() {
   const blockOpen = _pbSets.length > 0 && _pbSets.some(s => !s.completed);
   const progActions = () => programMenuActions(prog, athleteId);
   progMore.addEventListener('click', () => uiActionSheet(prog.name || 'Program', progActions()));
-  // The desk (desk.js): the block builder. The header (name, maxes, Sessions | Progression, ⋯), then
-  // the weeks as a strip, one bar of tools and the week's sessions as cards, or each lift across the
-  // block. 'sets' is the set-by-set editor below, kept one click away.
+  // The desk (desk-program.js): Block or Week, each a sheet you type in (D23, 13 Dec 2026: the set-by-set view and the
+  // previous editor are gone from the laptop; the phone keeps its own builder below).
   if (desk) {
     const dview = deskPbView();
     area.appendChild(deskBuilderHead(prog, athleteId, progActions(), dview));
-    if (dview !== 'sets') {
-      area.appendChild(deskBuilderBody(prog, athleteId, dview));
-      _deskCall('deskBuilderDone');
-      return;
-    }
+    area.appendChild(deskBuilderBody(prog, athleteId, dview));
+    _deskCall('deskBuilderDone');
+    return;
   }
   headRow.appendChild(progMore);
   head.appendChild(headRow);

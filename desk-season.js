@@ -165,8 +165,8 @@ function dsRenderTeams() {
     main.appendChild(el('div', { class: 'dk-noresults' }, el('b', {}, 'Nothing written for the team yet'), el('span', {}, 'Make a lifter’s block the team’s program to start.')));
   } else {
     var W = weeks[_ds.wk];
-    // The program editor (desk-program.js): the team's week written once, a % of each lifter's max or RPE. The previous
-    // line editor stays behind ?oldbuilder=1 (dkWpOn off).
+    // The program editor (desk-program.js): the team's week written once, a % of each lifter's max or RPE. The line
+    // editor below draws only if the editor throws (dkWpOn off).
     var wp = null;
     if (typeof dkWpOn === 'function' && dkWpOn()) { try { wp = DeskProgram.team(team, members, W, _ds.wk, { bare: true, noLoads: true }); } catch (e) { console.error('desk-program team', e); wp = null; } }
     main.appendChild(wp || dsTeamProgram(team, W, _ds.wk));
