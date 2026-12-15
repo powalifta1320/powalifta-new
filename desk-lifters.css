@@ -466,3 +466,42 @@ html.desk #rosterArea .cl-desk.lf .lf-scroll { padding-left: calc(var(--gut, 32p
 html.desk .cl-desk.lf .cl-bulk { padding-left: var(--gut, 32px); }
 /* a brand-new coach: the page's own heading under the title is a section's, not a second page title */
 html.desk .cl-desk.lf .lf-first .lf-first-h { font-size: 24px; line-height: 1.2; letter-spacing: -0.015em; }
+
+/* =====================================================================
+   The Lifters format, carried to Clients (15 Dec 2026; the owner: Clients "pretty decent, we can improve it a little",
+   and give the Lifters touch "to other places as well"). A light pass, everything it does kept (clients-ui.js unchanged):
+   the four boxed tiles become one strip on hairlines (no icon tiles), the filters are words with the chosen one underlined,
+   the list sits on the window as rows on hairlines with its column names (no card round it), a payment's state is a word
+   in its colour (no dot), and Mark paid is a quiet button with a hairline edge.
+   ===================================================================== */
+html.desk body.powa-app #clientsArea .cs-page .cs-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-top: var(--s-5); padding: 0; border: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: none; box-shadow: none; }
+html.desk body.powa-app #clientsArea .cs-page .cs-tiles > .cl-tile { min-height: 0; margin: 0; padding: 18px 24px 20px; border: 0; border-radius: 0; background: none; background-image: none; box-shadow: none; }
+html.desk body.powa-app #clientsArea .cs-page .cs-tiles > .cl-tile:first-child { padding-left: 0; }
+html.desk body.powa-app #clientsArea .cs-page .cs-tiles > .cl-tile + .cl-tile { box-shadow: inset 1px 0 0 var(--line); }
+html.desk body.powa-app #clientsArea .cs-page .cs-tiles .cl-tic { display: none; }
+html.desk body.powa-app #clientsArea .cs-page .cs-tiles .cl-tl { font: 600 15px/1.3 var(--font-body); color: var(--text-2); }
+html.desk body.powa-app #clientsArea .cs-page .cs-bar { margin: var(--s-6) 0 0; box-shadow: inset 0 -1px 0 var(--line); }
+html.desk body.powa-app #clientsArea .cs-page .cs-filters { gap: var(--s-5); overflow: visible; }
+html.desk body.powa-app #clientsArea .cs-page .cs-filters button { position: relative; height: 44px; padding: 0; border-radius: 0; background: none !important; box-shadow: none; color: var(--text-2); font: 500 15px/44px var(--font-body) !important; }
+html.desk body.powa-app #clientsArea .cs-page .cs-filters button span { margin-left: 4px; color: var(--text-3); opacity: 1; }
+html.desk body.powa-app #clientsArea .cs-page .cs-filters button.on { color: var(--text); font-weight: 600 !important; }
+html.desk body.powa-app #clientsArea .cs-page .cs-filters button.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 1px; background: var(--text); }
+@media (hover: hover) and (pointer: fine) { html.desk body.powa-app #clientsArea .cs-page .cs-filters button:not(.on):hover { color: var(--text); } }
+html.desk body.powa-app #clientsArea .cs-page .cs-list:not(.is-phone) { margin: var(--s-2) -12px 0; border: 0; border-radius: 0; background: none; background-image: none; box-shadow: none; overflow: visible; }
+html.desk body.powa-app #clientsArea .cs-page .cs-list:not(.is-phone) > .cs-lh { display: grid; height: auto; min-height: 32px; align-items: end; padding: 0 12px 6px; border: 0; box-shadow: inset 0 -1px 0 var(--line); font: 500 13px/1.2 var(--font-body); color: var(--text-3); }
+html.desk body.powa-app #clientsArea .cs-page .cs-list:not(.is-phone) > .cs-lh > span:first-child { padding-left: 48px; }
+html.desk body.powa-app #clientsArea .cs-page .cs-r:not(.is-phone) { position: relative; padding: 0 12px; border: 0; border-radius: var(--r-2, 12px); }
+html.desk body.powa-app #clientsArea .cs-page .cs-r:not(.is-phone) + .cs-r:not(.is-phone)::before { content: ''; position: absolute; top: 0; left: 12px; right: 12px; height: 1px; background: var(--line); pointer-events: none; }
+@media (hover: hover) and (pointer: fine) {
+  html.desk body.powa-app #clientsArea .cs-page .cs-r:not(.is-phone):hover { background: var(--dk-hover); }
+  html.desk body.powa-app #clientsArea .cs-page :is(.cs-r:not(.is-phone):hover, .cs-r:not(.is-phone):hover + .cs-r)::before { opacity: 0; }
+}
+html.desk body.powa-app #clientsArea .cs-page .cs-rn b { font: 700 16px/1.2 var(--font-body); letter-spacing: -0.005em; }
+html.desk body.powa-app #clientsArea .cs-page .cs-rn span { color: var(--text-2); }
+html.desk body.powa-app #clientsArea .cs-page .cs-r .cs-st::before { display: none; }
+html.desk body.powa-app #clientsArea .cs-page .cs-r .cs-st.st-overdue { color: var(--dk-warn); font-weight: 600; }
+html.desk body.powa-app #clientsArea .cs-page .cs-r .cs-st:is(.st-due, .st-soon) { color: var(--text); font-weight: 600; }
+html.desk[data-theme="light"] body.powa-app #clientsArea .cs-page .cs-r .cs-st.st-overdue { color: #8a4b00; }
+html.desk body.powa-app #clientsArea .cs-page .cs-ra .cl-btn { height: 36px; padding: 0 14px; border-radius: var(--r-field, 10px); background: none; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); font-size: 15px; font-weight: 600; }
+html.desk body.powa-app #clientsArea .cs-page .cs-ra .cl-quiet { height: 36px; padding: 0 12px; border-radius: var(--r-field, 10px); }
+@media (hover: hover) and (pointer: fine) { html.desk body.powa-app #clientsArea .cs-page .cs-ra .cl-btn:hover { background: var(--dk-hover); } }
