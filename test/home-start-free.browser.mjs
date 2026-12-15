@@ -44,6 +44,59 @@ for (const [label, vp] of [['desk-1440', { width: 1440, height: 900 }], ['phone-
     await ctx.close();
   }
 }
+// The bar's Start free stays put while the page scrolls (the owner, 15 Dec: "the start free button keeps going and
+// coming back"). Until then it hid whenever any page Start button was on screen: five changes in one pass down. Now it
+// may change only at the opening's own Start free: once going down, once coming back up, whatever the speed, with
+// motion or without. The opening's Start free keeps its crimson the whole way (it went ink and back under Log set).
+async function barTrace(vp, opts) {
+  const ctx = await browser.newContext({ viewport: vp, serviceWorkers: 'block', reducedMotion: opts.reduced ? 'reduce' : 'no-preference' });
+  const page = await ctx.newPage();
+  await page.route(/supabase\.co|plausible\.io/, (r) => r.abort());
+  await page.goto(BASE + 'index.html', { waitUntil: 'load' });
+  await page.waitForTimeout(600);
+  const maxY = await page.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  const ys = [];
+  const up = (a, b, s) => { for (let y = a; y <= b; y += s) ys.push(y); };
+  const down = (a, b, s) => { for (let y = a; y >= b; y -= s) ys.push(y); };
+  if (opts.pattern === 'updown') { up(0, maxY * 0.6, opts.step); down(Math.round(maxY * 0.6), maxY * 0.25, opts.step); up(Math.round(maxY * 0.25), maxY, opts.step); down(maxY, 0, opts.step); ys.push(0); }
+  else { up(0, maxY, opts.step); ys.push(maxY); down(maxY, 0, opts.step); ys.push(0); }
+  let prev = null, flips = 0, heroQuiet = 0;
+  const where = [];
+  for (const y of ys) {
+    if (opts.jump) await page.evaluate((y) => scrollTo(0, y), y);
+    else await page.mouse.wheel(0, y - await page.evaluate(() => scrollY));
+    await page.waitForTimeout(opts.wait);
+    const s = await page.evaluate(() => {
+      const b = document.querySelector('.bar [data-bar="cta"]'), cs = getComputedStyle(b);
+      const h = document.querySelector('#heroCta .act-btn'), hb = h.getBoundingClientRect();
+      // The page's own state (home.js paintPill), not the computed visibility: hiding waits out a short fade, so a quick
+      // sample would miss the change it is counting. That the class really hides it is checked at rest, below.
+      return { shown: b.closest('.bar').classList.contains('has-pill') && cs.display !== 'none', vis: cs.visibility, heroQuiet: hb.bottom > 0 && hb.top < innerHeight && h.classList.contains('is-quiet'), y: Math.round(scrollY) };
+    });
+    if (s.heroQuiet) heroQuiet++;
+    if (prev !== null && s.shown !== prev) { flips++; where.push(s.y + (s.shown ? ' shown' : ' hidden')); }
+    prev = s.shown;
+  }
+  // At rest at the top the pill is really hidden; at rest below the opening it is really there.
+  await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(700);
+  const topVis = await page.evaluate(() => getComputedStyle(document.querySelector('.bar [data-bar="cta"]')).visibility);
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight * 0.5)); await page.waitForTimeout(700);
+  const midVis = await page.evaluate(() => getComputedStyle(document.querySelector('.bar [data-bar="cta"]')).visibility);
+  await ctx.close();
+  return { flips, heroQuiet, where, rest: topVis === 'hidden' && midVis === 'visible' };
+}
+for (const vp of [{ width: 1440, height: 900 }, { width: 1280, height: 800 }, { width: 393, height: 852 }]) {
+  const tag = vp.width + 'x' + vp.height;
+  const runs = [['slow', { step: 50, wait: 90 }], ['fast', { step: 450, wait: 40, jump: true }], ['up mid-page', { step: 80, wait: 70, pattern: 'updown' }]];
+  if (vp.width === 1440 || vp.width === 393) runs.push(['reduced motion', { step: 100, wait: 60, reduced: true }]);
+  for (const [name, o] of runs) {
+    const r = await barTrace(vp, o);
+    // A plain pass (down then up) crosses the opening's button twice: two changes. Up mid-page turns below it: still two.
+    ok(r.flips === 2, tag + ' ' + name + ': the bar\'s Start free changes ' + r.flips + ' times (exactly 2: hidden at the top, shown below the opening): ' + r.where.join(', '));
+    ok(r.rest, tag + ' ' + name + ': at rest the pill is hidden at the top and shown mid-page');
+    ok(r.heroQuiet === 0, tag + ' ' + name + ': the opening\'s Start free keeps its crimson (' + r.heroQuiet + ' samples ink)');
+  }
+}
 // Inside the iPhone app (html.native) the website is an inert template: no Start free is drawn; the welcome stays.
 {
   const ctx = await browser.newContext({ viewport: { width: 393, height: 852 }, serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 POWALIFTA-iOS' });
