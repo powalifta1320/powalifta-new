@@ -405,7 +405,7 @@ screens.push({ name: 'w-bs-railmin', page: C, mode: 'web', eval: "if (!document.
 const PO = (theme, js) => (theme === 'light' ? "applyTheme('light'); " : '') + "_dk.pbMode = 'athletes'; deskGo('programs'); " + (js ? "new Promise(r => setTimeout(() => { " + js + "; setTimeout(() => r(true), 300); }, 300))" : '');
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-po' + suf, page: C, mode: 'web', theme, eval: PO(theme) },
-  { name: 'w-po-mine' + suf, page: C, mode: 'web', theme, eval: PO(theme, "[...document.querySelectorAll('.po-tab')].find(b => /Templates/.test(b.innerText)).click()") },
+  { name: 'w-po-mine' + suf, page: C, mode: 'web', theme, eval: PO(theme, "document.querySelector('.po .pg-sw-b[data-sec=templates]').click()") },
   { name: 'w-po-rest' + suf, page: C, mode: 'web', theme, eval: PO(theme, "document.getElementById('programArea').scrollTop = 900") },
   { name: 'w-po-fresh' + suf, page: F, mode: 'web', theme, eval: PO(theme) });
 for (const [w, h] of [[1280, 720], [1100, 800]]) screens.push({ name: 'w-po-' + w, page: C, mode: 'web', w, h, eval: PO('dark') });
