@@ -1024,7 +1024,7 @@
       if (ww >= 0) { _dk.pbWk = { prog: prog.id, wi: ww }; try { activeWeekIdx = ww; } catch (e) {} S.adopted = { prog: prog.id, awi: ww }; }
     }
     S.aid = aid; S.prog = prog.id; S.actions = actions; S.view = view === 'progress' ? 'progress' : 'sessions';
-    var h = E('div', { class: 'dp-head is-pb' });
+    var h = E('div', { class: 'dp-head ds-thead dp-phead' });
     S.head = h;
     paintHeadInto(h, prog, aid);
     return h;
@@ -1057,36 +1057,113 @@
   // Lifters' page): a toolbar on the page title's line (‹ n of N ›, Block | Week; Preview, ⋯ and the one crimson at the
   // top right) that stays while the page scrolls, the lifter's name in it once their own has gone; under it who they are
   // (the face, the name in the 32 px cut, one line of facts) with the maxes the loads come from at the right.
+  // 15 Dec (the owner: "why Teams has a really good program builder, but the programs page doesn't"): the lifter's head is
+  // the Teams head (desk-season.js dsTeamHead), one builder for one lifter or a team: the name and one line of facts at the
+  // left, the quiet tools and the one crimson at the top right; then the weeks as one strip that stays (each week's state
+  // in a word, the block's shape under it, + a week, the weeks still to write up to the meet, the meet), Block | Week at
+  // its right. No face, no boxed maxes: the maxes are words on the facts line, a click opens them.
   function paintHeadInto(h, prog, aid) {
     var a = athleteOf(aid) || { name: '' };
     var wi = curWeek(prog), env = envFor(prog, aid);
     h.innerHTML = '';
-    var tb = E('div', { class: 'dp-tb' });
-    tb.appendChild(navEl(aid));   // ‹ n of N ›: the press keeps the focus where it is, so a cell's blur can't redraw it away
-    tb.appendChild(viewSeg());
-    tb.appendChild(E('span', { class: 'dp-tb-name', 'aria-hidden': 'true' }, a.name || ''));
-    tb.appendChild(actionsEl(prog, aid, wi, a));
-    h.appendChild(tb);
-    var r1 = E('div', { class: 'dp-h1' });
-    var row = typeof dkRow === 'function' ? dkRow(aid) : null;
-    var face = typeof dkAv === 'function' ? dkAv(a) : E('span');
-    face.classList.add('dp-face');
-    r1.appendChild(face);
-    var id = E('div', { class: 'dp-id' });
-    id.appendChild(E('h1', { class: 'dp-name' }, a.name || 'Lifter'));
-    var facts = E('div', { class: 'dp-facts' });
+    var ha = E('div', { class: 'dp-head-a' });
+    var who = E('div', { class: 'dp-who' });
+    who.appendChild(E('h1', { class: 'dp-name' }, a.name || 'Lifter'));
+    var facts = E('div', { class: 'dp-sub dp-facts' });
     facts.appendChild(blockChip(prog));
     var wk = weekFact(prog, aid, env);
     if (wk) facts.appendChild(E('span', { class: 'dp-fact dp-wkf' }, wk));
     var mt = meetFact(prog, aid);
     if (mt) facts.appendChild(mt);
-    facts.appendChild(stateEl(prog, wi, a));
-    id.appendChild(facts);
-    r1.appendChild(id);
-    r1.appendChild(maxesEl(prog, aid));
-    h.appendChild(r1);
-    if (row && row.live) r1.classList.add('is-live');
+    who.appendChild(facts);
+    // the second line: the maxes the loads come from, and whether the lifter has it (the save state)
+    var f2 = E('div', { class: 'dp-sub dp-facts is-2' });
+    f2.appendChild(maxesEl(prog, aid));
+    f2.appendChild(stateEl(prog, wi, a));
+    who.appendChild(f2);
+    ha.appendChild(who);
+    var tools = actionsEl(prog, aid, wi, a);
+    tools.insertBefore(navEl(aid), tools.firstChild);   // ‹ Programs, the lifters up and down (J K): the press keeps the focus
+    ha.appendChild(tools);
+    h.appendChild(ha);
+    h.appendChild(stripEl(prog, aid, wi, env));
+    var row = typeof dkRow === 'function' ? dkRow(aid) : null;
+    if (row && row.live) ha.classList.add('is-live');
     watchHead(h);
+  }
+  // The weeks, as Teams draws them: a tab a week (Week 2 · Now, Draft, To write; the block's shape as a line under it), then
+  // + a week, the weeks still to write up to the meet, the meet's date; Block | Week at the right. In the Week view a tab
+  // opens that week; in the Block view it picks that week's column in the sheet.
+  function stripEl(prog, aid, wi, env) {
+    var row = E('div', { class: 'dp-head-b' });
+    var weeks = prog.weeks || [], block = S.view === 'progress';
+    var meet = typeof dkPbMeet === 'function' ? dkPbMeet(prog, aid) : null;
+    var sm = stripModel(weeks, { today: env.today, starts: env.starts, nowIdx: env.nowIdx, meet: meet, gap: meetGap(prog, aid) });
+    var phases = typeof teamWeekPhases === 'function' ? teamWeekPhases(weeks) : [];
+    var PH = { build: 'build', heavy: 'heavy', peak: 'peak (the heaviest)', deload: 'deload' };
+    var bar = E('div', { class: 'dp-weeks' + (weeks.length > 3 ? ' is-long' : '') });
+    var strip = E('div', { class: 'dp-wks', role: 'tablist', 'aria-label': 'Weeks of ' + (prog.name || 'the block') });
+    var short = weeks.length > 6;
+    var selC = block ? -1 : wi;
+    sm.tiles.forEach(function (tl) {
+      var on = tl.idx === selC;
+      var pub = S.pub && S.pub.prog === prog.id && S.pub.wi === tl.idx && Date.now() - S.pub.at < 4000;
+      var st = pub ? ['live', 'Live'] : tl.draft ? ['draft', 'Draft'] : tl.now ? ['now', 'Now'] : !tl.written ? ['write', 'To write'] : null;
+      var ph = phases[tl.idx];
+      var b = E('button', { type: 'button', class: 'dp-wk' + (on ? ' is-sel' : '') + (tl.now ? ' is-now' : '') + (ph ? ' ph-' + ph : '') + (st ? ' st-' + st[0] : ''), role: 'tab', 'aria-selected': String(on), tabindex: on || (selC < 0 && tl.idx === 0) ? '0' : '-1', 'data-wi': String(tl.idx) });
+      b.appendChild(E('span', { class: 'dp-wk-n' }, short ? 'W' : 'Week ', String(tl.n)));
+      if (st) b.appendChild(E('span', { class: 'dp-wk-m' }, st[1]));
+      var missed = tl.sessions.filter(function (s) { return s.state === 'missed'; }).length;
+      var said = 'Week ' + tl.n + (ph ? ', ' + PH[ph] : '') + (tl.start ? ', ' + fmtRange(tl.start, tl.end) : '') + (tl.now ? ', this week' : '') + (tl.draft ? ', a draft' : '') +
+        (!tl.written ? ', nothing written' : tl.planned ? ', ' + tl.done + ' of ' + plural(tl.planned, 'session') + ' done' + (missed ? ', ' + missed + ' missed' : '') : '') +
+        (tl.wOut != null ? (tl.wOut === 0 ? ', meet week' : ', ' + plural(tl.wOut, 'week') + ' to the meet') : '');
+      b.setAttribute('aria-label', said);
+      tip(b, said.replace(/^Week \d+, /, '').replace(/^./, function (c) { return c.toUpperCase(); }) + (block ? '. Picks its column' : ''));
+      hold(b, true);
+      // the tab picked keeps the focus (the strip is drawn again): ← → go on from it, as on Teams
+      b.addEventListener('click', function (e) { if (on && !block) return; S.keyPick = e.detail === 0; sumPick(prog, tl.idx, block, true); });
+      strip.appendChild(b);
+    });
+    strip.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight' && e.key !== 'Home' && e.key !== 'End') return;
+      e.preventDefault();
+      var n = weeks.length, cur = selC < 0 ? 0 : selC;
+      var to = e.key === 'Home' ? 0 : e.key === 'End' ? n - 1 : Math.max(0, Math.min(n - 1, cur + (e.key === 'ArrowRight' ? 1 : -1)));
+      S.keyPick = true;
+      sumPick(prog, to, block, true);
+    });
+    bar.appendChild(strip);
+    var nx = (weeks.length ? wn(prog, weeks.length - 1) : 0) + 1;
+    var add = E('button', { type: 'button', class: 'dp-wk dp-wk-add', 'aria-label': 'Add week ' + nx, html: IC.plus });
+    tip(add, 'Add week ' + nx + (draftsOn() ? ' as a draft' : '') + ': its days, nothing written yet');
+    hold(add);
+    add.addEventListener('click', function () { if (commitOpen()) addWeek(aid, false); });
+    bar.appendChild(add);
+    if (sm.gap) {
+      var g = sm.gap, gb = E('button', { type: 'button', class: 'dp-wk dp-wk-gap' });
+      gb.appendChild(E('span', { class: 'dp-wk-n' }, g.n === 1 ? 'Week ' + g.from : 'Weeks ' + g.from + '–' + g.to));
+      gb.appendChild(E('span', { class: 'dp-wk-m' }, 'Write'));
+      gb.setAttribute('aria-label', (g.n === 1 ? 'Week ' + g.from : 'Weeks ' + g.from + ' to ' + g.to) + ', not written. Write ' + (g.n === 1 ? 'it' : 'them'));
+      tip(gb, 'The weeks between the block’s end and ' + (meet ? meet.name : 'the meet') + '. Adds them to this block' + (draftsOn() ? ' as drafts' : '') + ' and writes the first from the week before');
+      hold(gb);
+      gb.addEventListener('click', function () { if (commitOpen()) writeThem(aid, g.n); });
+      bar.appendChild(gb);
+    }
+    if (sm.meet) {
+      var mt = E('span', { class: 'dp-meet', tabindex: '0', role: 'note', html: IC.flag });
+      mt.appendChild(E('span', { class: 'dp-meet-n' }, fmtMd(sm.meet.date)));
+      mt.setAttribute('aria-label', sm.meet.name + ', ' + fmtDay(sm.meet.date));
+      tip(mt, sm.meet.name + ' · ' + fmtDay(sm.meet.date) + (daysTo(sm.meet.date) > 0 ? ' · in ' + daysTo(sm.meet.date) + ' days' : ''));
+      bar.appendChild(mt);
+    }
+    row.appendChild(bar);
+    row.appendChild(viewSeg());
+    // the week on show stays in view in a long block
+    requestAnimationFrame(function () {
+      var sel = strip.querySelector('.dp-wk.is-sel');
+      if (sel && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = Math.max(0, sel.offsetLeft - strip.clientWidth / 2 + sel.offsetWidth / 2);
+    });
+    return row;
   }
   // The block's name as a chip, typed in place: Enter or leaving saves, Esc puts it back, ⌘Z undoes it.
   function blockChip(prog) {
@@ -1137,7 +1214,7 @@
   }
   // Preview (as the lifter sees it), the one crimson (the next job, or a quiet "Next: Callum" when nothing's due), ⋯.
   function actionsEl(prog, aid, wi, a) {
-    var act = E('div', { class: 'dp-hact' });
+    var act = E('div', { class: 'dp-tools dp-hact' });
     var pv = toolBtn({ label: 'Preview', icon: IC.eye, tip: 'Week ' + wn(prog, wi) + ' as ' + first(a.name) + ' sees it in the app', cls: 'dp-pvbtn', menu: 'dialog' }, function () { togglePreview(); });
     pv.setAttribute('aria-pressed', String(!!S.pv));
     pv.removeAttribute('aria-expanded');
@@ -1290,7 +1367,7 @@
     var set = function () { if (h.isConnected) sc.style.setProperty('--dp-hh', stickyHead(sc) + 'px'); };
     set();
     requestAnimationFrame(set);
-    if (window.ResizeObserver && !h._ro) { h._ro = new ResizeObserver(set); h._ro.observe(h.querySelector('.dp-tb') || h); }
+    if (window.ResizeObserver && !h._ro) { h._ro = new ResizeObserver(set); h._ro.observe(h.querySelector('.dp-head-b') || h); }
     if (!sc._dpScroll) {
       sc._dpScroll = true;
       sc.addEventListener('scroll', function () { stuck(sc); }, { passive: true });
@@ -1298,19 +1375,14 @@
   }
   // The head and the days' chips take a solid ground (and one hairline) once the week scrolls under them.
   function stuck(sc) {
-    var hd = sc.querySelector('.dp-head.is-pb');
-    if (hd) {
-      hd.classList.toggle('is-stuck', sc.scrollTop > 4);
-      // the lifter's name in the toolbar once their own has scrolled under it
-      var nm = hd.querySelector('.dp-h1 .dp-name'), tb = hd.querySelector('.dp-tb');
-      if (nm && tb) hd.classList.toggle('is-named', nm.getBoundingClientRect().bottom < tb.getBoundingClientRect().bottom);
-    }
+    var hb = sc.querySelector('.dp-phead > .dp-head-b');
+    if (hb) hb.classList.toggle('is-stuck', hb.getBoundingClientRect().top - sc.getBoundingClientRect().top <= 1 && sc.scrollTop > 4);
     var cols = S.root && S.root.isConnected ? S.root.querySelector('.dp-cols') : null;
     if (cols) cols.classList.toggle('is-stuck', cols.getBoundingClientRect().top - sc.getBoundingClientRect().top <= stickyHead(sc) + 1 && sc.scrollTop > 4);
   }
   // the toolbar's height: what stays on screen over the page
   // (it sticks a little above its own top, its padding over the title's line scrolled away: top is negative)
-  function stickyHead(sc) { var t = sc.querySelector('.dp-head.is-pb .dp-tb'); if (!t) return 0; var top = parseFloat(getComputedStyle(t).top) || 0; return Math.max(0, Math.round(t.offsetHeight + Math.min(0, top))); }
+  function stickyHead(sc) { var t = sc.querySelector('.dp-phead > .dp-head-b'); if (!t) return 0; return Math.max(0, Math.round(t.offsetHeight)); }
   // ⋯: the week (days, publish, print, remove), the block (maxes, set fields, rename, the team, import or photo, export,
   // the next block), Delete apart at the end.
   function blockMenu(aid, wi) {
@@ -1325,6 +1397,7 @@
     if (prog.weeks.length > 1) items.push({ label: 'Remove week ' + n, danger: true, run: function () { removeWeek(aid, wi); } });
     items.push('-', title('The block'));
     items.push({ label: S.view === 'progress' ? 'The week' : 'Across the block', hint: 'V', run: function () { deskSetPbView(S.view === 'progress' ? 'sessions' : 'progress'); loadProgram(); } });
+    items.push({ label: sumOff() ? 'Show the top sets, week by week' : 'Hide the top sets', run: function () { sumSet(sumOff()); if (S.root) fill(S.root); } });
     items.push({ label: 'Maxes for % sets…', run: function () { openMaxesSheet(prog.id, aid); } });
     items.push({ label: 'Set fields…', run: function () { openSetFieldsSheet(prog.id, function () { loadProgram(); }); } });
     items.push({ label: 'Rename the block', run: function () { var bn = S.head && S.head.querySelector('.dp-bname'); if (bn) { bn.focus(); bn.select(); } } });
@@ -1377,7 +1450,8 @@
       S.wi = wi;
       var env = envFor(prog, root._o.aid);
       // "The block" over both views (the spec's): each week's top set and hard sets per lift, a week a column to pick.
-      root.appendChild(blockSumEl(prog, root._o.aid, wi, env));
+      // (15 Dec: on when the coach asks for it, ⋯ › Show the top sets; the weeks themselves are the head's strip, as Teams')
+      if (!sumOff()) root.appendChild(blockSumEl(prog, root._o.aid, wi, env));
       // The Block view: the whole block as a sheet, each week a column (its head says what the strip's tile said).
       if (S.view === 'progress') { root.appendChild(blockGrid(prog, root._o.aid, env)); return; }
       var m = model(prog.weeks, wi, env);
@@ -1443,7 +1517,8 @@
     lifts.sort(function (a, b) { return MAIN.indexOf(a) - MAIN.indexOf(b); });
     return { lifts: lifts, weeks: out };
   }
-  function sumOff() { try { return localStorage.getItem('powa-pb-sum') === 'off'; } catch (e) { return false; } }
+  function sumOff() { try { return localStorage.getItem('powa-pb-sum2') !== 'on'; } catch (e) { return true; } }
+  function sumSet(on) { try { if (on) localStorage.setItem('powa-pb-sum2', 'on'); else localStorage.removeItem('powa-pb-sum2'); } catch (e) {} }
   function blockSumEl(prog, aid, wi, env) {
     var meet = typeof dkPbMeet === 'function' ? dkPbMeet(prog, aid) : null;
     var sm = stripModel(prog.weeks, { today: env.today, starts: env.starts, nowIdx: env.nowIdx, meet: meet, gap: meetGap(prog, aid) });
@@ -1455,7 +1530,8 @@
     var hide = E('button', { type: 'button', class: 'dp-bs-hide', 'aria-expanded': String(!off) }, off ? 'Show' : 'Hide');
     hold(hide);
     hide.addEventListener('click', function () {
-      try { if (off) localStorage.removeItem('powa-pb-sum'); else localStorage.setItem('powa-pb-sum', 'off'); } catch (e) {}
+      sumSet(off);
+      if (!off) { wrap.remove(); var vb = S.head && S.head.querySelector('.dp-head-b .dk-seg-btn.on'); if (vb) vb.focus({ preventScroll: true }); if (block) bgFit(); return; }
       var p = progOf(S.aid); if (!p) return;
       var nw = blockSumEl(p, S.aid, S.wi, envFor(p, S.aid)); wrap.replaceWith(nw);
       var hb = nw.querySelector('.dp-bs-hide'); if (hb) hb.focus({ preventScroll: true });
@@ -1572,11 +1648,13 @@
     if (!block) { pickWeek(c, focus); return; }
     if (!commitOpen() || !S.bg || !S.bg.flat || !S.bg.flat.length) return;
     S.bg.anchor = bgAt(0, c); S.bg.sel = bgAt(S.bg.flat.length - 1, c); bgPaint(!focus);
-    if (focus && S.root) { var b = S.root.querySelector('.dp-bs-wk[data-wi="' + c + '"]'); if (b) b.focus({ preventScroll: true }); }
+    if (focus) { var b = (S.head && S.head.querySelector('.dp-wk[data-wi="' + c + '"]')) || (S.root && S.root.querySelector('.dp-bs-wk[data-wi="' + c + '"]')); if (b) b.focus({ preventScroll: true }); }
     S.keyPick = false;
   }
   // "The block" drawn again (an edit, a publish), its scroll kept.
   function refreshSum() {
+    var hb = S.head && S.head.isConnected && S.head.querySelector('.dp-head-b'), hp = progOf(S.aid);
+    if (hb && hp) { try { hb.replaceWith(stripEl(hp, S.aid, S.wi, envFor(hp, S.aid))); } catch (e) {} }
     var st = S.root && S.root.querySelector('.dp-bsum'), p = progOf(S.aid);
     if (!st || !p) return;
     var sc = st.querySelector('.dp-bs-scroll'), x = sc ? sc.scrollLeft : 0;
@@ -1591,14 +1669,8 @@
   function weekBarEl(prog, aid, wi, env) {
     var bar = E('div', { class: 'dp-wbar' });
     var W = prog.weeks[wi], n = prog.weeks.length;
-    var nav = E('div', { class: 'dp-wnav', role: 'group', 'aria-label': 'Weeks' });
-    [['prev', -1, 'The week before', '←'], ['next', 1, 'The week after', '→']].forEach(function (x, k) {
-      var to = wi + x[1], b = E('button', { type: 'button', class: 'dp-navb', 'aria-label': x[2], html: IC[x[0]] });
-      if (to < 0 || to >= n) { b.disabled = true; } else { tip(b, x[2] + ': week ' + wn(prog, to), x[3]); hold(b, true); b.addEventListener('click', function () { S.keyPick = false; pickWeek(to, false); }); }
-      nav.appendChild(b);
-      if (!k) nav.appendChild(E('h2', { class: 'dp-wn' }, 'Week ' + wn(prog, wi)));
-    });
-    bar.appendChild(nav);
+    // (15 Dec: the head's strip picks the week, as Teams'; ← → still step it. The bar names it and says where it stands.)
+    bar.appendChild(E('h2', { class: 'dp-wn' }, 'Week ' + wn(prog, wi)));
     var st = env.starts && isIso(env.starts[wi]) ? env.starts[wi] : null;
     var facts = E('div', { class: 'dp-wfacts' });
     if (st) facts.appendChild(E('span', { class: 'dp-wdates' }, fmtWd(st) + ' ' + fmtRange(st, isoAdd(st, 6))));
@@ -2585,7 +2657,7 @@
     if (_dk.pbInfo && _dk.pbInfo.wi !== wi) { _dk.pbInfo = null; if (typeof dkSyncCtx === 'function') dkSyncCtx(); }
     if (S.root) fill(S.root);
     repaintHead();
-    if (focusTab && S.root) { var t = S.root.querySelector('.dp-bs-wk.is-sel'); if (t) t.focus({ preventScroll: true }); }
+    if (focusTab) { var t = (S.head && S.head.querySelector('.dp-wk.is-sel')) || (S.root && S.root.querySelector('.dp-bs-wk.is-sel')); if (t) t.focus({ preventScroll: true }); }
     // A short fade on a week picked with the pointer; none from the keys (a move made over and over), none with reduced motion.
     if (!S.keyPick && !reduced() && S.root) { var wk = S.root.querySelector('.dp-week, .dk-pg'); if (wk && wk.animate) wk.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 160, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }); }
     S.keyPick = false;
@@ -3938,7 +4010,17 @@
       (s.write ? out.write : out.rest).push({ a: r.athlete, r: r, s: s });
     });
     var by = function (x, y) { return String(x.a.name).localeCompare(String(y.a.name)); };
-    out.write.sort(by); out.rest.sort(by);
+    // 15 Dec: To write in the overview's order (a draft to publish, then whatever runs out soonest, pain breaking a tie), so
+    // the list column, J K and "Next:" go the way the overview reads
+    var t0 = today(), key = {};
+    out.write.forEach(function (x) {
+      var p = progOf(x.a.id), env = p ? envFor(p, x.a.id) : null;
+      var dr = p && p.weeks.some(function (w) { return isDraft(w) && weekSets(w).length; }) ? 0 : 1;
+      var pain = (x.r.reasons || []).some(function (r) { return r.type === 'pain'; }) ? 0 : 1;
+      key[x.a.id] = [dr, p ? runsOut(p, env, t0).key : -1e6, pain];
+    });
+    out.write.sort(function (x, y) { var a = key[x.a.id], b = key[y.a.id]; return a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || by(x, y); });
+    out.rest.sort(by);
     return out;
   }
   function paintList(list) {
@@ -4044,28 +4126,23 @@
     S.aid = aid;
     var ik = (Store.get().intakes || []).find(function (i) { return i.athleteId === aid && i.answers && i.submittedAt; });
     var said = ik && ik.answers ? [ik.answers.daysPerWeek ? ik.answers.daysPerWeek + ' days a week' : '', Number(ik.answers.sessionMinutes) > 0 ? ik.answers.sessionMinutes + ' min a session' : '', ik.answers.meet && ik.answers.meet.name ? ik.answers.meet.name : ''].filter(Boolean) : [];
-    var h = E('div', { class: 'dp-head is-pb is-none' });
-    var tb = E('div', { class: 'dp-tb' });
-    tb.appendChild(navEl(aid));
-    tb.appendChild(E('span', { class: 'dp-tb-name', 'aria-hidden': 'true' }, a.name || ''));
-    var act = E('div', { class: 'dp-hact' });
+    // the Teams head, as a lifter with a block has it: the name and one line, the tools and the one crimson at the right
+    var h = E('div', { class: 'dp-head ds-thead dp-phead is-none' });
+    var ha = E('div', { class: 'dp-head-a' });
+    var who = E('div', { class: 'dp-who' });
+    who.appendChild(E('h1', { class: 'dp-name' }, a.name || 'Lifter'));
+    var facts = E('div', { class: 'dp-sub dp-facts' });
+    facts.appendChild(E('span', { class: 'dp-fact' }, 'No block yet'));
+    if (said.length) facts.appendChild(E('span', { class: 'dp-fact' }, 'Their intake: ' + said.join(' · ')));
+    who.appendChild(facts);
+    ha.appendChild(who);
+    var act = E('div', { class: 'dp-tools dp-hact' });
+    act.appendChild(navEl(aid));
     var wb = dkBtn('Write a block', { primary: true, cls: 'dp-cta', onClick: function () { dkBlankBlock(aid); } });   // its words are the staging journey's
     tip(wb, fn + '’s first block: four weeks, three days a week, nothing written yet');
     act.appendChild(wb);
-    tb.appendChild(act);
-    h.appendChild(tb);
-    var r1 = E('div', { class: 'dp-h1' });
-    var face = typeof dkAv === 'function' ? dkAv(a) : E('span');
-    face.classList.add('dp-face');
-    r1.appendChild(face);
-    var id = E('div', { class: 'dp-id' });
-    id.appendChild(E('h1', { class: 'dp-name' }, a.name || 'Lifter'));
-    var facts = E('div', { class: 'dp-facts' });
-    facts.appendChild(E('span', { class: 'dp-fact' }, 'No block yet'));
-    if (said.length) facts.appendChild(E('span', { class: 'dp-fact' }, 'Their intake: ' + said.join(' · ')));
-    id.appendChild(facts);
-    r1.appendChild(id);
-    h.appendChild(r1);
+    ha.appendChild(act);
+    h.appendChild(ha);
     area.appendChild(h);
     var box = E('div', { class: 'dp-none' });
     box.appendChild(E('p', { class: 'dk-page-sub dp-none-p' }, 'Write ' + fn + '’s block here week by week, start from a template, or bring one in from a photo or a spreadsheet.'));
@@ -4090,7 +4167,7 @@
      editor on that lifter's week to write. Programs entered from the rail opens here; a lifter's page goes straight to
      their block (forLifter, coach.html openAthleteProgram).
      ==================================================================================================== */
-  S.over = null; S.overF = 'all'; S.overQ = ''; S.overOpen = {};
+  S.over = null; S.overTab = 'lifters'; S.overQ = '';
   // A lifter picked through the builder's own select (the old flows set it and fire change): their block, not the overview.
   if (typeof document !== 'undefined' && document.addEventListener) document.addEventListener('change', function (e) { if (e.target && e.target.id === 'progAthlete') S.over = false; }, true);
   // desk.js deskBuilderFrame asks: the overview, or the editor? true: the overview is drawn (the centre is its).
@@ -4140,103 +4217,88 @@
     return null;
   }
   function daysAWeek(W) { return ((W && W.days) || []).filter(function (d) { return (d.exercises || []).length && !isRest(d); }).length; }
-  // A block's weeks as chips (up to four, from the week before the one in hand): W1 ✓ lifted, W2 Now, W3 Sent (written,
-  // the lifter has it), W4 Draft, W5 – not written; the rest counted.
-  function chipsOf(weeks, o) {
-    o = o || {};
-    var sm = stripModel(weeks || [], { today: o.today, starts: o.starts || [], nowIdx: o.nowIdx == null ? -1 : o.nowIdx });
-    var n = sm.tiles.length, from = o.nowIdx > 0 ? Math.max(0, Math.min(o.nowIdx - 1, n - 4)) : 0;
-    var box = E('span', { class: 'po-wks', 'aria-hidden': 'true' });
-    if (from > 0) {
-      var allDone = sm.tiles.slice(0, from).every(function (t) { return t.state === 'done'; });
-      box.appendChild(E('span', { class: 'po-wk' + (allDone ? ' is-done' : '') }, E('b', {}, 'W1' + (from > 1 ? '–' + sm.tiles[from - 1].n : '')), allDone ? E('span', { class: 'po-ok', html: IC.check }) : null));
-    }
-    sm.tiles.slice(from, from + (from ? 3 : 4)).forEach(function (t) {
-      var k = o.plan ? (t.written ? '' : 'write') : t.draft ? 'draft' : t.now ? 'now' : t.state === 'done' ? 'done' : !t.written ? 'write' : t.state === 'next' ? 'sent' : '';
-      var w = E('span', { class: 'po-wk' + (k ? ' is-' + k : '') }, E('b', {}, 'W' + t.n));
-      if (k === 'done') w.appendChild(E('span', { class: 'po-ok', html: IC.check }));
-      else if (k) w.appendChild(E('span', {}, { now: 'Now', draft: 'Draft', sent: 'Sent', write: '–' }[k]));
-      box.appendChild(w);
-    });
-    var more = n - from - (from ? 3 : 4);
-    if (more > 0) box.appendChild(E('span', { class: 'po-wk-more' }, '+' + more));
-    return box;
+  /* 15 Dec (the owner: "the main overview of the program page is kind of messy where it says due this week, etc"; Lifters
+     and Teams are the look he likes): one list in Lifters' format, the coach's job "whose program do I write or fix next,
+     and by when". A row: the face and the name with the reason in its colour under it, the block and the week in words,
+     when what's written runs out, and one action that does what it says (it opens the lifter and does it there). Most
+     urgent first: a draft not published, then whatever runs out soonest (nothing written at all first), pain breaking a
+     tie. Then the invited, then everyone written ahead. Templates and the starters are their own tab; Teams opens Teams. */
+  // When what a lifter can see runs out: the end of the last week written and published. → { text, tone, key (days) }
+  function runsOut(prog, env, t0) {
+    var weeks = (prog && prog.weeks) || [];
+    if (!weeks.length) return { text: 'Nothing written', tone: 'warn', key: -1e6 };
+    var last = -1;
+    weeks.forEach(function (W, i) { if (weekSets(W).length && !isDraft(W)) last = i; });
+    if (last < 0) return { text: 'Nothing sent yet', tone: 'warn', key: -1e6 + 1 };
+    var st = env && env.starts ? env.starts[last] : null;
+    if (!isIso(st)) return { text: plural(last + 1, 'week') + ' written', tone: '', key: 1e6 };
+    var end = isoAdd(st, 6), d = Math.round((Date.parse(end + 'T12:00:00Z') - Date.parse(t0 + 'T12:00:00Z')) / 864e5);
+    return { text: d < 0 ? 'Ran out ' + fmtMd(end) : d === 0 ? 'Runs out today' : d < 7 ? 'Runs out ' + fmtWd(end) : 'Runs out ' + fmtMd(end),
+      tone: d <= 0 ? 'warn' : d < 7 ? 'soon' : '', key: d, end: end };
   }
-  // a card: face and name, what it is, the due chip; the reason and the job; the weeks; its one move
-  function cardEl(c) {
-    var b = E('button', { type: 'button', class: 'po-card' + (c.cls ? ' ' + c.cls : ''), 'aria-label': c.label });
-    var h = E('span', { class: 'po-h' });
-    h.appendChild(c.face);
-    h.appendChild(E('span', { class: 'po-id' }, E('span', { class: 'po-t' }, c.title), E('span', { class: 'po-s' }, c.sub)));
-    if (c.status) h.appendChild(E('span', { class: 'po-st' + (c.status.tone ? ' is-' + c.status.tone : '') }, c.status.text));
-    b.appendChild(h);
-    var w = E('span', { class: 'po-what' });
-    if (c.tag) { var tg = E('span', { class: 'po-tag' + (c.tag.tone ? ' is-' + c.tag.tone : '') }, c.tag.text); if (c.tag.full && c.tag.full !== c.tag.text) tg.title = c.tag.full; w.appendChild(tg); }
-    if (c.what) w.appendChild(E('span', { class: 'po-wt' }, c.what));
-    b.appendChild(w);
-    if (c.chips) b.appendChild(c.chips);
-    var f = E('span', { class: 'po-foot' });
-    f.appendChild(E('span', { class: 'po-go' + (c.quiet ? ' is-quiet' : '') }, c.act, E('span', { html: IC.next, 'aria-hidden': 'true' })));
-    b.appendChild(f);
-    hold(b);
-    b.addEventListener('click', c.run);
-    b._find = String(c.find || '').toLowerCase();
-    return b;
+  function blockWords(prog, aid, env) {
+    if (!prog) return '';
+    if (env.nowIdx >= 0) return 'Week ' + wn(prog, env.nowIdx) + ' of ' + prog.weeks.length;
+    var st = env.starts[0];
+    if (st && env.today < st) return 'Starts ' + fmtMd(st);
+    if (prog.weeks.length && prog.weeks.every(function (w) { var x = weekSets(w).filter(function (y) { return !y.extra; }); return x.length && x.every(isLogged); })) return 'Block done';
+    return plural(prog.weeks.length, 'week');
   }
-  function progMark() { return E('span', { class: 'po-mark', 'aria-hidden': 'true', html: IC.layers }); }
-  function lifterCard(x, t0) {
+  function lifterRow(x, t0) {
     var a = x.a, prog = progOf(a.id), env = prog ? envFor(prog, a.id) : null;
-    var weeks = prog ? prog.weeks || [] : [];
     var ww = prog ? writeWi(prog) : -1, now = env ? env.nowIdx : -1;
-    var due = env && ww >= 0 ? dueOf(env.starts[ww], t0) : null;
-    var status = !prog ? { text: 'No block yet', tone: '' } : due ? due : x.s.write && /^Block (ends|done)/.test(x.s.text) ? { text: x.s.text, tone: 'gold' } : x.s.write ? { text: 'To write', tone: '' } : null;
-    var what = !prog ? 'Write their first block' : x.s.write && /^Block (ends|done)/.test(x.s.text) ? 'The next block to write' : x.s.text || x.s.line;
-    if (!prog) {
-      var ik = (Store.get().intakes || []).find(function (i) { return i.athleteId === a.id && i.answers && i.submittedAt; });
-      if (ik && ik.answers) what = 'From their intake' + (ik.answers.daysPerWeek ? ': ' + ik.answers.daysPerWeek + ' days a week' : '');
-    }
     var cw = prog ? (ww >= 0 ? ww : now >= 0 ? now : 0) : 0;
     var c = prog ? crimson(prog, a.id, cw) : { k: 'first', label: 'Write a block' };
-    var act = c.k === 'none' ? 'Open' : c.k === 'send' ? 'Send the changes' : c.k === 'block' ? 'Start the next block' : c.label;
-    var dpw = prog ? daysAWeek(weeks[now >= 0 ? now : cw] || weeks[0]) : 0;
-    var sub = prog ? String(prog.name || 'Block') + (dpw ? ' · ' + plural(dpw, 'day') + ' a week' : '') : 'No program yet';
-    var exn = [];
-    weeks.forEach(function (W) { (W.days || []).forEach(function (d) { (d.exercises || []).forEach(function (e) { var t = titleOf(e); if (exn.indexOf(t) < 0) exn.push(t); }); }); });
+    // a block that ends (or ended) with nothing after it: its next job is the next block, not "Open"
+    if (c.k === 'none' && x.s.write && /^Block (ends|done)/.test(x.s.text || '')) c = { k: 'block', label: 'Write the next block' };
+    var act = c.k === 'block' ? 'Write the next block' : c.k === 'none' ? 'Open' : c.k === 'send' ? 'Send the changes' : c.k === 'first' ? 'Write their first block' : c.label;
     var tag = tagOf(x.r);
-    return { kind: 'lifter', id: a.id, title: a.name || 'Lifter', sub: sub, face: typeof dkAv === 'function' ? dkAv(a) : E('span'), status: status, tag: tag, what: what,
-      chips: prog && weeks.length ? chipsOf(weeks, { today: t0, starts: env.starts, nowIdx: now }) : null, act: act, quiet: c.k === 'none', when: !prog || !due ? 'this' : due.when,
-      run: function () { openFromOverview(a.id); },
-      label: (a.name || 'Lifter') + ', ' + sub + (status ? ', ' + status.text : '') + (tag ? ', ' + tag.text : '') + (what ? ', ' + what : '') + '. ' + act,
-      find: [a.name, sub, what, tag && tag.text, exn.join(' ')].join(' ') };
+    var what = !prog ? 'No block yet' : x.s.write && /^Block (ends|done)/.test(x.s.text) ? 'The next block to write' : x.s.text || '';
+    if (!prog) {
+      var ik = (Store.get().intakes || []).find(function (i) { return i.athleteId === a.id && i.answers && i.submittedAt; });
+      if (ik && ik.answers && ik.answers.daysPerWeek) what = 'From their intake: ' + ik.answers.daysPerWeek + ' days a week';
+    }
+    // with nothing to flag and nothing to write: how far it's written (the block's own name is the next column)
+    var thru = -1;
+    if (prog) prog.weeks.forEach(function (W, i) { if (weekSets(W).length && !isDraft(W)) thru = i; });
+    if (!tag && !x.s.write && prog && thru >= 0) what = 'Written through week ' + wn(prog, thru);
+    var reason = tag ? { text: tag.text, tone: tag.tone, full: tag.full } : { text: what || x.s.line || '', tone: '' };
+    var dpw = prog ? daysAWeek(prog.weeks[now >= 0 ? now : cw] || prog.weeks[0]) : 0;
+    var out = prog ? runsOut(prog, env, t0) : { text: 'Nothing written', tone: 'warn', key: -1e6 };
+    return { kind: 'lifter', id: a.id, a: a, name: a.name || 'Lifter', reason: reason,
+      block: prog ? String(prog.name || 'Block') : 'No block yet', blockLine: prog ? blockWords(prog, a.id, env) + (dpw ? ' · ' + plural(dpw, 'day') + ' a week' : '') : '',
+      out: out, c: c, act: act, quiet: c.k === 'none', urgent: c.k === 'publish' ? 0 : 1, pain: tag && tag.tone === 'pain' ? 0 : 1,
+      open: function () { openFromOverview(a.id); }, run: function () { rowGo(a.id, c.k); },
+      find: [a.name, prog && prog.name, reason.text].join(' ') };
   }
-  // WIDE-C05: an invited lifter's card: Invited, the program waiting (its weeks) or the way to write one.
-  function inviteCard(x) {
-    var nm = x.name || 'Your new lifter', prog = x.prog, link = 'powalifta.com/j/' + x.inv.code;
-    var act = prog ? 'Open' : 'Write their program';
-    return { kind: 'invite', title: nm, sub: x.inv.email || link, face: typeof dkAv === 'function' ? dkAv({ id: x.aid, name: nm }) : E('span'),
-      status: { text: 'Invited', tone: '' }, what: prog ? invitedLine(prog) + ': they get it when they join' : 'Write it now: they get it when they join',
-      chips: prog && (prog.weeks || []).length ? chipsOf(prog.weeks, { plan: true }) : null, act: act, quiet: !!prog, cls: 'is-invite',
-      run: function () { if (typeof openInviteProgram === 'function') openInviteProgram(x.inv.code); },
-      label: nm + ', invited, not joined yet. ' + (prog ? invitedLine(prog) : 'No program yet') + '. ' + act, find: [nm, x.inv.email, link].join(' ') };
+  // A row's one action: the lifter opened in the builder, and the job done there, where it can be seen and undone.
+  function rowGo(aid, k) {
+    if (k === 'first') { S.over = false; var sel = document.getElementById('progAthlete'); if (sel) sel.value = aid; if (typeof dkBlankBlock === 'function') dkBlankBlock(aid); return; }
+    openFromOverview(aid);
+    if (k === 'none') return;
+    var prog = progOf(aid);
+    if (!prog || S.aid !== aid) return;
+    var c = k === 'block' ? { k: 'block' } : crimson(prog, aid, curWeek(prog));
+    if (c.k !== 'none' && !c.off) runCrimson(c);
   }
-  function teamCard(T) {
-    var n = (T.members || []).length, wks = (T.weeks || []).length;
-    return { kind: 'team', title: T.name || 'Team', sub: 'Team program · ' + plural(n, 'lifter'), face: E('span', { class: 'po-mark is-team', 'aria-hidden': 'true', html: (typeof DK_IC !== 'undefined' && DK_IC.teams) || IC.layers }),
-      status: null, what: plural(wks, 'week') + ', written once for everyone', chips: wks ? chipsOf(T.weeks, { plan: true }) : null, act: 'Open in Teams',
-      run: function () { if (typeof _ds !== 'undefined') { _ds.team = T.id; _ds.wk = null; } if (typeof deskGo === 'function') deskGo('teams'); },
-      label: (T.name || 'Team') + ', a team program, ' + plural(n, 'lifter') + '. Open in Teams', find: (T.name || '') + ' team' };
+  function inviteRow(x) {
+    var nm = x.name || 'Your new lifter', prog = x.prog;
+    return { kind: 'invite', id: x.aid, a: { id: x.aid, name: nm }, name: nm, reason: { text: 'Invited, not joined yet', tone: '' },
+      block: prog ? String(prog.name || 'Program waiting') : 'No program yet', blockLine: prog ? invitedLine(prog) : (x.inv.email || ''),
+      out: { text: prog ? 'They get it when they join' : 'Nothing written', tone: prog ? '' : 'warn', key: 0 }, act: prog ? 'Open' : 'Write their program', quiet: !!prog,
+      open: function () { if (typeof openInviteProgram === 'function') openInviteProgram(x.inv.code); }, run: function () { if (typeof openInviteProgram === 'function') openInviteProgram(x.inv.code); },
+      find: [nm, x.inv.email, x.inv.code].join(' ') };
   }
-  function tplCard(t, lifters) {
-    var weeks = (t.payload && t.payload.weeks) || [], sets = 0;
-    weeks.forEach(function (W) { (W.days || []).forEach(function (d) { (d.exercises || []).forEach(function (e) { sets += (e.sets || []).length; }); }); });
+  function tplRow(t, lifters) {
+    var weeks = (t.payload && t.payload.weeks) || [], sets = 0, exn = [];
+    weeks.forEach(function (W) { (W.days || []).forEach(function (d) { (d.exercises || []).forEach(function (e) { sets += (e.sets || []).length; var x = titleOf(e); if (exn.indexOf(x) < 0) exn.push(x); }); }); });
     var dpw = daysAWeek(weeks[0]);
-    var exn = [];
-    weeks.forEach(function (W) { (W.days || []).forEach(function (d) { (d.exercises || []).forEach(function (e) { var x = titleOf(e); if (exn.indexOf(x) < 0) exn.push(x); }); }); });
     var open = function () { _dk.pbMode = 'templates'; _dk.pbTpl = t.id; S.over = false; if (typeof deskGo === 'function') deskGo('programs'); };
-    return { kind: 'prog', title: t.name || 'Template', sub: plural(weeks.length, 'week') + (dpw ? ' · ' + plural(dpw, 'day') + ' a week' : ''), face: progMark(), status: { text: 'Template', tone: '' },
-      what: plural(sets, 'set') + ' written', chips: weeks.length ? chipsOf(weeks, { plan: true }) : null, act: lifters ? 'Assign to…' : 'Open', quiet: !lifters,
-      run: function (e) { if (lifters && e && e.target && e.target.closest && e.target.closest('.po-go') && typeof openApplyTemplate === 'function') { openApplyTemplate(t); return; } open(); },
-      label: (t.name || 'Template') + ', your program, ' + plural(weeks.length, 'week') + (lifters ? '. Assign to a lifter' : ''), find: [t.name, exn.join(' ')].join(' ') };
+    return { kind: 'tpl', id: t.id, name: t.name || 'Template', reason: { text: exn.slice(0, 3).join(', ') + (exn.length > 3 ? ' and ' + (exn.length - 3) + ' more' : ''), tone: '' },
+      block: plural(weeks.length, 'week') + (dpw ? ' · ' + plural(dpw, 'day') + ' a week' : ''), blockLine: '', out: { text: plural(sets, 'set') + ' written', tone: '', key: 0 },
+      act: lifters ? 'Assign to…' : 'Open', quiet: true, open: open,
+      run: function () { if (lifters && typeof openApplyTemplate === 'function') openApplyTemplate(t); else open(); },
+      find: [t.name, exn.join(' ')].join(' ') };
   }
   // The lifter app's three starter blocks, as a coach's template: every set as written (reps, RPE, %), no kg (each
   // lifter's load comes from their own max when it's theirs).
@@ -4265,106 +4327,133 @@
     _dk.pbMode = 'templates'; _dk.pbTpl = t.id; S.over = false;
     if (typeof deskGo === 'function') deskGo('programs');
   }
-  function starterCard(s) {
+  function starterRow(s) {
     var p = starterPlan(s), weeks = (p && p.weeks) || [];
-    return { kind: 'starter', title: s.name, sub: s.for, face: progMark(), status: { text: 'Starter', tone: '' }, what: s.how + (weeks.length ? ' · ' + plural(weeks.length, 'week') : ''),
-      chips: weeks.length ? chipsOf(weeks, { plan: true }) : null, act: 'Make it yours', quiet: true, run: function () { makeStarterTemplate(s); },
-      label: s.name + ', a starter program, ' + s.for + '. Make it yours: a template to change and assign', find: [s.name, s.for, s.how].join(' ') };
+    return { kind: 'starter', id: s.id, name: s.name, reason: { text: s.for, tone: '' }, block: plural(weeks.length, 'week') + (weeks.length ? ' · ' + plural(daysAWeek(weeks[0]), 'day') + ' a week' : ''),
+      blockLine: '', out: { text: s.how, tone: '', key: 0 }, act: 'Make it yours', quiet: true,
+      open: function () { makeStarterTemplate(s); }, run: function () { makeStarterTemplate(s); }, find: [s.name, s.for, s.how].join(' ') };
   }
   function overModel() {
     var me = typeof _dkCoachMeId === 'function' ? _dkCoachMeId() : null, s = Store.get(), t0 = today();
     var lifters = (s.athletes || []).filter(function (a) { return a.coachId === me; }).length;
     var R = lifters ? listRows() : { write: [], rest: [] };
-    var due = [], later = [], rest = [];
-    R.write.forEach(function (x) { var c = lifterCard(x, t0); (c.when === 'later' ? later : due).push(c); });
-    R.rest.forEach(function (x) { rest.push(lifterCard(x, t0)); });
-    var rank = function (c) { return c.status && c.status.tone === 'warn' ? 0 : c.tag && c.tag.tone === 'pain' ? 1 : c.status && /^Due /.test(c.status.text) ? 2 : 3; };
-    due.sort(function (x, y) { return rank(x) - rank(y); });
-    var teams = (typeof dsTeams === 'function' ? dsTeams() : []).map(teamCard);
-    var mine = (s.programTemplates || []).filter(function (t) { return t.coachId === me; }).map(function (t) { return tplCard(t, lifters); });
-    return { lifters: lifters, due: due, later: later, rest: rest, teams: teams, mine: mine, starters: STARTERS.map(starterCard) };
+    var write = R.write.map(function (x) { return lifterRow(x, t0); });
+    // (listRows has them most urgent first: the list column and J K read the same order)
+    var rest = R.rest.map(function (x) { return lifterRow(x, t0); });
+    rest.sort(function (x, y) { return x.out.key - y.out.key || String(x.name).localeCompare(String(y.name)); });
+    var invited = typeof inviteDraftsOn === 'function' && inviteDraftsOn() && typeof invitedLifters === 'function' ? invitedLifters(me).map(inviteRow) : [];
+    var mine = (s.programTemplates || []).filter(function (t) { return t.coachId === me; }).map(function (t) { return tplRow(t, lifters); });
+    var teams = typeof dsTeams === 'function' ? dsTeams() : [];
+    var sun = isoAdd(monISO(t0), 6), dSun = Math.round((Date.parse(sun + 'T12:00:00Z') - Date.parse(t0 + 'T12:00:00Z')) / 864e5);
+    return { lifters: lifters, write: write, rest: rest, invited: invited, mine: mine, teams: teams, starters: STARTERS.map(starterRow),
+      runOut: write.filter(function (r) { return r.out.key <= dSun && r.out.key > -1e6 + 2; }).length, empty: write.filter(function (r) { return r.out.key <= -1e6 + 1; }).length,
+      drafts: write.filter(function (r) { return r.urgent === 0; }).length };
   }
+  // One row: a button that opens (the face, the name and the reason · the block and its week · when it runs out) and the
+  // one action at the end. The columns are the list's (subgrid), so every row's parts line up.
+  function rowEl(r) {
+    var row = E('div', { class: 'po-row' + (r.kind !== 'lifter' && r.kind !== 'invite' ? ' is-prog' : ''), role: 'listitem' });
+    var b = E('button', { type: 'button', class: 'po-card po-main' });
+    var c1 = E('span', { class: 'po-c po-who' });
+    c1.appendChild(r.a && typeof dkAv === 'function' ? dkAv(r.a, 'is-sm') : progMark(r.kind));
+    var id = E('span', { class: 'po-id' });
+    id.appendChild(E('span', { class: 'po-t' }, r.name));
+    var rs = E('span', { class: 'po-rs' + (r.reason.tone ? ' is-' + r.reason.tone : '') }, r.reason.text);
+    if (r.reason.full && r.reason.full !== r.reason.text) rs.title = r.reason.full;
+    id.appendChild(rs);
+    c1.appendChild(id);
+    b.appendChild(c1);
+    b.appendChild(E('span', { class: 'po-c po-blk' }, E('span', { class: 'po-bn' }, r.block), r.blockLine ? E('span', { class: 'po-bl' }, r.blockLine) : null));
+    b.appendChild(E('span', { class: 'po-c po-out' + (r.out.tone ? ' is-' + r.out.tone : ''), title: r.out.text }, r.out.text));
+    b.setAttribute('aria-label', r.name + ', ' + r.reason.text + '. ' + r.block + (r.blockLine ? ', ' + r.blockLine : '') + '. ' + r.out.text + '. Open');
+    hold(b);
+    b.addEventListener('click', function () { r.open(); });
+    row.appendChild(b);
+    var go = E('button', { type: 'button', class: 'dk-btn is-quiet po-act' + (r.quiet ? ' is-open' : '') }, r.act);
+    go.setAttribute('aria-label', r.act + (r.kind === 'lifter' || r.kind === 'invite' ? ' for ' + r.name : ': ' + r.name));
+    hold(go);
+    go.addEventListener('click', function (e) { e.stopPropagation(); r.run(e); });
+    row.appendChild(go);
+    row._find = String(r.find || '').toLowerCase() + ' ' + String(r.name || '').toLowerCase();
+    return row;
+  }
+  function progMark(kind) { return E('span', { class: 'po-mark' + (kind ? ' is-' + kind : ''), 'aria-hidden': 'true', html: IC.layers }); }
   function overPaint(area) {
-    var M = overModel(), F = S.overF || 'all', q = String(S.overQ || '').trim().toLowerCase(), none = !M.lifters;
+    var M = overModel(), tab = S.overTab === 'templates' ? 'templates' : 'lifters', q = String(S.overQ || '').trim().toLowerCase(), none = !M.lifters;
     var root = E('div', { class: 'po' });
-    // the page head: the title and what's in it, the one crimson at the top right
+    // the page head: the title and one line of what this week holds; Import… and the one crimson at the top right
     var hd = E('div', { class: 'dk-ehead po-head' });
     var ht = E('div', { class: 'dk-ehead-t' });
     ht.appendChild(E('h1', { class: 'dk-h1' }, 'Programs'));
-    ht.appendChild(E('p', { class: 'dk-page-sub po-sum' }, (none ? 'No lifters yet' : plural(M.due.length, 'program') + ' due this week') + (M.mine.length ? ' · ' + plural(M.mine.length, 'program') + ' of your own' : '')));
+    var said = none ? 'No lifters yet' : [M.empty ? plural(M.empty, 'lifter') + ' with nothing written' : '', M.runOut ? (M.runOut === 1 ? '1 block runs out' : M.runOut + ' blocks run out') + ' by Sunday' : '', M.drafts ? plural(M.drafts, 'draft') + ' to publish' : ''].filter(Boolean).join(' · ') || 'Every block is written past this week';
+    ht.appendChild(E('p', { class: 'dk-page-sub po-sum' }, said));
     hd.appendChild(ht);
     var acts = E('div', { class: 'dk-ehead-acts' });
+    var imp = dkBtn('Import…', { cls: 'is-quiet po-imp', onClick: function () { if (typeof openSheetImport === 'function') openSheetImport(null); } });
+    tip(imp, 'Bring a program in: a photo, a screenshot, a spreadsheet or a Google Sheets link');
+    acts.appendChild(imp);
     var nb = dkBtn('New program', { primary: true, cls: 'po-new', onClick: function () { newProgram(nb); } });
     tip(nb, none ? 'A program of your own: bring it in from a photo, a screenshot or a spreadsheet' : 'A lifter’s first block, or a program of your own');
     acts.appendChild(nb);
     hd.appendChild(acts);
     root.appendChild(hd);
-    // the bar: one search, the four filters, Import…
+    // the bar: Lifters · Teams · Templates (words, the chosen one underlined), the search at the right
     var bar = E('div', { class: 'po-bar' });
+    var tabs = E('div', { class: 'po-tabs', role: 'tablist', 'aria-label': 'Programs' });
+    [['lifters', 'Lifters', M.lifters + M.invited.length], ['teams', 'Teams', M.teams.length], ['templates', 'Templates', M.mine.length]].forEach(function (x) {
+      var on = x[0] === tab;
+      var b = E('button', { type: 'button', class: 'po-tab' + (on ? ' on' : ''), role: 'tab', 'aria-selected': String(on) }, x[1], x[2] ? E('span', { class: 'po-tab-n' }, String(x[2])) : null);
+      b.addEventListener('click', function () {
+        if (on) return;
+        if (x[0] === 'teams') { if (typeof deskGo === 'function') deskGo('teams'); return; }
+        S.overTab = x[0]; repaint();
+      });
+      tabs.appendChild(b);
+    });
+    bar.appendChild(tabs);
     var sw = E('label', { class: 'dk-search po-q' });
     sw.insertAdjacentHTML('beforeend', typeof DK_IC !== 'undefined' && DK_IC.search ? DK_IC.search : IC.search);
-    var si = E('input', { type: 'search', placeholder: 'Search programs, lifters, exercises', 'aria-label': 'Search programs, lifters and exercises', autocomplete: 'off', spellcheck: 'false' });
+    var si = E('input', { type: 'search', placeholder: tab === 'templates' ? 'Search programs, exercises' : 'Search lifters, blocks', 'aria-label': tab === 'templates' ? 'Search programs and exercises' : 'Search lifters and blocks', autocomplete: 'off', spellcheck: 'false' });
     si.value = S.overQ || '';
     si.addEventListener('input', function () { S.overQ = si.value; repaint(true); });
     si.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); if (si.value) { si.value = ''; S.overQ = ''; repaint(true); } else si.blur(); } });
     sw.appendChild(si);
     bar.appendChild(sw);
-    var seg = E('div', { class: 'dk-seg po-f', role: 'radiogroup', 'aria-label': 'Show' });
-    [['all', 'All'], ['due', 'Due'], ['mine', 'Not assigned'], ['sent', 'Sent']].forEach(function (x) {
-      var on = F === x[0];
-      var b = E('button', { type: 'button', class: 'dk-seg-btn' + (on ? ' on' : ''), role: 'radio', 'aria-checked': String(on) }, x[1]);
-      b.addEventListener('click', function () { if (on) return; S.overF = x[0]; repaint(); });
-      seg.appendChild(b);
-    });
-    bar.appendChild(seg);
-    var imp = dkBtn('Import…', { cls: 'is-quiet po-imp', onClick: function () { if (typeof openSheetImport === 'function') openSheetImport(null); } });
-    tip(imp, 'Bring a program in: a photo, a screenshot, a spreadsheet or a Google Sheets link');
-    bar.appendChild(imp);
     root.appendChild(bar);
     var shownN = 0;
-    var hit = function (c) { return !q || (c.find || '').toLowerCase().indexOf(q) >= 0 || (c.title || '').toLowerCase().indexOf(q) >= 0; };
+    var hit = function (r) { return !q || (r.find || '').toLowerCase().indexOf(q) >= 0 || (r.name || '').toLowerCase().indexOf(q) >= 0; };
     var group = function (id, name, list, o) {
       o = o || {};
       var shown = list.filter(hit);
       if (!shown.length && !o.empty) return;
       var sec = E('div', { class: 'po-g', 'data-group': id });
-      var open = q ? true : o.fold ? !!S.overOpen[id] : true;
-      if (o.fold && !q) {
-        var fb = E('button', { type: 'button', class: 'po-gh is-fold', 'aria-expanded': String(open) }, E('span', { class: 'po-gt' }, name, E('span', { class: 'po-n' }, String(shown.length))), E('span', { class: 'po-sh' }, open ? 'Hide' : 'Show'));
-        fb.addEventListener('click', function () { S.overOpen[id] = !open; repaint(); });
-        sec.appendChild(fb);
-      } else sec.appendChild(E('h2', { class: 'po-gh' }, E('span', { class: 'po-gt' }, name, E('span', { class: 'po-n' }, String(shown.length)))));
-      if (open) {
-        if (shown.length) { var g = E('div', { class: 'po-grid', role: 'list' }); shown.forEach(function (c) { var el = cardEl(c); el.setAttribute('role', 'listitem'); g.appendChild(el); shownN++; }); sec.appendChild(g); }
-        else if (o.empty) sec.appendChild(E('p', { class: 'po-empty' }, o.empty));
-      }
+      sec.appendChild(E('h2', { class: 'po-gh' }, E('span', { class: 'po-gt' }, name, shown.length ? E('span', { class: 'po-n' }, String(shown.length)) : null), o.note ? E('span', { class: 'po-gnote' }, o.note) : null));
+      if (shown.length) {
+        var g = E('div', { class: 'po-list', role: 'list' });
+        if (o.cols) g.appendChild(E('div', { class: 'po-cols', 'aria-hidden': 'true' }, E('span', {}, o.cols[0]), E('span', {}, o.cols[1]), E('span', {}, o.cols[2]), E('span', {})));
+        shown.forEach(function (r) { g.appendChild(rowEl(r)); shownN++; });
+        sec.appendChild(g);
+      } else if (o.empty) sec.appendChild(E('p', { class: 'po-empty' }, o.empty));
       root.appendChild(sec);
     };
-    if (none && !q) {
-      var teach = E('div', { class: 'po-teach' });
-      teach.appendChild(E('h2', {}, 'Your programs live here.'));
-      teach.appendChild(E('p', {}, 'Write one now with New program, or make a starter program yours. When you add lifters, their blocks show here too, with what is due each week.'));
-      teach.appendChild(dkBtn('Add your first lifter…', { cls: 'is-quiet', onClick: function () { if (typeof openInviteModal === 'function') openInviteModal(); } }));
-      root.appendChild(teach);
+    if (tab === 'lifters') {
+      if (none && !q) {
+        var teach = E('div', { class: 'po-teach' });
+        teach.appendChild(E('h2', {}, 'Your lifters’ programs live here.'));
+        teach.appendChild(E('p', {}, 'Each lifter gets a row: their block, when what you wrote runs out, and the next thing to do. Write a program of your own now with New program, or make a starter program yours.'));
+        teach.appendChild(dkBtn('Add your first lifter…', { cls: 'is-quiet', onClick: function () { if (typeof openInviteModal === 'function') openInviteModal(); } }));
+        root.appendChild(teach);
+      }
+      if (!none) group('due', 'To write', M.write, { cols: ['Lifter', 'Block', 'Runs out'], empty: q ? '' : 'Nothing to write. Every block is written past this week.' });
+      group('invited', 'Invited, not joined yet', M.invited, { cols: ['Lifter', 'Program', 'When'] });
+      if (!none) group('rest', 'Written ahead', M.rest, { cols: ['Lifter', 'Block', 'Runs out'] });
+      if (none) group('starters', 'Starter programs', M.starters, { cols: ['Program', 'Length', 'How it runs'], note: 'Real blocks to make your own' });
+    } else {
+      group('mine', 'Your programs', M.mine, { cols: ['Program', 'Length', 'Written'], empty: q ? '' : 'Programs of your own, assigned to nobody yet. Make one with New program, or make a starter program yours.' });
+      group('starters', 'Starter programs', M.starters, { cols: ['Program', 'Length', 'How it runs'], note: 'Real blocks to make your own' });
     }
-    // WIDE-C05: the lifters invited and not joined yet, each with the program waiting for them (or the way to write one).
-    if ((F === 'all' || F === 'due') && typeof inviteDraftsOn === 'function' && inviteDraftsOn()) {
-      var me0 = typeof _dkCoachMeId === 'function' ? _dkCoachMeId() : null;
-      group('invited', 'Invited, not joined yet', invitedLifters(me0).map(inviteCard));
-    }
-    if (F === 'all' || F === 'due') {
-      if (!none) group('due', 'Due this week', M.due, { empty: q ? '' : M.later.length ? 'Nothing due this week. ' + M.later[0].title + '’s ' + String(M.later[0].what || 'week').replace(/^Week/, 'week') + ' is ' + String(M.later[0].status ? M.later[0].status.text : 'due later').toLowerCase() + '.' : 'Nothing due this week.' });
-      group('later', 'Due later', M.later, { fold: F === 'all' });
-    }
-    if (F === 'all') group('teams', 'Teams', M.teams);
-    if (F === 'all' || F === 'mine') {
-      group('mine', 'Your programs', M.mine, { empty: q ? '' : 'Programs of your own, assigned to nobody yet, show here. Make one with New program, or make a starter program yours.' });
-      group('starters', 'Starter programs', M.starters, { fold: F === 'all' && !none });
-    }
-    if (F === 'sent') group('sent', 'Written and with them', M.rest, { empty: q ? '' : 'Nobody’s week is written ahead yet.' });
-    if (F === 'all' && !none) group('rest', 'Everyone else', M.rest, { fold: true });
     if (q && !shownN) {
-      var nf = E('p', { class: 'po-empty' }, 'No program, lifter or exercise called “' + S.overQ + '”. ');
+      var nf = E('p', { class: 'po-empty' }, 'Nothing called “' + S.overQ + '”. ');
       var clr = E('button', { type: 'button', class: 'po-link' }, 'Show everything');
       clr.addEventListener('click', function () { S.overQ = ''; repaint(); });
       nf.appendChild(clr);

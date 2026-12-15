@@ -126,7 +126,9 @@ const hannah = (p) => p.evaluate(() => { const a = Store.get().athletes.find(x =
   await p.waitForTimeout(300);
   ok('C02 no headings: it says it guessed, before anything is applied', /No week headings/.test(await p.evaluate(() => (document.querySelector('.ui-sheet-veil .imp-how') || {}).innerText || '')));
   await p.keyboard.press('Escape'); await p.waitForTimeout(400);
-  // The grid: Write a block, then paste a sheet with its exercise names.
+  // The grid: Write a block, then paste a sheet with its exercise names. (15 Dec: Programs opens on the Week, as Teams
+  // does; the Block is the grid this check pastes into.)
+  await p.evaluate(() => deskSetPbView('progress'));
   await click(p, 'button', 'Write a block', 800);
   await p.evaluate((txt) => { const t = document.querySelector('table.bg-t'); const dt = new DataTransfer(); dt.setData('text/plain', txt); t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, L.tabs);
   await p.waitForTimeout(700);
@@ -240,6 +242,7 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   ok('C10 Build from a goal starts from the maxes the header shows (91, 55, 114)', c10 === '91,55,114', c10);
   await shot(p, 'c10-after-goal-1440');
   await p.evaluate(() => { document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open')); });
+  await p.evaluate(() => deskSetPbView('progress'));   // C12 is the Block's exercise box (15 Dec: Programs opens on the Week)
   await click(p, 'button', 'Write a block', 800);
   const c11 = await p.evaluate(() => { const a = Store.get().athletes.find(x => /Hannah/.test(x.name)); const ik = (Store.get().intakes || []).find(i => i.athleteId === a.id); const pr = Store.get().programs.find(x => x.athleteId === a.id); return { days: pr.weeks[0].days.length, weeks: pr.weeks.length, want: ik && ik.answers && (ik.answers.daysPerWeek || (ik.answers.days || []).length) }; });
   ok('C11 a new block has the intake\'s days a week', c11.want && c11.days === c11.want, JSON.stringify(c11));
@@ -269,6 +272,7 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
 // ---------- 8. WIDE-C14: one move progresses the whole block, each row its own way ----------
 {
   const p = await page('coach.html?demo=1#programs');
+  await p.evaluate(() => deskSetPbView('progress'));   // the Block (15 Dec: Programs opens on the Week)
   await click(p, 'button.po-card', 'Arjun Mehta', 500);
   await p.click('table.bg-t td.bg-c'); await p.keyboard.press('Meta+a'); await p.waitForTimeout(200);
   const before = await p.evaluate(() => JSON.stringify(Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks.slice(1).map(w => w.days.map(d => d.exercises.map(e => e.sets.map(x => x.weight + '@' + x.rpe + '%' + x.pct))))));

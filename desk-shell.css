@@ -687,7 +687,7 @@ html.desk .dk-msg-centre > .dk-msg-head > .dk-av { margin-top: 0; }
 html.desk.ctx-show .dk-ctx > .dk-pv { padding-top: calc(var(--pane-top) - var(--win-gap)); }
 html.desk.ctx-show .dk-ctx > .dk-card-head { align-items: flex-start; padding-top: calc(var(--pane-top) - var(--win-gap)); }
 /* Programs: the lifter's head sits so its crimson (40 px, last at the right) is centred on the page title's line */
-html.desk #programArea > .dp-head.is-pb { padding-top: calc(var(--page-top) - (var(--head-ctl) - var(--title-lh)) / 2); }
+
 html.desk body.powa-app .dp-hact > .dk-btn.dp-cta.is-primary { height: var(--head-ctl); margin: 0 0 0 var(--sp-1); font-size: 15px; font-weight: 600; }
 html.desk .ds-thead .dp-head-a > .dp-tools { margin-top: calc((var(--title-lh) - var(--head-ctl)) / 2); }
 /* Clients with nobody yet spans the window, its crimson at the top right; the example keeps a reading width */

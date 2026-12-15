@@ -382,7 +382,7 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-pb-preview' + suf, page: C, mode: 'web', theme, eval: PBW(theme, "DeskProgram.preview(true)") },
   { name: 'w-pb-block' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + "deskSetPbView('progress'); deskGo('programs'); DeskProgram.openLifter('demo-a1')" },
   { name: 'w-pb-none' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + WK + "deskGo('programs'); DeskProgram.openLifter('demo-d10')" },
-  { name: 'w-pb-drafts' + suf, page: C, mode: 'web', theme, eval: "DRAFTS_ON = true; " + PBW(theme, "document.querySelector('.dp-tile-gap').click()") },
+  { name: 'w-pb-drafts' + suf, page: C, mode: 'web', theme, eval: "DRAFTS_ON = true; " + PBW(theme, "document.querySelector('.dp-wk-gap, .dp-tile-gap').click()") },
   { name: 'w-teams-scroll' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + "deskGo('teams'); setTimeout(() => { const m = document.querySelector('#deskTeams .ds-main'); if (m) m.scrollTop = 420; }, 300)" });
 for (const [w, h] of [[1280, 720], [1100, 800]]) screens.push(
   { name: 'w-pb-week-' + w, page: C, mode: 'web', w, h, eval: PB('dark') },
@@ -400,12 +400,13 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-bs-scroll' + suf, page: C, mode: 'web', theme, eval: BS(theme, 'demo-a1', "const a = document.getElementById('programArea'); if (a) a.scrollTop = 620") });
 for (const [w, h] of [[1280, 720], [1100, 800]]) screens.push({ name: 'w-bs-' + w, page: C, mode: 'web', w, h, eval: BS('dark', 'demo-a1') });
 screens.push({ name: 'w-bs-railmin', page: C, mode: 'web', eval: "if (!document.documentElement.classList.contains('rail-min')) dkToggleRail(); " + BS('dark', 'demo-a1') });
-// The Programs overview (9 Dec, what Programs opens on): the cards, a filter, the search, a brand-new coach's starters.
-const PO = (theme, js) => (theme === 'light' ? "applyTheme('light'); " : '') + "deskGo('programs'); " + (js ? "new Promise(r => setTimeout(() => { " + js + "; setTimeout(() => r(true), 300); }, 300))" : '');
+// The Programs overview (15 Dec, what Programs opens on): one list in the Lifters format, the Templates tab, the list
+// scrolled to Written ahead, a brand-new coach's starters.
+const PO = (theme, js) => (theme === 'light' ? "applyTheme('light'); " : '') + "_dk.pbMode = 'athletes'; deskGo('programs'); " + (js ? "new Promise(r => setTimeout(() => { " + js + "; setTimeout(() => r(true), 300); }, 300))" : '');
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-po' + suf, page: C, mode: 'web', theme, eval: PO(theme) },
-  { name: 'w-po-mine' + suf, page: C, mode: 'web', theme, eval: PO(theme, "document.querySelectorAll('.po-f .dk-seg-btn')[2].click()") },
-  { name: 'w-po-rest' + suf, page: C, mode: 'web', theme, eval: PO(theme, "const b = document.querySelector('.po-g[data-group=\"rest\"] .po-gh'); if (b) b.click(); document.getElementById('programArea').scrollTop = 900") },
+  { name: 'w-po-mine' + suf, page: C, mode: 'web', theme, eval: PO(theme, "[...document.querySelectorAll('.po-tab')].find(b => /Templates/.test(b.innerText)).click()") },
+  { name: 'w-po-rest' + suf, page: C, mode: 'web', theme, eval: PO(theme, "document.getElementById('programArea').scrollTop = 900") },
   { name: 'w-po-fresh' + suf, page: F, mode: 'web', theme, eval: PO(theme) });
 for (const [w, h] of [[1280, 720], [1100, 800]]) screens.push({ name: 'w-po-' + w, page: C, mode: 'web', w, h, eval: PO('dark') });
 // The desk's Last week report (coach.html at laptop width), dark and light.

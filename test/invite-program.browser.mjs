@@ -61,8 +61,9 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: SHOTS + 
   await p.waitForTimeout(500);
   const grp = p.locator('.po-g[data-group="invited"]');
   ok('Programs: "Invited, not joined yet" lists Jordan', await grp.count() === 1 && /Invited, not joined yet/.test(await grp.locator('.po-gh').textContent()) && /Jordan/.test(await grp.textContent()));
-  const card = grp.locator('.po-card').first();
-  const ct = await card.textContent();
+  // 15 Dec: a row (Lifters' format); its one action ("Open") sits beside the part that opens it
+  const card = grp.locator('.po-row .po-card').first();
+  const ct = await grp.locator('.po-row').first().textContent();
   ok('his card: Invited, Program waiting · 3 weeks, Open', /Invited/.test(ct) && /Program waiting · 3 weeks/.test(ct) && /Open/.test(ct), ct.replace(/\s+/g, ' ').slice(0, 160));
   await shot(p, 'desk-programs-invited');
   await card.click();
