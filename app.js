@@ -1310,7 +1310,10 @@ function _buildCoachDemoData() {
 
   // Check-in questions with ten days of answers: Arjun sleeps and recovers well, Sarah is
   // middling, Tom has gone quiet and his last answers were rough (pain on two days).
-  const ciQs = CHECKIN_STARTERS.map((q, i) => Object.assign({ id: 'demo-ciq-' + i, coachId: DC, athleteIds: null, position: i, active: true, createdAt: daysAgo(30) + 'T12:00:00Z' }, q, { choices: q.choices || null }));
+  // The coach demo also asks how they feel and how stressed they are each day (Overview's Readiness and Sleep and stress
+  // tiles read them; 15 Dec 2026). The lifter demo and a real coach's starters are unchanged.
+  const ciQs = CHECKIN_STARTERS.concat([{ prompt: 'How do you feel today?', kind: 'scale', cadence: 'daily' }, { prompt: 'How stressed are you?', kind: 'scale', cadence: 'daily' }])
+    .map((q, i) => Object.assign({ id: 'demo-ciq-' + i, coachId: DC, athleteIds: null, position: i, active: true, createdAt: daysAgo(30) + 'T12:00:00Z' }, q, { choices: q.choices || null }));
   const ciAs = [];
   // Arjun's block before this one, kept when this one started: the five weeks of his log above
   // (one squat triple went heavier than written), after a set of tested triples the week before.
@@ -1409,11 +1412,12 @@ function _buildCoachDemoData() {
     period: qi === 3 ? _monISO(daysAgo(d)) : daysAgo(d), num: num == null ? null : num, text: text || null });
   for (let d = 0; d < 10; d++) {
     ans(0, 'demo-a1', d, [8, 7.5, 8, 7, 8.5, 8, 7, 8, 7.5, 8][d]); ans(1, 'demo-a1', d, [3, 4, 3, 5, 4, 3, 4, 3, 4, 3][d]); ans(2, 'demo-a1', d, 0);
+    ans(4, 'demo-a1', d, [8, 8, 7, 7, 8, 8, 7, 8, 7, 8][d]); ans(5, 'demo-a1', d, [3, 3, 4, 3, 2, 3, 4, 3, 3, 2][d]);
     // Sarah flagged a niggle yesterday: the coach's Needs attention shows it.
-    if (d >= 1) { ans(0, 'demo-a2', d, [7, 6.5, 7, 6, 7.5, 6, 7, 6.5, 7][d - 1]); ans(1, 'demo-a2', d, [8, 6, 5, 6, 4, 6, 5, 6, 5][d - 1]); ans(2, 'demo-a2', d, d === 1 ? 1 : 0); }
-    if (d >= 9) { ans(0, 'demo-a3', d, 5); ans(1, 'demo-a3', d, 8); ans(2, 'demo-a3', d, 1); }
+    if (d >= 1) { ans(0, 'demo-a2', d, [7, 6.5, 7, 6, 7.5, 6, 7, 6.5, 7][d - 1]); ans(1, 'demo-a2', d, [8, 6, 5, 6, 4, 6, 5, 6, 5][d - 1]); ans(2, 'demo-a2', d, d === 1 ? 1 : 0); ans(4, 'demo-a2', d, [5, 6, 7, 6, 7, 6, 7, 6, 7][d - 1]); ans(5, 'demo-a2', d, [5, 4, 4, 5, 3, 4, 4, 5, 4][d - 1]); }
+    if (d >= 9) { ans(0, 'demo-a3', d, 5); ans(1, 'demo-a3', d, 8); ans(2, 'demo-a3', d, 1); ans(4, 'demo-a3', d, 4); ans(5, 'demo-a3', d, 6); }
   }
-  [11, 12, 13].forEach((d, i) => { ans(0, 'demo-a3', d, [5.5, 6, 5][i]); ans(1, 'demo-a3', d, [7, 8, 7][i]); ans(2, 'demo-a3', d, i === 1 ? 1 : 0); });
+  [11, 12, 13].forEach((d, i) => { ans(0, 'demo-a3', d, [5.5, 6, 5][i]); ans(1, 'demo-a3', d, [7, 8, 7][i]); ans(2, 'demo-a3', d, i === 1 ? 1 : 0); ans(4, 'demo-a3', d, [5, 4, 5][i]); ans(5, 'demo-a3', d, [6, 6, 5][i]); });
   ans(3, 'demo-a1', 0, null, 'On point'); ans(3, 'demo-a1', 7, null, 'On point'); ans(3, 'demo-a2', 0, null, 'Mostly'); ans(3, 'demo-a3', 14, null, 'Off');
 
   const demo = {

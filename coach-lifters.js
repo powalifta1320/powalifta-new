@@ -1787,21 +1787,6 @@
      going to needs you"): Health, Training, Strength, Effort, Meets as one panel across the top, hairlines between. Each
      tile on the same five lines (its name and window, the number, one quiet line, the picture, the names), so the five
      line up; the number and its picture are one unit and their parts add up to the whole (desk-day.js band*). ---------- */
-  function bandModel(M, X) {
-    var D = X.D, DD = window.DeskDay, CA = window.CoachApp || null;
-    if (!D || !DD || !DD.bandStrength) return null;
-    var t = todayIso(), since = addDays(t, -6), sets = [], ts = null, split = null;
-    M.rows.forEach(function (r) {
-      var prog = r.status && r.status.program;
-      if (!prog || typeof programLoggedSets !== 'function') return;
-      programLoggedSets(prog).forEach(function (x) { if (x.date && x.date >= since && x.date <= t) sets.push({ id: r.athlete.id, name: r.athlete.name, set: x.set, date: x.date }); });
-    });
-    if (CA && CA.caEffortSplit) split = CA.caEffortSplit(sets);
-    if (CA && CA.caTeamStrength && typeof getE1RMMomentum === 'function') {
-      try { ts = CA.caTeamStrength(M.rows.map(function (r) { return { id: r.athlete.id, name: r.athlete.name, m: getE1RMMomentum(r.athlete.id, 28) }; })); } catch (e) { ts = null; }
-    }
-    return { health: D.hl, week: D.wk, strength: DD.bandStrength(ts, M.rows), effort: DD.bandEffort(split), meets: DD.bandMeets(X.T.meets.list, 56) };
-  }
   // The names to open, on one line: two (three when short) and "+n more".
   function bandNames(list, max) {
     max = max || 2;
@@ -1899,9 +1884,308 @@
       pic: pic, foot: '<span class="ov-bt-lab k-meet">' + esc(d <= 0 ? 'Today:' : 'Next:') + '</span> ' + bandNames(nx.rows),
       aria: 'Meets in the next 8 weeks: ' + plural(G.count, 'meet') + ', ' + plural(G.lifters, 'lifter') + '. Next: ' + nx.name + ' ' + daysText(d) + ', ' + nx.rows.map(function (r) { return first(r.athlete.name); }).join(', ') + '. Open Meets' });
   }
-  function ovBandHtml(B) {
-    if (!B) return '';
-    return '<div class="ov-band ov-card n-5" style="--cols:5" role="region" aria-label="Your team at a glance">' + bandHealthHtml(B.health) + bandWeekHtml(B.week) + bandStrengthHtml(B.strength) + bandEffortHtml(B.effort) + bandMeetsHtml(B.meets) + '</div>';
+  /* ---------- the band's library (15 Dec 2026, second pass; the owner: "since there are so many good options, maybe let
+     them choose a couple they wanna see and hide the others"). Sixteen tiles in four groups, five on by default; the
+     coach picks 1 to 10 and their order in Customise. Every tile keeps the band's five lines. Its numbers come from
+     desk-day.js band* (pure, unit-tested) over the rows the rest of Overview reads; a roster that can't produce a tile's
+     data gets words, never a 0% or a picture of nothing. ---------- */
+  var BAND_GROUPS = ['Health', 'Training', 'Strength', 'Work and meets'];
+  var BAND_DEFAULT = ['health', 'week', 'stalled', 'prs', 'ending'];
+  var BAND_MAX = 10;
+  function bandQs(re) {
+    var s = typeof Store !== 'undefined' ? Store.get() : {}, me = typeof _dkUser === 'function' ? (_dkUser() || {}).id : null;
+    return (s.checkinQuestions || []).filter(function (q) { return q && q.active !== false && (!me || !q.coachId || q.coachId === me) && re.test(String(q.prompt || '')); });
+  }
+  function bandAnswers(qs) {
+    if (!qs.length) return null;
+    var ids = {}; qs.forEach(function (q) { ids[q.id] = 1; });
+    return ((typeof Store !== 'undefined' ? Store.get() : {}).checkinAnswers || []).filter(function (a) { return a && ids[a.questionId]; });
+  }
+  // What every tile reads, worked out once a paint and only when a tile asks for it.
+  function bandCtx(M, X) {
+    var DD = window.DeskDay, CA = window.CoachApp || null, t = todayIso(), memo = {};
+    var once = function (k, f) { if (!(k in memo)) { try { memo[k] = f(); } catch (e) { console.warn('band ' + k, e); memo[k] = null; } } return memo[k]; };
+    var datesOf = function (id) { return typeof logDateSet === 'function' ? logDateSet(id) : new Set(); };
+    var logsOf = function (id) { return typeof rosterLogsFor === 'function' ? rosterLogsFor(id) : []; };
+    var pinned = function (prog, iso) { return DD.pinsOn(prog, iso).length > 0; };
+    var s = typeof Store !== 'undefined' ? Store.get() : {};
+    var C = {
+      M: M, X: X, t: t,
+      health: function () { return X.D ? X.D.hl : null; },
+      week: function () { return X.D ? X.D.wk : null; },
+      updown: function () { return once('updown', function () {
+        var ts = CA && CA.caTeamStrength && typeof getE1RMMomentum === 'function' ? CA.caTeamStrength(M.rows.map(function (r) { return { id: r.athlete.id, name: r.athlete.name, m: getE1RMMomentum(r.athlete.id, 28) }; })) : null;
+        return DD.bandStrength(ts, M.rows); }); },
+      effort: function () { return once('effort', function () {
+        var since = addDays(t, -6), sets = [];
+        M.rows.forEach(function (r) { var prog = r.status && r.status.program; if (!prog || typeof programLoggedSets !== 'function') return;
+          programLoggedSets(prog).forEach(function (x) { if (x.date && x.date >= since && x.date <= t) sets.push({ id: r.athlete.id, name: r.athlete.name, set: x.set, date: x.date }); }); });
+        return DD.bandEffort(CA && CA.caEffortSplit ? CA.caEffortSplit(sets) : null); }); },
+      meets: function () { return once('meets', function () { return DD.bandMeets(X.T.meets.list, 56); }); },
+      readiness: function () { return once('readiness', function () {
+        var qs = bandQs(/feel|ready|readiness|energy|mood/i).filter(function (q) { return q.kind === 'scale'; });
+        return qs.length ? { asked: true, r: DD.bandReadiness(M.rows, { today: t, answers: bandAnswers(qs) }) } : { asked: false, r: null }; }); },
+      quiet: function () { return once('quiet', function () { return DD.bandQuiet(M.rows); }); },
+      sleep: function () { return once('sleep', function () {
+        var sq = bandQs(/sleep/i), tq = bandQs(/stress/i).filter(function (q) { return q.kind === 'scale'; });
+        var hours = sq.some(function (q) { return q.kind === 'number'; });
+        return DD.bandSleepStress(M.rows, { today: t, sleep: bandAnswers(sq.filter(function (q) { return hours ? q.kind === 'number' : q.kind === 'scale'; })), stress: bandAnswers(tq), sleepUnit: hours ? 'h' : '10' }); }); },
+      attendance: function () { return once('attendance', function () { return DD.bandAttendance(M.rows, { today: t, datesOf: datesOf, startOf: function (r) { return typeof programStartsOn === 'function' ? programStartsOn(r.status.program, t) : null; } }); }); },
+      sets: function () { return once('sets', function () { return DD.bandSets(M.rows, { today: t, logsOf: logsOf }); }); },
+      missed: function () { return once('missed', function () { return DD.bandMissedRow(M.rows, { today: t, datesOf: datesOf, pinned: pinned }); }); },
+      prs: function () { return once('prs', function () { return DD.bandPRs(M.rows, { today: t, logsOf: logsOf, isPR: typeof isPRForLog === 'function' ? isPRForLog : null }); }); },
+      stalled: function () { return once('stalled', function () {
+        return DD.bandStalled(M.rows, { seriesOf: function (id) { return CA && CA.caTotalSeries ? CA.caTotalSeries(logsOf(id), t, 12) : []; } }); }); },
+      waiting: function () { return once('waiting', function () { return DD.bandWaiting(M.open, { hours: function (it) { return waitHours(it.reason); } }); }); },
+      ending: function () { return once('ending', function () { return DD.bandEnding(M.rows, { today: t, endsOn: typeof programEndsOn === 'function' ? programEndsOn : null }); }); },
+      meetready: function () { return once('meetready', function () {
+        var goals = {}; (s.goals || []).forEach(function (g) { if (g && g.athleteId) goals[g.athleteId] = g; });
+        return DD.bandMeetReady(M.rows, { totalOf: function (r) { return totalOf(r); },
+          goalOf: function (r) { var g = goals[r.athlete.id]; if (!g) return null; if (Number(g.total) > 0) return Number(g.total); return Number(g.squat) > 0 && Number(g.bench) > 0 && Number(g.deadlift) > 0 ? Number(g.squat) + Number(g.bench) + Number(g.deadlift) : null; } }); }); }
+    };
+    return C;
+  }
+  // Short ranked bars: a row a lifter (their first name, the bar, the value in words), the longest bar the scale's top.
+  // items: [{ r, f: 0..1, text, tone }], up to `max` rows.
+  function bandRank(items, max) {
+    return '<span class="ov-rank" style="--rows:' + Math.min(max || 4, Math.max(1, items.length)) + '">' + items.slice(0, max || 4).map(function (x) {
+      return '<span class="ov-rk" title="' + esc(x.r.athlete.name + ': ' + x.text) + '"><span class="ov-rk-n">' + esc(first(x.r.athlete.name)) + '</span>' +
+        '<span class="ov-rk-t"><i class="' + (x.tone ? 't-' + x.tone : '') + (x.hollow ? ' is-hollow' : '') + '" style="--w:' + Math.max(0, Math.min(1, x.f)).toFixed(3) + '"></i></span><span class="ov-rk-v">' + esc(x.text) + '</span></span>';
+    }).join('') + '</span>';
+  }
+  function bandAllClear(words) { return '<span class="ov-clear">' + esc(words) + '</span>'; }
+  function daysWord(d) { return d <= 0 ? 'today' : d === 1 ? '1 day' : d + ' days'; }
+  var BAND_TILES = [
+    { id: 'health', group: 'Health', title: 'Roster health', what: 'Who is in pain, low or fine today, from check-ins and pain reports',
+      draw: function (C) { var H = C.health(); return H ? bandHealthHtml(H) : ''; } },
+    { id: 'readiness', group: 'Health', title: 'Readiness trend', what: 'How the roster says it feels, a point a day for 14 days',
+      need: function (C) { return C.readiness().asked ? '' : 'Needs a daily check-in question like “How do you feel today?”'; },
+      draw: function (C) {
+        var R = C.readiness(), x = R.r;
+        if (!R.asked) return bandTile({ k: 'readiness', title: 'Readiness', win: '14 days', none: ['No feel question yet', 'Ask “How do you feel today?” (1 to 10) in check-ins and it trends here.'], act: '<button type="button" class="ov-bt-a" data-dd="ci-setup">Set up check-ins</button>' });
+        if (!x) return bandTile({ k: 'readiness', title: 'Readiness', win: '14 days', none: ['No answers in 14 days', 'The line starts with the first answer.'] });
+        var W = 140, Hh = 44, pts = x.points.map(function (p, i) { return p.avg == null ? null : [i / 13 * W, Hh - (p.avg / 10) * Hh]; });
+        var path = '', on = false; pts.forEach(function (p) { if (!p) { on = false; return; } path += (on ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ' '; on = true; });
+        var dots = pts.map(function (p) { return p ? '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="1.8"/>' : ''; }).join('');
+        var pic = '<svg class="ov-line" viewBox="-3 -3 ' + (W + 6) + ' ' + (Hh + 6) + '" preserveAspectRatio="none" aria-hidden="true"><line class="ov-line-g" x1="0" x2="' + W + '" y1="' + (Hh / 2) + '" y2="' + (Hh / 2) + '"/><path d="' + path + '"/>' + dots + '</svg>' +
+          '<span class="ov-mtl-x"><span>' + esc(dayMonth(x.points[0].iso)) + '</span><span>5 is the middle line</span><span>Today</span></span>';
+        var L = x.latest, B = x.before, diff = B ? r1n(L.avg - B.avg) : null;
+        return bandTile({ k: 'readiness', title: 'Readiness', win: '14 days', go: 'data-golist="need"', num: String(L.avg), unit: 'of 10, ' + (L.iso === C.t ? 'today' : whenText(L.iso, C.t)),
+          sub: diff == null ? plural(L.n, 'answer') : (diff === 0 ? 'Same as a week ago' : (diff > 0 ? 'Up ' : 'Down ') + Math.abs(diff) + ' on a week ago'), pic: pic,
+          foot: x.low.length ? '<span class="ov-bt-lab k-low">4 or less:</span> ' + bandNames(x.low) : 'Nobody at 4 or less',
+          aria: 'Readiness: the roster averages ' + L.avg + ' of 10 (' + plural(L.n, 'answer') + ')' + (diff != null ? ', ' + diff + ' on a week ago' : '') + '. Show who needs you' });
+      } },
+    { id: 'quiet', group: 'Health', title: 'Going quiet', what: 'Who hasn’t logged a set in 7 days or more',
+      draw: function (C) {
+        var Q = C.quiet(), max = Math.max(14, Math.max.apply(null, Q.list.map(function (x) { return x.days || 0; }).concat([0])));
+        return bandTile({ k: 'quiet', title: 'Going quiet', win: '7 days +', go: 'data-golist="quiet"', num: String(Q.list.length), unit: Q.list.length === 1 ? 'lifter quiet' : 'lifters quiet', sub: 'Of ' + plural(Q.n, 'lifter') + ', no set in 7 days',
+          pic: Q.list.length ? bandRank(Q.list.map(function (x) { return { r: x.r, f: x.days == null ? 1 : x.days / max, hollow: x.days == null, tone: 'warn', text: x.days == null ? 'never' : x.days + ' days' }; }), 4) : bandAllClear('Everyone has logged this week'),
+          foot: Q.list.length ? '<span class="ov-bt-lab k-low">Quiet:</span> ' + bandNames(Q.list) : 'Nobody quiet',
+          aria: plural(Q.list.length, 'lifter') + ' with no set in 7 days or more' + (Q.list.length ? ': ' + Q.list.map(function (x) { return first(x.r.athlete.name) + ' ' + (x.days == null ? 'never' : x.days + ' days'); }).join(', ') : '') + '. Show them on Lifters' });
+      } },
+    { id: 'sleep', group: 'Health', title: 'Sleep and stress', what: 'The roster’s sleep and stress from this week’s check-ins',
+      need: function (C) { var S = C.sleep(); return S.asked.sleep || S.asked.stress ? '' : 'Needs a sleep or stress question in check-ins'; },
+      draw: function (C) {
+        var S = C.sleep();
+        if (!S.asked.sleep && !S.asked.stress) return bandTile({ k: 'sleep', title: 'Sleep and stress', win: '7 days', none: ['No sleep or stress question', 'Ask them in check-ins and the week’s average shows here.'], act: '<button type="button" class="ov-bt-a" data-dd="ci-setup">Set up check-ins</button>' });
+        if (!S.sleep && !S.stress) return bandTile({ k: 'sleep', title: 'Sleep and stress', win: '7 days', none: ['No answers this week', 'The averages start with the first answer.'] });
+        var row = function (label, v, top, text, warn, none) {
+          return '<span class="ov-ss"><span class="ov-ss-k">' + label + '</span>' + (none ? '<span class="ov-ss-none">' + esc(none) + '</span>' :
+            '<span class="ov-rk-t"><i class="' + (warn ? 't-warn' : 't-ink') + '" style="--w:' + Math.max(0, Math.min(1, v / top)).toFixed(3) + '"></i></span><span class="ov-rk-v">' + esc(text) + '</span>') + '</span>';
+        };
+        var sl = S.sleep, st = S.stress, hrs = sl && sl.unit === 'h';
+        var pic = '<span class="ov-sss">' + row('Sleep', sl ? sl.avg : 0, hrs ? 10 : 10, sl ? sl.avg + (hrs ? ' h' : '/10') : '', sl && (hrs ? sl.avg < 7 : sl.avg <= 5), S.asked.sleep ? (sl ? '' : 'No answers') : 'Not asked') +
+          row('Stress', st ? st.avg : 0, 10, st ? st.avg + '/10' : '', st && st.avg >= 6, S.asked.stress ? (st ? '' : 'No answers') : 'Not asked') + '</span>';
+        var f = S.flagged.length;
+        return bandTile({ k: 'sleep', title: 'Sleep and stress', win: '7 days', go: 'data-golist="need"', num: String(f), unit: f === 1 ? 'lifter flagged' : 'lifters flagged',
+          sub: hrs ? 'Under 6 h sleep or stress 7+' : 'Sleep 3/10 or less, or stress 7+', pic: pic,
+          foot: f ? '<span class="ov-bt-lab k-low">Flagged:</span> ' + bandNames(S.flagged) : 'Nobody flagged',
+          aria: 'Sleep and stress this week: ' + (sl ? 'sleep averages ' + sl.avg + (hrs ? ' hours' : ' of 10') + ' (' + plural(sl.n, 'lifter') + ')' : 'no sleep answers') + ', ' + (st ? 'stress ' + st.avg + ' of 10' : 'stress not asked') + '. ' + plural(f, 'lifter') + ' flagged. Show who needs you' });
+      } },
+    { id: 'week', group: 'Training', title: 'Done vs due by day', what: 'Sessions done of those due so far this week, a column a day',
+      draw: function (C) { var W = C.week(); return W ? bandWeekHtml(W) : ''; } },
+    { id: 'attendance', group: 'Training', title: 'Lowest attendance', what: 'The five who trained least of what was planned, the last 4 weeks',
+      draw: function (C) {
+        var A = C.attendance();
+        if (!A.planned) return bandTile({ k: 'attendance', title: 'Attendance', win: '4 weeks', none: ['No blocks running', 'Each lifter’s sessions against their plan land here.'] });
+        var low = A.list.slice(0, 5);
+        return bandTile({ k: 'attendance', title: 'Attendance', win: '4 weeks', go: 'data-golist="need"', num: A.pct + '%', unit: 'of sessions trained', sub: A.done + ' of ' + A.planned + ' planned sessions',
+          pic: bandRank(low.map(function (x) { return { r: x.r, f: x.pct / 100, tone: x.pct < 75 ? 'warn' : 'ok', text: x.pct + '%' }; }), 5),
+          foot: '<span class="ov-bt-lab">Lowest:</span> ' + bandNames(low.filter(function (x) { return x.pct < 100; }).length ? low.filter(function (x) { return x.pct < 100; }) : low),
+          aria: 'Attendance over the 4 weeks before this one: ' + A.done + ' of ' + A.planned + ' planned sessions trained (' + A.pct + '%). Lowest: ' + low.map(function (x) { return first(x.r.athlete.name) + ' ' + x.pct + '%'; }).join(', ') + '. Show who needs you' });
+      } },
+    { id: 'sets', group: 'Training', title: 'Sets this week vs last', what: 'Hard sets (RPE 7 or more) per lift, against last week by the same day',
+      draw: function (C) {
+        var S = C.sets();
+        if (!S.total && !S.totalBefore) return bandTile({ k: 'sets', title: 'Hard sets', win: 'This week', none: ['No hard sets logged', 'Sets at RPE 7 or more land here, against last week.'] });
+        var max = Math.max(1, Math.max.apply(null, LIFTS.map(function (L) { return Math.max(S.now[L], S.before[L]); })));
+        var day = localDate(addDays(mondayOf(C.t), S.day), { weekday: 'long' });
+        var pic = '<span class="ov-sets">' + LIFTS.map(function (L) {
+          return '<span class="ov-st"><span class="ov-st-k" data-lift="' + L + '">' + LIFT[L] + '</span><span class="ov-st-b">' + (S.now[L] ? '<i class="is-now" data-lift="' + L + '" style="--w:' + (S.now[L] / max).toFixed(3) + '"></i>' : '<i class="is-zero"></i>') + (S.before[L] ? '<i class="is-was" style="--w:' + (S.before[L] / max).toFixed(3) + '"></i>' : '<i class="is-zero"></i>') + '</span><span class="ov-rk-v">' + S.now[L] + ' · ' + S.before[L] + '</span></span>';
+        }).join('') + '</span>';
+        var diff = S.total - S.totalBefore;
+        return bandTile({ k: 'sets', title: 'Hard sets', win: 'This week', num: String(S.total), unit: 'at RPE 7+ so far', sub: 'Last week by ' + day + ': ' + S.totalBefore, pic: pic,
+          foot: '<span class="ov-bt-lab">Grey:</span> last week',
+          aria: S.total + ' hard sets this week so far against ' + S.totalBefore + ' last week by ' + day + '. ' + LIFTS.map(function (L) { return LIFT[L] + ' ' + S.now[L] + ' against ' + S.before[L]; }).join(', ') + (diff ? '' : '') });
+      } },
+    { id: 'missed', group: 'Training', title: 'Missed in a row', what: 'Who skipped two or more planned sessions in a row',
+      draw: function (C) {
+        var R = C.missed().list, max = Math.max(4, Math.max.apply(null, R.map(function (x) { return x.n; }).concat([0])));
+        return bandTile({ k: 'missed', title: 'Missed in a row', win: '4 weeks', go: 'data-golist="need"', num: String(R.length), unit: R.length === 1 ? 'lifter' : 'lifters', sub: '2 or more planned days in a row',
+          pic: R.length ? bandRank(R.map(function (x) { return { r: x.r, f: x.n / max, tone: 'warn', text: x.n + ' in a row' }; }), 4) : bandAllClear('Nobody has missed two in a row'),
+          foot: R.length ? '<span class="ov-bt-lab k-low">Missed:</span> ' + bandNames(R) : 'Nobody',
+          aria: plural(R.length, 'lifter') + ' missed two or more planned sessions in a row' + (R.length ? ': ' + R.map(function (x) { return first(x.r.athlete.name) + ' ' + x.n; }).join(', ') : '') + '. Planned days are the ones pinned to a date or the weekday they usually train. Show who needs you' });
+      } },
+    { id: 'prs', group: 'Strength', title: 'PRs this month', what: 'How many PRs this month, by lift, and the latest',
+      draw: function (C) {
+        var P = C.prs(), month = localDate(P.month, { month: 'long' });
+        if (!P.n) return bandTile({ k: 'prs', title: 'PRs', win: month, none: ['No PRs yet this month', 'Each PR on squat, bench or deadlift counts here.'] });
+        var L = P.latest;
+        return bandTile({ k: 'prs', title: 'PRs', win: month, go: 'data-golist="wins"', num: String(P.n), unit: P.n === 1 ? 'PR' : 'PRs', sub: 'By ' + plural(P.lifters, 'lifter') + ', one a lift a day',
+          pic: bandBar(LIFTS.map(function (k) { return { k: k, n: P.by[k], word: k }; })),
+          foot: '<span class="ov-bt-lab">Latest:</span> <button type="button" class="ov-nb" data-dd-open="' + esc(L.r.athlete.id) + '">' + esc(first(L.r.athlete.name)) + '</button>, <span data-lift="' + L.lift + '">' + esc(LIFT[L.lift].toLowerCase()) + '</span> ' + esc(wt(L.weight) + (L.reps ? ' × ' + L.reps : '')),
+          aria: P.n + ' PRs this month by ' + plural(P.lifters, 'lifter') + ': squat ' + P.by.squat + ', bench ' + P.by.bench + ', deadlift ' + P.by.deadlift + '. Latest: ' + L.r.athlete.name + ', ' + LIFT[L.lift] + ' ' + wt(L.weight) + ' ' + unit() + '. Show the wins on Lifters' });
+      } },
+    { id: 'stalled', group: 'Strength', title: 'Stalled', what: 'Whose total e1RM hasn’t risen in 4 weeks or more',
+      draw: function (C) {
+        var S = C.stalled();
+        if (!S.n) return bandTile({ k: 'stalled', title: 'Stalled', win: '4 weeks +', none: ['Not enough weeks yet', 'Each lifter needs 5 weeks of logs on all three lifts.'] });
+        var max = Math.max(8, Math.max.apply(null, S.list.map(function (x) { return x.weeks; }).concat([0])));
+        return bandTile({ k: 'stalled', title: 'Stalled', win: '4 weeks +', go: 'data-golist="need"', num: String(S.list.length), unit: 'of ' + S.n + ' stalled', sub: 'Total e1RM flat 4 weeks or more',
+          pic: S.list.length ? bandRank(S.list.map(function (x) { return { r: x.r, f: x.weeks / max, tone: 'warn', text: x.weeks + ' weeks' }; }), 4) : bandAllClear('Every total rose in the last 4 weeks'),
+          foot: S.list.length ? '<span class="ov-bt-lab k-low">Stalled:</span> ' + bandNames(S.list) : 'Nobody stalled',
+          aria: S.list.length + ' of ' + S.n + ' lifters with no rise in total e1RM for 4 weeks or more' + (S.list.length ? ': ' + S.list.map(function (x) { return first(x.r.athlete.name) + ' ' + x.weeks + ' weeks'; }).join(', ') : '') + '. Show who needs you' });
+      } },
+    { id: 'updown', group: 'Strength', title: 'Who is up or down', what: 'Each lifter’s 4-week e1RM change as a dot, and each lift',
+      draw: function (C) { return bandStrengthHtml(C.updown()); } },
+    { id: 'effort', group: 'Strength', title: 'Effort vs written', what: 'Sets easier, as written or harder than the RPE you wrote, 7 days',
+      draw: function (C) { return bandEffortHtml(C.effort()); } },
+    { id: 'waiting', group: 'Work and meets', title: 'Waiting on you', what: 'Messages, session notes and form checks you owe an answer, and the oldest',
+      draw: function (C) {
+        var Wt = C.waiting();
+        var words = { message: 'message', note: 'note', formcheck: 'form check' };
+        var age = Wt.oldest ? (Wt.oldest.hours >= 48 ? Math.round(Wt.oldest.hours / 24) + ' days' : Wt.oldest.hours >= 24 ? '1 day' : Wt.oldest.hours ? Wt.oldest.hours + ' h' : 'today') : '';
+        return bandTile({ k: 'waiting', title: 'Waiting on you', win: 'Now', go: 'data-tab="answer"', num: String(Wt.total), unit: Wt.total === 1 ? 'answer owed' : 'answers owed', sub: Wt.total ? 'Oldest: ' + first(Wt.oldest.r.athlete.name) + ', ' + age : 'Nothing waiting',
+          pic: Wt.total ? bandBar(Wt.parts.map(function (p) { return { k: 'w-' + p.k, n: p.n, word: words[p.k] + (p.n === 1 ? '' : 's') }; })) : bandAllClear('All answered'),
+          foot: Wt.total ? '<span class="ov-bt-lab">Owed:</span> ' + bandNames(Wt.who) : 'Nobody waiting',
+          aria: Wt.total + ' answers owed: ' + Wt.parts.map(function (p) { return p.n + ' ' + words[p.k]; }).join(', ') + (Wt.oldest ? '. Oldest ' + age + ', ' + Wt.oldest.r.athlete.name : '') + '. Show them in Needs you' });
+      } },
+    { id: 'ending', group: 'Work and meets', title: 'Programs running out', what: 'Blocks that end in the next 7 days, soonest first',
+      draw: function (C) {
+        var E = C.ending().list;
+        return bandTile({ k: 'ending', title: 'Running out', win: '7 days', go: 'data-golist="need"', num: String(E.length), unit: E.length === 1 ? 'block ends' : 'blocks end', sub: 'Next block to write',
+          pic: E.length ? bandRank(E.map(function (x) { return { r: x.r, f: (7 - x.days) / 7, tone: x.days <= 2 ? 'warn' : 'ink', text: x.days <= 0 ? 'today' : 'in ' + daysWord(x.days) }; }), 4) : bandAllClear('No block ends this week'),
+          foot: E.length ? '<span class="ov-bt-lab">Write for:</span> ' + bandNames(E) : 'Nothing to write yet',
+          aria: plural(E.length, 'block') + ' ending in the next 7 days' + (E.length ? ': ' + E.map(function (x) { return first(x.r.athlete.name) + ' ' + (x.days <= 0 ? 'today' : 'in ' + daysWord(x.days)); }).join(', ') : '') + '. Show who needs you' });
+      } },
+    { id: 'meets', group: 'Work and meets', title: 'Meets timeline', what: 'Every meet in the next 8 weeks on one line, the next one named',
+      draw: function (C) { return bandMeetsHtml(C.meets()); } },
+    { id: 'meetready', group: 'Work and meets', title: 'Meet readiness', what: 'Each lifter with a meet coming: their estimated total against their goal total',
+      draw: function (C) {
+        var R = C.meetready();
+        if (!R.n) return bandTile({ k: 'meetready', title: 'Meet readiness', win: '12 weeks', none: [R.noGoal.length ? plural(R.noGoal.length, 'lifter') + ' with a meet, no goal total' : 'No meets in 12 weeks', R.noGoal.length ? 'Set a goal total on their page to see how close they are.' : 'Plan a meet and set a goal total on a lifter’s page.'] });
+        return bandTile({ k: 'meetready', title: 'Meet readiness', win: '12 weeks', go: 'data-golist="meet"', num: String(R.atGoal), unit: 'of ' + R.n + ' at their goal', sub: R.noGoal.length ? R.noGoal.length + ' more with a meet, no goal' : 'Estimated total against goal',
+          pic: bandRank(R.list.map(function (x) { return { r: x.r, f: Math.min(1, x.now / x.goal), tone: x.now >= x.goal ? 'ok' : 'ink', text: Math.round(kgShow(x.now)) + ' / ' + Math.round(kgShow(x.goal)) }; }), 4),
+          foot: '<span class="ov-bt-lab">Furthest:</span> ' + bandNames(R.list),
+          aria: R.atGoal + ' of ' + R.n + ' lifters with a meet in 12 weeks are at their goal total: ' + R.list.map(function (x) { return first(x.r.athlete.name) + ' ' + Math.round(kgShow(x.now)) + ' of ' + Math.round(kgShow(x.goal)) + ' ' + unit(); }).join(', ') + '. Show them on Lifters' });
+      } }
+  ];
+  function r1n(v) { return Math.round(Number(v) * 10) / 10; }
+  function bandTileById(id) { for (var i = 0; i < BAND_TILES.length; i++) if (BAND_TILES[i].id === id) return BAND_TILES[i]; return null; }
+  // The coach's choice: on this browser, per coach (the demo has its own). Unknown ids drop; 1 to 10 kept.
+  function bandKey() { var me = typeof _dkUser === 'function' ? _dkUser() : null; return 'powa-ov-tiles:' + (window._demoMode ? 'demo' : (me && me.id) || 'x'); }
+  function bandCleanList(list) {
+    var seen = {}, out = [];
+    (Array.isArray(list) ? list : []).forEach(function (id) { if (typeof id === 'string' && bandTileById(id) && !seen[id] && out.length < BAND_MAX) { seen[id] = 1; out.push(id); } });
+    return out.length ? out : BAND_DEFAULT.slice();
+  }
+  function bandChosen() { var v = null; try { v = JSON.parse(localStorage.getItem(bandKey()) || 'null'); } catch (e) { v = null; } return bandCleanList(v); }
+  function bandSave(list) { try { if (!list) localStorage.removeItem(bandKey()); else localStorage.setItem(bandKey(), JSON.stringify(bandCleanList(list))); } catch (e) {} }
+  function ovBandHtml(C) {
+    if (!C) return '';
+    var ids = bandChosen(), n = ids.length;
+    var tiles = ids.map(function (id) { var T = bandTileById(id); return T ? T.draw(C).replace('<div class="ov-bt ', '<div data-tile="' + id + '" class="ov-bt ') : ''; }).join('');
+    return '<div class="ov-band ov-card n-' + n + '" style="--cols:' + Math.min(5, n) + '" role="region" aria-label="Your team at a glance">' + tiles + '</div>';
+  }
+  // Customise: every tile by group, a line on what it answers, a switch; the ones on, in their order, first (up and down,
+  // or drag). 1 to 10. Each change shows on the band behind at once and is kept on this browser.
+  function bandOpenChooser(host, opener) {
+    var old = document.querySelector('.ov-veil');
+    if (old) old.remove();
+    var C = host && host._ovC;
+    var veil = node('div', { class: 'ov-veil' });
+    var box = node('div', { class: 'ov-chooser', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ovChH' });
+    veil.appendChild(box);
+    var paint = function (focusSel) {
+      var on = bandChosen(), isOn = {}; on.forEach(function (id) { isOn[id] = 1; });
+      var line = function (T, i) {
+        var need = T.need && C ? T.need(C) : '';
+        var chosen = !!isOn[T.id], full = !chosen && on.length >= BAND_MAX, last = chosen && on.length <= 1;
+        return '<li class="ov-ch' + (chosen ? ' is-on' : '') + '" data-id="' + T.id + '"' + (chosen ? ' draggable="true"' : '') + '>' +
+          (chosen ? '<span class="ov-ch-grip" aria-hidden="true">' + ic('blocks', 2) + '</span>' : '') +
+          '<label class="ov-ch-l"><input type="checkbox" class="ov-ch-sw" data-ch="toggle" data-id="' + T.id + '"' + (chosen ? ' checked' : '') + (full || last ? ' disabled' : '') + ' aria-describedby="ovChW-' + T.id + '">' +
+          '<span class="ov-ch-w"><b>' + esc(T.title) + '</b><span id="ovChW-' + T.id + '">' + esc(T.what) + (need ? '. <em>' + esc(need) + '</em>' : '') + (full ? '. <em>Ten are on: switch one off first</em>' : '') + '</span></span></label>' +
+          (chosen ? '<span class="ov-ch-mv"><button type="button" class="ov-ch-b" data-ch="up" data-id="' + T.id + '" aria-label="' + esc('Move ' + T.title + ' left') + '"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+            '<button type="button" class="ov-ch-b" data-ch="down" data-id="' + T.id + '" aria-label="' + esc('Move ' + T.title + ' right') + '"' + (i === on.length - 1 ? ' disabled' : '') + '>↓</button></span>' : '') + '</li>';
+      };
+      var mine = '<ol class="ov-ch-list is-on" aria-label="On the band, in order">' + on.map(function (id, i) { return line(bandTileById(id), i); }).join('') + '</ol>';
+      var rest = BAND_GROUPS.map(function (g) {
+        var ts = BAND_TILES.filter(function (T) { return T.group === g && !isOn[T.id]; });
+        return ts.length ? '<h3 class="ov-ch-g">' + esc(g) + '</h3><ul class="ov-ch-list">' + ts.map(function (T) { return line(T, -1); }).join('') + '</ul>' : '';
+      }).join('');
+      box.innerHTML = '<div class="ov-ch-head"><h2 id="ovChH">Customise the band</h2><p>Pick 1 to 10. Five fit a row, more wrap to a second. Kept on this browser.</p></div>' +
+        '<div class="ov-ch-body"><h3 class="ov-ch-g">On the band · ' + on.length + ' of ' + BAND_MAX + '</h3>' + mine + rest + '</div>' +
+        '<div class="ov-ch-foot"><button type="button" class="dk-btn ov-sbtn" data-ch="reset">Reset to default</button><button type="button" class="dk-btn ov-sbtn" data-ch="done">Done</button></div>';
+      var f = focusSel ? box.querySelector(focusSel) : null;
+      if (f && !f.disabled) f.focus(); else if (focusSel) { var any = box.querySelector('[data-ch="done"]'); if (any) any.focus(); }
+    };
+    var apply = function (list, focusSel) { bandSave(list); if (host && host._clToday) renderToday(host, { reuse: true }); paint(focusSel); };
+    var close = function () { veil.remove(); document.removeEventListener('keydown', onKey, true); var o = opener && document.contains(opener) ? opener : document.querySelector('[data-ov="customise"]'); if (o) o.focus(); };
+    var onKey = function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+      if (e.key === 'Tab') {
+        var f = [].slice.call(box.querySelectorAll('button:not([disabled]), input:not([disabled])'));
+        if (!f.length) return;
+        if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+      }
+    };
+    box.addEventListener('change', function (e) {
+      var t = e.target;
+      if (!t || t.getAttribute('data-ch') !== 'toggle') return;
+      var id = t.getAttribute('data-id'), on = bandChosen();
+      if (t.checked) { if (on.length < BAND_MAX && on.indexOf(id) < 0) on.push(id); }
+      else if (on.length > 1) on = on.filter(function (x) { return x !== id; });
+      apply(on, '.ov-ch-sw[data-id="' + id + '"]');
+    });
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ch]');
+      if (!b || b.tagName === 'INPUT') return;
+      var k = b.getAttribute('data-ch'), id = b.getAttribute('data-id'), on = bandChosen(), i = on.indexOf(id);
+      if (k === 'done') { close(); return; }
+      if (k === 'reset') { apply(null, '[data-ch="reset"]'); return; }
+      if ((k === 'up' && i > 0) || (k === 'down' && i >= 0 && i < on.length - 1)) {
+        var j = k === 'up' ? i - 1 : i + 1; on.splice(j, 0, on.splice(i, 1)[0]);
+        apply(on, '.ov-ch-b[data-ch="' + k + '"][data-id="' + id + '"]');
+      }
+    });
+    veil.addEventListener('mousedown', function (e) { if (e.target === veil) close(); });
+    // Drag a tile that is on to a new place among the ones on.
+    var dragId = null;
+    box.addEventListener('dragstart', function (e) { var li = e.target.closest && e.target.closest('.ov-ch.is-on'); if (!li) return; dragId = li.getAttribute('data-id'); li.classList.add('is-drag'); try { e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; } catch (x) {} });
+    box.addEventListener('dragover', function (e) { if (dragId && e.target.closest && e.target.closest('.ov-ch.is-on')) e.preventDefault(); });
+    box.addEventListener('drop', function (e) {
+      var li = e.target.closest && e.target.closest('.ov-ch.is-on');
+      if (!dragId || !li) return;
+      e.preventDefault();
+      var on = bandChosen(), from = on.indexOf(dragId), to = on.indexOf(li.getAttribute('data-id'));
+      if (from >= 0 && to >= 0 && from !== to) { on.splice(to, 0, on.splice(from, 1)[0]); apply(on); }
+      dragId = null;
+    });
+    box.addEventListener('dragend', function () { dragId = null; var d = box.querySelector('.is-drag'); if (d) d.classList.remove('is-drag'); });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(veil);
+    paint('.ov-ch-sw');
   }
   // The business line: what the packages bring in, who's overdue, who wants in, the seats (lifters and unused invites,
   // said apart so "21 of 25 seats" and "20 lifters" never read as two different rosters).
@@ -1925,8 +2209,10 @@
     var rz = function (i) { return firstPaint ? ' rise" style="--i:' + i : ''; };
     var date = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
     // Past three lifters the band sits on top (the five numbers, said once); one to three keep a line per lifter below.
-    var B = M.rows.length > 3 ? bandModel(M, X) : null;
-    var ends = B ? (window.CoachReportUI ? CoachReportUI.entryHtml() : '') + (window.WeeklyNote ? WeeklyNote.todayEntryHtml(M.rows) : '') : '';
+    var B = M.rows.length > 3 && D && window.DeskDay && DeskDay.bandStrength ? bandCtx(M, X) : null;
+    host._ovC = B;
+    var ends = B ? (window.CoachReportUI ? CoachReportUI.entryHtml() : '') + (window.WeeklyNote ? WeeklyNote.todayEntryHtml(M.rows) : '') +
+      '<button type="button" class="cl-quiet ov-cust" data-ov="customise" aria-haspopup="dialog">Customise</button>' : '';
     var html = '<div class="ch-home cl-root cl-today ov' + (B ? ' has-band' : '') + '">' +
       '<header class="cl-thead ov-head' + rz(0) + '"><div><h1 class="cl-h1x">Overview</h1><p class="cl-sub">' + esc(date) + ' · ' + plural(M.rows.length, 'lifter') + (M.live.length ? ' · <b class="t-live">' + M.live.length + ' lifting now</b>' : '') + (D ? DeskDay.formChecksBit(D.fc) : '') + (window.ClientsUI ? ClientsUI.todayBit() : '') + '</p></div>' +
         (total || ends ? '<div class="ov-head-end">' + (total ? '<div class="cl-prog ov-prog"><span><b>' + (total - M.done) + '</b> to do this week' + (M.done ? ' · <b>' + M.done + '</b> done' : '') + '</span>' + (M.done ? '<span class="cl-pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></span>' : '') + '</div>' : '') +
@@ -2932,6 +3218,7 @@
         var ok = b.getAttribute('data-ov');
         if (ok === 'messages') { if (typeof deskGo === 'function') deskGo('messages'); }
         else if (ok === 'meets') { if (typeof deskGo === 'function') deskGo('meets'); }
+        else if (ok === 'customise') bandOpenChooser(host, b);
         else if (ok === 'invite') { if (typeof openInviteModal === 'function') openInviteModal(); }
         else if (ok === 'copy' || ok === 'qr') ovInvite(host, ok);
         else if (ok === 'step') ovStep(host, b.getAttribute('data-i'));

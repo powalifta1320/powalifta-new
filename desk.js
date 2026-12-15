@@ -6440,7 +6440,8 @@ function deskSeedDemo(store, h) {
     }
     // Check-ins, notes, messages, meets, health.
     var ans = function (qi, d, num) { S.checkinAnswers.push({ id: 'demo-dcia-' + (++seq), questionId: 'demo-ciq-' + qi, athleteId: id, coachId: DC, period: daysAgo(d), num: num, text: null }); };
-    if (p.last != null && p.last <= 3) for (var d = 0; d < 4; d++) { var cd = (p.ci || 0) + d; ans(0, cd, [7.5, 8, 7, 7.5][d]); ans(1, cd, [4, 3, 5, 4][d]); ans(2, cd, 0); }
+    if (p.last != null && p.last <= 3) for (var d = 0; d < 4; d++) { var cd = (p.ci || 0) + d; ans(0, cd, [7.5, 8, 7, 7.5][d]); ans(1, cd, [4, 3, 5, 4][d]); ans(2, cd, 0);
+      ans(4, cd, (p.pain != null ? [5, 6, 6, 7] : [7, 8, 7, 8])[(d + pi) % 4]); ans(5, cd, [3, 4, 3, 5][(d + pi) % 4]); }
     if (p.pain != null) { S.checkinAnswers = S.checkinAnswers.filter(function (x) { return !(x.athleteId === id && x.questionId === 'demo-ciq-2' && x.period === daysAgo(p.pain)); }); ans(2, p.pain, 1); }
     if (p.sleep) ans(0, 0, p.sleep);
     if (p.note) S.sessionNotes.push({ id: 'demo-dcn-' + (pi + 1), athleteId: id, weekId: null, dayId: null, date: daysAgo(p.note[0]), note: p.note[1], coachComment: null, coachCommentAt: null, coachId: null });
