@@ -71,7 +71,8 @@ body.site .bar { position: sticky; }
 .bar .bar-link[data-bar="login"]:active { opacity: 1; transform: scale(0.97); background-color: rgba(244, 244, 246, 0.12); }
 .bar .bar-link[data-bar="login"]:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 999px; }
 .bar .bar-link[data-bar="login"][hidden] { display: none; }
-.bar .bar-link[data-bar="login"]:not([hidden]) + .bar-pill { margin-left: -16px; }   /* the pair 12 px apart, the chapters 28 px off */
+.bar .bar-pill + .bar-link[data-bar="login"] { margin-left: -16px; }   /* the pair 12 px apart, the chapters 28 px off. Log in is last
+   (16 Dec): it holds the bar's right edge, so at the top, before Start free arrives on its left, there is no hole there. */
 html[data-theme="light"] body.site .bar .bar-link[data-bar="login"] { color: #0b0b0d; box-shadow: inset 0 0 0 1.5px rgba(11, 11, 13, 0.5); }
 html[data-theme="light"] body.site .bar .bar-link[data-bar="login"]:active { background-color: rgba(11, 11, 13, 0.08); }
 html[data-theme="light"] body.site .bar { background-color: rgba(246, 246, 248, 0.94); color: #0b0b0d; box-shadow: inset 0 -1px 0 rgba(15, 15, 25, 0.08); }
@@ -147,7 +148,7 @@ html.native body.site .bar { height: auto; min-height: calc(56px + env(safe-area
   /* and 44 wide: Log in's words are 41 (LOOK-38) */
   .bar-r > .bar-link { min-width: 44px; justify-content: center; }
   .bar .bar-link[data-bar="login"] { padding: 0 14px; }
-  .bar .bar-link[data-bar="login"]:not([hidden]) + .bar-pill { margin-left: -6px; }   /* 10 px apart */
+  .bar .bar-pill + .bar-link[data-bar="login"] { margin-left: -6px; }   /* 10 px apart */
   .foot-cols div { gap: 0; }
   .foot .foot-cols a { min-height: 44px; display: flex; align-items: center; }
   .foot .fc-h { margin-bottom: 0; min-height: 32px; display: flex; align-items: center; }

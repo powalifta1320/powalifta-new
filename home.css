@@ -147,7 +147,8 @@ body.home .bar-skip:focus { outline: 2px solid var(--ring); outline-offset: 2px;
    crimson action is on screen, its ink pill steps back and leaves the tab order. */
 html.js .bar:not(.is-on) { background-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.js .bar:not(.is-on) .bar-mk { opacity: 0; }
-html.js .bar:not(.has-pill) .bar-pill { opacity: 0; transform: translateY(-4px); visibility: hidden; pointer-events: none; transition: opacity var(--t-state) var(--ease-out), transform var(--t-state) var(--ease-out), visibility 0s linear var(--t-state); }
+/* Only Start free waits (data-intent): a signed-in visitor's Dashboard (renderSiteBar drops data-intent) holds the right edge from the top. */
+html.js .bar:not(.has-pill) .bar-pill[data-intent] { opacity: 0; transform: translateY(-4px); visibility: hidden; pointer-events: none; transition: opacity var(--t-state) var(--ease-out), transform var(--t-state) var(--ease-out), visibility 0s linear var(--t-state); }
 /* The lifters' chapter in the contents on a laptop; on a tablet the bar keeps its five (they only just fit). */
 @media (max-width: 1099px) { .bar-toc .bar-link[data-ch="lifters"] { display: none; } }
 
