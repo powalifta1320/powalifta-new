@@ -446,7 +446,7 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-coach-board-fix' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: BOARD_FIX });
 const TODAY_AT = (sel) => "deskGo('today'); new Promise((r) => setTimeout(() => { const h = document.getElementById('deskToday'), n = document.querySelector('" + sel + "'); h.scrollTop = n.getBoundingClientRect().top - h.getBoundingClientRect().top + h.scrollTop - 16; r(true); }, 500))";
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
-  { name: 'w-coach-today-team' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.cl-team') },
+  { name: 'w-coach-today-team' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.ov-band') },
   { name: 'w-coach-today-season' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.cl-c-season') },
   { name: 'w-coach-today-list' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.cl-yl') },
   // Overview (14 Dec): the week below the strip, 1280x720, a new coach after Copy link (the link and the QR in place), a
@@ -478,7 +478,7 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-coach-today-training' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.ov-day') },
   { name: 'w-coach-today-week' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.dd-ag') },
   { name: 'w-coach-today-wins' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.dd-wins') },
-  { name: 'w-coach-today-checkins' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.cl-c-checkins') },
+  { name: 'w-coach-today-checkins' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.ov-band [data-tile="health"]') },   // 15 Dec: check-ins live in the band's Roster health
   { name: 'w-coach-lifter-week' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: PAGE_AT('demo-a1', '.dd-wk') },
   { name: 'w-coach-lifter-meet' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: PAGE_AT('demo-a1', '.dd-mp') },
   { name: 'w-coach-lifter-ready' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: PAGE_AT('demo-a2', '.dd-rdc', 'pain') },
