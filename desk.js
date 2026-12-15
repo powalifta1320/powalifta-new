@@ -475,10 +475,10 @@ function deskRoute(first) {
     // A legacy screen at boot: the demo boots while coach.html's script is still running, and the
     // builder reads lets declared further down it. A microtask runs once that script is done,
     // before the first paint.
-    queueMicrotask(function () { deskGo(screen, Object.assign({ view: view, noPush: true }, sec)); });
+    queueMicrotask(function () { deskGo(screen, Object.assign({ view: view, noPush: true, route: screen === 'programs' ? q : undefined }, sec)); });
     return;
   }
-  deskGo(screen, Object.assign({ view: view, noPush: true, replace: first && !m, keepMode: q.mode === 'calendar' }, sec));
+  deskGo(screen, Object.assign({ view: view, noPush: true, replace: first && !m, keepMode: q.mode === 'calendar', route: screen === 'programs' ? q : undefined }, sec));
 }
 var DK_TAB_FOR = { roster: 'athletes', programs: 'program', messages: 'messages', club: 'club', settings: 'you' };
 // clients is a desk screen of its own (clients-ui.js draws the same pane on the phone, under You).
@@ -488,6 +488,10 @@ function deskGo(screen, opts) {
   if (!isDesk()) return;
   closeDkMenus();
   if (screen === 'meets' && !dkPlannedMeets().length) screen = 'roster';
+  // Programs keeps its place while you're away (15 Dec): what was open, the section, the scroll (desk-program.js).
+  var prevScreen = _dk.screen;
+  if (prevScreen === 'programs' && screen !== 'programs' && window.DeskProgram && DeskProgram.leave) DeskProgram.leave();
+  if (screen === 'programs' && window.DeskProgram && DeskProgram.enter) DeskProgram.enter(opts, prevScreen);
   // The season calendar is a visit, never a mode that sticks (Today's "All on the season calendar", Lifters' Calendar):
   // any other way in or out of the roster comes back to Lifters. Its own Board / List / Calendar switch still works.
   if (_dk.rmodeTemp && !opts.keepMode) { _dk.rmodeTemp = false; if (_dk.rmode === 'calendar') _dk.rmode = null; }
@@ -514,6 +518,7 @@ function deskGo(screen, opts) {
     _dk.fromGo = true;
     if (tab) tab.click();   // the legacy handler renders it (the roster draws through deskRenderRoster)
     _dk.fromGo = false;
+    if (screen === 'programs' && window.DeskProgram && DeskProgram.entered) DeskProgram.entered(prevScreen);
   }
   dkSyncCtx();
   if (screen === 'programs') dkPaintInspector();
@@ -528,7 +533,8 @@ function deskGo(screen, opts) {
   }
 }
 function dkSetHash(screen, opts) {
-  var hash = '#' + screen + (screen === 'roster' && _dk.view ? '?view=' + _dk.view : screen === 'settings' && _dk.setSec ? '?sec=' + _dk.setSec : '');
+  var hash = '#' + screen + (screen === 'roster' && _dk.view ? '?view=' + _dk.view : screen === 'settings' && _dk.setSec ? '?sec=' + _dk.setSec
+    : screen === 'programs' && window.DeskProgram && DeskProgram.hashQ ? DeskProgram.hashQ() : '');
   if (location.hash === hash) return;
   try {
     if (opts.noPush || opts.replace) history.replaceState(history.state, '', hash);
@@ -727,7 +733,7 @@ function dkBuildRail() {
   var nav = el('nav', { class: 'dk-nav', 'aria-label': 'Places' });
   nav.appendChild(dkRailItem('today', 'Overview', DK_SIDE_IC.today, function () { deskGo('today'); }, { go: true, count: true }));
   nav.appendChild(dkRailItem('roster', 'Lifters', DK_SIDE_IC.lifters, function () { deskGo('roster'); }, { go: true, count: true }));
-  nav.appendChild(dkRailItem('programs', 'Programs', DK_IC.programs, function () { deskGo('programs'); }, { go: true }));
+  nav.appendChild(dkRailItem('programs', 'Programs', DK_IC.programs, function () { if (_dk.screen === 'programs' && window.DeskProgram && DeskProgram.toList) DeskProgram.toList(); else deskGo('programs'); }, { go: true }));
   // Teams, right after Programs: desk-season.js draws it into this slot through window.deskProgramsSubnav(slot)
   // (a top-level item with its own icon). Nothing shows until it lands.
   var sub = el('div', { class: 'dk-nav-sub', 'data-slot': 'programs' });
@@ -2566,8 +2572,10 @@ function dkOnKey(e) {
   if (k === ']') { e.preventDefault(); dkToggleCtx(); return; }
   if (k === '/') {
     e.preventDefault();
-    var own = !onPage && (_dk.screen === 'messages' ? '#messagesArea .dk-search input' : _dk.screen === 'programs' ? '#dkPbList .dk-search input' : null);
-    if (own && document.querySelector(own)) { var s0 = document.querySelector(own); s0.focus(); s0.select(); return; }
+    // Programs and Teams: the one finder (lifters, blocks, templates, teams), whichever of their panes is on show
+    var own = !onPage && (_dk.screen === 'messages' ? '#messagesArea .dk-search input' : _dk.screen === 'programs' || _dk.screen === 'teams' ? '.pg-find input' : null);
+    var ownEl = own ? [].slice.call(document.querySelectorAll(own)).find(function (x) { return x.offsetParent; }) : null;
+    if (ownEl) { ownEl.focus(); ownEl.select(); return; }
     if (_dk.screen !== 'roster' || onPage) deskGo('roster', { view: _dk.view });
     var si = document.querySelector('#rosterArea .dk-search input');
     if (si) { si.focus(); si.select(); }
@@ -4350,14 +4358,13 @@ window.deskOnPersist = function (id) {
 };
 // The view: the Block (default since 20 Nov: the block as a sheet, where it's written) or the Week, remembered.
 // A new key, so the old default (Week) saved before doesn't hide the Block.
-// 15 Dec 2026 (the owner: Teams "has a really good program builder, but the programs page doesn't"): Programs opens on the
-// Week, as Teams does; the Block is one click away (Block | Week on the weeks' line) and remembered once picked. A new key,
-// so the old default doesn't carry over.
+// The view: the Block (default; the owner, 15 Dec second pass: "it should open up to the block itself") or the Week, one
+// click away and remembered.
 function deskPbView() {
-  return _dkLS('powa-pb-view-desk3') === 'progress' ? 'progress' : 'sessions';
+  return _dkLS('powa-pb-view-desk3') === 'sessions' ? 'sessions' : 'progress';
 }
 function deskSetPbView(v) {
-  _dkLS('powa-pb-view-desk3', v === 'progress' ? 'progress' : null);
+  _dkLS('powa-pb-view-desk3', v === 'sessions' ? 'sessions' : null);
 }
 // coach.html's loadProgram calls this first on the desk: the list pane, and the template view.
 // Returns true when the centre belongs to a template (loadProgram stops).

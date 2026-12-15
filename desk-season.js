@@ -183,16 +183,9 @@ function dsPaintTeamList(list, teams, cur) {
   var head = el('div', { class: 'dk-list-head dp-list-head' });
   // the page's title, at the top of its list column as on every list page
   head.appendChild(el('div', { class: 'dk-title-row' }, el('h1', { class: 'dk-h1' }, 'Teams')));
-  var tabs = el('div', { class: 'dp-tabs', role: 'tablist', 'aria-label': 'Programs' });
-  var aths = (s.athletes || []).filter(function (a) { return a.coachId === me; }).length;
-  var tpls = (s.programTemplates || []).filter(function (t) { return t.coachId === me; }).length;
-  [['athletes', 'Lifters', aths], ['teams', 'Teams', teams.length], ['templates', 'Templates', tpls]].forEach(function (x) {
-    var on = x[0] === 'teams';
-    var b = el('button', { type: 'button', class: 'dp-tab' + (on ? ' on' : ''), role: 'tab', 'aria-selected': String(on) }, x[1], el('span', { class: 'dp-tab-n' }, x[2] ? String(x[2]) : ''));
-    if (!on) b.addEventListener('click', function () { _dk.pbMode = x[0]; deskGo('programs'); });
-    tabs.appendChild(b);
-  });
-  head.appendChild(tabs);
+  // Programs' own switch and finder (15 Dec): one look, one place, on every Programs pane; Lifters and Templates come back
+  // to where they were left
+  if (window.DeskProgram && DeskProgram.switchEl) { head.appendChild(DeskProgram.switchEl('teams')); head.appendChild(DeskProgram.findEl()); }
   list.appendChild(head);
   var box = el('div', { class: 'dk-lane dp-rows ds-trows' });
   if (teams.length) box.appendChild(el('div', { class: 'dp-lgrp', role: 'presentation' }, 'Your teams', el('span', {}, String(teams.length))));
