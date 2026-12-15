@@ -610,3 +610,116 @@ html.desk #programArea .bg-did-ln.t-ok::before { color: var(--text-3); }
 html.desk #programArea .dp-week.is-sheet .dp-dev:is(.t-over, .t-half) { color: var(--dk-warn); }
 html.desk #programArea .dp-week.is-sheet .dp-dev.t-under { color: var(--dk-cool); }
 html.desk[data-theme="light"] #programArea .dp-week.is-sheet .dp-dev:is(.t-over, .t-half) { color: #8a4b00; }
+
+/* =====================================================================
+   The Block as a sheet (15 Dec, third pass): the Week sheet repeated across the weeks. A frozen Exercise column; a
+   group a week (Sets · Reps · RPE or % · Load; Lifted beside a week already trained); one value a cell in the Week's
+   own input; rows of 40 on --line hairlines; a hairline only between weeks; quiet heads in sentence case.
+   ===================================================================== */
+html.desk #programArea .bs { --bs-ex: 184px; --bs-n: 52px; --bs-r: 52px; --bs-e: 96px; --bs-l: 84px; --bs-lift: 148px; margin-top: var(--sp-3); }
+@container dkpb (max-width: 900px) { html.desk #programArea .bs { --bs-ex: 150px; --bs-n: 46px; --bs-r: 46px; --bs-e: 88px; --bs-l: 76px; --bs-lift: 132px; } }
+html.desk #programArea .bs-bar { display: flex; align-items: center; gap: 2px; min-height: 40px; padding: 0 0 var(--sp-2); }
+html.desk #programArea .bs-pick { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 15px/1.2 var(--font-body); color: var(--text); }
+html.desk body.powa-app #programArea .bs-bar .bs-tool { height: 32px; padding: 0 10px; border-radius: var(--r-ctl, 8px); font-size: 14px; color: var(--text-2); box-shadow: none; background: none; }
+html.desk body.powa-app #programArea .bs-bar .bs-tool:hover { background: var(--dk-hover); color: var(--text); }
+html.desk body.powa-app #programArea .bs-bar .bs-tool.has-menu::after { content: ''; width: 6px; height: 6px; margin: -3px 0 0 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); opacity: .7; }
+html.desk body.powa-app #programArea .bs-bar .bs-ltog { margin-left: var(--sp-3); box-shadow: inset 1px 0 0 var(--line); border-radius: 0 var(--r-ctl, 8px) var(--r-ctl, 8px) 0; padding-left: 14px; }
+html.desk #programArea .bs-scroll { position: relative; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; box-shadow: inset 0 1px 0 var(--line); }
+html.desk body.powa-app #programArea .bs-t { width: max-content; min-width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 15px; }
+html.desk #programArea .bs-col-ex { width: var(--bs-ex); } html.desk #programArea .bs-col-n { width: var(--bs-n); } html.desk #programArea .bs-col-r { width: var(--bs-r); }
+html.desk #programArea .bs-col-e { width: var(--bs-e); } html.desk #programArea .bs-col-l { width: var(--bs-l); } html.desk #programArea .bs-col-lift { width: var(--bs-lift); } html.desk #programArea .bs-col-add { width: 48px; }
+html.desk body.powa-app #programArea .bs-t :is(th, td) { padding: 0; border: 0; background: none; text-transform: none; letter-spacing: 0; text-align: left; vertical-align: middle; }
+/* the heads: the week's name and date (Now a word in the hue's ink), the column names under it, quiet */
+html.desk body.powa-app #programArea .bs-t thead th { position: sticky; z-index: 3; background: transparent; }
+html.desk body.powa-app #programArea .bs-t .bs-h1 th { top: 0; height: 40px; }
+html.desk body.powa-app #programArea .bs-t .bs-h2 th { top: 40px; height: 30px; box-shadow: inset 0 -1px 0 var(--line-2); }
+html.desk body.powa-app #programArea .bs-t th.bs-corner { left: 0; z-index: 5; padding: 0 10px 8px; vertical-align: bottom; box-shadow: inset 0 -1px 0 var(--line-2), inset -1px 0 0 var(--line); font: 500 13px/16px var(--font-body); color: var(--text-3); }
+html.desk body.powa-app #programArea .bs-t th.bs-wk { padding: 0 10px; white-space: nowrap; box-shadow: inset 1px 0 0 var(--line); }
+html.desk body.powa-app #programArea .bs-wk-n { all: unset; cursor: pointer; font: 600 15px/22px var(--font-body); color: var(--text); border-radius: 4px; }
+html.desk body.powa-app #programArea .bs-wk-n:hover { text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--text-4); }
+html.desk body.powa-app #programArea .bs-wk-n:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 2px; }
+html.desk #programArea .bs-wk-d { margin-left: 8px; font: 400 13px/22px var(--font-body); color: var(--text-3); }
+html.desk #programArea .bs-wk-s { margin-left: 8px; font: 500 13px/22px var(--font-body); color: var(--text-3); }
+html.desk #programArea .bs-wk-s.is-now { color: var(--dh-ink, var(--text)); font-weight: 600; }
+html.desk body.powa-app #programArea .bs-t th.bs-sub { padding: 0 10px; font: 500 13px/1 var(--font-body); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.desk body.powa-app #programArea .bs-t th.bs-sub:is(.c-n, .c-r, .c-e, .c-l) { text-align: right; }
+html.desk body.powa-app #programArea .bs-t th.bs-sub.c-n { box-shadow: inset 0 -1px 0 var(--line-2), inset 1px 0 0 var(--line); }
+html.desk body.powa-app #programArea .bs-t th.bs-addwk { vertical-align: middle; text-align: center; box-shadow: inset 0 -1px 0 var(--line-2), inset 1px 0 0 var(--line); }
+html.desk body.powa-app #programArea .bs-addwk-btn { all: unset; display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: var(--r-ctl, 8px); color: var(--text-3); cursor: pointer; }
+html.desk body.powa-app #programArea .bs-addwk-btn svg { width: 16px; height: 16px; }
+html.desk body.powa-app #programArea .bs-addwk-btn:hover { background: var(--dk-hover); color: var(--text); }
+/* the day: its name on the page, as the Week's */
+html.desk body.powa-app #programArea .bs-t .bs-day th { height: 44px; padding: 0; box-shadow: inset 0 -1px 0 var(--line); }
+html.desk #programArea .bs-day-in { position: sticky; left: 10px; display: inline-flex; align-items: center; gap: 10px; }
+html.desk #programArea .bs-day-n { font: 700 16px/30px var(--font-body); letter-spacing: -0.005em; color: var(--text); }
+html.desk #programArea .bs-day.is-rest .bs-day-n { color: var(--text-2); }
+html.desk #programArea .bs-day-r { font: 400 15px/1 var(--font-body); color: var(--text-3); }
+html.desk body.powa-app #programArea .bs .bg-addex-btn { height: 28px; padding: 0 8px 0 6px; border-radius: var(--r-ctl, 8px); font: 500 14px/1 var(--font-body); color: var(--text-3); }
+/* the rows */
+html.desk body.powa-app #programArea .bs-t .bs-row > * { height: 40px; box-shadow: inset 0 -1px 0 var(--line); }
+html.desk body.powa-app #programArea .bs-t th.bs-ex { position: sticky; left: 0; z-index: 2; padding: 0 10px 0 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: inset 0 -1px 0 var(--line), inset -1px 0 0 var(--line); }
+html.desk #programArea .bs-ex-n { font: 600 15px/1.25 var(--font-body); color: var(--lc-ink, var(--text)); }
+html.desk #programArea .bs-ex.lift-acc .bs-ex-n { color: var(--text); }
+html.desk #programArea .bs-ex-v { margin-left: 6px; font: 400 15px/1.25 var(--font-body); color: var(--text-3); }
+html.desk #programArea .bs-ex-r { font: 400 15px/1.25 var(--font-body); color: var(--text-2); }
+html.desk body.powa-app #programArea .bs-t td.bs-c { position: relative; padding: 0 3px; }
+html.desk body.powa-app #programArea .bs-t td.bs-c.c-n { box-shadow: inset 0 -1px 0 var(--line), inset 1px 0 0 var(--line); }
+@media (hover: hover) and (pointer: fine) { html.desk body.powa-app #programArea .bs-t .bs-row:hover > :is(td, th.bs-ex) { background-color: var(--dk-hover); } }
+html.desk body.powa-app #programArea .bs input.dp-cell { display: block; width: 100%; min-width: 0; height: 32px !important; padding: 0 7px !important; border: 0 !important; border-radius: var(--r-ctl, 8px); background: transparent !important; box-shadow: none !important; text-align: right; font: 500 15px/32px var(--font-body); font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; text-overflow: ellipsis; }
+html.desk body.powa-app #programArea .bs input.dp-cell.dp-n, html.desk body.powa-app #programArea .bs input.dp-cell.dp-r, html.desk body.powa-app #programArea .bs input.dp-cell.dp-l { font-weight: 600; }
+html.desk body.powa-app #programArea .bs input.dp-cell::placeholder { color: var(--text-3); font-weight: 500; }
+html.desk body.powa-app #programArea .bs input.dp-cell.is-missing::placeholder { color: transparent; }
+html.desk body.powa-app #programArea .bs td.is-missing input.dp-cell { color: var(--text); }
+html.desk body.powa-app #programArea .bs .bs-row td.c-n.is-missing::after { content: 'Not written'; position: absolute; left: 10px; top: 50%; transform: translateY(-50%); font: 400 13px/1 var(--font-body); color: var(--text-4); pointer-events: none; white-space: nowrap; }
+html.desk body.powa-app #programArea .bs .bs-row td.c-n.is-missing:focus-within::after, html.desk body.powa-app #programArea .bs .bs-row:hover td.c-n.is-missing::after { opacity: .6; }
+html.desk body.powa-app #programArea .bs .bs-row td.c-n.is-missing:has(input:not(:placeholder-shown))::after { display: none; }
+@media (hover: hover) and (pointer: fine) { html.desk body.powa-app #programArea .bs input.dp-cell:not([readonly]):hover { background: var(--dk-fill) !important; } }
+html.desk body.powa-app #programArea .bs input.dp-cell:not([readonly]):focus { background: var(--bg) !important; box-shadow: inset 0 0 0 2px var(--dk-focus) !important; }
+html.desk[data-theme="light"] body.powa-app #programArea .bs input.dp-cell:not([readonly]):focus { background: #fff !important; }
+html.desk body.powa-app #programArea .bs input.dp-cell[readonly] { color: var(--text-2); }
+html.desk body.powa-app #programArea .bs input.dp-cell[readonly]:focus { box-shadow: inset 0 0 0 2px var(--line-2) !important; }
+html.desk body.powa-app #programArea .bs input.dp-cell.is-in { background: color-mix(in srgb, var(--dk-focus) 14%, transparent) !important; }
+html.desk body.powa-app #programArea .bs input.dp-cell.is-bad { box-shadow: inset 0 0 0 2px var(--dk-alert) !important; }
+html.desk body.powa-app #programArea .bs td.is-warn input.dp-cell::placeholder { color: var(--dk-warn); font-size: 13px; }
+/* a line's notes: a corner mark in its Load cell, as a sheet marks a note (hover says them, a click opens the week) */
+html.desk #programArea .bs-note { position: absolute; top: 4px; right: 4px; width: 9px; height: 9px; padding: 0; border: 0; background: var(--text-3); clip-path: polygon(0 0, 100% 0, 100% 100%); cursor: pointer; }
+html.desk #programArea .bs-note:hover { background: var(--text); }
+/* what was lifted, beside a week already trained: the result, and the verdict as a word in its colour */
+html.desk body.powa-app #programArea .bs-t td.bs-lift { padding: 0 10px; white-space: nowrap; overflow: hidden; }
+html.desk #programArea .bs-lift-v { display: block; overflow: hidden; text-overflow: ellipsis; font: 400 13px/16px var(--font-body); font-variant-numeric: tabular-nums; color: var(--text-2); }
+html.desk #programArea .bs-lift-w { display: block; font: 500 13px/16px var(--font-body); color: var(--text-3); }
+html.desk #programArea .bs-lift.t-ok .bs-lift-w { color: var(--dk-ok); }
+html.desk #programArea .bs-lift.t-over .bs-lift-w { color: var(--dk-warn); }
+html.desk #programArea .bs-lift.t-under .bs-lift-w { color: var(--dk-cool); }
+html.desk #programArea .bs-lift.t-missed .bs-lift-w, html.desk #programArea .bs-lift.t-part .bs-lift-w, html.desk #programArea .bs-lift.t-changed .bs-lift-w { color: var(--text-2); }
+html.desk[data-theme="light"] #programArea .bs-lift.t-ok .bs-lift-w { color: #0b6b3c; }
+html.desk[data-theme="light"] #programArea .bs-lift.t-over .bs-lift-w { color: #8a4b00; }
+html.desk[data-theme="light"] #programArea .bs-lift.t-under .bs-lift-w { color: #1d5fa8; }
+/* solid only under a scroll */
+html.desk body.powa-app #programArea .bs-scroll.is-sy .bs-t thead th, html.desk body.powa-app #programArea .bs-scroll.is-sx .bs-t :is(th.bs-ex, th.bs-corner) { background: var(--dk-card-solid, var(--bg)); }
+html.desk[data-theme="light"] body.powa-app #programArea .bs-scroll.is-sy .bs-t thead th, html.desk[data-theme="light"] body.powa-app #programArea .bs-scroll.is-sx .bs-t :is(th.bs-ex, th.bs-corner) { background: #fff; }
+html.desk body.powa-app #programArea .bs-t .bs-foot th { box-shadow: none; }
+html.desk #programArea .bs-hint { margin: var(--sp-2) 0 0; font: 400 13px/18px var(--font-body); color: var(--text-3); }
+/* ---------- a narrow window (the owner's is about 1000 × 650): the sheet is the job ----------
+   Under 1100 the list beside the builder steps aside (‹ Programs, ↑ ↓ in ⋯, J K and / still move between lifters); the
+   head's facts wrap instead of clipping; the tools fold to icons, then ↑ ↓ go into ⋯; the weeks say W1, W2. */
+@media (max-width: 1100px) {
+  html.desk section[data-pane="program"].dp-on:not(.is-over) { grid-template-columns: minmax(0, 1fr); }
+  html.desk section[data-pane="program"].dp-on:not(.is-over) > #dkPbList { display: none; }
+}
+@container dkpb (max-width: 980px) {
+  html.desk #programArea .dp-phead .dp-nav { display: none; }
+  html.desk body.powa-app #programArea .dp-phead .dp-pvbtn :is(.dp-tool-l, .dp-tool-s) { display: none; }
+  html.desk body.powa-app #programArea .dp-phead .dp-pvbtn { width: 32px; padding: 0; justify-content: center; }
+  html.desk #programArea .dp-phead > .dp-head-a > .dp-tools { gap: 4px; }
+  html.desk #programArea .dp-phead .dp-sub.dp-facts { flex-wrap: wrap; row-gap: 0; white-space: normal; }
+  html.desk #programArea .dp-phead .dp-wk-w { display: none; }
+  html.desk #programArea .bs-hint { display: none; }
+}
+@container dkpb (max-width: 760px) { html.desk body.powa-app #programArea .dp-phead .dp-back { width: 32px; padding: 0; justify-content: center; font-size: 0; } }
+html.desk body.powa-app #programArea .bs input.dp-cell.is-est::placeholder, html.desk body.powa-app #programArea .bs input.dp-cell::placeholder { font-size: 15px; }
+
+/* the Week's Lifted column says the verdict as a word, as the Block's does */
+html.desk #programArea .dp-week.is-sheet .dp-verdict { margin-left: 6px; font: 500 14px/1.3 var(--font-body); color: var(--text-3); white-space: nowrap; }
+html.desk #programArea .dp-verdict.t-ok { color: var(--dk-ok); } html.desk #programArea .dp-verdict.t-over { color: var(--dk-warn); } html.desk #programArea .dp-verdict.t-under { color: var(--dk-cool); }
+html.desk[data-theme="light"] #programArea .dp-verdict.t-ok { color: #0b6b3c; } html.desk[data-theme="light"] #programArea .dp-verdict.t-over { color: #8a4b00; } html.desk[data-theme="light"] #programArea .dp-verdict.t-under { color: #1d5fa8; }
