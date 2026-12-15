@@ -258,13 +258,14 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
 
 // ---------- 3b. the Block is a real sheet (15 Dec, third pass): a group a week, one value a cell, the Week's keys ----------
 {
+  // on Sarah: Arjun lifts live in the demo, and his sets land while a check types
   const p = await page('coach.html?demo=1#programs');
   await toPrograms(p);
-  await p.evaluate(() => { deskSetPbView('progress'); DeskProgram.openLifter('demo-a1'); }); await p.waitForTimeout(700);
-  const W = () => p.evaluate(() => JSON.stringify(Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks));
-  const ex = (wi, di, ei) => p.evaluate(([wi, di, ei]) => { const e = Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks[wi].days[di].exercises[ei]; return e ? gridCellText({ sets: e.sets.filter(s => !s.extra) }) : null; }, [wi, di, ei]);
+  await p.evaluate(() => { deskSetPbView('progress'); DeskProgram.openLifter('demo-a2'); }); await p.waitForTimeout(700);
+  const W = () => p.evaluate(() => JSON.stringify(Store.get().programs.find(x => x.athleteId === 'demo-a2').weeks));
+  const ex = (wi, di, ei) => p.evaluate(([wi, di, ei]) => { const e = Store.get().programs.find(x => x.athleteId === 'demo-a2').weeks[wi].days[di].exercises[ei]; return e ? gridCellText({ sets: e.sets.filter(s => !s.extra) }) : null; }, [wi, di, ei]);
   const shape = await p.evaluate(() => {
-    const n = Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks.length;
+    const n = Store.get().programs.find(x => x.athleteId === 'demo-a2').weeks.length;
     const groups = [...document.querySelectorAll('#programArea .bs-t th.bs-wk')].map(th => th.innerText.replace(/\s+/g, ' '));
     const subs = [...document.querySelectorAll('#programArea .bs-t .bs-h2 th')].map(th => th.innerText);
     const multi = [...document.querySelectorAll('#programArea .bs-t td.bs-c')].filter(td => td.querySelectorAll('input').length !== 1).length;
@@ -280,7 +281,7 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   const exRows = await p.evaluate(() => document.querySelectorAll('#programArea .bs-t th.bs-ex .bs-ex-n').length);
   ok('Block sheet: a row a set line, as the Week sheet (more rows than exercises)', shape.rowsLines > exRows, shape.rowsLines + ' rows, ' + exRows + ' exercises');
   // lifted: beside the week trained only, in words
-  const lifted = await p.evaluate(() => ({ cols: [...document.querySelectorAll('#programArea .bs-h2 th.c-lift')].length, words: [...document.querySelectorAll('#programArea td.bs-lift .bs-lift-w')].map(x => x.innerText), trained: Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks.map(w => w.days.some(d => d.exercises.some(e => e.sets.some(s => s.completed || s.skipped)))) }));
+  const lifted = await p.evaluate(() => ({ cols: [...document.querySelectorAll('#programArea .bs-h2 th.c-lift')].length, words: [...document.querySelectorAll('#programArea td.bs-lift .bs-lift-w')].map(x => x.innerText), trained: Store.get().programs.find(x => x.athleteId === 'demo-a2').weeks.map(w => w.days.some(d => d.exercises.some(e => e.sets.some(s => s.completed || s.skipped)))) }));
   ok('Lifted: a column only beside the weeks already trained', lifted.cols === lifted.trained.filter(Boolean).length && lifted.cols >= 1, JSON.stringify(lifted.trained));
   ok('Lifted: the verdict in words (As written, Harder +0.5…), no legend needed', lifted.words.length > 0 && lifted.words.every(w => /^(As written|Harder \+[\d.]+|Easier −[\d.]+|Load changed|Part done|Missed|Skipped|Not logged)$/.test(w)), lifted.words.join(', '));
   await p.click('#programArea .bs-ltog'); await p.waitForTimeout(300);
@@ -315,7 +316,7 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   await p.click(sel);
   await p.evaluate((k) => { const i = document.querySelector(`#programArea input.dp-cell[data-k="${k}"]`); const dt = new DataTransfer(); dt.setData('text/plain', '2\t6\n4\t8'); i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, first);
   await p.waitForTimeout(500);
-  const pasted = await p.evaluate(() => { const pr = Store.get().programs.find(x => x.athleteId === 'demo-a1'); const e = pr.weeks[1].days[0].exercises[0]; return gridCellText({ sets: e.sets.filter(s => !s.extra) }); });
+  const pasted = await p.evaluate(() => { const pr = Store.get().programs.find(x => x.athleteId === 'demo-a2'); const e = pr.weeks[1].days[0].exercises[0]; return gridCellText({ sets: e.sets.filter(s => !s.extra) }); });
   ok('Block keys: a block of cells pasted from Sheets fills Sets and Reps of two lines', /^2x6/.test(pasted) && /4x8/.test(pasted), pasted);
   await p.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await p.waitForTimeout(300);
   ok('Block keys: the paste is one undo', (await W()) === w0);
