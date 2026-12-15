@@ -4388,7 +4388,20 @@
     // the page's switch (Lifters · Teams · Templates), then the finder under it: the same two, in the same order, on every
     // Programs pane (the list beside the builder, Teams' list)
     root.appendChild(switchEl(tab));
-    var fw = findEl(); fw.classList.add('is-page'); root.appendChild(fw);
+    var fr = E('div', { class: 'po-findrow' });
+    var fw = findEl(); fw.classList.add('is-page'); fr.appendChild(fw);
+    // Lifters: what's due first, or everyone A to Z (every lifter reachable without knowing their section)
+    if (tab === 'lifters' && !none) {
+      var so = E('div', { class: 'po-sort', role: 'radiogroup', 'aria-label': 'Order' });
+      [['due', 'What’s due first'], ['az', 'Everyone, A to Z']].forEach(function (x) {
+        var on = (S.overSort || 'due') === x[0];
+        var b = E('button', { type: 'button', class: 'po-sort-b' + (on ? ' on' : ''), role: 'radio', 'aria-checked': String(on) }, x[1]);
+        b.addEventListener('click', function () { if (on) return; S.overSort = x[0]; repaint(); });
+        so.appendChild(b);
+      });
+      fr.appendChild(so);
+    }
+    root.appendChild(fr);
     var shownN = 0;
     var hit = function (r) { return !q || (r.find || '').toLowerCase().indexOf(q) >= 0 || (r.name || '').toLowerCase().indexOf(q) >= 0; };
     var group = function (id, name, list, o) {
@@ -4413,9 +4426,14 @@
         teach.appendChild(dkBtn('Add your first lifter…', { cls: 'is-quiet', onClick: function () { if (typeof openInviteModal === 'function') openInviteModal(); } }));
         root.appendChild(teach);
       }
-      if (!none) group('due', 'To write', M.write, { cols: ['Lifter', 'Block', 'Runs out'], empty: q ? '' : 'Nothing to write. Every block is written past this week.' });
-      group('invited', 'Invited, not joined yet', M.invited, { cols: ['Lifter', 'Program', 'When'] });
-      if (!none) group('rest', 'Written ahead', M.rest, { cols: ['Lifter', 'Block', 'Runs out'] });
+      if (!none && S.overSort === 'az') {
+        group('all', 'Everyone', M.write.concat(M.rest).sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); }), { cols: ['Lifter', 'Block', 'Runs out'] });
+        group('invited', 'Invited, not joined yet', M.invited, { cols: ['Lifter', 'Program', 'When'] });
+      } else {
+        if (!none) group('due', 'To write', M.write, { cols: ['Lifter', 'Block', 'Runs out'], empty: q ? '' : 'Nothing to write. Every block is written past this week.' });
+        group('invited', 'Invited, not joined yet', M.invited, { cols: ['Lifter', 'Program', 'When'] });
+        if (!none) group('rest', 'Written ahead', M.rest, { cols: ['Lifter', 'Block', 'Runs out'] });
+      }
       if (none) group('starters', 'Starter programs', M.starters, { cols: ['Program', 'Length', 'How it runs'], note: 'Real blocks to make your own' });
     } else {
       group('mine', 'Your programs', M.mine, { cols: ['Program', 'Length', 'Written'], empty: q ? '' : 'Programs of your own, assigned to nobody yet. Make one with New program, or make a starter program yours.' });
