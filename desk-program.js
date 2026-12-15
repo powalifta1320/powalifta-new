@@ -4623,6 +4623,23 @@
     if (prog.weeks.length && prog.weeks.every(function (w) { var x = weekSets(w).filter(function (y) { return !y.extra; }); return x.length && x.every(isLogged); })) return 'Block done';
     return plural(prog.weeks.length, 'week');
   }
+  // A block's weeks for the list: each week's state (lifted, this week, written, draft, not written), this week's
+  // sessions done of planned, and next week as the coach asks it: written, a draft, or not written.
+  function weekGlance(prog, env, t0) {
+    var weeks = prog.weeks || [], sm = stripModel(weeks, { today: t0, starts: env.starts, nowIdx: env.nowIdx });
+    var tiles = sm.tiles.map(function (tl) {
+      var st = tl.now ? 'now' : tl.state === 'done' || tl.state === 'past' ? 'lifted' : tl.draft ? 'draft' : tl.written ? 'written' : 'none';
+      return { n: tl.n, st: st, said: 'Week ' + tl.n + ' ' + ({ now: 'this week', lifted: 'lifted', draft: 'a draft', written: 'written', none: 'not written' })[st] };
+    });
+    var ni = env.nowIdx, now;
+    if (ni >= 0) { var T = sm.tiles[ni]; now = T.planned ? T.done + ' of ' + T.planned : '–'; }
+    else if (env.starts[0] && t0 < env.starts[0]) now = 'Not started';
+    else now = weeks.length && weeks.every(function (w) { var x = weekSets(w).filter(function (y) { return !y.extra; }); return x.length && x.every(isLogged); }) ? 'Done' : '–';
+    var nx = ni >= 0 ? ni + 1 : (env.starts[0] && t0 < env.starts[0] ? 0 : weeks.length), next;
+    if (nx >= weeks.length) next = { text: 'Not written', tone: 'warn' };
+    else { var W = weeks[nx]; next = weekSets(W).length ? (isDraft(W) ? { text: 'Draft', tone: 'draft' } : { text: 'Written', tone: 'ok' }) : { text: 'Not written', tone: 'warn' }; }
+    return { tiles: tiles, now: now, next: next };
+  }
   function lifterRow(x, t0) {
     var a = x.a, prog = progOf(a.id), env = prog ? envFor(prog, a.id) : null;
     var ww = prog ? writeWi(prog) : -1, now = env ? env.nowIdx : -1;
@@ -4630,7 +4647,7 @@
     var c = prog ? crimson(prog, a.id, cw) : { k: 'first', label: 'Write a block' };
     // a block that ends (or ended) with nothing after it: its next job is the next block, not "Open"
     if (c.k === 'none' && x.s.write && /^Block (ends|done)/.test(x.s.text || '')) c = { k: 'block', label: 'Write the next block' };
-    var act = c.k === 'block' ? 'Write the next block' : c.k === 'none' ? 'Open' : c.k === 'send' ? 'Send the changes' : c.k === 'first' ? 'Write their first block' : c.label;
+    var act = c.k === 'block' ? 'Write next block' : c.k === 'none' ? 'Open' : c.k === 'send' ? 'Send changes' : c.k === 'first' ? 'Write first block' : c.label;
     var tag = tagOf(x.r);
     var what = !prog ? 'No block yet' : x.s.write && /^Block (ends|done)/.test(x.s.text) ? 'The next block to write' : x.s.text || '';
     if (!prog) {
@@ -4647,7 +4664,18 @@
     // one wording per state everywhere (15 Dec: Callum read "Runs out Sun" here and "Block done" beside the builder): a
     // block that ends or is done says so in the list column's own words
     if (prog && /^Block (ends|done)/.test(x.s.text || '')) out = { text: x.s.text, tone: /done/.test(x.s.text) ? 'warn' : 'soon', key: out.key, end: out.end };
-    return { kind: 'lifter', id: a.id, a: a, name: a.name || 'Lifter', reason: reason,
+    // the block at a glance (15 Dec, third pass): its weeks as a strip, this week's sessions, next week's state
+    var wkInfo = prog ? weekGlance(prog, env, t0) : { tiles: [], now: '–', next: { text: 'Not written', tone: 'warn' } };
+    if (!tag) reason = { text: '', tone: '' };
+    // the Runs out column says the date (its head says what it is); a state where there is no date to say
+    if (prog && wkInfo) {
+      var o2 = out;
+      if (/^Block done/.test(o2.text)) o2 = { text: 'Block done', tone: o2.tone, key: o2.key, end: o2.end };
+      else if (o2.end) { var dd = o2.key; o2 = { text: dd < 0 ? 'Ended ' + fmtMd(o2.end) : dd === 0 ? 'Today' : dd < 7 ? fmtWd(o2.end) : fmtMd(o2.end), tone: o2.tone, key: o2.key, end: o2.end }; }
+      else if (o2.key <= -1e6 + 1) o2 = { text: '–', tone: '', key: o2.key };
+      out = o2;
+    } else if (!prog) out = { text: '–', tone: '', key: out.key };
+    return { kind: 'lifter', id: a.id, a: a, name: a.name || 'Lifter', reason: reason, glance: wkInfo,
       block: prog ? String(prog.name || 'Block') : 'No block yet', blockLine: prog ? blockWords(prog, a.id, env) + (dpw ? ' · ' + plural(dpw, 'day') + ' a week' : '') : '',
       out: out, c: c, act: act, quiet: c.k === 'none', urgent: c.k === 'publish' ? 0 : 1, pain: tag && tag.tone === 'pain' ? 0 : 1,
       open: function () { openFromOverview(a.id); }, run: function () { rowGo(a.id, c.k); },
@@ -4740,14 +4768,29 @@
     c1.appendChild(r.a && typeof dkAv === 'function' ? dkAv(r.a, 'is-sm') : progMark(r.kind));
     var id = E('span', { class: 'po-id' });
     id.appendChild(E('span', { class: 'po-t' }, r.name));
-    var rs = E('span', { class: 'po-rs' + (r.reason.tone ? ' is-' + r.reason.tone : '') }, r.reason.text);
-    if (r.reason.full && r.reason.full !== r.reason.text) rs.title = r.reason.full;
-    id.appendChild(rs);
+    if (r.reason.text) {
+      var rs = E('span', { class: 'po-rs' + (r.reason.tone ? ' is-' + r.reason.tone : '') }, r.reason.text);
+      if (r.reason.full && r.reason.full !== r.reason.text) rs.title = r.reason.full;
+      id.appendChild(rs);
+    }
     c1.appendChild(id);
     b.appendChild(c1);
-    b.appendChild(E('span', { class: 'po-c po-blk' }, E('span', { class: 'po-bn' }, r.block), r.blockLine ? E('span', { class: 'po-bl' }, r.blockLine) : null));
+    if (r.glance || r.kind === 'invite') {
+      // the lifter's table (15 Dec, third pass): the block and its weeks as a strip · this week · next week · runs out
+      var blk = E('span', { class: 'po-c po-blk' }, E('span', { class: 'po-bn' }, r.block));
+      if (r.glance && r.glance.tiles.length) {
+        var strip = E('span', { class: 'po-strip', 'aria-hidden': 'true' });
+        r.glance.tiles.forEach(function (tl) { strip.appendChild(E('i', { class: 'is-' + tl.st })); });
+        strip.title = r.glance.tiles.map(function (tl) { return tl.said; }).join(' · ');
+        blk.appendChild(strip);
+      } else if (r.blockLine) blk.appendChild(E('span', { class: 'po-bl' }, r.blockLine));
+      b.appendChild(blk);
+      b.appendChild(E('span', { class: 'po-c po-wk' }, r.glance ? r.glance.now : '–'));
+      var nx = r.glance ? r.glance.next : { text: r.kind === 'invite' ? (r.block === 'No program yet' ? 'Not written' : 'Written') : '', tone: r.block === 'No program yet' ? 'warn' : 'ok' };
+      b.appendChild(E('span', { class: 'po-c po-nx is-' + nx.tone }, nx.text));
+    } else b.appendChild(E('span', { class: 'po-c po-blk' }, E('span', { class: 'po-bn' }, r.block), r.blockLine ? E('span', { class: 'po-bl' }, r.blockLine) : null));
     b.appendChild(E('span', { class: 'po-c po-out' + (r.out.tone ? ' is-' + r.out.tone : ''), title: r.out.text }, r.out.text));
-    b.setAttribute('aria-label', r.name + ', ' + r.reason.text + '. ' + r.block + (r.blockLine ? ', ' + r.blockLine : '') + '. ' + r.out.text + '. Open');
+    b.setAttribute('aria-label', r.name + (r.reason.text ? ', ' + r.reason.text : '') + '. ' + r.block + (r.glance ? ', this week ' + r.glance.now + ', next week ' + r.glance.next.text.toLowerCase() : r.blockLine ? ', ' + r.blockLine : '') + '. ' + r.out.text + '. Open');
     hold(b);
     b.addEventListener('click', function () { r.open(); });
     row.appendChild(b);
@@ -4767,7 +4810,10 @@
     var hd = E('div', { class: 'dk-ehead po-head' });
     var ht = E('div', { class: 'dk-ehead-t' });
     ht.appendChild(E('h1', { class: 'dk-h1' }, 'Programs'));
-    var said = none ? 'No lifters yet' : [M.empty ? plural(M.empty, 'lifter') + ' with nothing written' : '', M.runOut ? (M.runOut === 1 ? '1 block runs out' : M.runOut + ' blocks run out') + ' by Sunday' : '', M.drafts ? plural(M.drafts, 'draft') + ' to publish' : ''].filter(Boolean).join(' · ') || 'Every block is written past this week';
+    // the week's job in one line (15 Dec, third pass): is next week written for everyone?
+    var all = M.write.concat(M.rest), nWr = all.filter(function (x) { return x.glance && x.glance.next.text === 'Written'; }).length;
+    var nEnd = all.filter(function (x) { return x.glance && x.glance.next.text === 'Not written' && x.out && x.out.key >= 0 && x.out.key <= 6; }).length;
+    var said = none ? 'No lifters yet' : ['Next week written for ' + nWr + ' of ' + all.length, nEnd ? (nEnd === 1 ? '1 block ends' : nEnd + ' blocks end') + ' by Sunday' : '', M.empty ? plural(M.empty, 'lifter') + ' with nothing written' : '', M.drafts ? plural(M.drafts, 'draft') + ' to publish' : ''].filter(Boolean).join(' · ');
     ht.appendChild(E('p', { class: 'dk-page-sub po-sum' }, said));
     hd.appendChild(ht);
     var acts = E('div', { class: 'dk-ehead-acts' });
@@ -4784,12 +4830,13 @@
     root.appendChild(switchEl(tab));
     var fr = E('div', { class: 'po-findrow' });
     var fw = findEl(); fw.classList.add('is-page'); fr.appendChild(fw);
-    // Lifters: what's due first, or everyone A to Z (every lifter reachable without knowing their section)
+    // Lifters: one control, plain words: those to write (most urgent first), those running (written ahead), everyone A to Z
     if (tab === 'lifters' && !none) {
-      var so = E('div', { class: 'po-sort', role: 'radiogroup', 'aria-label': 'Order' });
-      [['due', 'What’s due first'], ['az', 'Everyone, A to Z']].forEach(function (x) {
-        var on = (S.overSort || 'due') === x[0];
-        var b = E('button', { type: 'button', class: 'po-sort-b' + (on ? ' on' : ''), role: 'radio', 'aria-checked': String(on) }, x[1]);
+      var so = E('div', { class: 'po-sort', role: 'radiogroup', 'aria-label': 'Show' });
+      if (['due', 'run', 'az'].indexOf(S.overSort) < 0) S.overSort = 'due';
+      [['due', 'Needs writing', M.write.length], ['run', 'Running', M.rest.length], ['az', 'Everyone, A to Z', M.write.length + M.rest.length]].forEach(function (x) {
+        var on = S.overSort === x[0];
+        var b = E('button', { type: 'button', class: 'po-sort-b' + (on ? ' on' : ''), role: 'radio', 'aria-checked': String(on) }, x[1], E('span', { class: 'po-sort-n' }, String(x[2])));
         b.addEventListener('click', function () { if (on) return; S.overSort = x[0]; repaint(); });
         so.appendChild(b);
       });
@@ -4806,7 +4853,8 @@
       sec.appendChild(E('h2', { class: 'po-gh' }, E('span', { class: 'po-gt' }, name, shown.length ? E('span', { class: 'po-n' }, String(shown.length)) : null), o.note ? E('span', { class: 'po-gnote' }, o.note) : null));
       if (shown.length) {
         var g = E('div', { class: 'po-list', role: 'list' });
-        if (o.cols) g.appendChild(E('div', { class: 'po-cols', 'aria-hidden': 'true' }, E('span', {}, o.cols[0]), E('span', {}, o.cols[1]), E('span', {}, o.cols[2]), E('span', {})));
+        if (o.wide) g.classList.add('is-wide');
+        if (o.cols) { var ch = E('div', { class: 'po-cols', 'aria-hidden': 'true' }); o.cols.forEach(function (c) { ch.appendChild(E('span', {}, c)); }); ch.appendChild(E('span', {})); g.appendChild(ch); }
         shown.forEach(function (r) { g.appendChild(rowEl(r)); shownN++; });
         sec.appendChild(g);
       } else if (o.empty) sec.appendChild(E('p', { class: 'po-empty' }, o.empty));
@@ -4820,13 +4868,15 @@
         teach.appendChild(dkBtn('Add your first lifter…', { cls: 'is-quiet', onClick: function () { if (typeof openInviteModal === 'function') openInviteModal(); } }));
         root.appendChild(teach);
       }
+      var WC = ['Lifter', 'Block', 'This week', 'Next week', 'Runs out'], WO = { cols: WC, wide: true };
       if (!none && S.overSort === 'az') {
-        group('all', 'Everyone', M.write.concat(M.rest).sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); }), { cols: ['Lifter', 'Block', 'Runs out'] });
-        group('invited', 'Invited, not joined yet', M.invited, { cols: ['Lifter', 'Program', 'When'] });
+        group('all', 'Everyone', M.write.concat(M.rest).sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); }), WO);
+        group('invited', 'Invited, not joined yet', M.invited, WO);
+      } else if (!none && S.overSort === 'run') {
+        group('rest', 'Running', M.rest, Object.assign({ empty: 'Nobody’s block is written past next week yet.' }, WO));
       } else {
-        if (!none) group('due', 'To write', M.write, { cols: ['Lifter', 'Block', 'Runs out'], empty: q ? '' : 'Nothing to write. Every block is written past this week.' });
-        group('invited', 'Invited, not joined yet', M.invited, { cols: ['Lifter', 'Program', 'When'] });
-        if (!none) group('rest', 'Written ahead', M.rest, { cols: ['Lifter', 'Block', 'Runs out'] });
+        if (!none) group('due', 'Needs writing', M.write, Object.assign({ empty: q ? '' : 'Nothing to write: every block is written past next week.' }, WO));
+        group('invited', 'Invited, not joined yet', M.invited, WO);
       }
       if (none) group('starters', 'Starter programs', M.starters, { cols: ['Program', 'Length', 'How it runs'], note: 'Real blocks to make your own' });
     } else {
@@ -4840,6 +4890,13 @@
       nf.appendChild(clr);
       root.appendChild(nf);
     }
+    // ↑ ↓ move down the rows, Enter opens one (the row's own button)
+    root.addEventListener('keydown', function (e) {
+      if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !e.target.matches || !e.target.matches('.po-card, .po-act')) return;
+      var all = [].slice.call(root.querySelectorAll('.po-card')), cur = e.target.closest('.po-row'), i = all.indexOf(cur && cur.querySelector('.po-card'));
+      var t = all[i + (e.key === 'ArrowDown' ? 1 : -1)];
+      if (t) { e.preventDefault(); t.focus(); t.scrollIntoView({ block: 'nearest' }); }
+    });
     area.appendChild(root);
     function repaint(keepSearch) {
       var a = document.getElementById('programArea');
