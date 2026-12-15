@@ -1930,7 +1930,15 @@
         var sq = bandQs(/sleep/i), tq = bandQs(/stress/i).filter(function (q) { return q.kind === 'scale'; });
         var hours = sq.some(function (q) { return q.kind === 'number'; });
         return DD.bandSleepStress(M.rows, { today: t, sleep: bandAnswers(sq.filter(function (q) { return hours ? q.kind === 'number' : q.kind === 'scale'; })), stress: bandAnswers(tq), sleepUnit: hours ? 'h' : '10' }); }); },
-      attendance: function () { return once('attendance', function () { return DD.bandAttendance(M.rows, { today: t, datesOf: datesOf, startOf: function (r) { return typeof programStartsOn === 'function' ? programStartsOn(r.status.program, t) : null; } }); }); },
+      attendance: function () { return once('attendance', function () { return DD.bandAttendance(M.rows, { today: t, datesOf: datesOf, startOf: function (r) {
+        // Since they were coached here: their first logged day, or their block's start if earlier; with neither, the day they joined.
+        var ps = typeof programStartsOn === 'function' ? programStartsOn(r.status.program, t) : null, firstLog = null;
+        datesOf(r.athlete.id).forEach(function (d) { if (!firstLog || d < firstLog) firstLog = d; });
+        var st = [ps, firstLog].filter(Boolean).sort()[0];
+        if (st) return st;
+        var c = Number(r.athlete.createdAt);
+        return c > 0 ? new Date(c).toISOString().slice(0, 10) : t;
+      } }); }); },
       sets: function () { return once('sets', function () { return DD.bandSets(M.rows, { today: t, logsOf: logsOf }); }); },
       missed: function () { return once('missed', function () { return DD.bandMissedRow(M.rows, { today: t, datesOf: datesOf, pinned: pinned }); }); },
       prs: function () { return once('prs', function () { return DD.bandPRs(M.rows, { today: t, logsOf: logsOf, isPR: typeof isPRForLog === 'function' ? isPRForLog : null }); }); },
@@ -2124,14 +2132,14 @@
         return '<li class="ov-ch' + (chosen ? ' is-on' : '') + '" data-id="' + T.id + '"' + (chosen ? ' draggable="true"' : '') + '>' +
           (chosen ? '<span class="ov-ch-grip" aria-hidden="true">' + ic('blocks', 2) + '</span>' : '') +
           '<label class="ov-ch-l"><input type="checkbox" class="ov-ch-sw" data-ch="toggle" data-id="' + T.id + '"' + (chosen ? ' checked' : '') + (full || last ? ' disabled' : '') + ' aria-describedby="ovChW-' + T.id + '">' +
-          '<span class="ov-ch-w"><b>' + esc(T.title) + '</b><span id="ovChW-' + T.id + '">' + esc(T.what) + (need ? '. <em>' + esc(need) + '</em>' : '') + (full ? '. <em>Ten are on: switch one off first</em>' : '') + '</span></span></label>' +
+          '<span class="ov-ch-w"><b>' + esc(T.title) + '</b><span id="ovChW-' + T.id + '">' + esc(T.what) + (need ? '. <em>' + esc(need) + '</em>' : '') + '</span></span></label>' +
           (chosen ? '<span class="ov-ch-mv"><button type="button" class="ov-ch-b" data-ch="up" data-id="' + T.id + '" aria-label="' + esc('Move ' + T.title + ' left') + '"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
             '<button type="button" class="ov-ch-b" data-ch="down" data-id="' + T.id + '" aria-label="' + esc('Move ' + T.title + ' right') + '"' + (i === on.length - 1 ? ' disabled' : '') + '>↓</button></span>' : '') + '</li>';
       };
       var mine = '<ol class="ov-ch-list is-on" aria-label="On the band, in order">' + on.map(function (id, i) { return line(bandTileById(id), i); }).join('') + '</ol>';
       var rest = BAND_GROUPS.map(function (g) {
         var ts = BAND_TILES.filter(function (T) { return T.group === g && !isOn[T.id]; });
-        return ts.length ? '<h3 class="ov-ch-g">' + esc(g) + '</h3><ul class="ov-ch-list">' + ts.map(function (T) { return line(T, -1); }).join('') + '</ul>' : '';
+        return ts.length ? '<h3 class="ov-ch-g">' + esc(g) + '</h3>' + (on.length >= BAND_MAX && g === BAND_GROUPS.filter(function (g2) { return BAND_TILES.some(function (T) { return T.group === g2 && !isOn[T.id]; }); })[0] ? '<p class="ov-ch-full">Ten are on. Switch one off to add another.</p>' : '') + '<ul class="ov-ch-list">' + ts.map(function (T) { return line(T, -1); }).join('') + '</ul>' : '';
       }).join('');
       box.innerHTML = '<div class="ov-ch-head"><h2 id="ovChH">Customise the band</h2><p>Pick 1 to 10. Five fit a row, more wrap to a second. Kept on this browser.</p></div>' +
         '<div class="ov-ch-body"><h3 class="ov-ch-g">On the band · ' + on.length + ' of ' + BAND_MAX + '</h3>' + mine + rest + '</div>' +

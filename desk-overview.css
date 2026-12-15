@@ -444,3 +444,7 @@ html.desk .ov-ch-foot { display: flex; justify-content: space-between; gap: 8px;
 html.desk .ov-ch-foot .ov-sbtn { height: 36px; padding: 0 16px; border-radius: 999px; font-size: var(--type-body, 15px); font-weight: 600; }
 @media (prefers-reduced-motion: reduce) { html.desk .ov-ch-sw, html.desk .ov-ch-sw::after { transition: none; } }
 html.desk .ov .ov-st-b i.is-zero { width: 0; min-width: 0; }
+/* the app's form labels are small caps eyebrows; the chooser's are sentences */
+html.desk .ov-chooser label, html.desk .ov-chooser label * { text-transform: none; letter-spacing: normal; }
+html.desk .ov-chooser .ov-ch-l { margin: 0; padding: 0; font-size: inherit; font-weight: inherit; color: inherit; }
+html.desk .ov-ch-full { margin: 4px 0 0; font-size: var(--type-body, 15px); line-height: 20px; color: var(--text-2); }

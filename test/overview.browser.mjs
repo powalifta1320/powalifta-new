@@ -1,7 +1,8 @@
 // Overview, the laptop coach's first screen (coach-lifters.js renderToday / renderFirstRun, desk-overview.css; 14 Dec 2026),
 // in a real browser on coach.html?demo=1:
 //   1. the demo: the title, Needs you first (pain first, the jobs' own order), one crimson (the top row's fix), every row
-//      action does its thing, Today beside it agrees with the day's data, the five numbers on one strip, the seats said
+//      action does its thing, Today beside it agrees with the day's data, the band on top (its parts add up; 1c: the
+//      default five, Customise on/off/order/reset, the choice kept over a reload, ten in two rows), the seats said
 //      apart (lifters and invites), no ringed initials, lift names in their colours
 //   2. a new coach (&fresh=1): Getting started with the invite link in place (Copy makes one invite, the QR shows it), one
 //      crimson, the Example marked and inert
@@ -72,10 +73,6 @@ const visCrimson = (p) => p.evaluate(() => [...document.querySelectorAll('#deskT
   // Today beside it: the same lists as the day's data.
   const tt = await p.evaluate(() => { const D = DeskDay.todayData(CoachLifters.model({ reuse: true }).rows).tt; const n = (k) => Number((document.querySelector('.ov-day .ov-tl.k-' + k + ' .ov-tl-n') || {}).innerText); return ['live', 'done', 'todo', 'missed'].every(k => n(k) === D[k].length); });
   ok('demo: Today beside it counts the same lifters as the day\'s data (lifting now, done, to come, missed)', tt);
-  const band = await p.evaluate(() => [...document.querySelectorAll('.ov-band .ov-bt-h b')].map(h => h.innerText));
-  ok('demo: the band\'s five tiles (Health, Training, Strength, Effort, Meets)', band.join() === 'Health,Training,Strength,Effort,Meets', band.join());
-  const eff = await p.evaluate(() => { const t = document.querySelector('.ov-band .k-effort').innerText; const pct = +(/(\d+)%/.exec(t) || [])[1]; const m = /(\d+) of (\d+) sets/.exec(t); const n = (w) => +(new RegExp('(\\d+) ' + w).exec(t) || [])[1]; return { pct, on: m && +m[1], total: m && +m[2], easier: n('easier'), as: n('as written\\n|as written$'), harder: n('harder') }; });
-  ok('demo: Effort in one unit: easier + as written + harder = the sets, share = as written / sets', eff.easier + eff.on + eff.harder === eff.total && Math.round(eff.on / eff.total * 100) === eff.pct, JSON.stringify(eff));
   const hl = await p.evaluate(() => { const segk = [...document.querySelectorAll('.ov-band .k-health .ov-segk b')].map(b => +b.innerText); return { sum: segk.reduce((a, b) => a + b, 0), n: Store.get().athletes.length, big: +document.querySelector('.ov-band .k-health .ov-bt-n b').innerText, pain: segk[0] }; });
   ok('demo: Health\'s parts add up to the roster, the number is the pain part', hl.sum === hl.n && hl.big === hl.pain, JSON.stringify(hl));
   const seats = await p.evaluate(() => { const t = (document.querySelector('.cl-biz-p.k-seats') || {}).innerText || ''; const m = /(\d+) of (\d+) seats \((\d+) lifters?, (\d+) invites?\)/.exec(t); return { t, ok: !!m && +m[1] === +m[3] + +m[4] && +m[3] === Store.get().athletes.length }; });
@@ -84,6 +81,66 @@ const visCrimson = (p) => p.evaluate(() => [...document.querySelectorAll('#deskT
   await shot(p, 'demo-1440-dark');
   ok('demo: no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();
+}
+
+// ---------- 1c. the band's library: the default five, Customise, the choice kept, ten in two rows ----------
+{
+  const DEF = 'health,week,stalled,prs,ending';
+  const ids = (p) => p.evaluate(() => [...document.querySelectorAll('.ov-band .ov-bt')].map(t => t.dataset.tile).join(','));
+  const p = await page('coach.html?demo=1');
+  ok('band: the default five, in order (Roster health, Done vs due, Stalled, PRs this month, Running out)', await ids(p) === DEF, await ids(p));
+  // Effort and Health still add up when the coach turns Effort on.
+  await p.evaluate(() => document.querySelector('[data-ov="customise"]').click());
+  await p.waitForTimeout(200);
+  const dlg = await p.evaluate(() => { const d = document.querySelector('.ov-chooser[role="dialog"]'); return d ? { rows: d.querySelectorAll('.ov-ch').length, on: d.querySelectorAll('.ov-ch-sw:checked').length, groups: [...d.querySelectorAll('.ov-ch-g')].map(h => h.innerText.split(' ·')[0]).join('|'), focus: document.activeElement && document.activeElement.className } : null; });
+  ok('band: Customise opens a sheet listing all 16 tiles, 5 on, by group, focus inside', !!dlg && dlg.rows === 16 && dlg.on === 5 && /Health\|Training\|Strength\|Work and meets/.test(dlg.groups) && /ov-ch-sw/.test(dlg.focus || ''), JSON.stringify(dlg));
+  await p.evaluate(() => { const s = document.querySelector('.ov-ch-sw[data-id="effort"]'); s.checked = true; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  await p.waitForTimeout(150);
+  ok('band: switching a tile on adds it at the end, at once', await ids(p) === DEF + ',effort', await ids(p));
+  await p.evaluate(() => { const s = document.querySelector('.ov-ch-sw[data-id="stalled"]'); s.checked = false; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  await p.waitForTimeout(150);
+  ok('band: switching one off takes it away', await ids(p) === 'health,week,prs,ending,effort', await ids(p));
+  await p.evaluate(() => document.querySelector('.ov-ch-b[data-ch="up"][data-id="effort"]').click());
+  await p.waitForTimeout(150);
+  ok('band: up moves a tile one place left', await ids(p) === 'health,week,prs,effort,ending', await ids(p));
+  const eff = await p.evaluate(() => { const t = document.querySelector('.ov-band .k-effort').innerText; const pct = +(/(\d+)%/.exec(t) || [])[1]; const m = /(\d+) of (\d+) sets/.exec(t); const n = (w) => +(new RegExp('(\\d+) ' + w).exec(t) || [])[1]; return { pct, on: m && +m[1], total: m && +m[2], easier: n('easier'), harder: n('harder') }; });
+  ok('band Effort: easier + as written + harder = the sets; share = as written / sets', eff.easier + eff.on + eff.harder === eff.total && Math.round(eff.on / eff.total * 100) === eff.pct, JSON.stringify(eff));
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(150);
+  ok('band: Escape closes the sheet and focus goes back to Customise', await p.evaluate(() => !document.querySelector('.ov-chooser') && document.activeElement && document.activeElement.dataset.ov === 'customise'));
+  await p.reload({ waitUntil: 'load' });
+  await p.waitForFunction(() => document.querySelector('#deskToday .ov-band'), null, { timeout: 30000 });
+  await p.waitForTimeout(500);
+  ok('band: a reload keeps the choice and the order', await ids(p) === 'health,week,prs,effort,ending', await ids(p));
+  // Ten on: two rows of five, each row on shared lines.
+  await p.evaluate(() => document.querySelector('[data-ov="customise"]').click());
+  await p.waitForTimeout(150);
+  for (const id of ['readiness', 'quiet', 'sleep', 'attendance', 'sets', 'missed']) {
+    await p.evaluate((id) => { const s = document.querySelector('.ov-ch-sw[data-id="' + id + '"]'); if (s && !s.disabled) { s.checked = true; s.dispatchEvent(new Event('change', { bubbles: true })); } }, id);
+    await p.waitForTimeout(80);
+  }
+  const ten = await p.evaluate(() => {
+    const ts = [...document.querySelectorAll('.ov-band .ov-bt')], top = (t, s) => Math.round(t.querySelector(s).getBoundingClientRect().top);
+    const rows = {}; ts.forEach(t => { const k = Math.round(t.getBoundingClientRect().top); (rows[k] = rows[k] || []).push(t); });
+    const aligned = Object.values(rows).every(r => ['.ov-bt-h', '.ov-bt-f'].every(s => new Set(r.map(t => top(t, s))).size === 1));
+    const off = [...document.querySelectorAll('.ov-ch-sw:not(:checked)')].every(s => s.disabled);
+    return { n: ts.length, rows: Object.keys(rows).length, perRow: Object.values(rows).map(r => r.length).join('+'), aligned, off };
+  });
+  ok('band: ten tiles sit in two rows of five, each row\'s titles and names on one line', ten.n === 10 && ten.rows === 2 && ten.perRow === '5+5' && ten.aligned, JSON.stringify(ten));
+  ok('band: at ten, the rest can\'t be switched on', ten.off);
+  await shot(p, 'band-ten-chooser');
+  await p.evaluate(() => document.querySelector('[data-ch="reset"]').click());
+  await p.waitForTimeout(150);
+  ok('band: Reset to default brings back the five', await ids(p) === DEF, await ids(p));
+  // The last one on can't go: a band of none is not a choice.
+  await p.evaluate(() => { ['health', 'week', 'stalled', 'prs'].forEach(id => { const s = document.querySelector('.ov-ch-sw[data-id="' + id + '"]'); s.checked = false; s.dispatchEvent(new Event('change', { bubbles: true })); }); });
+  await p.waitForTimeout(150);
+  ok('band: one tile left stays, its switch can\'t go off', await ids(p) === 'ending' && await p.evaluate(() => document.querySelector('.ov-ch-sw[data-id="ending"]').disabled), await ids(p));
+  ok('band: no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+  const f = await page('coach.html?demo=1&fresh=1');
+  ok('band: a new coach has no band and no Customise', await f.evaluate(() => !document.querySelector('.ov-band') && !document.querySelector('[data-ov="customise"]')));
+  await f.context().close();
 }
 
 // ---------- 1b. every kind of row action does its thing ----------
