@@ -103,85 +103,85 @@ if (run('d23')) {
   await p.keyboard.press('Escape');
   const q = await page('coach.html?demo=1&pb=v1');
   await openEditor(q, 'progress');
-  ok('D23: ?pb=v1 no longer brings the previous editor back', await q.evaluate(() => !!document.querySelector('#programArea .bg-t') && !document.querySelector('#programArea .dk-pbtools')));
+  ok('D23: ?pb=v1 no longer brings the previous editor back', await q.evaluate(() => !!document.querySelector('#programArea .bs-t') && !document.querySelector('#programArea .dk-pbtools')));
   await close(q);
 
-  // ---- Block: type in place
-  const sel0 = 'td.bg-c[data-k="bg|' + (await p.evaluate(() => DeskProgram && document.querySelector('td.bg-c').getAttribute('data-k').split('|')[1])) + '|0"]';
-  await p.click('td.bg-c >> nth=0');
-  await p.keyboard.type('4x3 @7');
-  ok('D23 Block: typing on a picked cell opens it with what was typed (type to replace)', await p.evaluate(() => { const t = document.querySelector('textarea.bg-in'); return !!t && t.value === '4x3 @7'; }));
-  await p.keyboard.press('Enter');
-  ok('D23 Block: Enter writes the cell, through the grid round-trip', await cellText(p, 0, 0, 0) === '4x3 @7', await cellText(p, 0, 0, 0));
-  ok('D23 Block: Enter moves down a row', await p.evaluate(() => { const a = document.activeElement; return a && a.matches('td.bg-c') && a.getAttribute('data-r') === '1' && a.getAttribute('data-c') === '0'; }));
+  // ---- Block: type in place (15 Dec, third pass: the Block is the Week's cells across the weeks, one value a cell)
+  const C = (r, wk, col) => `#programArea .bs-t tbody tr.bs-row >> nth=${r} >> input.dp-cell[data-wk="${wk}"][data-col="${col}"]`;
+  const act = () => p.evaluate(() => { const a = document.activeElement; const tr = a && a.closest('tr.bs-row'); return a && tr ? { r: [...document.querySelectorAll('#programArea .bs-t tbody tr.bs-row')].indexOf(tr), wk: a.getAttribute('data-wk'), col: a.getAttribute('data-col'), v: a.value, bad: a.classList.contains('is-bad'), inv: a.getAttribute('aria-invalid') } : null; });
+  await p.click(C(0, 0, 'n'));
+  await p.keyboard.type('3');
+  ok('D23 Block: typing on a picked cell replaces its value (type to replace)', (await act()).v === '3');
+  await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+  ok('D23 Block: Enter writes the cell, through the Week sheet\'s own parsers', /^3x5 /.test(await cellText(p, 0, 0, 0)), await cellText(p, 0, 0, 0));
+  const a1 = await act();
+  ok('D23 Block: Enter moves down a row', a1 && a1.r === 1 && a1.wk === '0' && a1.col === 'n', JSON.stringify(a1));
   await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowUp');
-  ok('D23 Block: arrows move between cells', await p.evaluate(() => { const a = document.activeElement; return a.getAttribute('data-r') === '0' && a.getAttribute('data-c') === '2'; }));
+  const a2 = await act();
+  ok('D23 Block: arrows move between cells', a2 && a2.r === 0 && a2.col === 'e' && a2.wk === '0', JSON.stringify(a2));
   await p.keyboard.press('Tab');
-  ok('D23 Block: Tab moves right', await p.evaluate(() => document.activeElement.getAttribute('data-c') === '3'));
-  // Escape cancels
-  const was30 = await cellText(p, 3, 0, 0);
-  await p.keyboard.type('9x9');
-  await p.keyboard.press('Escape');
-  ok('D23 Block: Escape leaves the cell as it was', await cellText(p, 3, 0, 0) === was30 && await p.evaluate(() => !document.querySelector('textarea.bg-in')), await cellText(p, 3, 0, 0));
-  // a cell that doesn't read: says why in place, keeps the text, nothing lost on blur
-  await p.keyboard.type('three by five');
-  await p.keyboard.press('Enter');
-  const bad = await p.evaluate(() => { const t = document.querySelector('textarea.bg-in'); const w = document.querySelector('td.bg-c .bg-why'); return { open: !!t, text: t && t.value, why: w && w.innerText, inv: t && t.getAttribute('aria-invalid') }; });
-  ok('D23 Block: a cell that can\'t be read stays open with the typed text and says why in place', bad.open && bad.text === 'three by five' && !!bad.why && bad.inv === 'true', JSON.stringify(bad));
+  ok('D23 Block: Tab moves right', (await act()).col === 'l');
+  const was0 = await cellText(p, 0, 0, 0);
+  await p.keyboard.type('999'); await p.keyboard.press('Escape');
+  ok('D23 Block: Escape leaves the cell as it was', (await cellText(p, 0, 0, 0)) === was0 && (await act()).v !== '999');
+  await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Shift+Tab');
+  await p.keyboard.type('three'); await p.keyboard.press('Enter'); await p.waitForTimeout(150);
+  const bad = await act();
+  ok('D23 Block: a cell that can\'t be read keeps the typed text, marked, and says why', bad.bad && bad.v === 'three' && bad.inv === 'true', JSON.stringify(bad));
   await shot(p, 'after-d23-block-why');
-  await p.evaluate(() => document.querySelector('textarea.bg-in').blur());   // focus leaves the cell
-  await p.waitForTimeout(150);
-  const afterBlur = await p.evaluate(() => { const t = document.querySelector('textarea.bg-in'); return t ? t.value : null; });
-  ok('D23 Block: nothing lost on blur: the unread text is still there', afterBlur === 'three by five', String(afterBlur));
-  await p.evaluate(() => { const t = document.querySelector('textarea.bg-in'); t.focus(); });
-  await p.keyboard.press('Escape');
+  await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(150);
+  ok('D23 Block: nothing lost on blur: the unread text is still there', await p.evaluate(() => [...document.querySelectorAll('#programArea .bs input.dp-cell.is-bad')].some(i => i.value === 'three')));
+  await p.click(C(0, 0, 'r')); await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
 
   // ---- Block: Shift range, ⌘C, paste a tab-separated range from a spreadsheet, ⌘D fill down, Delete, undo, redo
-  await p.click('td.bg-c[data-r="0"][data-c="0"]');
+  await p.click(C(0, 0, 'n'));
   await p.keyboard.press('Shift+ArrowRight'); await p.keyboard.press('Shift+ArrowDown');
-  ok('D23 Block: Shift with the arrows picks a range (2 × 2)', await p.evaluate(() => document.querySelectorAll('td.bg-c.is-in').length === 4));
+  ok('D23 Block: Shift with the arrows picks a range (2 × 2)', await p.evaluate(() => document.querySelectorAll('#programArea .bs input.dp-cell.is-in').length === 4));
   await p.keyboard.press(MOD + '+c');
   const clip = await p.evaluate(() => navigator.clipboard.readText());
-  const picked = await p.evaluate(() => { const rows = {}; document.querySelectorAll('td.bg-c.is-in').forEach(td => { const r = td.getAttribute('data-r'); (rows[r] = rows[r] || []).push(td); }); return Object.keys(rows).length; });
-  ok('D23 Block: ⌘C copies the range as tab-separated text (2 rows × 2 weeks)', picked === 2 && clip.split('\n').length === 2 && clip.split('\n').every(l => l.split('\t').length === 2 && l.split('\t').every(Boolean)), JSON.stringify(clip));
-  await p.evaluate(() => navigator.clipboard.writeText('5x5 @7\t5x5 @7.5\t5x5 @8\n3x8 @8\t3x8 @8.5\t3x8 @9\n'));
-  await p.click('td.bg-c[data-r="2"][data-c="4"]');
+  ok('D23 Block: ⌘C copies the range as tab-separated text (2 rows × 2 cells)', clip.split('\n').length === 2 && clip.split('\n').every(l => l.split('\t').length === 2 && l.split('\t').every(Boolean)), JSON.stringify(clip));
+  await p.evaluate(() => navigator.clipboard.writeText('5\t6\n4\t7\n'));
+  await p.click(C(2, 4, 'n'));
   await p.keyboard.press(MOD + '+v');
-  await p.waitForTimeout(200);
-  const pasted = [await cellText(p, 4, 0, 2), await cellText(p, 5, 0, 2), await cellText(p, 6, 0, 2), await cellText(p, 4, 0, 3), await cellText(p, 6, 0, 3)];
-  ok('D23 Block: a tab-separated range pasted from Sheets/Excel fills the cells from the picked one', pasted.join('|') === '5x5 @7|5x5 @7.5|5x5 @8|3x8 @8|3x8 @9', pasted.join('|'));
+  await p.waitForTimeout(300);
+  const pasted = [await cellText(p, 4, 0, 2), await cellText(p, 4, 0, 3)];
+  ok('D23 Block: a tab-separated range pasted from Sheets/Excel fills the cells from the picked one', /^5x6 /.test(pasted[0]) && /^4x7 /.test(pasted[1]), pasted.join('|'));
   const undoN = await p.evaluate(() => (_dk.pbUndo || []).length);
-  await p.click('td.bg-c[data-r="0"][data-c="6"]');
-  await p.keyboard.type('2x2 @9'); await p.keyboard.press('Enter'); await p.keyboard.press('ArrowUp');
+  await p.click(C(0, 6, 'l'));
+  await p.keyboard.type('150'); await p.keyboard.press('Enter'); await p.waitForTimeout(150); await p.keyboard.press('ArrowUp');
   const undoN2 = await p.evaluate(() => (_dk.pbUndo || []).length);
   await p.keyboard.press('Shift+ArrowDown'); await p.keyboard.press('Shift+ArrowDown'); await p.keyboard.press('Shift+ArrowDown');
   await p.keyboard.press(MOD + '+d');
-  await p.waitForTimeout(150);
+  await p.waitForTimeout(400);
   const filled = [await cellText(p, 6, 0, 0), await cellText(p, 6, 0, 1), await cellText(p, 6, 0, 2), await cellText(p, 6, 0, 3)];
-  ok('D23 Block: ⌘D fills the range down from its top row', filled.every(x => x === '2x2 @9'), filled.join('|'));
+  ok('D23 Block: ⌘D fills the range down from its top row', filled.every(x => /150kg/.test(x)), filled.join('|'));
   ok('D23 Block: a fill is one undo', await p.evaluate(() => (_dk.pbUndo || []).length) === undoN2 + 1, undoN + ' / ' + undoN2);
   await p.keyboard.press('Delete');
-  await p.waitForTimeout(150);
+  await p.waitForTimeout(400);
   const cleared = [await cellText(p, 6, 0, 1), await cellText(p, 6, 0, 3)];
-  ok('D23 Block: Delete clears the picked cells', cleared.every(x => x == null), JSON.stringify(cleared));
+  ok('D23 Block: Delete clears the picked cells (sets and reps stay)', cleared.every(x => !/150kg/.test(x) && /^4x5/.test(x)), JSON.stringify(cleared));
   await p.keyboard.press(MOD + '+z');
-  await p.waitForTimeout(150);
-  ok('D23 Block: ⌘Z brings the cleared cells back', (await cellText(p, 6, 0, 1)) === filled[1]);
+  await p.waitForTimeout(300);
+  ok('D23 Block: ⌘Z brings the cleared cells back', /150kg/.test(await cellText(p, 6, 0, 1)));
   await p.keyboard.press(MOD + '+z');
-  await p.waitForTimeout(150);
-  ok('D23 Block: ⌘Z again undoes the fill (the row below has its own again)', (await cellText(p, 6, 0, 1)) === '4x5 117.5kg @8' && (await cellText(p, 6, 0, 0)) === '2x2 @9', (await cellText(p, 6, 0, 0)) + ' / ' + (await cellText(p, 6, 0, 1)));
+  await p.waitForTimeout(300);
+  ok('D23 Block: ⌘Z again undoes the fill (the row below has its own again)', !/150kg/.test(await cellText(p, 6, 0, 1)) && /150kg/.test(await cellText(p, 6, 0, 0)), (await cellText(p, 6, 0, 0)) + ' / ' + (await cellText(p, 6, 0, 1)));
   await p.keyboard.press(MOD + '+Shift+z');
-  await p.waitForTimeout(150);
-  ok('D23 Block: ⇧⌘Z redoes it', (await cellText(p, 6, 0, 1)) === filled[1]);
+  await p.waitForTimeout(300);
+  ok('D23 Block: ⇧⌘Z redoes it', /150kg/.test(await cellText(p, 6, 0, 1)));
+  // ⌘R fills right, Progress a step a week (15 Dec, third pass)
+  await p.click(C(1, 2, 'l')); await p.keyboard.type('120'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+  await p.click(C(1, 2, 'l')); await p.keyboard.press(MOD + '+r'); await p.waitForTimeout(500);
+  ok('D23 Block: ⌘R fills right into every week after', /120kg/.test(await cellText(p, 3, 0, 1)) && /120kg/.test(await cellText(p, 11, 0, 1)), (await cellText(p, 3, 0, 1)) + ' / ' + (await cellText(p, 11, 0, 1)));
   // 50 undo steps, on Sarah (Arjun is lifting live in the demo: his sets land while the coach types; see the report)
   await openEditor(p, 'progress', BIG(), 'demo-a2');
-  await p.click('td.bg-c[data-r="4"][data-c="8"]');
+  await p.click(C(4, 8, 'n'));
   const cellA2 = () => p.evaluate(() => { const ex = Store.get().programs.find(x => x.athleteId === 'demo-a2').weeks[8].days[0].exercises[4]; return gridCellText({ sets: ex.sets.filter(s => !s.extra) }); });
   const before50 = await cellA2();
   const u0 = await p.evaluate(() => (_dk.pbUndo || []).length);
   const seq = [];
-  for (let i = 0; i < 52; i++) { await p.keyboard.type((i % 9 + 1) + 'x5 @8'); await p.keyboard.press('Enter'); await p.keyboard.press('ArrowUp'); seq.push(await cellA2()); }
-  const missed = seq.map((v, i) => v === (i % 9 + 1) + 'x5 @8' ? null : i + ':' + v).filter(Boolean);
+  for (let i = 0; i < 52; i++) { await p.keyboard.type(String(i % 9 + 1)); await p.keyboard.press('Enter'); await p.keyboard.press('ArrowUp'); seq.push(await cellA2()); }
+  const missed = seq.map((v, i) => new RegExp('^' + (i % 9 + 1) + 'x5 ').test(v) ? null : i + ':' + v).filter(Boolean);
   if (missed.length) console.log('     edits that did not land as typed:', JSON.stringify(missed));
   const u1 = await p.evaluate(() => (_dk.pbUndo || []).length);
   console.log('     undo entries before / after 52 edits:', u0, u1);
@@ -195,7 +195,7 @@ if (run('d23')) {
   const lat = async (view) => {
     await p.evaluate(() => { window._et = []; window._etObs && window._etObs.disconnect(); window._etObs = new PerformanceObserver((l) => l.getEntries().forEach(e => { if (e.name === 'keydown') window._et.push(e.processingEnd - e.processingStart); })); window._etObs.observe({ type: 'event', durationThreshold: 16, buffered: false }); });
     const keys = [];
-    if (view === 'progress') await p.click('td.bg-c >> nth=13'); else await p.click('input.dp-cell[data-col="l"] >> nth=3');
+    if (view === 'progress') await p.click('#programArea .bs-t input.dp-cell[data-col="l"] >> nth=13'); else await p.click('input.dp-cell[data-col="l"] >> nth=3');
     for (const ch of '4x5 @8') { const t0 = Date.now(); await p.keyboard.press(ch === ' ' ? 'Space' : ch); keys.push(Date.now() - t0); }
     await p.keyboard.press('Enter');
     for (const ch of '160') await p.keyboard.press(ch);
@@ -459,7 +459,7 @@ if (run('d26')) {
   // D21: an invite's week 1 has no "Now".
   await p.evaluate(() => { const code = (Store.get().invites || []).find(i => /DEMO42/.test(i.code)); deskSetPbView('progress'); deskGo('programs'); openInviteProgram('DEMO42'); });
   await p.waitForTimeout(900);
-  const nowB = await p.evaluate(() => ({ aid: document.getElementById('progAthlete').value, now: [...document.querySelectorAll('#programArea .bg-wk-st.is-now, #programArea .dp-bs-w.is-now, #programArea .is-now .bg-wk-st, #programArea .dp-phead .dp-wk.is-now')].map(x => x.innerText) }));
+  const nowB = await p.evaluate(() => ({ aid: document.getElementById('progAthlete').value, now: [...document.querySelectorAll('#programArea .bs-wk-s.is-now, #programArea .bg-wk-st.is-now, #programArea .dp-bs-w.is-now, #programArea .is-now .bg-wk-st, #programArea .dp-phead .dp-wk.is-now')].map(x => x.innerText) }));
   ok('D21: the laptop editor shows no "Now / This week" on an invite\'s week 1 (Block)', /^invite:/.test(nowB.aid) && nowB.now.length === 0, JSON.stringify(nowB));
   await p.evaluate(() => { deskSetPbView('sessions'); loadProgram(); }); await p.waitForTimeout(600);
   ok('D21: nor in the Week view', await p.evaluate(() => !/This week|\bNow\b/.test([...document.querySelectorAll('#programArea .dp-bs-w, #programArea .dp-wkst, #programArea .dp-week-head, #programArea .dp-phead .dp-wks')].map(x => x.innerText).join(' '))));

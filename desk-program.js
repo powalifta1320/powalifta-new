@@ -2641,7 +2641,8 @@
     if (!prog || !S.root) return;
     var want = o.want || focusKey();
     var env = envFor(prog, S.aid);
-    if (o.scope === 'ex' && o.ex && S.view !== 'progress') {
+    if (o.scope === 'ex' && o.ex && S.view === 'progress' && bsPatch(prog, env, o.ex, want)) { /* the Block: that exercise's rows only */ }
+    else if (o.scope === 'ex' && o.ex && S.view !== 'progress') {
       var old = S.root.querySelector('.dp-ex[data-ex="' + cssEsc(o.ex) + '"]');
       var m = model(prog.weeks, S.wi, env);
       var dd = null, xx = null;
@@ -2923,6 +2924,14 @@
     scroll.addEventListener('scroll', function () { scroll.classList.toggle('is-sx', scroll.scrollLeft > 0); scroll.classList.toggle('is-sy', scroll.scrollTop > 0); }, { passive: true });
     wrap.appendChild(scroll);
     wrap.appendChild(E('p', { class: 'bs-hint' }, 'One value a cell, as in a sheet: ↑ ↓ ← → move, type to write, Enter saves, Shift picks a range, ' + (mac() ? '⌘' : 'Ctrl ') + 'R fills right, paste from Sheets.'));
+    // a whole sheet pasted (its week heads or exercise names): Bring a block in reads it first, as the old grid did
+    t.addEventListener('paste', function (e) {
+      var tx = e.clipboardData ? e.clipboardData.getData('text/plain') || '' : '';
+      if (!tx || !bgSheetLike(tx) || typeof openSheetImport !== 'function') return;
+      e.preventDefault(); e.stopPropagation();
+      say('That is a whole block: check how it reads, then use it');
+      openSheetImport(aid, { text: tx });
+    });
     // the label of what's picked, as the coach moves
     t.addEventListener('focusin', function (e) { var i = e.target; if (i && i.matches && i.matches('input.dp-cell')) bsPick(i); });
     setTimeout(function () { bsFit(); bsShowWeek(S.wi); }, 0);
@@ -3070,6 +3079,33 @@
     S.batch = true;
     try { run({ t: plan.t, wi: c, di: row.di, ei: X.idx, exId: X.key, start: ln.start, sid: ln.sid, patch: plan.patch, to: plan.to, label: row.title + ', week ' + wn(p2, c) }, { scope: 'all' }); }
     finally { S.batch = false; }
+    return true;
+  }
+  // After a cell's write: that exercise's rows drawn again across the weeks, not the whole sheet (a 12-week, 5-day block
+  // redraws in a few ms). false: the rows changed shape (a line more or less), the caller redraws the sheet.
+  function bsPatch(prog, env, exKey, want) {
+    if (!S.root) return false;
+    var inp = S.root.querySelector('.bs-t input.dp-cell[data-ex="' + cssEsc(exKey) + '"]');
+    var tr0 = inp && inp.closest('tr'); if (!tr0) return false;
+    var rowKey = tr0.getAttribute('data-row');
+    var olds = [].slice.call(S.root.querySelectorAll('.bs-t tr.bs-row[data-row="' + cssEsc(rowKey) + '"]'));
+    var row = null;
+    blockRows(prog.weeks).days.forEach(function (d) { d.rows.forEach(function (r) { if (r.key === rowKey) row = r; }); });
+    if (!row || !olds.length) return false;
+    var ms = prog.weeks.map(function (W, c) { return model(prog.weeks, c, env); });
+    var nL = 1;
+    prog.weeks.forEach(function (W, c) { var X = bsX(ms, c, row); if (X) nL = Math.max(nL, X.lines.length); });
+    if (nL !== olds.length) return false;
+    var showL = bsLiftedOn(), trained = prog.weeks.map(function (W) { return weekSets(W).some(isLogged); });
+    var hadL = S.root.querySelectorAll('.bs-t .bs-h2 th.c-lift').length;
+    if (hadL !== trained.filter(function (t) { return showL && t; }).length) return false;
+    var withL = function (c) { return showL && trained[c]; };
+    var keep = want || focusKey();
+    S.busy = true;
+    try { olds.forEach(function (tr, li) { tr.replaceWith(bsRow(prog, S.aid, env, ms, row, li, nL, withL)); }); }
+    finally { S.busy = false; }
+    if (keep) restoreFocus(keep);
+    wkPaint();
     return true;
   }
   function bsPick(inp) {

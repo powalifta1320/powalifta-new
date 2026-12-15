@@ -177,25 +177,24 @@ await run('C02', async () => {
   const p = await page('coach.html?demo=1#programs');
   await p.evaluate(() => deskSetPbView('progress'));   // the Block (15 Dec: Programs opens on the Week)
   await click(p, 'button.po-card', 'Arjun Mehta', 500);
-  const cell = await p.evaluate(() => { const td = [...document.querySelectorAll('table.bg-t td.bg-c')].reverse().find(t => !t.classList.contains('is-lock')); return td ? [td.getAttribute('data-r'), td.getAttribute('data-c')] : null; });
-  ok('C02 an open (not lifted) block cell', !!cell, JSON.stringify(cell));
-  const sel = 'table.bg-t td.bg-c[data-r="' + cell[0] + '"][data-c="' + cell[1] + '"]';
-  const typeIn = async (txt) => { if (!(await p.$('textarea.bg-in'))) { await p.dblclick(sel); await p.waitForTimeout(200); } await p.fill('textarea.bg-in', txt); await p.keyboard.press('Enter'); await p.waitForTimeout(400); };
-  const status = () => p.evaluate(() => (document.querySelector('.bg-status') || {}).innerText || '');
-  const sets = () => p.evaluate(([r, c]) => { const pr = Store.get().programs.find(x => x.athleteId === 'demo-a1'); return JSON.stringify(pr.weeks.map(w => w.days.map(d => d.exercises.map(e => (e.sets || []).length + ':' + ((e.sets || [])[0] || {}).weight + 'x' + ((e.sets || [])[0] || {}).reps)))); }, cell);
-  await typeIn('140x5');
-  const t1 = await p.evaluate((s) => (document.querySelector(s) || {}).innerText || '', sel);
-  ok('C02 "140x5" saves as one set of 5 at 140', /1\s*[x×]\s*5\s+140/.test(t1), t1);
+  // 15 Dec, third pass: the Block is the Week's cells across the weeks, one value a cell: each cell reads its own value
+  // and refuses past its limits, saying why, with nothing changed.
+  const key = await p.evaluate(() => { const i = [...document.querySelectorAll('#programArea .bs-t input.dp-cell[data-col="l"]')].reverse().find(x => !x.readOnly && !x.classList.contains('is-missing')); return i ? i.getAttribute('data-k') : null; });
+  ok('C02 an open (not lifted) block cell', !!key, key);
+  const nKey = key.replace(/:l$/, ':n');
+  const sets = () => p.evaluate(() => { const pr = Store.get().programs.find(x => x.athleteId === 'demo-a1'); return JSON.stringify(pr.weeks.map(w => w.days.map(d => d.exercises.map(e => (e.sets || []).length + ':' + ((e.sets || [])[0] || {}).weight)))); });
+  const typeIn = async (k, txt) => { await p.click(`#programArea input.dp-cell[data-k="${k}"]`); await p.keyboard.type(txt); await p.keyboard.press('Enter'); await p.waitForTimeout(400); };
+  const s00 = await sets();
+  await typeIn(key, '140');
+  ok('C02 "140" in a Load cell saves 140 for that line', (await sets()) !== s00 && await p.evaluate((k) => (document.querySelector(`#programArea input.dp-cell[data-k="${k}"]`) || {}).value === '140', key));
   const s0 = await sets();
-  await typeIn('25x5');
-  const st = await status();
-  ok('C02 "25x5" is refused with the reason, the cell stays open and nothing changes', /25 sets, more than 20/.test(st) && /1x5 25kg/.test(st) && !!(await p.$('textarea.bg-in.is-bad')) && (await sets()) === s0, st);
+  await typeIn(nKey, '60');
+  const bad = await p.evaluate(() => { const a = document.activeElement; return { bad: a.classList.contains('is-bad'), v: a.value, toast: [...document.querySelectorAll('.toast')].map(t => t.innerText).join(' ') }; });
+  ok('C02 "60" sets is refused with the reason, the cell keeps it, nothing changes', bad.bad && bad.v === '60' && /Sets: a number from 1 to 50/.test(bad.toast) && (await sets()) === s0, JSON.stringify(bad));
   await shot(p, 'c02-grid-refused');
-  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
-  await typeIn('20x20');
-  const st2 = await status();
-  const t2 = await p.evaluate((s) => (document.querySelector(s) || {}).innerText || '', sel);
-  ok('C02 "20x20" saves as written and is marked for a look', /Read as 20 sets of 20: check/.test(st2) && /20\s*[x×]\s*20/.test(t2), st2 + ' / ' + t2);
+  await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  await typeIn(nKey, '20');
+  ok('C02 "20" sets saves as written', (await sets()) !== s0);
   await shot(p, 'c02-grid-marked');
   ok('C02 no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();

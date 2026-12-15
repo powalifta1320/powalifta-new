@@ -130,7 +130,7 @@ const hannah = (p) => p.evaluate(() => { const a = Store.get().athletes.find(x =
   // does; the Block is the grid this check pastes into.)
   await p.evaluate(() => deskSetPbView('progress'));
   await click(p, 'button', 'Write a block', 800);
-  await p.evaluate((txt) => { const t = document.querySelector('table.bg-t'); const dt = new DataTransfer(); dt.setData('text/plain', txt); t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, L.tabs);
+  await p.evaluate((txt) => { const t = document.querySelector('table.bs-t'); const dt = new DataTransfer(); dt.setData('text/plain', txt); t.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, L.tabs);
   await p.waitForTimeout(700);
   const st = await p.evaluate(() => { const e = document.querySelector('.ui-sheet-veil .imp-stats'); return e ? e.innerText : ''; });
   ok('C02 a sheet pasted into an empty grid opens Bring a block in, read', /^4 weeks/.test(st), st);
@@ -274,13 +274,14 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   const p = await page('coach.html?demo=1#programs');
   await p.evaluate(() => deskSetPbView('progress'));   // the Block (15 Dec: Programs opens on the Week)
   await click(p, 'button.po-card', 'Arjun Mehta', 500);
-  await p.click('table.bg-t td.bg-c'); await p.keyboard.press('Meta+a'); await p.waitForTimeout(200);
+  // 15 Dec, third pass: the Block's cells are the Week's inputs; ⌘A picks every cell
+  await p.click('#programArea .bs-t input.dp-cell >> nth=0'); await p.keyboard.press('Meta+a'); await p.waitForTimeout(200);
   const before = await p.evaluate(() => JSON.stringify(Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks.slice(1).map(w => w.days.map(d => d.exercises.map(e => e.sets.map(x => x.weight + '@' + x.rpe + '%' + x.pct))))));
-  await click(p, '.bg-bar button', 'Progress', 300);
-  await click(p, '.dk-menu-item', 'each row its own way', 500);
+  await click(p, '.bs-bar button', 'Progress', 300);
+  await click(p, '.dk-menu-item', 'each cell its own way', 1200);
   const after = await p.evaluate(() => JSON.stringify(Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks.slice(1).map(w => w.days.map(d => d.exercises.map(e => e.sets.map(x => x.weight + '@' + x.rpe + '%' + x.pct))))));
-  const msg = await p.evaluate(() => document.body.innerText.split('\n').find(l => /^Progress: /.test(l)) || '');
-  ok('C14 one move steps every row of the block, each by its kind', after !== before && /^Progress: \d+ cells/.test(msg), msg);
+  const msg = await p.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.innerText).join(' '));
+  ok('C14 one move steps every row of the block, each by its kind', after !== before && /Progressed \d+ cells/.test(msg), msg);
   ok('C14 no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();
 }
