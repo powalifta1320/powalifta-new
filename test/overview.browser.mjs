@@ -58,13 +58,13 @@ const visCrimson = (p) => p.evaluate(() => [...document.querySelectorAll('#deskT
     const rail = (document.querySelector('.dk-nav [data-screen="today"], .dk-nav .dk-item') || {}).innerText || '';
     return { title: document.querySelector('.ov h1').innerText.trim(), rail, keys: rows.map(r => r.dataset.job), open: M.open.slice(0, rows.length).map(it => it.key),
       firstPain: /Pain/.test(rows[0].querySelector('.ov-k').innerText), needTop: Math.round(document.querySelector('.ov-need').getBoundingClientRect().top),
-      teamTop: Math.round(document.querySelector('.ov-team').getBoundingClientRect().top), shown: rows.length, all: M.open.length,
+      bandTop: Math.round(document.querySelector('.ov-band').getBoundingClientRect().top), team: !!document.querySelector('.ov-team'), shown: rows.length, all: M.open.length,
       tabAll: (document.querySelector('.ov-tabs .cl-tab[data-tab=""] em') || {}).innerText };
   });
   ok('demo: the page is called Overview, and so is its place on the rail', s.title === 'Overview' && /Overview/.test(await p.evaluate(() => [...document.querySelectorAll('.dk-nav button')].map(x => x.innerText + ' ' + (x.getAttribute('aria-label') || '')).join('|'))), s.title);
   ok('demo: Needs you lists the open jobs in the jobs\' own order (pain first)', s.keys.join() === s.open.join() && s.firstPain, s.keys.slice(0, 3).join(', '));
   ok('demo: Needs you shows 8, the All tab counts every open job', s.shown === 8 && Number(s.tabAll) === s.all, s.shown + ' of ' + s.all);
-  ok('demo: Needs you comes first, the team strip after it', s.needTop < 200 && s.teamTop > s.needTop);
+  ok('demo: the band on top, Needs you right under it, no second strip of the same numbers', s.bandTop < 200 && s.needTop > s.bandTop && s.needTop < 480 && !s.team, s.bandTop + ' / ' + s.needTop);
   const red = await visCrimson(p);
   ok('demo: one crimson on the screen, the top row\'s fix', red.length === 1 && await p.evaluate(() => !!document.querySelector('.cl-yl .ov-row:first-child .ov-fix.is-primary')), red.join(' | '));
   ok('demo: no ringed initials anywhere on Overview', await p.evaluate(() => !document.querySelector('.ov .cl-face[class*="ring-"], .ov .ui-av[class*="ring-"]')));
@@ -72,10 +72,12 @@ const visCrimson = (p) => p.evaluate(() => [...document.querySelectorAll('#deskT
   // Today beside it: the same lists as the day's data.
   const tt = await p.evaluate(() => { const D = DeskDay.todayData(CoachLifters.model({ reuse: true }).rows).tt; const n = (k) => Number((document.querySelector('.ov-day .ov-tl.k-' + k + ' .ov-tl-n') || {}).innerText); return ['live', 'done', 'todo', 'missed'].every(k => n(k) === D[k].length); });
   ok('demo: Today beside it counts the same lifters as the day\'s data (lifting now, done, to come, missed)', tt);
-  const strip = await p.evaluate(() => [...document.querySelectorAll('.ov-strip > .cl-card .cl-card-h h3')].map(h => h.innerText));
-  ok('demo: the five numbers on one strip (Check-ins, Training, Strength, Effort, Meets)', strip.join() === 'Check-ins,Training,Strength,Effort,Meets', strip.join());
-  const eff = await p.evaluate(() => { const t = document.querySelector('.ov-strip .cl-c-effort').innerText; const pct = +(/(\d+)%/.exec(t) || [])[1]; const m = /(\d+) of (\d+) sets as written or easier/.exec(t); const half = +(/(\d+) half a point over/.exec(t) || [])[1], over = +(/(\d+) a point or more/.exec(t) || [])[1]; return { pct, at: m && +m[1], total: m && +m[2], half, over }; });
-  ok('demo: Effort\'s share and its counts agree (at + half + over = total, share = at / total)', eff.at + eff.half + eff.over === eff.total && Math.round(eff.at / eff.total * 100) === eff.pct, JSON.stringify(eff));
+  const band = await p.evaluate(() => [...document.querySelectorAll('.ov-band .ov-bt-h b')].map(h => h.innerText));
+  ok('demo: the band\'s five tiles (Health, Training, Strength, Effort, Meets)', band.join() === 'Health,Training,Strength,Effort,Meets', band.join());
+  const eff = await p.evaluate(() => { const t = document.querySelector('.ov-band .k-effort').innerText; const pct = +(/(\d+)%/.exec(t) || [])[1]; const m = /(\d+) of (\d+) sets/.exec(t); const n = (w) => +(new RegExp('(\\d+) ' + w).exec(t) || [])[1]; return { pct, on: m && +m[1], total: m && +m[2], easier: n('easier'), as: n('as written\\n|as written$'), harder: n('harder') }; });
+  ok('demo: Effort in one unit: easier + as written + harder = the sets, share = as written / sets', eff.easier + eff.on + eff.harder === eff.total && Math.round(eff.on / eff.total * 100) === eff.pct, JSON.stringify(eff));
+  const hl = await p.evaluate(() => { const segk = [...document.querySelectorAll('.ov-band .k-health .ov-segk b')].map(b => +b.innerText); return { sum: segk.reduce((a, b) => a + b, 0), n: Store.get().athletes.length, big: +document.querySelector('.ov-band .k-health .ov-bt-n b').innerText, pain: segk[0] }; });
+  ok('demo: Health\'s parts add up to the roster, the number is the pain part', hl.sum === hl.n && hl.big === hl.pain, JSON.stringify(hl));
   const seats = await p.evaluate(() => { const t = (document.querySelector('.cl-biz-p.k-seats') || {}).innerText || ''; const m = /(\d+) of (\d+) seats \((\d+) lifters?, (\d+) invites?\)/.exec(t); return { t, ok: !!m && +m[1] === +m[3] + +m[4] && +m[3] === Store.get().athletes.length }; });
   ok('demo: the seats say lifters and invites apart, and add up', seats.ok, seats.t);
   ok('demo: the sub line\'s lifter count is the roster\'s', await p.evaluate(() => new RegExp(Store.get().athletes.length + ' lifters').test(document.querySelector('.ov-head .cl-sub').innerText)));
@@ -181,7 +183,7 @@ for (const n of [1, 3]) {
   const p = await page('coach.html?demo=1');
   await p.evaluate(() => { document.activeElement && document.activeElement.blur(); const h1 = document.querySelector('.ov h1'); h1.tabIndex = -1; h1.focus(); });
   const seen = [];
-  for (let i = 0; i < 14; i++) { await p.keyboard.press('Tab'); seen.push(await p.evaluate(() => { const e = document.activeElement; return (e.className || '').toString().split(' ')[0] + ':' + (e.innerText || e.getAttribute('aria-label') || '').trim().slice(0, 20); })); }
+  for (let i = 0; i < 40; i++) { await p.keyboard.press('Tab'); seen.push(await p.evaluate(() => { const e = document.activeElement; return (e.className || '').toString().split(' ')[0] + ':' + (e.innerText || e.getAttribute('aria-label') || '').trim().slice(0, 20); })); }
   ok('keys: Tab reaches the tabs, a row and its action', seen.some(x => /^cl-tab/.test(x)) && seen.some(x => /^ov-main/.test(x)) && seen.some(x => /^dk-btn/.test(x)), seen.join(' > '));
   await p.focus('.ov-tabs .cl-tab.on'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(200);
   ok('keys: the arrows move along the tabs and pick one', await p.evaluate(() => document.activeElement.classList.contains('cl-tab') && document.activeElement.getAttribute('data-tab') === 'answer' && [...document.querySelectorAll('.cl-yl .ov-row')].every(r => r.classList.contains('k-answer') || r.classList.contains('k-busy'))));
