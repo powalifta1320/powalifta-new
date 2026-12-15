@@ -1405,22 +1405,6 @@
       (o.pic ? '<div class="cl-card-pic">' + o.pic + '</div>' : '') + '<div class="cl-card-f">' + (o.foot || '') + '</div></div>';
   }
   function emptyCard(cls, title, win, head, sub) { return '<div class="cl-card ' + cls + ' is-empty">' + cardHead(title, win) + '<p class="cl-card-none"><b>' + esc(head) + '</b>' + esc(sub) + '</p></div>'; }
-  // Every lifter at a glance: four lanes (Need you, Meet in 8 weeks, On plan, Quiet), a big count and the faces in each.
-  function rosterCardHtml(lanes, n) {
-    return '<div class="cl-card cl-c-roster">' + cardHead('Roster', plural(n, 'lifter')) + '<div class="cl-lanes">' + lanes.map(function (L) {
-      var cap = 14, faces = L.rows.length > cap + 1 ? L.rows.slice(0, cap) : L.rows, more = L.rows.length - faces.length;
-      var names = L.rows.map(function (r) { return first(r.athlete.name); });
-      return '<button type="button" class="cl-lane k-' + L.key + '" data-golist="' + esc(L.tab || '') + '"' + (L.tab ? '' : ' data-gogroup="' + L.key + '"') + ' aria-label="' + esc(L.title + ': ' + L.rows.length + (names.length ? ', ' + namesList(names, 6) : '') + '. Show them on Lifters') + '">' +
-        '<span class="cl-lane-n" aria-hidden="true"><b>' + L.rows.length + '</b><span>' + esc(L.title) + '</span></span>' +
-        '<span class="cl-lane-f" aria-hidden="true">' + (faces.length ? faces.map(function (r) { var rg = clRingOf(r); return '<span class="cl-face' + (rg ? ' ring-' + rg : '') + '" title="' + esc(r.athlete.name) + '">' + avHtml(r.athlete) + '</span>'; }).join('') +
-          (more > 0 ? '<span class="cl-lane-more">+' + more + '</span>' : '') : '<span class="cl-lane-none">Nobody</span>') + '</span></button>';
-    }).join('') + '</div></div>';
-  }
-  function ringHtml(pct) {
-    var S = 48, r = 20, c = 2 * Math.PI * r, f = Math.max(0, Math.min(1, pct / 100));
-    return '<span class="cl-ring" aria-hidden="true"><svg width="' + S + '" height="' + S + '" viewBox="0 0 ' + S + ' ' + S + '"><circle class="cl-ring-t" cx="24" cy="24" r="' + r + '"/>' +
-      '<circle class="cl-ring-v" cx="24" cy="24" r="' + r + '" stroke-dasharray="' + (c * f).toFixed(2) + ' ' + c.toFixed(2) + '" transform="rotate(-90 24 24)"/></svg><b>' + Math.round(pct) + '%</b></span>';
-  }
   // The last 7 days, a column a day (today last, in ink), as tall as the day's sessions against the busiest.
   function weekPicHtml(tr) {
     var max = Math.max(1, Math.max.apply(null, tr.perDay));
@@ -1433,9 +1417,8 @@
   function weekCardHtml(T) {
     var tr = T.training;
     if (!tr.planned) return emptyCard('cl-c-week', 'Training', 'Last 7 days', 'No blocks running', 'Sessions land here as they’re logged.');
-    var pct = tr.done / tr.planned * 100;
     var foot = tr.behind.length ? 'Behind: ' + nameBtns(tr.behind, 3, function (x) { return first(x.r.athlete.name) + ' ' + x.n + '/' + x.p; }) : 'Everyone on track';
-    return cardHtml({ cls: 'cl-c-week', title: 'Training', win: 'Last 7 days', go: 'data-golist="check"', num: String(tr.done), unit: 'of ' + tr.planned + ' sessions', aside: ringHtml(pct), pic: weekPicHtml(tr), foot: foot,
+    return cardHtml({ cls: 'cl-c-week', title: 'Training', win: 'Last 7 days', go: 'data-golist="check"', num: String(tr.done), unit: 'of ' + tr.planned + ' sessions', pic: weekPicHtml(tr), foot: foot,
       aria: tr.done + ' of ' + tr.planned + ' sessions in the last 7 days. ' + (tr.behind.length ? tr.behind.length + ' behind' : 'Everyone on track') + '. Show who to check on' });
   }
   // Where the sets landed against what was written: easier, a little under, as written, half a point over, a point or
@@ -1493,7 +1476,7 @@
     for (var d = 1; d < span; d++) { var iso = addDays(S.from, d); if (iso.slice(8, 10) === '01') { var mx = (d + 0.5) / span; if (Math.abs(mx - S.now) > 0.07) months.push('<span style="--x:' + mx.toFixed(4) + '">' + esc(localDate(iso, { month: 'short' })) + '</span>'); } }
     var axis = '<div class="cl-sn-head" aria-hidden="true"><span></span><span class="cl-sn-ax">' + months.join('') + '<span class="is-now" style="--x:' + S.now.toFixed(4) + '">Today</span></span><span class="cl-sn-dh">Meet</span></div>';
     var body = lines.map(function (L) {
-      var a = L.r.athlete, segs = '', rg = clRingOf(L.r);
+      var a = L.r.athlete, segs = '';
       if (L.bar) for (var k = 0; k < L.bar.weeks; k++) {
         var w = L.bar.from + k;
         if (w < 0 || w >= S.weeks) continue;
@@ -1504,7 +1487,7 @@
       var days = L.meet ? (L.meet.days <= 0 ? 'Today' : L.meet.days === 1 ? 'Tomorrow' : L.meet.days + ' days') : '–';
       var title = a.name + ': ' + L.week + (L.meet ? '. ' + L.meet.name + ' ' + daysText(L.meet.days) + (L.meet.wn ? ' (' + L.meet.wn + ')' : '') : '. No meet planned');
       return '<button type="button" class="cl-sn-l" data-pick="' + esc(a.id) + '" title="' + esc(title) + '" aria-label="' + esc(title) + '">' +
-        '<span class="cl-sn-who"><span class="cl-face' + (rg ? ' ring-' + rg : '') + '">' + avHtml(a) + '</span><span class="cl-sn-n"><b>' + esc(a.name) + '</b><span>' + esc(L.week) + '</span></span></span>' +
+        '<span class="cl-sn-who"><span class="cl-face">' + avHtml(a) + '</span><span class="cl-sn-n"><b>' + esc(a.name) + '</b><span>' + esc(L.week) + '</span></span></span>' +
         '<span class="cl-sn-t"><i class="cl-sn-rail"></i>' + segs + flag + '<i class="cl-sn-now" style="--x:' + S.now.toFixed(4) + '"></i></span>' +
         '<span class="cl-sn-d' + (L.meet ? '' : ' is-none') + '">' + esc(days) + '</span></button>';
     }).join('');
@@ -1533,61 +1516,699 @@
     if (typeof _dk !== 'undefined') { _dk.rmode = 'calendar'; _dk.rmodeTemp = true; }
     if (typeof deskGo === 'function') deskGo('roster', { view: null, keepMode: true });
   }
-  function teamHtml(M, X) {
-    var n = M.rows.length, skip = {};
-    // a meet today that Do first already leads with: the Meets card's line names the next one
-    (X.doFirst || []).forEach(function (it) { if (it.type === 'meetday' && it.meet) skip[String(it.meet.name || 'Meet').trim().toLowerCase() + '|' + String(it.meet.date || '').slice(0, 10)] = 1; });
-    return '<div class="cl-sh"><h2>Your team</h2><span class="cl-sh-end">' + (window.CoachReportUI && n ? CoachReportUI.entryHtml() : '') + (window.WeeklyNote ? WeeklyNote.todayEntryHtml(M.rows) : '') + '</span></div>' +
-      '<div class="cl-team-grid">' + rosterCardHtml(X.lanes, n) + weekCardHtml(X.T) +
-        // The day's desk (desk-day.js): Check-ins (who sent one, what the answers flag) takes the Meets card's place, the
-        // meets reading in This week (the next 7 days) and Where everyone is (8 weeks, the count in its head).
-        (X.D ? DeskDay.checkinsCardHtml(X.D.ci) + effortCardHtml(X.T, X.bins) + strengthCardHtml(X.T, X.lifts) : effortCardHtml(X.T, X.bins) + strengthCardHtml(X.T, X.lifts) + meetsCardHtml(X.T, skip)) +
-        seasonCardHtml(X.season, n, X.D ? X.T.meets : null) + '</div>' + bizHtml(X.biz);
+  /* =====================================================================================
+     OVERVIEW (laptop, 14 Dec 2026; was Today). The owner's calls for this screen: the page is called Overview, with
+     Today a block inside it; "Needs you" is the centrepiece (the list of lifters who need the coach comes first and is
+     the biggest thing on the screen); the five summary panels (Health, Training, Strength, Effort, Meets) are quieter,
+     one strip under it; each row carries only an action that really works today; the one crimson is the fix on the
+     top row (pain first); one frosted window, nothing else glass.
+       the head      Overview, today's facts, the week's progress (goal gradient)
+       Needs you     every open job, most urgent first (jobCmp: pain, a meet today, then how soon), tabs by kind; the
+                     lifter, the kind as a word in its colour, the evidence, one real action
+       the side      Today (lifting now, done, still to come, missed yesterday), what's waiting to be answered, and for a
+                     roster of one to three, Getting started until it is done
+       Your team     the five numbers on one strip on hairlines (a roster of three or fewer: one line per lifter)
+       below         This week (the next 7 days), Wins this week, Where everyone is, the business line
+     Every click goes through wire() and DeskDay.onClick, as the old Today's did: the same data-* attributes.
+     ===================================================================================== */
+  var OV_SHOW = 8;
+  var OV_KIND = { pain: 'Pain', busy: 'Busy week', weight: 'Bodyweight', offpace: 'Bodyweight', meet: 'Meet', overshoot: 'Over what you wrote', drift: 'Over what you wrote',
+    message: 'Message', note: 'Session note', formcheck: 'Form check', first: 'First session', checkin: 'Check-in', nocheckin: 'Check-in', readiness: 'Check-in',
+    quiet: 'Training', missed: 'Training', never: 'Training', write: 'Program', unpub: 'Program', blockend: 'Program', blockdone: 'Program', noprogram: 'Program', stalling: 'Strength' };
+  // The kind word already says it: the title drops the same words at its start.
+  var OV_TRIM = { busy: /^Busy week · /, formcheck: /^Form check · /, first: /^First session · / };
+  function ovCap(s) { s = String(s || ''); return s.charAt(0).toUpperCase() + s.slice(1); }
+  // Lift names wear their lift's colour wherever a line says them (escaped text in, HTML out).
+  function liftWords(h) {
+    return String(h).replace(/\b(Squats?|Bench|Deadlifts?|squats?|bench|deadlifts?)\b/g, function (w) {
+      var k = /^s/i.test(w) ? 'squat' : /^b/i.test(w) ? 'bench' : 'deadlift';
+      return '<span class="ov-lift" data-lift="' + k + '">' + w + '</span>';
+    });
   }
-  // Your list: every job but Do first's, most urgent first, one line each (face, name, the kind's mark and why, one quiet
-  // fix), tabs by kind; 8 shown, then all; done jobs last.
-  function ylRowHtml(it) {
+  // The action in full when it is short ("Review the session", "Open meet day", "Message Priya"); a long one (a rule's
+  // whole change) by its verb, the change itself on the row's second line.
+  function ovFixLabel(fix) { var l = String((fix && fix.label) || ''); return l.length <= 20 ? l : shortLabel(fix); }
+  // One job, one row: who (the face, the name, the kind in its colour), what (the evidence), the one action.
+  function ovRowHtml(it, o) {
+    o = o || {};
     var t = jobText(it), fix = fixForJob(it), who = it.r ? [it.r] : (it.rows || []);
     var openId = it.r ? it.r.athlete.id : (who[0] ? who[0].athlete.id : '');
-    var face = it.r ? '<span class="cl-face">' + avHtml(it.r.athlete) + '</span>' : '<span class="cl-stack">' + who.slice(0, 3).map(function (r) { return avHtml(r.athlete); }).join('') + '</span>';
-    var name = it.r ? it.r.athlete.name : String(it.name || 'Meet');
-    var title = (it.type === 'busy' && t.short) || t.title;
+    var meet = it.type === 'meetday';
+    var face = meet ? '<span class="ov-mark" aria-hidden="true">' + ic('trophy') + '</span>' : avHtml(it.r.athlete);
+    var name = meet ? String(it.name || 'Meet') : it.r.athlete.name;
+    var kind = meet ? (it.days <= 0 ? 'Meet today' : 'Meet tomorrow') : (OV_KIND[it.type] || 'Worth a look');
+    var title = (it.type === 'busy' && t.short) || t.title, detail = t.detail || '';
+    if (OV_TRIM[it.type]) title = ovCap(title.replace(OV_TRIM[it.type], ''));
+    if (meet) { var bits = String(detail).split(' · '); title = bits.shift() || ''; detail = bits.join(' · '); }
     // A one-click change says what it will write before the click (WIDE-C06): "Bench 145 × 3 @8 next week (your rule)".
-    if (fix && fix.k === 'apply' && fix.short && fix.label) t = Object.assign({}, t, { detail: fix.label });
-    var full = name + ': ' + title + (t.detail ? ' · ' + t.detail : '');
-    return '<div class="cl-jr tone-' + t.tone + ' k-' + esc(it.kind || 'check') + (it.done ? ' is-done' : '') + '" data-job="' + esc(it.key) + '">' +
-      '<button type="button" class="cl-jr-main" data-open="' + esc(openId) + '" title="' + esc(full) + '">' + face + '<span class="cl-jr-n">' + esc(name) + '</span>' +
-        '<span class="cl-jr-ic" aria-hidden="true">' + ic(t.icon) + '</span><span class="cl-jr-t"><b>' + esc(title) + '</b>' + (t.detail ? '<span>' + esc(t.detail) + '</span>' : '') + '</span></button>' +
-      (it.done ? '<span class="cl-jr-done">' + ic('check', 2.4) + 'Done</span>'
-        : '<button type="button" class="cl-sbtn" data-fix="' + esc(it.key) + '" aria-label="' + esc(fix.label) + '" title="' + esc(fix.label) + '">' + esc(shortLabel(fix)) + '</button>') + '</div>';
+    if (fix && fix.k === 'apply' && fix.short && fix.label) detail = fix.label;
+    if (detail === kind) detail = '';   // the kind already says it ("Over what you wrote")
+    var full = name + ': ' + kind + '. ' + title + (detail ? '. ' + detail : '');
+    var play = t.voice ? '<i class="cl-vplay" aria-hidden="true">' + ic('play') + '</i>' : '';
+    return '<div class="ov-row tone-' + t.tone + ' k-' + esc(it.kind || 'check') + (it.done ? ' is-done' : '') + (o.red ? ' is-first' : '') + '" role="listitem" data-job="' + esc(it.key) + '">' +
+      '<button type="button" class="ov-main" data-open="' + esc(openId) + '" title="' + esc(full) + '" aria-label="' + esc(full + '. Open ' + (meet ? first(who[0] ? who[0].athlete.name : '') : first(name))) + '">' +
+        '<span class="ov-who">' + face + '<span class="ov-id"><b class="ov-nm">' + esc(name) + '</b><span class="ov-k">' + esc(kind) + '</span></span></span>' +
+        '<span class="ov-what"><b>' + liftWords(esc(title)) + '</b>' + (detail ? '<span>' + play + liftWords(esc(detail)) + '</span>' : '') + '</span></button>' +
+      (it.done ? '<span class="ov-done">' + ic('check', 2.4) + 'Done</span>'
+        : '<button type="button" class="dk-btn ov-fix' + (o.red ? ' is-primary' : '') + '" data-fix="' + esc(it.key) + '" aria-label="' + esc(fix.label + (meet ? '' : ', ' + name)) + '">' + esc(ovFixLabel(fix)) + '</button>') + '</div>';
   }
-  function yourListHtml(M, rest) {
-    var tab = S.yl || null, list = rest.filter(function (it) { return inKind(it, tab); });
+  function peopleOf(list) { var p = {}; list.forEach(function (it) { (it.r ? [it.r] : it.rows || []).forEach(function (r) { p[r.athlete.id] = 1; }); }); return Object.keys(p).length; }
+  // Needs you: every open job (the old Do first and Your list are one list now), most urgent first, tabs by kind.
+  function yourListHtml(M) {
+    var tab = S.yl || null, open = M.open, list = open.filter(function (it) { return inKind(it, tab); });
     var doneList = M.jobs.filter(function (it) { return it.done && inKind(it, tab); });
-    var shown = S.ylAll ? list : list.slice(0, 8), more = list.length - shown.length;
-    var tabs = '<div class="cl-tabs" role="tablist" aria-label="Your list">' + [[null, 'All']].concat(KINDS.map(function (k) { return [k[0], k[1]]; })).map(function (x) {
-      return tabBtn(x[0], x[1], rest.filter(function (it) { return inKind(it, x[0]); }).length, tab === x[0]);
+    var shown = S.ylAll ? list : list.slice(0, OV_SHOW), more = list.length - shown.length, top = open[0] || null;
+    var tabs = '<div class="cl-tabs ov-tabs" role="tablist" aria-label="Needs you, by kind">' + [[null, 'All']].concat(KINDS.map(function (k) { return [k[0], k[1]]; })).map(function (x) {
+      return tabBtn(x[0], x[1], open.filter(function (it) { return inKind(it, x[0]); }).length, tab === x[0]);
     }).join('') + '</div>';
-    var rows = shown.concat(more > 0 ? [] : doneList).map(ylRowHtml).join('');
-    return '<div class="cl-sh"><h2>Your list</h2><span>' + plural(rest.length, 'job') + ', most urgent first' + (M.done ? ' · ' + M.done + ' done' : '') + '</span></div>' + tabs +
-      (rows ? '<div class="cl-jlist">' + rows + '</div>' : '<p class="cl-none">' + (tab ? 'Nothing here.' : 'Nothing else on your list.') + '</p>') +
-      (more > 0 ? '<button type="button" class="cl-morebtn cl-ylmore" data-ylmore>Show all ' + list.length + '</button>' : '');
+    var rows = shown.concat(more > 0 ? [] : doneList).map(function (it) { return ovRowHtml(it, { red: it === top }); }).join('');
+    var np = peopleOf(open);
+    var sub = open.length ? plural(np, 'lifter') + ', most urgent first' : (M.done ? M.done + ' done this week' : '');
+    return '<div class="cl-sh ov-sh"><h2 id="ovNeedH">Needs you</h2>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + (open.length || doneList.length ? tabs : '') + '</div>' +
+      (rows ? '<div class="ov-list" role="list" aria-labelledby="ovNeedH">' + rows + '</div>'
+        : '<p class="ov-calm"><b>' + (tab ? 'Nothing of this kind.' : 'Nobody needs you right now.') + '</b> ' + (tab ? 'The rest are under All.' : 'Everyone is on plan. The week is below.') + '</p>') +
+      (more > 0 ? '<button type="button" class="dk-btn ov-more" data-ylmore>Show all ' + list.length + '</button>' : '');
   }
   function paintYourList(host, o) {
     var box = host.querySelector('.cl-yl');
     if (!box || !host._clM) return;
-    box.innerHTML = yourListHtml(host._clM, host._clRest || []);
+    box.innerHTML = yourListHtml(host._clM);
     if (o && o.focus) { var nt = box.querySelector('.cl-tab[data-tab="' + (S.yl || '') + '"]'); if (nt) nt.focus({ preventScroll: true }); }
+  }
+  // Names as buttons that open the lifter (desk-day.js data-dd-open), four at most and "+n".
+  function ovNames(list, max) {
+    max = max || 4;
+    var shown = list.slice(0, list.length > max + 1 ? max : list.length);
+    return shown.map(function (x) { var a = (x.r || x).athlete; return '<button type="button" class="ov-nb" data-dd-open="' + esc(a.id) + '">' + esc(first(a.name)) + '</button>'; }).join('<span class="ov-sep">, </span>') +
+      (list.length > shown.length ? '<span class="ov-plus"> +' + (list.length - shown.length) + '</span>' : '');
+  }
+  // The side: Today (who trains today), what's waiting to be answered, Getting started for a small roster.
+  var OV_TT = [['live', 'Lifting now'], ['done', 'Done today'], ['todo', 'Still to come'], ['missed', 'Missed yesterday']];
+  function ovSideHtml(M, D) {
+    var h = '';
+    if (D && D.tt) {
+      var T = D.tt;
+      h += '<div class="ov-sec ov-day" role="region" aria-labelledby="ovDayH"><div class="ov-sh2"><h2 id="ovDayH">Today</h2><span>' + esc(localDate(T.today, { weekday: 'long', day: 'numeric', month: 'long' })) + '</span></div><div class="ov-card">' +
+        OV_TT.map(function (L) {
+          var list = T[L[0]] || [];
+          var tip = L[0] === 'todo' ? ' title="A session put on today (by you in Programs, or by them), else the day they have trained on 3 of the last 4 weeks"' : '';
+          var act = L[0] === 'missed' && list.length ? '<button type="button" class="dk-btn ov-sbtn" data-dd="msg-missed" aria-label="' + esc(list.length === 1 ? 'Message ' + first(list[0].r.athlete.name) : 'Message the ' + list.length + ' who missed') + '">Message</button>' : '';
+          return '<div class="ov-tl k-' + L[0] + (list.length ? '' : ' is-none') + '"><b class="ov-tl-n">' + list.length + '</b><span class="ov-tl-t"><span class="ov-tl-k"' + tip + '>' + esc(L[1]) + '</span>' +
+            '<span class="ov-tl-w">' + (list.length ? ovNames(list) : 'Nobody') + '</span></span>' + act + '</div>';
+        }).join('') +
+        (T.meet.length ? '<p class="ov-tl-meet">' + esc(plural(T.meet.length, 'lifter') + ' competing today: ') + ovNames(T.meet, 4) + '</p>' : '') + '</div></div>';
+    }
+    var ans = M.open.filter(function (it) { return inKind(it, 'answer'); });
+    if (ans.length) {
+      var by = {}; ans.forEach(function (it) { by[it.type] = (by[it.type] || 0) + 1; });
+      var parts = [['message', 'message'], ['note', 'session note'], ['formcheck', 'form check'], ['first', 'first session'], ['busy', 'busy week']].filter(function (x) { return by[x[0]]; })
+        .map(function (x) { return plural(by[x[0]], x[1]); });
+      h += '<div class="ov-sec ov-ans" role="region" aria-labelledby="ovAnsH"><div class="ov-sh2"><h2 id="ovAnsH">To answer</h2><span>' + ans.length + ' waiting</span></div><div class="ov-card">' +
+        '<p class="ov-ans-t">' + parts.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join(', ') + '. Each one is in Needs you.</p>' +
+        '<div class="ov-acts"><button type="button" class="dk-btn ov-sbtn" data-tab="answer">Show only these</button><button type="button" class="dk-btn ov-sbtn" data-ov="messages">Open Messages</button></div></div></div>';
+    }
+    if (M.rows.length <= 3) h += ovStepsHtml({ compact: true });
+    return h;
+  }
+  // Getting started (desk.js dkFirstRunSteps): the five steps, the next one lit; for a new coach the first is open in
+  // place with the invite link. compact: the side's version for a roster of one to three (gone when every step is done).
+  function ovStepsHtml(o) {
+    o = o || {};
+    var steps = typeof dkFirstRunSteps === 'function' ? dkFirstRunSteps() : [];
+    if (!steps.length) return '';
+    var done = steps.filter(function (x) { return x.done; }).length, next = steps.findIndex(function (x) { return !x.done; });
+    if (o.compact && done === steps.length) return '';
+    var list = steps.map(function (x, i) {
+      var cls = 'ov-step' + (x.done ? ' is-done' : i === next ? ' is-next' : '');
+      var mark = '<span class="ov-step-n" aria-hidden="true">' + (x.done ? ic('check', 2.6) : (i + 1)) + '</span>';
+      var words = '<span class="ov-step-w"><b>' + esc(x.title) + '</b>' + (i === next || (x.done && !o.compact) ? '<span>' + esc(x.sub || '') + '</span>' : '') + '</span>';
+      var row = x.run ? '<button type="button" class="ov-step-b" data-ov="step" data-i="' + i + '"' + (x.done ? ' aria-label="' + esc(x.title + ', done') + '"' : '') + '>' + mark + words + '</button>' : '<div class="ov-step-b">' + mark + words + '</div>';
+      var inv = !o.compact && i === 0 ? ovInviteHtml() : '';
+      return '<li class="' + cls + '">' + row + inv + '</li>';
+    }).join('');
+    return '<div class="ov-sec ov-gs' + (o.compact ? ' is-compact' : '') + '" role="region" aria-labelledby="ovGsH"><div class="ov-sh2"><h2 id="ovGsH">Getting started</h2><span>' + done + ' of ' + steps.length + ' done</span>' +
+      (o.compact ? '' : '<button type="button" class="lf-ib ov-gs-more" data-ov="gs-more" aria-haspopup="menu" aria-expanded="false" aria-label="More ways to start">' + lfIc('more', 2.4) + '</button>') + '</div>' +
+      '<ol class="ov-card ov-steps">' + list + '</ol></div>';
+  }
+  // The coach's own invite link, in the page: an unused one already out, or made the moment they copy it or show the QR
+  // (an invite holds a seat, so none is made just by opening the page).
+  function ovOpenInvite() {
+    var me = typeof _dkUser === 'function' ? _dkUser() : null, s = typeof Store !== 'undefined' ? Store.get() : {};
+    var inv = (s.invites || []).filter(function (i) { return i && !i.email && (!me || i.coachId === me.id) && (typeof inviteHoldsSeat !== 'function' || inviteHoldsSeat(i)); })
+      .sort(function (a, b) { return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0); })[0];
+    return inv ? { code: inv.code, url: typeof _inviteUrl === 'function' ? _inviteUrl(inv.code) : 'https://www.powalifta.com/j/' + inv.code } : null;
+  }
+  function ovInviteHtml() {
+    var cur = ovOpenInvite();
+    var url = cur ? cur.url.replace(/^https:\/\/(www\.)?/, '') : 'powalifta.com/j/······';
+    return '<div class="ov-inv"><div class="ov-inv-row"><span class="ov-inv-url' + (cur ? '' : ' is-blank') + '" aria-label="' + esc(cur ? 'Your invite link: ' + cur.url : 'Your invite link is made when you copy it') + '">' + esc(url) + '</span>' +
+      '<button type="button" class="dk-btn ov-sbtn" data-ov="copy">Copy link</button><button type="button" class="dk-btn ov-sbtn" data-ov="qr" aria-expanded="' + (S.ovQr ? 'true' : 'false') + '">' + (S.ovQr ? 'Hide QR code' : 'Show QR code') + '</button>' +
+      '<button type="button" class="dk-btn ov-sbtn" data-ov="invite">Email it…</button></div>' +
+      (S.ovQr && cur && typeof qrSvg === 'function' ? '<div class="ov-inv-qr">' + qrSvg(cur.url, { dark: '#0b0b0c', light: '#ffffff', quiet: 2 }) + '<p>Point their phone camera at this. Code ' + esc(cur.code) + '.</p></div>' : '') +
+      '<p class="ov-inv-note">Each link is for one lifter and holds a seat until they join.</p></div>';
+  }
+  function ovInvite(host, how) {
+    var cur = ovOpenInvite(), me = typeof _dkUser === 'function' ? _dkUser() : null;
+    if (how === 'qr' && S.ovQr) { S.ovQr = false; renderFirstRun(host); return; }
+    if (!cur) {
+      if (typeof canAddAthlete === 'function' && me && !canAddAthlete(me.id)) { if (typeof openUpgradeModal === 'function') openUpgradeModal('cap'); return; }
+      if (typeof _newInvite !== 'function') { if (typeof openInviteModal === 'function') openInviteModal(); return; }
+      var n = _newInvite('');
+      cur = { code: n.code, url: n.url };
+    }
+    if (how === 'copy') {
+      var text = (typeof _inviteMessage === 'function' ? _inviteMessage() + ' ' : '') + cur.url;
+      var p = typeof _copyText === 'function' ? _copyText(text) : (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject());
+      p.then(function () { if (typeof toast === 'function') toast('Invite link copied. Paste it in a message'); }).catch(function () { if (typeof toast === 'function') toast(cur.url); });
+    }
+    if (how === 'qr') S.ovQr = true;
+    renderFirstRun(host);
+  }
+  // The Example (one component for every empty page): the real page's own markup, faded and inert, under the word.
+  function dkExampleHtml(inner, o) {
+    o = o || {};
+    return '<div class="dk-ex' + (o.cls ? ' ' + o.cls : '') + '" role="group" aria-label="' + esc('Example' + (o.caption ? ': ' + o.caption : '')) + '">' +
+      '<p class="dk-ex-k"><b>Example</b>' + (o.caption ? '<span>' + esc(o.caption) + '</span>' : '') + (o.link ? o.link : '') + '</p>' +
+      '<div class="dk-ex-body" inert aria-hidden="true">' + inner + '</div></div>';
+  }
+  if (typeof window !== 'undefined' && !window.dkExample) window.dkExample = dkExampleHtml;
+  // What Overview becomes, for a coach with nobody yet: the demo's people, never a number from their account.
+  function ovExampleHtml() {
+    var ex = function (nm, tone, kind, title, detail, act) {
+      return '<div class="ov-row tone-' + tone + '"><span class="ov-main"><span class="ov-who">' + avHtml({ name: nm }) + '<span class="ov-id"><b class="ov-nm">' + esc(nm) + '</b><span class="ov-k">' + esc(kind) + '</span></span></span>' +
+        '<span class="ov-what"><b>' + liftWords(esc(title)) + '</b><span>' + liftWords(esc(detail)) + '</span></span></span><span class="dk-btn ov-fix">' + esc(act) + '</span></div>';
+    };
+    var inner = '<div class="cl-sh ov-sh"><h2>Needs you</h2><span>3 lifters, most urgent first</span></div>' +
+      '<div class="ov-list">' + ex('Priya Shah', 'pain', 'Pain', 'Pain on the check-in', 'Meet today · Autumn Open', 'Message Priya') +
+      ex('Marcus Doyle', 'warn', 'Over what you wrote', 'Bench @9.5, you wrote 8', 'Bench 145 × 3 @8 next week (your rule)', 'Apply rule') +
+      ex('Kofi Mensah', 'msg', 'Message', 'Wrote you · 1 day ago', '“Can we move Friday to Saturday this week? Work trip.”', 'Reply') + '</div>' +
+      '<div class="ov-exstrip"><span><b>45</b> of 55 sessions</span><span><b>17</b> of 20 stronger</span><span><b>95%</b> at or under what you wrote</span></div>';
+    return dkExampleHtml(inner, { cls: 'ov-ex', caption: 'Overview with twenty lifters', link: '<a class="dk-ex-a" href="coach.html?demo=1">Open the example desk</a>' });
+  }
+  // A coach with nobody yet (coach-home.js renderDesk): the head with the one crimson, Getting started with the invite
+  // link in place, and the Example beside it.
+  function renderFirstRun(host) {
+    var date = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
+    var plan = typeof dkPlanLine === 'function' ? dkPlanLine([]) : '';
+    var invited = !!ovOpenInvite() || (typeof dkFirstRunSteps === 'function' && (dkFirstRunSteps()[0] || {}).done);
+    host.classList.add('is-setup');
+    host.innerHTML = '<div class="ch-home cl-root cl-today ov ov-fresh">' +
+      '<header class="cl-thead ov-head"><div><h1 class="cl-h1x">Overview</h1><p class="cl-sub"><b>' + esc(date) + '</b>' + (plan ? ' · ' + esc(plan) : '') + '</p></div>' +
+        '<button type="button" class="dk-btn is-primary ov-cta" data-ov="invite">' + (invited ? 'Add a lifter…' : 'Add your first lifter…') + '</button></header>' +
+      '<div class="ov-top"><div class="ov-col">' + ovStepsHtml() + '</div><aside class="ov-col ov-aside" aria-label="Example">' + ovExampleHtml() + '</aside></div></div>';
+    host._clToday = false; host._clM = null;
+    if (!host._clWired) { host._clWired = true; wire(host, { today: true }); }
+    return true;
+  }
+  function ovStep(host, i) {
+    var steps = typeof dkFirstRunSteps === 'function' ? dkFirstRunSteps() : [];
+    var x = steps[Number(i)];
+    if (x && x.run) x.run();
+  }
+  function ovGsMore(btn) {
+    if (typeof dkPopMenu !== 'function') return;
+    if (btn.getAttribute('aria-expanded') === 'true') { if (typeof closeDkMenus === 'function') closeDkMenus(); return; }
+    var raw = typeof coachSetupSteps === 'function' ? coachSetupSteps() : [];
+    var team = typeof dkCoachStyle === 'function' && dkCoachStyle() === 'team';
+    dkPopMenu(btn, [
+      typeof dkSetCoachStyle === 'function' ? { label: team ? 'I coach each lifter on their own program' : 'I coach a team on one plan', run: function () { dkSetCoachStyle(team ? 'solo' : 'team'); } } : null,
+      raw[0] && !raw[0].done ? { label: 'Paste a block you already wrote', run: raw[0].onClick } : null,
+      raw[2] ? { label: raw[2].done ? 'Your photo and a line' : 'Add your photo and a line', run: raw[2].onClick } : null,
+      '-',
+      { label: 'Open the example desk', run: function () { location.href = 'coach.html?demo=1'; } }
+    ].filter(Boolean), { alignRight: true });
+  }
+  // A roster of one to three: one line per lifter (a five-number strip about one person reads as broken).
+  function ovFewHtml(M) {
+    return '<div class="ov-card ov-few" role="list">' + M.rows.map(function (r) {
+      var a = r.athlete, st = r.status || {}, se = st.sessions || {}, top = clTopJob(r, M.jobs), n = clNumber(r);
+      var wk = st.program ? (se.planned ? (se.done || 0) + ' of ' + plural(se.planned, 'session') + ' this week' : clip(st.program.name, 30)) : 'No block yet';
+      var meet = r.meet && r.meet.days >= 0 ? clip(r.meet.meet.name || 'Meet', 24) + ' ' + daysText(r.meet.days) : 'No meet planned';
+      return '<button type="button" class="ov-fr" role="listitem" data-dd-open="' + esc(a.id) + '">' + avHtml(a) + '<span class="ov-fr-n"><b>' + esc(a.name) + '</b><span>' + liftWords(esc(clLine(r, top))) + '</span></span>' +
+        '<span class="ov-fr-c">' + esc(wk) + '</span><span class="ov-fr-c">' + esc(n.tone === 'none' ? 'No trend yet' : n.text + ' ' + unit() + ' in 4 weeks') + '</span><span class="ov-fr-c">' + esc(meet) + '</span></button>';
+    }).join('') + '</div>';
+  }
+  // Effort, with its counts beside the share so the number and the picture agree: at or under what was written, half a
+  // point over, a point or more over (clTeam's own three bins).
+  function ovEffortHtml(T) {
+    var ef = T.effort;
+    if (!ef.total) return emptyCard('cl-c-effort', 'Effort', 'Last 7 days', 'No RPE logged yet', 'Each set lands here against the RPE you wrote.');
+    var seg = function (n, cls) { return n ? '<i class="' + cls + '" style="flex-grow:' + n + '"></i>' : ''; };
+    var foot = ef.who.length ? 'Over: ' + nameBtns(ef.who, 2, function (x) { return first(x.r.athlete.name) + ' ' + x.text; }) : 'Nobody over what you wrote';
+    var pic = '<span class="ov-ebar" aria-hidden="true">' + seg(ef.at, 'is-at') + seg(ef.half, 'is-half') + seg(ef.over, 'is-over') + '</span>' +
+      '<span class="ov-ekey"><span><b>' + ef.at + '</b> of ' + ef.total + ' sets as written or easier</span><span class="k-half"><b>' + ef.half + '</b> half a point over</span><span class="k-over"><b>' + ef.over + '</b> a point or more</span></span>';
+    return cardHtml({ cls: 'cl-c-effort', title: 'Effort', win: 'Last 7 days', go: 'data-golist="check"', num: ef.pct + '%', unit: 'at or under what you wrote', pic: pic, foot: foot,
+      aria: ef.at + ' of ' + plural(ef.total, 'set') + ' at or under the RPE you wrote in the last 7 days, ' + ef.half + ' half a point over, ' + ef.over + ' a point or more over. Show who to check on' });
+  }
+  function ovTeamHtml(M, X) {
+    var n = M.rows.length;
+    var ends = (window.CoachReportUI && n ? CoachReportUI.entryHtml() : '') + (window.WeeklyNote ? WeeklyNote.todayEntryHtml(M.rows) : '');
+    var head = '<div class="cl-sh ov-sh"><h2>Your team</h2><span>' + esc(plural(n, 'lifter')) + '</span>' + (ends ? '<span class="cl-sh-end">' + ends + '</span>' : '') + '</div>';
+    if (n <= 3) return head + ovFewHtml(M);
+    var skip = {};
+    var health = X.D ? DeskDay.checkinsCardHtml(X.D.ci) : '';
+    return head + '<div class="ov-card ov-strip">' + health + weekCardHtml(X.T) + strengthCardHtml(X.T, X.lifts) + ovEffortHtml(X.T) + ovMeetsHtml(X.T) + '</div>';
+  }
+  // Meets, the next 8 weeks: the count, then the next three meets as lines (the name in gold, when, who); a track of
+  // faces is too tight in a fifth of the page.
+  function ovMeetsHtml(T) {
+    var mt = T.meets;
+    if (!mt.list.length) return emptyCard('cl-c-meets', 'Meets', 'Next 8 weeks', 'No meets in 8 weeks', 'Plan one from a lifter’s page and it counts down here.');
+    var lines = mt.list.slice(0, 3).map(function (g) {
+      var when = g.days <= 0 ? 'Today' : g.days === 1 ? 'Tomorrow' : g.days + ' days';
+      return '<span class="ov-mt"><b>' + esc(clip(g.name, 22)) + '</b><span>' + esc(when + ' · ' + namesList(g.rows.map(function (r) { return first(r.athlete.name); }), 2)) + '</span></span>';
+    }).join('');
+    var over = mt.bw[0];
+    var foot = over ? '<span class="ov-warn">' + esc(first(over.r.athlete.name) + ' ' + num(kgShow(over.over)) + ' ' + unit() + ' over the ' + clsText(over.cls)) + '</span>' : (mt.list.length > 3 ? '+' + (mt.list.length - 3) + ' more on Meets' : 'Everyone on weight');
+    return cardHtml({ cls: 'cl-c-meets', title: 'Meets', win: 'Next 8 weeks', go: 'data-golist="meet"', num: String(mt.lifters), unit: (mt.lifters === 1 ? 'lifter' : 'lifters') + ' in ' + plural(mt.list.length, 'meet'),
+      pic: '<span class="ov-mts">' + lines + '</span>', foot: foot, aria: mt.lifters + ' lifters in ' + plural(mt.list.length, 'meet') + ' in the next 8 weeks. Show them on Lifters' });
+  }
+  /* ---------- the band (15 Dec 2026, the owner: "those infographics on the top which will give a better overview before
+     going to needs you"): Health, Training, Strength, Effort, Meets as one panel across the top, hairlines between. Each
+     tile on the same five lines (its name and window, the number, one quiet line, the picture, the names), so the five
+     line up; the number and its picture are one unit and their parts add up to the whole (desk-day.js band*). ---------- */
+  // The names to open, on one line: two (three when short) and "+n more".
+  function bandNames(list, max) {
+    max = max || 2;
+    var shown = list.slice(0, list.length === max + 1 ? max + 1 : max);
+    return shown.map(function (x) { var a = (x.r || x).athlete; return '<button type="button" class="ov-nb" data-dd-open="' + esc(a.id) + '" title="' + esc(a.name) + '">' + esc(first(a.name)) + '</button>'; }).join('<span class="ov-sep">, </span>') +
+      (list.length > shown.length ? '<span class="ov-plus"> +' + (list.length - shown.length) + ' more</span>' : '');
+  }
+  // A tile. o: { k, title, win, go (attributes), num, unit, sub, pic, foot (HTML), act (HTML), aria, none: [head, sub] }
+  function bandTile(o) {
+    var head = '<span class="ov-bt-h"><b>' + esc(o.title) + '</b><span>' + esc(o.win) + '</span></span>';
+    if (o.none) return '<div class="ov-bt k-' + o.k + ' is-none" role="group" aria-label="' + esc(o.title + ': ' + o.none[0]) + '"><div class="ov-bt-go">' + head + '</div>' +
+      '<p class="ov-bt-none"><b>' + esc(o.none[0]) + '</b><span>' + esc(o.none[1]) + '</span></p>' + (o.act ? '<div class="ov-bt-f">' + o.act + '</div>' : '') + '</div>';
+    var tag = o.go ? 'button type="button"' : 'div', end = o.go ? 'button' : 'div';
+    return '<div class="ov-bt k-' + o.k + '" role="group" aria-label="' + esc(o.title) + '">' +
+      '<' + tag + ' class="ov-bt-go" ' + (o.go || '') + ' aria-label="' + esc(o.aria) + '">' + head +
+        '<span class="ov-bt-n" aria-hidden="true"><b>' + esc(o.num) + '</b><span>' + esc(o.unit) + '</span></span>' +
+        '<span class="ov-bt-s" aria-hidden="true">' + esc(o.sub) + '</span></' + end + '>' +
+      '<div class="ov-bt-pic" aria-hidden="true">' + o.pic + '</div>' +
+      '<div class="ov-bt-f"><span class="ov-bt-w">' + o.foot + '</span>' + (o.act || '') + '</div></div>';
+  }
+  // A bar of parts that add up to the whole: each part as wide as its count, its count and word under it.
+  function bandBar(parts) {
+    var total = parts.reduce(function (s, p) { return s + p.n; }, 0);
+    var bar = parts.filter(function (p) { return p.n > 0; }).map(function (p) { return '<i class="ov-seg s-' + p.k + '" style="flex-grow:' + p.n + '" title="' + esc(p.n + ' ' + p.word) + '"></i>'; }).join('');
+    return '<span class="ov-segs" data-total="' + total + '">' + bar + '</span><span class="ov-segk">' + parts.map(function (p) {
+      return '<span class="s-' + p.k + (p.n ? '' : ' is-zero') + '"><b>' + p.n + '</b> ' + esc(p.word) + '</span>';
+    }).join('') + '</span>';
+  }
+  function bandHealthHtml(H) {
+    var pain = H.pain.length;
+    var foot = pain ? '<span class="ov-bt-lab k-pain">' + bandNames(H.pain) + '</span>' : H.low.length ? '<span class="ov-bt-lab k-low">Low:</span> ' + bandNames(H.low) : 'Nobody in pain or low';
+    var act = !H.asked ? '<button type="button" class="ov-bt-a" data-dd="ci-setup">Set up check-ins</button>'
+      : H.none.length ? '<button type="button" class="ov-bt-a" data-dd="hl-remind" aria-label="' + esc('Remind the ' + H.none.length + ' without a check-in') + '">Remind ' + H.none.length + '</button>' : '';
+    return bandTile({ k: 'health', title: 'Health', win: 'Today', go: 'data-golist="pain"', num: String(pain), unit: 'in pain', sub: 'Of ' + plural(H.n, 'lifter') + ', since yesterday',
+      pic: bandBar([{ k: 'pain', n: pain, word: 'pain' }, { k: 'low', n: H.low.length, word: 'low' }, { k: 'fine', n: H.fine.length, word: 'fine' }, { k: 'none', n: H.none.length, word: 'no check-in' }]),
+      foot: foot, act: act,
+      aria: 'Health today, ' + H.n + ' lifters: ' + pain + ' in pain' + (pain ? ' (' + H.pain.map(function (r) { return first(r.athlete.name); }).join(', ') + ')' : '') + ', ' + H.low.length + ' low, ' + H.fine.length + ' fine, ' + H.none.length + ' without a check-in since yesterday. Show who is in pain on Lifters' });
+  }
+  var BAND_DAY = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  function bandWeekHtml(W) {
+    if (!W.lifters) return bandTile({ k: 'week', title: 'Training', win: 'Mon to Sun', none: ['No blocks running', 'Each lifter’s sessions land here once a block is on.'] });
+    var max = Math.max(1, Math.max.apply(null, W.days.map(function (d) { return Math.max(d.planned, d.done); })));
+    var cols = W.days.map(function (d) {
+      var hp = Math.max(d.planned, d.done) / max, hd = d.done / max, miss = d.past || d.today ? Math.max(0, d.planned - d.done) : 0;
+      var tip = localDate(d.iso, { weekday: 'long' }) + ': ' + (d.future ? d.planned + ' planned' : d.done + ' of ' + d.planned + ' done' + (d.past && miss ? ', ' + miss + ' not done' : ''));
+      return '<span class="ov-wd' + (d.past ? ' is-past' : d.today ? ' is-today' : ' is-future') + (d.past && miss ? ' has-miss' : '') + '" title="' + esc(tip) + '">' +
+        '<span class="ov-wd-p"><i class="ov-wd-plan" style="--h:' + hp.toFixed(3) + '"></i>' + (d.done ? '<i class="ov-wd-done" style="--h:' + hd.toFixed(3) + '"></i>' : '') + '</span>' +
+        '<span class="ov-wd-l">' + BAND_DAY[d.dow] + '</span></span>';
+    }).join('');
+    var due = W.due, num = String(W.done), unit = due ? 'of ' + due + ' due so far' : (W.done ? 'done, none due yet' : 'none due yet');
+    var foot = W.behind.length ? '<span class="ov-bt-lab k-low">Behind:</span> ' + bandNames(W.behind) : due ? 'Nobody behind' : 'The week starts today';
+    return bandTile({ k: 'week', title: 'Training', win: 'Mon to Sun', go: 'data-golist="check"', num: num, unit: unit, sub: W.planned + ' planned this week',
+      pic: '<span class="ov-wds">' + cols + '</span>', foot: foot,
+      aria: 'Training this week: ' + W.done + ' of ' + W.due + ' sessions due so far are done, ' + W.planned + ' planned Monday to Sunday. ' + (W.behind.length ? W.behind.length + ' behind: ' + W.behind.map(function (x) { return first(x.r.athlete.name); }).join(', ') : 'Nobody behind') + '. Show who needs you' });
+  }
+  function bandPctText(p) { if (p == null || !isFinite(p)) return '–'; var a = Math.abs(p), r = a >= 10 ? String(Math.round(a)) : (Math.round(a * 10) / 10).toFixed(1); return Number(r) === 0 ? '0%' : (p > 0 ? '+' : '−') + r + '%'; }
+  function bandStrengthHtml(G) {
+    if (!G.n) return bandTile({ k: 'strength', title: 'Strength', win: '4 weeks', none: ['No trends yet', 'Each lifter’s e1RM against the 4 weeks before, after 8 weeks of logs.'] });
+    // One dot a lifter at their change; dots that would touch stack upward (three rows at most).
+    var rowsAt = [[], [], []];
+    var dots = G.dots.map(function (d) {
+      var row = 0;
+      for (var k = 0; k < 3; k++) { if (!rowsAt[k].some(function (x) { return Math.abs(x - d.x) < 0.045; })) { row = k; break; } row = k; }
+      rowsAt[row].push(d.x);
+      var cls = d.pct >= 0.5 ? 'is-up' : d.pct <= -0.5 ? 'is-down' : 'is-flat';
+      return '<i class="ov-dot ' + cls + '" style="--x:' + d.x.toFixed(4) + ';--r:' + row + '" title="' + esc(d.r.athlete.name + ' ' + bandPctText(d.pct)) + '"></i>';
+    }).join('');
+    var strip = '<span class="ov-strip-t"><i class="ov-strip-ax"></i><i class="ov-strip-z" style="--x:' + G.zero.toFixed(4) + '"></i>' + dots + '</span>' +
+      '<span class="ov-strip-x"><span>' + bandPctText(G.lo) + '</span>' + (G.zero > 0.18 && G.zero < 0.82 ? '<span class="z" style="--x:' + G.zero.toFixed(4) + '">0</span>' : '') + '<span>' + bandPctText(G.hi) + '</span></span>';
+    var lifts = '<span class="ov-lifts"><span class="ov-lifts-k">By lift</span>' + LIFTS.map(function (L) { return '<span data-lift="' + L + '" title="' + esc(LIFT[L] + ' ' + bandPctText(G.lifts[L])) + '">' + esc(bandPctText(G.lifts[L])) + '</span>'; }).join('') + '</span>';
+    var foot = G.quiet.length ? '<span class="ov-bt-lab">Flat or down:</span> ' + bandNames(G.quiet) : 'Everyone up';
+    return bandTile({ k: 'strength', title: 'Strength', win: '4 weeks', go: 'data-golist=""', num: String(G.up), unit: 'of ' + G.n + ' up', sub: G.avg != null ? bandPctText(G.avg) + ' e1RM on average' : plural(G.n, 'lifter') + ' compared',
+      pic: strip + lifts, foot: foot,
+      aria: 'Strength over 4 weeks: ' + G.up + ' of ' + G.n + ' lifters up, ' + G.flat + ' flat, ' + G.down + ' down' + (G.avg != null ? ', ' + bandPctText(G.avg) + ' on average' : '') + '. Squat ' + bandPctText(G.lifts.squat) + ', bench ' + bandPctText(G.lifts.bench) + ', deadlift ' + bandPctText(G.lifts.deadlift) + '. Show everyone' });
+  }
+  function bandEffortHtml(E) {
+    if (!E) return bandTile({ k: 'effort', title: 'Effort', win: '7 days', none: ['No RPE logged yet', 'Each set lands here against the RPE you wrote.'] });
+    var foot = E.hot.length ? '<span class="ov-bt-lab k-low">Harder:</span> ' + bandNames(E.hot.map(function (h) { return { athlete: { id: h.id, name: h.name } }; })) : 'Nobody harder than written';
+    return bandTile({ k: 'effort', title: 'Effort', win: '7 days', go: 'data-golist="check"', num: E.pct + '%', unit: 'as written', sub: E.on + ' of ' + plural(E.total, 'set') + ' with an RPE',
+      pic: bandBar([{ k: 'easy', n: E.easier, word: 'easier' }, { k: 'fine', n: E.on, word: 'as written' }, { k: 'low', n: E.harder, word: 'harder' }]), foot: foot,
+      aria: 'Effort over 7 days: ' + E.on + ' of ' + E.total + ' sets with an RPE felt as written (' + E.pct + '%), ' + E.easier + ' easier, ' + E.harder + ' harder' + (E.hot.length ? '. Harder than written: ' + E.hot.map(function (h) { return first(h.name); }).join(', ') : '') + '. Show who needs you' });
+  }
+  function bandMeetsHtml(G) {
+    if (!G) return bandTile({ k: 'meets', title: 'Meets', win: '8 weeks', none: ['No meets in 8 weeks', 'Plan one from a lifter’s page and it counts down here.'] });
+    var nx = G.next, d = nx.days;
+    var num = d <= 0 ? 'Today' : d === 1 ? 'Tomorrow' : String(d), unit = d <= 1 ? nx.name : (d === 1 ? 'day, ' : 'days, ') + nx.name;
+    var marks = G.meets.map(function (m, i) {
+      var tip = m.name + ', ' + (m.days <= 0 ? 'today' : m.days === 1 ? 'tomorrow' : 'in ' + m.days + ' days') + ': ' + m.rows.map(function (r) { return first(r.athlete.name); }).join(', ');
+      return '<i class="ov-mk' + (i === 0 ? ' is-next' : '') + (m.n > 1 ? ' is-many' : '') + '" style="--x:' + m.x.toFixed(4) + ';--r:' + m.lane + '" title="' + esc(tip) + '">' + (m.n > 1 ? m.n : '') + '</i>';
+    }).join('');
+    var ticks = G.ticks.map(function (x) { return '<i class="ov-mt-k" style="--x:' + x.toFixed(4) + '"></i>'; }).join('');
+    var end = addDays(todayIso(), G.span);
+    var pic = '<span class="ov-mtl"><i class="ov-mtl-ax"></i>' + ticks + marks + '</span><span class="ov-mtl-x"><span>Today</span><span>' + esc(dayMonth(end)) + '</span></span>';
+    return bandTile({ k: 'meets', title: 'Meets', win: '8 weeks', go: 'data-ov="meets"', num: num, unit: unit, sub: plural(G.count, 'meet') + ', ' + plural(G.lifters, 'lifter'),
+      pic: pic, foot: '<span class="ov-bt-lab k-meet">' + esc(d <= 0 ? 'Today:' : 'Next:') + '</span> ' + bandNames(nx.rows),
+      aria: 'Meets in the next 8 weeks: ' + plural(G.count, 'meet') + ', ' + plural(G.lifters, 'lifter') + '. Next: ' + nx.name + ' ' + daysText(d) + ', ' + nx.rows.map(function (r) { return first(r.athlete.name); }).join(', ') + '. Open Meets' });
+  }
+  /* ---------- the band's library (15 Dec 2026, second pass; the owner: "since there are so many good options, maybe let
+     them choose a couple they wanna see and hide the others"). Sixteen tiles in four groups, five on by default; the
+     coach picks 1 to 10 and their order in Customise. Every tile keeps the band's five lines. Its numbers come from
+     desk-day.js band* (pure, unit-tested) over the rows the rest of Overview reads; a roster that can't produce a tile's
+     data gets words, never a 0% or a picture of nothing. ---------- */
+  var BAND_GROUPS = ['Health', 'Training', 'Strength', 'Work and meets'];
+  var BAND_DEFAULT = ['health', 'week', 'stalled', 'prs', 'ending'];
+  var BAND_MAX = 10;
+  function bandQs(re) {
+    var s = typeof Store !== 'undefined' ? Store.get() : {}, me = typeof _dkUser === 'function' ? (_dkUser() || {}).id : null;
+    return (s.checkinQuestions || []).filter(function (q) { return q && q.active !== false && (!me || !q.coachId || q.coachId === me) && re.test(String(q.prompt || '')); });
+  }
+  function bandAnswers(qs) {
+    if (!qs.length) return null;
+    var ids = {}; qs.forEach(function (q) { ids[q.id] = 1; });
+    return ((typeof Store !== 'undefined' ? Store.get() : {}).checkinAnswers || []).filter(function (a) { return a && ids[a.questionId]; });
+  }
+  // What every tile reads, worked out once a paint and only when a tile asks for it.
+  function bandCtx(M, X) {
+    var DD = window.DeskDay, CA = window.CoachApp || null, t = todayIso(), memo = {};
+    var once = function (k, f) { if (!(k in memo)) { try { memo[k] = f(); } catch (e) { console.warn('band ' + k, e); memo[k] = null; } } return memo[k]; };
+    var datesOf = function (id) { return typeof logDateSet === 'function' ? logDateSet(id) : new Set(); };
+    var logsOf = function (id) { return typeof rosterLogsFor === 'function' ? rosterLogsFor(id) : []; };
+    var pinned = function (prog, iso) { return DD.pinsOn(prog, iso).length > 0; };
+    var s = typeof Store !== 'undefined' ? Store.get() : {};
+    var C = {
+      M: M, X: X, t: t,
+      health: function () { return X.D ? X.D.hl : null; },
+      week: function () { return X.D ? X.D.wk : null; },
+      updown: function () { return once('updown', function () {
+        var ts = CA && CA.caTeamStrength && typeof getE1RMMomentum === 'function' ? CA.caTeamStrength(M.rows.map(function (r) { return { id: r.athlete.id, name: r.athlete.name, m: getE1RMMomentum(r.athlete.id, 28) }; })) : null;
+        return DD.bandStrength(ts, M.rows); }); },
+      effort: function () { return once('effort', function () {
+        var since = addDays(t, -6), sets = [];
+        M.rows.forEach(function (r) { var prog = r.status && r.status.program; if (!prog || typeof programLoggedSets !== 'function') return;
+          programLoggedSets(prog).forEach(function (x) { if (x.date && x.date >= since && x.date <= t) sets.push({ id: r.athlete.id, name: r.athlete.name, set: x.set, date: x.date }); }); });
+        return DD.bandEffort(CA && CA.caEffortSplit ? CA.caEffortSplit(sets) : null); }); },
+      meets: function () { return once('meets', function () { return DD.bandMeets(X.T.meets.list, 56); }); },
+      readiness: function () { return once('readiness', function () {
+        var qs = bandQs(/feel|ready|readiness|energy|mood/i).filter(function (q) { return q.kind === 'scale'; });
+        return qs.length ? { asked: true, r: DD.bandReadiness(M.rows, { today: t, answers: bandAnswers(qs) }) } : { asked: false, r: null }; }); },
+      quiet: function () { return once('quiet', function () { return DD.bandQuiet(M.rows); }); },
+      sleep: function () { return once('sleep', function () {
+        var sq = bandQs(/sleep/i), tq = bandQs(/stress/i).filter(function (q) { return q.kind === 'scale'; });
+        var hours = sq.some(function (q) { return q.kind === 'number'; });
+        return DD.bandSleepStress(M.rows, { today: t, sleep: bandAnswers(sq.filter(function (q) { return hours ? q.kind === 'number' : q.kind === 'scale'; })), stress: bandAnswers(tq), sleepUnit: hours ? 'h' : '10' }); }); },
+      attendance: function () { return once('attendance', function () { return DD.bandAttendance(M.rows, { today: t, datesOf: datesOf, startOf: function (r) {
+        // Since they were coached here: their first logged day, or their block's start if earlier; with neither, the day they joined.
+        var ps = typeof programStartsOn === 'function' ? programStartsOn(r.status.program, t) : null, firstLog = null;
+        datesOf(r.athlete.id).forEach(function (d) { if (!firstLog || d < firstLog) firstLog = d; });
+        var st = [ps, firstLog].filter(Boolean).sort()[0];
+        if (st) return st;
+        var c = Number(r.athlete.createdAt);
+        return c > 0 ? new Date(c).toISOString().slice(0, 10) : t;
+      } }); }); },
+      sets: function () { return once('sets', function () { return DD.bandSets(M.rows, { today: t, logsOf: logsOf }); }); },
+      missed: function () { return once('missed', function () { return DD.bandMissedRow(M.rows, { today: t, datesOf: datesOf, pinned: pinned }); }); },
+      prs: function () { return once('prs', function () { return DD.bandPRs(M.rows, { today: t, logsOf: logsOf, isPR: typeof isPRForLog === 'function' ? isPRForLog : null }); }); },
+      stalled: function () { return once('stalled', function () {
+        return DD.bandStalled(M.rows, { seriesOf: function (id) { return CA && CA.caTotalSeries ? CA.caTotalSeries(logsOf(id), t, 12) : []; } }); }); },
+      waiting: function () { return once('waiting', function () { return DD.bandWaiting(M.open, { hours: function (it) { return waitHours(it.reason); } }); }); },
+      ending: function () { return once('ending', function () { return DD.bandEnding(M.rows, { today: t, endsOn: typeof programEndsOn === 'function' ? programEndsOn : null }); }); },
+      meetready: function () { return once('meetready', function () {
+        var goals = {}; (s.goals || []).forEach(function (g) { if (g && g.athleteId) goals[g.athleteId] = g; });
+        return DD.bandMeetReady(M.rows, { totalOf: function (r) { return totalOf(r); },
+          goalOf: function (r) { var g = goals[r.athlete.id]; if (!g) return null; if (Number(g.total) > 0) return Number(g.total); return Number(g.squat) > 0 && Number(g.bench) > 0 && Number(g.deadlift) > 0 ? Number(g.squat) + Number(g.bench) + Number(g.deadlift) : null; } }); }); }
+    };
+    return C;
+  }
+  // Short ranked bars: a row a lifter (their first name, the bar, the value in words), the longest bar the scale's top.
+  // items: [{ r, f: 0..1, text, tone }], up to `max` rows.
+  function bandRank(items, max) {
+    return '<span class="ov-rank" style="--rows:' + Math.min(max || 4, Math.max(1, items.length)) + '">' + items.slice(0, max || 4).map(function (x) {
+      return '<span class="ov-rk" title="' + esc(x.r.athlete.name + ': ' + x.text) + '"><span class="ov-rk-n">' + esc(first(x.r.athlete.name)) + '</span>' +
+        '<span class="ov-rk-t"><i class="' + (x.tone ? 't-' + x.tone : '') + (x.hollow ? ' is-hollow' : '') + '" style="--w:' + Math.max(0, Math.min(1, x.f)).toFixed(3) + '"></i></span><span class="ov-rk-v">' + esc(x.text) + '</span></span>';
+    }).join('') + '</span>';
+  }
+  function bandAllClear(words) { return '<span class="ov-clear">' + esc(words) + '</span>'; }
+  function daysWord(d) { return d <= 0 ? 'today' : d === 1 ? '1 day' : d + ' days'; }
+  var BAND_TILES = [
+    { id: 'health', group: 'Health', title: 'Roster health', what: 'Who is in pain, low or fine today, from check-ins and pain reports',
+      draw: function (C) { var H = C.health(); return H ? bandHealthHtml(H) : ''; } },
+    { id: 'readiness', group: 'Health', title: 'Readiness trend', what: 'How the roster says it feels, a point a day for 14 days',
+      need: function (C) { return C.readiness().asked ? '' : 'Needs a daily check-in question like “How do you feel today?”'; },
+      draw: function (C) {
+        var R = C.readiness(), x = R.r;
+        if (!R.asked) return bandTile({ k: 'readiness', title: 'Readiness', win: '14 days', none: ['No feel question yet', 'Ask “How do you feel today?” (1 to 10) in check-ins and it trends here.'], act: '<button type="button" class="ov-bt-a" data-dd="ci-setup">Set up check-ins</button>' });
+        if (!x) return bandTile({ k: 'readiness', title: 'Readiness', win: '14 days', none: ['No answers in 14 days', 'The line starts with the first answer.'] });
+        var W = 140, Hh = 44, pts = x.points.map(function (p, i) { return p.avg == null ? null : [i / 13 * W, Hh - (p.avg / 10) * Hh]; });
+        var path = '', on = false; pts.forEach(function (p) { if (!p) { on = false; return; } path += (on ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1) + ' '; on = true; });
+        var dots = pts.map(function (p) { return p ? '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="1.8"/>' : ''; }).join('');
+        var pic = '<svg class="ov-line" viewBox="-3 -3 ' + (W + 6) + ' ' + (Hh + 6) + '" preserveAspectRatio="none" aria-hidden="true"><line class="ov-line-g" x1="0" x2="' + W + '" y1="' + (Hh / 2) + '" y2="' + (Hh / 2) + '"/><path d="' + path + '"/>' + dots + '</svg>' +
+          '<span class="ov-mtl-x"><span>' + esc(dayMonth(x.points[0].iso)) + '</span><span>5 is the middle line</span><span>Today</span></span>';
+        var L = x.latest, B = x.before, diff = B ? r1n(L.avg - B.avg) : null;
+        return bandTile({ k: 'readiness', title: 'Readiness', win: '14 days', go: 'data-golist="need"', num: String(L.avg), unit: 'of 10, ' + (L.iso === C.t ? 'today' : whenText(L.iso, C.t)),
+          sub: diff == null ? plural(L.n, 'answer') : (diff === 0 ? 'Same as a week ago' : (diff > 0 ? 'Up ' : 'Down ') + Math.abs(diff) + ' on a week ago'), pic: pic,
+          foot: x.low.length ? '<span class="ov-bt-lab k-low">4 or less:</span> ' + bandNames(x.low) : 'Nobody at 4 or less',
+          aria: 'Readiness: the roster averages ' + L.avg + ' of 10 (' + plural(L.n, 'answer') + ')' + (diff != null ? ', ' + diff + ' on a week ago' : '') + '. Show who needs you' });
+      } },
+    { id: 'quiet', group: 'Health', title: 'Going quiet', what: 'Who hasn’t logged a set in 7 days or more',
+      draw: function (C) {
+        var Q = C.quiet(), max = Math.max(14, Math.max.apply(null, Q.list.map(function (x) { return x.days || 0; }).concat([0])));
+        return bandTile({ k: 'quiet', title: 'Going quiet', win: '7 days +', go: 'data-golist="quiet"', num: String(Q.list.length), unit: Q.list.length === 1 ? 'lifter quiet' : 'lifters quiet', sub: 'Of ' + plural(Q.n, 'lifter') + ', no set in 7 days',
+          pic: Q.list.length ? bandRank(Q.list.map(function (x) { return { r: x.r, f: x.days == null ? 1 : x.days / max, hollow: x.days == null, tone: 'warn', text: x.days == null ? 'never' : x.days + ' days' }; }), 4) : bandAllClear('Everyone has logged this week'),
+          foot: Q.list.length ? '<span class="ov-bt-lab k-low">Quiet:</span> ' + bandNames(Q.list) : 'Nobody quiet',
+          aria: plural(Q.list.length, 'lifter') + ' with no set in 7 days or more' + (Q.list.length ? ': ' + Q.list.map(function (x) { return first(x.r.athlete.name) + ' ' + (x.days == null ? 'never' : x.days + ' days'); }).join(', ') : '') + '. Show them on Lifters' });
+      } },
+    { id: 'sleep', group: 'Health', title: 'Sleep and stress', what: 'The roster’s sleep and stress from this week’s check-ins',
+      need: function (C) { var S = C.sleep(); return S.asked.sleep || S.asked.stress ? '' : 'Needs a sleep or stress question in check-ins'; },
+      draw: function (C) {
+        var S = C.sleep();
+        if (!S.asked.sleep && !S.asked.stress) return bandTile({ k: 'sleep', title: 'Sleep and stress', win: '7 days', none: ['No sleep or stress question', 'Ask them in check-ins and the week’s average shows here.'], act: '<button type="button" class="ov-bt-a" data-dd="ci-setup">Set up check-ins</button>' });
+        if (!S.sleep && !S.stress) return bandTile({ k: 'sleep', title: 'Sleep and stress', win: '7 days', none: ['No answers this week', 'The averages start with the first answer.'] });
+        var row = function (label, v, top, text, warn, none) {
+          return '<span class="ov-ss"><span class="ov-ss-k">' + label + '</span>' + (none ? '<span class="ov-ss-none">' + esc(none) + '</span>' :
+            '<span class="ov-rk-t"><i class="' + (warn ? 't-warn' : 't-ink') + '" style="--w:' + Math.max(0, Math.min(1, v / top)).toFixed(3) + '"></i></span><span class="ov-rk-v">' + esc(text) + '</span>') + '</span>';
+        };
+        var sl = S.sleep, st = S.stress, hrs = sl && sl.unit === 'h';
+        var pic = '<span class="ov-sss">' + row('Sleep', sl ? sl.avg : 0, hrs ? 10 : 10, sl ? sl.avg + (hrs ? ' h' : '/10') : '', sl && (hrs ? sl.avg < 7 : sl.avg <= 5), S.asked.sleep ? (sl ? '' : 'No answers') : 'Not asked') +
+          row('Stress', st ? st.avg : 0, 10, st ? st.avg + '/10' : '', st && st.avg >= 6, S.asked.stress ? (st ? '' : 'No answers') : 'Not asked') + '</span>';
+        var f = S.flagged.length;
+        return bandTile({ k: 'sleep', title: 'Sleep and stress', win: '7 days', go: 'data-golist="need"', num: String(f), unit: f === 1 ? 'lifter flagged' : 'lifters flagged',
+          sub: hrs ? 'Under 6 h sleep or stress 7+' : 'Sleep 3/10 or less, or stress 7+', pic: pic,
+          foot: f ? '<span class="ov-bt-lab k-low">Flagged:</span> ' + bandNames(S.flagged) : 'Nobody flagged',
+          aria: 'Sleep and stress this week: ' + (sl ? 'sleep averages ' + sl.avg + (hrs ? ' hours' : ' of 10') + ' (' + plural(sl.n, 'lifter') + ')' : 'no sleep answers') + ', ' + (st ? 'stress ' + st.avg + ' of 10' : 'stress not asked') + '. ' + plural(f, 'lifter') + ' flagged. Show who needs you' });
+      } },
+    { id: 'week', group: 'Training', title: 'Done vs due by day', what: 'Sessions done of those due so far this week, a column a day',
+      draw: function (C) { var W = C.week(); return W ? bandWeekHtml(W) : ''; } },
+    { id: 'attendance', group: 'Training', title: 'Lowest attendance', what: 'The five who trained least of what was planned, the last 4 weeks',
+      draw: function (C) {
+        var A = C.attendance();
+        if (!A.planned) return bandTile({ k: 'attendance', title: 'Attendance', win: '4 weeks', none: ['No blocks running', 'Each lifter’s sessions against their plan land here.'] });
+        var low = A.list.slice(0, 5);
+        return bandTile({ k: 'attendance', title: 'Attendance', win: '4 weeks', go: 'data-golist="need"', num: A.pct + '%', unit: 'trained', sub: A.done + ' of ' + A.planned + ' planned sessions',
+          pic: bandRank(low.map(function (x) { return { r: x.r, f: x.pct / 100, tone: x.pct < 75 ? 'warn' : 'ok', text: x.pct + '%' }; }), 5),
+          foot: '<span class="ov-bt-lab">Lowest:</span> ' + bandNames(low.filter(function (x) { return x.pct < 100; }).length ? low.filter(function (x) { return x.pct < 100; }) : low),
+          aria: 'Attendance over the 4 weeks before this one: ' + A.done + ' of ' + A.planned + ' planned sessions trained (' + A.pct + '%). Lowest: ' + low.map(function (x) { return first(x.r.athlete.name) + ' ' + x.pct + '%'; }).join(', ') + '. Show who needs you' });
+      } },
+    { id: 'sets', group: 'Training', title: 'Sets this week vs last', what: 'Hard sets (RPE 7 or more) per lift, against last week by the same day',
+      draw: function (C) {
+        var S = C.sets();
+        if (!S.total && !S.totalBefore) return bandTile({ k: 'sets', title: 'Hard sets', win: 'This week', none: ['No hard sets logged', 'Sets at RPE 7 or more land here, against last week.'] });
+        var max = Math.max(1, Math.max.apply(null, LIFTS.map(function (L) { return Math.max(S.now[L], S.before[L]); })));
+        var day = localDate(addDays(mondayOf(C.t), S.day), { weekday: 'long' });
+        var pic = '<span class="ov-sets">' + LIFTS.map(function (L) {
+          return '<span class="ov-st"><span class="ov-st-k" data-lift="' + L + '">' + LIFT[L] + '</span><span class="ov-st-b">' + (S.now[L] ? '<i class="is-now" data-lift="' + L + '" style="--w:' + (S.now[L] / max).toFixed(3) + '"></i>' : '<i class="is-zero"></i>') + (S.before[L] ? '<i class="is-was" style="--w:' + (S.before[L] / max).toFixed(3) + '"></i>' : '<i class="is-zero"></i>') + '</span><span class="ov-rk-v">' + S.now[L] + ' · ' + S.before[L] + '</span></span>';
+        }).join('') + '</span>';
+        var diff = S.total - S.totalBefore;
+        return bandTile({ k: 'sets', title: 'Hard sets', win: 'This week', num: String(S.total), unit: 'at RPE 7+ so far', sub: 'Last week by ' + day + ': ' + S.totalBefore, pic: pic,
+          foot: '<span class="ov-bt-lab">Grey:</span> last week',
+          aria: S.total + ' hard sets this week so far against ' + S.totalBefore + ' last week by ' + day + '. ' + LIFTS.map(function (L) { return LIFT[L] + ' ' + S.now[L] + ' against ' + S.before[L]; }).join(', ') + (diff ? '' : '') });
+      } },
+    { id: 'missed', group: 'Training', title: 'Missed in a row', what: 'Who skipped two or more planned sessions in a row',
+      draw: function (C) {
+        var R = C.missed().list, max = Math.max(4, Math.max.apply(null, R.map(function (x) { return x.n; }).concat([0])));
+        return bandTile({ k: 'missed', title: 'Missed in a row', win: '4 weeks', go: 'data-golist="need"', num: String(R.length), unit: R.length === 1 ? 'lifter' : 'lifters', sub: '2 or more planned in a row',
+          pic: R.length ? bandRank(R.map(function (x) { return { r: x.r, f: x.n / max, tone: 'warn', text: x.n + ' in a row' }; }), 4) : bandAllClear('Nobody has missed two in a row'),
+          foot: R.length ? '<span class="ov-bt-lab k-low">Missed:</span> ' + bandNames(R) : 'Nobody',
+          aria: plural(R.length, 'lifter') + ' missed two or more planned sessions in a row' + (R.length ? ': ' + R.map(function (x) { return first(x.r.athlete.name) + ' ' + x.n; }).join(', ') : '') + '. Planned days are the ones pinned to a date or the weekday they usually train. Show who needs you' });
+      } },
+    { id: 'prs', group: 'Strength', title: 'PRs this month', what: 'How many PRs this month, by lift, and the latest',
+      draw: function (C) {
+        var P = C.prs(), month = localDate(P.month, { month: 'long' });
+        if (!P.n) return bandTile({ k: 'prs', title: 'PRs', win: month, none: ['No PRs yet this month', 'Each PR on squat, bench or deadlift counts here.'] });
+        var L = P.latest;
+        return bandTile({ k: 'prs', title: 'PRs', win: month, go: 'data-golist="wins"', num: String(P.n), unit: P.n === 1 ? 'PR' : 'PRs', sub: 'By ' + plural(P.lifters, 'lifter') + ', one a lift a day',
+          pic: bandBar(LIFTS.map(function (k) { return { k: k, n: P.by[k], word: k }; })),
+          foot: '<span class="ov-bt-lab">Latest:</span> <button type="button" class="ov-nb" data-dd-open="' + esc(L.r.athlete.id) + '">' + esc(first(L.r.athlete.name)) + '</button>, <span data-lift="' + L.lift + '">' + esc(LIFT[L.lift].toLowerCase()) + '</span> ' + esc(wt(L.weight) + (L.reps ? ' × ' + L.reps : '')),
+          aria: P.n + ' PRs this month by ' + plural(P.lifters, 'lifter') + ': squat ' + P.by.squat + ', bench ' + P.by.bench + ', deadlift ' + P.by.deadlift + '. Latest: ' + L.r.athlete.name + ', ' + LIFT[L.lift] + ' ' + wt(L.weight) + ' ' + unit() + '. Show the wins on Lifters' });
+      } },
+    { id: 'stalled', group: 'Strength', title: 'Stalled', what: 'Whose total e1RM hasn’t risen in 4 weeks or more',
+      draw: function (C) {
+        var S = C.stalled();
+        if (!S.n) return bandTile({ k: 'stalled', title: 'Stalled', win: '4 weeks +', none: ['Not enough weeks yet', 'Each lifter needs 5 weeks of logs on all three lifts.'] });
+        var max = Math.max(8, Math.max.apply(null, S.list.map(function (x) { return x.weeks; }).concat([0])));
+        return bandTile({ k: 'stalled', title: 'Stalled', win: '4 weeks +', go: 'data-golist="need"', num: String(S.list.length), unit: 'of ' + S.n + ' stalled', sub: 'Total flat 4 weeks or more',
+          pic: S.list.length ? bandRank(S.list.map(function (x) { return { r: x.r, f: x.weeks / max, tone: 'warn', text: x.weeks + ' weeks' }; }), 4) : bandAllClear('Every total rose in the last 4 weeks'),
+          foot: S.list.length ? '<span class="ov-bt-lab k-low">Stalled:</span> ' + bandNames(S.list) : 'Nobody stalled',
+          aria: S.list.length + ' of ' + S.n + ' lifters with no rise in total e1RM for 4 weeks or more' + (S.list.length ? ': ' + S.list.map(function (x) { return first(x.r.athlete.name) + ' ' + x.weeks + ' weeks'; }).join(', ') : '') + '. Show who needs you' });
+      } },
+    { id: 'updown', group: 'Strength', title: 'Who is up or down', what: 'Each lifter’s 4-week e1RM change as a dot, and each lift',
+      draw: function (C) { return bandStrengthHtml(C.updown()); } },
+    { id: 'effort', group: 'Strength', title: 'Effort vs written', what: 'Sets easier, as written or harder than the RPE you wrote, 7 days',
+      draw: function (C) { return bandEffortHtml(C.effort()); } },
+    { id: 'waiting', group: 'Work and meets', title: 'Waiting on you', what: 'Messages, session notes and form checks you owe an answer, and the oldest',
+      draw: function (C) {
+        var Wt = C.waiting();
+        var words = { message: 'message', note: 'note', formcheck: 'form check' };
+        var age = Wt.oldest ? (Wt.oldest.hours >= 48 ? Math.round(Wt.oldest.hours / 24) + ' days' : Wt.oldest.hours >= 24 ? '1 day' : Wt.oldest.hours ? Wt.oldest.hours + ' h' : 'today') : '';
+        return bandTile({ k: 'waiting', title: 'Waiting on you', win: 'Now', go: 'data-tab="answer"', num: String(Wt.total), unit: Wt.total === 1 ? 'answer owed' : 'answers owed', sub: Wt.total ? 'Oldest: ' + first(Wt.oldest.r.athlete.name) + ', ' + age : 'Nothing waiting',
+          pic: Wt.total ? bandBar(Wt.parts.map(function (p) { return { k: 'w-' + p.k, n: p.n, word: words[p.k] + (p.n === 1 ? '' : 's') }; })) : bandAllClear('All answered'),
+          foot: Wt.total ? '<span class="ov-bt-lab">Owed:</span> ' + bandNames(Wt.who) : 'Nobody waiting',
+          aria: Wt.total + ' answers owed: ' + Wt.parts.map(function (p) { return p.n + ' ' + words[p.k]; }).join(', ') + (Wt.oldest ? '. Oldest ' + age + ', ' + Wt.oldest.r.athlete.name : '') + '. Show them in Needs you' });
+      } },
+    { id: 'ending', group: 'Work and meets', title: 'Programs running out', what: 'Blocks that end in the next 7 days, soonest first',
+      draw: function (C) {
+        var E = C.ending().list;
+        return bandTile({ k: 'ending', title: 'Running out', win: '7 days', go: 'data-golist="need"', num: String(E.length), unit: E.length === 1 ? 'block ends' : 'blocks end', sub: 'Next block to write',
+          pic: E.length ? bandRank(E.map(function (x) { return { r: x.r, f: (7 - x.days) / 7, tone: x.days <= 2 ? 'warn' : 'ink', text: x.days <= 0 ? 'today' : 'in ' + daysWord(x.days) }; }), 4) : bandAllClear('No block ends this week'),
+          foot: E.length ? '<span class="ov-bt-lab">Write for:</span> ' + bandNames(E) : 'Nothing to write yet',
+          aria: plural(E.length, 'block') + ' ending in the next 7 days' + (E.length ? ': ' + E.map(function (x) { return first(x.r.athlete.name) + ' ' + (x.days <= 0 ? 'today' : 'in ' + daysWord(x.days)); }).join(', ') : '') + '. Show who needs you' });
+      } },
+    { id: 'meets', group: 'Work and meets', title: 'Meets timeline', what: 'Every meet in the next 8 weeks on one line, the next one named',
+      draw: function (C) { return bandMeetsHtml(C.meets()); } },
+    { id: 'meetready', group: 'Work and meets', title: 'Meet readiness', what: 'Each lifter with a meet coming: their estimated total against their goal total',
+      draw: function (C) {
+        var R = C.meetready();
+        if (!R.n) return bandTile({ k: 'meetready', title: 'Meet readiness', win: '12 weeks', none: [R.noGoal.length ? plural(R.noGoal.length, 'lifter') + ' with a meet, no goal total' : 'No meets in 12 weeks', R.noGoal.length ? 'Set a goal total on their page to see how close they are.' : 'Plan a meet and set a goal total on a lifter’s page.'] });
+        return bandTile({ k: 'meetready', title: 'Meet readiness', win: '12 weeks', go: 'data-golist="meet"', num: String(R.atGoal), unit: 'of ' + R.n + ' at their goal', sub: R.noGoal.length ? R.noGoal.length + ' more with a meet, no goal' : 'Estimated total against goal',
+          pic: bandRank(R.list.map(function (x) { return { r: x.r, f: Math.min(1, x.now / x.goal), tone: x.now >= x.goal ? 'ok' : 'ink', text: Math.round(kgShow(x.now)) + ' / ' + Math.round(kgShow(x.goal)) }; }), 4),
+          foot: '<span class="ov-bt-lab">Furthest:</span> ' + bandNames(R.list),
+          aria: R.atGoal + ' of ' + R.n + ' lifters with a meet in 12 weeks are at their goal total: ' + R.list.map(function (x) { return first(x.r.athlete.name) + ' ' + Math.round(kgShow(x.now)) + ' of ' + Math.round(kgShow(x.goal)) + ' ' + unit(); }).join(', ') + '. Show them on Lifters' });
+      } }
+  ];
+  function r1n(v) { return Math.round(Number(v) * 10) / 10; }
+  function bandTileById(id) { for (var i = 0; i < BAND_TILES.length; i++) if (BAND_TILES[i].id === id) return BAND_TILES[i]; return null; }
+  // The coach's choice: on this browser, per coach (the demo has its own). Unknown ids drop; 1 to 10 kept.
+  function bandKey() { var me = typeof _dkUser === 'function' ? _dkUser() : null; return 'powa-ov-tiles:' + (window._demoMode ? 'demo' : (me && me.id) || 'x'); }
+  function bandCleanList(list) {
+    var seen = {}, out = [];
+    (Array.isArray(list) ? list : []).forEach(function (id) { if (typeof id === 'string' && bandTileById(id) && !seen[id] && out.length < BAND_MAX) { seen[id] = 1; out.push(id); } });
+    return out.length ? out : BAND_DEFAULT.slice();
+  }
+  function bandChosen() { var v = null; try { v = JSON.parse(localStorage.getItem(bandKey()) || 'null'); } catch (e) { v = null; } return bandCleanList(v); }
+  function bandSave(list) { try { if (!list) localStorage.removeItem(bandKey()); else localStorage.setItem(bandKey(), JSON.stringify(bandCleanList(list))); } catch (e) {} }
+  function ovBandHtml(C) {
+    if (!C) return '';
+    var ids = bandChosen(), n = ids.length;
+    var tiles = ids.map(function (id) { var T = bandTileById(id); return T ? T.draw(C).replace('<div class="ov-bt ', '<div data-tile="' + id + '" class="ov-bt ') : ''; }).join('');
+    return '<div class="ov-band ov-card n-' + n + '" style="--cols:' + Math.min(5, n) + '" role="region" aria-label="Your team at a glance">' + tiles + '</div>';
+  }
+  // Customise: every tile by group, a line on what it answers, a switch; the ones on, in their order, first (up and down,
+  // or drag). 1 to 10. Each change shows on the band behind at once and is kept on this browser.
+  function bandOpenChooser(host, opener) {
+    var old = document.querySelector('.ov-veil');
+    if (old) old.remove();
+    var C = host && host._ovC;
+    var veil = node('div', { class: 'ov-veil' });
+    var box = node('div', { class: 'ov-chooser', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ovChH' });
+    veil.appendChild(box);
+    var paint = function (focusSel) {
+      var on = bandChosen(), isOn = {}; on.forEach(function (id) { isOn[id] = 1; });
+      var line = function (T, i) {
+        var need = T.need && C ? T.need(C) : '';
+        var chosen = !!isOn[T.id], full = !chosen && on.length >= BAND_MAX, last = chosen && on.length <= 1;
+        return '<li class="ov-ch' + (chosen ? ' is-on' : '') + '" data-id="' + T.id + '"' + (chosen ? ' draggable="true"' : '') + '>' +
+          (chosen ? '<span class="ov-ch-grip" aria-hidden="true">' + ic('blocks', 2) + '</span>' : '') +
+          '<label class="ov-ch-l"><input type="checkbox" class="ov-ch-sw" data-ch="toggle" data-id="' + T.id + '"' + (chosen ? ' checked' : '') + (full || last ? ' disabled' : '') + ' aria-describedby="ovChW-' + T.id + '">' +
+          '<span class="ov-ch-w"><b>' + esc(T.title) + '</b><span id="ovChW-' + T.id + '">' + esc(T.what) + (need ? '. <em>' + esc(need) + '</em>' : '') + '</span></span></label>' +
+          (chosen ? '<span class="ov-ch-mv"><button type="button" class="ov-ch-b" data-ch="up" data-id="' + T.id + '" aria-label="' + esc('Move ' + T.title + ' left') + '"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+            '<button type="button" class="ov-ch-b" data-ch="down" data-id="' + T.id + '" aria-label="' + esc('Move ' + T.title + ' right') + '"' + (i === on.length - 1 ? ' disabled' : '') + '>↓</button></span>' : '') + '</li>';
+      };
+      var mine = '<ol class="ov-ch-list is-on" aria-label="On the band, in order">' + on.map(function (id, i) { return line(bandTileById(id), i); }).join('') + '</ol>';
+      var rest = BAND_GROUPS.map(function (g) {
+        var ts = BAND_TILES.filter(function (T) { return T.group === g && !isOn[T.id]; });
+        return ts.length ? '<h3 class="ov-ch-g">' + esc(g) + '</h3>' + (on.length >= BAND_MAX && g === BAND_GROUPS.filter(function (g2) { return BAND_TILES.some(function (T) { return T.group === g2 && !isOn[T.id]; }); })[0] ? '<p class="ov-ch-full">Ten are on. Switch one off to add another.</p>' : '') + '<ul class="ov-ch-list">' + ts.map(function (T) { return line(T, -1); }).join('') + '</ul>' : '';
+      }).join('');
+      box.innerHTML = '<div class="ov-ch-head"><h2 id="ovChH">Customise the band</h2><p>Pick 1 to 10. Five fit a row, more wrap to a second. Kept on this browser.</p></div>' +
+        '<div class="ov-ch-body"><h3 class="ov-ch-g">On the band · ' + on.length + ' of ' + BAND_MAX + '</h3>' + mine + rest + '</div>' +
+        '<div class="ov-ch-foot"><button type="button" class="dk-btn ov-sbtn" data-ch="reset">Reset to default</button><button type="button" class="dk-btn ov-sbtn" data-ch="done">Done</button></div>';
+      var f = focusSel ? box.querySelector(focusSel) : null;
+      if (f && !f.disabled) f.focus(); else if (focusSel) { var any = box.querySelector('[data-ch="done"]'); if (any) any.focus(); }
+    };
+    var apply = function (list, focusSel) { bandSave(list); if (host && host._clToday) renderToday(host, { reuse: true }); paint(focusSel); };
+    var close = function () { veil.remove(); document.removeEventListener('keydown', onKey, true); var o = opener && document.contains(opener) ? opener : document.querySelector('[data-ov="customise"]'); if (o) o.focus(); };
+    var onKey = function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
+      if (e.key === 'Tab') {
+        var f = [].slice.call(box.querySelectorAll('button:not([disabled]), input:not([disabled])'));
+        if (!f.length) return;
+        if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+        else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+      }
+    };
+    box.addEventListener('change', function (e) {
+      var t = e.target;
+      if (!t || t.getAttribute('data-ch') !== 'toggle') return;
+      var id = t.getAttribute('data-id'), on = bandChosen();
+      if (t.checked) { if (on.length < BAND_MAX && on.indexOf(id) < 0) on.push(id); }
+      else if (on.length > 1) on = on.filter(function (x) { return x !== id; });
+      apply(on, '.ov-ch-sw[data-id="' + id + '"]');
+    });
+    box.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-ch]');
+      if (!b || b.tagName === 'INPUT') return;
+      var k = b.getAttribute('data-ch'), id = b.getAttribute('data-id'), on = bandChosen(), i = on.indexOf(id);
+      if (k === 'done') { close(); return; }
+      if (k === 'reset') { apply(null, '[data-ch="reset"]'); return; }
+      if ((k === 'up' && i > 0) || (k === 'down' && i >= 0 && i < on.length - 1)) {
+        var j = k === 'up' ? i - 1 : i + 1; on.splice(j, 0, on.splice(i, 1)[0]);
+        apply(on, '.ov-ch-b[data-ch="' + k + '"][data-id="' + id + '"]');
+      }
+    });
+    veil.addEventListener('mousedown', function (e) { if (e.target === veil) close(); });
+    // Drag a tile that is on to a new place among the ones on.
+    var dragId = null;
+    box.addEventListener('dragstart', function (e) { var li = e.target.closest && e.target.closest('.ov-ch.is-on'); if (!li) return; dragId = li.getAttribute('data-id'); li.classList.add('is-drag'); try { e.dataTransfer.setData('text/plain', dragId); e.dataTransfer.effectAllowed = 'move'; } catch (x) {} });
+    box.addEventListener('dragover', function (e) { if (dragId && e.target.closest && e.target.closest('.ov-ch.is-on')) e.preventDefault(); });
+    box.addEventListener('drop', function (e) {
+      var li = e.target.closest && e.target.closest('.ov-ch.is-on');
+      if (!dragId || !li) return;
+      e.preventDefault();
+      var on = bandChosen(), from = on.indexOf(dragId), to = on.indexOf(li.getAttribute('data-id'));
+      if (from >= 0 && to >= 0 && from !== to) { on.splice(to, 0, on.splice(from, 1)[0]); apply(on); }
+      dragId = null;
+    });
+    box.addEventListener('dragend', function () { dragId = null; var d = box.querySelector('.is-drag'); if (d) d.classList.remove('is-drag'); });
+    document.addEventListener('keydown', onKey, true);
+    document.body.appendChild(veil);
+    paint('.ov-ch-sw');
+  }
+  // The business line: what the packages bring in, who's overdue, who wants in, the seats (lifters and unused invites,
+  // said apart so "21 of 25 seats" and "20 lifters" never read as two different rosters).
+  function ovBiz(X, n) {
+    var inv = 0;
+    try { var me = typeof _dkUser === 'function' ? _dkUser() : null; if (me && typeof getPendingInviteCount === 'function') inv = getPendingInviteCount(me.id); } catch (e) { inv = 0; }
+    return (X.biz || []).map(function (p) { return p.key === 'seats' && inv > 0 ? { key: p.key, text: p.text + ' (' + plural(n, 'lifter') + ', ' + plural(inv, 'invite') + ')' } : p; });
   }
   function renderToday(host, opts) {
     var M = model({ reuse: !!(opts && opts.reuse) });
     var firstPaint = !host._clToday;
     host._clToday = true;
-    var urgent = M.open.filter(function (it) { return it.tier <= 1; });
-    var doFirst = urgent.slice(0, 3);
-    var rest = M.open.filter(function (it) { return doFirst.indexOf(it) < 0; });
+    host.classList.remove('is-setup');
     var X = teamModel(M);
-    X.doFirst = doFirst;
+    X.doFirst = [];
     // The day's desk (desk-day.js): Training today, This week, Wins, Check-ins, the form checks waiting. The laptop only.
     var D = null;
     if (window.DeskDay && isDeskNow()) { try { D = DeskDay.todayData(M.rows); } catch (e) { console.warn('DeskDay', e); D = null; } }
@@ -1595,27 +2216,27 @@
     var total = M.jobs.length, pct = total ? Math.round(M.done / total * 100) : 0;
     var rz = function (i) { return firstPaint ? ' rise" style="--i:' + i : ''; };
     var date = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-    var html = '<div class="ch-home cl-root cl-today">' +
-      '<header class="cl-thead' + rz(0) + '"><div><h1 class="cl-h1x">Today</h1><p class="cl-sub">' + esc(date) + ' · ' + plural(M.rows.length, 'lifter') + (M.live.length ? ' · <b class="t-live">' + M.live.length + ' under the bar</b>' : '') + (D ? DeskDay.formChecksBit(D.fc) : '') + (window.ClientsUI ? ClientsUI.todayBit() : '') + '</p></div>' +
-        (total ? '<div class="cl-prog"><span><b>' + (total - M.done) + '</b> to do this week' + (M.done ? ' · <b>' + M.done + '</b> done' : '') + '</span>' + (M.done ? '<span class="cl-pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></span>' : '') + '</div>' : '') + '</header>';
-    // One count on Today: the rail, the header and Do first + Also on your list all add up to the same jobs.
-    html += '<div class="cl-sh' + rz(1) + '"><h2>Do first</h2></div>';
-    html += doFirst.length ? '<div class="cl-do' + rz(2) + '">' + doFirst.map(function (it, i) { return jobHtml(it, { big: true, red: i === 0 }); }).join('') + '</div>'
-      : '<div class="cl-calm' + rz(2) + '"><span class="cl-tic">' + ic('check') + '</span><span><b>Nothing urgent.</b> ' + (M.open.length ? 'The rest is below, by job.' : 'Everyone is on plan.') + '</span></div>';
-    // Your list comes straight after Do first (WIDE-C03, 9 Dec): the coach's jobs in their order (pain, a meet soon,
-    // over what was written, check-ins, messages) are on the first screen at 1440x900 and 1280x720; the day's desk and
-    // Your team's charts follow it, kept whole (the owner's four charts as one grid, 30 Oct), one scroll down.
-    if (rest.length || M.done) html += '<div class="cl-yl' + rz(3) + '" id="clYourList">' + yourListHtml(M, rest) + '</div>';
+    // Past three lifters the band sits on top (the five numbers, said once); one to three keep a line per lifter below.
+    var B = M.rows.length > 3 && D && window.DeskDay && DeskDay.bandStrength ? bandCtx(M, X) : null;
+    host._ovC = B;
+    var ends = B ? (window.CoachReportUI ? CoachReportUI.entryHtml() : '') + (window.WeeklyNote ? WeeklyNote.todayEntryHtml(M.rows) : '') +
+      '<button type="button" class="cl-quiet ov-cust" data-ov="customise" aria-haspopup="dialog">Customise</button>' : '';
+    var html = '<div class="ch-home cl-root cl-today ov' + (B ? ' has-band' : '') + '">' +
+      '<header class="cl-thead ov-head' + rz(0) + '"><div><h1 class="cl-h1x">Overview</h1><p class="cl-sub">' + esc(date) + ' · ' + plural(M.rows.length, 'lifter') + (M.live.length ? ' · <b class="t-live">' + M.live.length + ' lifting now</b>' : '') + (D ? DeskDay.formChecksBit(D.fc) : '') + (window.ClientsUI ? ClientsUI.todayBit() : '') + '</p></div>' +
+        (total || ends ? '<div class="ov-head-end">' + (total ? '<div class="cl-prog ov-prog"><span><b>' + (total - M.done) + '</b> to do this week' + (M.done ? ' · <b>' + M.done + '</b> done' : '') + '</span>' + (M.done ? '<span class="cl-pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></span>' : '') + '</div>' : '') +
+          (ends ? '<div class="ov-ends">' + ends + '</div>' : '') + '</div>' : '') + '</header>';
+    if (B) html += '<div class="ov-bandw' + rz(1) + '">' + ovBandHtml(B) + '</div>';
+    html += '<div class="ov-top"><div class="ov-col ov-need cl-yl' + rz(1) + '" id="clYourList" aria-labelledby="ovNeedH">' + yourListHtml(M) + '</div>' +
+      '<aside class="ov-col ov-aside' + rz(2) + '" aria-label="Today">' + ovSideHtml(M, D) + '</aside></div>';
     html += PN_SPOT;
-    // Training today, This week and the week's wins (desk-day.js): after the notify card's spot, before Your team.
-    if (D) html += '<div class="dd-day' + rz(4) + '">' + DeskDay.trainingTodayHtml(D.tt) + DeskDay.agendaHtml(D.ag) + DeskDay.winsHtml(D.wins, { sent: DeskDay.sent() }) + '</div>';
-    // Your team (its header carries this week's quiet ways on: last week's report, coach-report-ui.js, and the week's
-    // notes, weekly-note.js). The wrapper keeps .cl-pweek: the notify card's spot sits between the jobs and it.
-    html += '<div class="cl-pweek cl-team' + rz(4) + '">' + teamHtml(M, X) + '</div>';
+    if (!B) html += '<div class="cl-pweek cl-team ov-team' + rz(3) + '">' + ovTeamHtml(M, X) + '</div>';
+    if (D) html += '<div class="dd-day ov-below' + rz(4) + '">' + DeskDay.agendaHtml(D.ag) + DeskDay.winsHtml(D.wins, { sent: DeskDay.sent() }) + '</div>';
+    if (M.rows.length > 3) html += '<div class="ov-season' + rz(4) + '">' + seasonCardHtml(X.season, M.rows.length, X.T.meets) + '</div>';
+    html += bizHtml(ovBiz(X, M.rows.length));
     html += '</div>';
     host.innerHTML = html;
     placeNotify(host, M.rows.length);
-    host._clM = M; host._clRest = rest; host._ddT = D; host._ddWins = D ? D.wins : null;
+    host._clM = M; host._clRest = M.open; host._ddT = D; host._ddWins = D ? D.wins : null;
     if (!host._clWired) { host._clWired = true; wire(host, { today: true }); }
     paint(host);
     host.querySelectorAll('.rise').forEach(function (n) { n.addEventListener('animationend', function () { n.classList.remove('rise'); }, { once: true }); });
@@ -2602,6 +3223,19 @@
       if ((b = t.closest('[data-newl]'))) { e.preventDefault(); if (typeof openNewLifters === 'function') openNewLifters(); return; }
       if ((b = t.closest('[data-pick]'))) { e.preventDefault(); var pk0 = b.getAttribute('data-pick'); if (o.desk) select(pk0); else open(pk0); return; }
       if ((b = t.closest('[data-next]'))) { e.preventDefault(); select(b.getAttribute('data-next'), { key: false }); return; }
+      // Overview's own buttons: the invite link in place, Getting started, Open Messages.
+      if (o.today && (b = t.closest('[data-ov]'))) {
+        e.preventDefault();
+        var ok = b.getAttribute('data-ov');
+        if (ok === 'messages') { if (typeof deskGo === 'function') deskGo('messages'); }
+        else if (ok === 'meets') { if (typeof deskGo === 'function') deskGo('meets'); }
+        else if (ok === 'customise') bandOpenChooser(host, b);
+        else if (ok === 'invite') { if (typeof openInviteModal === 'function') openInviteModal(); }
+        else if (ok === 'copy' || ok === 'qr') ovInvite(host, ok);
+        else if (ok === 'step') ovStep(host, b.getAttribute('data-i'));
+        else if (ok === 'gs-more') ovGsMore(b);
+        return;
+      }
       if ((b = t.closest('[data-biz]'))) { e.preventDefault(); bizGo(b.getAttribute('data-biz')); return; }
       if ((b = t.closest('[data-season-all]'))) { e.preventDefault(); openSeason(); return; }
       if ((b = t.closest('[data-ylmore]'))) { e.preventDefault(); S.ylAll = true; paintYourList(host); return; }
@@ -2719,7 +3353,7 @@
   }
 
   window.CoachLifters = { blockChanges: blockChanges, model: model, renderToday: renderToday, renderDesk: renderDesk, repaintSide: repaintSide, renderPhone: renderPhone, renderPane: renderPane, open: open, select: select, refresh: refresh, offDesk: offDesk, openCount: openCount,
-    teamTilesHtml: teamTilesHtml, paint: paint,
+    teamTilesHtml: teamTilesHtml, paint: paint, renderFirstRun: renderFirstRun, liftWords: liftWords,
     // for the iPhone app's screens (coach-app.js): a job's fix and running it, a message, a lifter's data and charts
     fixForJob: fixForJob, shortLabel: shortLabel, runFix: run, message: message, clLifter: clLifter, chartsHtml: chartsHtml, rowOf: rowOf, selected: function () { return S.sel; },
     clRing: clRing, clTier: clTier, clJobs: clJobs, clTopJob: clTopJob, clTeam: clTeam, clWeeks: clWeeks, clEffort: clEffort, clBw: clBw,

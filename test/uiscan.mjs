@@ -473,9 +473,16 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-coach-board-fix' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: BOARD_FIX });
 const TODAY_AT = (sel) => "deskGo('today'); new Promise((r) => setTimeout(() => { const h = document.getElementById('deskToday'), n = document.querySelector('" + sel + "'); h.scrollTop = n.getBoundingClientRect().top - h.getBoundingClientRect().top + h.scrollTop - 16; r(true); }, 500))";
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
-  { name: 'w-coach-today-team' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.cl-team') },
+  { name: 'w-coach-today-team' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.ov-band') },
   { name: 'w-coach-today-season' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.cl-c-season') },
   { name: 'w-coach-today-list' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.cl-yl') },
+  // Overview (14 Dec): the week below the strip, 1280x720, a new coach after Copy link (the link and the QR in place), a
+  // roster of three (a line per lifter), and the narrowest desk.
+  { name: 'w-coach-overview-week' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.ov-below') },
+  { name: 'w-coach-overview-1280' + suf, page: C, mode: 'web', w: 1280, h: 720, theme, deskTheme: true, eval: "deskGo('today')" },
+  { name: 'w-coach-overview-1100' + suf, page: C, mode: 'web', w: 1100, h: 760, theme, deskTheme: true, eval: "deskGo('today')" },
+  { name: 'w-coach-overview-fresh-link' + suf, page: F, mode: 'web', theme, deskTheme: true, eval: "deskGo('today'); setTimeout(() => { document.querySelector('.ov-inv [data-ov=\"copy\"]').click(); setTimeout(() => document.querySelector('.ov-inv [data-ov=\"qr\"]').click(), 200); }, 300)" },
+  { name: 'w-coach-overview-few' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "Store.update(s => { s.athletes = s.athletes.slice(0, 3); s.invites = []; }); deskGo('roster'); deskGo('today')" },
   { name: 'w-coach-lifters' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "deskGo('roster')" },
   // The session as a table (dkOpenSession, 13 Dec) at 1440, 1280 and 1100; a day not logged; the comment open.
   { name: 'w-coach-session' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "openAthletePage('demo-a3'); setTimeout(() => dkOpenSession('demo-a3', { date: sessionListFor('demo-a3').done.find(x => /Squat/.test(x.title)).date }), 600)" },
@@ -495,10 +502,10 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
 const PAGE_AT = (id, sel, view) => "deskGo('roster'" + (view ? ", { view: '" + view + "' }" : '') + "); new Promise((r) => setTimeout(() => { CoachLifters.select('" + id + "'); setTimeout(() => { const pg = document.getElementById('clPage'), n = document.querySelector('" + sel + "'); if (pg && n) pg.scrollTop = n.offsetTop - 24; r(true); }, 300); }, 400))";
 const PICK3 = "deskGo('roster'); new Promise((r) => setTimeout(() => { const rows = document.querySelectorAll('.cl-desk .cl-row'); [1, 2, 3].forEach((i) => rows[i].querySelector('.cl-pick').dispatchEvent(new MouseEvent('click', { bubbles: true }))); r(true); }, 500))";
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
-  { name: 'w-coach-today-training' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.dd-tt') },
+  { name: 'w-coach-today-training' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.ov-day') },
   { name: 'w-coach-today-week' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.dd-ag') },
   { name: 'w-coach-today-wins' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.dd-wins') },
-  { name: 'w-coach-today-checkins' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.cl-c-checkins') },
+  { name: 'w-coach-today-checkins' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TODAY_AT('.ov-band [data-tile="health"]') },   // 15 Dec: check-ins live in the band's Roster health
   { name: 'w-coach-lifter-week' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: PAGE_AT('demo-a1', '.dd-wk') },
   { name: 'w-coach-lifter-meet' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: PAGE_AT('demo-a1', '.dd-mp') },
   { name: 'w-coach-lifter-ready' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: PAGE_AT('demo-a2', '.dd-rdc', 'pain') },
@@ -508,7 +515,7 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-coach-lifters-picked' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: PICK3 });
 // …at a smaller laptop (1280 x 720) and the folded rail at 1100 x 800: the same blocks, composed for the width.
 for (const [w, h, sz] of [[1280, 720, '-1280'], [1100, 800, '-1100']]) screens.push(
-  { name: 'w-coach-today-training' + sz, page: C, mode: 'web', w, h, deskTheme: true, eval: TODAY_AT('.dd-tt') },
+  { name: 'w-coach-today-training' + sz, page: C, mode: 'web', w, h, deskTheme: true, eval: TODAY_AT('.ov-day') },
   { name: 'w-coach-today-week' + sz, page: C, mode: 'web', w, h, deskTheme: true, eval: TODAY_AT('.dd-ag') },
   { name: 'w-coach-today-wins' + sz, page: C, mode: 'web', w, h, deskTheme: true, eval: TODAY_AT('.dd-wins') },
   { name: 'w-coach-lifter-week' + sz, page: C, mode: 'web', w, h, deskTheme: true, eval: PAGE_AT('demo-a1', '.dd-wk') },

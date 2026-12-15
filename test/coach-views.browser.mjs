@@ -93,7 +93,8 @@ for (const theme of ['dark', 'light']) {
 {
   const p = await page('coach.html?demo=1', { phone: true });
   // A day not lifted yet; a lifter's own words escaped.
-  await p.evaluate(() => { Store.update(st => { st.sessionNotes.push({ id: 'x-note', athleteId: 'demo-a1', date: Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks[0].days[0].exercises[0].sets[0].completedAt, note: '<img src=x onerror="window.__xss=1">Top set flew', coachComment: null }); }); CoachApp.openLifterOn('demo-a1', 'sessions'); });
+  // The injected note is that session's only one (on a Monday the demo's own note for today shares the date).
+  await p.evaluate(() => { Store.update(st => { const d0 = Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks[0].days[0].exercises[0].sets[0].completedAt; st.sessionNotes = st.sessionNotes.filter(n => !(n.athleteId === 'demo-a1' && String(n.date).slice(0, 10) === String(d0).slice(0, 10))); st.sessionNotes.push({ id: 'x-note', athleteId: 'demo-a1', date: d0, note: '<img src=x onerror="window.__xss=1">Top set flew', coachComment: null }); }); CoachApp.openLifterOn('demo-a1', 'sessions'); });
   await p.waitForTimeout(900);
   await clickIn(p, '#lifterPage [data-ses-wi]', 'Deadlift Day');
   await p.waitForTimeout(500);

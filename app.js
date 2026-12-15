@@ -1075,11 +1075,19 @@ function _buildCoachDemoData() {
     return { user, store: { coaches: [], athletes: [], invites: [], programs: [], programTemplates: [], workoutLogs: [], bodyweight: [], sessionNotes: [], goals: [], restDays: [], checkins: [], messages: [], meets: [], messageReactions: [], marketplacePrograms: [], mySales: [], myPurchases: [], checkinQuestions: [], checkinAnswers: [], painReports: [], coachNotes: [], clientBilling: [], clientPayments: [], intakes: [], scheduleRequests: [] } };
   }
 
+  // Tom's block peaks into today's meet: meet week is this week (from this Monday), week 2 the week before, week 1 the
+  // one before that. His week-2 sessions sit inside week 2 on every weekday (14 Dec: on a Monday "10 days ago" fell in
+  // week 1 and landed on week 1's deadlift day, so two sessions read as one): squat about 10 days ago, bench and
+  // deadlift a day later, never before week 2's Monday. His last session sets how long he has been quiet.
+  const _tomWk2 = _addDaysISO(_monISO(daysAgo(14)), 7);
+  const _tomSq = daysAgo(10) > _tomWk2 ? daysAgo(10) : _tomWk2;
+  const _tomBp = daysAgo(9) > _addDaysISO(_tomWk2, 1) ? daysAgo(9) : _addDaysISO(_tomWk2, 1);
+  const _tomAgo = Math.round((Date.parse(daysAgo(0) + 'T12:00:00Z') - Date.parse(_tomBp + 'T12:00:00Z')) / 864e5);
   // Roster engineered to show every flag state
   const roster = [
     { id: 'demo-a1', name: 'Arjun Mehta', email: 'arjun@demo.com', lastTrained: 0, base: { s: 170, b: 110, d: 210 } },
-    { id: 'demo-a2', name: 'Sarah Kim', email: 'sarah@demo.com', lastTrained: 2, base: { s: 120, b: 70, d: 150 }, rise: 1.8 },
-    { id: 'demo-a3', name: 'Tom Boyle', email: 'tom@demo.com', lastTrained: 9, base: { s: 200, b: 140, d: 250 }, rise: 0.5 },
+    { id: 'demo-a2', name: 'Sarah Kim', email: 'sarah@demo.com', lastTrained: 2, base: { s: 120, b: 70, d: 150 }, rise: 1.2 },
+    { id: 'demo-a3', name: 'Tom Boyle', email: 'tom@demo.com', lastTrained: _tomAgo, base: { s: 200, b: 140, d: 250 }, rise: 0.5 },
     { id: 'demo-a4', name: 'Nina Petrova', email: 'nina@demo.com', lastTrained: null, base: { s: 90, b: 50, d: 110 } }
   ];
   const igs = { 'demo-a1': 'arjun.pulls', 'demo-a2': 'sarah.lifts' };
@@ -1166,7 +1174,7 @@ function _buildCoachDemoData() {
       tp.weeks.forEach((w, wi) => w.days.forEach((d, di) => d.exercises.forEach(e => e.sets.forEach(st => {
         const done = wi === 0 || (wi === 1 && di < 3);
         st.completed = done; st.actualRpe = done ? st.rpe : null;
-        st.completedAt = done ? (wi === 0 ? _addDaysISO(start, di * 2) : daysAgo(di === 0 ? 10 : 9)) : null;
+        st.completedAt = done ? (wi === 0 ? _addDaysISO(start, di * 2) : di === 0 ? _tomSq : _tomBp) : null;
       }))));
       // Week 2 as a tired lifter's week goes (13 Dec, the coach's session view): squat day's second set two reps
       // short at a harder RPE and a back-off added on the day; bench day's second set skipped.
@@ -1188,7 +1196,7 @@ function _buildCoachDemoData() {
 
   const sessionNotes = [
     { id: 'demo-cn-1', athleteId: 'demo-a1', weekId: null, dayId: null, date: daysAgo(0), note: 'Top set moved like an opener. Want to try 175 next week?', coachComment: null, coachCommentAt: null, coachId: null },
-    { id: 'demo-cn-2', athleteId: 'demo-a3', weekId: null, dayId: null, date: daysAgo(9), note: 'Work has been brutal, missed two sessions. Back Monday.', coachComment: null, coachCommentAt: null, coachId: null },
+    { id: 'demo-cn-2', athleteId: 'demo-a3', weekId: null, dayId: null, date: _tomBp, note: 'Work has been brutal, missed two sessions. Back Monday.', coachComment: null, coachCommentAt: null, coachId: null },
     { id: 'demo-cn-3', athleteId: 'demo-a2', weekId: null, dayId: null, date: daysAgo(2), note: 'Bench paused reps felt way stronger.', coachComment: 'That\'s the pause work paying off. Same weights next week, then we move.', coachCommentAt: daysAgo(1) + 'T09:00:00Z', coachId: DC }
   ];
   const checkins = [
@@ -1302,7 +1310,10 @@ function _buildCoachDemoData() {
 
   // Check-in questions with ten days of answers: Arjun sleeps and recovers well, Sarah is
   // middling, Tom has gone quiet and his last answers were rough (pain on two days).
-  const ciQs = CHECKIN_STARTERS.map((q, i) => Object.assign({ id: 'demo-ciq-' + i, coachId: DC, athleteIds: null, position: i, active: true, createdAt: daysAgo(30) + 'T12:00:00Z' }, q, { choices: q.choices || null }));
+  // The coach demo also asks how they feel and how stressed they are each day (Overview's Readiness and Sleep and stress
+  // tiles read them; 15 Dec 2026). The lifter demo and a real coach's starters are unchanged.
+  const ciQs = CHECKIN_STARTERS.concat([{ prompt: 'How do you feel today?', kind: 'scale', cadence: 'daily' }, { prompt: 'How stressed are you?', kind: 'scale', cadence: 'daily' }])
+    .map((q, i) => Object.assign({ id: 'demo-ciq-' + i, coachId: DC, athleteIds: null, position: i, active: true, createdAt: daysAgo(30) + 'T12:00:00Z' }, q, { choices: q.choices || null }));
   const ciAs = [];
   // Arjun's block before this one, kept when this one started: the five weeks of his log above
   // (one squat triple went heavier than written), after a set of tested triples the week before.
@@ -1401,11 +1412,12 @@ function _buildCoachDemoData() {
     period: qi === 3 ? _monISO(daysAgo(d)) : daysAgo(d), num: num == null ? null : num, text: text || null });
   for (let d = 0; d < 10; d++) {
     ans(0, 'demo-a1', d, [8, 7.5, 8, 7, 8.5, 8, 7, 8, 7.5, 8][d]); ans(1, 'demo-a1', d, [3, 4, 3, 5, 4, 3, 4, 3, 4, 3][d]); ans(2, 'demo-a1', d, 0);
+    ans(4, 'demo-a1', d, [8, 8, 7, 7, 8, 8, 7, 8, 7, 8][d]); ans(5, 'demo-a1', d, [3, 3, 4, 3, 2, 3, 4, 3, 3, 2][d]);
     // Sarah flagged a niggle yesterday: the coach's Needs attention shows it.
-    if (d >= 1) { ans(0, 'demo-a2', d, [7, 6.5, 7, 6, 7.5, 6, 7, 6.5, 7][d - 1]); ans(1, 'demo-a2', d, [8, 6, 5, 6, 4, 6, 5, 6, 5][d - 1]); ans(2, 'demo-a2', d, d === 1 ? 1 : 0); }
-    if (d >= 9) { ans(0, 'demo-a3', d, 5); ans(1, 'demo-a3', d, 8); ans(2, 'demo-a3', d, 1); }
+    if (d >= 1) { ans(0, 'demo-a2', d, [7, 6.5, 7, 6, 7.5, 6, 7, 6.5, 7][d - 1]); ans(1, 'demo-a2', d, [8, 6, 5, 6, 4, 6, 5, 6, 5][d - 1]); ans(2, 'demo-a2', d, d === 1 ? 1 : 0); ans(4, 'demo-a2', d, [5, 6, 7, 6, 7, 6, 7, 6, 7][d - 1]); ans(5, 'demo-a2', d, [5, 4, 4, 5, 3, 4, 4, 5, 4][d - 1]); }
+    if (d >= 9) { ans(0, 'demo-a3', d, 5); ans(1, 'demo-a3', d, 8); ans(2, 'demo-a3', d, 1); ans(4, 'demo-a3', d, 4); ans(5, 'demo-a3', d, 6); }
   }
-  [11, 12, 13].forEach((d, i) => { ans(0, 'demo-a3', d, [5.5, 6, 5][i]); ans(1, 'demo-a3', d, [7, 8, 7][i]); ans(2, 'demo-a3', d, i === 1 ? 1 : 0); });
+  [11, 12, 13].forEach((d, i) => { ans(0, 'demo-a3', d, [5.5, 6, 5][i]); ans(1, 'demo-a3', d, [7, 8, 7][i]); ans(2, 'demo-a3', d, i === 1 ? 1 : 0); ans(4, 'demo-a3', d, [5, 4, 5][i]); ans(5, 'demo-a3', d, [6, 6, 5][i]); });
   ans(3, 'demo-a1', 0, null, 'On point'); ans(3, 'demo-a1', 7, null, 'On point'); ans(3, 'demo-a2', 0, null, 'Mostly'); ans(3, 'demo-a3', 14, null, 'Off');
 
   const demo = {
@@ -1943,6 +1955,9 @@ function getTheme() {
   const site = _siteTheme();
   if (site) return site;
   try {
+    if (document.documentElement.classList.contains('desk')) { const m = deskThemeMode(); if (m !== 'auto') return m; return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; }
+  } catch {}
+  try {
     const stored = localStorage.getItem(_themeKey());
     if (stored === 'light' || stored === 'dark') return stored;
   } catch {}
@@ -1952,9 +1967,10 @@ function getTheme() {
   try {
     if (document.documentElement.classList.contains('native')) return 'dark';
   } catch {}
-  // The coach's laptop desk is dark by default; light is one toggle away (and remembered).
+  // The coach's laptop desk follows the computer's own setting (D45, 14 Dec) until the coach picks Light or Dark;
+  // 'auto' stored is that choice made on purpose (Settings › Preferences).
   try {
-    if (document.documentElement.classList.contains('desk')) return 'dark';
+    if (document.documentElement.classList.contains('desk')) return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   } catch {}
   // Web: honor system preference for first-time visitors (a11y). Dark otherwise —
   // the brand is dark-first; only auto-adopt an explicit "light" OS pref.
@@ -1965,10 +1981,32 @@ function getTheme() {
   } catch {}
   return 'dark';
 }
-function applyTheme(theme) {
+// The desk's theme mode: 'auto' (the computer's setting, the default), 'light' or 'dark' (the coach's pick, kept).
+// Before 14 Dec every desk load stored 'dark' whether or not the coach chose it, so a stored 'dark' counts as a choice
+// only with powa-desk-theme-set beside it (written whenever the coach picks); a stored 'light' was always a choice.
+const DESK_THEME_SET = 'powa-desk-theme-set';
+function deskThemeMode() {
+  try {
+    const v = localStorage.getItem(DESK_THEME_KEY);
+    if (v === 'light') return 'light';
+    if (v === 'dark' && localStorage.getItem(DESK_THEME_SET) === '1') return 'dark';
+    return 'auto';
+  } catch { return 'auto'; }
+}
+function setDeskThemeMode(mode) {
+  const m = mode === 'light' || mode === 'dark' ? mode : 'auto';
+  try { localStorage.setItem(DESK_THEME_KEY, m); localStorage.setItem(DESK_THEME_SET, '1'); } catch {}
+  applyTheme(m === 'auto' ? getTheme() : m, { keep: true });
+}
+window.deskThemeMode = deskThemeMode; window.setDeskThemeMode = setDeskThemeMode;
+function _deskAuto() {
+  try { return document.documentElement.classList.contains('desk') && deskThemeMode() === 'auto'; } catch { return false; }
+}
+// o.keep: show it without storing it (the desk on Auto paints the computer's setting and keeps 'auto').
+function applyTheme(theme, o) {
   const t = (theme === 'light') ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', t);
-  if (!_siteTheme()) { try { localStorage.setItem(_themeKey(), t); } catch {} }
+  if (!_siteTheme() && !(o && o.keep)) { try { localStorage.setItem(_themeKey(), t); if (_themeKey() === DESK_THEME_KEY) localStorage.setItem(DESK_THEME_SET, '1'); } catch {} }
   // Update theme-color meta so mobile chrome/safari status bar matches.
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', t === 'light' ? '#ffffff' : '#0b0b0c');
@@ -1980,8 +2018,12 @@ function toggleTheme() {
   applyTheme(getTheme() === 'light' ? 'dark' : 'light');
 }
 window.toggleTheme = toggleTheme;
-// Apply ASAP, before paint, so we don't get a dark flash in light mode.
-applyTheme(getTheme());
+// Apply ASAP, before paint, so we don't get a dark flash in light mode. The desk on Auto stores nothing and follows
+// the computer when it switches (sunset, a schedule).
+applyTheme(getTheme(), { keep: _deskAuto() });
+try {
+  if (window.matchMedia) window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (_deskAuto()) applyTheme(getTheme(), { keep: true }); });
+} catch {}
 
 // =========================================================
 // PWA — service worker registration + install prompt banner

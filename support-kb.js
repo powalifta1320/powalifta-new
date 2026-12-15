@@ -5,6 +5,20 @@
    the lifter to a human. Edit the answers here; the matcher lives in ai-chat.js. */
 window.POWA_SUPPORT_KB = [
  {
+  "id": "coach-overview-band",
+  "q": "How do I choose the charts at the top of my Overview?",
+  "t": [
+   "customise overview",
+   "customize overview",
+   "overview charts",
+   "overview tiles",
+   "hide a chart",
+   "change the infographics",
+   "band on overview"
+  ],
+  "a": "On a laptop, Overview opens with a band of charts about your team. Click **Customise** (top right, above the band) to pick which ones show: every chart is listed by group (Health, Training, Strength, Work and meets) with what it answers and a switch. Keep 1 to 10 on; five fit in a row and more wrap to a second row. Change the order with the arrows or by dragging, or press **Reset to default** for Roster health, Done vs due by day, Stalled, PRs this month and Programs running out. Your choice is kept on that browser. A chart your check-ins can't feed yet (say nobody is asked about sleep) says so, with a link to set up check-ins."
+ },
+ {
   "id": "referrals",
   "q": "How do referrals and referral rewards work?",
   "t": [

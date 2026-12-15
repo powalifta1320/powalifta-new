@@ -550,7 +550,7 @@ function dkOnTab(tab) {
 }
 // coach.html calls this when the athlete page opens: the rail keeps the screen it came from.
 function deskOnAthletePage() { if (!isDesk()) return; closeDkMenus(); dkSyncCtx(); dkPaintCard(); dkPaintRail(); }
-function deskBackLabel() { return ({ today: 'Today', roster: 'Lifters', meets: 'Meets', teams: 'Teams', messages: 'Messages', clients: 'Clients', programs: 'Programs', club: 'Club', settings: 'Settings' })[_dk.screen] || 'Lifters'; }
+function deskBackLabel() { return ({ today: 'Overview', roster: 'Lifters', meets: 'Meets', teams: 'Teams', messages: 'Messages', clients: 'Clients', programs: 'Programs', club: 'Club', settings: 'Settings' })[_dk.screen] || 'Lifters'; }
 function dkOnResize() {
   var on = isDesk();
   document.documentElement.classList.toggle('desk', on);
@@ -725,7 +725,7 @@ function dkBuildRail() {
   rail.appendChild(find);
 
   var nav = el('nav', { class: 'dk-nav', 'aria-label': 'Places' });
-  nav.appendChild(dkRailItem('today', 'Today', DK_SIDE_IC.today, function () { deskGo('today'); }, { go: true, count: true }));
+  nav.appendChild(dkRailItem('today', 'Overview', DK_SIDE_IC.today, function () { deskGo('today'); }, { go: true, count: true }));
   nav.appendChild(dkRailItem('roster', 'Lifters', DK_SIDE_IC.lifters, function () { deskGo('roster'); }, { go: true, count: true }));
   nav.appendChild(dkRailItem('programs', 'Programs', DK_IC.programs, function () { deskGo('programs'); }, { go: true }));
   // Teams, right after Programs: desk-season.js draws it into this slot through window.deskProgramsSubnav(slot)
@@ -2368,7 +2368,7 @@ function dkCommands() {
       run: function () { openAthletePage(r.athlete.id); } });
   });
   var onPage = !!document.querySelector('[data-pane="athlete"]:not(.hidden)');
-  [['today', 'Today'], ['roster', 'Lifters'], ['programs', 'Programs'], ['teams', 'Teams'], ['meets', 'Meets'], ['messages', 'Messages'], ['clients', 'Clients'], ['club', 'Club'], ['settings', 'Settings']].forEach(function (x) {
+  [['today', 'Overview'], ['roster', 'Lifters'], ['programs', 'Programs'], ['teams', 'Teams'], ['meets', 'Meets'], ['messages', 'Messages'], ['clients', 'Clients'], ['club', 'Club'], ['settings', 'Settings']].forEach(function (x) {
     if (x[0] === 'meets' && !dkPlannedMeets().length) return;
     if (x[0] === 'teams' && typeof dsRenderTeams !== 'function') return;
     if (x[0] === 'clients' && !window.ClientsUI) return;
@@ -5894,7 +5894,7 @@ function dkSetState() {
   if (window.CapacityUI && CapacityUI.rowValue) {
     try {
       var v = CapacityUI.rowValue(), m = /^Room for (\d+)$/.exec(v || '');
-      week = m ? 'Room for ' + m[1] + ' more ' + (m[1] === '1' ? 'lifter' : 'lifters') : /over$/.test(v || '') ? v + ' your hours' : v === 'Full' ? 'Full: your hours are taken' : '';
+      week = m ? 'Room for ' + m[1] + ' more ' + (m[1] === '1' ? 'lifter' : 'lifters') : /over$/.test(v || '') ? v + ' your hours' : v === 'Full' ? 'Full: your hours are taken' : v === 'Plan full' ? 'Plan full: every seat is taken' : '';
     } catch (e) { week = ''; }
   }
   var rules = null;
@@ -6161,7 +6161,8 @@ function dkSetPrefs(p, redraw) {
     return s;
   };
   p.appendChild(dkSetGroup([
-    dkSetRow('Theme', null, seg('Theme', [['dark', 'Dark'], ['light', 'Light']], light ? 'light' : 'dark', function () { toggleTheme(); redraw(); })),
+    // Auto follows the computer's light or dark (the default); Light or Dark is kept as the coach's own pick.
+    dkSetRow('Theme', null, seg('Theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], typeof deskThemeMode === 'function' ? deskThemeMode() : (light ? 'light' : 'dark'), function (m) { if (typeof setDeskThemeMode === 'function') setDeskThemeMode(m); else toggleTheme(); redraw(); })),
     dkSetRow('Weights', null, seg('Units', [['kg', 'kg'], ['lbs', 'lbs']], getUnit(), function () { toggleUnit(); })),
     dkSetRow('Rows', null, seg('Row density', [['comfy', 'Comfortable'], ['compact', 'Compact']], compact ? 'compact' : 'comfy', function () { dkToggleDensity(); redraw(); }))
   ]));
@@ -6367,7 +6368,7 @@ function deskSeedDemo(store, h) {
   var S = store;
   // The four from the phone demo join the scale: Nina is new this month.
   (S.athletes || []).forEach(function (a) { a.createdAt = now - (a.id === 'demo-a4' ? 9 : 160) * DAY; });
-  dkSeedBaseline(S, 'demo-a2', [115, 65, 145], daysAgo(64), 900);
+  dkSeedBaseline(S, 'demo-a2', [120, 70, 150], daysAgo(64), 900);
   dkSeedBaseline(S, 'demo-a3', [195, 135, 245], daysAgo(66), 950);
   people.forEach(function (p, pi) {
     var id = 'demo-d' + (pi + 1);
@@ -6391,7 +6392,8 @@ function deskSeedDemo(store, h) {
         var lift = MAIN_LIFTS[x[1]], base = p.b[x[1]];
         // Sets of five at about 82% of the base: an e1RM near the base, not 25% over it.
         // Each lifter moves at their own rate (and bench slower), so no two trends read the same.
-        var rate = [1, 0.7, 1.3, 0.5, 1.6, 0.9, 1.2][pi % 7] * [1, 0.6, 1.15][x[1]];
+        // Kept believable (14 Dec): a trained lifter's total moves a few percent a block, not 15 to 17.
+        var rate = [0.8, 0.7, 0.9, 0.5, 0.9, 0.9, 1.2][pi % 7] * [1, 0.6, 1.15][x[1]];
         var top = base * 0.82 + (shape[Math.max(0, shape.length - (p.streak || weeks) + x[2])] || 0) * rate;
         [[5, 7.5], [5, 8], [3, 8.5]].forEach(function (rr, si) {
           var wgt = Math.round((top - si * 2.5) / 2.5) * 2.5;
@@ -6440,7 +6442,8 @@ function deskSeedDemo(store, h) {
     }
     // Check-ins, notes, messages, meets, health.
     var ans = function (qi, d, num) { S.checkinAnswers.push({ id: 'demo-dcia-' + (++seq), questionId: 'demo-ciq-' + qi, athleteId: id, coachId: DC, period: daysAgo(d), num: num, text: null }); };
-    if (p.last != null && p.last <= 3) for (var d = 0; d < 4; d++) { var cd = (p.ci || 0) + d; ans(0, cd, [7.5, 8, 7, 7.5][d]); ans(1, cd, [4, 3, 5, 4][d]); ans(2, cd, 0); }
+    if (p.last != null && p.last <= 3) for (var d = 0; d < 4; d++) { var cd = (p.ci || 0) + d; ans(0, cd, [7.5, 8, 7, 7.5][d]); ans(1, cd, [4, 3, 5, 4][d]); ans(2, cd, 0);
+      ans(4, cd, (p.pain != null ? [5, 6, 6, 7] : [7, 8, 7, 8])[(d + pi) % 4]); ans(5, cd, [3, 4, 3, 5][(d + pi) % 4]); }
     if (p.pain != null) { S.checkinAnswers = S.checkinAnswers.filter(function (x) { return !(x.athleteId === id && x.questionId === 'demo-ciq-2' && x.period === daysAgo(p.pain)); }); ans(2, p.pain, 1); }
     if (p.sleep) ans(0, 0, p.sleep);
     if (p.note) S.sessionNotes.push({ id: 'demo-dcn-' + (pi + 1), athleteId: id, weekId: null, dayId: null, date: daysAgo(p.note[0]), note: p.note[1], coachComment: null, coachCommentAt: null, coachId: null });
