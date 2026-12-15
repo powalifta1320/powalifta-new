@@ -86,7 +86,8 @@ async function openEditor(p, view, weeks, aid) {
   await p.waitForTimeout(900);
 }
 const prog1 = (p) => p.evaluate(() => JSON.parse(JSON.stringify(Store.get().programs.find(x => x.athleteId === 'demo-a1'))));
-const cellText = (p, wi, di, ei) => p.evaluate(([wi, di, ei]) => { const pr = Store.get().programs.find(x => x.athleteId === 'demo-a1'); const ex = pr.weeks[wi].days[di].exercises[ei]; return ex ? gridCellText({ sets: ex.sets.filter(s => !s.extra) }) : null; }, [wi, di, ei]);
+let AID = 'demo-a1';   // the lifter cellText reads (the Block's keys run on Sarah: Arjun lifts live in the demo, his sets land mid-check)
+const cellText = (p, wi, di, ei) => p.evaluate(([wi, di, ei, aid]) => { const pr = Store.get().programs.find(x => x.athleteId === aid); const ex = pr.weeks[wi].days[di].exercises[ei]; return ex ? gridCellText({ sets: ex.sets.filter(s => !s.extra) }) : null; }, [wi, di, ei, AID]);
 
 // =====================================================================================================================
 // D23: Block and Week as sheets
@@ -106,6 +107,7 @@ if (run('d23')) {
   ok('D23: ?pb=v1 no longer brings the previous editor back', await q.evaluate(() => !!document.querySelector('#programArea .bs-t') && !document.querySelector('#programArea .dk-pbtools')));
   await close(q);
 
+  AID = 'demo-a2'; await openEditor(p, 'progress', BIG(), 'demo-a2');
   // ---- Block: type in place (15 Dec, third pass: the Block is the Week's cells across the weeks, one value a cell)
   const C = (r, wk, col) => `#programArea .bs-t tbody tr.bs-row >> nth=${r} >> input.dp-cell[data-wk="${wk}"][data-col="${col}"]`;
   const act = () => p.evaluate(() => { const a = document.activeElement; const tr = a && a.closest('tr.bs-row'); return a && tr ? { r: [...document.querySelectorAll('#programArea .bs-t tbody tr.bs-row')].indexOf(tr), wk: a.getAttribute('data-wk'), col: a.getAttribute('data-col'), v: a.value, bad: a.classList.contains('is-bad'), inv: a.getAttribute('aria-invalid') } : null; });
@@ -190,6 +192,7 @@ if (run('d23')) {
   console.log('     undo entries after 52 undos:', await p.evaluate(() => (_dk.pbUndo || []).length));
   ok('D23 Block: at least 50 cell edits undo one by one, back to how it was', (await cellA2()) === before50, (await cellA2()) + ' vs ' + before50);
 
+  AID = 'demo-a1';
   // ---- input delay on the 12 × 5 block (Event Timing: processing of each keydown)
   await openEditor(p, 'progress', BIG());
   const lat = async (view) => {
