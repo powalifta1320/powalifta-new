@@ -549,7 +549,7 @@ html.desk #programArea :is(.bg-sr, .bg-ld) { font-weight: 500; color: var(--text
 html.desk #programArea .bg-sr { min-width: 34px; }
 html.desk #programArea .bg-sub { margin-left: -2px; font-size: 15px; color: var(--text-3); }
 html.desk #programArea .bg-ef { color: var(--text-2); }
-html.desk #programArea .bg-f { font: 400 14px/20px var(--font-body); color: var(--text-3); }
+html.desk #programArea .bg-f { font: 400 15px/22px var(--font-body); color: var(--text-3); }
 /* what was lifted: one quiet line under the prescription, no rule, no dots; over in amber, under in blue (words, not marks) */
 html.desk #programArea .bg-did { margin-top: 4px; padding-top: 0; box-shadow: none; font: 400 14px/20px var(--font-body); color: var(--text-3); font-variant-numeric: tabular-nums; }
 html.desk #programArea .bg-did-ln i { display: none; }

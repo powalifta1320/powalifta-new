@@ -44,7 +44,8 @@ async function page(url, o = {}) {
   return p;
 }
 const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: SHOTS + '/' + name + '.png' }); };
-const toPrograms = async (p) => { await p.evaluate(() => { _dk.pbMode = 'athletes'; deskGo('programs'); }); await p.waitForTimeout(500); };
+// the Programs list (15 Dec: coming back keeps the place; the list is ‹ Programs, or Programs on the rail while on Programs)
+const toPrograms = async (p) => { await p.evaluate(() => { if (_dk.screen !== 'programs') deskGo('programs'); DeskProgram.toList(); }); await p.waitForTimeout(500); };
 const crimsons = (p, scope) => p.evaluate((sc) => [...document.querySelectorAll(sc + ' .is-primary')].filter(e => e.offsetParent && e.getBoundingClientRect().width > 0).map(e => e.innerText.trim()), scope);
 const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.po-g[data-group="' + g + '"] .po-row')].map(r => ({ name: r.querySelector('.po-t').innerText, out: r.querySelector('.po-out').innerText, act: r.querySelector('.po-act').innerText.trim() })), group);
 
@@ -54,7 +55,7 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   await toPrograms(p);
   const s = await p.evaluate(() => ({
     title: (document.querySelector('#programArea .po-head h1') || {}).innerText,
-    tabs: [...document.querySelectorAll('#programArea .po-tab')].map(t => t.childNodes[0].textContent),
+    tabs: [...document.querySelectorAll('#programArea .po > .pg-sw .pg-sw-b')].map(t => t.childNodes[0].textContent),
     groups: [...document.querySelectorAll('#programArea .po-g')].map(g => g.dataset.group),
     chips: document.querySelectorAll('#programArea .po-wk, #programArea .po-st, #programArea .po-tag, #programArea .dk-seg').length,
     cards: document.querySelectorAll('#programArea .po-grid').length,
@@ -75,14 +76,17 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
       const t = r.querySelector('.po-out').innerText;
       if (/Nothing/.test(t)) return -999;
       if (/today/.test(t)) return 0;
-      const m = t.match(/Runs out (\w+)/); if (!m) return 999;
+      if (/Block done|Ran out/.test(t)) return 0;
+      const m = t.match(/(?:Runs out|Block ends) (\w+)/); if (!m) return 999;
       const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(m[1]);
       if (wd >= 0) { const d = new Date(todayISO() + 'T12:00:00').getDay(); return (wd - d + 7) % 7 || 7; }
-      return (Date.parse(t.replace('Runs out ', '') + ' ' + new Date().getFullYear()) - Date.parse(todayISO())) / 864e5;
+      const t0 = Date.parse(todayISO() + 'T12:00:00'); let at = Date.parse(t.replace(/^(Runs out|Block ends) /, '') + ' ' + new Date(t0).getFullYear() + ' 12:00');
+      if (at < t0 - 864e5 * 30) at = Date.parse(t.replace(/^(Runs out|Block ends) /, '') + ' ' + (new Date(t0).getFullYear() + 1) + ' 12:00');
+      return (at - t0) / 864e5;
     });
     return { ids, days, list: [...document.querySelectorAll('#dkPbList .dp-lrow')].map(x => x.querySelector('.dp-lname').innerText) };
   });
-  const sorted = ord.days.every((d, i) => i === 0 || ord.days[i - 1] <= d + 400);   // years roll: the check is on the order of near dates
+  const sorted = ord.days.every((d, i) => i === 0 || ord.days[i - 1] <= d);
   ok('overview: nothing written first, then what runs out soonest', ord.days[0] === -999 && sorted, ord.ids.map((n, i) => n.split(' ')[0] + ':' + Math.round(ord.days[i])).join(' '));
   const rows = await rowsOf(p, 'due');
   ok('overview: a pain row says it in its colour', await p.evaluate(() => [...document.querySelectorAll('.po-g[data-group="due"] .po-rs.is-pain')].length >= 1));
@@ -90,14 +94,14 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   await shot(p, 'overview-1440-dark');
   ok('overview: no page errors', !p.errs.length, p.errs.join(' | '));
   // Templates: a tab of their own, each row's action works
-  await p.click('#programArea .po-tab:has-text("Templates")'); await p.waitForTimeout(300);
+  await p.click('#programArea .pg-sw-b[data-sec="templates"]'); await p.waitForTimeout(300);
   const tg = await p.evaluate(() => [...document.querySelectorAll('#programArea .po-g')].map(g => g.dataset.group).join('|'));
   ok('Templates tab: your programs, then the starters', tg === 'mine|starters', tg);
   const n0 = await p.evaluate(() => Store.get().programTemplates.length);
   await p.click('.po-g[data-group="starters"] .po-row >> nth=0 >> .po-act'); await p.waitForTimeout(500);
   ok('Templates tab: Make it yours makes the starter a template', await p.evaluate(() => Store.get().programTemplates.length) === n0 + 1);
   await toPrograms(p);
-  await p.click('#programArea .po-tab:has-text("Teams")'); await p.waitForTimeout(500);
+  await p.click('#programArea .pg-sw-b[data-sec="teams"]'); await p.waitForTimeout(500);
   ok('the Teams tab opens Teams', await p.evaluate(() => _dk.screen === 'teams'));
   await p.context().close();
 }
@@ -145,6 +149,8 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   const p = await page('coach.html?demo=1#programs');
   await toPrograms(p);
   await p.evaluate(() => DeskProgram.openLifter('demo-a1')); await p.waitForTimeout(600);
+  ok('Programs opens a lifter on the Block (the owner, 15 Dec)', await p.evaluate(() => deskPbView() === 'progress' && !!document.querySelector('#programArea table.bg-t td.bg-c')));
+  await p.click('#programArea .dp-phead .dp-vseg .dk-seg-btn:has-text("Week")'); await p.waitForTimeout(500);
   const geo = (sc) => p.evaluate((sc) => {
     const q = (s) => document.querySelector(sc + ' ' + s), r = (e) => e ? e.getBoundingClientRect() : null;
     const nm = r(q('.dp-head-a .dp-name')), cta = r(q('.dp-head-a .dk-btn.is-primary')), wk = r(q('.dp-head-b .dp-weeks')), sheet = q('.dp-week.is-sheet');
@@ -161,7 +167,7 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   ok('one builder: the name on the same line, the same size, the same left edge', P.nm && T.nm && P.nm[0] === T.nm[0] && P.nm[2] === T.nm[2] && P.nm[1] === T.nm[1], JSON.stringify([P.nm, T.nm]));
   ok('one builder: the crimson at the same top right, the same height', P.cta && T.cta && P.cta[0] === T.cta[0] && P.cta[1] === T.cta[1] && P.cta[2] === T.cta[2], JSON.stringify([P.cta, T.cta]));
   ok('one builder: the weeks\' strip on the same left edge', P.wkLeft === T.wkLeft, P.wkLeft + ' / ' + T.wkLeft);
-  ok('one builder: both open on the Week sheet', P.sheet && T.sheet);
+  ok('one builder: the Week sheet one click away, the same sheet as the team\'s week', P.sheet && T.sheet);
   const want = ['Exercise', 'Sets', 'Reps', 'RPE or %'];
   ok('one builder: the sheet\'s columns are the same (Programs adds what was lifted)', want.every(c => P.cols.includes(c) && T.cols.includes(c)) && P.cols.some(c => /^Load/.test(c)) && T.cols.some(c => /^Load/.test(c)), P.cols.join(',') + ' / ' + T.cols.join(','));
   ok('one builder: no page errors', !p.errs.length, p.errs.join(' | '));
@@ -172,7 +178,7 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
 {
   const p = await page('coach.html?demo=1#programs');
   await toPrograms(p);
-  await p.evaluate(() => DeskProgram.openLifter('demo-a1')); await p.waitForTimeout(600);
+  await p.evaluate(() => { deskSetPbView('sessions'); DeskProgram.openLifter('demo-a1'); }); await p.waitForTimeout(600);
   const cr = await crimsons(p, '#programArea');
   ok('builder: one crimson, the next job', cr.length === 1 && /suggestion|Publish|Send|Write|Next/.test(cr[0]), cr.join(' | '));
   const head = await p.evaluate(() => ({
@@ -227,6 +233,7 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   ok('builder: in the Block, a week tab picks its column', await p.evaluate(() => DeskProgram.state().bg && DeskProgram.state().bg.sel && DeskProgram.state().bg.sel.c === 1));
   await p.click('#programArea .dp-phead .dp-vseg .dk-seg-btn:has-text("Week")'); await p.waitForTimeout(400);
   // Preview, ↓, ‹ Programs
+  await p.waitForTimeout(450);   // a sheet swallows clicks for 400 ms after the last one closed
   await p.click('#programArea .dp-phead .dp-pvbtn'); await p.waitForTimeout(400);
   ok('builder: Preview shows the week as the lifter sees it', await p.evaluate(() => !!DeskProgram.state().pv));
   await p.click('#dpPv .dp-pv-x'); await p.waitForTimeout(300);   // the panel sits over the page's right side: its own ×
@@ -245,6 +252,159 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   await p.evaluate(() => DeskProgram.openLifter(Store.get().athletes.find(a => a.name === 'Hannah Berg').id)); await p.waitForTimeout(500);
   const cr = await crimsons(p, '#programArea');
   ok('no block yet: the Teams head, one crimson Write a block', await p.evaluate(() => !!document.querySelector('#programArea .dp-phead.is-none .dp-head-a .dp-name')) && cr.join('|') === 'Write a block', cr.join('|'));
+  await p.context().close();
+}
+
+// ---------- 3b. the cleaned Block sheet still works as a spreadsheet ----------
+{
+  const p = await page('coach.html?demo=1#programs');
+  await toPrograms(p);
+  await p.evaluate(() => { deskSetPbView('progress'); DeskProgram.openLifter('demo-a1'); }); await p.waitForTimeout(700);
+  const W = () => p.evaluate(() => JSON.stringify(Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks));
+  const look = await p.evaluate(() => {
+    const cs = (s) => { const e = document.querySelector(s); return e ? getComputedStyle(e) : null; };
+    const day = cs('#programArea .bg-day th'), head = cs('#programArea .bg-t thead th.bg-wk'), now = document.querySelector('#programArea .bg-wk-st.is-now');
+    const sizes = new Set([...document.querySelectorAll('#programArea .bg-ln > *')].map(e => getComputedStyle(e).fontSize));
+    return { dayBg: day && day.backgroundColor, headBg: head && head.backgroundColor, nowBg: now ? getComputedStyle(now).backgroundColor : '', sizes: [...sizes], dots: [...document.querySelectorAll('#programArea .bg-did-ln i, #programArea .bg-ses')].filter(e => e.offsetParent).length, max: [...document.querySelectorAll('#programArea .bg-ex-max')].filter(e => e.offsetParent).length };
+  });
+  ok('Block look: no bands (day rows and the head row on the page), "Now" a word, no dots, no max tag', look.dayBg === 'rgba(0, 0, 0, 0)' && look.headBg === 'rgba(0, 0, 0, 0)' && look.nowBg === 'rgba(0, 0, 0, 0)' && !look.dots && !look.max, JSON.stringify(look));
+  ok('Block look: one size for every value in a cell (15 px)', look.sizes.length === 1 && look.sizes[0] === '15px', look.sizes.join(','));
+  // keys: click a cell, arrows move, type-to-edit, Enter commits, ⌘Z undoes, Tab moves, paste writes
+  const open = await p.evaluate(() => { const td = [...document.querySelectorAll('#programArea td.bg-c')].find(t => !t.classList.contains('is-lock') && !t.classList.contains('is-empty') && +t.dataset.c >= 1); return td ? [td.dataset.r, td.dataset.c] : null; });
+  await p.click(`#programArea td.bg-c[data-r="${open[0]}"][data-c="${open[1]}"]`);
+  await p.keyboard.press('ArrowRight'); await p.waitForTimeout(120);
+  const mv = await p.evaluate(() => DeskProgram.state().bg.sel);
+  ok('Block keys: → moves the pick a week on', mv.c === +open[1] + 1, JSON.stringify(mv));
+  await p.keyboard.press('ArrowLeft'); await p.keyboard.press('Tab'); await p.waitForTimeout(120);
+  ok('Block keys: Tab moves right', await p.evaluate((c) => DeskProgram.state().bg.sel.c === c + 1, +open[1]));
+  await p.keyboard.press('Shift+Tab'); await p.waitForTimeout(100);
+  const w0 = await W();
+  await p.keyboard.type('4'); await p.waitForTimeout(150);
+  ok('Block keys: typing opens the cell to edit', await p.evaluate(() => !!document.querySelector('#programArea textarea.bg-in')));
+  await p.evaluate(() => { const t = document.querySelector('#programArea textarea.bg-in'); t.value = '4x4 @8'; t.dispatchEvent(new Event('input', { bubbles: true })); });
+  await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  const w1 = await W();
+  ok('Block keys: Enter writes the cell', w1 !== w0);
+  await p.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await p.waitForTimeout(400);
+  ok('Block keys: ⌘Z undoes it', (await W()) === w0);
+  await p.click(`#programArea td.bg-c[data-r="${open[0]}"][data-c="${open[1]}"]`);
+  await p.evaluate(() => { const t = document.querySelector('#programArea table.bg-t'); const dt = new DataTransfer(); dt.setData('text/plain', '5x3 @8'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
+  await p.waitForTimeout(400);
+  ok('Block keys: paste writes the picked cell', (await W()) !== w0);
+  await p.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await p.waitForTimeout(300);
+  await p.click(`#programArea td.bg-c[data-r="${open[0]}"][data-c="${open[1]}"]`);
+  await p.keyboard.press(process.platform === 'darwin' ? 'Meta+r' : 'Control+r'); await p.waitForTimeout(400);
+  ok('Block keys: ⌘R fills right', (await W()) !== w0);
+  await p.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await p.waitForTimeout(300);
+  ok('Block keys: no page errors', !p.errs.length, p.errs.join(' | '));
+  await shot(p, 'block-1440');
+  await p.context().close();
+}
+
+// ---------- 3c. the place is kept: Teams, Templates, the rail, back and forward ----------
+{
+  const p = await page('coach.html?demo=1#programs');
+  await toPrograms(p);
+  await p.evaluate(() => { deskSetPbView('progress'); DeskProgram.openLifter('demo-a1'); }); await p.waitForTimeout(500);
+  await p.click('#programArea .dp-phead .dp-wk[data-wi="2"]'); await p.waitForTimeout(300);
+  const here = () => p.evaluate(() => ({ s: _dk.screen, aid: document.getElementById('progAthlete').value, ed: !!document.querySelector('#programArea .dp-phead'), over: !!document.querySelector('#programArea .po'), wi: (_dk.pbWk || {}).wi, view: deskPbView(), hash: location.hash, tpl: _dk.pbMode === 'templates' }));
+  const a0 = await here();
+  await p.click('#dkPbList .pg-sw-b[data-sec="teams"]'); await p.waitForTimeout(500);
+  ok('switch: Teams opens Teams', (await here()).s === 'teams');
+  await p.click('#deskTeams .pg-sw-b[data-sec="lifters"]'); await p.waitForTimeout(500);
+  const a1 = await here();
+  ok('place: Teams then Lifters comes back to the same lifter, view and week', a1.s === 'programs' && a1.ed && a1.aid === 'demo-a1' && a1.wi === a0.wi && a1.view === 'progress', JSON.stringify([a0, a1]));
+  await p.click('#dkPbList .pg-sw-b[data-sec="templates"]'); await p.waitForTimeout(500);
+  const t1 = await here();
+  ok('switch: Templates shows the templates', t1.over && /tab=templates/.test(t1.hash), JSON.stringify(t1));
+  await p.click('#programArea .pg-sw-b[data-sec="lifters"]'); await p.waitForTimeout(500);
+  const a2 = await here();
+  ok('place: Templates then Lifters comes back to the lifter', a2.ed && a2.aid === 'demo-a1' && a2.wi === a0.wi, JSON.stringify(a2));
+  await p.evaluate(() => deskGo('roster')); await p.waitForTimeout(400);
+  await p.click('.dk-rail [data-screen="programs"], .dk-rail .dk-ri[data-k="programs"], .dk-rail button[aria-label="Programs"]').catch(() => p.evaluate(() => deskGo('programs')));
+  await p.waitForTimeout(500);
+  const a3 = await here();
+  ok('place: away on Lifters, back on the rail: the same lifter and week', a3.s === 'programs' && a3.ed && a3.aid === 'demo-a1' && a3.wi === a0.wi, JSON.stringify(a3));
+  ok('place: the address says the lifter', /#programs\?lifter=demo-a1/.test(a3.hash), a3.hash);
+  // the list: its scroll and order kept
+  await p.click('#programArea .dp-phead .dp-back'); await p.waitForTimeout(400);
+  ok('‹ Programs goes to the list', (await here()).over);
+  await p.click('#programArea .po-sort-b:has-text("A to Z")'); await p.waitForTimeout(300);
+  await p.evaluate(() => { document.getElementById('programArea').scrollTop = 500; }); await p.waitForTimeout(100);
+  const sc0 = await p.evaluate(() => document.getElementById('programArea').scrollTop);
+  // (a script click: a pointer click would scroll the switch into view first, which is the scroll this checks)
+  await p.evaluate(() => document.querySelector('#programArea .pg-sw-b[data-sec="teams"]').click()); await p.waitForTimeout(400);
+  await p.click('#deskTeams .pg-sw-b[data-sec="lifters"]'); await p.waitForTimeout(600);
+  const sc1 = await p.evaluate(() => ({ top: document.getElementById('programArea').scrollTop, az: !!document.querySelector('.po-g[data-group="all"]') }));
+  ok('place: the list comes back scrolled where it was, in the order picked', sc1.az && Math.abs(sc1.top - sc0) <= 2 && sc0 > 100, JSON.stringify([sc0, sc1]));
+  // back and forward follow the address
+  await p.click('#programArea .po-g[data-group="all"] .po-row >> nth=0 >> .po-card'); await p.waitForTimeout(400);
+  const o1 = await here();
+  await p.goBack(); await p.waitForTimeout(600);
+  const b1 = await here();
+  ok('back: from a lifter to the list', o1.ed && b1.over && b1.s === 'programs', JSON.stringify([o1.hash, b1.hash]));
+  await p.goForward(); await p.waitForTimeout(600);
+  const f1 = await here();
+  ok('forward: the same lifter again', f1.ed && f1.aid === o1.aid, JSON.stringify([f1.hash, f1.aid]));
+  await p.goBack(); await p.waitForTimeout(400); await p.goBack(); await p.waitForTimeout(600);
+  ok('back again: the screen before (Teams)', (await here()).s === 'teams');
+  ok('place: no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+  // a link to a lifter's block opens it
+  const q = await page('coach.html?demo=1#programs?lifter=demo-a1');
+  ok('the address #programs?lifter=… opens that lifter', await q.evaluate(() => document.getElementById('progAthlete').value === 'demo-a1' && !!document.querySelector('#programArea .dp-phead')));
+  await q.context().close();
+}
+
+// ---------- 3d. one finder: a lifter, a template, a team; the switch in one look; one wording ----------
+{
+  const p = await page('coach.html?demo=1#programs');
+  await toPrograms(p);
+  await p.keyboard.press('/'); await p.waitForTimeout(150);
+  ok('/ focuses the finder', await p.evaluate(() => document.activeElement && document.activeElement.closest('.pg-find') !== null));
+  await p.keyboard.type('arj'); await p.waitForTimeout(200);
+  const r1 = await p.evaluate(() => [...document.querySelectorAll('.pg-res:not([hidden]) .pg-ro')].map(o => o.innerText.replace(/\n/g, ' | ')));
+  ok('finder: a lifter, said as one', /Arjun Mehta \| Lifter/.test(r1[0] || ''), r1.join(' // '));
+  await shot(p, 'finder-open-1440');
+  await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+  ok('finder: Enter opens their block', await p.evaluate(() => document.getElementById('progAthlete').value === 'demo-a1' && !!document.querySelector('#programArea .dp-phead')));
+  const tplName = await p.evaluate(() => (Store.get().programTemplates[0] || {}).name || '');
+  await p.click('#dkPbList .pg-find input'); await p.keyboard.type(tplName.slice(0, 6)); await p.waitForTimeout(200);
+  const r2 = await p.evaluate(() => [...document.querySelectorAll('.pg-res:not([hidden]) .pg-ro')].map(o => o.innerText.replace(/\n/g, ' | ')));
+  ok('finder: a template, said as one', r2.some(x => x.includes(tplName) && /Template/.test(x)), r2.join(' // '));
+  const ti = r2.findIndex(x => /Template/.test(x));
+  for (let i = 0; i < ti; i++) await p.keyboard.press('ArrowDown');
+  await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+  ok('finder: ↓ and Enter open the template', await p.evaluate(() => _dk.pbMode === 'templates' && /tpl=/.test(location.hash)));
+  await p.click('#dkPbList .pg-find input'); await p.keyboard.type('meet te'); await p.waitForTimeout(200);
+  const r3 = await p.evaluate(() => [...document.querySelectorAll('.pg-res:not([hidden]) .pg-ro')].map(o => o.innerText.replace(/\n/g, ' | ')));
+  ok('finder: a team, said as one', r3.some(x => /Meet team \| Team/.test(x)), r3.join(' // '));
+  await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+  ok('finder: Enter on a team opens Teams', await p.evaluate(() => _dk.screen === 'teams'));
+  await p.keyboard.press('Escape');
+  // the switch: one look in its three places
+  const sw = async (sel) => p.evaluate((sel) => { const n = document.querySelector(sel); if (!n) return null; const b = n.querySelector('.pg-sw-b.on'); const c = getComputedStyle(b); return { words: [...n.querySelectorAll('.pg-sw-b')].map(x => x.childNodes[0].textContent).join('|'), fs: c.fontSize, fw: c.fontWeight, bg: c.backgroundColor, line: getComputedStyle(b, '::after').height }; }, sel);
+  const sT = await sw('#deskTeams .pg-sw');
+  await p.click('#deskTeams .pg-sw-b[data-sec="lifters"]'); await p.waitForTimeout(400);
+  await p.evaluate(() => DeskProgram.openLifter('demo-a1')); await p.waitForTimeout(400);
+  const sB = await sw('#dkPbList .pg-sw');
+  await p.evaluate(() => DeskProgram.toList()); await p.waitForTimeout(400);
+  const sO = await sw('#programArea .po > .pg-sw');
+  ok('the switch: the same words and look on the list, beside the builder and on Teams', [sT, sB, sO].every(x => x && x.words === 'Lifters|Teams|Templates' && x.fs === sO.fs && x.fw === sO.fw && x.bg === 'rgba(0, 0, 0, 0)' && x.line === '2px'), JSON.stringify([sT, sB, sO]));
+  // one wording per state: Callum's block
+  const cw = await p.evaluate(() => {
+    const row = [...document.querySelectorAll('#programArea .po-row')].find(r => /Callum/.test(r.innerText));
+    DeskProgram.openLifter(Store.get().athletes.find(a => /Callum/.test(a.name)).id);
+    const li = [...document.querySelectorAll('#dkPbList .dp-lrow')].find(r => /Callum/.test(r.innerText));
+    return { list: row ? row.querySelector('.po-out').innerText : '', side: li ? (li.querySelector('.dp-lstat, .dp-lline') || {}).innerText : '' };
+  });
+  ok('one wording: Callum\'s block reads the same on the list and beside the builder', !!cw.list && cw.list === cw.side, JSON.stringify(cw));
+  // everyone reachable from the first screen
+  await p.evaluate(() => DeskProgram.toList()); await p.waitForTimeout(300);
+  await p.click('#programArea .po-sort-b:has-text("A to Z")'); await p.waitForTimeout(300);
+  const az = await p.evaluate(() => { const n = [...document.querySelectorAll('.po-g[data-group="all"] .po-t')].map(x => x.innerText); const me = _dkCoachMeId(); return { n, want: Store.get().athletes.filter(a => a.coachId === me).length }; });
+  ok('Everyone, A to Z: every lifter, in name order', az.n.length === az.want && az.n.every((x, i) => i === 0 || az.n[i - 1].localeCompare(x) <= 0), az.n.length + ' of ' + az.want);
+  ok('finder and switch: no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();
 }
 

@@ -4020,7 +4020,8 @@
       var p = progOf(x.a.id), env = p ? envFor(p, x.a.id) : null;
       var dr = p && p.weeks.some(function (w) { return isDraft(w) && weekSets(w).length; }) ? 0 : 1;
       var pain = (x.r.reasons || []).some(function (r) { return r.type === 'pain'; }) ? 0 : 1;
-      key[x.a.id] = [dr, p ? runsOut(p, env, t0).key : -1e6, pain];
+      // a block done comes before one that only runs out soon (nothing left to train), after nothing written at all
+      key[x.a.id] = [dr, p ? (/^Block done/.test(x.s.text || '') ? -1 : runsOut(p, env, t0).key) : -1e6, pain];
     });
     out.write.sort(function (x, y) { var a = key[x.a.id], b = key[y.a.id]; return a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || by(x, y); });
     out.rest.sort(by);
