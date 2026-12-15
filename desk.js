@@ -4350,14 +4350,13 @@ window.deskOnPersist = function (id) {
 };
 // The view: the Block (default since 20 Nov: the block as a sheet, where it's written) or the Week, remembered.
 // A new key, so the old default (Week) saved before doesn't hide the Block.
-// 15 Dec 2026 (the owner: Teams "has a really good program builder, but the programs page doesn't"): Programs opens on the
-// Week, as Teams does; the Block is one click away (Block | Week on the weeks' line) and remembered once picked. A new key,
-// so the old default doesn't carry over.
+// The view: the Block (default; the owner, 15 Dec second pass: "it should open up to the block itself") or the Week, one
+// click away and remembered.
 function deskPbView() {
-  return _dkLS('powa-pb-view-desk3') === 'progress' ? 'progress' : 'sessions';
+  return _dkLS('powa-pb-view-desk3') === 'sessions' ? 'sessions' : 'progress';
 }
 function deskSetPbView(v) {
-  _dkLS('powa-pb-view-desk3', v === 'progress' ? 'progress' : null);
+  _dkLS('powa-pb-view-desk3', v === 'sessions' ? 'sessions' : null);
 }
 // coach.html's loadProgram calls this first on the desk: the list pane, and the template view.
 // Returns true when the centre belongs to a template (loadProgram stops).
