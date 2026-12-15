@@ -2770,6 +2770,8 @@
     t.appendChild(tb);
     bgWire(t);
     scroll.appendChild(t);
+    // the sticky head row and names take a solid ground only once something scrolls under them (flat on the page otherwise)
+    scroll.addEventListener('scroll', function () { scroll.classList.toggle('is-sx', scroll.scrollLeft > 0); scroll.classList.toggle('is-sy', scroll.scrollTop > 0); }, { passive: true });
     wrap.appendChild(scroll);
     wrap.appendChild(E('p', { class: 'bg-status', role: 'status', 'aria-live': 'polite' }));
     // The keys stay in the sheet across a repaint they didn't start (⌘Z, a save from elsewhere): the picked cell takes the
@@ -3989,6 +3991,7 @@
     try { activeWeekIdx = 0; } catch (e) {}
     _dk.pbWk = null; _dk.pbInfo = null; S.sug = null; S.adopted = null; S.pvDay = null;   // they open on the week to write, else the week they're in
     loadProgram();
+    pushHash();
     var t = document.querySelector('#dkPbList .dp-lrow[aria-current="true"]');
     if (t && t.scrollIntoView) t.scrollIntoView({ block: 'nearest' });
   }
@@ -4031,32 +4034,9 @@
     var head = E('div', { class: 'dk-list-head dp-list-head' });
     // the page's title, where every list page has it: the top of its list column
     head.appendChild(E('div', { class: 'dk-title-row' }, E('h1', { class: 'dk-h1' }, 'Programs')));
-    var tabs = E('div', { class: 'dp-tabs', role: 'tablist', 'aria-label': 'Programs' });
-    var aths = (s.athletes || []).filter(function (a) { return a.coachId === me; });
-    var teams = typeof dsTeams === 'function' ? dsTeams() : [];
-    var tpls = (s.programTemplates || []).filter(function (t) { return t.coachId === me; });
-    var mode = _dk.pbMode || 'athletes';
-    [['athletes', 'Lifters', aths.length], ['teams', 'Teams', teams.length], ['templates', 'Templates', tpls.length]].forEach(function (x) {
-      var on = mode === x[0];
-      var b = E('button', { type: 'button', class: 'dp-tab' + (on ? ' on' : ''), role: 'tab', 'aria-selected': String(on) }, x[1], E('span', { class: 'dp-tab-n' }, x[2] ? String(x[2]) : ''));
-      hold(b);
-      b.addEventListener('click', function () {
-        if (on) return;
-        if (!commitOpen()) return;
-        if (x[0] === 'teams') { if (typeof deskGo === 'function') deskGo('teams'); return; }
-        _dk.pbMode = x[0]; loadProgram();
-      });
-      tabs.appendChild(b);
-    });
-    head.appendChild(tabs);
-    var sw = E('label', { class: 'dk-search dk-search-wide dp-search' });
-    sw.insertAdjacentHTML('beforeend', DK_IC.search);
-    var si = E('input', { type: 'search', placeholder: mode === 'templates' ? 'Search templates' : 'Search lifters', 'aria-label': 'Search', autocomplete: 'off', spellcheck: 'false' });
-    si.value = _dk.pbSearch || '';
-    si.addEventListener('input', function () { _dk.pbSearch = si.value; dkPaintPbRows(list); });
-    si.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); if (si.value) { si.value = ''; _dk.pbSearch = ''; dkPaintPbRows(list); } else si.blur(); } });
-    sw.appendChild(si);
-    head.appendChild(sw);
+    // the page's switch and the finder, as on the overview and Teams (15 Dec)
+    head.appendChild(switchEl(_dk.pbMode === 'templates' ? 'templates' : 'lifters'));
+    head.appendChild(findEl());
     list.appendChild(head);
     list.appendChild(E('div', { class: 'dk-lane dk-pb-rows dp-rows' }));
     // Templates: the desk's own rows (each template, and Bring a template in); Lifters: ours (dkPaintPbRows routes).
@@ -4177,7 +4157,8 @@
     if (mode !== 'athletes') { S.over = false; sec.classList.remove('is-over'); return false; }
     // In from the rail, the address or a desk link (deskGo): the overview, unless a lifter was asked for on the way in
     // (openDay); any other draw (an edit, a lifter picked, their page's Program) keeps what's on show.
-    if (_dk.fromGo && !S.keepEditor) S.over = true;
+    // (15 Dec: coming back to Programs keeps its place: enter/leave below. A first visit is the list.)
+    if (S.over === null) S.over = true;
     S.keepEditor = false;
     if (!S.over) { sec.classList.remove('is-over'); return false; }
     sec.classList.add('is-over');
@@ -4195,9 +4176,13 @@
     if (!commitOpen()) return;
     closePop();
     S.over = true;
+    _dk.pbMode = 'athletes';
     if (typeof loadProgram === 'function') loadProgram();
+    pushHash();
+    var a = document.getElementById('programArea'), pl = S.places[curSec()];
+    if (a && pl && pl.kind === 'list') a.scrollTop = pl.scroll || 0;
   }
-  function openFromOverview(aid) { openLifter(aid); }
+  function openFromOverview(aid) { var a = document.getElementById('programArea'); S.places.lifters = { kind: 'list', scroll: a ? a.scrollTop : 0 }; openLifter(aid); }
   // The day a week to write is due: the day before it starts (its Sunday). → { text, tone, week: this | later } | null
   function dueOf(startIso, todayIso) {
     if (!isIso(startIso)) return null;
@@ -4265,6 +4250,9 @@
     var reason = tag ? { text: tag.text, tone: tag.tone, full: tag.full } : { text: what || x.s.line || '', tone: '' };
     var dpw = prog ? daysAWeek(prog.weeks[now >= 0 ? now : cw] || prog.weeks[0]) : 0;
     var out = prog ? runsOut(prog, env, t0) : { text: 'Nothing written', tone: 'warn', key: -1e6 };
+    // one wording per state everywhere (15 Dec: Callum read "Runs out Sun" here and "Block done" beside the builder): a
+    // block that ends or is done says so in the list column's own words
+    if (prog && /^Block (ends|done)/.test(x.s.text || '')) out = { text: x.s.text, tone: /done/.test(x.s.text) ? 'warn' : 'soon', key: out.key, end: out.end };
     return { kind: 'lifter', id: a.id, a: a, name: a.name || 'Lifter', reason: reason,
       block: prog ? String(prog.name || 'Block') : 'No block yet', blockLine: prog ? blockWords(prog, a.id, env) + (dpw ? ' · ' + plural(dpw, 'day') + ' a week' : '') : '',
       out: out, c: c, act: act, quiet: c.k === 'none', urgent: c.k === 'publish' ? 0 : 1, pain: tag && tag.tone === 'pain' ? 0 : 1,
@@ -4379,7 +4367,7 @@
   }
   function progMark(kind) { return E('span', { class: 'po-mark' + (kind ? ' is-' + kind : ''), 'aria-hidden': 'true', html: IC.layers }); }
   function overPaint(area) {
-    var M = overModel(), tab = S.overTab === 'templates' ? 'templates' : 'lifters', q = String(S.overQ || '').trim().toLowerCase(), none = !M.lifters;
+    var M = overModel(), tab = S.overTab === 'templates' ? 'templates' : 'lifters', q = '', none = !M.lifters;
     var root = E('div', { class: 'po' });
     // the page head: the title and one line of what this week holds; Import… and the one crimson at the top right
     var hd = E('div', { class: 'dk-ehead po-head' });
@@ -4397,29 +4385,10 @@
     acts.appendChild(nb);
     hd.appendChild(acts);
     root.appendChild(hd);
-    // the bar: Lifters · Teams · Templates (words, the chosen one underlined), the search at the right
-    var bar = E('div', { class: 'po-bar' });
-    var tabs = E('div', { class: 'po-tabs', role: 'tablist', 'aria-label': 'Programs' });
-    [['lifters', 'Lifters', M.lifters + M.invited.length], ['teams', 'Teams', M.teams.length], ['templates', 'Templates', M.mine.length]].forEach(function (x) {
-      var on = x[0] === tab;
-      var b = E('button', { type: 'button', class: 'po-tab' + (on ? ' on' : ''), role: 'tab', 'aria-selected': String(on) }, x[1], x[2] ? E('span', { class: 'po-tab-n' }, String(x[2])) : null);
-      b.addEventListener('click', function () {
-        if (on) return;
-        if (x[0] === 'teams') { if (typeof deskGo === 'function') deskGo('teams'); return; }
-        S.overTab = x[0]; repaint();
-      });
-      tabs.appendChild(b);
-    });
-    bar.appendChild(tabs);
-    var sw = E('label', { class: 'dk-search po-q' });
-    sw.insertAdjacentHTML('beforeend', typeof DK_IC !== 'undefined' && DK_IC.search ? DK_IC.search : IC.search);
-    var si = E('input', { type: 'search', placeholder: tab === 'templates' ? 'Search programs, exercises' : 'Search lifters, blocks', 'aria-label': tab === 'templates' ? 'Search programs and exercises' : 'Search lifters and blocks', autocomplete: 'off', spellcheck: 'false' });
-    si.value = S.overQ || '';
-    si.addEventListener('input', function () { S.overQ = si.value; repaint(true); });
-    si.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); if (si.value) { si.value = ''; S.overQ = ''; repaint(true); } else si.blur(); } });
-    sw.appendChild(si);
-    bar.appendChild(sw);
-    root.appendChild(bar);
+    // the page's switch (Lifters · Teams · Templates), then the finder under it: the same two, in the same order, on every
+    // Programs pane (the list beside the builder, Teams' list)
+    root.appendChild(switchEl(tab));
+    var fw = findEl(); fw.classList.add('is-page'); root.appendChild(fw);
     var shownN = 0;
     var hit = function (r) { return !q || (r.find || '').toLowerCase().indexOf(q) >= 0 || (r.name || '').toLowerCase().indexOf(q) >= 0; };
     var group = function (id, name, list, o) {
@@ -4463,11 +4432,10 @@
     function repaint(keepSearch) {
       var a = document.getElementById('programArea');
       if (!a) return;
-      var pos = keepSearch && document.activeElement === si ? si.selectionStart : null, top = a.scrollTop;
+      var top = a.scrollTop;
       a.innerHTML = '';
       overPaint(a);
       a.scrollTop = top;
-      if (pos != null) { var n = a.querySelector('.po-q input'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } }
     }
   }
   // New program: a lifter's first block (those with none), or a program of your own brought in; with one choice, that one.
@@ -4685,10 +4653,212 @@
     dsEditMaster(id, function (weeks) { weeks.splice.apply(weeks, [0, weeks.length].concat(old)); return true; }, function () { if (typeof dsRenderTeams === 'function') dsRenderTeams(); say('Undone: ' + u.label); });
   }
 
+  /* ====================================================================================================
+     THE PLACE, THE SWITCH, THE FINDER (15 Dec, second pass; the owner: "I click teams and then I click lifters again, it
+     doesn't take me back where I was"; "still a little hard to find whatever you are looking for").
+     Programs has two sections of its own, Lifters and Templates (Teams is its own screen), each with a list and an editor.
+     Each keeps its place (what was open, the scroll) while you're in the other, on Teams, or on another screen; the rail's
+     Programs, pressed on Programs, and ‹ Programs go to the list. The address says the place (#programs, #programs?lifter=
+     ID, #programs?tab=templates, #programs?tpl=ID), so back and forward follow it.
+     ==================================================================================================== */
+  S.places = {};
+  function selEl() { return document.getElementById('progAthlete'); }
+  function onPrograms() { return typeof _dk !== 'undefined' && _dk.screen === 'programs'; }
+  function curSec() { return typeof _dk !== 'undefined' && (_dk.pbMode === 'templates' || (S.over && S.overTab === 'templates')) ? 'templates' : 'lifters'; }
+  function snap() {
+    var a = document.getElementById('programArea'), sel = selEl();
+    var tpl = typeof _dk !== 'undefined' && _dk.pbMode === 'templates';
+    return { kind: tpl || !S.over ? 'editor' : 'list', aid: sel ? sel.value : '', tpl: tpl ? _dk.pbTpl : null, scroll: a ? a.scrollTop : 0 };
+  }
+  function hasAid(aid) { var sel = selEl(); return !!aid && !!sel && [].some.call(sel.options || [], function (o) { return o.value === aid; }); }
+  function applySec(sec) {
+    var p = S.places[sec];
+    if (sec === 'templates') {
+      if (p && p.kind === 'editor' && p.tpl) { _dk.pbMode = 'templates'; _dk.pbTpl = p.tpl; S.over = false; }
+      else { _dk.pbMode = 'athletes'; S.over = true; S.overTab = 'templates'; }
+      return;
+    }
+    _dk.pbMode = 'athletes'; S.overTab = 'lifters';
+    if (p && p.kind === 'editor' && hasAid(p.aid)) { S.over = false; selEl().value = p.aid; S.keepEditor = true; }
+    else S.over = true;
+  }
+  function restoreScroll(sec) {
+    var p = S.places[sec || curSec()];
+    if (!p) return;
+    var go = function () { var a = document.getElementById('programArea'); if (a) a.scrollTop = p.scroll || 0; };
+    go();
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(go);
+  }
+  function hashQ() {
+    if (typeof _dk === 'undefined') return '';
+    if (_dk.pbMode === 'templates') return _dk.pbTpl ? '?tpl=' + encodeURIComponent(_dk.pbTpl) : '?tab=templates';
+    if (S.over || S.over === null) return S.overTab === 'templates' ? '?tab=templates' : '';
+    var sel = selEl();
+    return sel && sel.value ? '?lifter=' + encodeURIComponent(sel.value) : '';
+  }
+  function pushHash() { if (onPrograms() && typeof dkSetHash === 'function') dkSetHash('programs', {}); }
+  // desk.js deskGo: leaving Programs (its place kept), entering it (an address's place, else the one kept), entered (scroll)
+  function leave() { S.places[curSec()] = snap(); S.lastSec = curSec(); }
+  function enter(opts, prev) {
+    opts = opts || {};
+    if (opts.route) {
+      var q = opts.route, aid = q.lifter ? decodeURIComponent(q.lifter) : '';
+      if (q.tpl) { _dk.pbMode = 'templates'; _dk.pbTpl = decodeURIComponent(q.tpl); S.over = false; }
+      else if (q.tab === 'templates') { _dk.pbMode = 'athletes'; S.over = true; S.overTab = 'templates'; }
+      else if (aid) { _dk.pbMode = 'athletes'; S.overTab = 'lifters'; S.over = false; S.keepEditor = true; var sel = selEl(); if (sel) { if (!hasAid(aid)) sel.appendChild(E('option', { value: aid }, aid)); sel.value = aid; } }
+      else { _dk.pbMode = 'athletes'; S.over = true; S.overTab = 'lifters'; }
+      S.routed = true;
+      return;
+    }
+    S.routed = false;
+  }
+  function entered(prev) {
+    if (S.routed) { S.routed = false; return; }
+    if (prev !== 'programs') restoreScroll();
+    if (typeof dkSetHash === 'function') dkSetHash('programs', { replace: true });
+  }
+  // The rail's Programs on Programs, and ‹ Programs: the section's list.
+  function toList() {
+    if (!commitOpen()) return;
+    closePop();
+    var sec = curSec();
+    S.places[sec] = { kind: 'list', scroll: 0 };
+    _dk.pbMode = 'athletes'; S.over = true; S.overTab = sec;
+    if (typeof loadProgram === 'function') loadProgram();
+    pushHash();
+    var a = document.getElementById('programArea'); if (a) a.scrollTop = 0;
+  }
+  // The switch: Lifters · Teams · Templates. One look and one place on every Programs pane (the overview's head, the
+  // list beside the builder, Teams' list): words, the one you're in underlined, the counts quiet.
+  function go(sec) {
+    if (sec === 'teams') { if (onPrograms()) leave(); if (typeof deskGo === 'function') deskGo('teams'); return; }
+    if (onPrograms()) {
+      if (!commitOpen()) return;
+      closePop();
+      if (curSec() === sec) return;
+      S.places[curSec()] = snap();
+      applySec(sec);
+      if (typeof loadProgram === 'function') loadProgram();
+      pushHash();
+      restoreScroll(sec);
+      return;
+    }
+    applySec(sec);
+    S.lastSec = sec;
+    if (typeof deskGo === 'function') deskGo('programs');
+  }
+  function switchEl(on) {
+    var me = typeof _dkCoachMeId === 'function' ? _dkCoachMeId() : null, s = Store.get();
+    var nL = (s.athletes || []).filter(function (a) { return a.coachId === me; }).length;
+    var nT = typeof dsTeams === 'function' ? dsTeams().length : 0;
+    var nP = (s.programTemplates || []).filter(function (t) { return t.coachId === me; }).length;
+    var nav = E('nav', { class: 'pg-sw', 'aria-label': 'Programs: lifters, teams or templates' });
+    [['lifters', 'Lifters', nL], ['teams', 'Teams', nT], ['templates', 'Templates', nP]].forEach(function (x) {
+      var cur = x[0] === on;
+      var b = E('button', { type: 'button', class: 'pg-sw-b' + (cur ? ' on' : ''), 'data-sec': x[0], 'aria-current': cur ? 'page' : 'false' }, x[1], x[2] ? E('span', { class: 'pg-sw-n' }, String(x[2])) : null);
+      hold(b);
+      b.addEventListener('click', function () { if (!cur) go(x[0]); });
+      nav.appendChild(b);
+    });
+    return nav;
+  }
+  // The finder: one box for "a lifter's program", "a template of mine", "a team's week". Each result says what it is in
+  // words. / focuses it (desk.js), ↑ ↓ move, Enter opens, Esc clears.
+  function findItems(q) {
+    var n = normQ(q);
+    if (!n) return [];
+    var me = typeof _dkCoachMeId === 'function' ? _dkCoachMeId() : null, s = Store.get(), out = [];
+    var score = function (texts) {
+      var best = 9;
+      texts.forEach(function (t, i) {
+        var x = normQ(t || ''); if (!x) return;
+        var at = x.indexOf(n); if (at < 0) return;
+        var sc = (at === 0 ? 0 : x.charAt(at - 1) === ' ' ? 1 : 2) + i * 3;
+        if (sc < best) best = sc;
+      });
+      return best;
+    };
+    (s.athletes || []).filter(function (a) { return a.coachId === me; }).forEach(function (a) {
+      var prog = progOf(a.id), sc = score([a.name, prog && prog.name]);
+      if (sc >= 9) return;
+      var line = prog ? String(prog.name || 'Block') + ' · ' + blockWords(prog, a.id, envFor(prog, a.id)) : 'No block yet';
+      out.push({ sc: sc, kind: sc >= 3 ? 'Lifter’s block' : 'Lifter', name: a.name || 'Lifter', line: line, run: function () { openDay(a.id, null, null); } });
+    });
+    if (typeof inviteDraftsOn === 'function' && inviteDraftsOn() && typeof invitedLifters === 'function') invitedLifters(me).forEach(function (x) {
+      var sc = score([x.name, x.inv && x.inv.email]);
+      if (sc >= 9) return;
+      out.push({ sc: sc + 1, kind: 'Invited', name: x.name || 'Your new lifter', line: x.prog ? invitedLine(x.prog) : 'No program yet', run: function () { if (typeof openInviteProgram === 'function') openInviteProgram(x.inv.code); } });
+    });
+    (s.programTemplates || []).filter(function (t) { return t.coachId === me; }).forEach(function (t) {
+      var sc = score([t.name]);
+      if (sc >= 9) return;
+      var weeks = (t.payload && t.payload.weeks) || [];
+      out.push({ sc: sc, kind: 'Template', name: t.name || 'Template', line: plural(weeks.length, 'week'), run: function () { S.places.templates = { kind: 'editor', tpl: t.id, scroll: 0 }; go2tpl(t.id); } });
+    });
+    (typeof dsTeams === 'function' ? dsTeams() : []).forEach(function (T) {
+      var sc = score([T.name]);
+      if (sc >= 9) return;
+      out.push({ sc: sc, kind: 'Team', name: T.name || 'Team', line: plural((T.members || []).length, 'lifter') + ((T.weeks || []).length ? ' · ' + plural(T.weeks.length, 'week') : ''), run: function () { if (onPrograms()) leave(); if (typeof _ds !== 'undefined') { _ds.team = T.id; _ds.wk = null; } if (typeof deskGo === 'function') deskGo('teams'); } });
+    });
+    out.sort(function (x, y) { return x.sc - y.sc || String(x.name).localeCompare(String(y.name)); });
+    return out.slice(0, 8);
+  }
+  function go2tpl(id) {
+    if (onPrograms()) { if (!commitOpen()) return; closePop(); S.places[curSec()] = snap(); }
+    _dk.pbMode = 'templates'; _dk.pbTpl = id; S.over = false;
+    if (onPrograms()) { if (typeof loadProgram === 'function') loadProgram(); pushHash(); }
+    else if (typeof deskGo === 'function') deskGo('programs');
+  }
+  var FIND_N = 0;
+  function findEl() {
+    var id = 'pgFind' + (++FIND_N);
+    var wrap = E('div', { class: 'pg-find' });
+    var lab = E('label', { class: 'dk-search pg-find-q' });
+    lab.insertAdjacentHTML('beforeend', typeof DK_IC !== 'undefined' && DK_IC.search ? DK_IC.search : IC.search);
+    var inp = E('input', { type: 'search', placeholder: 'Lifter, team or template', 'aria-label': 'Find a lifter, a block, a template or a team', role: 'combobox', 'aria-expanded': 'false', 'aria-controls': id, 'aria-autocomplete': 'list', autocomplete: 'off', spellcheck: 'false' });
+    lab.appendChild(inp);
+    if (typeof dkKbd === 'function') lab.appendChild(dkKbd('/')); else lab.appendChild(E('kbd', { class: 'pg-find-k', 'aria-hidden': 'true' }, '/'));
+    wrap.appendChild(lab);
+    var list = E('div', { class: 'pg-res', role: 'listbox', id: id, 'aria-label': 'Found' });
+    list.hidden = true;
+    wrap.appendChild(list);
+    var items = [], act = 0;
+    var close = function () { list.hidden = true; inp.setAttribute('aria-expanded', 'false'); inp.removeAttribute('aria-activedescendant'); };
+    var paint = function () {
+      list.innerHTML = '';
+      var q = inp.value.trim();
+      if (!q) { close(); return; }
+      if (!items.length) list.appendChild(E('div', { class: 'pg-rnone' }, 'Nothing called “' + q + '”'));
+      items.forEach(function (it, i) {
+        var o = E('div', { class: 'pg-ro' + (i === act ? ' is-act' : ''), role: 'option', id: id + '-' + i, 'aria-selected': String(i === act) });
+        o.appendChild(E('span', { class: 'pg-rn' }, it.name));
+        o.appendChild(E('span', { class: 'pg-rk' }, it.kind));
+        o.appendChild(E('span', { class: 'pg-rl' }, it.line || ''));
+        o.addEventListener('mousedown', function (e) { e.preventDefault(); pick(i); });
+        o.addEventListener('mousemove', function () { if (act !== i) { act = i; paint(); } });
+        list.appendChild(o);
+      });
+      list.hidden = false;
+      inp.setAttribute('aria-expanded', 'true');
+      if (items.length) inp.setAttribute('aria-activedescendant', id + '-' + act); else inp.removeAttribute('aria-activedescendant');
+    };
+    var pick = function (i) { var it = items[i]; if (!it) return; inp.value = ''; close(); inp.blur(); it.run(); };
+    inp.addEventListener('input', function () { items = findItems(inp.value); act = 0; paint(); });
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (!items.length) return; e.preventDefault(); act = (act + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length; paint(); }
+      else if (e.key === 'Enter') { e.preventDefault(); pick(act); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (inp.value) { inp.value = ''; items = []; close(); } else inp.blur(); }
+    });
+    inp.addEventListener('focus', function () { if (inp.value.trim()) paint(); });
+    inp.addEventListener('blur', function () { setTimeout(close, 120); });
+    return wrap;
+  }
+
   window.DeskProgram = {
     // the desk
     head: head, body: body, empty: empty, paintList: paintList, paintRows: paintRows, order: order, step: step, openLifter: openLifter,
     overview: overview, forLifter: forLifter, backToOverview: backToOverview, refocus: refocus,
+    leave: leave, enter: enter, entered: entered, toList: toList, go: go, hashQ: hashQ, switchEl: switchEl, findEl: findEl, findItems: findItems, curSec: curSec,
     focusExercise: focusExercise, repaintHead: repaintHead, publishWeek: publishWeek, writeWeekFor: doWriteWeek, writeThem: writeThem, commitOpen: commitOpen, team: team, teamTools: teamTools, teamUndo: teamUndo,
     pickWeek: pickWeek, state: function () { return S; }, preview: togglePreview, printWeek: printWeek, jumpTo: jumpTo, closePop: closePop, openDay: openDay, envFor: envFor,
     // pure, for tests
