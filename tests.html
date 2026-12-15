@@ -7493,6 +7493,104 @@ test('band Meets: one mark per meet at its date, soonest first, marks close toge
   eq(M.ticks.length, 7, 'a tick a week'); eq(DD.bandMeets([], 56), null, 'no meets: nothing');
 });
 
+// The band's library (second pass): every tile on an empty roster, one lifter, a lifter with no logs; its parts add up.
+const ovL = (id, o) => clRow(Object.assign({ athlete: { id, name: id.toUpperCase() + ' Lee' } }, o || {}));
+const ovRun = (p, extra) => ({ status: Object.assign({ program: { id: 'pg', weeks: [] }, week: { idx: 0, total: 4, finished: false, sessionsPerWeek: p } }, extra || {}) });
+test('band library: an empty roster gives every tile nothing to draw, never a number', () => {
+  const T = ovbDay(2);
+  eq(DD.bandReadiness([], { today: T, answers: [] }), null, 'readiness');
+  eq(DD.bandQuiet([]).list.length, 0, 'quiet');
+  const ss = DD.bandSleepStress([], { today: T, sleep: [], stress: null }); eq(ss.sleep, null); eq(ss.stress, null); eq(ss.asked.stress, false, 'stress not asked');
+  const at = DD.bandAttendance([], { today: T }); eq(at.planned, 0); eq(at.pct, null, 'no share without a plan');
+  eq(DD.bandSets([], { today: T }).total, 0); eq(DD.bandMissedRow([], { today: T }).list.length, 0);
+  eq(DD.bandPRs([], { today: T }).n, 0); eq(DD.bandPRs([], { today: T }).latest, null);
+  eq(DD.bandStalled([], {}).n, 0); eq(DD.bandWaiting([], {}).total, 0); eq(DD.bandWaiting([], {}).oldest, null);
+  eq(DD.bandEnding([], { today: T }).list.length, 0); eq(DD.bandMeetReady([], {}).n, 0);
+});
+test('band Readiness: a point a day with 3 answers or more, the average of that day; low = 4 or less today or yesterday', () => {
+  const T = ovbDay(6), rows = ['a', 'b', 'c', 'd'].map(id => ovL(id));
+  const answers = [];
+  ['a', 'b', 'c'].forEach((id, i) => { answers.push({ athleteId: id, period: T, num: [8, 7, 3][i] }); answers.push({ athleteId: id, period: _isoAddDays(T, -7), num: 6 }); });
+  answers.push({ athleteId: 'd', period: _isoAddDays(T, -3), num: 9 });   // one answer that day: no point
+  answers.push({ athleteId: 'zz', period: T, num: 1 });                  // not on the roster: ignored
+  const R = DD.bandReadiness(rows, { today: T, answers });
+  eq(R.points.length, 14); eq(R.latest.iso, T); eq(R.latest.avg, 6, '(8 + 7 + 3) / 3'); eq(R.latest.n, 3);
+  eq(R.before.avg, 6, 'a week ago'); eq(R.points.filter(p => p.avg != null).length, 2, 'the lone answer has no point');
+  eq(R.low.map(x => x.r.athlete.id).join(''), 'c', '3 of 10 today');
+  eq(DD.bandReadiness(rows, { today: T, answers: answers.slice(0, 1) }), null, 'one answer: no line');
+});
+test('band Going quiet: 7 days or more, or never with a block; most days first', () => {
+  const rows = [ovL('a', { status: { ago: 9 } }), ovL('b', { status: { ago: 6 } }), ovL('c', { status: { ago: null, program: { id: 'p' } } }), ovL('d', { status: { ago: null } }), ovL('e', { status: { ago: 7 } })];
+  const Q = DD.bandQuiet(rows);
+  eq(Q.list.map(x => x.r.athlete.id).join(''), 'cae', 'never first, then 9, then 7'); eq(Q.n, 5);
+});
+test('band Sleep and stress: each lifter averaged, then the roster; flagged under 6 h or stress 7+', () => {
+  const T = ovbDay(6), rows = [ovL('a'), ovL('b'), ovL('c')];
+  const sleep = [{ athleteId: 'a', period: T, num: 8 }, { athleteId: 'a', period: _isoAddDays(T, -1), num: 6 }, { athleteId: 'b', period: T, num: 5 }, { athleteId: 'c', period: _isoAddDays(T, -9), num: 4 }];
+  const stress = [{ athleteId: 'a', period: T, num: 3 }, { athleteId: 'c', period: T, num: 8 }];
+  const S = DD.bandSleepStress(rows, { today: T, sleep, stress, sleepUnit: 'h' });
+  eq(S.sleep.avg, 6, '(7 + 5) / 2: c\'s answer is older than 7 days'); eq(S.sleep.n, 2); eq(S.stress.avg, 5.5);
+  eq(S.flagged.map(x => x.r.athlete.id + ':' + x.why).join(' | '), 'b:sleep 5 h | c:stress 8/10');
+});
+test('band Attendance: the 4 weeks before this one, done up to the plan; weeks before the block started skipped', () => {
+  const T = ovbDay(2), mon = ovbMon;
+  // 3 a week; trained 3, 4 (one extra, capped), 2 and 0 in the four weeks before.
+  const d = []; [[0, 2, 4], [0, 1, 2, 4], [0, 2], []].forEach((ks, wi) => ks.forEach(k => d.push(_isoAddDays(mon, k - 7 * (wi + 1)))));
+  let A = DD.bandAttendance([ovL('a', ovRun(3))], { today: T, datesOf: () => d });
+  eq(A.done + '/' + A.planned, '8/12', '3 + 3 + 2 + 0 of 12'); eq(A.pct, 67);
+  A = DD.bandAttendance([ovL('a', ovRun(3))], { today: T, datesOf: () => d, startOf: () => _isoAddDays(mon, -14) });
+  eq(A.done + '/' + A.planned, '6/6', 'the block started two weeks ago: two weeks count');
+  A = DD.bandAttendance([ovL('a', ovRun(3)), ovL('b', ovRun(4))], { today: T, datesOf: id => id === 'a' ? d : [] });
+  eq(A.list.map(x => x.r.athlete.id + x.pct).join(','), 'b0,a67', 'lowest first; a lifter with no logs is 0%');
+  eq(A.list.reduce((s, x) => s + x.done, 0), A.done, 'parts add up');
+});
+test('band Hard sets: RPE 7+ on the main lifts, this week against last week by the same day', () => {
+  const T = ovbDay(2), L = (lift, k, rpe) => ({ lift, date: _isoAddDays(ovbMon, k), rpe });
+  const logs = [L('squat', 0, 8), L('squat', 1, 7), L('bench', 2, 6), L('deadlift', -7, 8), L('deadlift', -6, 9), L('squat', -3, 9), L('accessory', 0, 9)];
+  const S = DD.bandSets([ovL('a')], { today: T, logsOf: () => logs });
+  eq(S.now.squat + '/' + S.now.bench + '/' + S.now.deadlift, '2/0/0', 'RPE 6 is not hard'); eq(S.before.deadlift, 2, 'last Monday and Tuesday');
+  eq(S.before.squat, 0, 'last Friday is past this week\'s day'); eq(S.total, 2); eq(S.totalBefore, 2);
+});
+test('band Missed in a row: known planned days gone by since they last trained; 2 or more', () => {
+  const T = ovbDay(5);   // Saturday; habit Mon/Wed/Fri
+  let R = DD.bandMissedRow([ovL('a', ovRun(3))], { today: T, datesOf: () => ovbHabit.concat([ovbDay(0)]) });
+  eq(R.list.length, 1); eq(R.list[0].n, 2, 'Wednesday and Friday'); eq(R.list[0].since, ovbDay(0));
+  R = DD.bandMissedRow([ovL('a', ovRun(3))], { today: T, datesOf: () => ovbHabit.concat([ovbDay(2)]) });
+  eq(R.list.length, 0, 'one missed is not a row');
+  eq(DD.bandMissedRow([ovL('n', ovRun(3))], { today: T, datesOf: () => [] }).list.length, 0, 'no habit, no pins: nothing known, nothing missed');
+});
+test('band PRs this month: one a lifter, lift and day; parts by lift add up; the latest named', () => {
+  const T = '2026-11-20', L = (lift, date, e, w) => ({ lift, date, e1rmComp: e, weight: w, reps: 3 });
+  const logs = { a: [L('squat', '2026-11-03', 200, 180), L('squat', '2026-11-03', 205, 185), L('bench', '2026-11-18', 140, 125), L('squat', '2026-10-30', 210, 190)], b: [L('deadlift', '2026-11-19', 260, 235), L('bench', '2026-11-10', 90, 80)] };
+  const P = DD.bandPRs([ovL('a'), ovL('b')], { today: T, logsOf: id => logs[id], isPR: (id, l) => !(id === 'b' && l.lift === 'bench') });
+  eq(P.n, 3, 'two squats the same day are one; October is out; a set that was not a PR is out'); eq(P.by.squat + P.by.bench + P.by.deadlift, P.n);
+  eq(P.lifters, 2); eq(P.latest.r.athlete.id + ' ' + P.latest.lift + ' ' + P.latest.weight, 'b deadlift 235'); eq(P.month, '2026-11-01');
+});
+test('band Stalled: weeks since the total last rose; 4 or more is stalled; 5 weeks of totals to be judged', () => {
+  const series = { a: [500, 505, 510, 510, 510, 510, 510], b: [500, 500, 505, 510, 515, 520, 525], c: [null, null, null, 500, 501, 502, 503], d: [] };
+  const S = DD.bandStalled(['a', 'b', 'c', 'd'].map(id => ovL(id)), { seriesOf: id => series[id] });
+  eq(S.n, 2, 'c has 4 weeks, d none: not judged'); eq(S.list.map(x => x.r.athlete.id + x.weeks).join(','), 'a4');
+});
+test('band Waiting on you: messages, notes and form checks owed; parts add up; the oldest', () => {
+  const a = ovL('a'), b = ovL('b');
+  const jobs = [{ type: 'message', r: a, h: 30 }, { type: 'note', r: a, h: 170 }, { type: 'formcheck', r: b, h: 5 }, { type: 'pain', r: b, h: 99 }, { type: 'message', r: b, h: 2, done: true }];
+  const W = DD.bandWaiting(jobs, { hours: it => it.h });
+  eq(W.total, 3, 'pain is not an answer owed; done is done'); eq(W.parts.reduce((s, p) => s + p.n, 0), W.total);
+  eq(W.oldest.r.athlete.id + ' ' + W.oldest.hours, 'a 170'); eq(W.who.map(r => r.athlete.id).join(''), 'ab');
+});
+test('band Programs running out: blocks ending within 7 days (today counts), soonest first', () => {
+  const T = ovbDay(2), ends = { a: ovbDay(9), b: ovbDay(2), c: ovbDay(10), d: ovbDay(1) };
+  const E = DD.bandEnding(['a', 'b', 'c', 'd', 'e'].map(id => ovL(id, { status: { program: { id } } })), { today: T, endsOn: p => ends[p.id] || null });
+  eq(E.list.map(x => x.r.athlete.id + x.days).join(','), 'b0,a7', 'past and later than 7 days left out; no end date left out');
+});
+test('band Meet readiness: estimated total against goal total for a meet in 12 weeks; no goal said apart', () => {
+  const rows = [ovL('a', { meet: { days: 20, meet: { name: 'Open' } } }), ovL('b', { meet: { days: 40, meet: { name: 'Open' } } }), ovL('c', { meet: { days: 100 } }), ovL('d', { meet: { days: 10 } })];
+  const now = { a: 560, b: 600, d: 400 }, goal = { a: 570, b: 590 };
+  const R = DD.bandMeetReady(rows, { totalOf: r => now[r.athlete.id] || null, goalOf: r => goal[r.athlete.id] || null });
+  eq(R.n, 2); eq(R.atGoal, 1); eq(R.list.map(x => x.r.athlete.id + x.pct).join(','), 'a98,b102', 'furthest first');
+  eq(R.noGoal.map(r => r.athlete.id).join(''), 'd', 'past 12 weeks left out; no goal said apart');
+});
+
 group('clients (clients.js)');
 const CX = typeof Clients !== 'undefined' ? Clients : (window.Clients || null);
 const CT = '2026-10-27';   // "today" in these tests
