@@ -18,7 +18,7 @@ const csp = all.find((h) => h.key === 'Content-Security-Policy').value;
 ok(/frame-ancestors 'self'/.test(csp) && /frame-src 'self'/.test(csp), 'critical fix 4: same-origin framing still allowed');
 
 // The redirect, as Vercel reads it: "/:page(a|b)" matches the whole path.
-const red = (V.redirects || [])[0];
+const red = (V.redirects || []).find((r) => /^\/:page\(/.test(r.source));
 ok(red && red.permanent === true && red.destination === '/:page.html', 'a permanent redirect to the .html page');
 const alt = /^\/:page\((.*)\)$/.exec(red.source)[1];
 const re = new RegExp('^/(' + alt + ')$');
