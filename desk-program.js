@@ -1120,7 +1120,8 @@
       b.setAttribute('aria-label', said);
       tip(b, said.replace(/^Week \d+, /, '').replace(/^./, function (c) { return c.toUpperCase(); }) + (block ? '. Picks its column' : ''));
       hold(b, true);
-      b.addEventListener('click', function (e) { if (on && !block) return; S.keyPick = e.detail === 0; sumPick(prog, tl.idx, block, e.detail === 0); });
+      // the tab picked keeps the focus (the strip is drawn again): ← → go on from it, as on Teams
+      b.addEventListener('click', function (e) { if (on && !block) return; S.keyPick = e.detail === 0; sumPick(prog, tl.idx, block, true); });
       strip.appendChild(b);
     });
     strip.addEventListener('keydown', function (e) {

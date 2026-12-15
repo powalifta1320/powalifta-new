@@ -459,10 +459,10 @@ if (run('d26')) {
   // D21: an invite's week 1 has no "Now".
   await p.evaluate(() => { const code = (Store.get().invites || []).find(i => /DEMO42/.test(i.code)); deskSetPbView('progress'); deskGo('programs'); openInviteProgram('DEMO42'); });
   await p.waitForTimeout(900);
-  const nowB = await p.evaluate(() => ({ aid: document.getElementById('progAthlete').value, now: [...document.querySelectorAll('#programArea .bg-wk-st.is-now, #programArea .dp-bs-w.is-now, #programArea .is-now .bg-wk-st')].map(x => x.innerText) }));
+  const nowB = await p.evaluate(() => ({ aid: document.getElementById('progAthlete').value, now: [...document.querySelectorAll('#programArea .bg-wk-st.is-now, #programArea .dp-bs-w.is-now, #programArea .is-now .bg-wk-st, #programArea .dp-phead .dp-wk.is-now')].map(x => x.innerText) }));
   ok('D21: the laptop editor shows no "Now / This week" on an invite\'s week 1 (Block)', /^invite:/.test(nowB.aid) && nowB.now.length === 0, JSON.stringify(nowB));
   await p.evaluate(() => { deskSetPbView('sessions'); loadProgram(); }); await p.waitForTimeout(600);
-  ok('D21: nor in the Week view', await p.evaluate(() => !/This week|\bNow\b/.test([...document.querySelectorAll('#programArea .dp-bs-w, #programArea .dp-wkst, #programArea .dp-week-head')].map(x => x.innerText).join(' '))));
+  ok('D21: nor in the Week view', await p.evaluate(() => !/This week|\bNow\b/.test([...document.querySelectorAll('#programArea .dp-bs-w, #programArea .dp-wkst, #programArea .dp-week-head, #programArea .dp-phead .dp-wks')].map(x => x.innerText).join(' '))));
   // D21: a tab left open when the lifter joins: the refused save carries the edit to their program.
   const moved = await p.evaluate(async () => {
     const draft = Store.get().programs.find(x => x.athleteId === 'invite:DEMO42');

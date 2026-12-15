@@ -175,6 +175,7 @@ await run('C05', async () => {
 // ---------- REV-C02: the grid reads 140x5 as a load, refuses past the limits, marks the odd ----------
 await run('C02', async () => {
   const p = await page('coach.html?demo=1#programs');
+  await p.evaluate(() => deskSetPbView('progress'));   // the Block (15 Dec: Programs opens on the Week)
   await click(p, 'button.po-card', 'Arjun Mehta', 500);
   const cell = await p.evaluate(() => { const td = [...document.querySelectorAll('table.bg-t td.bg-c')].reverse().find(t => !t.classList.contains('is-lock')); return td ? [td.getAttribute('data-r'), td.getAttribute('data-c')] : null; });
   ok('C02 an open (not lifted) block cell', !!cell, JSON.stringify(cell));
