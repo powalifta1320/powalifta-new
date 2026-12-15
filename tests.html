@@ -7417,6 +7417,82 @@ test('Form checks: their own job on the desk (only Done covers a video), folded 
   eq(CL.clJobs([r], { today: DDT }).map(j => j.type).join(','), 'message', 'the phone: one answer job, as before');
 });
 
+/* Overview's band (15 Dec 2026, desk-day.js band*): every picture's parts add up to its number's whole. */
+group('overview band (desk-day.js)');
+test('band Health: every lifter in exactly one state, pain first; parts add up to the roster', () => {
+  const rows = [
+    clRow({ athlete: { id: 'p', name: 'Pia' }, reasons: [{ type: 'pain' }, { type: 'checkin' }] }),
+    clRow({ athlete: { id: 'l', name: 'Lou' }, reasons: [{ type: 'checkin' }] }),
+    clRow({ athlete: { id: 'r', name: 'Rae' }, reasons: [{ type: 'readiness' }] }),
+    clRow({ athlete: { id: 'f', name: 'Fay' } }),
+    clRow({ athlete: { id: 'n', name: 'Ned' }, reasons: [{ type: 'message' }] })
+  ];
+  const H = DD.bandHealth(rows, { answeredOf: id => id === 'f' || id === 'p' });
+  eq(H.n, 5); eq(H.pain.length + H.low.length + H.fine.length + H.none.length, H.n, 'parts sum to the roster');
+  eq(H.pain.map(r => r.athlete.id).join(''), 'p'); eq(H.low.map(r => r.athlete.id).join(''), 'lr');
+  eq(H.fine.map(r => r.athlete.id).join(''), 'f'); eq(H.none.map(r => r.athlete.id).join(''), 'n');
+  const E = DD.bandHealth([], {}); eq(E.n, 0); eq(E.pain.length + E.none.length, 0, 'empty roster: nothing');
+});
+// A Mon/Wed/Fri lifter on 3 a week (the habit from the 4 weeks before), who trains as planned through Wednesday and
+// misses Friday. The week of Monday 2 Nov 2026.
+const ovbMon = '2026-11-02', ovbDay = (k) => _isoAddDays(ovbMon, k);
+const ovbHabit = []; [1, 2, 3, 4].forEach(w => [0, 2, 4].forEach(k => ovbHabit.push(_isoAddDays(ovbMon, k - 7 * w))));
+const ovbRow = (id, p) => clRow({ athlete: { id, name: id.toUpperCase() }, status: { program: { id: 'pg', weeks: [] }, week: { idx: 0, total: 4, finished: false, sessionsPerWeek: p } } });
+test('band Training: due so far on every weekday (planned days gone by, plus today once done), never the whole week', () => {
+  const trained = [ovbDay(0), ovbDay(2)];   // Monday, Wednesday; Friday missed
+  const want = [  // [today index, trained today?] → due, done
+    [0, false, 0, 0], [0, true, 1, 1], [1, false, 1, 1], [2, false, 1, 1], [2, true, 2, 2], [3, false, 2, 2], [4, false, 2, 2], [5, false, 3, 2], [6, false, 3, 2]
+  ];
+  want.forEach(([k, todayDone, due, done]) => {
+    const t = ovbDay(k), dates = ovbHabit.concat(trained.filter(d => d < t || (d === t && todayDone)));
+    const W = DD.bandWeek([ovbRow('a', 3)], { today: t, datesOf: () => dates });
+    eq(W.planned, 3, 'the week: 3 planned (' + k + ')');
+    eq(W.days.map(d => d.planned).join(''), '1010100', 'Mon, Wed, Fri from the habit (' + k + ')');
+    eq(W.due + '/' + W.done, due + '/' + done, 'day ' + k + (todayDone ? ' (done today)' : ''));
+    eq(W.days.reduce((s, d) => s + d.done, 0), W.done, 'the columns add up to done (' + k + ')');
+    eq(W.behind.length, due > done ? 1 : 0, 'behind only when short of what is due (' + k + ')');
+  });
+});
+test('band Training: a moved session and a make-up count; the planned columns add up to the week; no habit never calls anyone behind', () => {
+  // Trained Tuesday instead of Monday; today Wednesday, not yet: one due, one done.
+  let W = DD.bandWeek([ovbRow('a', 3)], { today: ovbDay(2), datesOf: () => ovbHabit.concat([ovbDay(1)]) });
+  eq(W.due + '/' + W.done, '1/1', 'a moved session covers the day it replaced');
+  // Missed Monday and Wednesday, trains Thursday: two due, one done (the make-up never adds a third).
+  W = DD.bandWeek([ovbRow('a', 3)], { today: ovbDay(3), datesOf: () => ovbHabit.concat([ovbDay(3)]) });
+  eq(W.due + '/' + W.done, '2/1', 'the make-up');
+  // A new lifter, no history, 4 a week, on Wednesday: their days are guessed among the days to come, so nothing is due.
+  W = DD.bandWeek([ovbRow('n', 4), ovbRow('a', 3)], { today: ovbDay(2), datesOf: id => id === 'a' ? ovbHabit.concat([ovbDay(0)]) : [] });
+  eq(W.planned, 7); eq(W.days.reduce((s, d) => s + d.planned, 0), 7, 'columns add up to the week');
+  eq(W.behind.length, 0, 'a guess never makes anyone behind');
+  eq(DD.bandWeek([clRow({})], { today: ovbDay(2) }).lifters, 0, 'no block, no plan: not counted');
+  eq(DD.bandWeek([], { today: ovbDay(2) }).planned, 0, 'empty roster');
+});
+test('band Strength: one dot a lifter; up, flat and down add up to the dots; the strip holds zero', () => {
+  const ts = { movers: [{ id: 'a', name: 'A', pct: 3.2 }, { id: 'b', name: 'B', pct: 0.2 }, { id: 'c', name: 'C', pct: -1.4 }, { id: 'd', name: 'D', pct: 0.5 }],
+    lifts: { squat: { n: 3, pct: 2 }, bench: { n: 0, pct: null }, deadlift: { n: 3, pct: -0.4 } }, total: { n: 4, pct: 1.1 } };
+  const G = DD.bandStrength(ts, []);
+  eq(G.n, 4); eq(G.up + G.flat + G.down, G.n, 'parts add up'); eq(G.up, 2); eq(G.down, 1);
+  eq(G.quiet.map(d => d.id).join(''), 'cb', 'flat or down, lowest first');
+  assert(G.lo < 0 && G.hi > 0 && G.zero > 0 && G.zero < 1, 'zero inside the strip');
+  assert(G.dots.every(d => d.x >= 0 && d.x <= 1), 'every dot on the strip');
+  eq(G.lifts.bench, null, 'a lift nobody has: no number'); eq(G.avg, 1.1);
+  eq(DD.bandStrength(null, []).n, 0, 'no data: nothing');
+});
+test('band Effort: one unit (sets); the share is as written of those same sets', () => {
+  eq(DD.bandEffort({ total: 0 }), null, 'no RPE logged: no tile number');
+  const E = DD.bandEffort({ total: 152, easier: 2, on: 138, harder: 12, hot: [] });
+  eq(E.easier + E.on + E.harder, E.total, 'parts add up to the sets'); eq(E.pct, Math.round(138 / 152 * 100), 'share = as written / total');
+  eq(DD.bandPct(199, 200), 99, '199 of 200 is not 100'); eq(DD.bandPct(1, 200), 1, '1 of 200 is not 0');
+  eq(DD.bandPct(5, 5), 100); eq(DD.bandPct(0, 5), 0); eq(DD.bandPct(0, 0), null, 'nothing: no share');
+});
+test('band Meets: one mark per meet at its date, soonest first, marks close together on two lanes', () => {
+  const r = (id) => clRow({ athlete: { id, name: id } });
+  const M = DD.bandMeets([{ name: 'B', days: 12, rows: [r('x')] }, { name: 'A', days: 0, rows: [r('y'), r('z')] }, { name: 'C', days: 14, rows: [r('w')] }, { name: 'Far', days: 70, rows: [r('v')] }], 56);
+  eq(M.count, 3, 'past 8 weeks: left out'); eq(M.next.name, 'A'); eq(M.lifters, 4);
+  eq(M.meets.map(m => m.x.toFixed(3)).join(','), '0.000,0.214,0.250'); eq(M.meets[2].lane, 1, 'two days after B: the second lane');
+  eq(M.ticks.length, 7, 'a tick a week'); eq(DD.bandMeets([], 56), null, 'no meets: nothing');
+});
+
 group('clients (clients.js)');
 const CX = typeof Clients !== 'undefined' ? Clients : (window.Clients || null);
 const CT = '2026-10-27';   // "today" in these tests

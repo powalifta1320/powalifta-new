@@ -1783,6 +1783,126 @@
     return cardHtml({ cls: 'cl-c-meets', title: 'Meets', win: 'Next 8 weeks', go: 'data-golist="meet"', num: String(mt.lifters), unit: (mt.lifters === 1 ? 'lifter' : 'lifters') + ' in ' + plural(mt.list.length, 'meet'),
       pic: '<span class="ov-mts">' + lines + '</span>', foot: foot, aria: mt.lifters + ' lifters in ' + plural(mt.list.length, 'meet') + ' in the next 8 weeks. Show them on Lifters' });
   }
+  /* ---------- the band (15 Dec 2026, the owner: "those infographics on the top which will give a better overview before
+     going to needs you"): Health, Training, Strength, Effort, Meets as one panel across the top, hairlines between. Each
+     tile on the same five lines (its name and window, the number, one quiet line, the picture, the names), so the five
+     line up; the number and its picture are one unit and their parts add up to the whole (desk-day.js band*). ---------- */
+  function bandModel(M, X) {
+    var D = X.D, DD = window.DeskDay, CA = window.CoachApp || null;
+    if (!D || !DD || !DD.bandStrength) return null;
+    var t = todayIso(), since = addDays(t, -6), sets = [], ts = null, split = null;
+    M.rows.forEach(function (r) {
+      var prog = r.status && r.status.program;
+      if (!prog || typeof programLoggedSets !== 'function') return;
+      programLoggedSets(prog).forEach(function (x) { if (x.date && x.date >= since && x.date <= t) sets.push({ id: r.athlete.id, name: r.athlete.name, set: x.set, date: x.date }); });
+    });
+    if (CA && CA.caEffortSplit) split = CA.caEffortSplit(sets);
+    if (CA && CA.caTeamStrength && typeof getE1RMMomentum === 'function') {
+      try { ts = CA.caTeamStrength(M.rows.map(function (r) { return { id: r.athlete.id, name: r.athlete.name, m: getE1RMMomentum(r.athlete.id, 28) }; })); } catch (e) { ts = null; }
+    }
+    return { health: D.hl, week: D.wk, strength: DD.bandStrength(ts, M.rows), effort: DD.bandEffort(split), meets: DD.bandMeets(X.T.meets.list, 56) };
+  }
+  // The names to open, on one line: two (three when short) and "+n more".
+  function bandNames(list, max) {
+    max = max || 2;
+    var shown = list.slice(0, list.length === max + 1 ? max + 1 : max);
+    return shown.map(function (x) { var a = (x.r || x).athlete; return '<button type="button" class="ov-nb" data-dd-open="' + esc(a.id) + '" title="' + esc(a.name) + '">' + esc(first(a.name)) + '</button>'; }).join('<span class="ov-sep">, </span>') +
+      (list.length > shown.length ? '<span class="ov-plus"> +' + (list.length - shown.length) + ' more</span>' : '');
+  }
+  // A tile. o: { k, title, win, go (attributes), num, unit, sub, pic, foot (HTML), act (HTML), aria, none: [head, sub] }
+  function bandTile(o) {
+    var head = '<span class="ov-bt-h"><b>' + esc(o.title) + '</b><span>' + esc(o.win) + '</span></span>';
+    if (o.none) return '<div class="ov-bt k-' + o.k + ' is-none" role="group" aria-label="' + esc(o.title + ': ' + o.none[0]) + '"><div class="ov-bt-go">' + head + '</div>' +
+      '<p class="ov-bt-none"><b>' + esc(o.none[0]) + '</b><span>' + esc(o.none[1]) + '</span></p>' + (o.act ? '<div class="ov-bt-f">' + o.act + '</div>' : '') + '</div>';
+    var tag = o.go ? 'button type="button"' : 'div', end = o.go ? 'button' : 'div';
+    return '<div class="ov-bt k-' + o.k + '" role="group" aria-label="' + esc(o.title) + '">' +
+      '<' + tag + ' class="ov-bt-go" ' + (o.go || '') + ' aria-label="' + esc(o.aria) + '">' + head +
+        '<span class="ov-bt-n" aria-hidden="true"><b>' + esc(o.num) + '</b><span>' + esc(o.unit) + '</span></span>' +
+        '<span class="ov-bt-s" aria-hidden="true">' + esc(o.sub) + '</span></' + end + '>' +
+      '<div class="ov-bt-pic" aria-hidden="true">' + o.pic + '</div>' +
+      '<div class="ov-bt-f"><span class="ov-bt-w">' + o.foot + '</span>' + (o.act || '') + '</div></div>';
+  }
+  // A bar of parts that add up to the whole: each part as wide as its count, its count and word under it.
+  function bandBar(parts) {
+    var total = parts.reduce(function (s, p) { return s + p.n; }, 0);
+    var bar = parts.filter(function (p) { return p.n > 0; }).map(function (p) { return '<i class="ov-seg s-' + p.k + '" style="flex-grow:' + p.n + '" title="' + esc(p.n + ' ' + p.word) + '"></i>'; }).join('');
+    return '<span class="ov-segs" data-total="' + total + '">' + bar + '</span><span class="ov-segk">' + parts.map(function (p) {
+      return '<span class="s-' + p.k + (p.n ? '' : ' is-zero') + '"><b>' + p.n + '</b> ' + esc(p.word) + '</span>';
+    }).join('') + '</span>';
+  }
+  function bandHealthHtml(H) {
+    var pain = H.pain.length;
+    var foot = pain ? '<span class="ov-bt-lab k-pain">' + bandNames(H.pain) + '</span>' : H.low.length ? '<span class="ov-bt-lab k-low">Low:</span> ' + bandNames(H.low) : 'Nobody in pain or low';
+    var act = !H.asked ? '<button type="button" class="ov-bt-a" data-dd="ci-setup">Set up check-ins</button>'
+      : H.none.length ? '<button type="button" class="ov-bt-a" data-dd="hl-remind" aria-label="' + esc('Remind the ' + H.none.length + ' without a check-in') + '">Remind ' + H.none.length + '</button>' : '';
+    return bandTile({ k: 'health', title: 'Health', win: 'Today', go: 'data-golist="pain"', num: String(pain), unit: 'in pain', sub: 'Of ' + plural(H.n, 'lifter') + ', since yesterday',
+      pic: bandBar([{ k: 'pain', n: pain, word: 'pain' }, { k: 'low', n: H.low.length, word: 'low' }, { k: 'fine', n: H.fine.length, word: 'fine' }, { k: 'none', n: H.none.length, word: 'no check-in' }]),
+      foot: foot, act: act,
+      aria: 'Health today, ' + H.n + ' lifters: ' + pain + ' in pain' + (pain ? ' (' + H.pain.map(function (r) { return first(r.athlete.name); }).join(', ') + ')' : '') + ', ' + H.low.length + ' low, ' + H.fine.length + ' fine, ' + H.none.length + ' without a check-in since yesterday. Show who is in pain on Lifters' });
+  }
+  var BAND_DAY = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  function bandWeekHtml(W) {
+    if (!W.lifters) return bandTile({ k: 'week', title: 'Training', win: 'Mon to Sun', none: ['No blocks running', 'Each lifter’s sessions land here once a block is on.'] });
+    var max = Math.max(1, Math.max.apply(null, W.days.map(function (d) { return Math.max(d.planned, d.done); })));
+    var cols = W.days.map(function (d) {
+      var hp = Math.max(d.planned, d.done) / max, hd = d.done / max, miss = d.past || d.today ? Math.max(0, d.planned - d.done) : 0;
+      var tip = localDate(d.iso, { weekday: 'long' }) + ': ' + (d.future ? d.planned + ' planned' : d.done + ' of ' + d.planned + ' done' + (d.past && miss ? ', ' + miss + ' not done' : ''));
+      return '<span class="ov-wd' + (d.past ? ' is-past' : d.today ? ' is-today' : ' is-future') + (d.past && miss ? ' has-miss' : '') + '" title="' + esc(tip) + '">' +
+        '<span class="ov-wd-p"><i class="ov-wd-plan" style="--h:' + hp.toFixed(3) + '"></i>' + (d.done ? '<i class="ov-wd-done" style="--h:' + hd.toFixed(3) + '"></i>' : '') + '</span>' +
+        '<span class="ov-wd-l">' + BAND_DAY[d.dow] + '</span></span>';
+    }).join('');
+    var due = W.due, num = String(W.done), unit = due ? 'of ' + due + ' due so far' : (W.done ? 'done, none due yet' : 'none due yet');
+    var foot = W.behind.length ? '<span class="ov-bt-lab k-low">Behind:</span> ' + bandNames(W.behind) : due ? 'Nobody behind' : 'The week starts today';
+    return bandTile({ k: 'week', title: 'Training', win: 'Mon to Sun', go: 'data-golist="check"', num: num, unit: unit, sub: plural(W.planned, 'session') + ' planned this week',
+      pic: '<span class="ov-wds">' + cols + '</span>', foot: foot,
+      aria: 'Training this week: ' + W.done + ' of ' + W.due + ' sessions due so far are done, ' + W.planned + ' planned Monday to Sunday. ' + (W.behind.length ? W.behind.length + ' behind: ' + W.behind.map(function (x) { return first(x.r.athlete.name); }).join(', ') : 'Nobody behind') + '. Show who needs you' });
+  }
+  function bandPctText(p) { if (p == null || !isFinite(p)) return '–'; var a = Math.abs(p), r = a >= 10 ? String(Math.round(a)) : (Math.round(a * 10) / 10).toFixed(1); return Number(r) === 0 ? '0%' : (p > 0 ? '+' : '−') + r + '%'; }
+  function bandStrengthHtml(G) {
+    if (!G.n) return bandTile({ k: 'strength', title: 'Strength', win: '4 weeks', none: ['No trends yet', 'Each lifter’s e1RM against the 4 weeks before, after 8 weeks of logs.'] });
+    // One dot a lifter at their change; dots that would touch stack upward (three rows at most).
+    var rowsAt = [[], [], []];
+    var dots = G.dots.map(function (d) {
+      var row = 0;
+      for (var k = 0; k < 3; k++) { if (!rowsAt[k].some(function (x) { return Math.abs(x - d.x) < 0.045; })) { row = k; break; } row = k; }
+      rowsAt[row].push(d.x);
+      var cls = d.pct >= 0.5 ? 'is-up' : d.pct <= -0.5 ? 'is-down' : 'is-flat';
+      return '<i class="ov-dot ' + cls + '" style="--x:' + d.x.toFixed(4) + ';--r:' + row + '" title="' + esc(d.r.athlete.name + ' ' + bandPctText(d.pct)) + '"></i>';
+    }).join('');
+    var strip = '<span class="ov-strip-t"><i class="ov-strip-ax"></i><i class="ov-strip-z" style="--x:' + G.zero.toFixed(4) + '"></i>' + dots + '</span>' +
+      '<span class="ov-strip-x"><span>' + bandPctText(G.lo) + '</span>' + (G.zero > 0.18 && G.zero < 0.82 ? '<span class="z" style="--x:' + G.zero.toFixed(4) + '">0</span>' : '') + '<span>' + bandPctText(G.hi) + '</span></span>';
+    var lifts = '<span class="ov-lifts"><span class="ov-lifts-k">By lift</span>' + LIFTS.map(function (L) { return '<span data-lift="' + L + '" title="' + esc(LIFT[L] + ' ' + bandPctText(G.lifts[L])) + '">' + esc(bandPctText(G.lifts[L])) + '</span>'; }).join('') + '</span>';
+    var foot = G.quiet.length ? '<span class="ov-bt-lab">Flat or down:</span> ' + bandNames(G.quiet) : 'Everyone up';
+    return bandTile({ k: 'strength', title: 'Strength', win: '4 weeks', go: 'data-golist=""', num: String(G.up), unit: 'of ' + G.n + ' up', sub: G.avg != null ? bandPctText(G.avg) + ' e1RM on average' : plural(G.n, 'lifter') + ' compared',
+      pic: strip + lifts, foot: foot,
+      aria: 'Strength over 4 weeks: ' + G.up + ' of ' + G.n + ' lifters up, ' + G.flat + ' flat, ' + G.down + ' down' + (G.avg != null ? ', ' + bandPctText(G.avg) + ' on average' : '') + '. Squat ' + bandPctText(G.lifts.squat) + ', bench ' + bandPctText(G.lifts.bench) + ', deadlift ' + bandPctText(G.lifts.deadlift) + '. Show everyone' });
+  }
+  function bandEffortHtml(E) {
+    if (!E) return bandTile({ k: 'effort', title: 'Effort', win: '7 days', none: ['No RPE logged yet', 'Each set lands here against the RPE you wrote.'] });
+    var foot = E.hot.length ? '<span class="ov-bt-lab k-low">Harder:</span> ' + bandNames(E.hot.map(function (h) { return { athlete: { id: h.id, name: h.name } }; })) : 'Nobody harder than written';
+    return bandTile({ k: 'effort', title: 'Effort', win: '7 days', go: 'data-golist="check"', num: E.pct + '%', unit: 'as written', sub: E.on + ' of ' + plural(E.total, 'set') + ' with an RPE',
+      pic: bandBar([{ k: 'easy', n: E.easier, word: 'easier' }, { k: 'fine', n: E.on, word: 'as written' }, { k: 'low', n: E.harder, word: 'harder' }]), foot: foot,
+      aria: 'Effort over 7 days: ' + E.on + ' of ' + E.total + ' sets with an RPE felt as written (' + E.pct + '%), ' + E.easier + ' easier, ' + E.harder + ' harder' + (E.hot.length ? '. Harder than written: ' + E.hot.map(function (h) { return first(h.name); }).join(', ') : '') + '. Show who needs you' });
+  }
+  function bandMeetsHtml(G) {
+    if (!G) return bandTile({ k: 'meets', title: 'Meets', win: '8 weeks', none: ['No meets in 8 weeks', 'Plan one from a lifter’s page and it counts down here.'] });
+    var nx = G.next, d = nx.days;
+    var num = d <= 0 ? 'Today' : d === 1 ? 'Tomorrow' : String(d), unit = d <= 1 ? nx.name : (d === 1 ? 'day, ' : 'days, ') + nx.name;
+    var marks = G.meets.map(function (m, i) {
+      var tip = m.name + ', ' + (m.days <= 0 ? 'today' : m.days === 1 ? 'tomorrow' : 'in ' + m.days + ' days') + ': ' + m.rows.map(function (r) { return first(r.athlete.name); }).join(', ');
+      return '<i class="ov-mk' + (i === 0 ? ' is-next' : '') + (m.n > 1 ? ' is-many' : '') + '" style="--x:' + m.x.toFixed(4) + ';--r:' + m.lane + '" title="' + esc(tip) + '">' + (m.n > 1 ? m.n : '') + '</i>';
+    }).join('');
+    var ticks = G.ticks.map(function (x) { return '<i class="ov-mt-k" style="--x:' + x.toFixed(4) + '"></i>'; }).join('');
+    var end = addDays(todayIso(), G.span);
+    var pic = '<span class="ov-mtl"><i class="ov-mtl-ax"></i>' + ticks + marks + '</span><span class="ov-mtl-x"><span>Today</span><span>' + esc(dayMonth(end)) + '</span></span>';
+    return bandTile({ k: 'meets', title: 'Meets', win: '8 weeks', go: 'data-ov="meets"', num: num, unit: unit, sub: plural(G.count, 'meet') + ', ' + plural(G.lifters, 'lifter'),
+      pic: pic, foot: '<span class="ov-bt-lab k-meet">' + esc(d <= 0 ? 'Today:' : 'Next:') + '</span> ' + bandNames(nx.rows),
+      aria: 'Meets in the next 8 weeks: ' + plural(G.count, 'meet') + ', ' + plural(G.lifters, 'lifter') + '. Next: ' + nx.name + ' ' + daysText(d) + ', ' + nx.rows.map(function (r) { return first(r.athlete.name); }).join(', ') + '. Open Meets' });
+  }
+  function ovBandHtml(B) {
+    if (!B) return '';
+    return '<div class="ov-band ov-card n-5" style="--cols:5" role="region" aria-label="Your team at a glance">' + bandHealthHtml(B.health) + bandWeekHtml(B.week) + bandStrengthHtml(B.strength) + bandEffortHtml(B.effort) + bandMeetsHtml(B.meets) + '</div>';
+  }
   // The business line: what the packages bring in, who's overdue, who wants in, the seats (lifters and unused invites,
   // said apart so "21 of 25 seats" and "20 lifters" never read as two different rosters).
   function ovBiz(X, n) {
@@ -1804,13 +1924,18 @@
     var total = M.jobs.length, pct = total ? Math.round(M.done / total * 100) : 0;
     var rz = function (i) { return firstPaint ? ' rise" style="--i:' + i : ''; };
     var date = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-    var html = '<div class="ch-home cl-root cl-today ov">' +
+    // Past three lifters the band sits on top (the five numbers, said once); one to three keep a line per lifter below.
+    var B = M.rows.length > 3 ? bandModel(M, X) : null;
+    var ends = B ? (window.CoachReportUI ? CoachReportUI.entryHtml() : '') + (window.WeeklyNote ? WeeklyNote.todayEntryHtml(M.rows) : '') : '';
+    var html = '<div class="ch-home cl-root cl-today ov' + (B ? ' has-band' : '') + '">' +
       '<header class="cl-thead ov-head' + rz(0) + '"><div><h1 class="cl-h1x">Overview</h1><p class="cl-sub">' + esc(date) + ' · ' + plural(M.rows.length, 'lifter') + (M.live.length ? ' · <b class="t-live">' + M.live.length + ' lifting now</b>' : '') + (D ? DeskDay.formChecksBit(D.fc) : '') + (window.ClientsUI ? ClientsUI.todayBit() : '') + '</p></div>' +
-        (total ? '<div class="cl-prog ov-prog"><span><b>' + (total - M.done) + '</b> to do this week' + (M.done ? ' · <b>' + M.done + '</b> done' : '') + '</span>' + (M.done ? '<span class="cl-pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></span>' : '') + '</div>' : '') + '</header>';
+        (total || ends ? '<div class="ov-head-end">' + (total ? '<div class="cl-prog ov-prog"><span><b>' + (total - M.done) + '</b> to do this week' + (M.done ? ' · <b>' + M.done + '</b> done' : '') + '</span>' + (M.done ? '<span class="cl-pbar" aria-hidden="true"><i style="width:' + pct + '%"></i></span>' : '') + '</div>' : '') +
+          (ends ? '<div class="ov-ends">' + ends + '</div>' : '') + '</div>' : '') + '</header>';
+    if (B) html += '<div class="ov-bandw' + rz(1) + '">' + ovBandHtml(B) + '</div>';
     html += '<div class="ov-top"><div class="ov-col ov-need cl-yl' + rz(1) + '" id="clYourList" aria-labelledby="ovNeedH">' + yourListHtml(M) + '</div>' +
       '<aside class="ov-col ov-aside' + rz(2) + '" aria-label="Today">' + ovSideHtml(M, D) + '</aside></div>';
     html += PN_SPOT;
-    html += '<div class="cl-pweek cl-team ov-team' + rz(3) + '">' + ovTeamHtml(M, X) + '</div>';
+    if (!B) html += '<div class="cl-pweek cl-team ov-team' + rz(3) + '">' + ovTeamHtml(M, X) + '</div>';
     if (D) html += '<div class="dd-day ov-below' + rz(4) + '">' + DeskDay.agendaHtml(D.ag) + DeskDay.winsHtml(D.wins, { sent: DeskDay.sent() }) + '</div>';
     if (M.rows.length > 3) html += '<div class="ov-season' + rz(4) + '">' + seasonCardHtml(X.season, M.rows.length, X.T.meets) + '</div>';
     html += bizHtml(ovBiz(X, M.rows.length));
@@ -2806,6 +2931,7 @@
         e.preventDefault();
         var ok = b.getAttribute('data-ov');
         if (ok === 'messages') { if (typeof deskGo === 'function') deskGo('messages'); }
+        else if (ok === 'meets') { if (typeof deskGo === 'function') deskGo('meets'); }
         else if (ok === 'invite') { if (typeof openInviteModal === 'function') openInviteModal(); }
         else if (ok === 'copy' || ok === 'qr') ovInvite(host, ok);
         else if (ok === 'step') ovStep(host, b.getAttribute('data-i'));

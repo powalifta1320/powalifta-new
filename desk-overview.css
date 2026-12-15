@@ -250,3 +250,111 @@ html.desk .ov .cl-tm .ui-av { box-shadow: 0 0 0 2px var(--dk-card); border: 0; o
 html.desk .ov .cl-tm { border: 0; box-shadow: none; }
 html.desk body.powa-app .ov .cl-c-season :is(.cl-card-h > span, .cl-sn-all) { font-size: var(--type-body, 15px); line-height: 20px; }
 html.desk .ov .ov-ans-t span { white-space: nowrap; }
+
+/* =====================================================================================================================
+   THE BAND (15 Dec 2026): the team at a glance, one card across the top, tiles on hairlines. Every tile has the same five
+   lines at fixed heights (name and window 20 · the number 36 · one quiet line 20 · the picture 72 · the names 20), so
+   titles, numbers, pictures and names sit on shared lines across the row. Colour has a job: status (pain, low, fine,
+   none), the lift colours, the meet gold; nothing else.
+   ===================================================================================================================== */
+html.desk .ov .ov-bandw { margin: 0 0 32px; }
+html.desk .ov .ov-band { --cols: 5; display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); overflow: hidden; position: relative; }
+html.desk .ov .ov-bt { position: relative; display: grid; grid-template-rows: auto 72px 20px; row-gap: 16px; min-width: 0; padding: 20px 20px 18px; box-shadow: -1px -1px 0 var(--line); }
+html.desk .ov .ov-bt-go { display: grid; grid-template-rows: 20px 36px 20px; row-gap: 6px; min-width: 0; margin: -8px -10px -6px; padding: 8px 10px 6px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; }
+html.desk .ov button.ov-bt-go { cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { html.desk .ov button.ov-bt-go:hover { background: var(--dk-hover); } }
+html.desk .ov .ov-bt-go:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 0; }
+html.desk .ov .ov-bt-h { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; min-width: 0; font-size: var(--type-body, 15px); line-height: 20px; white-space: nowrap; }
+html.desk .ov .ov-bt-h b { font-weight: 650; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+html.desk .ov .ov-bt-h span { flex: none; color: var(--text-3); }
+html.desk .ov .ov-bt-n { display: flex; align-items: baseline; gap: 8px; min-width: 0; height: 36px; white-space: nowrap; }
+html.desk .ov .ov-bt-n b { flex: none; font-family: var(--font-num); font-stretch: var(--num-stretch, 112%); font-size: 32px; line-height: 36px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--text); }
+html.desk .ov .ov-bt-n span { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--type-body, 15px); line-height: 20px; color: var(--text-2); }
+html.desk .ov .ov-bt-s { display: block; min-width: 0; font-size: var(--type-body, 15px); line-height: 20px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.desk .ov .ov-bt-pic { position: relative; min-width: 0; height: 72px; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; }
+html.desk .ov .ov-bt-f { display: flex; align-items: center; gap: 8px; min-width: 0; height: 20px; font-size: var(--type-body, 15px); line-height: 20px; color: var(--text-3); }
+html.desk .ov .ov-bt-w { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.desk .ov .ov-bt-w .ov-nb { color: var(--text-2); }
+html.desk .ov .ov-plus { color: var(--text-3); }
+html.desk .ov .ov-bt-lab { color: var(--text-3); }
+html.desk .ov .ov-bt-lab.k-pain { color: var(--ov-pain); }
+html.desk .ov .ov-bt-lab.k-low { color: var(--ov-warn); }
+html.desk .ov .ov-bt-lab.k-meet { color: var(--ov-meet); }
+html.desk .ov .ov-bt-a { flex: none; height: 24px; margin: -2px 0; padding: 0 10px; border: 1px solid var(--line-2); border-radius: 999px; background: none; font: 600 var(--type-label, 13px)/1 var(--font-body); color: var(--text-2); cursor: pointer; white-space: nowrap; }
+@media (hover: hover) and (pointer: fine) { html.desk .ov .ov-bt-a:hover { color: var(--text); background: var(--dk-hover); } }
+html.desk .ov .ov-bt-a:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 2px; }
+/* a tile with nothing yet: the words take the number's, the quiet line's and the picture's place */
+html.desk .ov .ov-bt.is-none { grid-template-rows: auto 1fr 20px; }
+html.desk .ov .ov-bt.is-none .ov-bt-go { grid-template-rows: 20px; }
+html.desk .ov .ov-bt-none { display: flex; flex-direction: column; gap: 4px; margin: 0; padding-top: 10px; font-size: var(--type-body, 15px); line-height: 20px; color: var(--text-3); }
+html.desk .ov .ov-bt-none b { font-weight: 600; color: var(--text-2); }
+
+/* parts of a whole (Health, Effort): one bar, each part as wide as its count; the counts and words under it */
+html.desk .ov .ov-segs { display: flex; gap: 2px; height: 12px; }
+html.desk .ov .ov-seg { display: block; min-width: 3px; height: 100%; border-radius: 3px; }
+html.desk .ov .ov-seg.s-pain { background: var(--ov-pain); }
+html.desk .ov .ov-seg.s-low { background: var(--ov-warn); }
+html.desk .ov .ov-seg.s-fine { background: var(--ov-ok); }
+html.desk .ov .ov-seg:is(.s-none, .s-easy) { box-shadow: inset 0 0 0 1.5px var(--text-4); }
+html.desk .ov .ov-segk { display: grid; grid-template-columns: repeat(2, max-content); column-gap: 14px; row-gap: 2px; font-size: var(--type-label, 13px); line-height: 18px; color: var(--text-3); white-space: nowrap; }
+html.desk .ov .ov-segk b { font-family: var(--font-num); font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text); }
+html.desk .ov .ov-segk .s-pain b { color: var(--ov-pain); }
+html.desk .ov .ov-segk .s-low b { color: var(--ov-warn); }
+html.desk .ov .ov-segk .s-fine b { color: var(--ov-ok); }
+html.desk .ov .ov-segk .is-zero b { color: var(--text-4); }
+
+/* Training: a column a day, as tall as the day's sessions planned; the filled part done; a missed gap on a day gone by
+   outlined in amber; today's letter in ink; days to come an outline only */
+html.desk .ov .ov-wds { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; height: 72px; }
+html.desk .ov .ov-wd { display: grid; grid-template-rows: 1fr 16px; row-gap: 4px; min-width: 0; }
+html.desk .ov .ov-wd-p { position: relative; }
+html.desk .ov .ov-wd-p i { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--h) * 100%); border-radius: 3px; }
+html.desk .ov .ov-wd-plan { box-shadow: inset 0 0 0 1.5px var(--line-2); }
+html.desk .ov .ov-wd.has-miss .ov-wd-plan { box-shadow: inset 0 0 0 1.5px var(--ov-warn); }
+html.desk .ov .ov-wd-done { background: var(--ov-ok); }
+html.desk .ov .ov-wd-l { text-align: center; font-size: var(--type-label, 13px); line-height: 16px; font-weight: 600; color: var(--text-4); }
+html.desk .ov .ov-wd.is-past .ov-wd-l { color: var(--text-3); }
+html.desk .ov .ov-wd.is-today .ov-wd-l { color: var(--text); box-shadow: inset 0 -2px 0 currentColor; }
+
+/* Strength: a dot a lifter at their change, zero marked; the three lifts' changes in their colours under it */
+html.desk .ov .ov-strip-t { position: relative; display: block; height: 30px; }
+html.desk .ov .ov-strip-ax { position: absolute; left: 0; right: 0; bottom: 4px; height: 1px; background: var(--line-2); }
+html.desk .ov .ov-strip-z { position: absolute; bottom: 0; width: 1px; height: 100%; left: calc(var(--x) * 100%); background: var(--text-4); }
+html.desk .ov .ov-dot { position: absolute; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; left: calc(var(--x) * 100%); bottom: calc(1px + var(--r) * 9px); }
+html.desk .ov .ov-dot.is-up { background: var(--ov-ok); }
+html.desk .ov .ov-dot.is-flat { background: var(--card, var(--dk-card)); box-shadow: inset 0 0 0 1.5px var(--text-3); }
+html.desk .ov .ov-dot.is-down { background: var(--ov-warn); }
+html.desk .ov .ov-strip-x { position: relative; display: flex; justify-content: space-between; height: 14px; margin-top: -4px; font-size: 12px; line-height: 14px; font-variant-numeric: tabular-nums; color: var(--text-4); }
+html.desk .ov .ov-strip-x .z { position: absolute; left: calc(var(--x) * 100%); transform: translateX(-50%); }
+html.desk .ov .ov-lifts { display: flex; justify-content: space-between; gap: 6px; font-size: var(--type-label, 13px); line-height: 18px; font-variant-numeric: tabular-nums; color: var(--text-2); white-space: nowrap; }
+html.desk .ov .ov-lifts > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* Meets: the next 8 weeks, today at the left edge, a tick a week, one gold mark per meet at its date (a count inside when
+   more than one lifter); marks a few days apart take a second lane */
+html.desk .ov .ov-mtl { position: relative; display: block; height: 44px; margin: 0 10px; }
+html.desk .ov .ov-mtl-ax { position: absolute; left: -10px; right: -10px; bottom: 11px; height: 1px; background: var(--line-2); }
+html.desk .ov .ov-mt-k { position: absolute; bottom: 8px; width: 1px; height: 7px; left: calc(var(--x) * 100%); background: var(--text-4); }
+html.desk .ov .ov-mk { position: absolute; display: inline-flex; align-items: center; justify-content: center; width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; left: calc(var(--x) * 100%); bottom: calc(5px + var(--r) * 20px);
+  background: var(--ov-meet); color: #1a1200; font: 800 11px/1 var(--font-num); font-style: normal; font-variant-numeric: tabular-nums; }
+html.desk .ov .ov-mk.is-many { width: 18px; height: 18px; margin-left: -9px; bottom: calc(2px + var(--r) * 20px); }
+html.desk .ov .ov-mk.is-next { box-shadow: 0 0 0 2px var(--dk-card), 0 0 0 3.5px var(--ov-meet); }
+html.desk[data-theme="light"] .ov .ov-mk { color: #fff; }
+html.desk .ov .ov-mtl-x { display: flex; justify-content: space-between; height: 18px; font-size: var(--type-label, 13px); line-height: 18px; color: var(--text-3); }
+
+/* the band's own head: a report and weekly notes beside the week's progress */
+html.desk .ov .ov-head-end { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+html.desk .ov .ov-ends { display: flex; align-items: center; gap: 16px; font-size: var(--type-body, 15px); }
+html.desk .ov .ov-ends :is(button, span) { font-size: var(--type-body, 15px) !important; }
+
+/* narrower: three a row (a band of five folds three over two, the two sharing the row) */
+@container ov (max-width: 1180px) {
+  html.desk .ov .ov-band { --cols: 3 !important; }
+  html.desk .ov .ov-band.n-5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  html.desk .ov .ov-band.n-5 > .ov-bt { grid-column: span 2; }
+  html.desk .ov .ov-band.n-5 > .ov-bt:nth-child(n+4) { grid-column: span 3; }
+}
+@container ov (max-width: 760px) { html.desk .ov .ov-band, html.desk .ov .ov-band.n-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); } html.desk .ov .ov-band.n-5 > .ov-bt { grid-column: auto; } }
+html.desk .ov .ov-lifts { justify-content: flex-start; gap: 12px; }
+html.desk .ov .ov-lifts .ov-lifts-k { color: var(--text-3); }
+html.desk .ov .ov-lifts [data-lift] { font-weight: 700; }
+html.desk .ov .ov-bt-lab.k-pain .ov-nb { color: var(--ov-pain); }

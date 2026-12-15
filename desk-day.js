@@ -542,6 +542,141 @@
   }
 
   /* =====================================================================================
+     PURE: Overview's band (15 Dec 2026). Five questions a coach asks at 7 am, each answered by one number, one honest
+     picture and the names to open. Every picture's parts add up to its whole, in the same unit as its number.
+     ===================================================================================== */
+  // Health today: each lifter in exactly one state, the first that holds: pain (a pain job: their check-in said yes, or a
+  // pain report still open, the same reason Needs you shows), low (a check-in answer worth a look, or a low readiness),
+  // fine (checked in today or yesterday, nothing flagged), none (no check-in today or yesterday).
+  // o: { answeredOf(id) → bool } → { n, pain: [r], low: [r], fine: [r], none: [r] }
+  function bandHealth(rows, o) {
+    o = o || {};
+    var out = { n: 0, asked: o.asked !== false, pain: [], low: [], fine: [], none: [] };
+    (rows || []).forEach(function (r) {
+      if (!r || !r.athlete) return;
+      out.n++;
+      var rs = r.reasons || [];
+      var has = function (re) { return rs.some(function (x) { return x && re.test(x.type); }); };
+      if (has(/^pain$/)) out.pain.push(r);
+      else if (has(/^(checkin|readiness)$/)) out.low.push(r);
+      else if (o.answeredOf && o.answeredOf(r.athlete.id)) out.fine.push(r);
+      else out.none.push(r);
+    });
+    var nm = function (a, b) { return String(a.athlete.name).localeCompare(String(b.athlete.name)); };
+    out.pain.sort(nm); out.low.sort(nm); out.fine.sort(nm); out.none.sort(nm);
+    return out;
+  }
+  // The days a lifter's sessions fall on this week (Monday 0 … Sunday 6), p of them. What we know first: a busy week the
+  // coach approved (its agreed days are the plan); else the days pinned to a date, then the weekdays they trained on in 3
+  // of the last 4 weeks; then days they already trained this week. Sessions still without a day go to the days not yet
+  // past, spread evenly (so a guess never calls anyone behind), and only then to the latest past days.
+  // o: { today, has(iso) → bool, pinned(iso) → bool, agreed: [iso] | null, p } → [dow] sorted, length p
+  function bandPlanDays(o) {
+    var t = d10(o.today), mon = mondayOf(t), ti = dow(t), p = Math.max(0, Math.min(7, Math.round(Number(o.p) || 0)));
+    var W = []; for (var i = 0; i < 7; i++) W.push(addDays(mon, i));
+    var has = o.has || function () { return false; };
+    if (o.agreed && o.agreed.length) {
+      var ag = []; o.agreed.forEach(function (iso) { var k = W.indexOf(d10(iso)); if (k >= 0 && ag.indexOf(k) < 0) ag.push(k); });
+      return ag.sort(function (a, b) { return a - b; });
+    }
+    var P = [], add = function (k) { if (P.length < p && P.indexOf(k) < 0) P.push(k); };
+    if (o.pinned) W.forEach(function (iso, k) { if (o.pinned(iso)) add(k); });
+    W.forEach(function (iso, k) { if (habitOn(has, iso)) add(k); });
+    W.forEach(function (iso, k) { if (iso <= t && has(iso)) add(k); });
+    var left = p - P.length;
+    if (left > 0) {
+      var fut = []; for (var f = ti; f < 7; f++) if (P.indexOf(f) < 0) fut.push(f);
+      var take = Math.min(left, fut.length);
+      for (var j = 0; j < take; j++) add(fut[Math.floor((j + 0.5) * fut.length / take)]);
+      for (var b = ti - 1; b >= 0 && P.length < p; b--) add(b);
+    }
+    return P.sort(function (a, b) { return a - b; });
+  }
+  // Training this week, Monday to Sunday. Each lifter on a block with sessions a week: their p planned days (bandPlanDays),
+  // the days they trained (up to p: an extra session never hides a miss), and what is due so far: the planned days before
+  // today, plus today's when it is done already (never less than what they did, never more than p).
+  // o: { today, datesOf(id) → Set | [iso], pinned(prog, iso) → bool, agreedOf(id) → [iso] | null }
+  // → { days: [{ iso, dow, planned, done, past, today, future }], planned, due, done, lifters, behind: [{ r, due, done }] }
+  function bandWeek(rows, o) {
+    o = o || {};
+    var t = d10(o.today || todayIso()), mon = mondayOf(t), ti = dow(t);
+    var days = [];
+    for (var i = 0; i < 7; i++) days.push({ iso: addDays(mon, i), dow: i, planned: 0, done: 0, past: i < ti, today: i === ti, future: i > ti });
+    var out = { days: days, planned: 0, due: 0, done: 0, lifters: 0, behind: [] };
+    (rows || []).forEach(function (r) {
+      var st = (r && r.status) || {}, wk = st.week, prog = st.program;
+      var p = prog && wk && !wk.finished ? Math.max(0, Math.min(7, Math.round(Number(wk.sessionsPerWeek) || 0))) : 0;
+      if (!p) return;
+      var set = toSet(o.datesOf ? o.datesOf(r.athlete.id) : null), has = function (d) { return set.has(d); };
+      var agreed = o.agreedOf ? o.agreedOf(r.athlete.id) : null;
+      var P = bandPlanDays({ today: t, p: p, has: has, agreed: agreed, pinned: o.pinned ? function (iso) { return o.pinned(prog, iso); } : null });
+      p = P.length;
+      if (!p) return;
+      var D = []; for (var k = 0; k <= ti; k++) if (has(days[k].iso)) D.push(k);
+      D = D.slice(0, p);
+      var past = P.filter(function (k) { return k < ti; }).length, todayIn = P.indexOf(ti) >= 0 && has(t);
+      var due = Math.min(p, Math.max(past + (todayIn ? 1 : 0), D.length));
+      P.forEach(function (k) { days[k].planned++; });
+      D.forEach(function (k) { days[k].done++; });
+      out.lifters++; out.planned += p; out.due += due; out.done += D.length;
+      if (due > D.length) out.behind.push({ r: r, due: due, done: D.length });
+    });
+    out.behind.sort(function (a, b) { return (b.due - b.done) - (a.due - a.done) || String(a.r.athlete.name).localeCompare(String(b.r.athlete.name)); });
+    return out;
+  }
+  // Strength over 4 weeks, one dot a lifter: each lifter's change (coach-app.js caTeamStrength: the best e1RM of each main
+  // lift in the last 4 weeks against the 4 before, the lifters with both). Up from +0.5%, down from −0.5%, flat between.
+  // ts: caTeamStrength's result; rows: to name them. → { n, up, flat, down, dots: [{ r, id, pct }] lowest first, avg,
+  //   lifts: { squat: pct | null … }, lo, hi, zero (the strip, in %; each dot has its x 0…1), quiet: [dot] flat or down }
+  function bandStrength(ts, rows) {
+    var byId = {}; (rows || []).forEach(function (r) { if (r && r.athlete) byId[r.athlete.id] = r; });
+    var dots = ((ts && ts.movers) || []).filter(function (m) { return m && isFinite(m.pct); })
+      .map(function (m) { return { id: m.id, r: byId[m.id] || { athlete: { id: m.id, name: m.name } }, pct: m.pct }; })
+      .sort(function (a, b) { return a.pct - b.pct || String(a.r.athlete.name).localeCompare(String(b.r.athlete.name)); });
+    var up = dots.filter(function (d) { return d.pct >= 0.5; }).length, down = dots.filter(function (d) { return d.pct <= -0.5; }).length;
+    // The strip runs from lo to hi (round numbers, zero always inside, at least 1% each side).
+    var nice = function (v) { return [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30, 50].filter(function (s) { return s >= v; })[0] || Math.ceil(v / 10) * 10; };
+    var lo = -nice(Math.max(0, -dots.reduce(function (m, d) { return Math.min(m, d.pct); }, 0)));
+    var hi = nice(Math.max(0, dots.reduce(function (m, d) { return Math.max(m, d.pct); }, 0)));
+    var lifts = {}; LIFTS.forEach(function (L) { var x = ts && ts.lifts && ts.lifts[L]; lifts[L] = x && x.n && x.pct != null && isFinite(x.pct) ? x.pct : null; });
+    var T = ts && ts.total;
+    dots.forEach(function (d) { d.x = (d.pct - lo) / (hi - lo); });
+    return { n: dots.length, up: up, down: down, flat: dots.length - up - down, dots: dots, lo: lo, hi: hi, zero: -lo / (hi - lo), lifts: lifts,
+      avg: T && T.n && T.pct != null && isFinite(T.pct) ? T.pct : null, quiet: dots.filter(function (d) { return d.pct < 0.5; }) };
+  }
+  // The share as written, of the sets with an RPE against a written target: 199 of 200 is never 100%, 1 of 200 never 0%.
+  function bandPct(part, total) {
+    if (!(total > 0)) return null;
+    if (part >= total) return 100;
+    if (part <= 0) return 0;
+    return Math.max(1, Math.min(99, Math.round(part / total * 100)));
+  }
+  // Effort over 7 days in one unit, sets: easier, as written, harder (coach-app.js caEffortSplit, the lifter page's rule),
+  // and the share as written of those same sets. split: caEffortSplit's result.
+  // → { total, easier, on, harder, pct, hot: [{ id, name … }] } | null before any RPE is logged
+  function bandEffort(split) {
+    if (!split || !(split.total > 0)) return null;
+    return { total: split.total, easier: split.easier || 0, on: split.on || 0, harder: split.harder || 0, pct: bandPct(split.on || 0, split.total), hot: split.hot || [] };
+  }
+  // Meets in the next `span` days (56): one mark per meet at its true date (x 0 today … 1 the span's end), two lanes so
+  // marks a few days apart never sit on each other; the next meet; how many meets and lifters.
+  // list: coach-lifters.js clTeam meets.list ([{ name, date, days, rows }], soonest first).
+  // → { next, meets: [{ name, date, days, rows, n, x, lane }], count, lifters, span, ticks: [x per week] } | null
+  function bandMeets(list, span) {
+    span = span || 56;
+    var ms = (list || []).filter(function (g) { return g && g.days >= 0 && g.days <= span; }).slice().sort(function (a, b) { return a.days - b.days; });
+    if (!ms.length) return null;
+    var lastX = [-1, -1], minGap = 6 / span;
+    var meets = ms.map(function (g) {
+      var x = g.days / span, lane = x - lastX[0] >= minGap ? 0 : x - lastX[1] >= minGap ? 1 : 0;
+      lastX[lane] = x;
+      return { name: g.name, date: g.date, days: g.days, rows: g.rows || [], n: (g.rows || []).length, x: x, lane: lane };
+    });
+    var ticks = []; for (var w = 1; w * 7 < span; w++) ticks.push(w * 7 / span);
+    return { next: meets[0], meets: meets, count: meets.length, lifters: meets.reduce(function (s, m) { return s + m.n; }, 0), span: span, ticks: ticks };
+  }
+
+  /* =====================================================================================
      DATA: the pure parts above, fed from the Store (the desk's own reads, nothing new).
      ===================================================================================== */
   function store() { return typeof Store !== 'undefined' && Store.get ? Store.get() : {}; }
@@ -566,8 +701,17 @@
         questions: myQuestions(), unpublished: typeof programUnpublished === 'function' ? programUnpublished : null, endsOn: typeof programEndsOn === 'function' ? programEndsOn : null }),
       wins: winsWeek(rows, { today: t, logsOf: function (id) { return typeof rosterLogsFor === 'function' ? rosterLogsFor(id) : (s.workoutLogs || []).filter(function (l) { return l.athleteId === id; }); },
         isPR: function (id, l) { return typeof isPRForLog === 'function' ? isPRForLog(id, l) : true; } }),
-      fc: formChecks().filter(function (f) { return !f.coachReply && rows.some(function (r) { return r.athlete.id === f.athleteId; }); })
+      fc: formChecks().filter(function (f) { return !f.coachReply && rows.some(function (r) { return r.athlete.id === f.athleteId; }); }),
+      // Overview's band: Health (a check-in answer today or yesterday, the window checkinAlerts reads) and the week's plan.
+      hl: bandHealth(rows, { answeredOf: answeredSince(t), asked: myQuestions().some(function (q) { return q && q.active !== false; }) }),
+      wk: bandWeek(rows, { today: t, datesOf: datesOf, agreedOf: agreedOf, pinned: function (prog, iso) { return pinsOn(prog, iso).length > 0; } })
     };
+  }
+  function answeredSince(t) {
+    var y = addDays(t, -1), qs = {}, by = {};
+    myQuestions().forEach(function (q) { if (q && q.id) qs[q.id] = 1; });
+    (store().checkinAnswers || []).forEach(function (a) { if (a && a.athleteId && (!a.questionId || qs[a.questionId]) && (d10(a.period) === t || d10(a.period) === y)) by[a.athleteId] = 1; });
+    return function (id) { return !!by[id]; };
   }
 
   /* =====================================================================================
@@ -1024,6 +1168,7 @@
     if ((b = t.closest('[data-dd]'))) {
       var k = b.getAttribute('data-dd');
       if (k === 'msg-missed' && host._ddT) { e.preventDefault(); compose(host._ddT.tt.missed.map(function (x) { return x.r.athlete.id; }), { title: host._ddT.tt.missed.length === 1 ? 'Message ' + first(host._ddT.tt.missed[0].r.athlete.name) : 'Message the ' + host._ddT.tt.missed.length + ' who missed', text: 'Saw yesterday’s session didn’t happen. All good? Tell me if we should move it.' }); return true; }
+      if (k === 'hl-remind' && host._ddT && host._ddT.hl) { e.preventDefault(); var hn = host._ddT.hl.none; if (hn.length) compose(hn.map(function (r) { return r.athlete.id; }), { title: 'Remind ' + plural(hn.length, 'lifter') + ' to check in', text: 'Quick check-in when you get a minute: sleep, soreness and anything that hurts.' }); return true; }
       if (k === 'ci-remind' && host._ddT) { e.preventDefault(); compose(host._ddT.ci.missing.map(function (r) { return r.athlete.id; }), { title: 'Remind ' + plural(host._ddT.ci.missing.length, 'lifter') + ' to check in', text: 'Quick check-in when you get a minute: sleep, soreness and anything that hurts.' }); return true; }
       if (k === 'ci-setup') { e.preventDefault(); if (typeof deskGo === 'function') deskGo('settings', { sec: 'checkins' }); return true; }
       if (k === 'wins-all') { e.preventDefault(); if (typeof deskGo === 'function') deskGo('roster', { view: 'wins' }); return true; }
@@ -1089,6 +1234,7 @@
     onClick: onClick, onSubmit: onSubmit, onInput: onInput, onKeydown: onKeydown, sent: function () { return SENT; },
     // pure, for tests
     habitOn: habitOn, pinsOn: pinsOn, trainingToday: trainingToday, checkinsWeek: checkinsWeek, agenda: agenda, winsWeek: winsWeek, sessionsOf: sessionsOf,
-    meetPlan: meetPlan, readiness: readiness, painHistory: painHistory, timeline: timeline, timelineChips: timelineChips, pickRange: pickRange, questionKind: questionKind
+    meetPlan: meetPlan, readiness: readiness, painHistory: painHistory, timeline: timeline, timelineChips: timelineChips, pickRange: pickRange, questionKind: questionKind,
+    bandHealth: bandHealth, bandPlanDays: bandPlanDays, bandWeek: bandWeek, bandStrength: bandStrength, bandPct: bandPct, bandEffort: bandEffort, bandMeets: bandMeets
   };
 })();
