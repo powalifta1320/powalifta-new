@@ -171,9 +171,9 @@
     });
   });
 
-  /* --- The nav and the contents marker: which chapter of the coach's week is at 40% of the screen, and whether a page
-     action is on screen (then the nav's ink pill steps back). The bar is the app's dark glass over every chapter. --- */
-  var S = { acts: new Set(), decRed: false, setY: Infinity, tapped: false };   // setY: where the set's moment starts (the score sets it); tapped: Log set tried
+  /* --- The nav and the contents marker: which chapter of the coach's week is at 40% of the screen, and whether the
+     opening's Start free is still on screen (then the nav's ink pill waits, paintPill). The bar is the app's dark glass over every chapter. --- */
+  var S = { decRed: false, setY: Infinity, tapped: false };   // setY: where the set's moment starts (the score sets it); tapped: Log set tried
   var toc = $('#toc'), tocBar = $('#tocBar'), tocLinks = $$('#toc a'), tocOn = -1;
   var chapters = [];
   function measurePage() {
@@ -194,10 +194,24 @@
     var l = tocLinks[tocOn];
     tocBar.style.setProperty('--x', l.offsetLeft + 'px'); tocBar.style.setProperty('--w', String(l.offsetWidth / 100));
   }
+  /* The bar's Start free (the owner, 15 Dec: "the start free button keeps going and coming back"). It used to step back
+     whenever any page Start button was on screen (the opening's, Pricing's, the close's), so one pass down the page hid
+     and showed it five times. Now it hides only above the opening's own Start free, so the two never sit together at the
+     top, and from there to the footer it stays put (it is ink, never a second crimson). The edge is the opening button's
+     bottom against the bar's, read live (the opening moves with the score), with 24 px of slack each way: a trackpad's
+     momentum settling on the edge cannot flicker it. One change per pass, whatever the speed. */
+  var heroBtn = $('#heroCta .act-btn'), PILL_SLACK = 24;
+  function paintPill() {
+    var on = nav.classList.contains('has-pill');
+    if (!heroBtn || !heroBtn.offsetParent) { if (!on) nav.classList.add('has-pill'); return; }
+    var edge = heroBtn.getBoundingClientRect().bottom - nav.offsetHeight;   // below 0: tucked under the bar
+    var next = on ? edge < PILL_SLACK : edge < -PILL_SLACK;
+    if (next !== on) nav.classList.toggle('has-pill', next);
+  }
   function paintNav() {
     var y = window.scrollY, vh = vhOf();
     nav.classList.toggle('is-on', y > 8);
-    nav.classList.toggle('has-pill', !(S.acts.has('heroCta') || S.acts.has('plansCta') || S.acts.has('closeCta')));
+    paintPill();
     var at = y + vh * 0.4, on = -1;
     for (var k = 0; k < chapters.length; k++) { var c = chapters[k]; if (c && at >= c[0] && at < c[1]) on = k; }
     if (on !== tocOn) {
@@ -211,11 +225,10 @@
     }
   }
 
-  /* --- One crimson per screen. The real screens keep their own action's colour (Log set on Arjun's phone once his set's
-     moment has begun, or once it is tapped; Publish on Sam's week, Declare on his board while it is crimson): while one is on screen, the
-     page's Start buttons step back to ink. Before its moment, Log set steps back to the page's Start free (the opening
-     keeps its crimson on a phone, where his phone already shows under it). Two of a kind on one screen: the one nearer
-     the middle keeps the crimson. --- */
+  /* --- One crimson per screen. The page's Start buttons never change colour while the reader scrolls (15 Dec): while one
+     is on screen, a real screen's own action (Log set on Arjun's phone, Publish on Sam's week, Declare on his board while
+     it is crimson) steps back to ink. With no Start button on screen, a screen's action keeps its crimson once its moment
+     has begun (or once Log set is tapped). Two of a kind on one screen: the one nearer the middle keeps the crimson. --- */
   var reds = [
     { el: $('#heroCta .act-btn'), app: false }, { el: $('#logBtn'), app: true, wait: function () { return !S.tapped && window.scrollY < S.setY; } }, { el: $('#pub'), app: true },
     { el: $('#decBtn'), app: true, on: function () { return S.decRed; } },
@@ -227,8 +240,10 @@
     reds.forEach(function (r) {
       if (!redsIn.has(r.el) || (r.on && !r.on())) return;
       var b = r.el.getBoundingClientRect();
-      /* Rank: a screen's own action (once its moment has begun), then the page's, then a screen's still waiting. */
-      if (b.bottom > 64 && b.top < vh) live.push({ r: r, d: Math.abs((b.top + b.bottom) / 2 - mid), k: r.app ? (r.wait && r.wait() ? 0 : 2) : 1 });
+      /* Rank: the page's Start free first, always (15 Dec: the opening's turned ink and back while Arjun's Log set
+         passed its moment under it, one more "going and coming back"); then a screen's own action once its moment has
+         begun, then one still waiting. A screen's action steps back while a Start free shares its screen. */
+      if (b.bottom > 64 && b.top < vh) live.push({ r: r, d: Math.abs((b.top + b.bottom) / 2 - mid), k: r.app ? (r.wait && r.wait() ? 0 : 1) : 2 });
     });
     var top = live.reduce(function (m, o) { return Math.max(m, o.k); }, -1);
     var keep = live.filter(function (o) { return o.k === top; }).sort(function (a, b) { return a.d - b.d; })[0] || null;
@@ -237,8 +252,6 @@
   var tick = false;
   function onScroll() { if (!tick) { tick = true; requestAnimationFrame(function () { tick = false; paintNav(); paintReds(); }); } }
   if ('IntersectionObserver' in window) {
-    var actIO = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) S.acts.add(e.target.id); else S.acts.delete(e.target.id); }); onScroll(); }, { rootMargin: '-64px 0px 0px 0px' });
-    ['#heroCta', '#plansCta', '#closeCta'].forEach(function (s) { actIO.observe($(s)); });
     var redIO = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) redsIn.add(e.target); else redsIn.delete(e.target); }); onScroll(); });
     reds.forEach(function (r) { redIO.observe(r.el); });
   }
