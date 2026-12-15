@@ -1838,7 +1838,7 @@
     }).join('');
     var due = W.due, num = String(W.done), unit = due ? 'of ' + due + ' due so far' : (W.done ? 'done, none due yet' : 'none due yet');
     var foot = W.behind.length ? '<span class="ov-bt-lab k-low">Behind:</span> ' + bandNames(W.behind) : due ? 'Nobody behind' : 'The week starts today';
-    return bandTile({ k: 'week', title: 'Training', win: 'Mon to Sun', go: 'data-golist="check"', num: num, unit: unit, sub: plural(W.planned, 'session') + ' planned this week',
+    return bandTile({ k: 'week', title: 'Training', win: 'Mon to Sun', go: 'data-golist="check"', num: num, unit: unit, sub: W.planned + ' planned this week',
       pic: '<span class="ov-wds">' + cols + '</span>', foot: foot,
       aria: 'Training this week: ' + W.done + ' of ' + W.due + ' sessions due so far are done, ' + W.planned + ' planned Monday to Sunday. ' + (W.behind.length ? W.behind.length + ' behind: ' + W.behind.map(function (x) { return first(x.r.athlete.name); }).join(', ') : 'Nobody behind') + '. Show who needs you' });
   }
@@ -2017,7 +2017,7 @@
         var A = C.attendance();
         if (!A.planned) return bandTile({ k: 'attendance', title: 'Attendance', win: '4 weeks', none: ['No blocks running', 'Each lifter’s sessions against their plan land here.'] });
         var low = A.list.slice(0, 5);
-        return bandTile({ k: 'attendance', title: 'Attendance', win: '4 weeks', go: 'data-golist="need"', num: A.pct + '%', unit: 'of sessions trained', sub: A.done + ' of ' + A.planned + ' planned sessions',
+        return bandTile({ k: 'attendance', title: 'Attendance', win: '4 weeks', go: 'data-golist="need"', num: A.pct + '%', unit: 'trained', sub: A.done + ' of ' + A.planned + ' planned sessions',
           pic: bandRank(low.map(function (x) { return { r: x.r, f: x.pct / 100, tone: x.pct < 75 ? 'warn' : 'ok', text: x.pct + '%' }; }), 5),
           foot: '<span class="ov-bt-lab">Lowest:</span> ' + bandNames(low.filter(function (x) { return x.pct < 100; }).length ? low.filter(function (x) { return x.pct < 100; }) : low),
           aria: 'Attendance over the 4 weeks before this one: ' + A.done + ' of ' + A.planned + ' planned sessions trained (' + A.pct + '%). Lowest: ' + low.map(function (x) { return first(x.r.athlete.name) + ' ' + x.pct + '%'; }).join(', ') + '. Show who needs you' });
@@ -2039,7 +2039,7 @@
     { id: 'missed', group: 'Training', title: 'Missed in a row', what: 'Who skipped two or more planned sessions in a row',
       draw: function (C) {
         var R = C.missed().list, max = Math.max(4, Math.max.apply(null, R.map(function (x) { return x.n; }).concat([0])));
-        return bandTile({ k: 'missed', title: 'Missed in a row', win: '4 weeks', go: 'data-golist="need"', num: String(R.length), unit: R.length === 1 ? 'lifter' : 'lifters', sub: '2 or more planned days in a row',
+        return bandTile({ k: 'missed', title: 'Missed in a row', win: '4 weeks', go: 'data-golist="need"', num: String(R.length), unit: R.length === 1 ? 'lifter' : 'lifters', sub: '2 or more planned in a row',
           pic: R.length ? bandRank(R.map(function (x) { return { r: x.r, f: x.n / max, tone: 'warn', text: x.n + ' in a row' }; }), 4) : bandAllClear('Nobody has missed two in a row'),
           foot: R.length ? '<span class="ov-bt-lab k-low">Missed:</span> ' + bandNames(R) : 'Nobody',
           aria: plural(R.length, 'lifter') + ' missed two or more planned sessions in a row' + (R.length ? ': ' + R.map(function (x) { return first(x.r.athlete.name) + ' ' + x.n; }).join(', ') : '') + '. Planned days are the ones pinned to a date or the weekday they usually train. Show who needs you' });
@@ -2059,7 +2059,7 @@
         var S = C.stalled();
         if (!S.n) return bandTile({ k: 'stalled', title: 'Stalled', win: '4 weeks +', none: ['Not enough weeks yet', 'Each lifter needs 5 weeks of logs on all three lifts.'] });
         var max = Math.max(8, Math.max.apply(null, S.list.map(function (x) { return x.weeks; }).concat([0])));
-        return bandTile({ k: 'stalled', title: 'Stalled', win: '4 weeks +', go: 'data-golist="need"', num: String(S.list.length), unit: 'of ' + S.n + ' stalled', sub: 'Total e1RM flat 4 weeks or more',
+        return bandTile({ k: 'stalled', title: 'Stalled', win: '4 weeks +', go: 'data-golist="need"', num: String(S.list.length), unit: 'of ' + S.n + ' stalled', sub: 'Total flat 4 weeks or more',
           pic: S.list.length ? bandRank(S.list.map(function (x) { return { r: x.r, f: x.weeks / max, tone: 'warn', text: x.weeks + ' weeks' }; }), 4) : bandAllClear('Every total rose in the last 4 weeks'),
           foot: S.list.length ? '<span class="ov-bt-lab k-low">Stalled:</span> ' + bandNames(S.list) : 'Nobody stalled',
           aria: S.list.length + ' of ' + S.n + ' lifters with no rise in total e1RM for 4 weeks or more' + (S.list.length ? ': ' + S.list.map(function (x) { return first(x.r.athlete.name) + ' ' + x.weeks + ' weeks'; }).join(', ') : '') + '. Show who needs you' });

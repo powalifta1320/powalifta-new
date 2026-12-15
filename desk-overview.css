@@ -348,6 +348,11 @@ html.desk .ov .ov-ends :is(button, span) { font-size: var(--type-body, 15px) !im
 
 /* narrower: three a row (a band of five folds three over two, the two sharing the row) */
 @container ov (max-width: 1180px) {
+  /* 1280: still five a row (each tile ~220 wide, its words measured to fit), a little less padding */
+  html.desk .ov .ov-band .ov-bt { padding-left: 16px; padding-right: 16px; }
+}
+/* narrower than that: three a row; a band of five folds three over two, the two sharing the row */
+@container ov (max-width: 1040px) {
   html.desk .ov .ov-band { --cols: 3 !important; }
   html.desk .ov .ov-band.n-5 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   html.desk .ov .ov-band.n-5 > .ov-bt { grid-column: span 2; }
