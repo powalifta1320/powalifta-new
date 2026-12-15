@@ -56,6 +56,8 @@ html.desk #programArea .dp-phead .dp-facts > .dp-state { flex: 0 1 auto; min-wid
 html.desk #programArea .dp-phead .dp-facts > .dp-state > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html.desk #programArea .dp-phead .dp-facts :is(.dp-fact, .dp-state) { height: 24px; display: inline-flex; align-items: center; gap: 6px; font: 400 15px/1 var(--font-body); color: var(--text-2); letter-spacing: 0; }
 html.desk #programArea .dp-phead .dp-meetf { color: var(--dk-gold); font-weight: 500; }
+html.desk #programArea .dp-phead .dp-facts > .dp-meetf { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+html.desk #programArea .dp-phead .dp-meetf-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html.desk #programArea .dp-phead .dp-meetf svg { width: 15px; height: 15px; }
 html.desk #programArea .dp-phead .dp-meetf-d { color: var(--text-2); font-weight: 400; }
 html.desk #programArea .dp-phead .dp-state-x { color: var(--text-3); }

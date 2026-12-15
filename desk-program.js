@@ -4009,7 +4009,17 @@
       (s.write ? out.write : out.rest).push({ a: r.athlete, r: r, s: s });
     });
     var by = function (x, y) { return String(x.a.name).localeCompare(String(y.a.name)); };
-    out.write.sort(by); out.rest.sort(by);
+    // 15 Dec: To write in the overview's order (a draft to publish, then whatever runs out soonest, pain breaking a tie), so
+    // the list column, J K and "Next:" go the way the overview reads
+    var t0 = today(), key = {};
+    out.write.forEach(function (x) {
+      var p = progOf(x.a.id), env = p ? envFor(p, x.a.id) : null;
+      var dr = p && p.weeks.some(function (w) { return isDraft(w) && weekSets(w).length; }) ? 0 : 1;
+      var pain = (x.r.reasons || []).some(function (r) { return r.type === 'pain'; }) ? 0 : 1;
+      key[x.a.id] = [dr, p ? runsOut(p, env, t0).key : -1e6, pain];
+    });
+    out.write.sort(function (x, y) { var a = key[x.a.id], b = key[y.a.id]; return a[0] - b[0] || a[1] - b[1] || a[2] - b[2] || by(x, y); });
+    out.rest.sort(by);
     return out;
   }
   function paintList(list) {
@@ -4327,7 +4337,7 @@
     var lifters = (s.athletes || []).filter(function (a) { return a.coachId === me; }).length;
     var R = lifters ? listRows() : { write: [], rest: [] };
     var write = R.write.map(function (x) { return lifterRow(x, t0); });
-    write.sort(function (x, y) { return x.urgent - y.urgent || x.out.key - y.out.key || x.pain - y.pain || String(x.name).localeCompare(String(y.name)); });
+    // (listRows has them most urgent first: the list column and J K read the same order)
     var rest = R.rest.map(function (x) { return lifterRow(x, t0); });
     rest.sort(function (x, y) { return x.out.key - y.out.key || String(x.name).localeCompare(String(y.name)); });
     var invited = typeof inviteDraftsOn === 'function' && inviteDraftsOn() && typeof invitedLifters === 'function' ? invitedLifters(me).map(inviteRow) : [];
