@@ -748,3 +748,10 @@ html.desk #programArea .po-strip i.is-none { box-shadow: inset 0 0 0 1.5px color
 html.desk #programArea .po-sort-n { margin-left: 5px; font: 500 13px/1 var(--font-body); color: var(--text-3); }
 html.desk body.powa-app #programArea .po-act { padding: 0 12px; }
 html.desk #programArea .po-main:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: -2px; }
+/* the team's week in a narrow window (1000 px with Teams' list): the notes and the row's end give way so every value fits;
+   an exercise's name wraps rather than cutting off */
+@container dsteam (max-width: 700px) {
+  html.desk .dp.is-team .dp-week.is-sheet { --sc-ex: minmax(130px, 1fr); --sc-n: 50px; --sc-r: 52px; --sc-e: 100px; --sc-l: 92px; --sc-f: minmax(56px, .8fr); --sc-act: 40px; }
+  html.desk .dp.is-team .dp-week.is-sheet .dp-exn { white-space: normal; }
+  html.desk .dp.is-team .dp-week.is-sheet .dp-ex-head { padding-top: 6px; padding-bottom: 6px; }
+}
