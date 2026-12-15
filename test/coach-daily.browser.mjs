@@ -143,13 +143,15 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   const r = await p.evaluate((h) => {
     const top = (sel) => { const e = document.querySelector(sel); return e ? Math.round(e.getBoundingClientRect().top) : null; };
     const rows = [...document.querySelectorAll('.cl-yl .ov-row')].filter(e => e.getBoundingClientRect().bottom <= h).map(e => e.innerText.replace(/\s+/g, ' '));
-    return { yl: top('.cl-yl'), team: top('.cl-team'), day: top('.dd-day'), rows };
+    const band = document.querySelector('.ov-band');
+    return { yl: top('.cl-yl'), band: top('.ov-band'), bandEnd: band ? Math.round(band.getBoundingClientRect().bottom) : null, day: top('.dd-day'), tiles: document.querySelectorAll('.ov-band .ov-bt').length, rows };
   }, h);
   const seen = r.rows.join(' || ');
-  // Since 14 Dec (the owner: Needs you first, the summary quieter under it): Needs you, then the team, then the week.
-  ok('C03 ' + w + 'x' + h + ': Needs you starts on the first screen, before the team and the week', r.yl < h && r.yl < r.team && r.team < r.day, JSON.stringify({ yl: r.yl, day: r.day, team: r.team }));
-  ok('C03 ' + w + 'x' + h + ': pain, the meet, an overshoot and a message waiting are all in view', /Pain/.test(seen) && /Autumn Open/.test(seen) && /Meet today/.test(seen) && /you wrote 8/.test(seen) && /Wrote you/.test(seen), r.rows.length + ' rows in view');
-  ok('C03 ' + w + 'x' + h + ': the four charts are still there', await p.evaluate(() => document.querySelectorAll('.cl-team .cl-card').length >= 4));
+  // Since 15 Dec (the owner: "those infographics on the top which will give a better overview before going to needs you"):
+  // the band, then Needs you right under it, then the week. At 1440x900 the first jobs (pain, the meet today) are still in view.
+  ok('C03 ' + w + 'x' + h + ': the band on top, Needs you right under it, the week after', r.band < 200 && r.yl > r.bandEnd && r.yl - r.bandEnd <= 48 && r.yl < r.day, JSON.stringify({ band: r.band, bandEnd: r.bandEnd, yl: r.yl, day: r.day }));
+  if (h >= 900) ok('C03 ' + w + 'x' + h + ': pain and the meet today are in view on the first screen', /Pain/.test(seen) && /Autumn Open/.test(seen) && /Meet today/.test(seen), r.rows.length + ' rows in view');
+  ok('C03 ' + w + 'x' + h + ': the band has its tiles', r.tiles >= 5, r.tiles + ' tiles');
   await p.context().close();
 }
 
