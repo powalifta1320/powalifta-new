@@ -723,3 +723,5 @@ html.desk body.powa-app #programArea .bs input.dp-cell.is-est::placeholder, html
 html.desk #programArea .dp-week.is-sheet .dp-verdict { margin-left: 6px; font: 500 14px/1.3 var(--font-body); color: var(--text-3); white-space: nowrap; }
 html.desk #programArea .dp-verdict.t-ok { color: var(--dk-ok); } html.desk #programArea .dp-verdict.t-over { color: var(--dk-warn); } html.desk #programArea .dp-verdict.t-under { color: var(--dk-cool); }
 html.desk[data-theme="light"] #programArea .dp-verdict.t-ok { color: #0b6b3c; } html.desk[data-theme="light"] #programArea .dp-verdict.t-over { color: #8a4b00; } html.desk[data-theme="light"] #programArea .dp-verdict.t-under { color: #1d5fa8; }
+html.desk #programArea .dp-phead .dp-facts.is-going { margin-top: 0; }
+html.desk #programArea .dp-phead .dp-facts.is-going > .dp-fact { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }

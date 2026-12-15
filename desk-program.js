@@ -1071,11 +1071,12 @@
     who.appendChild(E('h1', { class: 'dp-name' }, a.name || 'Lifter'));
     var facts = E('div', { class: 'dp-sub dp-facts' });
     facts.appendChild(blockChip(prog));
-    var wk = weekFact(prog, aid, env);
-    if (wk) facts.appendChild(E('span', { class: 'dp-fact dp-wkf' }, wk));
     var mt = meetFact(prog, aid);
     if (mt) facts.appendChild(mt);
     who.appendChild(facts);
+    // how the block is going, in words
+    var wk = goingLine(prog, aid, env);
+    if (wk) who.appendChild(E('div', { class: 'dp-sub dp-facts is-going' }, E('span', { class: 'dp-fact dp-wkf' }, wk)));
     // the second line: the maxes the loads come from, and whether the lifter has it (the save state)
     var f2 = E('div', { class: 'dp-sub dp-facts is-2' });
     f2.appendChild(maxesEl(prog, aid));
@@ -1190,6 +1191,33 @@
     bn.addEventListener('blur', function () { if (bn.isConnected) save(); });
     tip(bn, 'The block’s name. Click to rename it');
     return bn;
+  }
+  // How the block is going, in one plain line (15 Dec, third pass: "W1 lifted, W2 lifted… is not helping me understand"):
+  // "Week 1 lifted: 6 of 7 sets as written, 1 harder · Week 2 not started". Nothing lifted yet: weekFact's words.
+  function goingLine(prog, aid, env) {
+    var weeks = prog.weeks || [], lw = -1;
+    weeks.forEach(function (W, i) { if (weekSets(W).some(isLogged)) lw = i; });
+    if (lw < 0) return weekFact(prog, aid, env);
+    var tot = 0, ok = 0, hard = 0, easy = 0, miss = 0, todo = 0;
+    (weeks[lw].days || []).forEach(function (D) { (D.exercises || []).forEach(function (ex) {
+      exLines(ex).lines.forEach(function (ln) { ln.real.forEach(function (st) {
+        if (!st || st.extra) return;
+        tot++;
+        if (st.skipped || st.missed) { miss++; return; }
+        if (!st.completed) { todo++; return; }
+        var t = setTone(st, ln.g);
+        if (t === 'over' || t === 'half') hard++; else if (t === 'under') easy++; else ok++;
+      }); });
+    }); });
+    var past = env.nowIdx < 0 || lw < env.nowIdx;
+    if (past) { miss += todo; todo = 0; }
+    var parts = [];
+    if (hard) parts.push(hard + ' harder'); if (easy) parts.push(easy + ' easier'); if (miss) parts.push(miss + ' missed');
+    var line = 'Week ' + wn(prog, lw) + (todo ? ' so far: ' + (tot - todo) + ' of ' + plural(tot, 'set') + ' done, ' + ok + ' as written' : ' lifted: ' + ok + ' of ' + plural(tot, 'set') + ' as written') + (parts.length ? ', ' + parts.join(', ') : '');
+    var nx = lw + 1;
+    if (!todo && nx < weeks.length && !weekSets(weeks[nx]).some(isLogged)) line += ' · Week ' + wn(prog, nx) + (weekSets(weeks[nx]).length ? ' not started' : ' not written');
+    else if (!todo && nx >= weeks.length) line += ' · the block is done';
+    return line;
   }
   // "Week 2 of 3", "Starts Nov 9", "Block done", "3 weeks".
   function weekFact(prog, aid, env) {
