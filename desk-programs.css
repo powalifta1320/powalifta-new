@@ -43,54 +43,58 @@ html.desk .dp-list .dp-lrow:not(.ds-trow) :is(.dp-lstat, .dp-lline) { font: 400 
 html.desk .dp-list .dp-lrow:not(.ds-trow) .dp-lstat.is-write { color: var(--text); font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { html.desk .dp-list .dp-lrow:active { transform: none; } }
 
-/* ---------- the head: the toolbar that stays, then who they are ---------- */
-html.desk #programArea > .dp-head.is-pb { display: contents; }
-html.desk #programArea .dp-head.is-pb > .dp-tb {
-  position: sticky; top: calc(16px - var(--pg-tb-pt)); z-index: 9;
-  display: flex; align-items: center; gap: var(--sp-3); min-width: 0;
-  margin: 0 calc(-1 * var(--gut)); padding: var(--pg-tb-pt) var(--gut) var(--sp-3);
-  background: transparent; transition: background-color .15s var(--sh-ease-out, ease), box-shadow .15s var(--sh-ease-out, ease);
-}
-html.desk #programArea .dp-head.is-pb.is-stuck > .dp-tb {
-  background: var(--win-head); box-shadow: 0 1px 0 var(--line);
-  -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%);
-}
-@media (prefers-reduced-transparency: reduce) { html.desk #programArea .dp-head.is-pb.is-stuck > .dp-tb { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; } }
-html.desk #programArea .dp-tb .dp-nav { display: inline-flex; align-items: center; gap: var(--sp-1); flex: none; }
-html.desk #programArea .dp-tb .dp-navb { width: 32px; height: 32px; color: var(--text-2); }
-html.desk #programArea .dp-tb .dp-pos { min-width: 64px; text-align: center; font: 500 14px/1 var(--font-body); font-variant-numeric: tabular-nums; color: var(--text-2); white-space: nowrap; }
-html.desk #programArea .dp-tb .dp-vseg { flex: none; padding: 3px; border-radius: var(--r-field); }
-html.desk #programArea .dp-tb .dp-vseg .dk-seg-btn { height: 30px; padding: 0 14px; font-size: 14px; border-radius: calc(var(--r-field) - 3px); }
-html.desk #programArea .dp-tb .dp-tb-name { flex: 1 1 auto; min-width: 0; padding-left: var(--sp-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 16px/1.2 var(--font-body); color: var(--text); opacity: 0; transition: opacity .15s var(--sh-ease-out, ease); }
-html.desk #programArea .dp-head.is-named .dp-tb-name { opacity: 1; }
-html.desk #programArea .dp-tb .dp-hact { display: inline-flex; align-items: center; gap: var(--sp-2); flex: none; margin-left: auto; }
-html.desk body.powa-app #programArea .dp-tb .dp-hact > .dp-tool { height: 36px; padding: 0 14px; border-radius: var(--r-field); font-size: 15px; font-weight: 600; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
-html.desk body.powa-app #programArea .dp-tb .dp-hact > .dp-tool svg { color: var(--text-2); }
-html.desk body.powa-app #programArea .dp-tb .dp-hact > .dp-more { width: 36px; padding: 0; justify-content: center; box-shadow: none; }
-html.desk body.powa-app #programArea .dp-tb .dp-hact > .dp-next { box-shadow: none; color: var(--text-2); }
-html.desk body.powa-app #programArea .dp-tb .dp-hact > .dk-btn.dp-cta.is-primary { height: var(--head-ctl); margin: 0; padding: 0 18px; font-size: 15px; font-weight: 600; }
-@container dkpb (max-width: 900px) { html.desk #programArea .dp-tb .dp-pos { display: none; } html.desk body.powa-app #programArea .dp-tb .dp-pvbtn .dp-tool-l { display: none; } html.desk body.powa-app #programArea .dp-tb .dp-pvbtn { width: 36px; padding: 0; justify-content: center; } }
-
-/* who they are: the face, the name, one line of facts; the maxes the loads come from at the right */
-html.desk #programArea .dp-head.is-pb > .dp-h1 { display: flex; align-items: center; gap: var(--sp-4); min-width: 0; margin: var(--sp-2) 0 0; padding: 0; }
-html.desk #programArea .dp-h1 > .dp-face.dk-av { width: 48px; height: 48px; font-size: 16px; }
-html.desk #programArea .dp-h1 .dp-id { display: flex; flex-direction: column; align-items: flex-start; flex-wrap: nowrap; gap: var(--sp-1); flex: 1 1 auto; min-width: 0; }
-html.desk body.powa-app #programArea .dp-h1 .dp-name { max-width: 100%; font: 800 32px/1.1 var(--font-body); font-stretch: 100%; letter-spacing: -0.02em; }
-html.desk #programArea .dp-h1 .dp-facts { gap: 2px var(--sp-5); }
-html.desk #programArea .dp-h1 .dp-fact, html.desk #programArea .dp-h1 .dp-state { height: 28px; font: 400 15px/1 var(--font-body); color: var(--text-2); letter-spacing: 0; }
-html.desk #programArea .dp-h1 .dp-meetf { color: var(--dk-gold); font-weight: 500; }
-html.desk #programArea .dp-h1 .dp-meetf-d { color: var(--text-2); font-weight: 400; }
-html.desk body.powa-app #programArea .dp-h1 input.dp-bname { height: 28px !important; margin-left: -8px; padding: 0 8px !important; border-radius: var(--r-ctl); background: transparent !important; font: 600 15px/28px var(--font-body); color: var(--text); }
-@media (hover: hover) and (pointer: fine) { html.desk body.powa-app #programArea .dp-h1 input.dp-bname:hover { background: var(--dk-hover) !important; } }
-html.desk #programArea .dp-h1 .dp-state-x { color: var(--text-3); }
-html.desk #programArea .dp-h1 .dp-maxes { display: inline-grid; grid-auto-flow: column; align-items: end; gap: var(--sp-5); flex: none; height: auto; margin: 0; padding: 6px 10px; border-radius: var(--r-field); text-align: left; }
-html.desk #programArea .dp-maxes .dp-max-u { display: flex; flex-direction: column; justify-content: flex-end; gap: 2px; min-height: 40px; font: 500 14px/1.2 var(--font-body); color: var(--text-2); }
-html.desk #programArea .dp-maxes .dp-max-est { font-size: 12px; font-weight: 400; color: var(--text-3); }
-html.desk #programArea .dp-maxes .dp-max { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-html.desk #programArea .dp-maxes .dp-max-l { font: 600 13px/1.2 var(--font-body); color: var(--lc-ink, var(--text-2)); }
-html.desk #programArea .dp-maxes .dp-max-v { font: 800 22px/1.1 var(--font-body); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; color: var(--text); }
-html.desk #programArea .dp-maxes .dp-max-none { font: 500 15px/1 var(--font-body); color: var(--text-2); }
-@container dkpb (max-width: 760px) { html.desk #programArea .dp-maxes .dp-max-u { display: none; } html.desk #programArea .dp-h1 .dp-maxes { gap: var(--sp-3); } }
+/* ---------- the head (15 Dec): the Teams head, one builder (desk-season.js dsTeamHead draws the same parts) ----------
+   The name (24/800) and one line of facts at the left, the quiet tools and the one crimson at the top right on the page
+   title's line; then the weeks as one strip that stays while the week scrolls under it, Block | Week at its right. */
+html.desk #programArea > .dp-phead { padding-top: var(--page-top); }
+html.desk #programArea .dp-phead > .dp-head-a { align-items: flex-start; }
+html.desk #programArea .dp-phead > .dp-head-a > .dp-tools { margin-top: calc((var(--title-lh) - var(--head-ctl)) / 2); gap: 2px; }
+html.desk #programArea .dp-phead .dp-sub.dp-facts { display: flex; align-items: center; flex-wrap: nowrap; gap: 0 var(--sp-4); min-width: 0; margin-top: 2px; overflow: hidden; white-space: nowrap; }
+html.desk #programArea .dp-phead .dp-facts > * { flex: none; }
+html.desk #programArea .dp-phead .dp-facts.is-2 { margin-top: 0; }
+html.desk #programArea .dp-phead .dp-facts > .dp-state { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+html.desk #programArea .dp-phead .dp-facts > .dp-state > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.desk #programArea .dp-phead .dp-facts :is(.dp-fact, .dp-state) { height: 24px; display: inline-flex; align-items: center; gap: 6px; font: 400 15px/1 var(--font-body); color: var(--text-2); letter-spacing: 0; }
+html.desk #programArea .dp-phead .dp-meetf { color: var(--dk-gold); font-weight: 500; }
+html.desk #programArea .dp-phead .dp-meetf svg { width: 15px; height: 15px; }
+html.desk #programArea .dp-phead .dp-meetf-d { color: var(--text-2); font-weight: 400; }
+html.desk #programArea .dp-phead .dp-state-x { color: var(--text-3); }
+html.desk body.powa-app #programArea .dp-phead input.dp-bname { height: 24px !important; width: auto; field-sizing: content; min-width: 4ch; max-width: 24ch; margin: 0 0 0 -6px; padding: 0 6px !important; border: 0 !important; border-radius: var(--r-ctl); background: transparent !important; box-shadow: none !important; font: 600 15px/24px var(--font-body); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { html.desk body.powa-app #programArea .dp-phead input.dp-bname:hover { background: var(--dk-hover) !important; } }
+/* the maxes, as words on the facts line: Squat 180 · Bench 120 · Deadlift 220 kg, each lift's name in its colour */
+html.desk body.powa-app #programArea .dp-phead .dp-maxes { display: inline-flex; align-items: baseline; gap: var(--sp-3); height: 24px; margin: 0 0 0 -6px; padding: 0 6px; border: 0; border-radius: var(--r-ctl); background: none; box-shadow: none; color: var(--text-2); font: 400 15px/24px var(--font-body); cursor: pointer; }
+@media (hover: hover) and (pointer: fine) { html.desk body.powa-app #programArea .dp-phead .dp-maxes:hover { background: var(--dk-hover); } }
+html.desk #programArea .dp-phead .dp-maxes .dp-max-u { order: 9; font: 400 15px/24px var(--font-body); color: var(--text-3); }
+html.desk #programArea .dp-phead .dp-maxes .dp-max-est { display: none; }
+html.desk #programArea .dp-phead .dp-maxes .dp-max { display: inline-flex; align-items: baseline; gap: 5px; }
+html.desk #programArea .dp-phead .dp-maxes .dp-max-l { font: 500 15px/24px var(--font-body); color: var(--lc-ink, var(--text-2)); }
+html.desk #programArea .dp-phead .dp-maxes .dp-max-v { font: 600 15px/24px var(--font-body); font-variant-numeric: tabular-nums; color: var(--text); }
+html.desk #programArea .dp-phead .dp-maxes .dp-max-none { font: 500 15px/24px var(--font-body); color: var(--text-2); }
+/* the tools: ‹ Programs and the lifters up and down, Preview, ⋯ and the crimson last */
+html.desk #programArea .dp-phead .dp-tbl { display: inline-flex; align-items: center; gap: 2px; flex: none; margin-right: var(--sp-2); }
+html.desk #programArea .dp-phead .dp-nav { display: inline-flex; align-items: center; gap: 0; flex: none; }
+html.desk #programArea .dp-phead .dp-navb { width: 32px; height: 32px; color: var(--text-2); }
+html.desk #programArea .dp-phead .dp-pos { display: none; }
+html.desk body.powa-app #programArea .dp-phead .dp-back { height: 32px; padding: 0 10px 0 4px; box-shadow: none; font: 500 14px/1 var(--font-body); color: var(--text-2); }
+html.desk body.powa-app #programArea .dp-phead .dp-back:hover { color: var(--text); }
+html.desk body.powa-app #programArea .dp-phead .dp-hact > .dp-next { color: var(--text-2); }
+html.desk body.powa-app #programArea .dp-phead .dp-hact > .dk-btn.dp-cta.is-primary { height: var(--head-ctl); margin: 0 0 0 var(--sp-2); padding: 0 18px; font-size: 15px; font-weight: 600; }
+@container dkpb (max-width: 820px) { html.desk body.powa-app #programArea .dp-phead .dp-pvbtn .dp-tool-l { display: none; } html.desk body.powa-app #programArea .dp-phead .dp-pvbtn { width: 32px; padding: 0; justify-content: center; } }
+@container dkpb (max-width: 700px) { html.desk #programArea .dp-phead .dp-facts .dp-maxes { display: none; } }
+/* the weeks' strip: Teams', plus Block | Week at its right; the block's shape as a line under each week */
+html.desk #programArea .dp-phead > .dp-head-b { margin: 0 calc(-1 * var(--gut)); padding: var(--sp-4) var(--gut) var(--sp-3); }
+html.desk #programArea .dp-phead > .dp-head-b > .dp-vseg { flex: none; margin-left: auto; padding: 3px; border-radius: 12px; }
+html.desk #programArea .dp-phead > .dp-head-b > .dp-vseg .dk-seg-btn { height: 32px; padding: 0 14px; font-size: 13px; border-radius: 9px; }
+html.desk #programArea .dp-phead .dp-weeks { flex: 0 1 auto; min-width: 0; }
+html.desk #programArea .dp-phead .dp-wk-add { width: 32px; padding: 0; justify-content: center; align-items: center; color: var(--text-2); }
+html.desk #programArea .dp-phead .dp-wk-add svg { width: 16px; height: 16px; }
+html.desk #programArea .dp-phead .dp-wk-gap .dp-wk-m { color: var(--text); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--text-4); }
+html.desk #programArea .dp-phead .dp-wk.st-draft .dp-wk-m, html.desk #programArea .dp-phead .dp-wk.st-write .dp-wk-m { color: var(--text-3); }
+html.desk #programArea .dp-phead .dp-wk.st-live .dp-wk-m { color: var(--dk-ok); font-weight: 600; }
+html.desk #programArea .dp-phead .dp-wk { position: relative; }
+html.desk #programArea .dp-phead .dp-wk.ph-build { --ph: color-mix(in srgb, var(--text) 26%, transparent); } html.desk #programArea .dp-phead .dp-wk.ph-heavy { --ph: color-mix(in srgb, var(--text) 52%, transparent); }
+html.desk #programArea .dp-phead .dp-wk.ph-peak { --ph: color-mix(in srgb, var(--text) 86%, transparent); } html.desk #programArea .dp-phead .dp-wk.ph-deload { --ph: color-mix(in srgb, var(--text) 12%, transparent); }
+html.desk #programArea .dp-phead .dp-wk[class*="ph-"]::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 3px; border-radius: 2px; background: var(--ph); }
 
 /* ---------- "The block": a week a column, a lift a row ---------- */
 html.desk #programArea .dp-bsum { margin: var(--sp-6) 0 0; }
@@ -154,11 +158,11 @@ html.desk #programArea .dp-bs-wk.is-pub { animation: pgPub 1.2s var(--sh-ease-ou
 @keyframes pgPub { 0% { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--dk-ok) 60%, transparent); } 100% { box-shadow: none; } }
 
 /* ---------- the week bar: ‹ Week 2 ›, its dates and state; the rebuild tools at the right ---------- */
-html.desk #programArea .dp-wbar { display: flex; align-items: center; flex-wrap: nowrap; gap: var(--sp-4); min-width: 0; margin: var(--sp-6) 0 0; padding: 0 0 var(--sp-3); }
+html.desk #programArea .dp-wbar { display: flex; align-items: center; flex-wrap: nowrap; gap: var(--sp-4); min-width: 0; margin: var(--sp-2) 0 0; padding: 0 0 var(--sp-3); }
 html.desk #programArea .dp-wnav { display: inline-flex; align-items: center; gap: var(--sp-1); flex: none; }
 html.desk #programArea .dp-wnav .dp-navb { width: 32px; height: 32px; color: var(--text-2); }
 html.desk #programArea .dp-wnav .dp-navb:disabled { opacity: .3; cursor: default; }
-html.desk body.powa-app #programArea .dp-wn { margin: 0; min-width: 76px; text-align: center; font: 700 20px/1.2 var(--font-body); letter-spacing: -0.01em; text-transform: none; color: var(--text); font-variant-numeric: tabular-nums; }
+html.desk body.powa-app #programArea .dp-wn { margin: 0; min-width: 0; text-align: left; font: 700 20px/1.2 var(--font-body); letter-spacing: -0.01em; text-transform: none; color: var(--text); font-variant-numeric: tabular-nums; }
 html.desk #programArea .dp-wfacts { display: inline-flex; align-items: center; flex-wrap: nowrap; flex: 0 1 auto; gap: var(--sp-4); min-width: 0; overflow: hidden; font: 400 15px/1.3 var(--font-body); color: var(--text-2); }
 html.desk #programArea .dp-wdates { font-variant-numeric: tabular-nums; white-space: nowrap; }
 html.desk #programArea .dp-wstate { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: var(--r-pill); background: var(--dk-fill); font: 500 13px/1 var(--font-body); color: var(--text); white-space: nowrap; }
