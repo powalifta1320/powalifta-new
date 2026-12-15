@@ -617,5 +617,5 @@
     window.__cpgReady = true;
   }
 
-  window.CoachPageView = { render: render, boot: boot, applyForm: cpApplyForm };
+  window.CoachPageView = { render: render, boot: boot, applyForm: cpApplyForm, requestJoin: cpRequestJoin };
 })();

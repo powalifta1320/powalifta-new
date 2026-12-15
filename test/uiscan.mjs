@@ -428,9 +428,9 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
 // coach's, Home's Strength sheet with its way in), applications (a lead's sheet on the phone and the laptop, Clients on
 // the laptop) and the profile's Apply form at desktop and phone width (drawn over the offline profile: the coach list
 // needs Supabase, which the scan refuses).
-const APPLY = "(() => { const r = document.getElementById('cpRoot'); r.innerHTML = ''; const sec = el('div', { class: 'cp-section' }); const w = el('div', { class: 's-wrap' }); w.appendChild(cpApplyForm({ id: 'c1', name: 'Sam Ellis', instagram: 'samellis' })); sec.appendChild(w); r.appendChild(sec); return true; })()";
+const APPLY = "(() => { const r = document.getElementById('cpRoot'); r.innerHTML = ''; const sec = el('div', { class: 'cp-section' }); const w = el('div', { class: 's-wrap' }); w.appendChild(CoachPageView.applyForm({ id: 'c1', name: 'Sam Ellis', instagram: 'samellis' })); sec.appendChild(w); r.appendChild(sec); return true; })()";
 // A signed-in lifter's Request to join (night C review M5), drawn the same way.
-const REQUEST = "(() => { const r = document.getElementById('cpRoot'); r.innerHTML = ''; const sec = el('div', { class: 'cp-section' }); const w = el('div', { class: 's-wrap' }); w.appendChild(cpRequestJoin({ id: 'c1', name: 'Sam Ellis' }, { id: 'l1', name: 'Lee Lifter', coachId: null })); sec.appendChild(w); r.appendChild(sec); return true; })()";
+const REQUEST = "(() => { const r = document.getElementById('cpRoot'); r.innerHTML = ''; const sec = el('div', { class: 'cp-section' }); const w = el('div', { class: 's-wrap' }); w.appendChild(CoachPageView.requestJoin({ id: 'c1', name: 'Sam Ellis' }, { id: 'l1', name: 'Lee Lifter', coachId: null })); sec.appendChild(w); r.appendChild(sec); return true; })()";
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
   screens.push(
     { name: 'sh-stronger' + suf, page: A, theme, t44: '.st-sheet', eval: tab('progress') + ";setTimeout(() => openStrongerSheet(), 300)" },
