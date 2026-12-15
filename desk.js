@@ -2575,6 +2575,8 @@ function dkOnKey(e) {
     // Programs and Teams: the one finder (lifters, blocks, templates, teams), whichever of their panes is on show
     var own = !onPage && (_dk.screen === 'messages' ? '#messagesArea .dk-search input' : _dk.screen === 'programs' || _dk.screen === 'teams' ? '.pg-find input' : null);
     var ownEl = own ? [].slice.call(document.querySelectorAll(own)).find(function (x) { return x.offsetParent; }) : null;
+    // a narrow window hides the list beside the builder: the finder is on the list, one step back
+    if (!ownEl && _dk.screen === 'programs' && window.DeskProgram && DeskProgram.toList) { DeskProgram.toList(); ownEl = [].slice.call(document.querySelectorAll('.pg-find input')).find(function (x) { return x.offsetParent; }); }
     if (ownEl) { ownEl.focus(); ownEl.select(); return; }
     if (_dk.screen !== 'roster' || onPage) deskGo('roster', { view: _dk.view });
     var si = document.querySelector('#rosterArea .dk-search input');

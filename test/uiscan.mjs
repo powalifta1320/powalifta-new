@@ -392,13 +392,14 @@ screens.push({ name: 'w-pb-week-railmin', page: C, mode: 'web', eval: "if (!docu
 // the sheet scrolled, narrower windows and the folded rail. Every step is guarded, so a build without the sheet still loads.
 const BS = (theme, who, js) => (theme === 'light' ? "applyTheme('light'); " : '') + "deskSetPbView('progress'); deskGo('programs'); DeskProgram.openLifter('" + who + "'); "
   + (js ? "new Promise((r, x) => setTimeout(() => { try { " + js + "; setTimeout(() => r(true), 350); } catch (e) { x(e); } }, 400))" : '');
-const BS_CELLS = "[...document.querySelectorAll('table.bg-t td.bg-c')].filter(td => !td.classList.contains('is-empty'))";
+// the Block (15 Dec, third pass): the Week's inputs across the weeks
+const BS_CELLS = "[...document.querySelectorAll('#programArea .bs-t input.dp-cell')].filter(i => !i.readOnly && !i.classList.contains('is-missing'))";
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-bs-marcus' + suf, page: C, mode: 'web', theme, eval: BS(theme, 'demo-d3') },
-  { name: 'w-bs-edit' + suf, page: C, mode: 'web', theme, eval: BS(theme, 'demo-a1', "const td = " + BS_CELLS + "[1]; if (td) td.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }))") },
-  { name: 'w-bs-range' + suf, page: C, mode: 'web', theme, eval: BS(theme, 'demo-a1', "const c = " + BS_CELLS + "; if (c.length > 4) { c[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); c[4].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, shiftKey: true })); c[4].dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); }") },
+  { name: 'w-bs-edit' + suf, page: C, mode: 'web', theme, eval: BS(theme, 'demo-a1', "const td = " + BS_CELLS + "[1]; if (td) { td.focus(); td.value = 'abc'; }") },
+  { name: 'w-bs-range' + suf, page: C, mode: 'web', theme, eval: BS(theme, 'demo-a1', "const c = " + BS_CELLS + "; if (c.length > 6) { c[0].focus(); c[6].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, shiftKey: true })); }") },
   { name: 'w-bs-scroll' + suf, page: C, mode: 'web', theme, eval: BS(theme, 'demo-a1', "const a = document.getElementById('programArea'); if (a) a.scrollTop = 620") });
-for (const [w, h] of [[1280, 720], [1100, 800]]) screens.push({ name: 'w-bs-' + w, page: C, mode: 'web', w, h, eval: BS('dark', 'demo-a1') });
+for (const [w, h] of [[1280, 720], [1100, 800], [1000, 650]]) screens.push({ name: 'w-bs-' + w, page: C, mode: 'web', w, h, eval: BS('dark', 'demo-a1') });
 screens.push({ name: 'w-bs-railmin', page: C, mode: 'web', eval: "if (!document.documentElement.classList.contains('rail-min')) dkToggleRail(); " + BS('dark', 'demo-a1') });
 // The Programs overview (15 Dec, what Programs opens on): one list in the Lifters format, the Templates tab, the list
 // scrolled to Written ahead, a brand-new coach's starters.
@@ -408,7 +409,7 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'w-po-mine' + suf, page: C, mode: 'web', theme, eval: PO(theme, "document.querySelector('.po .pg-sw-b[data-sec=templates]').click()") },
   { name: 'w-po-rest' + suf, page: C, mode: 'web', theme, eval: PO(theme, "document.getElementById('programArea').scrollTop = 900") },
   { name: 'w-po-fresh' + suf, page: F, mode: 'web', theme, eval: PO(theme) });
-for (const [w, h] of [[1280, 720], [1100, 800]]) screens.push({ name: 'w-po-' + w, page: C, mode: 'web', w, h, eval: PO('dark') });
+for (const [w, h] of [[1280, 720], [1100, 800], [1000, 650]]) screens.push({ name: 'w-po-' + w, page: C, mode: 'web', w, h, eval: PO('dark') });
 // The desk's Last week report (coach.html at laptop width), dark and light.
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push({ name: 'w-report' + suf, page: C, mode: 'web', theme, eval: 'CoachReportUI.open()' });
 // Imports on the desk (coach.html at laptop width): the intake, a client list, a lifter's history, a guide, dark and light.
