@@ -1676,8 +1676,9 @@
   function sumPick(prog, c, block, focus) {
     if (!block) { pickWeek(c, focus); return; }
     if (!commitOpen()) return;
-    bsShowWeek(c, true);
-    if (focus) { var b = (S.head && S.head.querySelector('.dp-wk[data-wi="' + c + '"]')) || (S.root && S.root.querySelector('.dp-bs-wk[data-wi="' + c + '"]')); if (b) b.focus({ preventScroll: true }); }
+    // a click: that week's first cell, ready to type; the keys on the strip: the strip keeps the focus
+    bsShowWeek(c, !S.keyPick);
+    if (focus && S.keyPick) { var b = (S.head && S.head.querySelector('.dp-wk[data-wi="' + c + '"]')) || (S.root && S.root.querySelector('.dp-bs-wk[data-wi="' + c + '"]')); if (b) b.focus({ preventScroll: true }); }
     S.keyPick = false;
   }
   // "The block" drawn again (an edit, a publish), its scroll kept.
@@ -2376,6 +2377,7 @@
       return true;
     }
     if (k === 'Escape' && S.wsel) { wkCollapse(); return false; }
+    if (mod && !e.shiftKey && !e.altKey && (k === 'r' || k === 'R') && S.view === 'progress') { e.preventDefault(); if (commit && commit('nav') === false) return true; bsFill('same'); return true; }
     var g3 = null, R = null;
     var multi = function () { g3 = wkGrid(); R = wkRange(g3); return R && !(R.r0 === R.r1 && R.c0 === R.c1); };
     if ((k === 'Backspace' || k === 'Delete') && !mod && multi()) { e.preventDefault(); wkClear(g3, R); return true; }
@@ -3071,6 +3073,7 @@
     return true;
   }
   function bsPick(inp) {
+    S.bsLast = inp.getAttribute('data-k');
     var pk = S.root && S.root.querySelector('.bs-pick');
     if (!pk) return;
     var tr = inp.closest('tr'), th = tr && tr.querySelector('.bs-ex'), name = '';
@@ -3105,7 +3108,9 @@
     return bar;
   }
   function bsOneRange(g) {
-    var a = document.activeElement, p = a && a.matches && a.matches('input.dp-cell') ? wkPos(a, g) : null;
+    var a = document.activeElement;
+    if (!(a && a.matches && a.matches('input.dp-cell'))) a = S.bsLast ? wkByKey(S.bsLast) : null;   // a tool's menu took the focus
+    var p = a ? wkPos(a, g) : null;
     return p ? { r0: p.r, r1: p.r, c0: p.c, c1: p.c } : null;
   }
   // A value a week on: 'same' copies; 'kg1' / 'kg2' a load step, 'pct' +2.5%, 'rpe' +0.5; 'each' the cell's own way
@@ -4695,7 +4700,7 @@
     var nm = x.name || 'Your new lifter', prog = x.prog;
     return { kind: 'invite', id: x.aid, a: { id: x.aid, name: nm }, name: nm, reason: { text: 'Invited, not joined yet', tone: '' },
       block: prog ? String(prog.name || 'Program waiting') : 'No program yet', blockLine: prog ? invitedLine(prog) : (x.inv.email || ''),
-      out: { text: prog ? 'They get it when they join' : 'Nothing written', tone: prog ? '' : 'warn', key: 0 }, act: prog ? 'Open' : 'Write their program', quiet: !!prog,
+      out: { text: prog ? 'On joining' : '–', tone: '', key: 0 }, act: prog ? 'Open' : 'Write their program', quiet: !!prog,
       open: function () { if (typeof openInviteProgram === 'function') openInviteProgram(x.inv.code); }, run: function () { if (typeof openInviteProgram === 'function') openInviteProgram(x.inv.code); },
       find: [nm, x.inv.email, x.inv.code].join(' ') };
   }
@@ -4785,7 +4790,7 @@
         blk.appendChild(strip);
       } else if (r.blockLine) blk.appendChild(E('span', { class: 'po-bl' }, r.blockLine));
       b.appendChild(blk);
-      b.appendChild(E('span', { class: 'po-c po-wk' }, r.glance ? r.glance.now : '–'));
+      b.appendChild(E('span', { class: 'po-c po-tw' }, r.glance ? r.glance.now : '–'));
       var nx = r.glance ? r.glance.next : { text: r.kind === 'invite' ? (r.block === 'No program yet' ? 'Not written' : 'Written') : '', tone: r.block === 'No program yet' ? 'warn' : 'ok' };
       b.appendChild(E('span', { class: 'po-c po-nx is-' + nx.tone }, nx.text));
     } else b.appendChild(E('span', { class: 'po-c po-blk' }, E('span', { class: 'po-bn' }, r.block), r.blockLine ? E('span', { class: 'po-bl' }, r.blockLine) : null));

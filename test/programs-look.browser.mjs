@@ -63,9 +63,9 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   }));
   ok('overview: the title is Programs', s.title === 'Programs', s.title);
   ok('overview: Lifters · Teams · Templates as tabs', s.tabs.join('|') === 'Lifters|Teams|Templates', s.tabs.join('|'));
-  ok('overview: To write, the invited, written ahead (no Templates or starters mixed in)', s.groups.join('|') === 'due|invited|rest', s.groups.join('|'));
+  ok('overview: Needs writing, then the invited (Running and Everyone one word away; no Templates mixed in)', s.groups.join('|') === 'due|invited', s.groups.join('|'));
   ok('overview: no week chips, status pills or filter pills, no card grid', s.chips === 0 && s.cards === 0, s.chips + ' / ' + s.cards);
-  ok('overview: rows at 64 px or more, none taller than 72', s.rowH.length > 10 && s.rowH.every(h => h >= 64 && h <= 72), s.rowH.join(','));
+  ok('overview: rows at 64 px or more, none taller than 72', s.rowH.length >= 5 && s.rowH.every(h => h >= 64 && h <= 72), s.rowH.join(','));
   const cr = await crimsons(p, '#programArea');
   ok('overview: one crimson, New program', cr.length === 1 && cr[0] === 'New program', cr.join(' | '));
   // most urgent first: the order the lifters' own data gives
@@ -74,10 +74,11 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
     const st = DeskProgram.state();
     const days = [...document.querySelectorAll('.po-g[data-group="due"] .po-row')].map(r => {
       const t = r.querySelector('.po-out').innerText;
-      if (/Nothing/.test(t)) return -999;
+      if (/Nothing|^–$/.test(t)) return -999;
       if (/today/.test(t)) return 0;
       if (/Block done|Ran out/.test(t)) return 0;
-      const m = t.match(/(?:Runs out|Block ends) (\w+)/); if (!m) return 999;
+      const m = t.match(/^(?:Runs out |Block ends )?(Sun|Mon|Tue|Wed|Thu|Fri|Sat)$/); if (!m && /^Today$/.test(t)) return 0;
+      if (!m) { const t0b = Date.parse(todayISO() + 'T12:00:00'); let at2 = Date.parse(t + ' ' + new Date(t0b).getFullYear() + ' 12:00'); if (isNaN(at2)) return 999; if (at2 < t0b - 864e5 * 30) at2 = Date.parse(t + ' ' + (new Date(t0b).getFullYear() + 1) + ' 12:00'); return (at2 - t0b) / 864e5; }
       const wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(m[1]);
       if (wd >= 0) { const d = new Date(todayISO() + 'T12:00:00').getDay(); return (wd - d + 7) % 7 || 7; }
       const t0 = Date.parse(todayISO() + 'T12:00:00'); let at = Date.parse(t.replace(/^(Runs out|Block ends) /, '') + ' ' + new Date(t0).getFullYear() + ' 12:00');
@@ -149,7 +150,7 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   const p = await page('coach.html?demo=1#programs');
   await toPrograms(p);
   await p.evaluate(() => DeskProgram.openLifter('demo-a1')); await p.waitForTimeout(600);
-  ok('Programs opens a lifter on the Block (the owner, 15 Dec)', await p.evaluate(() => deskPbView() === 'progress' && !!document.querySelector('#programArea table.bg-t td.bg-c')));
+  ok('Programs opens a lifter on the Block (the owner, 15 Dec)', await p.evaluate(() => deskPbView() === 'progress' && !!document.querySelector('#programArea .bs-t input.dp-cell')));
   await p.click('#programArea .dp-phead .dp-vseg .dk-seg-btn:has-text("Week")'); await p.waitForTimeout(500);
   const geo = (sc) => p.evaluate((sc) => {
     const q = (s) => document.querySelector(sc + ' ' + s), r = (e) => e ? e.getBoundingClientRect() : null;
@@ -228,9 +229,9 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   await p.keyboard.press('Escape'); await p.waitForTimeout(300);
   // Block | Week: the Block's grid (D23), remembered
   await p.click('#programArea .dp-phead .dp-vseg .dk-seg-btn:has-text("Block")'); await p.waitForTimeout(500);
-  ok('builder: Block shows the block as a sheet (D23)', await p.evaluate(() => !!document.querySelector('#programArea table.bg-t td.bg-c') && deskPbView() === 'progress'));
+  ok('builder: Block shows the block as a sheet (D23)', await p.evaluate(() => !!document.querySelector('#programArea .bs-t input.dp-cell') && deskPbView() === 'progress'));
   await p.click('#programArea .dp-phead .dp-wk[data-wi="1"]'); await p.waitForTimeout(300);
-  ok('builder: in the Block, a week tab picks its column', await p.evaluate(() => DeskProgram.state().bg && DeskProgram.state().bg.sel && DeskProgram.state().bg.sel.c === 1));
+  ok('builder: in the Block, a week tab brings its group in view, its first cell picked', await p.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-wk') === '1'));
   await p.click('#programArea .dp-phead .dp-vseg .dk-seg-btn:has-text("Week")'); await p.waitForTimeout(400);
   // Preview, ↓, ‹ Programs
   await p.waitForTimeout(450);   // a sheet swallows clicks for 400 ms after the last one closed
@@ -255,49 +256,136 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   await p.context().close();
 }
 
-// ---------- 3b. the cleaned Block sheet still works as a spreadsheet ----------
+// ---------- 3b. the Block is a real sheet (15 Dec, third pass): a group a week, one value a cell, the Week's keys ----------
 {
   const p = await page('coach.html?demo=1#programs');
   await toPrograms(p);
   await p.evaluate(() => { deskSetPbView('progress'); DeskProgram.openLifter('demo-a1'); }); await p.waitForTimeout(700);
   const W = () => p.evaluate(() => JSON.stringify(Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks));
-  const look = await p.evaluate(() => {
-    const cs = (s) => { const e = document.querySelector(s); return e ? getComputedStyle(e) : null; };
-    const day = cs('#programArea .bg-day th'), head = cs('#programArea .bg-t thead th.bg-wk'), now = document.querySelector('#programArea .bg-wk-st.is-now');
-    const sizes = new Set([...document.querySelectorAll('#programArea .bg-ln > *')].map(e => getComputedStyle(e).fontSize));
-    return { dayBg: day && day.backgroundColor, headBg: head && head.backgroundColor, nowBg: now ? getComputedStyle(now).backgroundColor : '', sizes: [...sizes], dots: [...document.querySelectorAll('#programArea .bg-did-ln i, #programArea .bg-ses')].filter(e => e.offsetParent).length, max: [...document.querySelectorAll('#programArea .bg-ex-max')].filter(e => e.offsetParent).length };
+  const ex = (wi, di, ei) => p.evaluate(([wi, di, ei]) => { const e = Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks[wi].days[di].exercises[ei]; return e ? gridCellText({ sets: e.sets.filter(s => !s.extra) }) : null; }, [wi, di, ei]);
+  const shape = await p.evaluate(() => {
+    const n = Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks.length;
+    const groups = [...document.querySelectorAll('#programArea .bs-t th.bs-wk')].map(th => th.innerText.replace(/\s+/g, ' '));
+    const subs = [...document.querySelectorAll('#programArea .bs-t .bs-h2 th')].map(th => th.innerText);
+    const multi = [...document.querySelectorAll('#programArea .bs-t td.bs-c')].filter(td => td.querySelectorAll('input').length !== 1).length;
+    const vals = [...document.querySelectorAll('#programArea .bs-t input.dp-cell')].filter(i => /\n/.test(i.value)).length;
+    const sizes = new Set([...document.querySelectorAll('#programArea .bs-t input.dp-cell')].map(i => getComputedStyle(i).fontSize));
+    const right = [...document.querySelectorAll('#programArea .bs-t input.dp-cell')].every(i => getComputedStyle(i).textAlign === 'right');
+    const rowsLines = document.querySelectorAll('#programArea .bs-t tr.bs-row').length;
+    return { n, groups, subs: subs.slice(0, 5), multi, vals, sizes: [...sizes], right, rowsLines, now: groups.filter(g => /Now/.test(g)).length };
   });
-  ok('Block look: no bands (day rows and the head row on the page), "Now" a word, no dots, no max tag', look.dayBg === 'rgba(0, 0, 0, 0)' && look.headBg === 'rgba(0, 0, 0, 0)' && look.nowBg === 'rgba(0, 0, 0, 0)' && !look.dots && !look.max, JSON.stringify(look));
-  ok('Block look: one size for every value in a cell (15 px)', look.sizes.length === 1 && look.sizes[0] === '15px', look.sizes.join(','));
-  // keys: click a cell, arrows move, type-to-edit, Enter commits, ⌘Z undoes, Tab moves, paste writes
-  const open = await p.evaluate(() => { const td = [...document.querySelectorAll('#programArea td.bg-c')].find(t => !t.classList.contains('is-lock') && !t.classList.contains('is-empty') && +t.dataset.c >= 1); return td ? [td.dataset.r, td.dataset.c] : null; });
-  await p.click(`#programArea td.bg-c[data-r="${open[0]}"][data-c="${open[1]}"]`);
-  await p.keyboard.press('ArrowRight'); await p.waitForTimeout(120);
-  const mv = await p.evaluate(() => DeskProgram.state().bg.sel);
-  ok('Block keys: → moves the pick a week on', mv.c === +open[1] + 1, JSON.stringify(mv));
-  await p.keyboard.press('ArrowLeft'); await p.keyboard.press('Tab'); await p.waitForTimeout(120);
-  ok('Block keys: Tab moves right', await p.evaluate((c) => DeskProgram.state().bg.sel.c === c + 1, +open[1]));
-  await p.keyboard.press('Shift+Tab'); await p.waitForTimeout(100);
+  ok('Block sheet: a group a week, each headed "Week n · date", the current week saying Now', shape.groups.length === shape.n && shape.groups.every((g, i) => g.startsWith('Week ' + (i + 1))) && shape.now === 1, JSON.stringify(shape.groups));
+  ok('Block sheet: Sets · Reps · RPE or % · Load under each week (Lifted beside a trained week)', shape.subs.slice(0, 4).join('|') === 'Sets|Reps|RPE or %|Load', shape.subs.join('|'));
+  ok('Block sheet: one value a cell (one input a cell, no paragraphs), one size, numbers to the right', !shape.multi && !shape.vals && shape.sizes.length === 1 && shape.right, JSON.stringify(shape));
+  const exRows = await p.evaluate(() => document.querySelectorAll('#programArea .bs-t th.bs-ex .bs-ex-n').length);
+  ok('Block sheet: a row a set line, as the Week sheet (more rows than exercises)', shape.rowsLines > exRows, shape.rowsLines + ' rows, ' + exRows + ' exercises');
+  // lifted: beside the week trained only, in words
+  const lifted = await p.evaluate(() => ({ cols: [...document.querySelectorAll('#programArea .bs-h2 th.c-lift')].length, words: [...document.querySelectorAll('#programArea td.bs-lift .bs-lift-w')].map(x => x.innerText), trained: Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks.map(w => w.days.some(d => d.exercises.some(e => e.sets.some(s => s.completed || s.skipped)))) }));
+  ok('Lifted: a column only beside the weeks already trained', lifted.cols === lifted.trained.filter(Boolean).length && lifted.cols >= 1, JSON.stringify(lifted.trained));
+  ok('Lifted: the verdict in words (As written, Harder +0.5…), no legend needed', lifted.words.length > 0 && lifted.words.every(w => /^(As written|Harder \+[\d.]+|Easier −[\d.]+|Load changed|Part done|Missed|Skipped|Not logged)$/.test(w)), lifted.words.join(', '));
+  await p.click('#programArea .bs-ltog'); await p.waitForTimeout(300);
+  ok('Lifted: Hide lifted takes the column away, remembered', await p.evaluate(() => !document.querySelector('#programArea .bs-h2 th.c-lift') && localStorage.getItem('powa-bs-lifted') === 'off'));
+  await p.click('#programArea .bs-ltog'); await p.waitForTimeout(300);
+  // keys: the week to write (week 2) is open, not lifted
+  const cell = (r, wk, col) => `#programArea .bs-t tr.bs-row:nth-of-type(${r}) input.dp-cell[data-wk="${wk}"][data-col="${col}"]`;
+  const first = await p.evaluate(() => { const i = [...document.querySelectorAll('#programArea .bs-t input.dp-cell[data-wk="1"][data-col="n"]')].find(x => !x.readOnly && !x.classList.contains('is-missing')); return i.getAttribute('data-k'); });
+  const sel = `#programArea input.dp-cell[data-k="${first}"]`;
   const w0 = await W();
-  await p.keyboard.type('4'); await p.waitForTimeout(150);
-  ok('Block keys: typing opens the cell to edit', await p.evaluate(() => !!document.querySelector('#programArea textarea.bg-in')));
-  await p.evaluate(() => { const t = document.querySelector('#programArea textarea.bg-in'); t.value = '4x4 @8'; t.dispatchEvent(new Event('input', { bubbles: true })); });
-  await p.keyboard.press('Enter'); await p.waitForTimeout(400);
-  const w1 = await W();
-  ok('Block keys: Enter writes the cell', w1 !== w0);
-  await p.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await p.waitForTimeout(400);
-  ok('Block keys: ⌘Z undoes it', (await W()) === w0);
-  await p.click(`#programArea td.bg-c[data-r="${open[0]}"][data-c="${open[1]}"]`);
-  await p.evaluate(() => { const t = document.querySelector('#programArea table.bg-t'); const dt = new DataTransfer(); dt.setData('text/plain', '5x3 @8'); document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); });
-  await p.waitForTimeout(400);
-  ok('Block keys: paste writes the picked cell', (await W()) !== w0);
+  await p.click(sel); await p.keyboard.type('4'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
+  ok('Block keys: type a value, Enter writes it (the sets of that line)', /^4x/.test(await ex(1, 0, 0)), await ex(1, 0, 0));
+  ok('Block keys: Enter moves down the column', await p.evaluate(() => { const a = document.activeElement; return a && a.matches('input.dp-cell[data-col="n"][data-wk="1"]'); }));
+  await p.keyboard.press('ArrowUp'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(100);
+  ok('Block keys: → moves to the next cell (Reps)', await p.evaluate(() => document.activeElement.matches('input.dp-cell[data-col="r"][data-wk="1"]')));
+  await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('ArrowRight'); await p.waitForTimeout(100);
+  ok('Block keys: → past Load goes on into the next week', await p.evaluate(() => document.activeElement.matches('input.dp-cell[data-col="n"][data-wk="2"]')));
+  await p.keyboard.press('Shift+Tab'); await p.waitForTimeout(80);
+  ok('Block keys: Shift+Tab goes back', await p.evaluate(() => document.activeElement.matches('input.dp-cell[data-col="l"][data-wk="1"]')));
+  await p.keyboard.type('xyz'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+  ok('Block keys: a value that doesn\'t read stays, marked, and says why', await p.evaluate(() => { const a = document.activeElement; return a && a.classList.contains('is-bad') && a.value === 'xyz'; }));
+  await p.keyboard.press('Escape'); await p.keyboard.press('Escape'); await p.waitForTimeout(100);
+  const uN = await p.evaluate(() => [(_dk.pbUndo || []).map(u => u.label).join(','), document.activeElement.className]);
   await p.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await p.waitForTimeout(300);
-  await p.click(`#programArea td.bg-c[data-r="${open[0]}"][data-c="${open[1]}"]`);
-  await p.keyboard.press(process.platform === 'darwin' ? 'Meta+r' : 'Control+r'); await p.waitForTimeout(400);
-  ok('Block keys: ⌘R fills right', (await W()) !== w0);
+  const wz = await W(); let di = 0; while (di < wz.length && wz[di] === w0[di]) di++;
+  ok('Block keys: ⌘Z undoes the last write', wz === w0, JSON.stringify(uN) + ' ' + w0.slice(di - 60, di + 40) + ' ≠ ' + wz.slice(di - 60, di + 40));
+  // a range, copy, paste a block of cells from Sheets
+  await p.click(sel); await p.keyboard.press('Shift+ArrowRight'); await p.keyboard.press('Shift+ArrowDown'); await p.waitForTimeout(100);
+  ok('Block keys: Shift + arrows pick a range (2 × 2)', await p.evaluate(() => document.querySelectorAll('#programArea .bs input.dp-cell.is-in').length === 4));
+  await p.evaluate(() => navigator.clipboard && navigator.clipboard.writeText ? 0 : 0);
+  await p.keyboard.press('Escape');
+  await p.click(sel);
+  await p.evaluate((k) => { const i = document.querySelector(`#programArea input.dp-cell[data-k="${k}"]`); const dt = new DataTransfer(); dt.setData('text/plain', '2\t6\n4\t8'); i.dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true })); }, first);
+  await p.waitForTimeout(500);
+  const pasted = await p.evaluate(() => { const pr = Store.get().programs.find(x => x.athleteId === 'demo-a1'); const e = pr.weeks[1].days[0].exercises[0]; return gridCellText({ sets: e.sets.filter(s => !s.extra) }); });
+  ok('Block keys: a block of cells pasted from Sheets fills Sets and Reps of two lines', /^2x6/.test(pasted) && /4x8/.test(pasted), pasted);
   await p.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await p.waitForTimeout(300);
+  ok('Block keys: the paste is one undo', (await W()) === w0);
+  // fill right, and Progress +2.5 kg a week, from a Load cell
+  const ld = await p.evaluate(() => { const i = [...document.querySelectorAll('#programArea .bs-t input.dp-cell[data-wk="0"][data-col="l"]')].find(x => /^\d/.test(x.value) && !x.closest('td').classList.contains('is-missing')); return i ? { k: i.getAttribute('data-k'), v: i.value, row: i.closest('tr').rowIndex } : null; });
+  const loadsOf = (row) => p.evaluate((row) => { const tr = document.querySelector('#programArea .bs-t').rows[row]; return [...tr.querySelectorAll('input.dp-cell[data-col="l"]')].map(i => i.value); }, ld.row);
+  // week 1 is lifted (read-only): fill from week 2's load of the same line instead
+  const ld2 = await p.evaluate((row) => { const tr = document.querySelector('#programArea .bs-t').rows[row]; const i = tr.querySelector('input.dp-cell[data-col="l"][data-wk="1"]'); return { k: i.getAttribute('data-k'), v: i.value }; }, ld.row);
+  await p.click(`#programArea input.dp-cell[data-k="${ld2.k}"]`);
+  await p.keyboard.press(process.platform === 'darwin' ? 'Meta+r' : 'Control+r'); await p.waitForTimeout(500);
+  const fr = await loadsOf(ld.row);
+  ok('Block: ⌘R fills the load right into the weeks after', fr[2] === ld2.v, JSON.stringify([ld2.v, fr]));
+  await p.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await p.waitForTimeout(300);
+  await p.click(`#programArea input.dp-cell[data-k="${ld2.k}"]`);
+  await p.click('#programArea .bs-bar button:has-text("Progress")'); await p.waitForTimeout(200);
+  await p.click('.dk-menu :text("+2.5 kg a week")'); await p.waitForTimeout(500);
+  const pg = await loadsOf(ld.row);
+  ok('Block: Progress +2.5 kg a week from a load', Number(pg[2]) === Number(ld2.v) + 2.5, JSON.stringify([ld2.v, pg]));
+  const uP = await p.evaluate(() => [(_dk.pbUndo || []).map(u => u.label).join(','), document.activeElement.tagName + '.' + document.activeElement.className]);
+  await p.keyboard.press(process.platform === 'darwin' ? 'Meta+z' : 'Control+z'); await p.waitForTimeout(300);
+  const wp = await W(); let dp = 0; while (dp < wp.length && wp[dp] === w0[dp]) dp++;
+  ok('Block: the progress is one undo', wp === w0, JSON.stringify(uP) + ' ' + w0.slice(dp - 60, dp + 40) + ' ≠ ' + wp.slice(dp - 60, dp + 40));
   ok('Block keys: no page errors', !p.errs.length, p.errs.join(' | '));
   await shot(p, 'block-1440');
+  await p.context().close();
+}
+// every set field survives a Block edit; a line a week doesn't have is written from the nearest week; an 8-week block
+{
+  const p = await page('coach.html?demo=1#programs');
+  await toPrograms(p);
+  const r = await p.evaluate(async () => {
+    const pr = Store.get().programs.find(x => x.athleteId === 'demo-a1');
+    // a set carrying every field, in week 3's first exercise (not lifted)
+    Store.update(s => { const p = s.programs.find(x => x.athleteId === 'demo-a1'); const e = p.weeks[2].days[0].exercises[0]; e.sets = [{ id: 'fx1', weight: 150, weightHi: 155, reps: 5, rpe: 7, rpeHi: 8, tempo: '3-1-0', pause: 2, pauseAt: 'bottom', acc: 'bands', accTxt: 'light', cx: { Bar: 'SSB' } }]; });
+    deskSetPbView('progress'); DeskProgram.openLifter('demo-a1');
+    await new Promise(r => setTimeout(r, 400));
+    const i = [...document.querySelectorAll('#programArea .bs-t input.dp-cell[data-wk="2"][data-col="r"]')][0];
+    i.focus(); i.value = '6'; i._commit('nav');
+    await new Promise(r => setTimeout(r, 300));
+    const s0 = Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks[2].days[0].exercises[0].sets[0];
+    return { s0, note: !!document.querySelector('#programArea .bs-t td.bs-c.c-l.has-note .bs-note') };
+  });
+  const s0 = r.s0;
+  ok('Block round-trip: every set field survives a cell edit (rpeHi, weightHi, tempo, pause, bands, the coach\'s own column)', s0.reps === 6 && s0.rpeHi === 8 && s0.weightHi === 155 && s0.tempo === '3-1-0' && s0.pause === 2 && s0.pauseAt === 'bottom' && s0.acc === 'bands' && s0.accTxt === 'light' && s0.cx && s0.cx.Bar === 'SSB', JSON.stringify(s0));
+  ok('Block: a line\'s notes are a mark in its Load cell (never dropped)', r.note);
+  // a missing line: type into it
+  const miss = await p.evaluate(async () => {
+    Store.update(s => { const p = s.programs.find(x => x.athleteId === 'demo-a1'); p.weeks[2].days[0].exercises.splice(1, 1); });
+    DeskProgram.openLifter('demo-a1'); await new Promise(r => setTimeout(r, 400));
+    const i = document.querySelector('#programArea .bs-t td.is-missing input.dp-cell[data-wk="2"][data-col="n"]');
+    if (!i) return null;
+    const cnt = () => Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks[2].days[0].exercises.reduce((n, e) => n + e.sets.length, 0);
+    const before = cnt(), k = i.getAttribute('data-k');
+    i.focus(); i.value = '3'; i._commit();
+    await new Promise(r => setTimeout(r, 300));
+    return { before, after: cnt(), still: !!document.querySelector('#programArea input.dp-cell[data-k="' + k + '"]') };
+  });
+  ok('Block: a line a week doesn\'t have is an empty cell that writes it (3 sets written, the cell no longer empty)', miss && miss.after === miss.before + 3 && !miss.still, JSON.stringify(miss));
+  // 8 weeks: scrolls sideways cleanly, the Exercise column and heads stay
+  const big = await p.evaluate(async () => {
+    Store.update(s => { const p = s.programs.find(x => x.athleteId === 'demo-a1'); while (p.weeks.length < 9) { const c = JSON.parse(JSON.stringify(p.weeks[p.weeks.length - 1])); c.number = p.weeks.length + 1; c.days.forEach(d => d.exercises.forEach(e => { e.id = uid('ex'); e.sets.forEach(x => { x.id = uid('set'); delete x.completed; delete x.completedAt; delete x.skipped; }); })); p.weeks.push(c); } });
+    DeskProgram.openLifter('demo-a1'); await new Promise(r => setTimeout(r, 500));
+    const sc = document.querySelector('#programArea .bs-scroll');
+    sc.scrollLeft = sc.scrollWidth; await new Promise(r => setTimeout(r, 100));
+    const ex = document.querySelector('#programArea .bs-t th.bs-ex'), sr = sc.getBoundingClientRect(), er = ex.getBoundingClientRect();
+    return { groups: document.querySelectorAll('#programArea .bs-t th.bs-wk').length, scrolls: sc.scrollWidth > sc.clientWidth, exStays: Math.abs(er.left - sr.left) < 2, solid: getComputedStyle(ex).backgroundColor !== 'rgba(0, 0, 0, 0)', pageSide: document.getElementById('programArea').scrollWidth - document.getElementById('programArea').clientWidth };
+  });
+  ok('8-week block: every week a group, the sheet scrolls sideways in its own box, the Exercise column stays put and solid, the page itself never scrolls sideways', big.groups >= 9 && big.scrolls && big.exStays && big.solid && big.pageSide <= 0, JSON.stringify(big));
+  await shot(p, 'block-9wk-1440');
+  ok('Block round-trip: no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();
 }
 
@@ -449,7 +537,8 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
 }
 
 // ---------- 6. widths and edges ----------
-for (const [w, h] of [[1280, 720], [1440, 900], [1920, 1080]]) for (const scheme of ['dark', 'light']) {
+// 1000 × 650 first (the owner's window), then the larger ones
+for (const [w, h] of [[1000, 650], [1280, 720], [1440, 900], [1920, 1080]]) for (const scheme of ['dark', 'light']) {
   const p = await page('coach.html?demo=1#programs', { w, h, scheme });
   await toPrograms(p);
   await p.evaluate(() => { const a = document.getElementById('programArea'); a.scrollTop = 0; });
@@ -462,10 +551,31 @@ for (const [w, h] of [[1280, 720], [1440, 900], [1920, 1080]]) for (const scheme
   });
   ok(`${w} ${scheme}: Programs has no sideways scroll`, m.side <= 0 && m.doc <= 0, m.side + ' / ' + m.doc);
   ok(`${w} ${scheme}: the Block and Runs out columns on one edge in every group, the actions on one right edge`, m.blk.length === 1 && m.out.length === 1 && m.act.length === 1 && !m.clip, JSON.stringify(m));
+  // nothing clipped: every text in the list fits its cell (no … on a name, a block, a date, an action)
+  const lc = await p.evaluate(() => [...document.querySelectorAll('#programArea .po-g .po-t, #programArea .po-g .po-rs, #programArea .po-g .po-bn, #programArea .po-g .po-tw, #programArea .po-g .po-nx, #programArea .po-g .po-out, #programArea .po-g .po-act, #programArea .po-cols span, #programArea .po-sum, #programArea .pg-sw-b, #programArea .po-sort-b')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className + ':' + e.innerText.slice(0, 24)));
+  ok(`${w} ${scheme}: the list: no text cut off`, !lc.length, lc.join(' | '));
   await p.evaluate(() => DeskProgram.openLifter('demo-a1')); await p.waitForTimeout(500);
   const e = await p.evaluate(() => { const a = document.getElementById('programArea'); const h = document.querySelector('#programArea .dp-head-a'); const t = document.querySelector('#programArea .dp-head-a .dp-tools'), n = document.querySelector('#programArea .dp-head-a .dp-who');
     return { side: a.scrollWidth - a.clientWidth, over: t && n ? n.getBoundingClientRect().right - t.getBoundingClientRect().left : 0, inside: t ? t.getBoundingClientRect().right <= h.getBoundingClientRect().right + 1 : false }; });
   ok(`${w} ${scheme}: the builder's head fits (facts never under the tools), no sideways scroll`, e.side <= 0 && e.over <= 1 && e.inside, JSON.stringify(e));
+  // nothing collides or clips in the head and on the sheet (the Block, then the Week)
+  const hc = await p.evaluate(() => {
+    const vis = (x) => x && x.offsetParent && x.getBoundingClientRect().width > 0;
+    const tools = [...document.querySelectorAll('#programArea .dp-head-a .dp-tools > *, #programArea .dp-head-a .dp-tools .dp-tbl > *, #programArea .dp-head-a .dp-tools .dp-nav > *')].filter(vis).filter(x => !x.classList.contains('dp-tbl') && !x.classList.contains('dp-nav'));
+    const boxes = tools.map(x => x.getBoundingClientRect()), hits = [];
+    for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) { const a = boxes[i], b = boxes[j]; if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits.push(tools[i].className + ' × ' + tools[j].className); }
+    const cut = [...document.querySelectorAll('#programArea .dp-phead .dp-fact, #programArea .dp-phead .dp-maxes, #programArea .dp-phead .dp-wk, #programArea .dp-phead .dp-cta, #programArea .dp-phead .dk-seg-btn')].filter(vis).filter(x => x.scrollWidth > x.clientWidth + 1).map(x => x.className + ':' + x.innerText.slice(0, 20));
+    const strip = document.querySelector('#programArea .dp-phead .dp-wks'), sb = strip.getBoundingClientRect();
+    const wkcut = [...strip.querySelectorAll('.dp-wk')].filter(x => { const r = x.getBoundingClientRect(); return r.left < sb.left - 1 || r.right > sb.right + 1; }).length;
+    const cells = [...document.querySelectorAll('#programArea .bs-t input.dp-cell')].filter(i => i.value && i.scrollWidth > i.clientWidth + 1).map(i => i.value);
+    const sc = document.querySelector('#programArea .bs-scroll'), groups = [...document.querySelectorAll('#programArea .bs-t th.bs-wk')], ex = document.querySelector('#programArea .bs-t th.bs-corner');
+    const full = groups.filter(g => { const r = g.getBoundingClientRect(), s = sc.getBoundingClientRect(); return r.left >= s.left + ex.offsetWidth - 2 - sc.scrollLeft * 0 && r.right <= s.right + 1; }).length;
+    const fitsW = sc.clientWidth - ex.offsetWidth;
+    const twoFit = groups.slice(0, 2).every(g => g.offsetWidth > 0) && groups.slice(1, 3).reduce((a, g) => a + g.offsetWidth, 0) <= fitsW + 2;
+    return { hits, cut, wkcut, cells, twoFit };
+  });
+  ok(`${w} ${scheme}: the head: no tools colliding, no fact, week or button cut off; the Block: no value cut off in its cell; two whole weeks in view`, !hc.hits.length && !hc.cut.length && !hc.wkcut && !hc.cells.length && hc.twoFit, JSON.stringify(hc));
+  if (scheme === 'dark' && w === 1000) await shot(p, 'block-1000');
   await p.evaluate(() => deskGo('clients')); await p.waitForTimeout(500);
   const c = await p.evaluate(() => { const a = document.getElementById('clientsArea'); const sc = a.closest('section') || a; return { side: Math.max(a.scrollWidth - a.clientWidth, sc.scrollWidth - sc.clientWidth), doc: document.documentElement.scrollWidth - innerWidth }; });
   ok(`${w} ${scheme}: Clients has no sideways scroll`, c.side <= 0 && c.doc <= 0, JSON.stringify(c));
