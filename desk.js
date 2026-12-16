@@ -238,21 +238,29 @@ function dkTipInit() {
   var tip = el('div', { class: 'dk-tip', role: 'tooltip', 'aria-hidden': 'true' });
   document.body.appendChild(tip);
   var timer = null, shownAt = 0, cur = null;
-  var lent = null;   // the part of a row a tooltip borrows (hidden while it shows)
-  var giveBack = function () { if (lent) { lent.style.visibility = ''; lent = null; } tip.style.maxWidth = ''; };
-  var hide = function () { clearTimeout(timer); giveBack(); if (cur) { cur = null; tip.classList.remove('on'); shownAt = Date.now(); } };
-  // 17 Dec: in the Programs head every row is full of controls, so a tooltip never drops onto the row below: it speaks
-  // in its own row, over a part that steps aside while it shows (the lifter's facts for the head's tools, the weeks for
-  // the sheet's tools, the tools for the weeks and the switch)
-  var BORROW = [['#programArea .dp-phead .dp-head-a .dp-tools', '.dp-head-a .dp-facts'], ['#programArea .dp-phead .dp-head-b .dp-vtools', '.dp-head-b > .dp-weeks'], ['#programArea .dp-phead .dp-head-b > .dp-weeks, #programArea .dp-phead .dp-head-b > .dp-vseg', '.dp-head-b > .dp-vtools']];
-  var borrowFor = function (t) {
-    for (var i = 0; i < BORROW.length; i++) {
-      var row = t.closest && t.closest(BORROW[i][0]);
-      if (!row) continue;
-      var head = t.closest('.dp-phead'), part = head && head.querySelector(BORROW[i][1]);
-      if (part && part.offsetParent && !part.contains(t) && part.getBoundingClientRect().width >= 110) return part;
-    }
-    return null;
+  var hide = function () { clearTimeout(timer); if (cur) { cur = null; tip.classList.remove('on'); shownAt = Date.now(); } };
+  // 18 Dec: an ordinary tooltip: below its control, centred, inside its card, painted on top. It may lie over plain text
+  // (a header, a cell's words) but never over another control in any row, nor the one that opened it: if below would,
+  // it moves sideways, then further down past the row of controls, and only then above. Nothing else moves or hides.
+  var CTRL = 'button, a[href], input, select, textarea, [role="button"], [role="tab"], [role="menuitem"], [contenteditable="true"]';
+  var placeTip = function (t, r, tw, th) {
+    var card = (t.closest && (t.closest('#programArea, .dk-card, .dk-modal'))) || null;
+    var cb = card ? card.getBoundingClientRect() : { left: 0, right: window.innerWidth, top: 0, bottom: window.innerHeight };
+    var L = Math.max(8, cb.left + 8), R = Math.min(window.innerWidth - 8, cb.right - 8);
+    var boxes = [].slice.call(document.querySelectorAll(CTRL)).filter(function (c) {
+      if (c === t || t.contains(c) || c.contains(t) || c.closest('.dk-tip')) return false;
+      var q = c.getBoundingClientRect(); if (q.width < 2 || q.height < 2 || q.bottom < 0 || q.top > window.innerHeight) return false;
+      var cs = getComputedStyle(c); return cs.visibility !== 'hidden' && cs.display !== 'none' && c.offsetParent !== null;
+    }).map(function (c) { return c.getBoundingClientRect(); });
+    boxes.push(r);   // never over its own control
+    var clear = function (x, y) { for (var i = 0; i < boxes.length; i++) { var q = boxes[i]; if (x < q.right - 1 && x + tw > q.left + 1 && y < q.bottom - 1 && y + th > q.top + 1) return false; } return true; };
+    var cx = Math.max(L, Math.min(R - tw, r.left + r.width / 2 - tw / 2));
+    var xs = [cx]; for (var d = 16; d <= R - L; d += 16) { if (cx - d >= L) xs.push(cx - d); if (cx + d <= R - tw) xs.push(cx + d); }
+    var tryRow = function (y) { if (y < 4 || y + th > window.innerHeight - 4) return null; for (var i = 0; i < xs.length; i++) if (clear(xs[i], y)) return { x: xs[i], y: y }; return null; };
+    var hit = null;
+    for (var y = r.bottom + 6; !hit && y <= r.bottom + 140; y += 4) hit = tryRow(y);
+    for (var y2 = r.top - th - 6; !hit && y2 >= r.top - th - 100; y2 -= 4) hit = tryRow(y2);
+    return hit || { x: cx, y: r.bottom + 8 };
   };
   var show = function (t) {
     if (!t.isConnected || !isDesk()) return;
@@ -262,26 +270,12 @@ function dkTipInit() {
     if (t.dataset.tip) tip.appendChild(el('span', {}, t.dataset.tip));
     if (t.dataset.kbd) t.dataset.kbd.split('  ').forEach(function (k) { tip.appendChild(dkKbd(k)); });
     var r = t.getBoundingClientRect();
-    giveBack();
     tip.style.left = '0px'; tip.style.top = '0px';
-    var part = borrowFor(t);
-    if (part) {
-      var pr = part.getBoundingClientRect();
-      tip.style.maxWidth = Math.min(280, Math.floor(pr.width)) + 'px';
-      tip.classList.add('on');
-      var pw = tip.offsetWidth, ph = tip.offsetHeight;
-      part.style.visibility = 'hidden'; lent = part;
-      var toRight = part.matches('.dp-vtools');
-      tip.style.left = Math.round(toRight ? pr.right - pw : pr.left) + 'px';
-      tip.style.top = Math.round(pr.top + pr.height / 2 - ph / 2) + 'px';
-      cur = t;
-      return;
-    }
     tip.classList.add('on');
     var tw = tip.offsetWidth, th = tip.offsetHeight;
-    var below = r.bottom + 8 + th < window.innerHeight;
-    tip.style.left = Math.max(8, Math.min(window.innerWidth - tw - 8, r.left + r.width / 2 - tw / 2)) + 'px';
-    tip.style.top = (below ? r.bottom + 8 : r.top - th - 8) + 'px';
+    var at = placeTip(t, r, tw, th);
+    tip.style.left = Math.round(at.x) + 'px';
+    tip.style.top = Math.round(at.y) + 'px';
     cur = t;
   };
   document.addEventListener('pointerover', function (e) {
@@ -290,9 +284,9 @@ function dkTipInit() {
     if (!t.dataset.tip && !t.dataset.kbd) return;
     clearTimeout(timer);
     var warm = cur || Date.now() - shownAt < 450;
-    if (cur) { cur = null; giveBack(); }
+    if (cur) { cur = null; }
     if (warm) { tip.classList.add('is-instant'); show(t); }
-    else { tip.classList.remove('is-instant'); timer = setTimeout(function () { show(t); }, 480); }
+    else { tip.classList.remove('is-instant'); timer = setTimeout(function () { show(t); }, 400); }
   });
   document.addEventListener('pointerout', function (e) {
     var t = e.target.closest && e.target.closest('[data-tip],[data-kbd]');

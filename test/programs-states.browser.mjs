@@ -132,7 +132,7 @@ function audit(o) {
   });
 
   // text
-  const TXT = '#programArea button, #programArea a, #programArea .dp-fact, #programArea .dp-name, #programArea .po-t, #programArea .po-c, #programArea .po-nx, #programArea .bs-pick, #programArea .dk-page-sub, #programArea .po-sub, #programArea .dp-wk, #programArea .bs-wk, #programArea .bs-ex-n, #programArea .dp-lname, #programArea .dp-lline, #programArea .dp-lstat, #programArea input.dp-cell, .dk-menu [role="menuitem"], .toast, .dk-tip.on';
+  const TXT = '#programArea button, #programArea a, #programArea .dp-fact, #programArea .dp-name, #programArea .po-t, #programArea .po-rs, #programArea .po-c, #programArea .po-nx, #programArea .bs-pick, #programArea .dk-page-sub, #programArea .po-sub, #programArea .dp-wk, #programArea .bs-wk, #programArea .bs-ex-n, #programArea .dp-lname, #programArea .dp-lline, #programArea .dp-lstat, #programArea input.dp-cell, .dk-menu [role="menuitem"], .toast, .dk-tip.on';
   document.querySelectorAll(TXT).forEach(e => {
     if (!shown(e) || !visRect(e)) return;
     if (e.matches('.pg-find-q, .bg-addex-in')) return;
@@ -220,7 +220,12 @@ function audit(o) {
     const t = tipEl.getBoundingClientRect();
     const hit = (q) => Math.min(q.right, t.right) - Math.max(q.left, t.left) > 1 && Math.min(q.bottom, t.bottom) - Math.max(q.top, t.top) > 1;
     [...document.querySelectorAll('#programArea button, #programArea a, #programArea input')].filter(c => c !== opener && !opener.contains(c) && shown(c) && visRect(c)).forEach(c => { if (hit(visRect(c))) say('tip', 'the tooltip covers ' + name(c)); });
-    [...document.querySelectorAll('#programArea th, #programArea .po-cols > span')].filter(h => shown(h) && (h.textContent || '').trim()).forEach(h => { const q = h.getBoundingClientRect(); if (hit(q) && (q.left < t.left || q.right > t.right || q.top < t.top || q.bottom > t.bottom)) say('tip', 'the tooltip cuts the header ' + name(h)); });
+    // nothing on the page moves, hides or changes size while a tooltip shows (overlapping plain text is fine)
+    if (window.__snap) {
+      const els = [...document.querySelectorAll('#programArea *')];
+      if (els.length !== window.__snapN) say('tip', 'the page changed while the tooltip showed (' + window.__snapN + ' → ' + els.length + ' elements)');
+      else { let n = 0, first = ''; els.forEach((e, i) => { const q = e.getBoundingClientRect(), cs = getComputedStyle(e), a = window.__snap[i]; const now = [Math.round(q.left), Math.round(q.top), Math.round(q.width), Math.round(q.height), cs.visibility, cs.display, cs.opacity]; if (a.some((v, k) => k < 4 ? Math.abs(v - now[k]) > 1 : (k === 6 ? Math.abs(Number(v) - Number(now[k])) > 0.3 : v !== now[k]))) { n++; if (!first) first = name(e); } }); if (n) say('tip', n + ' element(s) moved, hid or changed while the tooltip showed, first ' + first); }
+    }
     if (t.width > 281) say('tip', 'the tooltip is ' + Math.round(t.width) + 'px wide (280 at most)');
   }
   // rows: gaps from one step, siblings centred, one height for the controls
@@ -255,7 +260,8 @@ const openLifter = async (p, who, view) => { await p.evaluate(([who, view]) => {
 const hannah = async (p) => { await openLifter(p, 'Hannah Berg'); };
 const hannahBlock = async (p) => { await hannah(p); await p.click('#programArea .bs-start-type'); await p.waitForTimeout(600); await p.keyboard.press('Escape'); await p.waitForTimeout(200); };
 const esc = async (p) => { await p.keyboard.press('Escape'); await p.waitForTimeout(150); await p.mouse.move(2, 640); await p.waitForTimeout(100); };
-const hoverTip = async (p, sel) => { const el = await p.$(sel); if (!el || !(await el.isVisible())) return false; await el.hover(); await p.waitForTimeout(900); return true; };
+const SNAP = () => { const els = [...document.querySelectorAll('#programArea *')]; window.__snap = els.map(e => { const q = e.getBoundingClientRect(); const cs = getComputedStyle(e); return [Math.round(q.left), Math.round(q.top), Math.round(q.width), Math.round(q.height), cs.visibility, cs.display, cs.opacity]; }); window.__snapN = els.length; };
+const hoverTip = async (p, sel) => { const el = await p.$(sel); if (!el || !(await el.isVisible())) return false; await p.evaluate(SNAP); await el.hover(); await p.waitForTimeout(900); return true; };
 const firstCell = (wk, col, row = 0) => `#programArea .bs-t tr.bs-row >> nth=${row} >> input.dp-cell[data-wk="${wk}"][data-col="${col}"]`;
 
 const STATES = [
