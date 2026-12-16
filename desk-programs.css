@@ -761,3 +761,92 @@ html.desk .bs-ro .bs { --bs-ex: 184px; --bs-n: 52px; --bs-r: 52px; --bs-e: 96px;
 html.desk body.powa-app .bs-ro .bs input.dp-cell[readonly] { color: var(--text); cursor: default; }
 html.desk body.powa-app .bs-ro .bs input.dp-cell[readonly]:focus { box-shadow: none !important; }
 html.desk body.powa-app .bs-ro .bs-wk-n:disabled { cursor: default; text-decoration: none; }
+
+/* =====================================================================
+   16 Dec: the sheet gets the window (the owner: "this only takes up like a fourth of the screen"). The builder's chrome
+   is two compact rows: the lifter (name · block · maxes · meet · saved; tools and the crimson at the right), then the
+   weeks · Block | Week · the sheet's own tools. The sheet's heads are tight, its rows 36, and the Block's grid fills
+   the window to its foot, scrolling inside itself both ways. Full screen (F) hides the rail and the lifter row.
+   ===================================================================== */
+html.desk section[data-pane="program"]:not(.is-over) > #programArea { padding-top: 0; }
+html.desk #programArea > .dp-phead { padding-top: 6px; }
+html.desk #programArea .dp-phead > .dp-head-a { align-items: center; min-height: 36px; gap: var(--sp-3); }
+html.desk #programArea .dp-phead > .dp-head-a > .dp-tools { margin-top: 0; }
+html.desk #programArea .dp-phead .dp-who { display: flex; align-items: center; gap: var(--sp-4); flex: 1 1 auto; min-width: 0; }
+html.desk body.powa-app #programArea .dp-phead .dp-name { flex: 0 1 auto; max-width: 240px; min-width: 0; font: 700 19px/28px var(--font-body); font-stretch: 100%; letter-spacing: -0.01em; }
+html.desk #programArea .dp-phead .dp-sub.dp-facts.is-one { flex: 1 1 auto; margin: 0; flex-wrap: nowrap !important; white-space: nowrap; gap: 0 var(--sp-4); }
+html.desk #programArea .dp-phead .dp-max-s { display: none; }
+html.desk body.powa-app #programArea .dp-phead .dp-hact > .dk-btn.dp-cta.is-primary { height: 36px; }
+html.desk body.powa-app #programArea .dp-phead .dp-hact > .dp-tool, html.desk body.powa-app #programArea .dp-phead .dp-back, html.desk #programArea .dp-phead .dp-navb { height: 32px; }
+html.desk body.powa-app #programArea .dp-phead .dp-fsbtn { width: 32px; padding: 0; justify-content: center; }
+/* a narrower window: the maxes by their initials, the save state as its dot, ‹ alone, the meet as its flag and days */
+@container dkpb (max-width: 1000px) {
+  html.desk #programArea .dp-phead .dp-max-full, html.desk #programArea .dp-phead .dp-max-u, html.desk #programArea .dp-phead .dp-state-x, html.desk #programArea .dp-phead .dp-meetf-n { display: none; }
+  html.desk #programArea .dp-phead .dp-max-s { display: inline; }
+  html.desk #programArea .dp-phead .dp-maxes { gap: var(--sp-2); }
+  html.desk body.powa-app #programArea .dp-phead .dp-back { width: 32px; padding: 0; justify-content: center; font-size: 0; }
+  html.desk #programArea .dp-phead .dp-sub.dp-facts.is-one { flex-wrap: nowrap !important; white-space: nowrap; }
+  html.desk #programArea .dp-phead .dp-wk-w { display: none; }
+}
+/* row 2: the weeks, Block | Week, the sheet's tools */
+html.desk #programArea .dp-phead > .dp-head-b { margin-top: 2px; padding: 4px var(--gut) 6px; gap: var(--sp-3); }
+html.desk #programArea .dp-phead .dp-weeks { padding: 2px; }
+html.desk #programArea .dp-phead .dp-wk { height: 30px; }
+html.desk #programArea .dp-phead > .dp-head-b > .dp-vseg { margin-left: 0; padding: 2px; }
+html.desk #programArea .dp-phead > .dp-head-b > .dp-vseg .dk-seg-btn { height: 30px; padding: 0 12px; }
+html.desk #programArea .dp-vtools { display: flex; align-items: center; justify-content: flex-end; flex: 1 1 auto; min-width: 0; }
+html.desk #programArea .dp-vtools > :is(.bs-bar, .dp-wbar) { flex: 1 1 auto; min-width: 0; min-height: 0; margin: 0; padding: 0; justify-content: flex-end; }
+html.desk #programArea .dp-vtools .bs-pick { flex: 1 1 auto; min-width: 0; padding-left: var(--sp-2); font-size: 14px; color: var(--text-2); font-weight: 500; }
+html.desk #programArea .dp-vtools .dp-wbar .dp-wn { font-size: 15px; }
+html.desk #programArea .dp-vtools .dp-wbar .dp-wfacts { min-width: 0; overflow: hidden; }
+html.desk body.powa-app #programArea .bs-help { flex: none; width: 28px; height: 28px; margin-left: 4px; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text-2); font: 600 14px/28px var(--font-body); cursor: help; }
+html.desk body.powa-app #programArea .bs-help:hover { color: var(--text); background: var(--dk-hover); }
+@container dkpb (max-width: 1060px) { html.desk #programArea .dp-vtools .bs-pick, html.desk #programArea .dp-vtools .dp-wbar .dp-wfacts { display: none; } }
+@container dkpb (max-width: 940px) { html.desk #programArea .dp-vtools .dp-wbar .dp-wn { display: none; } html.desk body.powa-app #programArea .dp-vtools .bs-bar .bs-ltog { margin-left: var(--sp-1); padding-left: 10px; } }
+html.desk #programArea .dp-fsname, html.desk #programArea .dp-fsexit { display: none; }
+/* the sheet: tight heads, 36 px rows, a compact day head; the Block's grid fills the window and scrolls inside itself */
+html.desk #programArea:has(> .dp.is-block) { overflow: hidden; }
+html.desk #programArea .dp.is-block .bs { margin-top: 0; }
+html.desk body.powa-app :is(#programArea, .bs-ro) .bs-t .bs-h1 th { height: 26px; }
+html.desk body.powa-app :is(#programArea, .bs-ro) .bs-t .bs-h2 th { top: 26px; height: 24px; }
+html.desk body.powa-app :is(#programArea, .bs-ro) .bs-t th.bs-corner { padding-bottom: 5px; }
+html.desk :is(#programArea, .bs-ro) .bs-wk-n { line-height: 20px !important; }
+html.desk body.powa-app :is(#programArea, .bs-ro) .bs-t .bs-day th { height: 30px; }
+html.desk :is(#programArea, .bs-ro) .bs-day-n { font-size: 15px; line-height: 24px; }
+html.desk body.powa-app :is(#programArea, .bs-ro) .bs .bg-addex-btn { height: 24px; font-size: 13px; }
+html.desk body.powa-app :is(#programArea, .bs-ro) .bs-t .bs-row > * { height: 36px; }
+html.desk body.powa-app :is(#programArea, .bs-ro) .bs input.dp-cell { height: 30px !important; line-height: 30px; }
+html.desk :is(#programArea, .bs-ro) .bs-lift-v, html.desk :is(#programArea, .bs-ro) .bs-lift-w { line-height: 15px; }
+html.desk #programArea .bs-scroll { box-shadow: none; }
+/* the Week: the same 36 px rows and compact day heads */
+html.desk #programArea .dp-week.is-sheet .dp-line, html.desk #programArea .dp-week.is-sheet .dp-ex-head, html.desk #programArea .dp-week.is-sheet .dp-line > :is(.dp-c-n, .dp-c-r, .dp-c-eff, .dp-c-load, .dp-c-f), html.desk #programArea .dp-week.is-sheet .dp-addex { min-height: 36px; height: auto; }
+html.desk #programArea .dp-week.is-sheet .dp-addex { height: 34px; }
+html.desk #programArea .dp-week.is-sheet .dp-day-head { min-height: 36px; }
+html.desk #programArea .dp-week.is-sheet .dp-cols { min-height: 30px; }
+html.desk body.powa-app #programArea .dp-week.is-sheet input.dp-cell { height: 30px !important; }
+/* full screen: no rail, no lifter row, the list away; one thin bar (who · the weeks · Exit) */
+html.desk.pb-full { --rail-w: 0px; }
+html.desk.pb-full .dk-rail { display: none; }
+html.desk.pb-full section[data-pane="program"].dp-on { grid-template-columns: minmax(0, 1fr); }
+html.desk.pb-full section[data-pane="program"] > #dkPbList { display: none; }
+html.desk.pb-full #programArea .dp-phead > .dp-head-a { display: none; }
+html.desk.pb-full #programArea > .dp-phead { padding-top: 4px; }
+html.desk.pb-full #programArea .dp-fsname { display: inline-block; flex: 0 1 auto; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 15px/1.2 var(--font-body); color: var(--text); }
+html.desk.pb-full #programArea .dp-fsexit { display: inline-flex; flex: none; height: 30px; padding: 0 12px; font-size: 14px; box-shadow: inset 0 0 0 1px var(--line-2); }
+/* the two rows never overflow: the tools keep their room, the weeks give way first; at 1000 px the meet is the strip's
+   flag, the save state its dot, the week tools their icons */
+html.desk #programArea .dp-vtools { flex: 1 0 auto; }
+html.desk #programArea .dp-phead .dp-weeks { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+html.desk body.powa-app #programArea .dp-vtools .bs-tool { padding: 0 8px; }
+html.desk body.powa-app #programArea .bs-bar .bs-ltog[aria-pressed="true"] { color: var(--text); }
+html.desk #programArea .dp-phead .dp-who > .dp-name { flex: none; max-width: none; }
+html.desk body.powa-app #programArea .dp-phead input.dp-bname { flex: 0 1 auto; min-width: 6ch; text-overflow: ellipsis; }
+@container dkpb (max-width: 1000px) {
+  html.desk #programArea .dp-phead .dp-facts.is-one > .dp-meetf { display: none; }
+  html.desk #programArea .dp-phead .dp-facts.is-one > .dp-state > span { display: none; }
+  html.desk #programArea .dp-phead .dp-wk-gap .dp-wk-m { display: none; }
+}
+@container dkpb (max-width: 960px) {
+  html.desk body.powa-app #programArea .dp-vtools .dp-rebuild .dp-tool { width: 32px; padding: 0; justify-content: center; }
+  html.desk body.powa-app #programArea .dp-vtools .dp-rebuild :is(.dp-tool-l, .dp-tool-s, .dp-tool-caret) { display: none; }
+}
