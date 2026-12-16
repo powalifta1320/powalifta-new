@@ -2939,7 +2939,7 @@
     tip(cb, 'Another lifter’s block, scaled to ' + fn + '’s maxes, starting next Monday');
     row.appendChild(cb);
     var ib = dkBtn('Bring one in…', { cls: 'is-quiet bs-start-b', onClick: function () { if (typeof openSheetImport === 'function') openSheetImport(aid); } });
-    tip(ib, 'A photo, a screenshot, a pasted sheet or a Google Sheets link');
+    tip(ib, 'A photo or screenshot, cells pasted from Google Sheets or Excel, or a .csv file');
     row.appendChild(ib);
     var ty = E('button', { type: 'button', class: 'bs-start-type' }, 'or just type it in');
     ty.addEventListener('click', function () { var b = S.root && S.root.querySelector('.bs-day:not(.is-rest) .bg-addex-btn'); if (b) b.click(); });

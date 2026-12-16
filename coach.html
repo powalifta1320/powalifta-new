@@ -3917,7 +3917,10 @@ function openSheetImport(athleteId, opts) {
     name.addEventListener('input', () => { if (parsed) parsed.name = name.value.trim() || 'Imported program'; });
     if (use) use.addEventListener('click', () => {
       const go = () => { close(); importUseFor(athleteId, parsed.weeks, name.value.trim() || 'Imported program', parsed.setFields || null, parsed.stats.sets); };
-      if (getProgramForAthlete(athleteId)) {
+      // nothing written in it yet (a fresh block): nothing to lose, so no question
+      const cur = getProgramForAthlete(athleteId);
+      const hasSets = cur && (cur.weeks || []).some(w => (w.days || []).some(d => (d.exercises || []).some(e => (e.sets || []).length)));
+      if (hasSets) {
         uiActionSheet('Replace ' + first + '\'s program?', [{ label: 'Replace it', danger: true, onClick: go }]);
       } else go();
     });
@@ -5307,8 +5310,14 @@ async function confirmSaveTemplate() {
   const name = document.getElementById('tplName').value.trim();
   if (!name) return toast('Enter a name');
   // REV-C09: the modal stays open with the name typed when the save fails (Save again tries again).
-  if (!(await saveProgramAsTemplate(_saveTplTarget, name))) return;
+  const saved = await saveProgramAsTemplate(_saveTplTarget, name);
+  if (!saved) return;
   closeModal('saveTplModal');
+  // the laptop's next step is assigning it (one or more lifters): offered on the spot
+  if (document.documentElement.classList.contains('desk') && typeof toastAction === 'function' && typeof openApplyTemplate === 'function') {
+    const t = (typeof saved === 'object' && saved.id) ? saved : (Store.get().programTemplates || []).filter(x => x.name === name).pop();
+    if (t) { toastAction('Template saved: ' + name, 'Assign it', () => openApplyTemplate(t, []), 7000); return; }
+  }
   toast('Template saved');
 }
 // The template a program saves as: its weeks, days, sets (loads as planned), notes and set fields. The modal
