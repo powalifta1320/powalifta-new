@@ -3416,7 +3416,9 @@
             if (nr) { S.bg.sel = { r: S.bg.flat.indexOf(nr), c: first, k: nr.key }; S.bg.anchor = S.bg.sel; }
             }
           say(name + ' added to ' + plural(ops.length, 'week') + (sets.length ? '' : ': type its sets in week ' + wn(prog, first) + ', then Fill right') + '. ' + undoKey() + ' undoes it');
-          // the cursor in the new row's Sets cell, in the week it went into first: type 3 Tab 5 Tab 7 Tab
+          // sets typed with the name ("Squat 3x5 @7"): the row is whole, so the box opens again for the next exercise
+          if (sets.length) { if (how === 'enter') setTimeout(function () { var nb = document.querySelector('.bg-addex-btn[data-k="bgadd|' + d.di + '"]'); if (nb && nb.isConnected) nb.click(); }, 0); return true; }
+          // the name alone: the cursor in the new row's Sets cell, in the week it went into first: type 3 Tab 5 Tab 7 Tab
           var p2 = progOf(aid), nb2 = blockRows(p2.weeks), day2 = nb2.days.find(function (x) { return x.di === d.di; }), want = null;
           if (day2) day2.rows.forEach(function (rw) { if (rw.at[first] === (p2.weeks[first].days[d.di].exercises || []).length - 1) want = rw; });
           if (want) { var cell = S.root && S.root.querySelector('tr.bs-row[data-row="' + cssEsc(want.key) + '"] input.dp-cell[data-wk="' + first + '"][data-col="n"]'); if (cell) { cell.focus(); S.bsLast = cell.getAttribute('data-k'); } }
