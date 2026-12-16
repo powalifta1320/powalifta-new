@@ -843,7 +843,7 @@ html.desk #programArea .dp-phead .dp-who > .dp-name { flex: none; max-width: non
 html.desk body.powa-app #programArea .dp-phead input.dp-bname { flex: 0 1 auto; min-width: 6ch; text-overflow: ellipsis; }
 @container dkpb (max-width: 1000px) {
   html.desk #programArea .dp-phead .dp-facts.is-one > .dp-meetf { display: none; }
-  html.desk #programArea .dp-phead .dp-facts.is-one > .dp-state:not(.is-bad):not(.is-invite):not(.is-draft) > span { display: none; }   /* "Saved" is its dot; Not saved, Draft and Waiting say themselves */
+  html.desk #programArea .dp-phead .dp-facts.is-one > .dp-state:not(.is-bad):not(.is-invite) > span { display: none; }   /* "Saved" is its dot; Not saved, Draft and Waiting say themselves */
   html.desk #programArea .dp-phead .dp-wk-gap .dp-wk-m { display: none; }
 }
 @container dkpb (max-width: 960px) {
@@ -923,9 +923,9 @@ html.desk body.powa-app #programArea .dp-phead .dp-intake:hover { color: var(--t
 html.desk .dp-ik-line { padding: 6px 12px; font: 400 15px/1.4 var(--font-body); color: var(--text); white-space: normal; max-width: 320px; }
 /* 7. the exercise picker: the app's list under the box; the three lifts in their colours */
 html.desk #programArea .bg-addex { position: relative; }
-html.desk #programArea .bs-pick-list { top: calc(100% + 4px); width: 340px; z-index: 40; }
-html.desk #programArea .bs-pick-list .pg-ro.lift-squat .pg-rn { color: var(--lc-ink, var(--dk-sq)); } html.desk #programArea .bs-pick-list .pg-ro.lift-bench .pg-rn { color: var(--lc-ink, var(--dk-bp)); } html.desk #programArea .bs-pick-list .pg-ro.lift-deadlift .pg-rn { color: var(--lc-ink, var(--dk-dl)); }
-html.desk #programArea .bs-pick-list .pg-ro { grid-template-areas: 'n k'; padding: 7px 12px; }
+html.desk .bs-pick-list { position: fixed; top: 0; left: 0; width: 340px; z-index: 300; }
+html.desk .bs-pick-list .pg-ro.lift-squat .pg-rn { color: var(--lc-ink, var(--dk-sq)); } html.desk .bs-pick-list .pg-ro.lift-bench .pg-rn { color: var(--lc-ink, var(--dk-bp)); } html.desk .bs-pick-list .pg-ro.lift-deadlift .pg-rn { color: var(--lc-ink, var(--dk-dl)); }
+html.desk .bs-pick-list .pg-ro { grid-template-areas: 'n k'; padding: 7px 12px; }
 html.desk body.powa-app #programArea input.bg-addex-in { width: 280px; height: 28px; }
 /* the Week's Lifted column holds its result and its verdict on one line at 1000 px (the notes give way) */
 html.desk #programArea .dp-week.is-sheet { --sc-lift: minmax(212px, 1.3fr); --sc-f: minmax(96px, 1.2fr); }
@@ -978,3 +978,18 @@ html.desk.pb-full body.powa-app #programArea .dp-phead > .dp-head-b > .dp-fsexit
 /* a note's tags stay in their cell: each gives way (…) before the cell's edge */
 html.desk .dp-week.is-sheet .dp-c-f.has-tags { overflow: hidden; flex-wrap: nowrap; min-width: 0; }
 html.desk .dp-week.is-sheet .dp-c-f.has-tags .dp-ftag { flex: 0 1 auto; min-width: 2ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the exercise picker is solid: no sheet showing through its rows */
+html.desk:not([data-theme="light"]) .bs-pick-list { background: #161619; }
+html.desk[data-theme="light"] .bs-pick-list { background: #fff; }
+/* at 1000 px the carry-on line takes the strip's state words' room (the states stay in each week's tooltip) */
+@container dkpb (max-width: 1060px) { html.desk #programArea .dp-phead > .dp-head-b:has(.bs-pick.is-hint) .dp-wk-m { display: none; } }
+/* a strip with more weeks than room fades at its edge instead of cutting a word */
+html.desk #programArea .dp-phead > .dp-head-b > .dp-weeks.is-over { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+/* a head tool with its word (Preview at 1440) sizes to it; an icon alone is 36 square */
+html.desk body.powa-app #programArea .dp-phead .dp-tools > .dp-tool { width: auto; min-width: 36px; padding: 0 9px; }
+html.desk #programArea .dp-phead > .dp-head-b > .dp-weeks > .dp-wks.is-over { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
+/* the toolbar speaks one way: quiet controls, no outlined chip or ringed "?" beside plain words */
+html.desk body.powa-app #programArea .bs-bar > .bs-sug { box-shadow: none; padding: 0 10px; color: var(--dk-focus, #7da2ff); }
+html.desk body.powa-app #programArea .bs-bar > .bs-help { box-shadow: none; border: 0; background: none; color: var(--text-2); border-radius: var(--r-ctl, 8px); }
+@media (hover: hover) and (pointer: fine) { html.desk body.powa-app #programArea .bs-bar > :is(.bs-sug, .bs-help):hover { background: var(--dk-hover); color: var(--text); } }
+html.desk.pb-full body.powa-app #programArea .dp-phead > .dp-head-b > .dp-fsexit { box-shadow: inset 0 0 0 1px var(--line-2); border-radius: var(--r-ctl, 8px); padding: 0 12px; }

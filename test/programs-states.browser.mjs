@@ -116,6 +116,14 @@ function audit(o) {
     if (r.left < -0.5 || r.top < -0.5 || r.right > W + 0.5 || r.bottom > H + 0.5) say('float', name(f) + ' cut by the window (' + [r.left, r.top, r.right, r.bottom].map(Math.round).join(',') + ')');
     const v = visRect(f);
     if (!v || v.width < r.width - 1 || v.height < r.height - 1) say('float', name(f) + ' cut by a container (' + Math.round(v ? v.width : 0) + '×' + Math.round(v ? v.height : 0) + ' of ' + Math.round(r.width) + '×' + Math.round(r.height) + ')');
+    // on top of what it floats over: points across it land in it (not on a row, cell or frozen column painted above it)
+    if (!f.matches('.dk-tip')) {
+      const v2 = visRect(f) || r;
+      for (const fx of [0.15, 0.5, 0.85]) for (const fy of [0.15, 0.5, 0.85]) {
+        const hit = document.elementFromPoint(v2.left + v2.width * fx, v2.top + v2.height * fy);
+        if (hit && !f.contains(hit) && !hit.closest('.dk-tip, .toast')) { say('float', name(f) + ' painted under ' + name(hit)); fx === 2; break; }
+      }
+    }
     if (opener && shown(opener) && !f.contains(opener) && !opener.contains(f)) {
       const q = opener.getBoundingClientRect();
       const ix = Math.min(q.right, r.right) - Math.max(q.left, r.left), iy = Math.min(q.bottom, r.bottom) - Math.max(q.top, r.top);
@@ -124,7 +132,7 @@ function audit(o) {
   });
 
   // text
-  const TXT = '#programArea button, #programArea a, #programArea .dp-fact, #programArea .dp-name, #programArea .po-t, #programArea .po-c, #programArea .po-nx, #programArea .bs-pick, #programArea .dk-page-sub, #programArea .po-sub, #programArea .dp-wk, #programArea .bs-wk, #programArea .bs-ex-n, #programArea input.dp-cell, .dk-menu [role="menuitem"], .toast, .dk-tip.on';
+  const TXT = '#programArea button, #programArea a, #programArea .dp-fact, #programArea .dp-name, #programArea .po-t, #programArea .po-c, #programArea .po-nx, #programArea .bs-pick, #programArea .dk-page-sub, #programArea .po-sub, #programArea .dp-wk, #programArea .bs-wk, #programArea .bs-ex-n, #programArea .dp-lname, #programArea .dp-lline, #programArea .dp-lstat, #programArea input.dp-cell, .dk-menu [role="menuitem"], .toast, .dk-tip.on';
   document.querySelectorAll(TXT).forEach(e => {
     if (!shown(e) || !visRect(e)) return;
     if (e.matches('.pg-find-q, .bg-addex-in')) return;
@@ -155,7 +163,7 @@ function audit(o) {
     const kids = [...row.children].filter(k => shown(k) && (k.getBoundingClientRect().width > 2 || k.matches('[role="separator"], .dp-tools-sep, .bs-sep, hr')) && getComputedStyle(k).position !== 'absolute').map(k => ({ k, r: boxOf(k) })).sort((a, z) => a.r.left - z.r.left);
     if (kids.length < 2) return;
     const gaps = [];
-    for (let i = 1; i < kids.length; i++) { const g = kids[i].r.left - kids[i - 1].r.right; if (g >= -0.5 && g <= 24) gaps.push(Math.round(g)); }   // a wider gap is a split pushed apart on purpose (margin-left: auto)
+    for (let i = 1; i < kids.length; i++) { const g = kids[i].r.left - kids[i - 1].r.right; if (g >= -0.5 && g <= 24 && !kids[i].k.matches('.dp-vtools')) gaps.push(Math.round(g)); }   /* .dp-vtools is pushed right (margin-left: auto) */   // a wider gap is a split pushed apart on purpose (margin-left: auto)
     const uniq = [...new Set(gaps)];
     if (uniq.length > 1 && Math.max(...uniq) - Math.min(...uniq) > 1) say('gap', sel + ' gaps ' + gaps.join('/'));
     const mids = kids.map(x => x.r.top + x.r.height / 2), m = mids.slice().sort((a, z) => a - z)[Math.floor(mids.length / 2)];
@@ -239,6 +247,7 @@ const STATES = [
   ['week-picker', async p => { await openLifter(p, 'demo-a3', 'sessions'); const a = await p.$('#programArea .dp-week .dp-addex, #programArea .dp-week button:has-text("Add exercise")'); if (a) { await a.click(); await p.keyboard.type('pa'); await p.waitForTimeout(250); } }],
   // others
   ['template-ro', async p => { await toPrograms(p); await p.click('#programArea .pg-sw-b:has-text("Templates")'); await p.click('#programArea .po-row >> nth=0 >> .po-card'); await p.waitForTimeout(500); }],
+  ['side-list', async p => { await toPrograms(p); await p.evaluate(() => deskSetPbView('progress')); await p.click('#programArea .po-sort-b >> nth=1'); await p.click('#programArea .po-row:has-text("Amara") >> .po-act'); await p.waitForTimeout(700); }],
   ['full-screen', async p => { await openLifter(p, 'demo-a1'); await p.evaluate(() => DeskProgram.fullScreen()); await p.waitForTimeout(400); }],
 ];
 

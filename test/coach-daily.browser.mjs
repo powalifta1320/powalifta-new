@@ -65,7 +65,7 @@ const hannah = (p) => p.evaluate(() => { const a = Store.get().athletes.find(x =
 {
   const p = await page('coach.html?demo=1#programs');
   await click(p, 'button.po-card', 'Hannah Berg');
-  await click(p, 'button', 'Start from a template');
+  await click(p, 'button', 'From a template');
   await click(p, '#applyTplModal button', 'Apply template', 900);
   const rev = await p.evaluate(() => { const m = document.querySelector('.tf-modal'); return m ? m.innerText : ''; });
   ok('C01 the review opens before anything is saved', /for Hannah/.test(rev) && /Send to Hannah/.test(rev), rev.slice(0, 80));
@@ -115,7 +115,7 @@ const hannah = (p) => p.evaluate(() => { const a = Store.get().athletes.find(x =
   const want = { tabs: /^4 weeks · 2 days a week/, csv: /^3 weeks · 1 day a week/, cols: /^2 weeks · 2 days a week/, lines: /^2 weeks · 2 days a week/, long: /^2 weeks · 2 days a week/ };
   const p = await page('coach.html?demo=1#programs');
   await click(p, 'button.po-card', 'Hannah Berg');
-  await click(p, 'button', 'Bring a block in', 700);
+  await click(p, 'button', 'Bring one in', 700);
   for (const k of Object.keys(L)) {
     await p.fill('.ui-sheet-veil textarea.imp-text', L[k]); await p.waitForTimeout(300);
     const st = await p.evaluate(() => { const e = document.querySelector('.ui-sheet-veil .imp-stats'); return e ? e.innerText : (document.querySelector('.ui-sheet-veil .imp-none') || {}).innerText || ''; });
@@ -232,7 +232,7 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
 {
   const p = await page('coach.html?demo=1#programs');
   await click(p, 'button.po-card', 'Hannah Berg');
-  await click(p, 'button', 'Start from a template', 700);
+  await click(p, 'button', 'From a template', 700);
   const c09 = await p.evaluate(() => { const first = document.querySelector('#applyTplList .cohort-row'); return first ? first.innerText.replace(/\n/g, '/') + ' checked=' + first.querySelector('input').checked : ''; });
   ok('C09 opened from Hannah: she is first in the list and ticked', /^Hannah Berg/.test(c09) && /checked=true/.test(c09), c09);
   await shot(p, 'c09-after-apply-pick-1440');
@@ -311,7 +311,7 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
 {
   const p = await page('coach.html?demo=1#programs');
   await click(p, 'button.po-card', 'Hannah Berg');
-  await click(p, 'button', 'Start from a template');
+  await click(p, 'button', 'From a template');
   await click(p, '#applyTplModal button', 'Apply template', 900);
   // D26 (13 Dec 2026): the lifter's next training day from their intake, else the coming Monday (nextTrainingDayISO).
   const want = await p.evaluate(() => { const a = Store.get().athletes.find(x => /Hannah/.test(x.name)); return nextTrainingDayISO(lifterTrainingDays(a.id), todayISO()); });
@@ -391,7 +391,7 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   ok('F9 Hannah has an intake with maxes in the demo', r.had && r.fresh.squat > 0, JSON.stringify(r));
   ok('F9 a stale copy had none; read fresh, the review has her maxes', !(r.stale.squat > 0) && r.fresh.squat > 0 && r.fresh.bench > 0 && r.fresh.deadlift > 0, JSON.stringify(r));
   await click(p, 'button.po-card', 'Hannah Berg');
-  await click(p, 'button', 'Start from a template');
+  await click(p, 'button', 'From a template');
   await click(p, '#applyTplModal button', 'Apply template', 900);
   const rev = await p.evaluate(() => (document.querySelector('.tf-modal') || {}).innerText || '');
   ok('F9 the review names her maxes', /Hannah's maxes: Squat \d/.test(rev) && !/No maxes for Hannah/.test(rev), (rev.match(/Hannah's maxes[^\n]*/) || [''])[0]);
