@@ -248,7 +248,7 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   const c11 = await p.evaluate(() => { const a = Store.get().athletes.find(x => /Hannah/.test(x.name)); const ik = (Store.get().intakes || []).find(i => i.athleteId === a.id); const pr = Store.get().programs.find(x => x.athleteId === a.id); return { days: pr.weeks[0].days.length, weeks: pr.weeks.length, want: ik && ik.answers && (ik.answers.daysPerWeek || (ik.answers.days || []).length) }; });
   ok('C11 a new block has the intake\'s days a week', c11.want && c11.days === c11.want, JSON.stringify(c11));
   // C12: the box suggests as you type, reads shorthand, and opens again for the next exercise
-  await p.click('.bg-addex-btn'); await p.waitForTimeout(200);
+  if (!(await p.$('.dp-picker'))) { await p.click('.bg-addex-btn'); await p.waitForTimeout(200); }   // "or write a block here" opens the picker itself
   // 16 Dec: the app's own list under the box (no browser datalist): the main lifts first, then as typed
   await p.keyboard.type('b'); await p.waitForTimeout(150);
   const opts = await p.evaluate(() => [...document.querySelectorAll('.dp-picker .dp-pick-opt .dp-pick-t')].map(o => o.textContent));
