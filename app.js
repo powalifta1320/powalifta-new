@@ -1256,8 +1256,15 @@ function _buildCoachDemoData() {
     if (st.plannedWeight != null) st.weight = st.plannedWeight;
     delete st.plannedWeight; st.completed = false; st.actualRpe = null; st.completedAt = null;
   }))));
+  // 17 Dec: named for what it is (three weeks), and inside the checker's per-session limits (bench 7, hinge 5): the
+  // close-grip bench line (3 sets) and the RDL line (3 sets) come out of the template; every other line and number
+  // stays as Arjun's block has it.
+  tplWeeks.forEach(w => w.days.forEach(d => {
+    if (d.exercises.some(e => e.lift === 'bench' && e.variant === 'Competition')) d.exercises = d.exercises.filter(e => !(e.lift === 'bench' && /close/i.test(e.variant || '')));
+    if (d.exercises.some(e => e.lift === 'deadlift' && e.variant === 'Competition')) d.exercises = d.exercises.filter(e => !(e.lift === 'deadlift' && /rdl|romanian/i.test(e.variant || '')));
+  }));
   const programTemplates = [{
-    id: 'demo-tpl-1', coachId: DC, name: '8-Week Strength Block', createdAt: Date.now(),
+    id: 'demo-tpl-1', coachId: DC, name: '3-Week Strength Block', createdAt: Date.now(),
     payload: { weeks: tplWeeks }
   }];
 
@@ -10608,6 +10615,14 @@ function buildFromGoal() {
   ensureProgramShelf().then(() => {
     const probs = programProblems(prog, { e1rms: targets ? null : start });
     if (probs.length) { console.warn('goal block refused', probs); toast(NO_SENSIBLE_PROGRAM); return; }
+    // 17 Dec: on the laptop, a lifter's goal block goes through the same review as a template or a starter (their
+    // loads, the start date, the checker at their own level) before anything is theirs
+    if (athleteId && typeof isDesk === 'function' && isDesk() && typeof applyTemplateToLifters === 'function') {
+      closeModal('goalModal');
+      const tpl = { id: 'goal-' + (typeof uid === 'function' ? uid('tpl') : Date.now()), name: 'Goal block, ' + weeks + ' weeks', goal: true, payload: { weeks: prog.weeks, reference1RMs: start } };
+      applyTemplateToLifters(tpl, [athleteId]);
+      return;
+    }
     _installGoalBlock(prog, athleteId, weeks, targets, feas);
   });
 }

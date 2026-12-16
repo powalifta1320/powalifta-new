@@ -238,7 +238,22 @@ function dkTipInit() {
   var tip = el('div', { class: 'dk-tip', role: 'tooltip', 'aria-hidden': 'true' });
   document.body.appendChild(tip);
   var timer = null, shownAt = 0, cur = null;
-  var hide = function () { clearTimeout(timer); if (cur) { cur = null; tip.classList.remove('on'); shownAt = Date.now(); } };
+  var lent = null;   // the part of a row a tooltip borrows (hidden while it shows)
+  var giveBack = function () { if (lent) { lent.style.visibility = ''; lent = null; } tip.style.maxWidth = ''; };
+  var hide = function () { clearTimeout(timer); giveBack(); if (cur) { cur = null; tip.classList.remove('on'); shownAt = Date.now(); } };
+  // 17 Dec: in the Programs head every row is full of controls, so a tooltip never drops onto the row below: it speaks
+  // in its own row, over a part that steps aside while it shows (the lifter's facts for the head's tools, the weeks for
+  // the sheet's tools, the tools for the weeks and the switch)
+  var BORROW = [['#programArea .dp-phead .dp-head-a .dp-tools', '.dp-head-a .dp-facts'], ['#programArea .dp-phead .dp-head-b .dp-vtools', '.dp-head-b > .dp-weeks'], ['#programArea .dp-phead .dp-head-b > .dp-weeks, #programArea .dp-phead .dp-head-b > .dp-vseg', '.dp-head-b > .dp-vtools']];
+  var borrowFor = function (t) {
+    for (var i = 0; i < BORROW.length; i++) {
+      var row = t.closest && t.closest(BORROW[i][0]);
+      if (!row) continue;
+      var head = t.closest('.dp-phead'), part = head && head.querySelector(BORROW[i][1]);
+      if (part && part.offsetParent && !part.contains(t) && part.getBoundingClientRect().width >= 110) return part;
+    }
+    return null;
+  };
   var show = function (t) {
     if (!t.isConnected || !isDesk()) return;
     // The sidebar opens under the pointer and says every name itself: no tooltip there.
@@ -247,7 +262,21 @@ function dkTipInit() {
     if (t.dataset.tip) tip.appendChild(el('span', {}, t.dataset.tip));
     if (t.dataset.kbd) t.dataset.kbd.split('  ').forEach(function (k) { tip.appendChild(dkKbd(k)); });
     var r = t.getBoundingClientRect();
+    giveBack();
     tip.style.left = '0px'; tip.style.top = '0px';
+    var part = borrowFor(t);
+    if (part) {
+      var pr = part.getBoundingClientRect();
+      tip.style.maxWidth = Math.min(280, Math.floor(pr.width)) + 'px';
+      tip.classList.add('on');
+      var pw = tip.offsetWidth, ph = tip.offsetHeight;
+      part.style.visibility = 'hidden'; lent = part;
+      var toRight = part.matches('.dp-vtools');
+      tip.style.left = Math.round(toRight ? pr.right - pw : pr.left) + 'px';
+      tip.style.top = Math.round(pr.top + pr.height / 2 - ph / 2) + 'px';
+      cur = t;
+      return;
+    }
     tip.classList.add('on');
     var tw = tip.offsetWidth, th = tip.offsetHeight;
     var below = r.bottom + 8 + th < window.innerHeight;
@@ -261,7 +290,7 @@ function dkTipInit() {
     if (!t.dataset.tip && !t.dataset.kbd) return;
     clearTimeout(timer);
     var warm = cur || Date.now() - shownAt < 450;
-    if (cur) { cur = null; }
+    if (cur) { cur = null; giveBack(); }
     if (warm) { tip.classList.add('is-instant'); show(t); }
     else { tip.classList.remove('is-instant'); timer = setTimeout(function () { show(t); }, 480); }
   });

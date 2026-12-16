@@ -5484,7 +5484,10 @@ function templateReviewFor(tpl, aid, fallback) {
   try {
     if (window.PowaShelf && PowaShelf.checkProgram) {
       const e1 = {}; ['squat', 'bench', 'deadlift'].forEach(l => { if (max[l] > 0) e1[l] = max[l]; });
-      problems = PowaShelf.checkProgram(prog, { e1rms: e1, stepKg: loadStepKg(getUnit() === 'lbs' ? 'lbs' : 'kg') }).filter(p => p.code !== 'over-max');   // over-max is listed above, lift by lift
+      // 17 Dec: checked at the lifter's own level (their intake's years lifting: under 3 years = beginner limits)
+      const ikA = (Store.get().intakes || []).find(i => i.athleteId === aid && i.answers), yl = ikA ? String(ikA.answers.yearsLifting || '') : '';
+      const experience = /^(<1|1-2|0|new)/.test(yl) ? 'beginner' : /^(3-5|2-3|3)/.test(yl) ? 'intermediate' : /^(5|6|10)/.test(yl) ? 'advanced' : undefined;
+      problems = PowaShelf.checkProgram(prog, { e1rms: e1, stepKg: loadStepKg(getUnit() === 'lbs' ? 'lbs' : 'kg'), experience }).filter(p => p.code !== 'over-max');   // over-max is listed above, lift by lift
     }
   } catch (e) { problems = [{ code: 'damaged', msg: 'Couldn\'t check this program.' }]; }
   const hasProg = Store.get().programs.some(p => p.athleteId === aid);

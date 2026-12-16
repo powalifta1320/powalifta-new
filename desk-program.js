@@ -1799,7 +1799,7 @@
     var cp = toolBtn({ label: 'Copy last week', short: 'Copy', icon: IC.copy, tip: 'Week ' + wn(prog, Math.max(0, wi - 1)) + ' into week ' + n0 + (draftsOn() ? ' as a draft' : '') }, function () { copyLastWeek(aid, wi); });
     if (whyCp) offTool(cp, whyCp);
     bar.appendChild(cp);
-    var pg = toolBtn({ label: 'Progress the week', short: 'Progress', icon: IC.up, menu: true, tip: 'Week ' + wn(prog, Math.max(0, wi - 1)) + ' a step on, into week ' + n0 + ': you see the changes before they’re written' }, function (b) {
+    var pg = toolBtn({ label: 'Progress the week', short: 'Progress', icon: IC.up, menu: true, tip: 'Week ' + wn(prog, Math.max(0, wi - 1)) + ' a step on, into week ' + n0 + ' (shown first)' }, function (b) {
       var items = [{ node: E('div', { class: 'dk-menu-title', role: 'presentation' }, 'Week ' + wn(prog, wi - 1) + ' a step on, into week ' + n0) }].concat((typeof dkPbKinds === 'function' ? dkPbKinds() : []).map(function (k) {
         return { label: k[1], hint: k[2], run: function () { setTimeout(function () { var live = (S.head && S.head.querySelector('.dp-rebuild .dp-tool[aria-label="Progress the week"]')) || (S.root && S.root.querySelector('.dp-rebuild .dp-tool[aria-label="Progress the week"]')) || b; openProgressPreview(live, aid, wi, k[0], k[1]); }, 0); } };
       }));
@@ -1809,7 +1809,7 @@
     bar.appendChild(pg);
     // Templates (save this block as one, start from one, replace it with an imported block) is the block's: ⋯ › The block.
     var clearable = (W.days || []).some(function (d) { return (d.exercises || []).some(function (e) { return !(e.sets || []).some(isLogged); }); });
-    var cl = toolBtn({ label: 'Clear', icon: IC.clear, tip: 'Clears week ' + n0 + '’s exercises to write it again. What was lifted stays; ' + undoKey() + ' brings it back' }, function () { clearWeek(aid, wi); });
+    var cl = toolBtn({ label: 'Clear', icon: IC.clear, tip: 'Clears week ' + n0 + ' to write it again (lifted sets stay)' }, function () { clearWeek(aid, wi); });
     if (!clearable) offTool(cl, logged ? 'Everything in week ' + n0 + ' was lifted: it stays' : 'Nothing written in week ' + n0 + ' to clear');
     bar.appendChild(cl);
     bar.appendChild(E('span', { class: 'dp-tools-sep', 'aria-hidden': 'true' }));
@@ -2538,9 +2538,27 @@
     for (var r = R.r0; r <= R.r1; r++) { var line = []; for (var c = R.c0; c <= R.c1; c++) line.push(wkText(g[r] && g[r][wcl()[c]])); out.push(line.join('\t')); }
     return out.join('\n');
   }
+  // 17 Dec: a Week row in focus (or its note being written) shows its whole note, the notes cell growing downward over
+  // the row below for as long as the row has the focus
+  function noteFull(root) {
+    var paint = function (line) {
+      root.querySelectorAll('.dp-note-full').forEach(function (n) { if (!line || !line.contains(n)) n.remove(); });
+      if (!line) return;
+      var f = line.querySelector('input.dp-cell.dp-f'); if (!f) return;
+      var cell = f.parentElement, over = f.scrollWidth > f.clientWidth + 1;
+      var box = cell.querySelector('.dp-note-full');
+      if (!over || !f.value) { if (box) box.remove(); return; }
+      if (!box) { box = E('div', { class: 'dp-note-full', 'aria-hidden': 'true' }); cell.appendChild(box); }
+      box.textContent = f.value;
+    };
+    root.addEventListener('focusin', function (e) { paint(e.target.closest && e.target.closest('.dp-line')); });
+    root.addEventListener('input', function (e) { if (e.target.matches && e.target.matches('input.dp-f')) paint(e.target.closest('.dp-line')); });
+    root.addEventListener('focusout', function () { setTimeout(function () { var a = document.activeElement; paint(a && root.contains(a) && a.closest ? a.closest('.dp-line') : null); }, 0); });
+  }
   function wkWireRoot(root) {
     if (!root || root._wkWired) return;
     root._wkWired = true;
+    noteFull(root);
     root.addEventListener('copy', function (e) {
       var g = wkGrid(), R = wkRange(g);
       if (!R || (R.r0 === R.r1 && R.c0 === R.c1) || !e.clipboardData || !e.target.closest || !e.target.closest('.dp-cell')) return;
@@ -2999,7 +3017,7 @@
       var dd = function (n) { return plural(n, 'day') + ' a week' + (ikd && Number(ikd) !== n ? ' (intake: ' + ikd + ')' : ''); };
       tpls.forEach(function (t) { var ws = (t.payload && t.payload.weeks) || []; items.push({ label: t.name || 'Template', hint: plural(ws.length, 'week') + ' · ' + dd(daysAWeek(ws[0])), run: function () { if (typeof applyTemplateToLifters === 'function') applyTemplateToLifters(t, [aid]); } }); });
       items.push({ node: E('div', { class: 'dk-menu-title', role: 'presentation' }, 'Starter programs') });
-      STARTERS.forEach(function (st) { var sp = starterPlan(st), ws = (sp && sp.weeks) || []; items.push({ label: st.name, hint: plural(ws.length, 'week') + ' · ' + st.for, run: function () { var t = makeStarterTemplate(st, { stay: true }); if (t && typeof applyTemplateToLifters === 'function') applyTemplateToLifters(t, [aid]); } }); });
+      starters().forEach(function (st) { items.push({ label: st.name, hint: plural(st.weeks, 'week') + ' · ' + dd(starterDays(st, aid)), run: function () { var t = makeStarterTemplate(st, { stay: true, aid: aid }); if (t && typeof applyTemplateToLifters === 'function') applyTemplateToLifters(t, [aid]); } }); });
       dkPopMenu(tb, items);
     } });
     tip(tb, 'One of your templates or a starter: you see it fitted to ' + fn + '’s maxes before anything is written');
@@ -3230,8 +3248,19 @@
   }
   // The sheet's tools wait for a picked cell: dimmed, the reason in the tooltip, until one is picked.
   // the weeks' strip: marked when it holds more than its room (it fades at the edge and scrolls)
+  if (typeof window !== 'undefined') window.addEventListener('resize', function () { clearTimeout(S._soT); S._soT = setTimeout(function () { stripOver(); }, 80); });
   function stripOver() {
     if (!S.head) return;
+    // 17 Dec: a week's label shows whole or not at all: the state words go first, then a week that doesn't fit whole is
+    // hidden (the fade only ever lies over empty space)
+    var wks = S.head.querySelector('.dp-head-b > .dp-weeks > .dp-wks');
+    if (wks) {
+      wks.classList.remove('is-tight');
+      [].slice.call(wks.children).forEach(function (k) { k.style.visibility = ''; });
+      if (wks.scrollWidth > wks.clientWidth + 1) wks.classList.add('is-tight');
+      var wr = wks.getBoundingClientRect();
+      [].slice.call(wks.children).forEach(function (k) { var r = k.getBoundingClientRect(); if (r.width && (r.left < wr.left - 0.5 || r.right > wr.right + 0.5)) k.style.visibility = 'hidden'; });
+    }
     S.head.querySelectorAll('.dp-head-b > .dp-weeks, .dp-head-b > .dp-weeks > .dp-wks').forEach(function (w) {
       w.classList.toggle('is-over', w.scrollWidth > w.clientWidth + 1 && w.scrollLeft + w.clientWidth < w.scrollWidth - 1);
       w.classList.toggle('is-over-l', w.scrollLeft > 1);
@@ -3253,12 +3282,12 @@
       if (i > 1) return;
       b.classList.toggle('is-cue', cue);
       if (cue && !b._cueOn) { b._cueOn = true; b.addEventListener('click', function () { if (pr) S.cued[pr.id] = true; bar.querySelectorAll('.is-cue').forEach(function (x) { x.classList.remove('is-cue'); }); }); }
-      if (cue) tip(b, i === 0 ? (mac() ? '⌘R' : 'Ctrl R') + ' fills this line across the weeks' : 'This line across the weeks, a step heavier each week', i === 0 ? (mac() ? '⌘R' : 'Ctrl R') : '');
+      if (cue) tip(b, i === 0 ? 'Fills this line across the weeks' : 'This line across the weeks, a step on each', i === 0 ? (mac() ? '⌘R' : 'Ctrl R') : '');
     });
     if (st) { st.classList.remove('is-hint'); st.textContent = 'Pick a cell to write it'; }
     bar.querySelectorAll('.needs-pick').forEach(function (b) {
       b.setAttribute('aria-disabled', String(!on));
-      tip(b, on ? b._tipOn : 'Pick a cell first (click one, or Shift-click for a range): ' + b._tipOn.charAt(0).toLowerCase() + b._tipOn.slice(1), on ? b._kbd : '');
+      tip(b, on ? b._tipOn : 'Pick a cell first', on ? b._kbd : '');
     });
   }
   function bsPick(inp) {
@@ -3284,13 +3313,13 @@
       bar.appendChild(b);
       return b;
     };
-    btn('Fill right', mac() ? '⌘R' : 'Ctrl R', 'The picked cells copied into the weeks after (a range across weeks: into the rest of it)', function () { bsFill('same'); });
-    var pg = btn('Progress', '', 'From the picked week on: a step a week, each cell its own way', function (b) {
+    btn('Fill right', mac() ? '⌘R' : 'Ctrl R', 'Copies the picked cells into the weeks after', function () { bsFill('same'); });
+    var pg = btn('Progress', '', 'A step heavier each week, or a deload', function (b) {
       dkPopMenu(b, [{ label: 'A step a week, each cell its own way', hint: 'Load +2.5, % +2.5, RPE +0.5', run: function () { bsFill('each'); } }, '-'].concat(bgSteps().map(function (k) { return { label: k[1], run: function () { bsFill(k[0]); } }; })).concat(['-', { label: 'Deload the picked cells', hint: '60% of the sets, 10% lighter, 1.5 RPE easier', run: function () { bsDeload(); } }]));
     });
     pg.classList.add('has-menu');
-    pg._tipOn = 'From the picked week on: a step a week, each cell its own way; or a deload';
-    btn('Clear', '⌫', 'Clear the picked cells (sets and reps stay; what was lifted stays)', function () { var g = wkGrid(), R = wkRange(g) || bsOneRange(g); if (R) wkClear(g, R); });
+    pg._tipOn = 'A step heavier each week, or a deload';
+    btn('Clear', '⌫', 'Clears the picked cells (lifted sets stay)', function () { var g = wkGrid(), R = wkRange(g) || bsOneRange(g); if (R) wkClear(g, R); });
     // undo and redo, as the Week has them (the same tools, in the same order and form, in both views)
     bar.appendChild(E('span', { class: 'dp-tools-sep', 'aria-hidden': 'true' }));
     bar.appendChild(toolBtn({ label: 'Undo', icon: IC.undo, iconOnly: true, cls: 'dp-undo', kbd: undoKey() }, function () { dkPbUndo(); }));
@@ -4343,7 +4372,7 @@
      crimson New program), one search, four filters (All · Due · Not assigned · Sent) and Import…; then the cards in named
      groups: Due this week (the list's To write, its due day from the week to write), Due later and Everyone else folded
      to a count, Teams, Your programs (templates) and the Starter programs (the three blocks the lifter app builds:
-     generateMeetPrep, generateStarterProgram, generateProgram). A card says who, the block and days a week, a due chip,
+     the hand-written shelf, program-shelf.js). A card says who, the block and days a week, a due chip,
      the reason worth knowing, its weeks as chips and its one next move (the editor's own crimson); a click opens the
      editor on that lifter's week to write. Programs entered from the rail opens here; a lifter's page goes straight to
      their block (forLifter, coach.html openAthleteProgram).
@@ -4525,25 +4554,56 @@
   }
   // The lifter app's three starter blocks, as a coach's template: every set as written (reps, RPE, %), no kg (each
   // lifter's load comes from their own max when it's theirs).
-  var STARTERS = [
-    { id: 'first-meet', name: 'First meet', for: 'A first meet 8 to 16 weeks away', how: 'Builds, gets heavier, then peaks on meet week', make: function () { return typeof generateMeetPrep === 'function' ? generateMeetPrep({ weeks: 12, e1rms: typeof starterE1rms === 'function' ? starterE1rms() : {}, unit: unitTag() === 'lbs' ? 'lbs' : 'kg' }) : null; } },
-    { id: 'first-8', name: 'First 8 weeks', for: 'New lifters, or anyone new to RPE', how: '3 × 5 on three full-body days, starting light', make: function () { return typeof generateStarterProgram === 'function' ? generateStarterProgram({ weeks: 8, unit: unitTag() === 'lbs' ? 'lbs' : 'kg' }) : null; } },
-    { id: 'strength-base', name: 'Strength base', for: 'One to three years lifting', how: 'Four days a week, top sets climbing by RPE', make: function () { return typeof generateProgram === 'function' ? generateProgram({ weeks: 8, daysPerWeek: 4, e1rms: typeof starterE1rms === 'function' ? starterE1rms() : {} }) : null; } }
-  ];
-  function starterPlan(s) {
-    if (!s._p) { try { s._p = s.make(); } catch (e) { s._p = null; } }
-    return s._p;
+  // 17 Dec (the owner, 9 Dec: no formula-made programs): the starters are the hand-written shelf (program-shelf.js
+  // PowaShelf.SHELF), the programs that pass the checker, with their own names, lengths and words. A starter without a
+  // shelf program isn't offered. Loads come from the lifter's maxes the way the shelf builds them everywhere else.
+  var STARTER_IDS = ['first8', 'base'];
+  var _starters = null;   // read once the shelf has loaded (program-shelf.js comes after this file)
+  function starters() {
+    if (_starters) return _starters;
+    var sh = typeof window !== 'undefined' && window.PowaShelf;
+    if (!sh || typeof sh.list !== 'function') return [];
+    _starters = sh.list().filter(function (x) { return STARTER_IDS.indexOf(x.id) >= 0; })
+      .map(function (x) { return { id: x.id, name: x.name, for: x.for, how: x.how, weeks: x.weeks, days: x.days, levels: x.levels }; });
+    return _starters;
+  }
+  // the days the shelf has a version for, nearest the lifter's (their intake), else its fullest
+  function starterDays(s, aid) {
+    var want = 0, ik = aid ? (Store.get().intakes || []).find(function (i) { return i.athleteId === aid && i.answers; }) : null;
+    if (ik) want = Number(ik.answers.daysPerWeek) || (Array.isArray(ik.answers.days) ? ik.answers.days.length : 0);
+    var ds = s.days || [];
+    if (!ds.length) return 0;
+    if (!want) return ds[ds.length - 1];
+    var best = ds[0]; ds.forEach(function (d) { if (d <= want && d > best) best = d; });
+    return best;
+  }
+  function starterMaxes(aid) {
+    if (!aid || typeof templateLifterMaxes !== 'function') return null;
+    var m = templateLifterMaxes(aid), out = {}, any = false;
+    ['squat', 'bench', 'deadlift'].forEach(function (l) { if (Number(m[l]) > 0) { out[l] = Number(m[l]); any = true; } });
+    return any ? out : null;
+  }
+  function starterPlan(s, aid) {
+    var sh = window.PowaShelf;
+    if (!sh) return null;
+    var key = (aid || '') + ':' + starterDays(s, aid);
+    s._p = s._p || {};
+    if (!s._p[key]) { try { s._p[key] = sh.build(s.id, { days: starterDays(s, aid), e1rms: starterMaxes(aid) || undefined, uid: typeof uid === 'function' ? uid : undefined, athleteId: aid || null }); } catch (e) { s._p[key] = null; } }
+    return s._p[key];
   }
   function makeStarterTemplate(s, o) {
     o = o || {};
-    var p = starterPlan(s);
+    var p = starterPlan(s, o.aid), e1 = starterMaxes(o.aid);
     if (!p || !(p.weeks || []).length) { say('Couldn’t build that one. Try again.'); return null; }
     var me = typeof _dkCoachMeId === 'function' ? _dkCoachMeId() : null;
-    var t = { id: typeof uid === 'function' ? uid('tpl') : 'tpl-' + Date.now(), coachId: me, name: s.name, createdAt: Date.now(), payload: { weeks: p.weeks.map(function (W, i) {
-      return { number: Number(W.number) || i + 1, days: (W.days || []).map(function (d) { return { name: d.name, exercises: (d.exercises || []).map(function (e) {
-        return { lift: e.lift, variant: e.variant, exerciseName: e.exerciseName, note: e.note || '', sets: (e.sets || []).map(function (x) { return Object.assign({ weight: 0, reps: x.reps, rpe: x.rpe }, typeof rxOf === 'function' ? rxOf(x) : {}, { weight: 0, weightHi: null }); }) };
+    // for one lifter the shelf's loads stand (written for their maxes: the review leaves them as built); without one,
+    // reps and RPE as written and no kilos (each lifter's load comes from their own max when it's theirs)
+    var t = { id: typeof uid === 'function' ? uid('tpl') : 'tpl-' + Date.now(), coachId: me, name: s.name, createdAt: Date.now(), shelf: s.id, payload: { weeks: p.weeks.map(function (W, i) {
+      return { number: Number(W.number) || i + 1, deload: !!W.deload, test: !!W.test, days: (W.days || []).map(function (d) { return { name: d.name, exercises: (d.exercises || []).map(function (e) {
+        return { lift: e.lift, variant: e.variant, exerciseName: e.exerciseName, note: e.note || '', sets: (e.sets || []).map(function (x) { var keep = e1 ? Number(x.weight) || 0 : 0; return Object.assign({ reps: x.reps, rpe: x.rpe }, typeof rxOf === 'function' ? rxOf(x) : {}, { weight: keep, weightHi: null, test: !!x.test }); }) };
       }) }; }) };
     }), setFields: null } };
+    if (e1) t.payload.reference1RMs = e1;
     Store.update(function (st) { st.programTemplates = st.programTemplates || []; st.programTemplates.push(t); });
     // REV-C09: said as saved only once the server has it; a failure takes it off again (persistAddTemplate) and says so.
     if (typeof persistAddTemplate === 'function') Promise.resolve(persistAddTemplate(t)).then(function (ok) { if (!ok) { say('That template didn’t save. Try again'); if (typeof loadProgram === 'function') loadProgram(); } });
@@ -4554,8 +4614,8 @@
     return t;
   }
   function starterRow(s) {
-    var p = starterPlan(s), weeks = (p && p.weeks) || [];
-    return { kind: 'starter', id: s.id, name: s.name, reason: { text: s.for, tone: '' }, block: plural(weeks.length, 'week') + (weeks.length ? ' · ' + plural(daysAWeek(weeks[0]), 'day') + ' a week' : ''),
+    var dd = (s.days || []).join(' or ');
+    return { kind: 'starter', id: s.id, name: s.name, reason: { text: s.for, tone: '' }, block: plural(s.weeks, 'week') + (dd ? ' · ' + dd + ' days a week' : ''),
       blockLine: '', out: { text: s.how, tone: '', key: 0 }, act: 'Make it yours', quiet: true,
       open: function () { makeStarterTemplate(s); }, run: function () { makeStarterTemplate(s); }, find: [s.name, s.for, s.how].join(' ') };
   }
@@ -4571,7 +4631,7 @@
     var mine = (s.programTemplates || []).filter(function (t) { return t.coachId === me; }).map(function (t) { return tplRow(t, lifters); });
     var teams = typeof dsTeams === 'function' ? dsTeams() : [];
     var sun = isoAdd(monISO(t0), 6), dSun = Math.round((Date.parse(sun + 'T12:00:00Z') - Date.parse(t0 + 'T12:00:00Z')) / 864e5);
-    return { lifters: lifters, write: write, rest: rest, invited: invited, mine: mine, teams: teams, starters: STARTERS.map(starterRow),
+    return { lifters: lifters, write: write, rest: rest, invited: invited, mine: mine, teams: teams, starters: starters().map(starterRow),
       runOut: write.filter(function (r) { return r.out.key <= dSun && r.out.key > -1e6 + 2; }).length, empty: write.filter(function (r) { return r.out.key <= -1e6 + 1; }).length,
       drafts: write.filter(function (r) { return r.urgent === 0; }).length };
   }
