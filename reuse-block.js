@@ -186,7 +186,7 @@
     var veil = el('div', { class: 'dk-veil' });
     var box = el('div', { class: 'dk-modal rb-modal cl-root', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'rbTitle' });
     box.appendChild(el('h2', { class: 'dk-modal-title', id: 'rbTitle' }, (src.direct ? first(src.ownerName) + '’s ' : '') + src.name + ' for ' + (plans.length === 1 ? first(plans[0].athlete.name) : plans.length + ' lifters')));
-    box.appendChild(el('p', { class: 'ds-pv-sub' }, 'On their own maxes, starting ' + dayText(nextMonday()) + '. Nothing is written until you give it.'));
+    box.appendChild(el('p', { class: 'ds-pv-sub' }, 'On their own maxes, starting ' + dayText(nextMonday()) + '. Nothing is sent until you send it.'));
     var list = el('div', { class: 'rb-list' });
     plans.forEach(function (p, i) { list.appendChild(planNode(p, src, i, 'desk')); });
     box.appendChild(list);
@@ -291,7 +291,7 @@
   function previewPhone(src, ids, people) {
     var plans = ids.map(function (id) { return plan(src, id); });
     uiSheet(src.name + ' for ' + (plans.length === 1 ? first(plans[0].athlete.name) : plans.length + ' lifters'), function (sheet, close) {
-      sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, 'On their own maxes, starting ' + dayText(nextMonday()) + '. Nothing is written until you give it.'));
+      sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, 'On their own maxes, starting ' + dayText(nextMonday()) + '. Nothing is sent until you send it.'));
       var list = el('div', { class: 'rb-list' });
       plans.forEach(function (p, i) { list.appendChild(planNode(p, src, i, 'phone')); });
       sheet.appendChild(list);

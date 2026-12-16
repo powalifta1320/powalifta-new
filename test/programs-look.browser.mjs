@@ -612,7 +612,7 @@ for (const [w, h, maxY] of [[1000, 650, 182], [1440, 900, 190]]) for (const sche
   await p.click('.po-g[data-group="due"] .po-row:has-text("Hannah") >> .po-act'); await p.waitForTimeout(600);
   const E1 = await p.evaluate(() => ({ hash: location.hash, start: [...document.querySelectorAll('#programArea .bs-start .bs-start-b, #programArea .bs-start .bs-start-type')].map(b => b.innerText), ik: (document.querySelector('#programArea .bs-start-ik') || {}).innerText || '', cta: (document.querySelector('#programArea .dp-cta') || {}).innerText, ctaOff: (document.querySelector('#programArea .dp-cta') || {}).getAttribute && document.querySelector('#programArea .dp-cta').getAttribute('aria-disabled'), intake: !!document.querySelector('#programArea .dp-phead .dp-intake') }));
   ok('10. opening a lifter from the list\'s action sets the address', /#programs\?lifter=/.test(E1.hash), E1.hash);
-  ok('4. an empty block offers the ways to start in the sheet: a template, another lifter\'s block, bring one in, or type', E1.start.length === 4 && /template/i.test(E1.start[0]) && /Copy/.test(E1.start[1]) && /Bring/.test(E1.start[2]) && /type/.test(E1.start[3]), JSON.stringify(E1.start));
+  ok('4. an empty block offers the ways to start in the sheet: a template, another lifter\'s block, bring one in, a goal, or write it here', E1.start.length >= 4 && /template/i.test(E1.start[0]) && /Copy/.test(E1.start[1]) && /Bring/.test(E1.start[2]) && E1.start.some(t => /write a block here/.test(t)), JSON.stringify(E1.start));
   ok('5. the intake shows with the ways to start, and stays in the lifter row', /days a week/.test(E1.ik) && !/object/.test(E1.ik) && E1.intake, E1.ik);
   ok('9. the crimson on a block never sent says what happens: "Send to Hannah", waiting (off) while nothing is written', E1.cta === 'Send to Hannah' && E1.ctaOff === 'true', JSON.stringify([E1.cta, E1.ctaOff]));
   await p.click('#programArea .bs-start-b:has-text("template")'); await p.waitForTimeout(250);
@@ -625,8 +625,8 @@ for (const [w, h, maxY] of [[1000, 650, 182], [1440, 900, 190]]) for (const sche
   // 6, 7, 8: + Exercise, the picker, the cursor, 3 Tab 5 Tab 7 Tab
   await p.click('#programArea .bs-day >> nth=0 >> .bg-addex-btn'); await p.waitForTimeout(200);
   await p.keyboard.type('squ'); await p.waitForTimeout(200);
-  const pk = await p.evaluate(() => ({ datalist: !!document.querySelector('#programArea .bg-addex-in[list]'), items: [...document.querySelectorAll('.bs-pick-list .pg-ro')].map(x => x.className + '|' + x.innerText.replace(/\n/g, ' / ')) }));
-  ok('7. the exercise box shows the app\'s own suggestions while typing (no browser datalist), the lifts in their colour', !pk.datalist && pk.items.length >= 3 && /lift-squat/.test(pk.items[0]) && /Squat/.test(pk.items[0]), JSON.stringify(pk.items.slice(0, 3)));
+  const pk = await p.evaluate(() => ({ datalist: !!document.querySelector('#programArea input[list]'), search: !!document.querySelector('.dp-picker .dp-pick-search'), foot: !!document.querySelector('.dp-picker .dp-pick-foot'), items: [...document.querySelectorAll('.dp-picker .dp-pick-opt')].map(x => x.querySelector('.dp-pick-t').className + '|' + x.innerText.replace(/\n/g, ' / ')) }));
+  ok('7. one exercise picker (the Week\'s): a search field, the kind on the right, key hints, the lifts in their colour', !pk.datalist && pk.search && pk.foot && pk.items.length >= 3 && /lift-squat/.test(pk.items[0]) && /Squat/.test(pk.items[0]) && /Competition|In this block/.test(pk.items[0]), JSON.stringify(pk.items.slice(0, 3)));
   if (SHOTS) await shot(p, 'picker-1000');
   await p.keyboard.press('Enter'); await p.waitForTimeout(500);
   const f = await p.evaluate(() => { const a = document.activeElement; return { col: a.getAttribute('data-col'), wk: a.getAttribute('data-wk'), toast: [...document.querySelectorAll('.toast')].map(t => t.innerText).join(' ') }; });
@@ -640,8 +640,8 @@ for (const [w, h, maxY] of [[1000, 650, 182], [1440, 900, 190]]) for (const sche
   const T1 = await p.evaluate(() => [...document.querySelectorAll('#programArea .bs-bar .needs-pick')].every(b => b.getAttribute('aria-disabled') === 'false'));
   ok('3. with a cell picked the tools are on', T1);
   // 8 (sixth pass): nothing floats over the cells; the toolbar's status line says how to carry week 1 on
-  const fh = await p.evaluate(() => ({ inGrid: document.querySelectorAll('#programArea .bs-t button').length - document.querySelectorAll('#programArea .bs-t .bg-addex-btn, #programArea .bs-t .bs-day-more, #programArea .bs-t th button').length, hint: (document.querySelector('#programArea .bs-bar .bs-pick.is-hint') || {}).textContent || '', shown: !!(document.querySelector('#programArea .bs-bar .bs-pick.is-hint') || {}).offsetParent }));
-  ok('8. after week 1\'s first line, the toolbar says Fill right / Progress (one quiet line); no offer floats in the grid', /Fill right/.test(fh.hint) && /Progress/.test(fh.hint) && fh.shown, JSON.stringify(fh));
+  const fh = await p.evaluate(() => ({ cued: [...document.querySelectorAll('#programArea .bs-bar .bs-tool.is-cue')].map(b => b.innerText.trim()), bar: document.querySelector('#programArea .bs-bar').innerText.replace(/\s+/g, ' ') }));
+  ok('8. after week 1\'s first line, Fill right and Progress light up (no words repeating them, nothing over the cells)', fh.cued.join('|') === 'Fill right|Progress' && (fh.bar.match(/Fill right/g) || []).length === 1, JSON.stringify(fh));
   await p.evaluate(() => { const tr = document.querySelector('#programArea .bs-t tr.bs-row'); const a = tr.querySelector('input.dp-cell[data-wk="0"][data-col="n"]'); a.focus(); a.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
   await p.keyboard.down('Shift'); for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowRight'); await p.keyboard.up('Shift');
   await p.click('#programArea .bs-bar .bs-tool:has-text("Progress")'); await p.waitForTimeout(200);

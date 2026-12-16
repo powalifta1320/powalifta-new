@@ -2911,11 +2911,11 @@
     fi.appendChild(addD); fh.appendChild(fi); fr.appendChild(fh); if (!ro) tb.appendChild(fr);
     t.appendChild(tb);
     scroll.appendChild(t);
-    scroll.addEventListener('scroll', function () { scroll.classList.toggle('is-sx', scroll.scrollLeft > 0); scroll.classList.toggle('is-sy', scroll.scrollTop > 0); bsClip(scroll); }, { passive: true });
+    scroll.addEventListener('scroll', function () { scroll.classList.toggle('is-sx', scroll.scrollLeft > 0); scroll.classList.toggle('is-sy', scroll.scrollTop > 0); bsClip(scroll); clearTimeout(scroll._snapT); scroll._snapT = setTimeout(function () { bsSnap(scroll); }, 110); }, { passive: true });
     bsGroups(t, weeks.map(function (W, c) { return 4 + (withL(c) ? 1 : 0); }));
     scroll.addEventListener('focusin', function (e) { if (e.target && e.target.matches && e.target.matches('input.dp-cell')) bsBringGroup(scroll, e.target); });
     wrap.appendChild(scroll);
-    setTimeout(function () { bsClip(scroll); }, 0);
+    setTimeout(function () { bsSnap(scroll); bsClip(scroll); }, 0);
     if (ro) { if (o.fill) setTimeout(function () { bsFitIn(scroll); }, 0); return wrap; }
     // a whole sheet pasted (its week heads or exercise names): Bring a block in reads it first, as the old grid did
     t.addEventListener('paste', function (e) {
@@ -2958,6 +2958,17 @@
     sc.style.setProperty('--bs-frozen', Math.round(corner.getBoundingClientRect().width) + 'px');
     // rows under the heads
     t.querySelectorAll('tbody tr').forEach(function (tr) { var r = tr.getBoundingClientRect(); tr.style.visibility = sc.scrollTop > 0 && r.top < hb - 1 ? 'hidden' : ''; });
+  }
+  // the sheet at rest sits on a week-group start (whatever moved it: a wheel, a week tab, a restored place)
+  function bsSnap(sc) {
+    if (!sc || !sc.isConnected || sc.scrollLeft < 1) return;
+    var t = sc.querySelector('table.bs-t'), corner = t && t.querySelector('th.bs-corner');
+    if (!corner) return;
+    var tl = t.getBoundingClientRect().left, fw = corner.getBoundingClientRect().width;
+    var starts = [0].concat([].slice.call(t.querySelectorAll('th.bs-wk[data-c]')).map(function (h) { return Math.round(h.getBoundingClientRect().left - tl - fw); }));
+    var max = sc.scrollWidth - sc.clientWidth, x = sc.scrollLeft, best = 0;
+    starts.forEach(function (s0) { if (s0 <= max + 1 && Math.abs(s0 - x) < Math.abs(best - x)) best = s0; });
+    if (Math.abs(best - x) > 1) sc.scrollLeft = Math.max(0, Math.min(max, best));
   }
   // a cell picked (keyboard, Tab, a fill): its whole week group in view, the sheet resting on a group start
   function bsBringGroup(sc, inp) {
@@ -3756,7 +3767,7 @@
       pop.style.maxHeight = '';
       var r = anchor.getBoundingClientRect(), mw = pop.offsetWidth, mh = pop.offsetHeight;
       var below = window.innerHeight - r.bottom - 16, above = r.top - 16;
-      var up = mh > below && above > below;
+      var up = mh > below && below < 180 && above > below;   // below its button unless there's truly no room there
       var room = up ? above : below;
       if (mh > room) { pop.style.maxHeight = Math.max(140, room) + 'px'; mh = pop.offsetHeight; }
       // inside the card it was opened from, 8 px in
@@ -4299,6 +4310,14 @@
     who.appendChild(E('h1', { class: 'dp-name' }, a.name || 'Lifter'));
     var facts = E('div', { class: 'dp-sub dp-facts' });
     facts.appendChild(E('span', { class: 'dp-fact' }, 'No block yet'));
+    var ikN = (Store.get().intakes || []).find(function (i) { return i.athleteId === aid && i.answers; });
+    if (ikN) {
+      var ikbN = E('button', { type: 'button', class: 'dp-fact dp-intake', 'aria-haspopup': 'dialog' }, 'Intake');
+      var ikwN = intakeWords(ikN.answers);
+      tip(ikbN, 'Their intake: ' + ikwN.join(' · '));
+      ikbN.addEventListener('click', function () { dkPopMenu(ikbN, [{ node: E('div', { class: 'dk-menu-title', role: 'presentation' }, fn + '’s intake') }].concat(ikwN.map(function (w) { return { node: E('div', { class: 'dp-ik-line' }, w) }; }))); });
+      facts.appendChild(ikbN);
+    }
     who.appendChild(facts);
     ha.appendChild(who);
     var act = E('div', { class: 'dp-tools dp-hact' });
