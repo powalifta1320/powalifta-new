@@ -781,7 +781,7 @@ html.desk body.powa-app #programArea .dp-phead .dp-hact > .dp-tool, html.desk bo
 html.desk body.powa-app #programArea .dp-phead .dp-fsbtn { width: 32px; padding: 0; justify-content: center; }
 /* a narrower window: the maxes by their initials, the save state as its dot, ‹ alone, the meet as its flag and days */
 @container dkpb (max-width: 1000px) {
-  html.desk #programArea .dp-phead .dp-max-full, html.desk #programArea .dp-phead .dp-max-u, html.desk #programArea .dp-phead .dp-state-x, html.desk #programArea .dp-phead .dp-meetf-n { display: none; }
+  html.desk #programArea .dp-phead .dp-max-full, html.desk #programArea .dp-phead .dp-max-u, html.desk #programArea .dp-phead .dp-state:not(.is-bad) .dp-state-x, html.desk #programArea .dp-phead .dp-meetf-n { display: none; }
   html.desk #programArea .dp-phead .dp-max-s { display: inline; }
   html.desk #programArea .dp-phead .dp-maxes { gap: var(--sp-2); }
   html.desk body.powa-app #programArea .dp-phead .dp-back { width: 32px; padding: 0; justify-content: center; font-size: 0; }
@@ -843,7 +843,7 @@ html.desk #programArea .dp-phead .dp-who > .dp-name { flex: none; max-width: non
 html.desk body.powa-app #programArea .dp-phead input.dp-bname { flex: 0 1 auto; min-width: 6ch; text-overflow: ellipsis; }
 @container dkpb (max-width: 1000px) {
   html.desk #programArea .dp-phead .dp-facts.is-one > .dp-meetf { display: none; }
-  html.desk #programArea .dp-phead .dp-facts.is-one > .dp-state > span { display: none; }
+  html.desk #programArea .dp-phead .dp-facts.is-one > .dp-state:not(.is-bad):not(.is-invite):not(.is-draft) > span { display: none; }   /* "Saved" is its dot; Not saved, Draft and Waiting say themselves */
   html.desk #programArea .dp-phead .dp-wk-gap .dp-wk-m { display: none; }
 }
 @container dkpb (max-width: 960px) {
