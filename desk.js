@@ -1040,10 +1040,14 @@ function dkPopMenu(anchor, items, opts) {
   document.body.appendChild(m);
   var r = anchor.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
   var left = opts.alignRight ? r.right - mw : r.left;
-  var up = opts.above || r.bottom + 6 + mh > window.innerHeight - 8;
+  // 16 Dec: never over the button that opened it, never past the window: the side with room, and a long menu scrolls
+  var below = window.innerHeight - r.bottom - 14, aboveRoom = r.top - 14;
+  var up = mh > below ? (opts.above || aboveRoom > below) : !!opts.above && mh <= aboveRoom;
+  var room = up ? aboveRoom : below;
+  if (mh > room) { m.style.maxHeight = Math.max(120, room) + 'px'; m.style.overflowY = 'auto'; mh = m.offsetHeight; }
   var top = up ? r.top - mh - 6 : r.bottom + 6;
   m.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, left)) + 'px';
-  m.style.top = Math.max(8, Math.min(window.innerHeight - mh - 8, top)) + 'px';
+  m.style.top = top + 'px';
   m.style.transformOrigin = (opts.alignRight ? 'right ' : 'left ') + (up ? 'bottom' : 'top');
   anchor.setAttribute('aria-expanded', 'true');
   m._anchor = anchor;   // the sidebar stays open while a menu it opened is up (dkSideBehaviour)

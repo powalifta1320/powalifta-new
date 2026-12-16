@@ -635,11 +635,13 @@ for (const [w, h, maxY] of [[1000, 650, 182], [1440, 900, 190]]) for (const sche
   ok('4. the ways to start leave once the block has an exercise', await p.evaluate(() => !document.querySelector('#programArea .bs-start')));
   const T1 = await p.evaluate(() => [...document.querySelectorAll('#programArea .bs-bar .needs-pick')].every(b => b.getAttribute('aria-disabled') === 'false'));
   ok('3. with a cell picked the tools are on', T1);
-  // 8: the next week offers Fill right / a step a week on the row
-  await p.hover('#programArea .bs-t tr.bs-row >> nth=0'); await p.waitForTimeout(150);
-  const fh = await p.evaluate(() => [...document.querySelectorAll('#programArea .bs-t tr.bs-row')[0].querySelectorAll('.bs-fh-b')].map(b => b.innerText));
-  ok('8. the week after a written line offers "Fill right" and "A step a week" on the row', fh.join('|') === 'Fill right|A step a week', fh.join('|'));
-  await p.click('#programArea .bs-t tr.bs-row >> nth=0 >> .bs-fh-b:has-text("A step a week")'); await p.waitForTimeout(500);
+  // 8 (sixth pass): nothing floats over the cells; the toolbar's status line says how to carry week 1 on
+  const fh = await p.evaluate(() => ({ inGrid: document.querySelectorAll('#programArea .bs-t button').length - document.querySelectorAll('#programArea .bs-t .bg-addex-btn, #programArea .bs-t .bs-day-more, #programArea .bs-t th button').length, hint: (document.querySelector('#programArea .bs-bar .bs-pick.is-hint') || {}).textContent || '', shown: !!(document.querySelector('#programArea .bs-bar .bs-pick.is-hint') || {}).offsetParent }));
+  ok('8. after week 1\'s first line, the toolbar says Fill right / Progress (one quiet line); no offer floats in the grid', /Fill right/.test(fh.hint) && /Progress/.test(fh.hint) && fh.shown, JSON.stringify(fh));
+  await p.evaluate(() => { const tr = document.querySelector('#programArea .bs-t tr.bs-row'); const a = tr.querySelector('input.dp-cell[data-wk="0"][data-col="n"]'); a.focus(); a.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
+  await p.keyboard.down('Shift'); for (let i = 0; i < 3; i++) await p.keyboard.press('ArrowRight'); await p.keyboard.up('Shift');
+  await p.click('#programArea .bs-bar .bs-tool:has-text("Progress")'); await p.waitForTimeout(200);
+  await p.click('.dk-menu :text("A step a week, each cell its own way")'); await p.waitForTimeout(500);
   const wk = await p.evaluate(() => { const id = Store.get().athletes.find(x => x.name === 'Hannah Berg').id; const pr = Store.get().programs.find(x => x.athleteId === id); return pr.weeks.map(w => { const e = w.days[0].exercises[0]; return e ? e.sets.length + 'x' + e.sets[0].reps + '@' + e.sets[0].rpe : '-'; }); });
   ok('8. a step a week writes every later week from week 1, a step on', wk[0] === '3x5@7' && wk[1] === '3x5@7.5' && wk[3] === '3x5@8.5', JSON.stringify(wk));
   ok('fifth pass: no page errors', !p.errs.length, p.errs.join(' | '));

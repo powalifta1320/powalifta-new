@@ -1128,7 +1128,7 @@
     if (!slot) return;
     slot.innerHTML = '';
     if (S.vbar && S.vbarFor === S.view) slot.appendChild(S.vbar);
-    setTimeout(bsPickState, 0);
+    setTimeout(function () { bsPickState(); stripOver(); }, 0);
   }
   // Full screen: no rail, no name row; one thin bar (the lifter, the weeks, Exit). Kept per coach.
   function fsKey() { var me = typeof _dkCoachMeId === 'function' ? _dkCoachMeId() : ''; return 'powa-pb-full:' + (me || 'me'); }
@@ -1154,6 +1154,7 @@
     var phases = typeof teamWeekPhases === 'function' ? teamWeekPhases(weeks) : [];
     var PH = { build: 'build', heavy: 'heavy', peak: 'peak (the heaviest)', deload: 'deload' };
     var bar = E('div', { class: 'dp-weeks' + (weeks.length > 3 ? ' is-long' : '') });
+    bar.addEventListener('scroll', function () { stripOver(); }, { passive: true, capture: true });
     var strip = E('div', { class: 'dp-wks', role: 'tablist', 'aria-label': 'Weeks of ' + (prog.name || 'the block') });
     var short = weeks.length > 6;
     var selC = block ? -1 : wi;
@@ -2700,6 +2701,7 @@
     o = o || {};
     var prog = progOf(S.aid);
     if (!prog || !S.root) return;
+    setTimeout(bsPickState, 0);
     var want = o.want || focusKey();
     var env = envFor(prog, S.aid);
     if (o.scope === 'ex' && o.ex && S.view === 'progress' && bsPatch(prog, env, o.ex, want)) { /* the Block: that exercise's rows only */ }
@@ -2976,26 +2978,6 @@
       else if (ro) BS_F.forEach(function (f) { tr.appendChild(E('td', { class: 'bs-c c-' + f + ' is-missing is-ro' })); });
       else {
         bsMissing(tr, prog, aid, env, row, li, c, X);
-        // the week after a written line, not written: Fill right or a step a week, one click (the "+2.5 a week" job)
-        var pX = c > 0 ? bsX(ms, c - 1, row) : null, pLn = pX && pX.lines[li];
-        if (pLn) {
-          var td0 = tr.querySelector('td.c-n.is-missing[data-wkc="' + c + '"]') || [].slice.call(tr.querySelectorAll('td.c-n.is-missing')).pop();
-          var hint = E('div', { class: 'bs-fillhint' });
-          var go = function (kind) {
-            var a0 = tr.querySelector('input.dp-cell[data-wk="' + (c - 1) + '"][data-col="n"]'), b0 = tr.querySelector('input.dp-cell[data-wk="' + (c - 1) + '"][data-col="l"]');
-            if (!a0 || !b0) return;
-            S.wsel = { a: a0.getAttribute('data-k'), b: b0.getAttribute('data-k') }; S.bsLast = a0.getAttribute('data-k');
-            bsFill(kind);
-          };
-          var f1 = E('button', { type: 'button', class: 'bs-fh-b', tabindex: '-1' }, 'Fill right');
-          tip(f1, 'Week ' + wn(prog, c - 1) + '’s line into every week after it', mac() ? '⌘R' : 'Ctrl R');
-          f1.addEventListener('mousedown', function (e) { e.preventDefault(); }); f1.addEventListener('click', function () { go('same'); });
-          var f2 = E('button', { type: 'button', class: 'bs-fh-b', tabindex: '-1' }, 'A step a week');
-          tip(f2, 'Week ' + wn(prog, c - 1) + '’s line into every week after it, a step heavier each week (load +2.5, % +2.5, RPE +0.5)');
-          f2.addEventListener('mousedown', function (e) { e.preventDefault(); }); f2.addEventListener('click', function () { go('each'); });
-          hint.appendChild(f1); hint.appendChild(f2);
-          if (td0) td0.appendChild(hint);
-        }
       }
       if (withL(c)) {
         var v = ln ? verdictOf(ln.lifted, ln.g) : null;
@@ -3165,11 +3147,24 @@
     return true;
   }
   // The sheet's tools wait for a picked cell: dimmed, the reason in the tooltip, until one is picked.
+  // the weeks' strip: marked when it holds more than its room (it fades at the edge and scrolls)
+  function stripOver() {
+    if (!S.head) return;
+    S.head.querySelectorAll('.dp-head-b > .dp-weeks, .dp-head-b > .dp-weeks > .dp-wks').forEach(function (w) {
+      w.classList.toggle('is-over', w.scrollWidth > w.clientWidth + 1 && w.scrollLeft + w.clientWidth < w.scrollWidth - 1);
+      w.classList.toggle('is-over-l', w.scrollLeft > 1);
+    });
+  }
   function bsPickState() {
     var bar = S.head && S.head.querySelector('.bs-bar');
     if (!bar) return;
     var on = !!(S.bsLast && wkByKey(S.bsLast));
     bar.classList.toggle('has-pick', on);
+    // the one line of status: after the first line of week 1, with the later weeks still empty, how to carry it on
+    var pr = progOf(S.aid), ws0 = (pr && pr.weeks) || [], st = bar.querySelector('.bs-pick');
+    var firstOnly = ws0.length > 1 && weekSets(ws0[0]).length && ws0.slice(1).every(function (w) { return !weekSets(w).length; });
+    setTimeout(stripOver, 0);
+    if (st) { st.classList.toggle('is-hint', !!firstOnly); st.textContent = firstOnly ? 'Fill right ' + (mac() ? '⌘R' : 'Ctrl R') + ' · or Progress for a step a week' : 'Pick a cell to write it'; }
     bar.querySelectorAll('.needs-pick').forEach(function (b) {
       b.setAttribute('aria-disabled', String(!on));
       tip(b, on ? b._tipOn : 'Pick a cell first (click one, or Shift-click for a range): ' + b._tipOn.charAt(0).toLowerCase() + b._tipOn.slice(1), on ? b._kbd : '');
@@ -3188,7 +3183,8 @@
   // The bar over the sheet: what's picked; Fill right, Progress (a step a week), Deload, Clear; Lifted on or off.
   function bsBar(prog, aid, showL, anyLifted) {
     var bar = E('div', { class: 'bs-bar', role: 'toolbar', 'aria-label': 'The picked cells' });
-    bar.appendChild(E('span', { class: 'bs-pick' }, 'Pick a cell to write it'));
+    // the toolbar's one line of status: after the first line of week 1, with the later weeks still empty, how to carry it on
+    bar.appendChild(E('span', { class: 'bs-pick', 'aria-live': 'polite' }, 'Pick a cell to write it'));
     var btn = function (label, kbd, title, fn) {
       var b = dkBtn(label, { cls: 'is-quiet bs-tool needs-pick', onClick: function () { if (b.getAttribute('aria-disabled') === 'true') { say('Pick a cell first (Shift picks a range): ' + label.toLowerCase() + ' works from it'); return; } fn(b); } });
       b._tipOn = title; b._kbd = kbd;
@@ -3354,14 +3350,25 @@
       var recent = [];
       (prog.weeks || []).forEach(function (w) { (w.days || []).forEach(function (dd) { (dd.exercises || []).forEach(function (e) { recent.push(e); }); }); });
       var items = pickerItems({ recent: recent });
+      // the list floats on the page (fixed), above the sheet's frozen column and rows, under the box
       var lb = E('div', { class: 'pg-res bs-pick-list', role: 'listbox' });
       lb.hidden = true;
+      var place = function () {
+        var q = inp.getBoundingClientRect(), h = lb.offsetHeight, below = innerHeight - q.bottom - 12;
+        lb.style.left = Math.max(8, Math.min(innerWidth - lb.offsetWidth - 8, q.left)) + 'px';
+        lb.style.top = (h > below && q.top - 12 > below ? Math.max(8, q.top - h - 4) : q.bottom + 4) + 'px';
+        lb.style.maxHeight = Math.max(160, Math.min(420, Math.max(below, q.top - 12))) + 'px';
+      };
       var shown = [], act = 0;
       var paintList = function () {
         var typed = splitTyped(inp.value), q = (typed.name || '').trim();
         shown = q ? pickerSearch(items, q).slice(0, 8) : items.filter(function (x) { return x.group === 'recent'; }).concat(items.filter(function (x) { return x.group !== 'recent' && isMain(x.lift) && x.variant === 'Competition'; })).slice(0, 8);
         lb.innerHTML = '';
-        if (!shown.length) { lb.hidden = true; inp.setAttribute('aria-expanded', 'false'); return; }
+        if (!shown.length) {
+          if (!q) { lb.hidden = true; inp.setAttribute('aria-expanded', 'false'); return; }
+          lb.appendChild(E('div', { class: 'pg-rnone' }, 'Nothing in the library by that name: Enter adds “' + q + '” as you wrote it'));
+          lb.hidden = false; inp.setAttribute('aria-expanded', 'false'); place(); return;
+        }
         act = Math.min(act, shown.length - 1);
         shown.forEach(function (x, i) {
           var o = E('div', { class: 'pg-ro' + (i === act ? ' is-act' : '') + (isMain(x.lift) ? ' lift-' + x.lift : ''), role: 'option', 'aria-selected': String(i === act) });
@@ -3371,6 +3378,7 @@
           lb.appendChild(o);
         });
         lb.hidden = false; inp.setAttribute('aria-expanded', 'true');
+        place();
       };
       var take = function (i) {
         var x = shown[i]; if (!x) return;
@@ -3379,13 +3387,16 @@
       };
       inp.addEventListener('input', function () { act = 0; paintList(); });
       inp.addEventListener('focus', paintList);
+      inp.addEventListener('blur', function () { lb.hidden = true; inp.setAttribute('aria-expanded', 'false'); });
       inp._pick = function (dir) { if (lb.hidden || !shown.length) return false; act = (act + dir + shown.length) % shown.length; paintList(); return true; };
       inp._take = function () { if (lb.hidden || !shown.length) return false; var typed = splitTyped(inp.value); if (normQ(typed.name) === normQ(shown[act].title)) return false; take(act); return true; };
       box.replaceChild(inp, b);
-      box.appendChild(lb);
+      document.body.appendChild(lb);
+      var onSc = function () { if (!lb.hidden && inp.isConnected) place(); };
+      window.addEventListener('scroll', onSc, true);
       inp.focus();
       var done = false;
-      var close = function () { if (done) return; done = true; if (lb.isConnected) lb.remove(); if (inp.isConnected) box.replaceChild(b, inp); };
+      var close = function () { if (done) return; done = true; window.removeEventListener('scroll', onSc, true); if (lb.isConnected) lb.remove(); if (inp.isConnected) box.replaceChild(b, inp); };
       inp._commit = function (how) {
         var v = inp.value.trim();
         if (!v) { close(); return true; }
@@ -3409,7 +3420,7 @@
           ops.push({ t: 'insertEx', wi: c, di: d.di, after: last ? last.id : null, ex: ex });
           if (first == null) first = c;
         }
-        done = true;
+        done = true; window.removeEventListener("scroll", onSc, true); if (lb.isConnected) lb.remove();
         var res = runMany(ops, 'Add ' + name);
         if (res.ok) {
           if (S.bg && S.bg.flat) { var rows = S.bg.flat.filter(function (r) { return r.di === d.di; }), nr = rows[rows.length - 1];
@@ -4217,9 +4228,10 @@
         main.appendChild(E('span', { class: 'dp-lname' }, x.a.name));
         // What's to write says it in ink on the second line; everyone else's block is there in grey.
         if (x.s.text) main.appendChild(E('span', { class: 'dp-lstat' + (x.s.write ? ' is-write' : '') + (/draft$/i.test(x.s.text) ? ' is-draft' : '') }, x.s.text));
-        else main.appendChild(E('span', { class: 'dp-lline' }, x.s.line));
+        // the narrow list says the team (or block) and the week; the full line is the row's tooltip
+        else main.appendChild(E('span', { class: 'dp-lline' }, String(x.s.line).replace(/^([^·]+?) · [^·]+? · (week .*|done)$/, '$1 · $2')));
         row.appendChild(main);
-        if (x.s.text) tip(row, x.s.line);
+        tip(row, x.s.line);
         row.setAttribute('aria-label', x.a.name + ', ' + x.s.line + (x.s.text ? ', ' + x.s.text : ''));
         hold(row);
         row.addEventListener('click', function () { if (on) return; if (!commitOpen()) return; openLifter(x.a.id); });
@@ -4284,8 +4296,8 @@
     box.appendChild(E('p', { class: 'dk-page-sub dp-none-p' }, 'Write ' + fn + '’s block here week by week, start from a template, or bring one in from a photo or a spreadsheet.'));
     var acts = E('div', { class: 'dp-none-acts' });
     var me = typeof _dkCoachMeId === 'function' ? _dkCoachMeId() : null;
-    if ((Store.get().programTemplates || []).some(function (t) { return t.coachId === me; })) { var tb2 = dkBtn('Start from a template', { icon: IC.layers, cls: 'is-quiet dp-tool', onClick: function () { dkAssignTemplate([aid], tb2); } }); acts.appendChild(tb2); }
-    acts.appendChild(dkBtn('Bring a block in', { cls: 'is-quiet dp-tool', onClick: function () { openSheetImport(aid); } }));
+    if ((Store.get().programTemplates || []).some(function (t) { return t.coachId === me; })) { var tb2 = dkBtn('From a template…', { cls: 'is-quiet dp-tool', onClick: function () { dkAssignTemplate([aid], tb2); } }); acts.appendChild(tb2); }
+    acts.appendChild(dkBtn('Bring one in…', { cls: 'is-quiet dp-tool', onClick: function () { openSheetImport(aid); } }));
     if (typeof openGoalModal === 'function') acts.appendChild(dkBtn('Build from a goal', { cls: 'is-quiet dp-tool', onClick: function () { openGoalModal(aid); } }));
     box.appendChild(acts);
     if (typeof dsTeamOf === 'function' && dsTeamOf(aid)) box.appendChild(E('p', { class: 'dp-note-line' }, fn + ' is on ' + (dsTeamOf(aid).name || 'a team') + ': the team’s next push writes ' + fn + '’s first block.'));
@@ -4411,7 +4423,7 @@
     var c = prog ? crimson(prog, a.id, cw) : { k: 'first', label: 'Write a block' };
     // a block that ends (or ended) with nothing after it: its next job is the next block, not "Open"
     if (c.k === 'none' && x.s.write && /^Block (ends|done)/.test(x.s.text || '')) c = { k: 'block', label: 'Write the next block' };
-    var act = c.k === 'block' ? 'Write next block' : c.k === 'none' ? 'Open' : c.k === 'send' ? (c.first ? 'Send to ' + first(a.name) : 'Send changes') : c.k === 'first' ? 'Write first block' : c.label;
+    var act = c.k === 'block' ? 'Write next block' : c.k === 'none' ? 'Open' : c.k === 'send' ? (c.first ? 'Send block' : 'Send changes') : c.k === 'first' ? 'Write first block' : c.k === 'next' || c.k === 'write' ? c.label.replace(/ from week \d+$/, '') : c.label;   // the list's column holds a short label; the builder's crimson says the rest
     var tag = tagOf(x.r);
     var what = !prog ? 'No block yet' : x.s.write && /^Block (ends|done)/.test(x.s.text) ? 'The next block to write' : x.s.text || '';
     if (!prog) {
