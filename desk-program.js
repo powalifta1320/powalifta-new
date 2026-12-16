@@ -1186,7 +1186,7 @@
     row.appendChild(bar);
     row.appendChild(viewSeg());
     row.appendChild(E('div', { class: 'dp-vtools' }));
-    var ex = E('button', { type: 'button', class: 'dk-btn is-quiet dp-fsexit' }, 'Exit full screen');
+    var ex = E('button', { type: 'button', class: 'dk-btn is-quiet dp-fsexit', 'aria-label': 'Exit full screen' }, 'Exit');
     tip(ex, 'The rail and the name row back', 'F');
     ex.addEventListener('click', function () { fsToggle(false); });
     row.appendChild(ex);
@@ -2841,8 +2841,8 @@
       var dh = E('th', { colspan: String(total), scope: 'rowgroup' });
       var di = E('div', { class: 'bs-day-in' });
       di.appendChild(E('span', { class: 'bs-day-n' }, d.rest ? 'Rest' : d.name));
-      if (!d.rest && !ro) di.appendChild(bgAddEx(prog, aid, d, env));
-      else di.appendChild(E('span', { class: 'bs-day-r' }, 'No training. Recovery is part of the plan.'));
+      if (d.rest) di.appendChild(E('span', { class: 'bs-day-r' }, 'No training. Recovery is part of the plan.'));
+      else if (!ro) di.appendChild(bgAddEx(prog, aid, d, env));
       dh.appendChild(di); dr.appendChild(dh); tb.appendChild(dr);
       d.rows.forEach(function (row) {
         var nL = 1;
@@ -3160,6 +3160,7 @@
   }
   function readSheet(prog, aid, o) {
     var env = envFor(prog, aid);
+    if (!aid) { env.nowIdx = -1; env.starts = (prog.weeks || []).map(function () { return null; }); }   // a template has no "now" and no dates
     var box = E('div', { class: 'bs-ro' });
     box.appendChild(bsSheet(prog, aid, env, Object.assign({ ro: true }, o || {})));
     return box;

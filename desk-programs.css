@@ -866,3 +866,19 @@ html.desk #programArea .dp-vtools > :is(.bs-bar, .dp-wbar) { margin-left: auto; 
   html.desk body.powa-app #programArea .dp-vtools .dp-rebuild .dp-tool { width: 32px; padding: 0; justify-content: center; }
   html.desk body.powa-app #programArea .dp-vtools .dp-rebuild :is(.dp-tool-l, .dp-tool-s, .dp-tool-caret) { display: none; }
 }
+/* the tools never run back over Block | Week */
+html.desk #programArea .dp-vtools > :is(.bs-bar, .dp-wbar) { justify-content: flex-start; }
+/* full screen's thin bar: who · the weeks · Block | Week · the sheet's tools · Exit (the ? and Lifted keep to the normal view) */
+html.desk.pb-full #programArea .dp-vtools :is(.bs-help, .bs-ltog) { display: none; }
+html.desk.pb-full #programArea .dp-fsname { max-width: 120px; }
+/* a template (read-only): the same compact head as a lifter's; its sheet fills the window */
+html.desk section[data-pane="program"]:not(.is-over) > #programArea > .dk-pbhead { padding-top: 8px; padding-bottom: 8px; align-items: center; }
+html.desk body.powa-app #programArea > .dk-pbhead .dk-pbtitle { font: 700 19px/28px var(--font-body); font-stretch: 100%; letter-spacing: -0.01em; }
+html.desk #programArea > .dk-pbhead .dk-pbid { display: flex; align-items: baseline; gap: var(--sp-4); }
+html.desk #programArea > .dk-pbhead .dk-pbmeta { margin: 0; }
+html.desk body.powa-app #programArea > .dk-pbhead > .dk-btn.is-primary, html.desk body.powa-app #programArea > .dk-pbhead > :is(.dk-btn:not(.is-primary), .dk-icon-btn) { margin-top: 0; }
+html.desk body.powa-app #programArea > .dk-pbhead > .dk-btn.is-primary { height: 36px; }
+html.desk #programArea:has(> .bs-ro) { overflow: hidden; }
+html.desk #programArea > .dk-pbhead .dk-pbid { flex-direction: row !important; flex-wrap: nowrap; min-width: 0; }
+html.desk body.powa-app #programArea > .dk-pbhead .dk-pbtitle { margin: 0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.desk #programArea > .dk-pbhead .dk-pbmeta { display: flex; gap: 0 var(--sp-2); margin: 0 !important; white-space: nowrap; }
