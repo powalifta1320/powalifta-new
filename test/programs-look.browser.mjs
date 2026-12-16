@@ -677,7 +677,7 @@ for (const scheme of ['dark', 'light']) {
   const s = await p.evaluate(() => ({ teach: (document.querySelector('#programArea .po-teach') || {}).innerText || '', starters: document.querySelectorAll('.po-g[data-group="starters"] .po-row').length,
     words: (document.getElementById('programArea').innerText || '').trim().split(/\s+/).length }));
   ok('fresh: what the page is for, in a line', /programs live here/i.test(s.teach), s.teach.slice(0, 80));
-  ok('fresh: the starters (the shelf's) as rows, never a blank page', s.starters === 2 && s.words > 40, s.starters + ' rows, ' + s.words + ' words');
+  ok('fresh: the starters (from the shelf) as rows, never a blank page', s.starters === 2 && s.words > 40, s.starters + ' rows, ' + s.words + ' words');
   const cr = await crimsons(p, '#programArea');
   ok('fresh: one crimson, New program', cr.join('|') === 'New program', cr.join('|'));
   await p.click('.po-g[data-group="starters"] .po-row >> nth=1 >> .po-act'); await p.waitForTimeout(500);

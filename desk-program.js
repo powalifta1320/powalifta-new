@@ -1129,6 +1129,9 @@
     slot.innerHTML = '';
     if (S.vbar && S.vbarFor === S.view) slot.appendChild(S.vbar);
     setTimeout(function () { bsPickState(); stripOver(); }, 0);
+    // the strip's room changes with full screen, the side list, the window: checked again whenever it does
+    var hb = S.head && S.head.querySelector('.dp-head-b');
+    if (hb && window.ResizeObserver && !hb._soRO) { hb._soRO = new ResizeObserver(function () { stripOver(); }); hb._soRO.observe(hb); }
   }
   // Full screen: no rail, no name row; one thin bar (the lifter, the weeks, Exit). Kept per coach.
   function fsKey() { var me = typeof _dkCoachMeId === 'function' ? _dkCoachMeId() : ''; return 'powa-pb-full:' + (me || 'me'); }
