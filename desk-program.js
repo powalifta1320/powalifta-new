@@ -3152,6 +3152,7 @@
     if (!S.head) return;
     S.head.querySelectorAll('.dp-head-b > .dp-weeks, .dp-head-b > .dp-weeks > .dp-wks').forEach(function (w) {
       w.classList.toggle('is-over', w.scrollWidth > w.clientWidth + 1 && w.scrollLeft + w.clientWidth < w.scrollWidth - 1);
+      w.classList.toggle('is-over-l', w.scrollLeft > 1);
     });
   }
   function bsPickState() {

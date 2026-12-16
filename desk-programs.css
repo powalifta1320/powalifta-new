@@ -949,7 +949,7 @@ html.desk body.powa-app #programArea .dp-phead .dp-tools > .dp-tbl { height: 36p
 html.desk body.powa-app #programArea .dp-phead .dp-tools > .dp-tbl > * { height: 36px; }
 html.desk #programArea .dp-phead > .dp-head-b > .dp-vseg { height: 36px; padding: 2px; box-sizing: border-box; }
 html.desk #programArea .dp-phead > .dp-head-b > .dp-vseg .dk-seg-btn { height: 32px; }
-html.desk body.powa-app #programArea .bs-bar { gap: 8px; }
+html.desk body.powa-app #programArea .bs-bar { gap: 4px; }
 html.desk body.powa-app #programArea .bs-bar > * { margin-left: 0 !important; margin-right: 0 !important; }
 html.desk body.powa-app #programArea .bs-bar > :is(.bs-tool, .bs-sug, .bs-help) { height: 32px; }
 html.desk body.powa-app #programArea .bs-bar > .bs-help { width: 32px; }
@@ -993,3 +993,4 @@ html.desk body.powa-app #programArea .bs-bar > .bs-sug { box-shadow: none; paddi
 html.desk body.powa-app #programArea .bs-bar > .bs-help { box-shadow: none; border: 0; background: none; color: var(--text-2); border-radius: var(--r-ctl, 8px); }
 @media (hover: hover) and (pointer: fine) { html.desk body.powa-app #programArea .bs-bar > :is(.bs-sug, .bs-help):hover { background: var(--dk-hover); color: var(--text); } }
 html.desk.pb-full body.powa-app #programArea .dp-phead > .dp-head-b > .dp-fsexit { box-shadow: inset 0 0 0 1px var(--line-2); border-radius: var(--r-ctl, 8px); padding: 0 12px; }
+html.desk #programArea .dp-phead > .dp-head-b > .dp-weeks :is(.dp-wks.is-over-l), html.desk #programArea .dp-phead > .dp-head-b > .dp-weeks.is-over-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
