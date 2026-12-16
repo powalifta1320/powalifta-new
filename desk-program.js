@@ -4549,8 +4549,8 @@
     weeks.forEach(function (W) { (W.days || []).forEach(function (d) { (d.exercises || []).forEach(function (e) { sets += (e.sets || []).length; var x = titleOf(e); if (exn.indexOf(x) < 0) exn.push(x); }); }); });
     var dpw = daysAWeek(weeks[0]);
     var open = function () { _dk.pbMode = 'templates'; _dk.pbTpl = t.id; S.over = false; if (typeof deskGo === 'function') deskGo('programs'); };
-    return { kind: 'tpl', id: t.id, name: t.name || 'Template', reason: { text: exn.slice(0, 2).join(', ') + (exn.length > 2 ? ' +' + (exn.length - 2) + ' more' : ''), tone: '' },   // cut at a whole exercise
-      block: plural(weeks.length, 'week') + (dpw ? ' · ' + plural(dpw, 'day') + ' a week' : ''), blockLine: '', out: { text: plural(sets, 'set') + ' written', tone: '', key: 0 },
+    return { kind: 'tpl', id: t.id, name: t.name || 'Template', reason: { text: exn.slice(0, 2).join(', ') + (exn.length > 2 ? '\u00a0+' + (exn.length - 2) + '\u00a0more' : ''), tone: '' },   // cut at a whole exercise
+      block: plural(weeks.length, 'week'), blockLine: dpw ? plural(dpw, 'day') + ' a week' : '', out: { text: plural(sets, 'set') + ' written', tone: '', key: 0 },   // length on two lines: the description gets the width
       act: lifters ? 'Assign to…' : 'Open', quiet: true, open: open,
       run: function () { if (lifters && typeof openApplyTemplate === 'function') openApplyTemplate(t); else open(); },
       find: [t.name, exn.join(' ')].join(' ') };
@@ -4618,8 +4618,8 @@
   }
   function starterRow(s) {
     var dd = (s.days || []).join(' or ');
-    return { kind: 'starter', id: s.id, name: s.name, reason: { text: s.for, tone: '' }, block: plural(s.weeks, 'week') + (dd ? ' · ' + dd + ' days a week' : ''),
-      blockLine: '', out: { text: s.how, tone: '', key: 0 }, act: 'Make it yours', quiet: true,
+    return { kind: 'starter', id: s.id, name: s.name, reason: { text: s.for, tone: '' }, block: plural(s.weeks, 'week'),
+      blockLine: dd ? dd + ' days a week' : '', out: { text: s.how, tone: '', key: 0 }, act: 'Make it yours', quiet: true,
       open: function () { makeStarterTemplate(s); }, run: function () { makeStarterTemplate(s); }, find: [s.name, s.for, s.how].join(' ') };
   }
   function overModel() {

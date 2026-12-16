@@ -1074,3 +1074,22 @@ html.desk #programArea .dp-phead .dp-wks.is-tight .dp-wk-m { display: none; }
 html.desk .dp-week.is-sheet .dp-line > :has(> input.dp-f) { position: relative; overflow: visible; }
 html.desk .dp-week.is-sheet .dp-note-full { position: absolute; left: 0; right: 0; top: calc(100% - 2px); z-index: 8; padding: 6px 8px 8px; border-radius: 0 0 var(--r-ctl, 8px) var(--r-ctl, 8px); background: var(--bg, #131317); box-shadow: inset 0 0 0 2px var(--dk-focus), 0 10px 24px -12px rgba(0, 0, 0, .6); font: 400 14px/1.4 var(--font-body); color: var(--text); white-space: normal; overflow-wrap: anywhere; pointer-events: none; }
 html.desk[data-theme="light"] .dp-week.is-sheet .dp-note-full { background: #fff; box-shadow: inset 0 0 0 2px var(--dk-focus), 0 10px 24px -14px rgba(11, 11, 13, .25); }
+
+/* =====================================================================
+   18 Dec, ninth pass.
+   ===================================================================== */
+/* 3. the Templates tab: "How it runs" takes the free width (two lines at most at 1000 px), rows one height, the action
+   at the right edge as on Lifters */
+html.desk #programArea .po-list:not(.is-wide) { grid-template-columns: minmax(250px, 1.2fr) 136px minmax(300px, 2fr) 120px; }
+@container dkpb (max-width: 1000px) { html.desk #programArea .po-list:not(.is-wide) { grid-template-columns: minmax(250px, 1fr) 128px minmax(290px, 1.5fr) 120px; column-gap: 12px; } }
+html.desk #programArea .po-list:not(.is-wide) .po-row { min-height: 64px; }
+html.desk #programArea .po-g[data-group="starters"] .po-out { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; line-height: 1.35; }
+html.desk #programArea .po-list:not(.is-wide) .po-act { justify-self: end; }
+/* 1. Fill right and Progress light up without boxes: full ink, one soft pulse of the accent on the words */
+html.desk body.powa-app #programArea .bs-bar > .bs-tool.is-cue { box-shadow: none !important; background: none; opacity: 1 !important; color: var(--text); animation: bsCue 1.4s ease-out 1; }
+@keyframes bsCue { 0% { color: var(--text); } 30% { color: var(--dk-focus, #7da2ff); } 100% { color: var(--text); } }
+@media (prefers-reduced-motion: reduce) { html.desk body.powa-app #programArea .bs-bar > .bs-tool.is-cue { animation: none; } }
+html.desk #programArea .po-list:not(.is-wide) .po-blk .po-bl { display: block; margin-top: 2px; font: 400 14px/1.3 var(--font-body); color: var(--text-2); white-space: nowrap; }
+/* the program's own line may take two lines rather than cut a word; every row the same height */
+html.desk #programArea .po-list:not(.is-wide) .po-rs { white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+html.desk #programArea .po-list:not(.is-wide) .po-row, html.desk #programArea .po-list:not(.is-wide) .po-main { min-height: 84px; }
