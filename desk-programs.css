@@ -850,3 +850,11 @@ html.desk body.powa-app #programArea .dp-phead input.dp-bname { flex: 0 1 auto; 
   html.desk body.powa-app #programArea .dp-vtools .dp-rebuild .dp-tool { width: 32px; padding: 0; justify-content: center; }
   html.desk body.powa-app #programArea .dp-vtools .dp-rebuild :is(.dp-tool-l, .dp-tool-s, .dp-tool-caret) { display: none; }
 }
+/* the weeks never clip a tab: they keep their width; the tools tighten on a narrow head */
+html.desk #programArea .dp-phead .dp-weeks, html.desk #programArea .dp-phead .dp-wks { flex: none; overflow: visible; }
+html.desk #programArea .dp-vtools { flex: 1 1 auto; }
+@container dkpb (max-width: 1000px) {
+  html.desk body.powa-app #programArea .dp-vtools .bs-tool { padding: 0 6px; font-size: 13px; }
+  html.desk body.powa-app #programArea .dp-vtools .bs-bar .bs-ltog { margin-left: 2px; padding-left: 8px; }
+  html.desk body.powa-app #programArea .dp-vtools .bs-bar .bs-tool.has-menu::after { margin-left: 5px; }
+}
