@@ -2922,7 +2922,9 @@
     var tb = dkBtn('From a template…', { cls: 'is-quiet bs-start-b', onClick: function () {
       var items = [];
       if (tpls.length) items.push({ node: E('div', { class: 'dk-menu-title', role: 'presentation' }, 'Your templates') });
-      tpls.forEach(function (t) { var ws = (t.payload && t.payload.weeks) || []; items.push({ label: t.name || 'Template', hint: plural(ws.length, 'week') + ' · ' + plural(daysAWeek(ws[0]), 'day') + ' a week', run: function () { if (typeof openApplyTemplate === 'function') openApplyTemplate(t, [aid]); } }); });
+      var ikd = ((Store.get().intakes || []).find(function (i) { return i.athleteId === aid && i.answers; }) || { answers: {} }).answers.daysPerWeek;
+      var dd = function (n) { return plural(n, 'day') + ' a week' + (ikd && Number(ikd) !== n ? ' (intake: ' + ikd + ')' : ''); };
+      tpls.forEach(function (t) { var ws = (t.payload && t.payload.weeks) || []; items.push({ label: t.name || 'Template', hint: plural(ws.length, 'week') + ' · ' + dd(daysAWeek(ws[0])), run: function () { if (typeof openApplyTemplate === 'function') openApplyTemplate(t, [aid]); } }); });
       items.push({ node: E('div', { class: 'dk-menu-title', role: 'presentation' }, 'Starter programs') });
       STARTERS.forEach(function (st) { var sp = starterPlan(st), ws = (sp && sp.weeks) || []; items.push({ label: st.name, hint: plural(ws.length, 'week') + ' · ' + st.for, run: function () { var t = makeStarterTemplate(st, { stay: true }); if (t && typeof openApplyTemplate === 'function') openApplyTemplate(t, [aid]); } }); });
       dkPopMenu(tb, items);
@@ -3202,6 +3204,15 @@
     pg.classList.add('has-menu');
     btn('Deload', '', 'The picked cells: about 60% of the sets, 10% lighter, 1.5 RPE easier', function () { bsDeload(); });
     btn('Clear', '⌫', 'Clear the picked cells (sets and reps stay; what was lifted stays)', function () { var g = wkGrid(), R = wkRange(g) || bsOneRange(g); if (R) wkClear(g, R); });
+    var sug = pendingSuggestions(prog);
+    if (sug && !(S.sugOff && S.sugOff[prog.id + ':' + sug.wi])) {
+      var chip = E('button', { type: 'button', class: 'dp-sugchip bs-sug', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' });
+      chip.insertAdjacentHTML('beforeend', IC.spark);
+      chip.appendChild(E('span', {}, plural(sug.rows.length, 'suggestion')));
+      tip(chip, 'For week ' + wn(prog, sug.wi) + ', from how week ' + wn(prog, Math.max(0, sug.last)) + ' was lifted: take them one by one, or all');
+      chip.addEventListener('click', function (e) { e.stopPropagation(); if (!commitOpen()) return; openSugPop(chip, aid); });
+      bar.appendChild(chip);
+    }
     var help = E('button', { type: 'button', class: 'bs-help', 'aria-label': 'How to write in the sheet' }, '?');
     tip(help, 'One value a cell, as in a sheet: ↑ ↓ ← → move, type to write, Enter saves, Shift picks a range, ' + (mac() ? '⌘' : 'Ctrl ') + 'R fills right, ' + (mac() ? '⌘' : 'Ctrl ') + 'D fills down, paste from Sheets');
     if (anyLifted) {
@@ -3471,6 +3482,7 @@
     persistProgram(prog.id);
     setWeek(progOf(aid), wi);
     afterEdit({ scope: 'all' });
+    if (S.view === 'progress') setTimeout(function () { bsShowWeek(wi, true); }, 0);
     say('Week ' + wn(prog, wi) + ' written from week ' + wn(prog, res.from) + (res.draft ? ' as a draft: ' + first((athleteOf(aid) || {}).name) + ' sees it when you publish' : '') + '. ' + undoKey() + ' undoes it');
   }
   // "Write": the weeks between the block's end and the meet, appended to this block (drafts while drafts are on; the
@@ -3506,6 +3518,8 @@
       persistProgram(prog.id);
     }
     afterEdit({ scope: 'all' });
+    if (S.view === 'progress') setTimeout(function () { bsShowWeek(at, true); }, 0);   // the week just added, in view, ready to change
+    say('Week ' + wn(progOf(aid), at) + ' added' + (write ? ' from week ' + wn(progOf(aid), at - 1) : '') + '. ' + undoKey() + ' undoes it');
   }
   function copyLastWeek(aid, wi) {
     var prog = progOf(aid);

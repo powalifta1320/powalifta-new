@@ -934,3 +934,8 @@ html.desk #programArea .bs-row:is(:hover, :focus-within) td.c-n.is-missing::afte
 html.desk body.powa-app #programArea .bs-fh-b { height: 26px; padding: 0 9px; border: 0; border-radius: var(--r-ctl, 8px); background: var(--dk-card-solid, var(--bg-2)); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); font: 600 13px/26px var(--font-body); cursor: pointer; }
 html.desk body.powa-app #programArea .bs-fh-b:hover { box-shadow: inset 0 0 0 1px var(--dk-focus); }
 html.desk[data-theme="light"] body.powa-app #programArea .bs-fh-b { background: #fff; }
+/* the Week's Lifted column holds its result and its verdict on one line at 1000 px (the notes give way) */
+html.desk #programArea .dp-week.is-sheet { --sc-lift: minmax(212px, 1.3fr); --sc-f: minmax(96px, 1.2fr); }
+html.desk body.powa-app #programArea .bs-bar .bs-sug { height: 30px; margin-left: 4px; padding: 0 10px; border: 0; border-radius: var(--r-ctl, 8px); background: none; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--dh-ink, var(--text)); font: 600 13px/30px var(--font-body); }
+html.desk #programArea .bs-bar .bs-sug svg { width: 13px; height: 13px; }
+html.desk #programArea > .dk-pbhead .dk-tpl-how { margin-left: var(--sp-2); font: 500 14px/1 var(--font-body); color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--text-4); background: none; border: 0; cursor: pointer; white-space: nowrap; }
