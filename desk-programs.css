@@ -730,7 +730,7 @@ html.desk #programArea .dp-phead .dp-facts.is-going > .dp-fact { flex: 0 1 auto;
 
 /* ---------- the list, third pass: is next week written for everyone? One table, the Lifters row look ---------- */
 html.desk #programArea .po-list.is-wide { grid-template-columns: minmax(150px, 1.25fr) minmax(150px, 1.1fr) 84px 104px minmax(104px, .8fr) 168px; column-gap: var(--sp-4); }
-@container dkpb (max-width: 940px) { html.desk #programArea .po-list.is-wide { grid-template-columns: minmax(130px, 1.2fr) minmax(120px, 1fr) 64px 92px 96px 164px; column-gap: 12px; } }
+@container dkpb (max-width: 940px) { html.desk #programArea .po-list.is-wide { grid-template-columns: minmax(124px, 1.2fr) minmax(116px, 1fr) 60px 112px 92px 164px; column-gap: 12px; } }
 html.desk #programArea .po-list.is-wide .po-main { grid-column: 1 / 6; }
 html.desk #programArea .po-list.is-wide .po-cols > span:nth-child(3) { text-align: right; }
 html.desk #programArea .po-tw { font: 500 15px/1.3 var(--font-body); font-variant-numeric: tabular-nums; color: var(--text); text-align: right; white-space: nowrap; }
@@ -888,3 +888,55 @@ html.desk #programArea .dp-phead .dp-weeks { flex: 0 1 auto; min-width: 0; overf
 html.desk #programArea .dp-phead .dp-wks { flex: 0 1 auto; min-width: 0; overflow-x: auto; }
 html.desk #programArea .dp-vtools { flex: 0 0 auto; margin-left: auto; }
 html.desk #programArea .dp-vtools > :is(.bs-bar, .dp-wbar) { flex: 0 0 auto; }
+/* the list's head line breaks at a "·" */
+html.desk #programArea .po-sum-p { white-space: nowrap; }
+/* the weeks strip: told apart without colour too: lifted filled, this week half, written outlined, a draft dashed,
+   not written dotted */
+html.desk #programArea .po-strip i.is-now { background: linear-gradient(90deg, var(--dh, var(--text)) 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px var(--dh, var(--text)); }
+html.desk #programArea .po-strip i.is-draft { box-shadow: none; outline: 1.5px dashed var(--text-3); outline-offset: -1.5px; }
+html.desk #programArea .po-strip i.is-none { box-shadow: none; outline: 1.5px dotted color-mix(in srgb, var(--dk-warn) 80%, transparent); outline-offset: -1.5px; }
+html.desk #programArea .po-strip i { cursor: help; }
+
+/* =====================================================================
+   16 Dec, fifth pass: minor issues from the owner's crop and the coordinator's walk.
+   ===================================================================== */
+/* 1. the lifter row breathes: its crimson (and shadow) sits inside the card with the same inset as the left edge */
+html.desk #programArea > .dp-phead { padding-top: 16px; }
+html.desk.pb-full #programArea > .dp-phead { padding-top: 10px; }
+/* 2. ‹ Programs keeps its word at 1000 px (the maxes' names fold to initials first) */
+@container dkpb (max-width: 1000px) { html.desk body.powa-app #programArea .dp-phead .dp-back { width: auto; padding: 0 8px 0 2px; font-size: 14px; } }
+@container dkpb (max-width: 700px) { html.desk body.powa-app #programArea .dp-phead .dp-back { width: 32px; padding: 0; font-size: 0; } }
+/* 3. the sheet's tools wait for a picked cell */
+html.desk body.powa-app #programArea .bs-bar .bs-tool.needs-pick[aria-disabled="true"] { opacity: .45; }
+html.desk body.powa-app #programArea .bs-bar .bs-tool.needs-pick[aria-disabled="true"]:hover { background: none; color: var(--text-2); }
+/* 4. an empty block's ways to start, where the sheet will be */
+html.desk #programArea .bs-start { margin: var(--sp-3) 0 var(--sp-4); padding: var(--sp-4) 0 var(--sp-4); box-shadow: inset 0 -1px 0 var(--line); }
+html.desk body.powa-app #programArea .bs-start-t { margin: 0 0 var(--sp-3); font: 700 17px/1.3 var(--font-body); letter-spacing: -0.005em; text-transform: none; color: var(--text); }
+html.desk #programArea .bs-start-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+html.desk body.powa-app #programArea .bs-start-b { height: 36px; padding: 0 14px; border-radius: var(--r-field, 10px); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); font-size: 15px; font-weight: 600; }
+html.desk #programArea .bs-start-type { height: 36px; padding: 0 8px; border: 0; background: none; color: var(--text-2); font: 500 15px/36px var(--font-body); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--text-4); cursor: pointer; }
+html.desk #programArea .bs-start-type:hover { color: var(--text); }
+html.desk #programArea .bs-start-ik { margin: var(--sp-3) 0 0; font: 400 15px/1.4 var(--font-body); color: var(--text-2); }
+/* 5. their intake, a quiet item in the lifter row */
+html.desk body.powa-app #programArea .dp-phead .dp-intake { height: 24px; padding: 0 6px; margin-left: -6px; border: 0; border-radius: var(--r-ctl, 8px); background: none; color: var(--text-2); font: 500 15px/24px var(--font-body); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--text-4); cursor: pointer; }
+html.desk body.powa-app #programArea .dp-phead .dp-intake:hover { color: var(--text); background: var(--dk-hover); }
+html.desk .dp-ik-line { padding: 6px 12px; font: 400 15px/1.4 var(--font-body); color: var(--text); white-space: normal; max-width: 320px; }
+/* 7. the exercise picker: the app's list under the box; the three lifts in their colours */
+html.desk #programArea .bg-addex { position: relative; }
+html.desk #programArea .bs-pick-list { top: calc(100% + 4px); width: 340px; z-index: 40; }
+html.desk #programArea .bs-pick-list .pg-ro.lift-squat .pg-rn { color: var(--lc-ink, var(--dk-sq)); } html.desk #programArea .bs-pick-list .pg-ro.lift-bench .pg-rn { color: var(--lc-ink, var(--dk-bp)); } html.desk #programArea .bs-pick-list .pg-ro.lift-deadlift .pg-rn { color: var(--lc-ink, var(--dk-dl)); }
+html.desk #programArea .bs-pick-list .pg-ro { grid-template-areas: 'n k'; padding: 7px 12px; }
+html.desk body.powa-app #programArea input.bg-addex-in { width: 280px; height: 28px; }
+/* 8. the week after a written line: Fill right or a step a week, on the row */
+html.desk #programArea .bs-fillhint { position: absolute; left: 6px; top: 50%; z-index: 3; display: none; gap: 4px; transform: translateY(-50%); white-space: nowrap; }
+html.desk #programArea .bs-row:is(:hover, :focus-within) .bs-fillhint { display: inline-flex; }
+html.desk #programArea .bs-row:is(:hover, :focus-within) td.c-n.is-missing::after { display: none; }
+html.desk body.powa-app #programArea .bs-fh-b { height: 26px; padding: 0 9px; border: 0; border-radius: var(--r-ctl, 8px); background: var(--dk-card-solid, var(--bg-2)); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); font: 600 13px/26px var(--font-body); cursor: pointer; }
+html.desk body.powa-app #programArea .bs-fh-b:hover { box-shadow: inset 0 0 0 1px var(--dk-focus); }
+html.desk[data-theme="light"] body.powa-app #programArea .bs-fh-b { background: #fff; }
+/* the Week's Lifted column holds its result and its verdict on one line at 1000 px (the notes give way) */
+html.desk #programArea .dp-week.is-sheet { --sc-lift: minmax(212px, 1.3fr); --sc-f: minmax(96px, 1.2fr); }
+html.desk body.powa-app #programArea .bs-bar .bs-sug { height: 30px; margin-left: 4px; padding: 0 10px; border: 0; border-radius: var(--r-ctl, 8px); background: none; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--dh-ink, var(--text)); font: 600 13px/30px var(--font-body); }
+html.desk #programArea .bs-bar .bs-sug svg { width: 13px; height: 13px; }
+html.desk #programArea > .dk-pbhead .dk-tpl-how { margin-left: var(--sp-2); font: 500 14px/1 var(--font-body); color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--text-4); background: none; border: 0; cursor: pointer; white-space: nowrap; }
+@container dkpb (max-width: 1060px) { html.desk #programArea .bs-bar .bs-sug-w { display: none; } }

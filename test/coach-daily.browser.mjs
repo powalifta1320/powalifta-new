@@ -248,8 +248,11 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   ok('C11 a new block has the intake\'s days a week', c11.want && c11.days === c11.want, JSON.stringify(c11));
   // C12: the box suggests as you type, reads shorthand, and opens again for the next exercise
   await p.click('.bg-addex-btn'); await p.waitForTimeout(200);
-  const opts = await p.evaluate(() => { const i = document.querySelector('.bg-addex-in'); const dl = i && document.getElementById(i.getAttribute('list')); return dl ? [...dl.options].map(o => o.value) : []; });
-  ok('C12 the exercise box has suggestions (the main lifts and accessories)', opts.includes('Squat') && opts.length > 20, opts.slice(0, 5).join(', '));
+  // 16 Dec: the app's own list under the box (no browser datalist): the main lifts first, then as typed
+  await p.keyboard.type('b'); await p.waitForTimeout(150);
+  const opts = await p.evaluate(() => [...document.querySelectorAll('.bs-pick-list .pg-ro .pg-rn')].map(o => o.textContent));
+  ok('C12 the exercise box has suggestions (the main lifts and accessories)', opts.includes('Bench') && opts.length >= 5, opts.slice(0, 5).join(', '));
+  await p.keyboard.press('Backspace');
   await p.keyboard.type('squ 3x5 @7'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
   const c12 = await p.evaluate(() => { const a = Store.get().athletes.find(x => /Hannah/.test(x.name)); const pr = Store.get().programs.find(x => x.athleteId === a.id); const e = pr.weeks[0].days[0].exercises[0]; return e ? e.lift + '/' + e.exerciseName + ' open=' + !!document.querySelector('.bg-addex-in') : 'none'; });
   ok('C12 "squ" is Squat, and the box is open for the next one', /^squat\/ open=true$/.test(c12), c12);

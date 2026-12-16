@@ -11028,8 +11028,8 @@ test('the crimson, in order: Take N suggestions, Publish, Write week N, Start th
   eq(DPg.crimson(both, 'L', 2, { sug: null, gap: 0 }).label, 'Publish week 3', 'then Publish week 3');
   const t = DPg.crimson(P([wk(1, 'done', 9.5), wk(2, 'open'), wk(3, 'open')]), 'L', 0, { gap: 0 });
   eq(t.k, 'take'); eq(t.label, 'Take 1 suggestion'); eq(t.wi, 1, 'for the week about to be trained');
-  eq(DPg.crimson(P([wk(1, 'done'), wk(2, 'open'), wk(3, 'empty')]), 'L', 1, { sug: null, gap: 0 }).label, 'Write week 3', 'an unwritten week in the block');
-  eq(DPg.crimson(P([wk(1, 'done'), wk(2, 'open')]), 'L', 1, { sug: null, gap: 2 }).label, 'Write week 3', 'up to the meet');
+  eq(DPg.crimson(P([wk(1, 'done'), wk(2, 'open'), wk(3, 'empty')]), 'L', 1, { sug: null, gap: 0 }).label, 'Write week 3 from week 2', 'an unwritten week in the block');
+  eq(DPg.crimson(P([wk(1, 'done'), wk(2, 'open')]), 'L', 1, { sug: null, gap: 2 }).label, 'Add week 3 from week 2', 'up to the meet');
   eq(DPg.crimson(P([wk(1, 'done'), wk(2, 'done')]), 'L', 1, { sug: null, gap: 0 }).k, 'block', 'a finished block: the next block');
   eq(DPg.crimson(P([wk(1, 'done'), wk(2, 'open'), wk(3, 'open')]), 'L', 1, { sug: null, gap: 0 }).k, 'none', 'written ahead: no red');
 });

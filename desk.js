@@ -5361,6 +5361,11 @@ function dkPaintTemplate() {
   tmeta.appendChild(el('span', {}, sets + ' sets'));
   if (tpl.createdAt) tmeta.appendChild(el('span', {}, 'saved ' + fmtDateShort(isoLocal(new Date(tpl.createdAt)))));
   tid.appendChild(tmeta);
+  // 16 Dec: a template reads here; how to change one, said where the coach looks for it
+  var how = el('button', { type: 'button', class: 'dk-link dk-tpl-how' }, 'How do I change it?');
+  dkTip(how, 'Assign it to a lifter (or start a lifter from it), change that block, then ⋯ › Save as a template: it saves as a new version you can name the same');
+  how.addEventListener('click', function () { toast('To change a template: assign it to a lifter, change their block, then ⋯ › Save as a template', 7000); });
+  tid.appendChild(how);
   head.appendChild(tid);
   if (!document.documentElement.classList.contains('native') && typeof openPublishModal === 'function') head.appendChild(dkBtn('Sell it', { cls: 'is-quiet', onClick: function () { openPublishModal(tpl); } }));
   var del = el('button', { type: 'button', class: 'dk-icon-btn', 'aria-label': 'Delete template', html: ICONS.trash });
