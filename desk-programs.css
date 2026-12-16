@@ -882,3 +882,9 @@ html.desk #programArea:has(> .bs-ro) { overflow: hidden; }
 html.desk #programArea > .dk-pbhead .dk-pbid { flex-direction: row !important; flex-wrap: nowrap; min-width: 0; }
 html.desk body.powa-app #programArea > .dk-pbhead .dk-pbtitle { margin: 0 !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html.desk #programArea > .dk-pbhead .dk-pbmeta { display: flex; gap: 0 var(--sp-2); margin: 0 !important; white-space: nowrap; }
+/* a long block: the weeks' strip scrolls sideways (the picked week kept in view) rather than pushing the tools off the
+   row; a short one keeps every tab whole, the tools taking only their own width at the row's end */
+html.desk #programArea .dp-phead .dp-weeks { flex: 0 1 auto; min-width: 0; overflow: hidden; }
+html.desk #programArea .dp-phead .dp-wks { flex: 0 1 auto; min-width: 0; overflow-x: auto; }
+html.desk #programArea .dp-vtools { flex: 0 0 auto; margin-left: auto; }
+html.desk #programArea .dp-vtools > :is(.bs-bar, .dp-wbar) { flex: 0 0 auto; }
