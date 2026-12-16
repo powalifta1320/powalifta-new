@@ -909,3 +909,28 @@ html.desk.pb-full #programArea > .dp-phead { padding-top: 10px; }
 /* 3. the sheet's tools wait for a picked cell */
 html.desk body.powa-app #programArea .bs-bar .bs-tool.needs-pick[aria-disabled="true"] { opacity: .45; }
 html.desk body.powa-app #programArea .bs-bar .bs-tool.needs-pick[aria-disabled="true"]:hover { background: none; color: var(--text-2); }
+/* 4. an empty block's ways to start, where the sheet will be */
+html.desk #programArea .bs-start { margin: var(--sp-3) 0 var(--sp-4); padding: var(--sp-4) 0 var(--sp-4); box-shadow: inset 0 -1px 0 var(--line); }
+html.desk body.powa-app #programArea .bs-start-t { margin: 0 0 var(--sp-3); font: 700 17px/1.3 var(--font-body); letter-spacing: -0.005em; text-transform: none; color: var(--text); }
+html.desk #programArea .bs-start-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+html.desk body.powa-app #programArea .bs-start-b { height: 36px; padding: 0 14px; border-radius: var(--r-field, 10px); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); font-size: 15px; font-weight: 600; }
+html.desk #programArea .bs-start-type { height: 36px; padding: 0 8px; border: 0; background: none; color: var(--text-2); font: 500 15px/36px var(--font-body); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--text-4); cursor: pointer; }
+html.desk #programArea .bs-start-type:hover { color: var(--text); }
+html.desk #programArea .bs-start-ik { margin: var(--sp-3) 0 0; font: 400 15px/1.4 var(--font-body); color: var(--text-2); }
+/* 5. their intake, a quiet item in the lifter row */
+html.desk body.powa-app #programArea .dp-phead .dp-intake { height: 24px; padding: 0 6px; margin-left: -6px; border: 0; border-radius: var(--r-ctl, 8px); background: none; color: var(--text-2); font: 500 15px/24px var(--font-body); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--text-4); cursor: pointer; }
+html.desk body.powa-app #programArea .dp-phead .dp-intake:hover { color: var(--text); background: var(--dk-hover); }
+html.desk .dp-ik-line { padding: 6px 12px; font: 400 15px/1.4 var(--font-body); color: var(--text); white-space: normal; max-width: 320px; }
+/* 7. the exercise picker: the app's list under the box; the three lifts in their colours */
+html.desk #programArea .bg-addex { position: relative; }
+html.desk #programArea .bs-pick-list { top: calc(100% + 4px); width: 340px; z-index: 40; }
+html.desk #programArea .bs-pick-list .pg-ro.lift-squat .pg-rn { color: var(--lc-ink, var(--dk-sq)); } html.desk #programArea .bs-pick-list .pg-ro.lift-bench .pg-rn { color: var(--lc-ink, var(--dk-bp)); } html.desk #programArea .bs-pick-list .pg-ro.lift-deadlift .pg-rn { color: var(--lc-ink, var(--dk-dl)); }
+html.desk #programArea .bs-pick-list .pg-ro { grid-template-areas: 'n k'; padding: 7px 12px; }
+html.desk body.powa-app #programArea input.bg-addex-in { width: 280px; height: 28px; }
+/* 8. the week after a written line: Fill right or a step a week, on the row */
+html.desk #programArea .bs-fillhint { position: absolute; left: 6px; top: 50%; z-index: 3; display: none; gap: 4px; transform: translateY(-50%); white-space: nowrap; }
+html.desk #programArea .bs-row:is(:hover, :focus-within) .bs-fillhint { display: inline-flex; }
+html.desk #programArea .bs-row:is(:hover, :focus-within) td.c-n.is-missing::after { display: none; }
+html.desk body.powa-app #programArea .bs-fh-b { height: 26px; padding: 0 9px; border: 0; border-radius: var(--r-ctl, 8px); background: var(--dk-card-solid, var(--bg-2)); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); font: 600 13px/26px var(--font-body); cursor: pointer; }
+html.desk body.powa-app #programArea .bs-fh-b:hover { box-shadow: inset 0 0 0 1px var(--dk-focus); }
+html.desk[data-theme="light"] body.powa-app #programArea .bs-fh-b { background: #fff; }
