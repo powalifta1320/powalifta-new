@@ -992,17 +992,16 @@
     // week 1 has a whole day written; an empty block never offers "Write week 1" (there's nothing to write it from)
     var never = !invited(aid) && neverSent(prog);
     var anySets = weeks.some(function (w) { return weekSets(w).length; });
+    // WALK3-X1: a block the server refused (or holds only on this device) can't be announced: the button stays where
+    // it is (the primary action never moves) but is off, and a press says why. Every Send wording reads it, the first
+    // send ("Send to Hannah") as much as "Send the changes".
+    var ss = typeof programSaveState === 'function' ? programSaveState(prog.id) : null;
+    var unsaved = ss && (ss.state === 'refused' || ss.state === 'failed') && typeof programUnsavedWhy === 'function' ? programUnsavedWhy(ss, false, first(a.name)) : '';
     if (never && (ch || !anySets)) {
       var d1 = ((weeks[0] && weeks[0].days) || []).some(function (D) { var xs = D.exercises || []; return xs.length && xs.every(function (e) { return (e.sets || []).filter(function (x) { return !x.extra && Number(x.reps) > 0; }).length; }); });
-      return { k: 'send', first: true, label: 'Send to ' + first(a.name), n: ch, off: d1 ? '' : (anySets ? 'Finish one day of week ' + wn(prog, 0) + ' first (every exercise with its sets and reps): then ' + first(a.name) + ' gets the block' : 'Nothing written yet: start the block below, then send it to ' + first(a.name)) };
+      return { k: 'send', first: true, label: 'Send to ' + first(a.name), n: ch, off: unsaved || (d1 ? '' : (anySets ? 'Finish one day of week ' + wn(prog, 0) + ' first (every exercise with its sets and reps): then ' + first(a.name) + ' gets the block' : 'Nothing written yet: start the block below, then send it to ' + first(a.name))) };
     }
-    if (ch) {
-      // WALK3-X1: a block the server refused (or holds only on this device) can't be announced: the button stays where
-      // it is (the primary action never moves) but is off, and a press says why.
-      var ss = typeof programSaveState === 'function' ? programSaveState(prog.id) : null;
-      var off = ss && (ss.state === 'refused' || ss.state === 'failed') && typeof programUnsavedWhy === 'function' ? programUnsavedWhy(ss, false, first(a.name)) : '';
-      return { k: 'send', label: 'Send the changes to ' + first(a.name), n: ch, off: off };
-    }
+    if (ch) return { k: 'send', label: 'Send the changes to ' + first(a.name), n: ch, off: unsaved };
     var wlab = function (i) { var src = writeSource(weeks, i); return src >= 0 ? 'Write week ' + wn(prog, i) + ' from week ' + wn(prog, src) : 'Write week ' + wn(prog, i); };
     if (W && !weekSets(W).length && writeSource(weeks, wi) >= 0) return { k: 'write', wi: wi, label: wlab(wi) };
     var empty = weeks.findIndex(function (w, i) { return !weekSets(w).length && writeSource(weeks, i) >= 0; });
@@ -1396,7 +1395,14 @@
   }
   // WALK2-F1: "Saved · Lou sees it" only once the server took the save (app.js programSaveState). A save on its way
   // says Saving; one queued offline says so; one the server refused says it wasn't saved, why, and Save again.
-  function stateEl(prog, wi, a) {
+  // the state's words for a screen reader (and its tooltip), also when a narrow head shows "Saved" as its dot alone
+  function stateWords(s) {
+    var w = s.querySelector('span') ? s.querySelector('span').textContent.replace(/\s+/g, ' ').trim() : '';
+    if (w) { s.setAttribute('aria-label', w); var t0 = s.dataset.tip || ''; if (t0.indexOf(w) !== 0) tip(s, w + (t0 ? '. ' + t0 : '')); }
+    return s;
+  }
+  function stateEl(prog, wi, a) { return stateWords(stateEl0(prog, wi, a)); }
+  function stateEl0(prog, wi, a) {
     var draft = isDraft(prog.weeks[wi]);
     var ss = typeof programSaveState === 'function' ? programSaveState(prog.id) : null;
     var st = ss ? ss.state : 'saved';
