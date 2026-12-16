@@ -2700,6 +2700,7 @@
     o = o || {};
     var prog = progOf(S.aid);
     if (!prog || !S.root) return;
+    setTimeout(bsPickState, 0);
     var want = o.want || focusKey();
     var env = envFor(prog, S.aid);
     if (o.scope === 'ex' && o.ex && S.view === 'progress' && bsPatch(prog, env, o.ex, want)) { /* the Block: that exercise's rows only */ }
@@ -2976,26 +2977,6 @@
       else if (ro) BS_F.forEach(function (f) { tr.appendChild(E('td', { class: 'bs-c c-' + f + ' is-missing is-ro' })); });
       else {
         bsMissing(tr, prog, aid, env, row, li, c, X);
-        // the week after a written line, not written: Fill right or a step a week, one click (the "+2.5 a week" job)
-        var pX = c > 0 ? bsX(ms, c - 1, row) : null, pLn = pX && pX.lines[li];
-        if (pLn) {
-          var td0 = tr.querySelector('td.c-n.is-missing[data-wkc="' + c + '"]') || [].slice.call(tr.querySelectorAll('td.c-n.is-missing')).pop();
-          var hint = E('div', { class: 'bs-fillhint' });
-          var go = function (kind) {
-            var a0 = tr.querySelector('input.dp-cell[data-wk="' + (c - 1) + '"][data-col="n"]'), b0 = tr.querySelector('input.dp-cell[data-wk="' + (c - 1) + '"][data-col="l"]');
-            if (!a0 || !b0) return;
-            S.wsel = { a: a0.getAttribute('data-k'), b: b0.getAttribute('data-k') }; S.bsLast = a0.getAttribute('data-k');
-            bsFill(kind);
-          };
-          var f1 = E('button', { type: 'button', class: 'bs-fh-b', tabindex: '-1' }, 'Fill right');
-          tip(f1, 'Week ' + wn(prog, c - 1) + '’s line into every week after it', mac() ? '⌘R' : 'Ctrl R');
-          f1.addEventListener('mousedown', function (e) { e.preventDefault(); }); f1.addEventListener('click', function () { go('same'); });
-          var f2 = E('button', { type: 'button', class: 'bs-fh-b', tabindex: '-1' }, 'A step a week');
-          tip(f2, 'Week ' + wn(prog, c - 1) + '’s line into every week after it, a step heavier each week (load +2.5, % +2.5, RPE +0.5)');
-          f2.addEventListener('mousedown', function (e) { e.preventDefault(); }); f2.addEventListener('click', function () { go('each'); });
-          hint.appendChild(f1); hint.appendChild(f2);
-          if (td0) td0.appendChild(hint);
-        }
       }
       if (withL(c)) {
         var v = ln ? verdictOf(ln.lifted, ln.g) : null;
@@ -3170,6 +3151,10 @@
     if (!bar) return;
     var on = !!(S.bsLast && wkByKey(S.bsLast));
     bar.classList.toggle('has-pick', on);
+    // the one line of status: after the first line of week 1, with the later weeks still empty, how to carry it on
+    var pr = progOf(S.aid), ws0 = (pr && pr.weeks) || [], st = bar.querySelector('.bs-pick');
+    var firstOnly = ws0.length > 1 && weekSets(ws0[0]).length && ws0.slice(1).every(function (w) { return !weekSets(w).length; });
+    if (st) { st.classList.toggle('is-hint', !!firstOnly); st.textContent = firstOnly ? 'Fill right ' + (mac() ? '⌘R' : 'Ctrl R') + ' · or Progress for a step a week' : 'Pick a cell to write it'; }
     bar.querySelectorAll('.needs-pick').forEach(function (b) {
       b.setAttribute('aria-disabled', String(!on));
       tip(b, on ? b._tipOn : 'Pick a cell first (click one, or Shift-click for a range): ' + b._tipOn.charAt(0).toLowerCase() + b._tipOn.slice(1), on ? b._kbd : '');
@@ -3188,7 +3173,8 @@
   // The bar over the sheet: what's picked; Fill right, Progress (a step a week), Deload, Clear; Lifted on or off.
   function bsBar(prog, aid, showL, anyLifted) {
     var bar = E('div', { class: 'bs-bar', role: 'toolbar', 'aria-label': 'The picked cells' });
-    bar.appendChild(E('span', { class: 'bs-pick' }, 'Pick a cell to write it'));
+    // the toolbar's one line of status: after the first line of week 1, with the later weeks still empty, how to carry it on
+    bar.appendChild(E('span', { class: 'bs-pick', 'aria-live': 'polite' }, 'Pick a cell to write it'));
     var btn = function (label, kbd, title, fn) {
       var b = dkBtn(label, { cls: 'is-quiet bs-tool needs-pick', onClick: function () { if (b.getAttribute('aria-disabled') === 'true') { say('Pick a cell first (Shift picks a range): ' + label.toLowerCase() + ' works from it'); return; } fn(b); } });
       b._tipOn = title; b._kbd = kbd;
@@ -4411,7 +4397,7 @@
     var c = prog ? crimson(prog, a.id, cw) : { k: 'first', label: 'Write a block' };
     // a block that ends (or ended) with nothing after it: its next job is the next block, not "Open"
     if (c.k === 'none' && x.s.write && /^Block (ends|done)/.test(x.s.text || '')) c = { k: 'block', label: 'Write the next block' };
-    var act = c.k === 'block' ? 'Write next block' : c.k === 'none' ? 'Open' : c.k === 'send' ? (c.first ? 'Send to ' + first(a.name) : 'Send changes') : c.k === 'first' ? 'Write first block' : c.label;
+    var act = c.k === 'block' ? 'Write next block' : c.k === 'none' ? 'Open' : c.k === 'send' ? (c.first ? 'Send block' : 'Send changes') : c.k === 'first' ? 'Write first block' : c.k === 'next' || c.k === 'write' ? c.label.replace(/ from week \d+$/, '') : c.label;   // the list's column holds a short label; the builder's crimson says the rest
     var tag = tagOf(x.r);
     var what = !prog ? 'No block yet' : x.s.write && /^Block (ends|done)/.test(x.s.text) ? 'The next block to write' : x.s.text || '';
     if (!prog) {
