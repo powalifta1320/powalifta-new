@@ -5357,6 +5357,14 @@ let _applyTplTarget = null;
 function openApplyTemplate(tpl, pick) {
   _applyTplTarget = tpl;
   pick = Array.isArray(pick) ? pick : [];
+  // 17 Dec: the laptop's assign dialog is the fit dialog's kind (dk-modal): the lifters, a note only where a block is replaced
+  if (_desk() && typeof dsPickDialog === 'function') {
+    const programs = Store.get().programs;
+    const people = Store.get().athletes.filter(a => a.coachId === user.id).sort((a, b) => (pick.includes(b.id) ? 1 : 0) - (pick.includes(a.id) ? 1 : 0) || String(a.name).localeCompare(String(b.name)))
+      .map(a => { const p = programs.find(x => x.athleteId === a.id); return { id: a.id, name: a.name || 'Lifter', avatarUrl: a.avatarUrl, on: pick.includes(a.id), note: p && (p.weeks || []).length ? 'Replaces ' + (p.name || 'their block') : '' }; });
+    dsPickDialog({ title: 'Assign “' + (tpl.name || 'this template') + '”', lead: 'Each lifter gets it on their own maxes. You see their loads before anything is sent.', people, go: 'See their loads', none: 'No lifters yet: invite one first.', run: (ids) => applyTemplateToLifters(tpl, ids) });
+    return;
+  }
   document.getElementById('applyTplName').textContent = '“' + (tpl.name || 'this template') + '”';
   const list = document.getElementById('applyTplList');
   list.innerHTML = '';

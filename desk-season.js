@@ -215,7 +215,9 @@ function dsTeamRow(t, on) {
   r.appendChild(dsFaces(ids, 2));   // two faces and +N: the team's name keeps its room in the 300 px list
   var main = el('span', { class: 'dp-lmain' });
   main.appendChild(el('span', { class: 'dp-lname' }, t.name || 'Team'));
-  main.appendChild(el('span', { class: 'dp-lline' }, bl.line));
+  var ll = el('span', { class: 'dp-lline' });
+  if (typeof dkFitParts === 'function') dkFitParts(ll, String(bl.line).split(' · ')); else ll.textContent = bl.line;
+  main.appendChild(ll);
   r.appendChild(main);
   var meetText = nm ? nm.name + ' ' + meetInDays(nm.days) + dsMeetWho(nm, ids.length) : '';
   if (nm) {
@@ -246,8 +248,8 @@ function dsTeamHead(team, members, preview) {
   who.appendChild(el('h1', { class: 'dp-name' }, team.name || 'Team'));
   // The lifters' count is the list row's faces and the loads below; the line keeps the block, the week and the meet.
   var line = [bl.line, nm ? nm.name + ' ' + meetInDays(nm.days) + dsMeetWho(nm, members.length) : 'no meet planned'].filter(Boolean).join(' · ');
-  var sub = el('p', { class: 'dp-sub' }, line);
-  if (line.length > 64) dkTip(sub, line);
+  var sub = el('p', { class: 'dp-sub' });
+  if (typeof dkFitParts === 'function') dkFitParts(sub, line.split(' · ')); else { sub.textContent = line; if (line.length > 64) dkTip(sub, line); }   // parts dropped whole, never mid-word
   who.appendChild(sub);
   a.appendChild(who);
   var tools = el('div', { class: 'dp-tools' });

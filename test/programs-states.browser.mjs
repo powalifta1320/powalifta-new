@@ -110,7 +110,7 @@ function audit(o) {
   // floats: menus, popovers, tooltips, toasts, the picker: whole in the window and in the card that holds them,
   // never over what opened them
   const opener = o.opener ? document.querySelector(o.opener) : null;
-  document.querySelectorAll('.dk-menu, .dk-pop, .dp-pop, .dk-tip.on, .toast, .pg-res, .bs-pick-list, .dp-sugpop, [role="menu"], [role="listbox"]').forEach(f => {
+  document.querySelectorAll('.dk-menu, .dk-pop, .dp-pop, .dk-tip.on, .toast, .pg-res, .bs-pick-list, .dp-sugpop, [role="menu"], .ui-sheet, .dk-modal, .modal-backdrop.open > .modal').forEach(f => {
     if (!shown(f)) return;
     const r = f.getBoundingClientRect();
     if (r.left < -0.5 || r.top < -0.5 || r.right > W + 0.5 || r.bottom > H + 0.5) say('float', name(f) + ' cut by the window (' + [r.left, r.top, r.right, r.bottom].map(Math.round).join(',') + ')');
@@ -154,6 +154,52 @@ function audit(o) {
     }
   });
 
+  // 17 Dec, after the owner's look: every "…" listed; one that would fit if its row has room fails
+  out.cut = out.cut || [];
+  document.querySelectorAll('#programArea *, .dp-pop *, .dk-menu *').forEach(e => {
+    if (e.children.length || !shown(e) || !visRect(e)) return;
+    const cs = getComputedStyle(e);
+    if (cs.textOverflow !== 'ellipsis' || e.scrollWidth <= e.clientWidth + 1 || e.matches('input, textarea')) return;
+    const need = e.scrollWidth - e.clientWidth, row = e.parentElement, rr = row.getBoundingClientRect();
+    let used = 0; [...row.children].forEach(k => { if (shown(k)) used += k.getBoundingClientRect().width; });
+    const gap = parseFloat(getComputedStyle(row).columnGap) || 0, free = rr.width - used - gap * Math.max(0, row.children.length - 1) - parseFloat(getComputedStyle(row).paddingLeft) - parseFloat(getComputedStyle(row).paddingRight);
+    const txt = (e.textContent || '').trim().slice(0, 40);
+    out.cut.push(name(e) + ' "' + txt + '"');
+    if (free >= need && getComputedStyle(row).display.includes('flex')) say('ellipsis', name(e) + ' "' + txt + '" is cut while its row has ' + Math.round(free) + 'px free');
+  });
+  // a scrolled sheet rests on a week-group start; nothing shows between the frozen column and the first group
+  document.querySelectorAll('#programArea .bs-scroll').forEach(sc => {
+    if (sc.scrollLeft < 1) return;
+    const corner = sc.querySelector('th.bs-corner'); if (!corner) return;
+    const fr = corner.getBoundingClientRect().right;
+    const firstVis = [...sc.querySelectorAll('th.bs-wk')].find(th => getComputedStyle(th).visibility !== 'hidden');
+    if (firstVis && Math.abs(firstVis.getBoundingClientRect().left - fr) > 1.5) say('scroll', 'the sheet rests ' + Math.round(firstVis.getBoundingClientRect().left - fr) + 'px off a week-group start');
+    const sliver = [...sc.querySelectorAll('tbody td, thead th.bs-sub')].filter(td => getComputedStyle(td).visibility !== 'hidden' && td.closest('tr').style.visibility !== 'hidden').find(td => { const q = td.getBoundingClientRect(); return q.left < fr - 1 && q.right > fr - 0.5 + 0 && q.width > 1; });
+    if (sliver) say('scroll', 'a cell shows under or beside the frozen column: ' + name(sliver));
+  });
+  // one row never says the same thing twice
+  ['#programArea .dp-phead .dp-tools', '#programArea .dp-phead .dp-head-b', '#programArea .bs-bar', '#programArea .dp-rebuild', '#programArea .bs-start-acts', '#programArea .po-sorts'].forEach(sel => document.querySelectorAll(sel).forEach(row => {
+    const labels = [...row.querySelectorAll('button, a, .bs-pick')].filter(shown).map(b => (b.innerText || '').trim().toLowerCase()).filter(t => t.length > 2);
+    const seen = {}; labels.forEach(t => { if (seen[t]) say('dup', sel + ' says "' + t + '" twice'); seen[t] = 1; });
+    const txt = (row.innerText || '').toLowerCase();
+    ['fill right', 'progress'].forEach(w => { if ((txt.match(new RegExp(w, 'g')) || []).length > 1) say('dup', sel + ' says "' + w + '" more than once'); });
+  }));
+  // dialogs fit the window, their actions in view
+  document.querySelectorAll('.ui-sheet, .dk-modal, .modal-backdrop.open > .modal').forEach(d => {
+    if (!shown(d)) return;
+    const q = d.getBoundingClientRect();
+    if (q.height > H - 32 + 1 || q.top < 15 || q.bottom > H - 15) say('dialog', name(d) + ' is ' + Math.round(q.height) + 'px tall in a ' + H + 'px window (' + Math.round(q.top) + '–' + Math.round(q.bottom) + ')');
+    const acts = d.querySelector('.dk-modal-actions, .imp-acts, .ui-sheet-acts, .ui-sheet-actions, .flex.gap-8');
+    if (acts && shown(acts)) { const a = acts.getBoundingClientRect(); if (a.bottom > Math.min(H, q.bottom) + 1 || a.top < q.top) say('dialog', name(d) + ': its actions are out of view'); }
+  });
+  // a tooltip never covers a control in its trigger's own row
+  const tipEl = document.querySelector('.dk-tip.on');
+  if (tipEl && opener) {
+    const row = opener.closest('.dp-tools, .bs-bar, .dp-rebuild, .dp-head-b, .po-sorts, .bs-start-acts');
+    const t = tipEl.getBoundingClientRect();
+    if (row) [...row.querySelectorAll('button, a, input')].filter(c => c !== opener && !opener.contains(c) && shown(c)).forEach(c => { const q = c.getBoundingClientRect(); if (Math.min(q.right, t.right) - Math.max(q.left, t.left) > 1 && Math.min(q.bottom, t.bottom) - Math.max(q.top, t.top) > 1) say('tip', 'the tooltip covers ' + name(c) + ' in its own row'); });
+    if (t.width > 281) say('tip', 'the tooltip is ' + Math.round(t.width) + 'px wide (280 at most)');
+  }
   // rows: gaps from one step, siblings centred, one height for the controls
   const ROWS = (o.rows || []).concat(['#programArea .dp-phead .dp-tools', '#programArea .dp-phead .dp-head-b', '#programArea .bs-bar', '#programArea .dp-vtools', '#programArea .po-head-acts', '#programArea .po-sorts', '#programArea .bs-start-acts', '#programArea .dp-phead .dp-facts']);
   ROWS.forEach(sel => document.querySelectorAll(sel).forEach(row => {
@@ -175,16 +221,18 @@ function audit(o) {
     if (hu.length > 1 && Math.max(...hu) - Math.min(...hu) > 1) say('gap', sel + ' heights ' + hs.join('/'));
     out.rows = out.rows || {}; out.rows[sel] = { gaps: [...new Set(gaps)].join('/'), heights: hu.join('/') };
   }));
-  return { found: out, rows: out.rows || {} };
+  return { found: out, rows: out.rows || {}, cut: out.cut || [] };
 }
 
 // ---------- the states ----------
 const H = (fn) => fn;
 const toPrograms = async (p) => { await p.evaluate(() => { if (_dk.screen !== 'programs') deskGo('programs'); DeskProgram.toList(); }); await p.waitForTimeout(500); };
 const openLifter = async (p, who, view) => { await p.evaluate(([who, view]) => { const a = Store.get().athletes.find(x => x.id === who || x.name === who); deskSetPbView(view || 'progress'); DeskProgram.openLifter(a.id); }, [who, view]); await p.waitForTimeout(500); };
-const hannah = async (p) => { await openLifter(p, 'Hannah Berg'); const w = await p.$('#programArea .dp-phead .is-primary:has-text("Write a block")'); if (w) { await w.click(); await p.waitForTimeout(600); } };
+// Hannah has no block: her page is the empty block's start (17 Dec: one empty state)
+const hannah = async (p) => { await openLifter(p, 'Hannah Berg'); };
+const hannahBlock = async (p) => { await hannah(p); await p.click('#programArea .bs-start-type'); await p.waitForTimeout(600); await p.keyboard.press('Escape'); await p.waitForTimeout(200); };
 const esc = async (p) => { await p.keyboard.press('Escape'); await p.waitForTimeout(150); await p.mouse.move(2, 640); await p.waitForTimeout(100); };
-const hoverTip = async (p, sel) => { const el = await p.$(sel); if (!el) return false; await el.hover(); await p.waitForTimeout(900); return true; };
+const hoverTip = async (p, sel) => { const el = await p.$(sel); if (!el || !(await el.isVisible())) return false; await el.hover(); await p.waitForTimeout(900); return true; };
 const firstCell = (wk, col, row = 0) => `#programArea .bs-t tr.bs-row >> nth=${row} >> input.dp-cell[data-wk="${wk}"][data-col="${col}"]`;
 
 const STATES = [
@@ -202,11 +250,11 @@ const STATES = [
   // the head, each crimson
   ['head-take', async p => { await openLifter(p, 'demo-a1'); }],
   ['head-no-block', async p => { await openLifter(p, 'Hannah Berg'); }],
-  ['head-send-first', async p => { await hannah(p); }],
+  ['head-send-first', async p => { await hannahBlock(p); }],
   ['head-send-changes', async p => { await openLifter(p, 'Priya Shah'); await p.evaluate(() => { const id = Store.get().athletes.find(a => a.name === 'Priya Shah').id; const pr = Store.get().programs.find(x => x.athleteId === id); Store.update(s => { const q = s.programs.find(x => x.id === pr.id); const ex = q.weeks[q.weeks.length - 1].days[0].exercises[0]; if (ex && ex.sets[0]) ex.sets[0].reps = (Number(ex.sets[0].reps) || 3) + 1; }); DeskProgram.openLifter(id); }); await p.waitForTimeout(500); }],
   ['head-write-from', async p => { await openLifter(p, 'Amara Okafor'); await p.evaluate(() => { const id = Store.get().athletes.find(a => a.name === 'Amara Okafor').id; Store.update(s => { const q = s.programs.find(x => x.athleteId === id); q.weeks.push({ number: q.weeks.length + 1, days: q.weeks[q.weeks.length - 1].days.map(d => ({ name: d.name, exercises: [] })) }); }); DeskProgram.openLifter(id); }); await p.waitForTimeout(500); }],
   ['head-more-menu', async p => { await openLifter(p, 'demo-a1'); await p.click('#programArea .dp-phead .dp-more'); await p.waitForTimeout(250); }, { opener: '#programArea .dp-phead .dp-more' }],
-  ['head-intake', async p => { await hannah(p); await p.click('#programArea .dp-phead .dp-intake'); await p.waitForTimeout(250); }, { opener: '#programArea .dp-phead .dp-intake' }],
+  ['head-intake', async p => { await hannahBlock(p); await p.click('#programArea .dp-phead .dp-intake'); await p.waitForTimeout(250); }, { opener: '#programArea .dp-phead .dp-intake' }],
   ['tip-back', async p => { await openLifter(p, 'demo-a1'); await hoverTip(p, '#programArea .dp-phead .dp-back'); }, { opener: '#programArea .dp-phead .dp-back' }],
   ['tip-preview', async p => { await openLifter(p, 'demo-a1'); await hoverTip(p, '#programArea .dp-phead .dp-pvbtn'); }, { opener: '#programArea .dp-phead .dp-pvbtn' }],
   ['tip-full', async p => { await openLifter(p, 'demo-a1'); await hoverTip(p, '#programArea .dp-phead .dp-fsbtn'); }, { opener: '#programArea .dp-phead .dp-fsbtn' }],
@@ -223,12 +271,12 @@ const STATES = [
   ['block-fill-right', async p => { await openLifter(p, 'demo-a2'); await p.click(firstCell(2, 'l', 0)); await p.keyboard.press(process.platform === 'darwin' ? 'Meta+r' : 'Control+r'); await p.waitForTimeout(300); }],
   ['block-paste', async p => { await openLifter(p, 'demo-a2'); await p.click(firstCell(2, 'n', 0)); await p.evaluate(() => navigator.clipboard.writeText('3\t5\t@8\t150')); await p.keyboard.press(process.platform === 'darwin' ? 'Meta+v' : 'Control+v'); await p.waitForTimeout(400); }],
   ['block-toast-action', async p => { await openLifter(p, 'demo-a2'); await p.click(firstCell(2, 'l', 0)); await p.keyboard.press('Delete'); await p.waitForTimeout(300); }],
-  ['block-picker', async p => { await openLifter(p, 'demo-a2'); await p.click('#programArea .bs-day >> nth=0 >> .bg-addex-btn'); await p.keyboard.type('b'); await p.waitForTimeout(200); }, { opener: '#programArea .bg-addex-in' }],
-  ['block-picker-none', async p => { await openLifter(p, 'demo-a2'); await p.click('#programArea .bs-day >> nth=0 >> .bg-addex-btn'); await p.keyboard.type('qqqzz'); await p.waitForTimeout(200); }, { opener: '#programArea .bg-addex-in' }],
-  ['block-picker-low', async p => { await openLifter(p, 'demo-a2'); const n = await p.$$('#programArea .bs-day .bg-addex-btn'); await n[n.length - 1].scrollIntoViewIfNeeded(); await n[n.length - 1].click(); await p.keyboard.type('s'); await p.waitForTimeout(200); }, { opener: '#programArea .bg-addex-in' }],
+  ['block-picker', async p => { await openLifter(p, 'demo-a2'); await p.click('#programArea .bs-day >> nth=0 >> .bg-addex-btn'); await p.keyboard.type('b'); await p.waitForTimeout(200); }, { opener: '#programArea .bs-day .bg-addex-btn' }],
+  ['block-picker-none', async p => { await openLifter(p, 'demo-a2'); await p.click('#programArea .bs-day >> nth=0 >> .bg-addex-btn'); await p.keyboard.type('qqqzz'); await p.waitForTimeout(200); }, { opener: '#programArea .bs-day .bg-addex-btn' }],
+  ['block-picker-low', async p => { await openLifter(p, 'demo-a2'); const n = await p.$$('#programArea .bs-day .bg-addex-btn'); await n[n.length - 1].scrollIntoViewIfNeeded(); await n[n.length - 1].click(); await p.keyboard.type('s'); await p.waitForTimeout(200); }, { opener: '#programArea .bs-day:last-of-type .bg-addex-btn' }],
   ['block-suggestions', async p => { await openLifter(p, 'demo-a1'); await p.click('#programArea .bs-bar .bs-sug'); await p.waitForTimeout(300); }, { opener: '#programArea .bs-bar .bs-sug' }],
-  ['block-lifted-off', async p => { await openLifter(p, 'demo-a1'); const l = await p.$('#programArea .bs-ltog[aria-pressed="true"]'); if (l) { await l.click(); await p.waitForTimeout(300); } }],
-  ['block-lifted-on', async p => { await openLifter(p, 'demo-a1'); const l = await p.$('#programArea .bs-ltog[aria-pressed="false"]'); if (l) { await l.click(); await p.waitForTimeout(300); } }],
+  ['block-lifted-off', async p => { await openLifter(p, 'demo-a1'); const l = await p.$('#programArea .bs-ltog[aria-pressed="true"]'); if (l && await l.isVisible()) { await l.click(); } else { await p.evaluate(() => { localStorage.setItem('powa-bs-lifted', 'off'); DeskProgram.openLifter('demo-a1'); }); } await p.waitForTimeout(400); }],
+  ['block-lifted-on', async p => { await openLifter(p, 'demo-a1'); const l = await p.$('#programArea .bs-ltog[aria-pressed="false"]'); if (l && await l.isVisible()) { await l.click(); } else { await p.evaluate(() => { localStorage.removeItem('powa-bs-lifted'); DeskProgram.openLifter('demo-a1'); }); } await p.waitForTimeout(400); }],
   ['block-9wk-scrolled', async p => { await openLifter(p, 'demo-a1'); await p.evaluate(() => { Store.update(s => { const q = s.programs.find(x => x.athleteId === 'demo-a1'); while (q.weeks.length < 9) q.weeks.push(JSON.parse(JSON.stringify(Object.assign({}, q.weeks[q.weeks.length - 1], { number: q.weeks.length + 1 })))); }); DeskProgram.openLifter('demo-a1'); }); await p.waitForTimeout(500); await p.evaluate(() => { const sc = document.querySelector('#programArea .bs-scroll, #programArea .bs'); const t = [...document.querySelectorAll('#programArea .bs, #programArea .bs *')].find(e => e.scrollWidth > e.clientWidth + 40 && /(auto|scroll)/.test(getComputedStyle(e).overflowX)); if (t) { t.scrollLeft = 333; t.scrollTop = 120; } }); await p.waitForTimeout(200); }],
   // first block
   ['start-empty', async p => { await hannah(p); }],
@@ -237,8 +285,8 @@ const STATES = [
   ['start-copy-dialog', async p => { await hannah(p); await p.click('#programArea .bs-start-b:has-text("Copy")'); await p.waitForTimeout(250); await p.click('.dk-menu [role="menuitem"] >> nth=0'); await p.waitForTimeout(600); }],
   ['start-bring', async p => { await hannah(p); await p.click('#programArea .bs-start-b:has-text("Bring")'); await p.waitForTimeout(500); }],
   ['start-template-dialog', async p => { await hannah(p); await p.click('#programArea .bs-start-b:has-text("template")'); await p.waitForTimeout(250); await p.click('.dk-menu [role="menuitem"]:has-text("8-Week") >> nth=0'); await p.waitForTimeout(500); }],
-  ['start-fit', async p => { await hannah(p); await p.click('#programArea .bs-start-b:has-text("template")'); await p.waitForTimeout(250); await p.click('.dk-menu [role="menuitem"]:has-text("First 8 weeks") >> nth=0'); await p.waitForTimeout(500); await p.click('#applyTplModal button:has-text("Apply")'); await p.waitForTimeout(700); }],
-  ['start-typed', async p => { await hannah(p); await p.click('#programArea .bs-day >> nth=0 >> .bg-addex-btn'); await p.keyboard.type('squat'); await p.keyboard.press('Enter'); await p.waitForTimeout(400); for (const k of ['3', 'Tab', '4', 'Tab', '7', 'Tab']) { if (k === 'Tab') await p.keyboard.press('Tab'); else await p.keyboard.type(k); await p.waitForTimeout(200); } await p.waitForTimeout(2600); }],
+  ['start-fit', async p => { await hannah(p); await p.click('#programArea .bs-start-b:has-text("template")'); await p.waitForTimeout(250); await p.click('.dk-menu [role="menuitem"]:has-text("First 8 weeks") >> nth=0'); await p.waitForTimeout(800); }],
+  ['start-typed', async p => { await hannah(p); await p.click('#programArea .bs-start-type'); await p.waitForTimeout(500); await p.keyboard.type('squat'); await p.keyboard.press('Enter'); await p.waitForTimeout(400); for (const k of ['3', 'Tab', '4', 'Tab', '7', 'Tab']) { if (k === 'Tab') await p.keyboard.press('Tab'); else await p.keyboard.type(k); await p.waitForTimeout(200); } await p.waitForTimeout(2600); }],
   // the Week
   ['week-rest', async p => { await openLifter(p, 'demo-a3', 'sessions'); }],
   ['week-focus', async p => { await openLifter(p, 'demo-a3', 'sessions'); await p.click('#programArea .dp-week .dp-line >> nth=1 >> input.dp-cell >> nth=2'); }],
@@ -251,7 +299,7 @@ const STATES = [
   ['full-screen', async p => { await openLifter(p, 'demo-a1'); await p.evaluate(() => DeskProgram.fullScreen()); await p.waitForTimeout(400); }],
 ];
 
-const rowsSeen = {};
+const rowsSeen = {}, cutsSeen = {};
 let first = true;
 for (const V of VIEWS) {
   const tag = `${V.w}x${V.h} ${V.th}`;
@@ -264,10 +312,25 @@ for (const V of VIEWS) {
     let r; try { r = await p.evaluate(audit, o || {}); } catch (e) { r = { found: ['audit: ' + String(e.message).split('\n')[0].slice(0, 160)], rows: {} }; }
     const f = r.found.filter ? r.found : [];
     ok(`${tag} ${nm}: no overlap, cut text, floats off, uneven gaps`, !f.length && !p.errs.length, f.concat(p.errs.map(x => 'error: ' + x)).join(' | '));
-    if (V.w === 1000 && V.th === 'dark') { Object.entries(r.rows).forEach(([k, v]) => { rowsSeen[k] = rowsSeen[k] || new Set(); rowsSeen[k].add('gaps ' + v.gaps + ' · heights ' + v.heights); }); if (SHOTS) await p.screenshot({ path: `${SHOTS}/${nm}.png` }); }
+    (r.cut || []).forEach(c => { cutsSeen[c.replace(/\d+/g, '#')] = (cutsSeen[c.replace(/\d+/g, '#')] || 0) + 1; });
+    if (V.w === 1000 && V.th === 'dark') { Object.entries(r.rows).forEach(([k, v]) => { rowsSeen[k] = rowsSeen[k] || new Set(); rowsSeen[k].add('gaps ' + v.gaps + ' · heights ' + v.heights); }); }
+    if (SHOTS && (V.w === 1000 || V.th === 'dark')) await p.screenshot({ path: `${SHOTS}/${nm}-${V.w}-${V.th}.png` });
     await p.context().close();
   }
 }
+// the Block's and the Week's toolbars: the same tools, in the same order and form
+if (!ONLY || ONLY.test('toolbars')) {
+  const p = await page('coach.html?demo=1#programs', { w: 1000, h: 650, th: 'dark' });
+  const read = (view) => p.evaluate(async (view) => { deskSetPbView(view); DeskProgram.openLifter('demo-a1'); await new Promise(r => setTimeout(r, 500));
+    const bar = document.querySelector(view === 'progress' ? '#programArea .bs-bar' : '#programArea .dp-rebuild');
+    return [...bar.querySelectorAll('button')].filter(b => b.offsetParent).map(b => { const t = (b.innerText || '').trim(); return { k: /undo/i.test(b.getAttribute('aria-label') || '') ? 'undo' : /redo/i.test(b.getAttribute('aria-label') || '') ? 'redo' : /progress/i.test(t) ? 'progress' : /clear/i.test(t) ? 'clear' : /fill|copy/i.test(t) ? 'fill' : /sugg|^\d+$/.test(t) || b.matches('.bs-sug') ? 'sug' : t === '?' ? 'help' : t.toLowerCase(), words: !!t, tip: !!(b.dataset.tip || b.title), h: Math.round(b.getBoundingClientRect().height) }; }); }, view);
+  const B = await read('progress'), Wk = await read('sessions');
+  const core = (x) => x.filter(t => ['fill', 'progress', 'clear', 'undo', 'redo'].includes(t.k)).map(t => t.k + (t.words ? ':w' : ':i')).join(',');
+  ok('toolbars: the Block and the Week have the same tools in the same order and form', core(B) === core(Wk) && core(B) === 'fill:w,progress:w,clear:w,undo:i,redo:i', core(B) + ' | ' + core(Wk));
+  ok('toolbars: every icon-only tool has a tooltip; one height', B.concat(Wk).every(t => t.words || t.tip) && new Set(B.concat(Wk).map(t => t.h)).size === 1, JSON.stringify(B.concat(Wk).map(t => t.k + t.h)));
+  await p.context().close();
+}
+console.log('\nevery "…" left (state count):'); Object.entries(cutsSeen).forEach(([k, v]) => console.log('  ' + v + '× ' + k));
 console.log('\nrows at 1000 dark:'); Object.entries(rowsSeen).forEach(([k, v]) => console.log('  ' + k + ': ' + [...v].join(' | ')));
 await b.close();
 console.log(`programs-states browser: ${pass} passed, ${fail} failed`);

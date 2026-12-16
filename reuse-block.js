@@ -160,6 +160,8 @@
     var people = (st().athletes || []).filter(function (a) { return a.id !== aid && (!me() || !a.coachId || a.coachId === me()); })
       .sort(function (x, y) { return String(x.name).localeCompare(String(y.name)); });
     var picked = opts.picked || [];
+    // 17 Dec: copying TO one lifter (their empty block's "Copy another lifter's block"): straight to their preview, no list
+    if (isDeskNow() && opts.to) { src.direct = true; previewDesk(src, [opts.to], opts, people); return; }
     if (isDeskNow() && typeof dsPickDialog === 'function') pickDesk(src, people, picked, opts);
     else pickPhone(src, people, picked);
   }
@@ -183,14 +185,14 @@
     var plans = ids.map(function (id) { return plan(src, id); });
     var veil = el('div', { class: 'dk-veil' });
     var box = el('div', { class: 'dk-modal rb-modal cl-root', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'rbTitle' });
-    box.appendChild(el('h2', { class: 'dk-modal-title', id: 'rbTitle' }, src.name + ' for ' + (plans.length === 1 ? first(plans[0].athlete.name) : plans.length + ' lifters')));
-    box.appendChild(el('p', { class: 'ds-pv-sub' }, 'On their own maxes, starting ' + dayText(nextMonday()) + '. Nothing is written until you give it.'));
+    box.appendChild(el('h2', { class: 'dk-modal-title', id: 'rbTitle' }, (src.direct ? first(src.ownerName) + '’s ' : '') + src.name + ' for ' + (plans.length === 1 ? first(plans[0].athlete.name) : plans.length + ' lifters')));
+    box.appendChild(el('p', { class: 'ds-pv-sub' }, 'On their own maxes, starting ' + dayText(nextMonday()) + '. Nothing is sent until you send it.'));
     var list = el('div', { class: 'rb-list' });
     plans.forEach(function (p, i) { list.appendChild(planNode(p, src, i, 'desk')); });
     box.appendChild(list);
     var row = el('div', { class: 'dk-modal-actions' });
-    var back = dkBtn('Back', { onClick: function () { close(); pickDesk(src, people, ids, opts); } });
-    var go = dkBtn('Give to ' + (plans.length === 1 ? first(plans[0].athlete.name) : plans.length + ' lifters'), { primary: true, icon: IC.copy, onClick: run });
+    var back = src.direct ? dkBtn('Cancel', { onClick: function () { close(); } }) : dkBtn('Back', { onClick: function () { close(); pickDesk(src, people, ids, opts); } });
+    var go = dkBtn('Send to ' + (plans.length === 1 ? first(plans[0].athlete.name) : plans.length + ' lifters'), { primary: true, onClick: run });
     row.appendChild(back); row.appendChild(go);
     box.appendChild(row);
     veil.appendChild(box);
@@ -289,7 +291,7 @@
   function previewPhone(src, ids, people) {
     var plans = ids.map(function (id) { return plan(src, id); });
     uiSheet(src.name + ' for ' + (plans.length === 1 ? first(plans[0].athlete.name) : plans.length + ' lifters'), function (sheet, close) {
-      sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, 'On their own maxes, starting ' + dayText(nextMonday()) + '. Nothing is written until you give it.'));
+      sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, 'On their own maxes, starting ' + dayText(nextMonday()) + '. Nothing is sent until you send it.'));
       var list = el('div', { class: 'rb-list' });
       plans.forEach(function (p, i) { list.appendChild(planNode(p, src, i, 'phone')); });
       sheet.appendChild(list);
