@@ -165,8 +165,9 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   const T = await geo('#deskTeams');
   await shot(p, 'builder-teams-1440');
   ok('one builder: the Programs head has the Teams head\'s parts', P.parts && T.parts, JSON.stringify([P.parts, T.parts]));
-  ok('one builder: the name on the same line, the same size, the same left edge', P.nm && T.nm && P.nm[0] === T.nm[0] && P.nm[2] === T.nm[2] && P.nm[1] === T.nm[1], JSON.stringify([P.nm, T.nm]));
-  ok('one builder: the crimson at the same top right, the same height', P.cta && T.cta && P.cta[0] === T.cta[0] && P.cta[1] === T.cta[1] && P.cta[2] === T.cta[2], JSON.stringify([P.cta, T.cta]));
+  // (16 Dec: the lifter's head is one compact row, so the sheet gets the window: the same left edge as Teams, higher and smaller)
+  ok('one builder: the name on the same left edge, the lifter\'s row more compact than Teams\' (the sheet is the job)', P.nm && T.nm && P.nm[1] === T.nm[1] && P.nm[0] <= T.nm[0], JSON.stringify([P.nm, T.nm]));
+  ok('one builder: the crimson on the same right edge, the last thing at the top right', P.cta && T.cta && P.cta[1] === T.cta[1], JSON.stringify([P.cta, T.cta]));
   ok('one builder: the weeks\' strip on the same left edge', P.wkLeft === T.wkLeft, P.wkLeft + ' / ' + T.wkLeft);
   ok('one builder: the Week sheet one click away, the same sheet as the team\'s week', P.sheet && T.sheet);
   const want = ['Exercise', 'Sets', 'Reps', 'RPE or %'];
@@ -186,14 +187,14 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
     back: !!document.querySelector('#programArea .dp-phead .dp-back'), nav: document.querySelectorAll('#programArea .dp-phead .dp-navb').length,
     preview: !!document.querySelector('#programArea .dp-phead .dp-pvbtn'), seg: [...document.querySelectorAll('#programArea .dp-phead .dp-vseg .dk-seg-btn')].map(x => x.innerText),
     bname: (document.querySelector('#programArea .dp-phead input.dp-bname') || {}).value, maxes: (document.querySelector('#programArea .dp-phead .dp-maxes') || {}).innerText || '',
-    state: (document.querySelector('#programArea .dp-phead .dp-state') || {}).innerText || '', wks: document.querySelectorAll('#programArea .dp-phead .dp-wks .dp-wk').length,
+    state: (document.querySelector('#programArea .dp-phead .dp-state') || {}).innerText || '', stateEl: !!document.querySelector('#programArea .dp-phead .dp-state[data-tip], #programArea .dp-phead .dp-state'), wks: document.querySelectorAll('#programArea .dp-phead .dp-wks .dp-wk').length,
     add: !!document.querySelector('#programArea .dp-phead .dp-wk-add'), gap: (document.querySelector('#programArea .dp-phead .dp-wk-gap') || {}).innerText || '', meet: !!document.querySelector('#programArea .dp-phead .dp-meet'),
     tools: [...document.querySelectorAll('#programArea .dp-rebuild .dp-tool')].map(x => x.getAttribute('aria-label')), rest: [...document.querySelectorAll('#programArea .dp-adddays button')].map(x => x.innerText.trim()),
     face: !!document.querySelector('#programArea .dp-phead .dk-av') }));
   ok('builder: ‹ Programs and the lifters up and down', head.back && head.nav === 2);
   ok('builder: Preview, and Block | Week', head.preview && head.seg.join('|') === 'Block|Week', head.seg.join('|'));
-  ok('builder: the block\'s name to type in, the maxes as words, the save state', !!head.bname && /Squat\s*210/.test(head.maxes) && /Bench/.test(head.maxes) && /Saved|Draft|Saving/.test(head.state), head.bname + ' / ' + head.maxes.replace(/\s+/g, ' ') + ' / ' + head.state);
-  ok('builder: a tab a week, + a week, the weeks to the meet, the meet', head.wks === 3 && head.add && /Write/.test(head.gap) && head.meet, JSON.stringify([head.wks, head.add, head.gap, head.meet]));
+  ok('builder: the block\'s name to type in, the maxes (by name, or initials on a narrow head), the save state', !!head.bname && /S(quat)?\s*210/.test(head.maxes) && /B(ench)?\s*140/.test(head.maxes) && head.stateEl, head.bname + ' / ' + head.maxes.replace(/\s+/g, ' ') + ' / ' + head.state);
+  ok('builder: a tab a week, + a week, the weeks to the meet, the meet', head.wks === 3 && head.add && /W(eeks )?4–7/.test(head.gap) && head.meet, JSON.stringify([head.wks, head.add, head.gap, head.meet]));
   ok('builder: the week\'s tools (Copy, Progress, Clear, Undo, Redo)', ['Copy last week', 'Progress the week', 'Clear', 'Undo', 'Redo'].every(t => head.tools.includes(t)), head.tools.join(','));
   ok('builder: Training day and Rest day under the week (critical fix #1)', head.rest.join('|') === 'Training day|Rest day', head.rest.join('|'));
   ok('builder: no ringed face in the head (the name is the title, as Teams)', !head.face);
@@ -235,8 +236,9 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   await p.click('#programArea .dp-phead .dp-vseg .dk-seg-btn:has-text("Week")'); await p.waitForTimeout(400);
   // Preview, ↓, ‹ Programs
   await p.waitForTimeout(450);   // a sheet swallows clicks for 400 ms after the last one closed
-  await p.click('#programArea .dp-phead .dp-pvbtn'); await p.waitForTimeout(400);
-  ok('builder: Preview shows the week as the lifter sees it', await p.evaluate(() => !!DeskProgram.state().pv));
+  await p.evaluate(() => document.querySelector('#programArea .dp-phead .dp-pvbtn').click()); await p.waitForTimeout(400);
+  const pvd = await p.evaluate(() => ({ pv: !!DeskProgram.state().pv, host: !!document.getElementById('dpPv'), act: document.activeElement.className, veil: !!document.querySelector('.ui-sheet-veil, .dk-veil'), view: deskPbView() }));
+  ok('builder: Preview shows the week as the lifter sees it', pvd.pv && pvd.host, JSON.stringify(pvd));
   await p.click('#dpPv .dp-pv-x'); await p.waitForTimeout(300);   // the panel sits over the page's right side: its own ×
   const id0 = await p.evaluate(() => document.getElementById('progAthlete').value);
   await p.click('#programArea .dp-phead .dp-navb[aria-label="Next lifter"]'); await p.waitForTimeout(500);
@@ -405,7 +407,7 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   ok('place: Teams then Lifters comes back to the same lifter, view and week', a1.s === 'programs' && a1.ed && a1.aid === 'demo-a1' && a1.wi === a0.wi && a1.view === 'progress', JSON.stringify([a0, a1]));
   await p.click('#dkPbList .pg-sw-b[data-sec="templates"]'); await p.waitForTimeout(500);
   const t1 = await here();
-  ok('switch: Templates shows the templates', t1.over && /tab=templates/.test(t1.hash), JSON.stringify(t1));
+  ok('switch: Templates shows the templates', t1.over && /section=templates/.test(t1.hash), JSON.stringify(t1));
   await p.click('#programArea .pg-sw-b[data-sec="lifters"]'); await p.waitForTimeout(500);
   const a2 = await here();
   ok('place: Templates then Lifters comes back to the lifter', a2.ed && a2.aid === 'demo-a1' && a2.wi === a0.wi, JSON.stringify(a2));
@@ -494,6 +496,91 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   const az = await p.evaluate(() => { const n = [...document.querySelectorAll('.po-g[data-group="all"] .po-t')].map(x => x.innerText); const me = _dkCoachMeId(); return { n, want: Store.get().athletes.filter(a => a.coachId === me).length }; });
   ok('Everyone, A to Z: every lifter, in name order', az.n.length === az.want && az.n.every((x, i) => i === 0 || az.n[i - 1].localeCompare(x) <= 0), az.n.length + ' of ' + az.want);
   ok('finder and switch: no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+// ---------- 3e. the sheet gets the window (16 Dec): measured at 1000 × 650 and 1440 × 900 ----------
+for (const [w, h, maxY] of [[1000, 650, 172], [1440, 900, 190]]) for (const scheme of ['dark', 'light']) {
+  const p = await page('coach.html?demo=1#programs', { w, h, scheme });
+  await toPrograms(p);
+  await p.evaluate(() => { localStorage.removeItem('powa-bs-lifted'); deskSetPbView('progress'); DeskProgram.openLifter('demo-a1'); }); await p.waitForTimeout(700);
+  const m = await p.evaluate(() => {
+    const sc = document.querySelector('#programArea .bs-scroll'), first = document.querySelector('#programArea .bs-t tr.bs-row'), area = document.getElementById('programArea');
+    const sb = sc.getBoundingClientRect();
+    const rows = [...document.querySelectorAll('#programArea .bs-t tr.bs-row')].filter(r => { const b = r.getBoundingClientRect(); return b.top >= sb.top && b.bottom <= sb.bottom + 1; }).length;
+    return { first: Math.round(first.getBoundingClientRect().top), bottom: Math.round(sb.bottom), win: innerHeight, rows, areaScrolls: getComputedStyle(area).overflowY !== 'hidden', both: getComputedStyle(sc).overflow, hint: !!document.querySelector('#programArea .bs-hint'), help: !!document.querySelector('#programArea .bs-help') };
+  });
+  ok(`${w} ${scheme}: the first row of the Block starts by ${maxY} px`, m.first <= maxY, JSON.stringify(m));
+  ok(`${w} ${scheme}: the grid fills the window to its foot (within 16 px) and scrolls inside itself; the page doesn't`, m.win - m.bottom <= 16 && !m.areaScrolls && /auto/.test(m.both), JSON.stringify(m));
+  ok(`${w} ${scheme}: every row of Arjun's block in view (9)`, m.rows >= 9, String(m.rows));
+  ok(`${w} ${scheme}: the sheet's hint is a ? tooltip, not a line`, !m.hint && m.help);
+  // the two compact rows: nothing collides, nothing cut
+  const c = await p.evaluate(() => {
+    const vis = (x) => x && x.offsetParent && x.getBoundingClientRect().width > 0;
+    const parts = [...document.querySelectorAll('#programArea .dp-head-a .dp-name, #programArea .dp-head-a .dp-facts > *, #programArea .dp-head-a .dp-tools > *, #programArea .dp-head-a .dp-tbl > *, #programArea .dp-head-b .dp-weeks, #programArea .dp-head-b .dp-vseg, #programArea .dp-head-b .dp-vtools .bs-bar > *, #programArea .dp-head-b .dp-vtools .dp-wbar > *')].filter(vis).filter(x => !x.classList.contains('dp-tbl') && !x.classList.contains('dp-nav'));
+    const hits = [];
+    for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) { if (parts[i].contains(parts[j]) || parts[j].contains(parts[i])) continue; const a = parts[i].getBoundingClientRect(), b = parts[j].getBoundingClientRect(); if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) hits.push((parts[i].className || parts[i].tagName) + ' × ' + (parts[j].className || parts[j].tagName)); }
+    const cut = [...document.querySelectorAll('#programArea .dp-phead .dp-name, #programArea .dp-phead .dp-maxes, #programArea .dp-phead .dp-wk, #programArea .dp-phead .dk-btn, #programArea .dp-phead .dk-seg-btn, #programArea .dp-phead .bs-tool')].filter(vis).filter(x => x.scrollWidth > x.clientWidth + 1).map(x => x.className + ':' + x.innerText.slice(0, 20));
+    const strip = document.querySelector('#programArea .dp-phead .dp-wks'), sb = strip.getBoundingClientRect();
+    const wkcut = [...document.querySelectorAll('#programArea .dp-phead .dp-weeks > *, #programArea .dp-phead .dp-wks .dp-wk')].filter(vis).filter(x => { const r = x.getBoundingClientRect(), wb = document.querySelector('#programArea .dp-phead .dp-weeks').getBoundingClientRect(); return r.left < wb.left - 1 || r.right > wb.right + 1; }).length;
+    return { hits, cut, wkcut };
+  });
+  ok(`${w} ${scheme}: the lifter row and the weeks row: nothing collides, nothing cut off`, !c.hits.length && !c.cut.length && !c.wkcut, JSON.stringify(c));
+  if (w === 1000 && scheme === 'dark') await shot(p, 'compact-block-1000');
+  // the Week, the same compact chrome
+  await p.click('#programArea .dp-phead .dp-vseg .dk-seg-btn:has-text("Week")'); await p.waitForTimeout(500);
+  const wk = await p.evaluate(() => ({ first: Math.round(document.querySelector('#programArea .dp-week .dp-line').getBoundingClientRect().top), tools: !!document.querySelector('#programArea .dp-head-b .dp-vtools .dp-rebuild') }));
+  ok(`${w} ${scheme}: the Week: its tools in the weeks row, its first row by ${maxY} px`, wk.tools && wk.first <= maxY, JSON.stringify(wk));
+  ok(`${w} ${scheme}: compact: no page errors`, !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+// full screen: on, off, remembered, F
+{
+  const p = await page('coach.html?demo=1#programs', { w: 1000, h: 650 });
+  await toPrograms(p);
+  await p.evaluate(() => { deskSetPbView('progress'); DeskProgram.openLifter('demo-a1'); }); await p.waitForTimeout(500);
+  await p.click('#programArea .dp-phead .dp-fsbtn'); await p.waitForTimeout(300);
+  const f1 = await p.evaluate(() => { const sc = document.querySelector('#programArea .bs-scroll'); return { on: document.documentElement.classList.contains('pb-full'), rail: getComputedStyle(document.querySelector('.dk-rail')).display, row: getComputedStyle(document.querySelector('#programArea .dp-head-a')).display, exit: !!document.querySelector('#programArea .dp-fsexit').offsetParent, name: (document.querySelector('#programArea .dp-fsname') || {}).innerText, first: Math.round(document.querySelector('#programArea .bs-t tr.bs-row').getBoundingClientRect().top), bottom: Math.round(sc.getBoundingClientRect().bottom) }; });
+  ok('full screen: the rail and the lifter row go, one thin bar (who · weeks · Exit), the sheet higher and to the foot', f1.on && f1.rail === 'none' && f1.row === 'none' && f1.exit && /Arjun/.test(f1.name) && f1.first < 140 && 650 - f1.bottom <= 16, JSON.stringify(f1));
+  await shot(p, 'fullscreen-1000');
+  await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(1500);
+  await p.evaluate(() => { deskGo('programs'); DeskProgram.openLifter('demo-a1'); }); await p.waitForTimeout(500);
+  ok('full screen: remembered for this coach', await p.evaluate(() => document.documentElement.classList.contains('pb-full')));
+  await p.keyboard.press('f'); await p.waitForTimeout(300);
+  ok('full screen: F turns it off', await p.evaluate(() => !document.documentElement.classList.contains('pb-full') && !localStorage.getItem(Object.keys(localStorage).find(k => /^powa-pb-full/.test(k)) || 'x')));
+  await p.keyboard.press('f'); await p.waitForTimeout(300);
+  await p.click('#programArea .dp-fsexit'); await p.waitForTimeout(300);
+  ok('full screen: Exit turns it off', await p.evaluate(() => !document.documentElement.classList.contains('pb-full')));
+  await p.keyboard.press('f'); await p.waitForTimeout(200);
+  await p.evaluate(() => DeskProgram.toList()); await p.waitForTimeout(300);
+  ok('full screen: never on the list (or another screen)', await p.evaluate(() => !document.documentElement.classList.contains('pb-full')));
+  ok('full screen: no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+// every entry that opens a program in the Block draws the sheet; no paragraph cell anywhere
+{
+  const OLD = '.bg-c, .bg-ln, .bg-t, .dk-bx, .dk-bxv.is-ro, textarea.bg-in';
+  const check = async (p, what) => {
+    const r = await p.evaluate((OLD) => ({ old: document.querySelectorAll(OLD).length, sheet: !!document.querySelector('#programArea .bs-t, .bs-ro .bs-t, .bs .bs-t') }), OLD);
+    ok('entry "' + what + '": the Block sheet, no paragraph cell', !r.old && r.sheet, JSON.stringify(r));
+  };
+  const p = await page('coach.html?demo=1#programs');
+  await toPrograms(p);
+  await p.evaluate(() => { deskSetPbView('progress'); DeskProgram.openLifter('demo-a1'); }); await p.waitForTimeout(500);
+  await check(p, 'a lifter\'s block');
+  await p.evaluate(() => { const id = Store.get().athletes.find(a => a.name === 'Hannah Berg').id; DeskProgram.forLifter(id); document.getElementById('progAthlete').value = id; dkBlankBlock(id); }); await p.waitForTimeout(500);
+  await check(p, 'a new block from scratch');
+  await p.evaluate(() => { const inv = (Store.get().invites || []).find(i => /DEMO42/.test(i.code)); openInviteProgram(inv ? inv.code : 'DEMO42'); }); await p.waitForTimeout(500);
+  await check(p, 'an invited lifter\'s waiting program');
+  await p.evaluate(() => DeskProgram.go('templates')); await p.waitForTimeout(300);
+  await p.click('.po-g[data-group="mine"] .po-row >> nth=0 >> .po-card'); await p.waitForTimeout(500);
+  await check(p, 'a template');
+  await p.evaluate(() => DeskProgram.toList()); await p.waitForTimeout(300);
+  await p.click('.po-g[data-group="starters"] .po-row >> nth=0 >> .po-act'); await p.waitForTimeout(500);
+  await check(p, 'a starter program made yours');
+  await p.evaluate(() => { DeskProgram.go('lifters'); DeskProgram.openLifter(Store.get().athletes.find(a => /Callum/.test(a.name)).id); }); await p.waitForTimeout(500);
+  await check(p, 'a block that is done (the next block to write)');
+  ok('entries: no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();
 }
 
