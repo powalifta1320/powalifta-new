@@ -904,7 +904,7 @@
   function reduced() { return typeof _dkReduced === 'function' && _dkReduced(); }
   function first(n) { return typeof _dkFirst === 'function' ? _dkFirst(n) : String(n || '').split(' ')[0]; }
   function tip(node, text, kbd) { if (typeof dkTip === 'function') dkTip(node, text, kbd); else if (text) node.title = text; return node; }
-  function say(t) { if (typeof toast === 'function') toast(t); }
+  function say(t, ms) { if (typeof toast === 'function') toast(t, ms); }
   function progOf(aid) { return (Store.get().programs || []).find(function (p) { return p.athleteId === aid; }) || null; }
   // WIDE-C05: an invited lifter (aid 'invite:CODE', app.js pendingLifterOf) reads as a lifter here too.
   function athleteOf(aid) { return (Store.get().athletes || []).find(function (a) { return a.id === aid; }) || (typeof pendingLifterOf === 'function' ? pendingLifterOf(aid) : null); }
@@ -1327,9 +1327,20 @@
     } else {
       var b = (typeof dkBtn === 'function' ? dkBtn : function (l) { return E('button', { type: 'button' }, l); })(c.label, { primary: true, cls: 'dp-cta' + (c.off ? ' is-off' : ''), onClick: function () { if (c.off) { say(c.off); return; } runCrimson(c); } });
       if (c.off) b.setAttribute('aria-disabled', 'true');
+      // 17 Dec: a narrow head shortens the crimson before the block's name gives way ("Write week 5"); the whole
+      // sentence is its tooltip and its name for a screen reader
+      var shortL = c.label.replace(/ from week \d+$/, '').replace(/^Send the changes to .*/, 'Send changes');
+      if (shortL !== c.label) {
+        var lab0 = [].slice.call(b.childNodes).filter(function (n) { return n.nodeType === 3 || (n.nodeType === 1 && !n.matches('svg')); });
+        lab0.forEach(function (n) { n.remove(); });
+        b.appendChild(E('span', { class: 'dp-cta-l' }, c.label));
+        b.appendChild(E('span', { class: 'dp-cta-s', 'aria-hidden': 'true' }, shortL));
+        b.setAttribute('aria-label', c.label);
+      }
       hold(b);
       tip(b, c.k === 'publish' ? first(a.name) + ' sees week ' + wn(prog, c.wi) + ' once it’s published, with a heads-up. Until then it’s your draft'
         : c.k === 'take' ? 'Writes ' + (c.rows.length === 1 ? 'the suggestion' : 'the ' + c.rows.length + ' suggestions') + ' from how week ' + wn(prog, Math.max(0, c.wi - 1)) + ' was lifted into week ' + wn(prog, c.wi)
+        : c.k === 'write' || c.k === 'next' ? c.label + ': ' + (c.k === 'next' ? 'a week added after week ' + wn(prog, c.wi - 1) + ', its lines copied in to change' : 'week ' + wn(prog, c.wi) + ' written from the week before it, to change')
         : c.k === 'send' && c.off ? c.off
         : c.k === 'send' && c.first ? first(a.name) + ' gets the block in the app, with a heads-up'
         : c.k === 'send' ? 'Your edits are live as you type. This sends ' + first(a.name) + ' a heads-up about the ' + plural(c.n, 'change')
@@ -1472,12 +1483,11 @@
   function stickyHead(sc) { var t = sc.querySelector('.dp-phead > .dp-head-b'); if (!t) return 0; return Math.max(0, Math.round(t.offsetHeight)); }
   // ⋯: the week (days, publish, print, remove), the block (maxes, set fields, rename, the team, import or photo, export,
   // the next block), Delete apart at the end.
+  // 17 Dec: at most ten things in ⋯: the week, then the block's common things; the rest under "More for the block…"
+  // (the lifters up and down are the J K arrows, the intake is in the lifter row, Block | Week is the switch)
   function blockMenu(aid, wi) {
-    var prog = progOf(aid), W = prog.weeks[wi], n = wn(prog, wi), items = [];
+    var prog = progOf(aid), W = prog.weeks[wi], n = wn(prog, wi), items = [], more = [];
     var title = function (t) { return { node: E('div', { class: 'dk-menu-title', role: 'presentation' }, t) }; };
-    if (order().length > 1) items.push({ label: 'Previous lifter', hint: 'K', run: function () { step(-1); } }, { label: 'Next lifter', hint: 'J', run: function () { step(1); } }, '-');
-    var ik1 = (Store.get().intakes || []).find(function (i) { return i.athleteId === aid && i.answers; });
-    if (ik1) items.push({ label: 'Their intake', hint: intakeWords(ik1.answers).slice(0, 2).join(' · '), run: function () { say(first((athleteOf(aid) || {}).name) + '’s intake: ' + intakeWords(ik1.answers).join(' · ')); } }, '-');
     items.push(title('Week ' + n));
     items.push({ label: 'Add a training day', run: function () { dkPbRemember(progOf(aid), 'Add a day'); addDay(wi); } });
     // Critical fix #1: Add rest day stays (addRestDay names it "Rest", the isRestDay heuristic reads it).
@@ -1486,24 +1496,26 @@
     items.push({ label: 'Print week ' + n, hint: mac() ? '⌘P' : 'Ctrl P', run: function () { printWeek(); } });
     if (prog.weeks.length > 1) items.push({ label: 'Remove week ' + n, danger: true, run: function () { removeWeek(aid, wi); } });
     items.push('-', title('The block'));
-    items.push({ label: S.view === 'progress' ? 'The week' : 'Across the block', hint: 'V', run: function () { deskSetPbView(S.view === 'progress' ? 'sessions' : 'progress'); loadProgram(); } });
-    items.push({ label: sumOff() ? 'Show the top sets, week by week' : 'Hide the top sets', run: function () { sumSet(sumOff()); if (S.root) fill(S.root); } });
-    items.push({ label: 'Maxes for % sets…', run: function () { openMaxesSheet(prog.id, aid); } });
-    items.push({ label: 'Set fields…', run: function () { openSetFieldsSheet(prog.id, function () { loadProgram(); }); } });
     items.push({ label: 'Rename the block', run: function () { var bn = S.head && S.head.querySelector('.dp-bname'); if (bn) { bn.focus(); bn.select(); } } });
     items.push({ label: 'Save as a template…', run: function () { openSaveTemplate(progOf(aid)); } });
-    var meT = typeof _dkCoachMeId === 'function' ? _dkCoachMeId() : null;
-    if ((Store.get().programTemplates || []).some(function (t) { return t.coachId === meT; })) items.push({ label: 'Start from a template…', run: function () { dkAssignTemplate([aid], S.head && S.head.querySelector('.dp-hact .dp-more')); } });
-    items.push({ label: 'Replace with an imported block…', run: function () { openSheetImport(aid); } });
     if (typeof window.deskBuilderTeam === 'function') {
       var onTeam = typeof dsTeamOf === 'function' && dsTeamOf(aid);
       items.push({ label: onTeam ? 'Open ' + (onTeam.name || 'the team') : 'Make it a team program…', run: function () { window.deskBuilderTeam(aid); } });
     }
+    more.push(title('More for the block'));
+    more.push({ label: sumOff() ? 'Show the top sets, week by week' : 'Hide the top sets', run: function () { sumSet(sumOff()); if (S.root) fill(S.root); } });
+    more.push({ label: 'Maxes for % sets…', run: function () { openMaxesSheet(prog.id, aid); } });
+    more.push({ label: 'Set fields…', run: function () { openSetFieldsSheet(prog.id, function () { loadProgram(); }); } });
+    var meT = typeof _dkCoachMeId === 'function' ? _dkCoachMeId() : null;
+    if ((Store.get().programTemplates || []).some(function (t) { return t.coachId === meT; })) more.push({ label: 'Start from a template…', run: function () { dkAssignTemplate([aid], S.head && S.head.querySelector('.dp-hact .dp-more')); } });
+    more.push({ label: 'Replace with an imported block…', run: function () { openSheetImport(aid); } });
     var acts = (S.actions || []).filter(Boolean).filter(function (x) { return !/^(Notify |Maxes for|Set fields|Add week|Save as template|Rename|Start the next block|Replace with an imported)/.test(x.label); });
-    acts.forEach(function (x) { if (!x.danger) items.push({ label: typeof _dkPbActLabel === 'function' ? _dkPbActLabel(x.label) : x.label, run: x.onClick }); });
-    if (prog.weeks.length && wi === prog.weeks.length - 1 && typeof openNextBlockSheet === 'function') items.push({ label: 'Start the next block…', run: function () { openNextBlockSheet(prog.id, aid); } });
+    acts.forEach(function (x) { if (!x.danger) more.push({ label: typeof _dkPbActLabel === 'function' ? _dkPbActLabel(x.label) : x.label, run: x.onClick }); });
+    if (prog.weeks.length && wi === prog.weeks.length - 1 && typeof openNextBlockSheet === 'function') more.push({ label: 'Start the next block…', run: function () { openNextBlockSheet(prog.id, aid); } });
     var del = acts.filter(function (x) { return x.danger; });
-    if (del.length) { items.push('-'); del.forEach(function (x) { items.push({ label: x.label, danger: true, run: x.onClick }); }); }
+    if (del.length) { more.push('-'); del.forEach(function (x) { more.push({ label: x.label, danger: true, run: x.onClick }); }); }
+    more.push('-', { label: 'How to write in the sheet', run: function () { say('One value a cell, as in a sheet: ↑ ↓ ← → move, type to write, Enter saves, Shift picks a range, ' + (mac() ? '⌘' : 'Ctrl ') + 'R fills right, ' + (mac() ? '⌘' : 'Ctrl ') + 'D fills down, Delete clears', 9000); } });
+    items.push({ label: 'More for the block…', hint: '›', run: function () { var an = S.head && S.head.querySelector('.dp-hact .dp-more'); if (an) setTimeout(function () { dkPopMenu(an, more, { alignRight: true }); }, 0); } });
     return items;
   }
   function repaintHead() {
@@ -1807,11 +1819,12 @@
     setTimeout(function () { if (typeof dkPbPaintUndo === 'function') dkPbPaintUndo(); }, 0);
     bar.appendChild(E('span', { class: 'dp-tools-gap' }));
     var sug = pendingSuggestions(prog);
+    setTimeout(function () { if (bar.isConnected && !bar.querySelector('.bs-help')) { var hp = E('button', { type: 'button', class: 'bs-help', 'aria-label': 'How to write in the sheet' }, '?'); tip(hp, 'One value a cell, as in a sheet: ↑ ↓ ← → move, type to write, Enter saves, Shift picks a range, ' + (mac() ? '⌘' : 'Ctrl ') + 'D fills down, Delete clears'); bar.appendChild(hp); } }, 0);
     if (sug && !(S.sugOff && S.sugOff[prog.id + ':' + sug.wi])) {
       var here = sug.wi === wi;
-      var chip = E('button', { type: 'button', class: 'dp-sugchip', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' });
+      var chip = E('button', { type: 'button', class: 'dp-sugchip bs-sug', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' });
       chip.insertAdjacentHTML('beforeend', IC.spark);
-      chip.appendChild(E('span', {}, plural(sug.rows.length, 'suggestion')));
+      chip.appendChild(E('span', {}, String(sug.rows.length), E('span', { class: 'bs-sug-w' }, sug.rows.length === 1 ? ' suggestion' : ' suggestions')));   // the Block's form
       chip.setAttribute('aria-label', plural(sug.rows.length, 'suggestion') + (here ? ' from week ' + wn(prog, Math.max(0, sug.last)) : ' for week ' + wn(prog, sug.wi)));
       tip(chip, 'For week ' + wn(prog, sug.wi) + ', from how week ' + wn(prog, Math.max(0, sug.last)) + ' was lifted: take them one by one, or all');
       hold(chip);
@@ -2074,7 +2087,7 @@
     if (!team && (x.note || x.athleteNote)) blk.appendChild(cueEl(aid, wi, d, x));
     return blk;
   }
-  function roleWord(role, n) { return role === 'top set' ? 'Top set' : role === 'back-off' ? 'Back-off' : role === 'single' ? 'Single' : 'Sets'; }
+  function roleWord(role, n) { return role === 'top set' ? 'Top set' : role === 'back-off' ? 'Back-off' : role === 'single' ? 'Single' : 'Work sets'; }   // an unnamed line is "Work sets", never "Sets" (the column beside it is Sets)
   // What the load cell shows at rest, and what it holds while typed in. On the sheet a % is said in the RPE or % column,
   // so the load is the kg it comes to; an RPE-only line shows the estimate from the max as the empty cell's hint.
   function loadView(L, g, env) {
@@ -2174,6 +2187,8 @@
     inp._rest = text || '';
     inp._edit = o.edit != null ? o.edit : (text || '');
     if (o.lock) { inp.readOnly = true; inp.setAttribute('aria-readonly', 'true'); }
+    // a note longer than its cell: the whole of it on hover (and the open cell widens to show it, desk-programs.css)
+    if (col === 'f' && text && String(text).length > 14) tip(inp, String(text));
     selectOnFocus(inp);
     return inp;
   }
@@ -2896,8 +2911,11 @@
     fi.appendChild(addD); fh.appendChild(fi); fr.appendChild(fh); if (!ro) tb.appendChild(fr);
     t.appendChild(tb);
     scroll.appendChild(t);
-    scroll.addEventListener('scroll', function () { scroll.classList.toggle('is-sx', scroll.scrollLeft > 0); scroll.classList.toggle('is-sy', scroll.scrollTop > 0); }, { passive: true });
+    scroll.addEventListener('scroll', function () { scroll.classList.toggle('is-sx', scroll.scrollLeft > 0); scroll.classList.toggle('is-sy', scroll.scrollTop > 0); bsClip(scroll); }, { passive: true });
+    bsGroups(t, weeks.map(function (W, c) { return 4 + (withL(c) ? 1 : 0); }));
+    scroll.addEventListener('focusin', function (e) { if (e.target && e.target.matches && e.target.matches('input.dp-cell')) bsBringGroup(scroll, e.target); });
     wrap.appendChild(scroll);
+    setTimeout(function () { bsClip(scroll); }, 0);
     if (ro) { if (o.fill) setTimeout(function () { bsFitIn(scroll); }, 0); return wrap; }
     // a whole sheet pasted (its week heads or exercise names): Bring a block in reads it first, as the old grid did
     t.addEventListener('paste', function (e) {
@@ -2913,6 +2931,47 @@
     setTimeout(function () { bsFit(); bsShowWeek(S.wi); }, 0);
     return wrap;
   }
+  /* 17 Dec: the frozen Exercise column and the heads sit on the card's own glass (no solid panel that reads as a lighter
+     box), so nothing may show beneath them: a week group that reaches under the frozen column, or a row that reaches
+     under the heads, is hidden while it's there; the sheet rests on week-group starts (scroll snap). */
+  function bsGroups(t, counts) {
+    var mark = function (tr, skip) {
+      var cells = [].slice.call(tr.children).slice(skip), i = 0;
+      counts.forEach(function (n, g) { for (var k = 0; k < n && i < cells.length; k++, i++) cells[i].setAttribute('data-g', String(g)); });
+    };
+    var hr = t.tHead && t.tHead.rows;
+    if (hr && hr[1]) mark(hr[1], 0);
+    [].slice.call(t.querySelectorAll('tbody tr.bs-row')).forEach(function (tr) { mark(tr, 1); });
+  }
+  function bsClip(sc) {
+    if (!sc || !sc.isConnected) return;
+    var t = sc.querySelector('table.bs-t'), corner = t && t.querySelector('th.bs-corner');
+    if (!corner) return;
+    var fr = corner.getBoundingClientRect().right, hb = t.tHead ? t.tHead.getBoundingClientRect().bottom : 0, rules = [];
+    t.querySelectorAll('th.bs-wk[data-c]').forEach(function (th) {
+      if (th.getBoundingClientRect().left < fr - 1) { var g = th.getAttribute('data-c'); rules.push('[data-g="' + g + '"]', 'th.bs-wk[data-c="' + g + '"]'); }
+    });
+    var st = sc._clip || (sc._clip = sc.appendChild(document.createElement('style')));
+    var id = sc._cid || (sc._cid = 'bs' + Math.random().toString(36).slice(2, 8));
+    sc.setAttribute('data-bs', id);
+    st.textContent = rules.length ? rules.map(function (r) { return '[data-bs="' + id + '"] ' + r; }).join(',') + '{visibility:hidden}' : '';
+    sc.style.setProperty('--bs-frozen', Math.round(corner.getBoundingClientRect().width) + 'px');
+    // rows under the heads
+    t.querySelectorAll('tbody tr').forEach(function (tr) { var r = tr.getBoundingClientRect(); tr.style.visibility = sc.scrollTop > 0 && r.top < hb - 1 ? 'hidden' : ''; });
+  }
+  // a cell picked (keyboard, Tab, a fill): its whole week group in view, the sheet resting on a group start
+  function bsBringGroup(sc, inp) {
+    var t = sc.querySelector('table.bs-t'), corner = t && t.querySelector('th.bs-corner');
+    var td = inp.closest('td'), g = td && td.getAttribute('data-g');
+    if (!corner || g == null) return;
+    var heads = [].slice.call(t.querySelectorAll('th.bs-wk[data-c]')), th = heads.find(function (h) { return h.getAttribute('data-c') === g; });
+    if (!th) return;
+    var tl = t.getBoundingClientRect().left, off = function (h) { return h.getBoundingClientRect().left - tl; };
+    var fw = corner.getBoundingClientRect().width, view = sc.clientWidth - fw, start = off(th) - fw, end = off(th) + th.getBoundingClientRect().width - fw, x = sc.scrollLeft;
+    if (start < x) x = start;
+    else if (end > x + view) { x = start; for (var i = 0; i < heads.length; i++) { var s0 = off(heads[i]) - fw; if (s0 <= start && end - s0 <= view) { x = s0; break; } } }
+    if (x !== sc.scrollLeft) sc.scrollLeft = Math.max(0, x);
+  }
   // A block with nothing in it yet: the real ways to start, where the sheet will be. Gone once it has an exercise.
   function bsStart(prog, aid) {
     var a = athleteOf(aid) || { name: '' }, fn = first(a.name) || 'their';
@@ -2926,9 +2985,9 @@
       if (tpls.length) items.push({ node: E('div', { class: 'dk-menu-title', role: 'presentation' }, 'Your templates') });
       var ikd = ((Store.get().intakes || []).find(function (i) { return i.athleteId === aid && i.answers; }) || { answers: {} }).answers.daysPerWeek;
       var dd = function (n) { return plural(n, 'day') + ' a week' + (ikd && Number(ikd) !== n ? ' (intake: ' + ikd + ')' : ''); };
-      tpls.forEach(function (t) { var ws = (t.payload && t.payload.weeks) || []; items.push({ label: t.name || 'Template', hint: plural(ws.length, 'week') + ' · ' + dd(daysAWeek(ws[0])), run: function () { if (typeof openApplyTemplate === 'function') openApplyTemplate(t, [aid]); } }); });
+      tpls.forEach(function (t) { var ws = (t.payload && t.payload.weeks) || []; items.push({ label: t.name || 'Template', hint: plural(ws.length, 'week') + ' · ' + dd(daysAWeek(ws[0])), run: function () { if (typeof applyTemplateToLifters === 'function') applyTemplateToLifters(t, [aid]); } }); });
       items.push({ node: E('div', { class: 'dk-menu-title', role: 'presentation' }, 'Starter programs') });
-      STARTERS.forEach(function (st) { var sp = starterPlan(st), ws = (sp && sp.weeks) || []; items.push({ label: st.name, hint: plural(ws.length, 'week') + ' · ' + st.for, run: function () { var t = makeStarterTemplate(st, { stay: true }); if (t && typeof openApplyTemplate === 'function') openApplyTemplate(t, [aid]); } }); });
+      STARTERS.forEach(function (st) { var sp = starterPlan(st), ws = (sp && sp.weeks) || []; items.push({ label: st.name, hint: plural(ws.length, 'week') + ' · ' + st.for, run: function () { var t = makeStarterTemplate(st, { stay: true }); if (t && typeof applyTemplateToLifters === 'function') applyTemplateToLifters(t, [aid]); } }); });
       dkPopMenu(tb, items);
     } });
     tip(tb, 'One of your templates or a starter: you see it fitted to ' + fn + '’s maxes before anything is written');
@@ -2936,17 +2995,28 @@
     var others = (Store.get().athletes || []).filter(function (x) { return x.id !== aid && x.coachId === me && progOf(x.id) && weekSets((progOf(x.id).weeks || [])[0]).length; });
     var cb = dkBtn('Copy another lifter’s block…', { cls: 'is-quiet bs-start-b', onClick: function () {
       if (!others.length) { say('No other lifter has a block to copy yet'); return; }
-      dkPopMenu(cb, others.slice(0, 12).map(function (x) { var pp = progOf(x.id); return { label: x.name, hint: (pp.name || 'Block') + ' · ' + plural(pp.weeks.length, 'week'), run: function () { if (window.ReuseBlock) ReuseBlock.open({ aid: x.id, block: pp, picked: [aid] }); } }; }));
+      dkPopMenu(cb, others.slice(0, 12).map(function (x) { var pp = progOf(x.id); return { label: x.name, hint: (pp.name || 'Block') + ' · ' + plural(pp.weeks.length, 'week'), run: function () { if (window.ReuseBlock) ReuseBlock.open({ aid: x.id, block: pp, to: aid }); } }; }));
     } });
     tip(cb, 'Another lifter’s block, scaled to ' + fn + '’s maxes, starting next Monday');
     row.appendChild(cb);
     var ib = dkBtn('Bring one in…', { cls: 'is-quiet bs-start-b', onClick: function () { if (typeof openSheetImport === 'function') openSheetImport(aid); } });
     tip(ib, 'A photo or screenshot, cells pasted from Google Sheets or Excel, or a .csv file');
     row.appendChild(ib);
-    var ty = E('button', { type: 'button', class: 'bs-start-type' }, 'or just type it in');
-    ty.addEventListener('click', function () { var b = S.root && S.root.querySelector('.bs-day:not(.is-rest) .bg-addex-btn'); if (b) b.click(); });
+    if (typeof openGoalModal === 'function') {
+      var gb = dkBtn('Build from a goal…', { cls: 'is-quiet bs-start-b', onClick: function () { openGoalModal(aid); } });
+      tip(gb, 'A block worked out from where ' + fn + ' is and where they want to be, checked before anything is written');
+      row.appendChild(gb);
+    }
+    // writing it by hand: the block (from the intake's days and weeks) comes into being with the first exercise box open
+    var ty = E('button', { type: 'button', class: 'bs-start-type' }, 'or write a block here');
+    ty.addEventListener('click', function () {
+      var go = function () { var b = S.root && S.root.querySelector('.bs-day:not(.is-rest) .bg-addex-btn'); if (b) b.click(); return !!b; };
+      if (prog || go()) { go(); return; }
+      if (typeof dkBlankBlock === 'function') { dkBlankBlock(aid); setTimeout(go, 60); }
+    });
     row.appendChild(ty);
     box.appendChild(row);
+    if (typeof dsTeamOf === 'function' && dsTeamOf(aid)) box.appendChild(E('p', { class: 'bs-start-ik' }, fn + ' is on ' + (dsTeamOf(aid).name || 'a team') + ': the team’s next push writes ' + fn + '’s first block.'));
     var ik = (Store.get().intakes || []).find(function (i) { return i.athleteId === aid && i.answers; });
     if (ik) box.appendChild(E('p', { class: 'bs-start-ik' }, 'Their intake: ' + intakeWords(ik.answers).join(' · ')));
     return box;
@@ -3140,7 +3210,7 @@
     var withL = function (c) { return showL && trained[c]; };
     var keep = want || focusKey();
     S.busy = true;
-    try { olds.forEach(function (tr, li) { tr.replaceWith(bsRow(prog, S.aid, env, ms, row, li, nL, withL)); }); }
+    try { olds.forEach(function (tr, li) { tr.replaceWith(bsRow(prog, S.aid, env, ms, row, li, nL, withL)); }); var t9 = S.root.querySelector('table.bs-t'); if (t9) { bsGroups(t9, prog.weeks.map(function (W, c) { return 4 + (withL(c) ? 1 : 0); })); bsClip(t9.closest('.bs-scroll')); } }
     finally { S.busy = false; }
     if (keep) restoreFocus(keep);
     wkPaint();
@@ -3164,7 +3234,16 @@
     var pr = progOf(S.aid), ws0 = (pr && pr.weeks) || [], st = bar.querySelector('.bs-pick');
     var firstOnly = ws0.length > 1 && weekSets(ws0[0]).length && ws0.slice(1).every(function (w) { return !weekSets(w).length; });
     setTimeout(stripOver, 0);
-    if (st) { st.classList.toggle('is-hint', !!firstOnly); st.textContent = firstOnly ? 'Fill right ' + (mac() ? '⌘R' : 'Ctrl R') + ' · or Progress for a step a week' : 'Pick a cell to write it'; }
+    // 17 Dec: no words repeating the buttons: Fill right and Progress light up (once a block) and say it in their tooltips
+    S.cued = S.cued || {};
+    var cue = !!firstOnly && !S.cued[pr && pr.id];
+    bar.querySelectorAll('.needs-pick').forEach(function (b, i) {
+      if (i > 1) return;
+      b.classList.toggle('is-cue', cue);
+      if (cue && !b._cueOn) { b._cueOn = true; b.addEventListener('click', function () { if (pr) S.cued[pr.id] = true; bar.querySelectorAll('.is-cue').forEach(function (x) { x.classList.remove('is-cue'); }); }); }
+      if (cue) tip(b, i === 0 ? (mac() ? '⌘R' : 'Ctrl R') + ' fills this line across the weeks' : 'This line across the weeks, a step heavier each week', i === 0 ? (mac() ? '⌘R' : 'Ctrl R') : '');
+    });
+    if (st) { st.classList.remove('is-hint'); st.textContent = 'Pick a cell to write it'; }
     bar.querySelectorAll('.needs-pick').forEach(function (b) {
       b.setAttribute('aria-disabled', String(!on));
       tip(b, on ? b._tipOn : 'Pick a cell first (click one, or Shift-click for a range): ' + b._tipOn.charAt(0).toLowerCase() + b._tipOn.slice(1), on ? b._kbd : '');
@@ -3200,6 +3279,11 @@
     pg.classList.add('has-menu');
     pg._tipOn = 'From the picked week on: a step a week, each cell its own way; or a deload';
     btn('Clear', '⌫', 'Clear the picked cells (sets and reps stay; what was lifted stays)', function () { var g = wkGrid(), R = wkRange(g) || bsOneRange(g); if (R) wkClear(g, R); });
+    // undo and redo, as the Week has them (the same tools, in the same order and form, in both views)
+    bar.appendChild(E('span', { class: 'dp-tools-sep', 'aria-hidden': 'true' }));
+    bar.appendChild(toolBtn({ label: 'Undo', icon: IC.undo, iconOnly: true, cls: 'dp-undo', kbd: undoKey() }, function () { dkPbUndo(); }));
+    bar.appendChild(toolBtn({ label: 'Redo', icon: IC.redo, iconOnly: true, cls: 'dp-redo', kbd: mac() ? '⇧⌘Z' : 'Ctrl ⇧Z' }, function () { if (typeof dkPbRedo === 'function') dkPbRedo(); }));
+    setTimeout(function () { if (typeof dkPbPaintUndo === 'function') dkPbPaintUndo(); }, 0);
     var sug = pendingSuggestions(prog);
     if (sug && !(S.sugOff && S.sugOff[prog.id + ':' + sug.wi])) {
       var chip = E('button', { type: 'button', class: 'dp-sugchip bs-sug', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' });
@@ -3343,107 +3427,31 @@
     b.appendChild(E('span', {}, 'Exercise'));
     b.addEventListener('click', function () {
       if (!commitOpen()) return;
-      // 16 Dec: the app's own suggestion list (not the browser's datalist): this block's exercises first, the three lifts in
-      // their colours with their variants, then the accessories; ↑ ↓ pick, Enter or Tab takes one (the sets typed after the
-      // name stay as typed), Esc closes.
-      var inp = E('input', { type: 'text', class: 'bg-addex-in', placeholder: 'Squat, or Paused bench 4x4 @7', 'aria-label': 'Exercise to add to ' + d.name + ', with its sets', autocomplete: 'off', spellcheck: 'false', role: 'combobox', 'aria-expanded': 'false', 'aria-autocomplete': 'list' });
-      var recent = [];
-      (prog.weeks || []).forEach(function (w) { (w.days || []).forEach(function (dd) { (dd.exercises || []).forEach(function (e) { recent.push(e); }); }); });
-      var items = pickerItems({ recent: recent });
-      // the list floats on the page (fixed), above the sheet's frozen column and rows, under the box
-      var lb = E('div', { class: 'pg-res bs-pick-list', role: 'listbox' });
-      lb.hidden = true;
-      var place = function () {
-        var q = inp.getBoundingClientRect(), h = lb.offsetHeight, below = innerHeight - q.bottom - 12;
-        lb.style.left = Math.max(8, Math.min(innerWidth - lb.offsetWidth - 8, q.left)) + 'px';
-        lb.style.top = (h > below && q.top - 12 > below ? Math.max(8, q.top - h - 4) : q.bottom + 4) + 'px';
-        lb.style.maxHeight = Math.max(160, Math.min(420, Math.max(below, q.top - 12))) + 'px';
-      };
-      var shown = [], act = 0;
-      var paintList = function () {
-        var typed = splitTyped(inp.value), q = (typed.name || '').trim();
-        shown = q ? pickerSearch(items, q).slice(0, 8) : items.filter(function (x) { return x.group === 'recent'; }).concat(items.filter(function (x) { return x.group !== 'recent' && isMain(x.lift) && x.variant === 'Competition'; })).slice(0, 8);
-        lb.innerHTML = '';
-        if (!shown.length) {
-          if (!q) { lb.hidden = true; inp.setAttribute('aria-expanded', 'false'); return; }
-          lb.appendChild(E('div', { class: 'pg-rnone' }, 'Nothing in the library by that name: Enter adds “' + q + '” as you wrote it'));
-          lb.hidden = false; inp.setAttribute('aria-expanded', 'false'); place(); return;
-        }
-        act = Math.min(act, shown.length - 1);
-        shown.forEach(function (x, i) {
-          var o = E('div', { class: 'pg-ro' + (i === act ? ' is-act' : '') + (isMain(x.lift) ? ' lift-' + x.lift : ''), role: 'option', 'aria-selected': String(i === act) });
-          o.appendChild(E('span', { class: 'pg-rn bs-pk-n' }, x.title));
-          o.appendChild(E('span', { class: 'pg-rk' }, x.group === 'recent' ? 'In this block' : isMain(x.lift) ? (x.variant === 'Competition' ? 'Competition' : 'Variant') : 'Accessory'));
-          o.addEventListener('mousedown', function (e) { e.preventDefault(); take(i); inp._commit('enter'); });
-          lb.appendChild(o);
-        });
-        lb.hidden = false; inp.setAttribute('aria-expanded', 'true');
-        place();
-      };
-      var take = function (i) {
-        var x = shown[i]; if (!x) return;
-        var typed = splitTyped(inp.value);
-        inp.value = x.title + (typed.rx ? ' ' + typed.rx : '');
-      };
-      inp.addEventListener('input', function () { act = 0; paintList(); });
-      inp.addEventListener('focus', paintList);
-      inp.addEventListener('blur', function () { lb.hidden = true; inp.setAttribute('aria-expanded', 'false'); });
-      inp._pick = function (dir) { if (lb.hidden || !shown.length) return false; act = (act + dir + shown.length) % shown.length; paintList(); return true; };
-      inp._take = function () { if (lb.hidden || !shown.length) return false; var typed = splitTyped(inp.value); if (normQ(typed.name) === normQ(shown[act].title)) return false; take(act); return true; };
-      box.replaceChild(inp, b);
-      document.body.appendChild(lb);
-      var onSc = function () { if (!lb.hidden && inp.isConnected) place(); };
-      window.addEventListener('scroll', onSc, true);
-      inp.focus();
-      var done = false;
-      var close = function () { if (done) return; done = true; window.removeEventListener('scroll', onSc, true); if (lb.isConnected) lb.remove(); if (inp.isConnected) box.replaceChild(b, inp); };
-      inp._commit = function (how) {
-        var v = inp.value.trim();
-        if (!v) { close(); return true; }
-        var typed = splitTyped(v), name = typed.name.replace(/\bpause\b/i, 'Paused').replace(/\bcg\b/i, 'Close Grip').replace(/\bclose-grip\b/i, 'Close Grip');
-        if (!name) { bgMsg('Start with the exercise: Squat 3x5 @8', true); return false; }
-        var me = typeof matchExercise === 'function' ? matchExercise(name) : { lift: 'other', variant: '', exerciseName: name };
-        name = titleOf(me) || name;   // "squat" → "Squat", as the library names it
-        var sets = [];
-        if (typed.rx) {
-          var rd = gridReadCell(typed.rx, aid, me.lift, prog);
-          if (rd.why) { inp.classList.add('is-bad'); bgMsg(rd.why, true); return false; }
-          sets = rd.sets;
-        }
-        var from = env.nowIdx >= 0 ? env.nowIdx : 0, ops = [], first = null;
-        for (var c = from; c < prog.weeks.length; c++) {
-          var D = prog.weeks[c].days[d.di];
+      var from = env.nowIdx >= 0 ? env.nowIdx : 0;
+      openPicker(b, { aid: aid, wi: from, di: d.di, dayName: d.name, onPick: function (me, sets) {
+        var name = titleOf(me) || me.exerciseName || 'Exercise';
+        var p0 = progOf(aid), ops = [], first = null;
+        for (var c = from; c < p0.weeks.length; c++) {
+          var D = p0.weeks[c].days[d.di];
           if (D && isRest(D)) continue;
           var ex = newExercise(me.lift, me.variant, me.exerciseName);
-          ex.sets = sets.map(function (s) { return Object.assign({}, s, { id: typeof uid === 'function' ? uid('set') : s.id }); });
+          ex.sets = sets.map(function (x) { return Object.assign({}, x, { id: typeof uid === 'function' ? uid('set') : x.id }); });
           var last = D && (D.exercises || []).length ? D.exercises[D.exercises.length - 1] : null;
           ops.push({ t: 'insertEx', wi: c, di: d.di, after: last ? last.id : null, ex: ex });
           if (first == null) first = c;
         }
-        done = true; window.removeEventListener("scroll", onSc, true); if (lb.isConnected) lb.remove();
         var res = runMany(ops, 'Add ' + name);
-        if (res.ok) {
-          if (S.bg && S.bg.flat) { var rows = S.bg.flat.filter(function (r) { return r.di === d.di; }), nr = rows[rows.length - 1];
-            if (nr) { S.bg.sel = { r: S.bg.flat.indexOf(nr), c: first, k: nr.key }; S.bg.anchor = S.bg.sel; }
-            }
-          say(name + ' added to ' + plural(ops.length, 'week') + (sets.length ? '' : ': type its sets in week ' + wn(prog, first) + ', then Fill right') + '. ' + undoKey() + ' undoes it');
-          // sets typed with the name ("Squat 3x5 @7"): the row is whole, so the box opens again for the next exercise
-          if (sets.length) { if (how === 'enter') setTimeout(function () { var nb = document.querySelector('.bg-addex-btn[data-k="bgadd|' + d.di + '"]'); if (nb && nb.isConnected) nb.click(); }, 0); return true; }
-          // the name alone: the cursor in the new row's Sets cell, in the week it went into first: type 3 Tab 5 Tab 7 Tab
+        if (!res.ok) return;
+        say(name + ' added to ' + plural(ops.length, 'week') + (sets.length ? '' : ': type its sets in week ' + wn(p0, first) + ', then Fill right') + '. ' + undoKey() + ' undoes it');
+        setTimeout(function () {
+          // sets typed with the name: the row is whole, so the picker opens again for the next one
+          if (sets.length) { var nb = S.root && S.root.querySelector('.bg-addex-btn[data-k="bgadd|' + d.di + '"]'); if (nb) nb.click(); return; }
+          // the name alone: the cursor in the new row's Sets cell, in the week it went into first
           var p2 = progOf(aid), nb2 = blockRows(p2.weeks), day2 = nb2.days.find(function (x) { return x.di === d.di; }), want = null;
           if (day2) day2.rows.forEach(function (rw) { if (rw.at[first] === (p2.weeks[first].days[d.di].exercises || []).length - 1) want = rw; });
           if (want) { var cell = S.root && S.root.querySelector('tr.bs-row[data-row="' + cssEsc(want.key) + '"] input.dp-cell[data-wk="' + first + '"][data-col="n"]'); if (cell) { cell.focus(); S.bsLast = cell.getAttribute('data-k'); } }
-        }
-        return true;
-      };
-      inp.addEventListener('keydown', function (e) {
-        e.stopPropagation();
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (inp._pick && inp._pick(e.key === 'ArrowDown' ? 1 : -1)) e.preventDefault(); }
-        else if (e.key === 'Tab' && !e.shiftKey) { if (inp._take && inp._take()) e.preventDefault(); }
-        else if (e.key === 'Enter') { e.preventDefault(); if (inp._take) inp._take(); inp._commit('enter'); }
-        else if (e.key === 'Escape') { e.preventDefault(); close(); }
-      });
-      inp.addEventListener('blur', function () { if (!done && !inp.value.trim()) close(); });
+        }, 0);
+      } });
     });
     box.appendChild(b);
     return box;
@@ -3744,11 +3752,18 @@
     document.body.appendChild(pop);
     var place = function () {
       if (!anchor.isConnected) return;
+      // 17 Dec: never over what opened it: the side with room; a tall one gets that room and scrolls inside
+      pop.style.maxHeight = '';
       var r = anchor.getBoundingClientRect(), mw = pop.offsetWidth, mh = pop.offsetHeight;
-      var up = r.bottom + 8 + mh > window.innerHeight - 8 && r.top - 8 - mh > 8;
+      var below = window.innerHeight - r.bottom - 16, above = r.top - 16;
+      var up = mh > below && above > below;
+      var room = up ? above : below;
+      if (mh > room) { pop.style.maxHeight = Math.max(140, room) + 'px'; mh = pop.offsetHeight; }
+      // inside the card it was opened from, 8 px in
+      var card = anchor.closest('#programArea') ? document.getElementById('programArea').getBoundingClientRect() : { left: 0, right: window.innerWidth };
       var left = o.alignRight ? r.right - mw : r.left;
-      pop.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, left)) + 'px';
-      pop.style.top = Math.max(8, up ? r.top - mh - 8 : Math.min(window.innerHeight - mh - 8, r.bottom + 8)) + 'px';
+      pop.style.left = Math.max(card.left + 8, Math.min(card.right - mw - 8, left)) + 'px';
+      pop.style.top = (up ? r.top - mh - 8 : r.bottom + 8) + 'px';
       pop.style.transformOrigin = (o.alignRight ? 'right ' : 'left ') + (up ? 'bottom' : 'top');
     };
     place();
@@ -3810,9 +3825,11 @@
       shown.forEach(function (x, k) {
         if (!q && x.group !== lastG) { lastG = x.group; list.appendChild(E('div', { class: 'dp-pick-grp', role: 'presentation' }, GROUP_WORD[x.group] || '')); }
         var opt = E('div', { class: 'dp-pick-opt' + (k === active ? ' is-on' : ''), role: 'option', id: uid0 + '-' + k, 'aria-selected': String(k === active) });
-        if (x.custom) { opt.appendChild(E('span', { class: 'dp-lt is-sm lift-acc', 'aria-hidden': 'true', html: IC.plus })); opt.appendChild(E('span', { class: 'dp-pick-t' }, 'Add “' + x.title + '”')); }
-        else { var lt = liftTile({ main: isMain(x.lift), lift: x.lift }); lt.classList.add('is-sm'); opt.appendChild(lt); opt.appendChild(E('span', { class: 'dp-pick-t' }, x.title)); }
+        // 17 Dec, one picker for the Block and the Week: the name (the three lifts in their colours), what it is on the right
+        if (x.custom) opt.appendChild(E('span', { class: 'dp-pick-t' }, 'Add “' + x.title + '”'));
+        else opt.appendChild(E('span', { class: 'dp-pick-t' + (isMain(x.lift) ? ' lift-' + x.lift : '') }, x.title));
         if (typed.rx && k === active) opt.appendChild(E('span', { class: 'dp-pick-rx' }, typed.rx));
+        opt.appendChild(E('span', { class: 'dp-pick-k' }, x.custom ? 'As you wrote it' : x.group === 'recent' ? 'In this block' : isMain(x.lift) ? (x.variant === 'Competition' ? 'Competition' : 'Variant') : 'Accessory'));
         opt.addEventListener('mousedown', function (e) { e.preventDefault(); });
         opt.addEventListener('click', function () { active = k; choose(); });
         opt.addEventListener('mousemove', function () { if (active !== k) { active = k; mark(); } });
@@ -3841,6 +3858,7 @@
         if (sets == null) { inp.classList.add('is-bad'); say(gridCellProblem(typed.rx, team ? null : ctx.aid, me.lift, team ? null : prog) || 'The sets need sets x reps, like 3x5 @8'); return; }
         if (!team) gridCheckSay(inp, typed.rx, ctx.aid, me.lift, prog);
       }
+      if (ctx.onPick) { close(false); ctx.onPick(me, sets); return; }
       var ex = newExercise(me.lift, me.variant, me.exerciseName);
       ex.sets = sets;
       var title = titleOf(ex);
@@ -4229,7 +4247,7 @@
         // What's to write says it in ink on the second line; everyone else's block is there in grey.
         if (x.s.text) main.appendChild(E('span', { class: 'dp-lstat' + (x.s.write ? ' is-write' : '') + (/draft$/i.test(x.s.text) ? ' is-draft' : '') }, x.s.text));
         // the narrow list says the team (or block) and the week; the full line is the row's tooltip
-        else main.appendChild(E('span', { class: 'dp-lline' }, String(x.s.line).replace(/^([^·]+?) · [^·]+? · (week .*|done)$/, '$1 · $2')));
+        else { var ll0 = E('span', { class: 'dp-lline' }); if (typeof dkFitParts === 'function') dkFitParts(ll0, String(x.s.line).replace(/^([^·]+?) · [^·]+? · (week .*|done)$/, '$1 · $2').split(' · ')); else ll0.textContent = x.s.line; main.appendChild(ll0); }
         row.appendChild(main);
         tip(row, x.s.line);
         row.setAttribute('aria-label', x.a.name + ', ' + x.s.line + (x.s.text ? ', ' + x.s.text : ''));
@@ -4281,27 +4299,22 @@
     who.appendChild(E('h1', { class: 'dp-name' }, a.name || 'Lifter'));
     var facts = E('div', { class: 'dp-sub dp-facts' });
     facts.appendChild(E('span', { class: 'dp-fact' }, 'No block yet'));
-    if (said.length) facts.appendChild(E('span', { class: 'dp-fact' }, 'Their intake: ' + said.join(' · ')));
     who.appendChild(facts);
     ha.appendChild(who);
     var act = E('div', { class: 'dp-tools dp-hact' });
     act.appendChild(navEl(aid));
-    var wb = dkBtn('Write a block', { primary: true, cls: 'dp-cta', onClick: function () { dkBlankBlock(aid); } });   // its words are the staging journey's
-    tip(wb, fn + '’s first block: four weeks, three days a week, nothing written yet');
+    // the crimson an empty block has: Send to them, waiting until something is written (start below)
+    var why = 'Nothing written yet: start ' + fn + '’s block below, then send it';
+    var wb = dkBtn('Send to ' + fn, { primary: true, cls: 'dp-cta', onClick: function () { say(why); } });
+    wb.setAttribute('aria-disabled', 'true');
+    tip(wb, why);
     act.appendChild(wb);
     ha.appendChild(act);
     h.appendChild(ha);
     area.appendChild(h);
-    var box = E('div', { class: 'dp-none' });
-    box.appendChild(E('p', { class: 'dk-page-sub dp-none-p' }, 'Write ' + fn + '’s block here week by week, start from a template, or bring one in from a photo or a spreadsheet.'));
-    var acts = E('div', { class: 'dp-none-acts' });
-    var me = typeof _dkCoachMeId === 'function' ? _dkCoachMeId() : null;
-    if ((Store.get().programTemplates || []).some(function (t) { return t.coachId === me; })) { var tb2 = dkBtn('From a template…', { cls: 'is-quiet dp-tool', onClick: function () { dkAssignTemplate([aid], tb2); } }); acts.appendChild(tb2); }
-    acts.appendChild(dkBtn('Bring one in…', { cls: 'is-quiet dp-tool', onClick: function () { openSheetImport(aid); } }));
-    if (typeof openGoalModal === 'function') acts.appendChild(dkBtn('Build from a goal', { cls: 'is-quiet dp-tool', onClick: function () { openGoalModal(aid); } }));
-    box.appendChild(acts);
-    if (typeof dsTeamOf === 'function' && dsTeamOf(aid)) box.appendChild(E('p', { class: 'dp-note-line' }, fn + ' is on ' + (dsTeamOf(aid).name || 'a team') + ': the team’s next push writes ' + fn + '’s first block.'));
-    if (typeof dkExample === 'function' && typeof dkExBlock === 'function') box.appendChild(dkExample('A block, as you write it', dkExBlock(false), 'is-fade'));
+    // 17 Dec: one empty state. No block yet reads as an empty block does: the same ways to start, the same words
+    var box = E('div', { class: 'dp-none bs-none' });
+    box.appendChild(bsStart(null, aid));
     area.appendChild(box);
     watchHead(h);
   }
@@ -4484,7 +4497,7 @@
     weeks.forEach(function (W) { (W.days || []).forEach(function (d) { (d.exercises || []).forEach(function (e) { sets += (e.sets || []).length; var x = titleOf(e); if (exn.indexOf(x) < 0) exn.push(x); }); }); });
     var dpw = daysAWeek(weeks[0]);
     var open = function () { _dk.pbMode = 'templates'; _dk.pbTpl = t.id; S.over = false; if (typeof deskGo === 'function') deskGo('programs'); };
-    return { kind: 'tpl', id: t.id, name: t.name || 'Template', reason: { text: exn.slice(0, 3).join(', ') + (exn.length > 3 ? ' and ' + (exn.length - 3) + ' more' : ''), tone: '' },
+    return { kind: 'tpl', id: t.id, name: t.name || 'Template', reason: { text: exn.slice(0, 2).join(', ') + (exn.length > 2 ? ' +' + (exn.length - 2) + ' more' : ''), tone: '' },   // cut at a whole exercise
       block: plural(weeks.length, 'week') + (dpw ? ' · ' + plural(dpw, 'day') + ' a week' : ''), blockLine: '', out: { text: plural(sets, 'set') + ' written', tone: '', key: 0 },
       act: lifters ? 'Assign to…' : 'Open', quiet: true, open: open,
       run: function () { if (lifters && typeof openApplyTemplate === 'function') openApplyTemplate(t); else open(); },

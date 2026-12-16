@@ -730,7 +730,7 @@ html.desk #programArea .dp-phead .dp-facts.is-going > .dp-fact { flex: 0 1 auto;
 
 /* ---------- the list, third pass: is next week written for everyone? One table, the Lifters row look ---------- */
 html.desk #programArea .po-list.is-wide { grid-template-columns: minmax(150px, 1.25fr) minmax(150px, 1.1fr) 84px 104px minmax(104px, .8fr) 168px; column-gap: var(--sp-4); }
-@container dkpb (max-width: 940px) { html.desk #programArea .po-list.is-wide { grid-template-columns: minmax(124px, 1.2fr) minmax(116px, 1fr) 60px 112px 92px 164px; column-gap: 12px; } }
+@container dkpb (max-width: 940px) { html.desk #programArea .po-list.is-wide { grid-template-columns: minmax(116px, 1.2fr) minmax(112px, 1fr) 76px 112px 88px 164px; column-gap: 12px; } }
 html.desk #programArea .po-list.is-wide .po-main { grid-column: 1 / 6; }
 html.desk #programArea .po-list.is-wide .po-cols > span:nth-child(3) { text-align: right; }
 html.desk #programArea .po-tw { font: 500 15px/1.3 var(--font-body); font-variant-numeric: tabular-nums; color: var(--text); text-align: right; white-space: nowrap; }
@@ -934,7 +934,6 @@ html.desk #programArea .bs-bar .bs-sug svg { width: 13px; height: 13px; }
 html.desk #programArea > .dk-pbhead .dk-tpl-how { margin-left: var(--sp-2); font: 500 14px/1 var(--font-body); color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--text-4); background: none; border: 0; cursor: pointer; white-space: nowrap; }
 @container dkpb (max-width: 1060px) { html.desk #programArea .bs-bar .bs-sug-w { display: none; } }
 /* 8. (sixth pass) the carry-on hint lives in the toolbar's status spot, never over cells; at 1000 it stays (one line) */
-@container dkpb (max-width: 1060px) { html.desk #programArea .dp-vtools .bs-pick.is-hint { display: block; } }
 html.desk #programArea .dp-vtools .bs-pick.is-hint { color: var(--text-2); }
 
 /* =====================================================================
@@ -982,7 +981,6 @@ html.desk .dp-week.is-sheet .dp-c-f.has-tags .dp-ftag { flex: 0 1 auto; min-widt
 html.desk:not([data-theme="light"]) .bs-pick-list { background: #161619; }
 html.desk[data-theme="light"] .bs-pick-list { background: #fff; }
 /* at 1000 px the carry-on line takes the strip's state words' room (the states stay in each week's tooltip) */
-@container dkpb (max-width: 1060px) { html.desk #programArea .dp-phead > .dp-head-b:has(.bs-pick.is-hint) .dp-wk-m { display: none; } }
 /* a strip with more weeks than room fades at its edge instead of cutting a word */
 html.desk #programArea .dp-phead > .dp-head-b > .dp-weeks.is-over { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent); }
 /* a head tool with its word (Preview at 1440) sizes to it; an icon alone is 36 square */
@@ -994,3 +992,58 @@ html.desk body.powa-app #programArea .bs-bar > .bs-help { box-shadow: none; bord
 @media (hover: hover) and (pointer: fine) { html.desk body.powa-app #programArea .bs-bar > :is(.bs-sug, .bs-help):hover { background: var(--dk-hover); color: var(--text); } }
 html.desk.pb-full body.powa-app #programArea .dp-phead > .dp-head-b > .dp-fsexit { box-shadow: inset 0 0 0 1px var(--line-2); border-radius: var(--r-ctl, 8px); padding: 0 12px; }
 html.desk #programArea .dp-phead > .dp-head-b > .dp-weeks :is(.dp-wks.is-over-l), html.desk #programArea .dp-phead > .dp-head-b > .dp-weeks.is-over-l { -webkit-mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(90deg, transparent, #000 28px, #000 calc(100% - 28px), transparent); }
+/* 17 Dec: after week 1's first line, Fill right and Progress light up once (no words repeating them) */
+html.desk body.powa-app #programArea .bs-bar > .bs-tool.is-cue { color: var(--dk-focus, #7da2ff); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dk-focus, #7da2ff) 55%, transparent); }
+html.desk #programArea .po-cols > span { white-space: nowrap; }
+/* 17 Dec: the sheet rests on week-group starts; the frozen column and the heads stay on the card's glass (what would
+   pass beneath them is hidden while it's there, desk-program.js bsClip), with one hairline and a soft shadow only while
+   scrolled */
+html.desk body.powa-app :is(#programArea, .bs-ro) .bs-scroll { scroll-snap-type: x mandatory; scroll-padding-left: var(--bs-frozen, 150px); }
+html.desk body.powa-app :is(#programArea, .bs-ro) .bs-t th.bs-wk { scroll-snap-align: start; }
+html.desk body.powa-app :is(#programArea, .bs-ro) .bs-scroll.is-sy .bs-t thead th, html.desk body.powa-app :is(#programArea, .bs-ro) .bs-scroll.is-sx .bs-t :is(th.bs-ex, th.bs-corner),
+html.desk[data-theme="light"] body.powa-app :is(#programArea, .bs-ro) .bs-scroll.is-sy .bs-t thead th, html.desk[data-theme="light"] body.powa-app :is(#programArea, .bs-ro) .bs-scroll.is-sx .bs-t :is(th.bs-ex, th.bs-corner) { background: transparent; }
+html.desk body.powa-app :is(#programArea, .bs-ro) .bs-scroll.is-sx .bs-t :is(th.bs-ex, th.bs-corner) { box-shadow: inset 0 -1px 0 var(--line), inset -1px 0 0 var(--line-2), 6px 0 10px -8px rgba(0, 0, 0, .55); }
+html.desk[data-theme="light"] body.powa-app :is(#programArea, .bs-ro) .bs-scroll.is-sx .bs-t :is(th.bs-ex, th.bs-corner) { box-shadow: inset 0 -1px 0 var(--line), inset -1px 0 0 var(--line-2), 6px 0 10px -8px rgba(11, 11, 13, .18); }
+/* 7. one exercise picker (Block and Week): the name in its lift's colour, what it is on the right */
+html.desk .dp-picker .dp-pick-k { flex: none; font: 500 13px/1 var(--font-body); color: var(--text-3); white-space: nowrap; }
+html.desk .dp-picker .dp-pick-t.lift-squat { color: var(--dk-sq, #38c6ff); } html.desk .dp-picker .dp-pick-t.lift-bench { color: var(--dk-bp, #a98bff); } html.desk .dp-picker .dp-pick-t.lift-deadlift { color: var(--dk-dl, #ffbf3c); }
+html.desk[data-theme="light"] .dp-picker .dp-pick-t.lift-squat { color: #0a6f9a; } html.desk[data-theme="light"] .dp-picker .dp-pick-t.lift-bench { color: #5b3fc4; } html.desk[data-theme="light"] .dp-picker .dp-pick-t.lift-deadlift { color: #8a5a00; }
+html.desk .dp-pop.dp-picker { display: flex; flex-direction: column; }
+html.desk .dp-pop.dp-picker .dp-pick-list { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+/* 8. one toolbar form in the Block and the Week: words for the tools (they fit at 1000 px), undo and redo as icons
+   after a divider, 4 apart, all 32 tall */
+html.desk body.powa-app #programArea .dp-tools.dp-rebuild, html.desk body.powa-app #programArea .bs-bar { gap: 4px; }
+html.desk body.powa-app #programArea .dp-vtools .dp-rebuild .dp-tool:not(.dp-undo):not(.dp-redo) { width: auto; min-width: 0; padding: 0 8px; justify-content: center; }
+html.desk body.powa-app #programArea .dp-vtools .dp-rebuild .dp-tool:not(.dp-undo):not(.dp-redo) > svg:first-child { display: none; }
+html.desk body.powa-app #programArea .dp-vtools .dp-rebuild .dp-tool:not(.dp-undo):not(.dp-redo) .dp-tool-l { display: none; }
+html.desk body.powa-app #programArea .dp-vtools .dp-rebuild .dp-tool:not(.dp-undo):not(.dp-redo) :is(.dp-tool-s, .dp-tool-caret) { display: inline; }
+html.desk body.powa-app #programArea .dp-vtools :is(.dp-rebuild .dp-tool:not(.dp-undo):not(.dp-redo), .bs-bar .bs-tool) { height: 32px; font: 500 14px/32px var(--font-body); border-radius: var(--r-ctl, 8px); }
+html.desk body.powa-app #programArea .dp-vtools .bs-bar :is(.dp-undo, .dp-redo), html.desk body.powa-app #programArea .dp-vtools .dp-rebuild :is(.dp-undo, .dp-redo) { width: 32px; height: 32px; padding: 0; }
+html.desk body.powa-app #programArea .dp-vtools .bs-bar .dp-tools-sep { width: 1px; height: 18px; background: var(--line-2); flex: none; }
+/* at 1000 px the weeks keep every tab: the "?" steps aside (its words are in ⋯ › More for the block, and each tool's
+   tooltip has its key), the switch is narrower */
+@container dkpb (max-width: 1060px) {
+  html.desk body.powa-app #programArea .dp-vtools .bs-help { display: none; }
+  html.desk #programArea .dp-phead > .dp-head-b > .dp-vseg .dk-seg-btn { padding: 0 10px; }
+  html.desk #programArea .dp-phead > .dp-head-b { column-gap: 8px; gap: 8px; }
+}
+@container dkpb (max-width: 1060px) { html.desk #programArea .dp-vtools .bs-sug-w { display: none; } }
+html.desk body.powa-app #programArea .dp-vtools .dp-rebuild > .bs-sug { height: 32px; padding: 0 10px; box-shadow: none; background: none; color: var(--dk-focus, #7da2ff); font: 600 13px/32px var(--font-body); border-radius: var(--r-ctl, 8px); }
+html.desk #programArea .dp-vtools .dp-rebuild > .bs-sug svg { width: 13px; height: 13px; }
+/* 11. every dialog on the laptop fits the window (16 px clear at top and bottom): its body scrolls, its title and its
+   actions stay in view */
+html.desk .ui-sheet-veil > .ui-sheet, html.desk .dk-modal, html.desk .modal-backdrop > .modal { max-height: calc(100vh - 32px) !important; overflow-y: auto; overscroll-behavior: contain; }
+html.desk .ui-sheet-veil { align-items: center; }
+html.desk .ui-sheet-veil > .ui-sheet > .ui-sheet-h, html.desk .dk-modal > .dk-modal-title, html.desk .modal-backdrop > .modal > h3 { position: sticky; top: calc(-1 * var(--dlg-pt, 20px)); z-index: 3; margin-top: calc(-1 * var(--dlg-pt, 20px)); padding-top: var(--dlg-pt, 20px); padding-bottom: 8px; background: inherit; }
+html.desk .ui-sheet-veil > .ui-sheet > :is(.imp-acts, .ui-sheet-acts, .ui-sheet-actions), html.desk .dk-modal > .dk-modal-actions { position: sticky; bottom: calc(-1 * var(--dlg-pb, 20px)); z-index: 3; margin-bottom: calc(-1 * var(--dlg-pb, 20px)); padding-top: 12px; padding-bottom: var(--dlg-pb, 20px); background: inherit; }
+html.desk .ui-sheet-veil > .ui-sheet { --dlg-pt: 24px; --dlg-pb: 24px; }
+html.desk .ui-sheet-veil > .ui-sheet.imp-sheet > .imp-acts { display: flex; flex-direction: row-reverse; justify-content: flex-start; gap: 8px; }
+html.desk .ui-sheet-veil > .ui-sheet.imp-sheet > .imp-acts > .btn { width: auto; flex: none; height: 40px; padding: 0 16px; margin: 0; }
+html.desk .dk-modal { --dlg-pt: var(--s-5, 24px); --dlg-pb: var(--s-5, 24px); }
+html.desk .dk-veil { padding-top: 16px; padding-bottom: 16px; }
+html.desk .dk-menu.is-scroll:not(.is-end) { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 32px), transparent); }
+/* 15. the crimson's short form on a narrow head */
+html.desk #programArea .dp-cta .dp-cta-s { display: none; }
+@container dkpb (max-width: 1060px) { html.desk #programArea .dp-cta:has(.dp-cta-s) .dp-cta-l { display: none; } html.desk #programArea .dp-cta .dp-cta-s { display: inline; } }
+/* 16. Week notes: the notes column takes the room left; a long note shows whole on hover */
+html.desk #programArea .dp-week.is-sheet { --sc-lift: minmax(190px, 1fr); --sc-f: minmax(120px, 2fr); }

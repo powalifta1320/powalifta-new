@@ -1044,9 +1044,17 @@ function dkPopMenu(anchor, items, opts) {
   var below = window.innerHeight - r.bottom - 14, aboveRoom = r.top - 14;
   var up = mh > below ? (opts.above || aboveRoom > below) : !!opts.above && mh <= aboveRoom;
   var room = up ? aboveRoom : below;
-  if (mh > room) { m.style.maxHeight = Math.max(120, room) + 'px'; m.style.overflowY = 'auto'; mh = m.offsetHeight; }
+  if (mh > room) {
+    m.style.maxHeight = Math.max(120, room) + 'px'; m.style.overflowY = 'auto'; mh = m.offsetHeight;
+    // a long menu says it scrolls: its bottom edge fades until the end is reached
+    m.classList.add('is-scroll');
+    m.addEventListener('scroll', function () { m.classList.toggle('is-end', m.scrollTop + m.clientHeight >= m.scrollHeight - 2); }, { passive: true });
+  }
+  // a menu opened from a card stays inside it, 8 px in
+  var cardEl = anchor.closest && anchor.closest('#programArea, .dk-card, .dk-main-card');
+  var cb = cardEl ? cardEl.getBoundingClientRect() : { left: 0, right: window.innerWidth };
   var top = up ? r.top - mh - 6 : r.bottom + 6;
-  m.style.left = Math.max(8, Math.min(window.innerWidth - mw - 8, left)) + 'px';
+  m.style.left = Math.max(Math.max(8, cb.left + 8), Math.min(Math.min(window.innerWidth, cb.right) - mw - 8, left)) + 'px';
   m.style.top = top + 'px';
   m.style.transformOrigin = (opts.alignRight ? 'right ' : 'left ') + (up ? 'bottom' : 'top');
   anchor.setAttribute('aria-expanded', 'true');
@@ -6559,3 +6567,24 @@ function dkSeedHealth(S, id, daysAgo, k, state) {
     hd.push({ athleteId: id, day: daysAgo(i), rhr: Math.round(rhr0 + n1 * 2.2 + (low ? 9 : 0)), hrv: Math.round(hrv0 + n2 * 6 - n1 * 2 - (low ? 18 : 0)), sleepMin: Math.round(435 + n3 * 38 + (i % 7 === 5 ? 35 : 0) - (low ? 70 : 0)) });
   }
 }
+
+// 17 Dec: a line of parts ("Strength · week 2 of 4 · Autumn Classic in 34 days") that never ends mid-word: the parts
+// that don't fit are dropped whole from the end (the whole line is the tooltip). node: an empty element; parts: strings.
+var _dkFitNodes = [];
+function dkFitParts(node, parts) {
+  parts = (parts || []).filter(Boolean);
+  node.textContent = '';
+  parts.forEach(function (t, i) { var s = document.createElement('span'); s.className = 'dk-part'; s.textContent = (i ? ' · ' : '') + t; node.appendChild(s); });
+  node.style.textOverflow = 'clip';
+  if (parts.length > 1) dkTip(node, parts.join(' · '));
+  if (_dkFitNodes.indexOf(node) < 0) _dkFitNodes.push(node);
+  requestAnimationFrame(function () { dkFitNow(node); });
+  return node;
+}
+function dkFitNow(node) {
+  if (!node.isConnected) return;
+  var ps = [].slice.call(node.querySelectorAll('.dk-part'));
+  ps.forEach(function (p) { p.hidden = false; });
+  for (var i = ps.length - 1; i > 0 && node.scrollWidth > node.clientWidth + 1; i--) ps[i].hidden = true;
+}
+if (typeof window !== 'undefined') window.addEventListener('resize', function () { _dkFitNodes = _dkFitNodes.filter(function (n) { return n.isConnected; }); _dkFitNodes.forEach(dkFitNow); });

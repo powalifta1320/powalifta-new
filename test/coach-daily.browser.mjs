@@ -66,7 +66,7 @@ const hannah = (p) => p.evaluate(() => { const a = Store.get().athletes.find(x =
   const p = await page('coach.html?demo=1#programs');
   await click(p, 'button.po-card', 'Hannah Berg');
   await click(p, 'button', 'From a template');
-  await click(p, '#applyTplModal button', 'Apply template', 900);
+  await click(p, '.dk-menu [role="menuitem"]', '8-Week Strength Block', 900);   // 17 Dec: from her empty block, straight to her review
   const rev = await p.evaluate(() => { const m = document.querySelector('.tf-modal'); return m ? m.innerText : ''; });
   ok('C01 the review opens before anything is saved', /for Hannah/.test(rev) && /Send to Hannah/.test(rev), rev.slice(0, 80));
   ok('C01 nothing saved for Hannah while the coach reads it', (await hannah(p)) === null);
@@ -233,10 +233,11 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   const p = await page('coach.html?demo=1#programs');
   await click(p, 'button.po-card', 'Hannah Berg');
   await click(p, 'button', 'From a template', 700);
-  const c09 = await p.evaluate(() => { const first = document.querySelector('#applyTplList .cohort-row'); return first ? first.innerText.replace(/\n/g, '/') + ' checked=' + first.querySelector('input').checked : ''; });
-  ok('C09 opened from Hannah: she is first in the list and ticked', /^Hannah Berg/.test(c09) && /checked=true/.test(c09), c09);
+  await click(p, '.dk-menu [role="menuitem"]', '8-Week Strength Block', 900);
+  const c09 = await p.evaluate(() => ({ list: !!document.querySelector('.ds-pick-list, #applyTplModal.open'), rev: (document.querySelector('.tf-modal') || {}).innerText || '' }));
+  ok('C09 opened from Hannah: straight to her review, no list of lifters to pick from', !c09.list && /for Hannah/.test(c09.rev), JSON.stringify(c09).slice(0, 160));
   await shot(p, 'c09-after-apply-pick-1440');
-  await p.evaluate(() => closeModal('applyTplModal')); await p.waitForTimeout(200);
+  await p.evaluate(() => { const b = [...document.querySelectorAll('.dk-modal-actions button')].find(x => /Cancel/.test(x.innerText)); if (b) b.click(); }); await p.waitForTimeout(300);
   await click(p, 'button', 'Build from a goal', 700);
   const c10 = await p.evaluate(() => ['squat', 'bench', 'deadlift'].map(l => (document.getElementById('goalNow-' + l) || {}).value).join(','));
   ok('C10 Build from a goal starts from the maxes the header shows (91, 55, 114)', c10 === '91,55,114', c10);
@@ -312,7 +313,7 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   const p = await page('coach.html?demo=1#programs');
   await click(p, 'button.po-card', 'Hannah Berg');
   await click(p, 'button', 'From a template');
-  await click(p, '#applyTplModal button', 'Apply template', 900);
+  await click(p, '.dk-menu [role="menuitem"]', '8-Week Strength Block', 900);   // 17 Dec: from her empty block, straight to her review
   // D26 (13 Dec 2026): the lifter's next training day from their intake, else the coming Monday (nextTrainingDayISO).
   const want = await p.evaluate(() => { const a = Store.get().athletes.find(x => /Hannah/.test(x.name)); return nextTrainingDayISO(lifterTrainingDays(a.id), todayISO()); });
   const val = await p.evaluate(() => { const i = document.querySelector('.tf-modal .tf-start-in'); return i ? i.value : null; });
@@ -392,7 +393,7 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   ok('F9 a stale copy had none; read fresh, the review has her maxes', !(r.stale.squat > 0) && r.fresh.squat > 0 && r.fresh.bench > 0 && r.fresh.deadlift > 0, JSON.stringify(r));
   await click(p, 'button.po-card', 'Hannah Berg');
   await click(p, 'button', 'From a template');
-  await click(p, '#applyTplModal button', 'Apply template', 900);
+  await click(p, '.dk-menu [role="menuitem"]', '8-Week Strength Block', 900);   // 17 Dec: from her empty block, straight to her review
   const rev = await p.evaluate(() => (document.querySelector('.tf-modal') || {}).innerText || '');
   ok('F9 the review names her maxes', /Hannah's maxes: Squat \d/.test(rev) && !/No maxes for Hannah/.test(rev), (rev.match(/Hannah's maxes[^\n]*/) || [''])[0]);
   ok('F9 no page errors', !p.errs.length, p.errs.join(' | '));

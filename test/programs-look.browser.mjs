@@ -214,12 +214,16 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   ok('builder: + adds a week', await p.evaluate(() => Store.get().programs.find(x => x.athleteId === 'demo-a1').weeks.length) === n0 + 1);
   // ⋯
   await p.click('#programArea .dp-hact .dp-more'); await p.waitForTimeout(300);
-  const menu = await p.evaluate(() => [...document.querySelectorAll('.dk-menu [role="menuitem"], .dk-menu button')].map(x => x.innerText.trim()).join(' | '));
+  const menu1 = await p.evaluate(() => [...document.querySelectorAll('.dk-menu [role="menuitem"], .dk-menu button')].map(x => x.innerText.trim()));
+  ok('builder ⋯: ten things at most, the rest under More for the block', menu1.length <= 10 && menu1.some(x => /More for the block/.test(x)), menu1.join(' | '));
+  await p.click('.dk-menu :text("More for the block")'); await p.waitForTimeout(300);
+  const menu = menu1.concat(await p.evaluate(() => [...document.querySelectorAll('.dk-menu [role="menuitem"], .dk-menu button')].map(x => x.innerText.trim()))).join(' | ');
   for (const w of ['Add a training day', 'Add a rest day', 'Print week', 'Maxes for % sets', 'Set fields', 'Rename the block', 'Save as a template', 'Replace with an imported block', 'Show the top sets', 'Start from a template']) ok('builder ⋯: ' + w, menu.includes(w), w);
   ok('builder ⋯: the team (open it, or make it one)', /Open .*team|Make it a team program/i.test(menu));
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   // the top sets, on request (the old "The block" table)
   await p.click('#programArea .dp-hact .dp-more'); await p.waitForTimeout(300);
+  await p.click('.dk-menu :text("More for the block")'); await p.waitForTimeout(300);
   await p.click('.dk-menu :text("Show the top sets")'); await p.waitForTimeout(400);
   ok('builder: Show the top sets brings the block\'s table back', await p.evaluate(() => !!document.querySelector('#programArea .dp-bsum .dp-bs-tab')));
   await p.click('#programArea .dp-bs-hide'); await p.waitForTimeout(300);
