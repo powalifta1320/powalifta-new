@@ -4226,7 +4226,7 @@
         box.appendChild(row);
       });
     };
-    group('To write', R.write);
+    group('Needs you', R.write);
     group(R.write.length ? 'Everyone else' : 'Lifters', R.rest);
     // nobody yet: what this list holds once lifters join (desk.js, faded and labelled Example)
     if (!R.write.length && !R.rest.length && !q && typeof dkExPbRows === 'function') box.appendChild(dkExPbRows());
