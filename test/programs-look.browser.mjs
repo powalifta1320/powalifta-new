@@ -405,7 +405,7 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   ok('place: Teams then Lifters comes back to the same lifter, view and week', a1.s === 'programs' && a1.ed && a1.aid === 'demo-a1' && a1.wi === a0.wi && a1.view === 'progress', JSON.stringify([a0, a1]));
   await p.click('#dkPbList .pg-sw-b[data-sec="templates"]'); await p.waitForTimeout(500);
   const t1 = await here();
-  ok('switch: Templates shows the templates', t1.over && /tab=templates/.test(t1.hash), JSON.stringify(t1));
+  ok('switch: Templates shows the templates', t1.over && /section=templates/.test(t1.hash), JSON.stringify(t1));
   await p.click('#programArea .pg-sw-b[data-sec="lifters"]'); await p.waitForTimeout(500);
   const a2 = await here();
   ok('place: Templates then Lifters comes back to the lifter', a2.ed && a2.aid === 'demo-a1' && a2.wi === a0.wi, JSON.stringify(a2));

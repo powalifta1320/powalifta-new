@@ -4700,7 +4700,10 @@ function deskBuilderBody(prog, aid, view) {
   catch (e) { _dk.wpBroken = true; console.error('desk-program body', e); return dkPbBrokenEl(e); }
 }
 // A block nobody edits here (a template, a past block): the same weeks and cards, read-only.
-function dkBlockView(prog, aid) {
+function dkBlockView(prog, aid, o) {
+  // 16 Dec: a template or a past block reads as the Block sheet, read-only (one value a cell, a group a week): the old
+  // paragraph grid is gone everywhere
+  if (window.DeskProgram && DeskProgram.readSheet) return DeskProgram.readSheet(prog, aid, o);
   var box = el('div', { class: 'dk-bxv is-ro' });
   box._o = { aid: aid || null, view: 'sessions', ro: true, prog: prog, wi: 0 };
   dkBxFill(box);
@@ -5370,7 +5373,7 @@ function dkPaintTemplate() {
   head.appendChild(del);
   head.appendChild(dkBtn('Assign to…', { primary: true, onClick: function () { openApplyTemplate(tpl); } }));
   area.appendChild(head);
-  area.appendChild(dkBlockView({ id: tpl.id, name: tpl.name, weeks: weeks }, null));
+  area.appendChild(dkBlockView({ id: tpl.id, name: tpl.name, weeks: weeks }, null, { fill: true }));
 }
 
 // =====================================================================

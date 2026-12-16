@@ -2759,15 +2759,16 @@
     var D = (ms[c].days || []).find(function (d) { return d.idx === row.di; });
     return D ? D.exercises.find(function (x) { return x.idx === row.at[c]; }) || null : null;
   }
-  function bsSheet(prog, aid, env) {
+  function bsSheet(prog, aid, env, o) {
+    o = o || {}; var ro = !!o.ro;
     var weeks = prog.weeks, br = blockRows(weeks), n = weeks.length;
     var ms = weeks.map(function (W, c) { return model(weeks, c, env); });
     var showL = bsLiftedOn(), trained = weeks.map(function (W) { return weekSets(W).some(isLogged); });
     var withL = function (c) { return showL && trained[c]; };
-    S.bsCols = []; weeks.forEach(function (W, c) { BS_F.forEach(function (f) { S.bsCols.push(f + '@' + c); }); });
+    if (!ro) { S.bsCols = []; weeks.forEach(function (W, c) { BS_F.forEach(function (f) { S.bsCols.push(f + '@' + c); }); }); }
     var sm = stripModel(weeks, { today: env.today, starts: env.starts, nowIdx: env.nowIdx });
-    var wrap = E('div', { class: 'bs' + (showL ? ' has-lifted' : '') });
-    wrap.appendChild(bsBar(prog, aid, showL, trained.some(Boolean)));
+    var wrap = E('div', { class: 'bs' + (showL ? ' has-lifted' : '') + (ro ? ' is-ro' : '') });
+    if (!ro) wrap.appendChild(bsBar(prog, aid, showL, trained.some(Boolean)));
     var scroll = E('div', { class: 'bs-scroll' });
     var t = E('table', { class: 'bs-t', role: 'grid', 'aria-label': (prog.name || 'The block') + ': every week, line by line' });
     var cg = E('colgroup');
@@ -2784,7 +2785,8 @@
       var th = E('th', { class: 'bs-wk' + (tl.now ? ' is-now' : '') + (c === S.wi ? ' is-on' : ''), colspan: String(span), scope: 'colgroup', 'data-c': String(c) });
       var b = E('button', { type: 'button', class: 'bs-wk-n' }, 'Week ' + tl.n);
       tip(b, 'Week ' + tl.n + ', day by day');
-      b.addEventListener('click', function () { if (!commitOpen()) return; setWeek(prog, c); deskSetPbView('sessions'); loadProgram(); });
+      if (!ro) b.addEventListener('click', function () { if (!commitOpen()) return; setWeek(prog, c); deskSetPbView('sessions'); loadProgram(); });
+      else b.disabled = true;
       th.appendChild(b);
       var st = tl.draft ? 'Draft' : tl.now ? 'Now' : '';
       if (tl.start) th.appendChild(E('span', { class: 'bs-wk-d' }, fmtMd(tl.start)));
@@ -2797,7 +2799,7 @@
     var addB = E('button', { type: 'button', class: 'bs-addwk-btn', 'aria-label': 'Add a week', html: IC.plus });
     tip(addB, 'Add a week, written from the last one');
     addB.addEventListener('click', function () { if (commitOpen()) addWeek(aid, true); });
-    addTh.appendChild(addB);
+    if (!ro) addTh.appendChild(addB);
     h1.appendChild(addTh);
     total += 1;
     t.appendChild(E('thead', {}, h1, h2));
@@ -2807,13 +2809,13 @@
       var dh = E('th', { colspan: String(total), scope: 'rowgroup' });
       var di = E('div', { class: 'bs-day-in' });
       di.appendChild(E('span', { class: 'bs-day-n' }, d.rest ? 'Rest' : d.name));
-      if (!d.rest) di.appendChild(bgAddEx(prog, aid, d, env));
+      if (!d.rest && !ro) di.appendChild(bgAddEx(prog, aid, d, env));
       else di.appendChild(E('span', { class: 'bs-day-r' }, 'No training. Recovery is part of the plan.'));
       dh.appendChild(di); dr.appendChild(dh); tb.appendChild(dr);
       d.rows.forEach(function (row) {
         var nL = 1;
         weeks.forEach(function (W, c) { var X = bsX(ms, c, row); if (X) nL = Math.max(nL, X.lines.length); });
-        for (var li = 0; li < nL; li++) tb.appendChild(bsRow(prog, aid, env, ms, row, li, nL, withL));
+        for (var li = 0; li < nL; li++) tb.appendChild(bsRow(prog, aid, env, ms, row, li, nL, withL, ro));
       });
     });
     var fr = E('tr', { class: 'bs-day bs-foot' }), fh = E('th', { colspan: String(total), scope: 'row' }), fi = E('div', { class: 'bs-day-in' });
@@ -2826,11 +2828,12 @@
       var res = runMany(ops, 'Add day ' + nd);
       if (res.ok) say('Day ' + nd + ' added to ' + plural(res.n, 'week') + '. ' + undoKey() + ' undoes it');
     });
-    fi.appendChild(addD); fh.appendChild(fi); fr.appendChild(fh); tb.appendChild(fr);
+    fi.appendChild(addD); fh.appendChild(fi); fr.appendChild(fh); if (!ro) tb.appendChild(fr);
     t.appendChild(tb);
     scroll.appendChild(t);
     scroll.addEventListener('scroll', function () { scroll.classList.toggle('is-sx', scroll.scrollLeft > 0); scroll.classList.toggle('is-sy', scroll.scrollTop > 0); }, { passive: true });
     wrap.appendChild(scroll);
+    if (ro) { if (o.fill) setTimeout(function () { bsFitIn(scroll); }, 0); return wrap; }
     wrap.appendChild(E('p', { class: 'bs-hint' }, 'One value a cell, as in a sheet: ↑ ↓ ← → move, type to write, Enter saves, Shift picks a range, ' + (mac() ? '⌘' : 'Ctrl ') + 'R fills right, paste from Sheets.'));
     // a whole sheet pasted (its week heads or exercise names): Bring a block in reads it first, as the old grid did
     t.addEventListener('paste', function (e) {
@@ -2846,7 +2849,7 @@
     setTimeout(function () { bsFit(); bsShowWeek(S.wi); }, 0);
     return wrap;
   }
-  function bsRow(prog, aid, env, ms, row, li, nL, withL) {
+  function bsRow(prog, aid, env, ms, row, li, nL, withL, ro) {
     var tr = E('tr', { class: 'bs-row' + (li === 0 ? ' is-first' : '') + (li === nL - 1 ? ' is-last' : ''), 'data-row': row.key, 'data-li': String(li) });
     var main = isMain(row.lift);
     var th = E('th', { class: 'bs-ex lift-' + (main ? row.lift : 'acc'), scope: 'row' });
@@ -2863,7 +2866,8 @@
       var X = bsX(ms, c, row), ln = X && X.lines[li];
       var D = (ms[c].days || []).find(function (d) { return d.idx === row.di; });
       if (D) D.weekN = wn(prog, c);
-      if (ln) bsCells(tr, prog, aid, env, X, ln, D, c);
+      if (ln) bsCells(tr, prog, aid, env, X, ln, D, c, ro);
+      else if (ro) BS_F.forEach(function (f) { tr.appendChild(E('td', { class: 'bs-c c-' + f + ' is-missing is-ro' })); });
       else bsMissing(tr, prog, aid, env, row, li, c, X);
       if (withL(c)) {
         var v = ln ? verdictOf(ln.lifted, ln.g) : null;
@@ -2881,15 +2885,15 @@
     tr.appendChild(E('td', { class: 'bs-pad', 'aria-hidden': 'true' }));
     return tr;
   }
-  function bsCells(tr, prog, aid, env, x, ln, d, c) {
+  function bsCells(tr, prog, aid, env, x, ln, d, c, ro) {
     var kp = 'bs' + c;
-    var base = function (col, label) { return { key: kp + ':' + x.key + ':' + ln.sid + ':' + ln.idx + ':' + col, label: x.title + (ln.role ? ', ' + ln.role : '') + ', ' + label + ', week ' + d.weekN, x: x, ln: ln, lock: ln.lock }; };
+    var base = function (col, label) { return { key: (ro ? 'ro' : kp) + ':' + x.key + ':' + ln.sid + ':' + ln.idx + ':' + col, label: x.title + (ln.role ? ', ' + ln.role : '') + ', ' + label + ', week ' + d.weekN, x: x, ln: ln, lock: ln.lock || ro }; };
     var put = function (col, inp, extra) {
       inp.setAttribute('data-wk', String(c));
       var td = E('td', { class: 'bs-c c-' + col + (ln.lock ? ' is-lock' : '') + (extra || '') });
       td.appendChild(inp);
       tr.appendChild(td);
-      wireLine(inp, aid, c, d, x, ln);
+      if (!ro) wireLine(inp, aid, c, d, x, ln);
       return td;
     };
     put('n', cellIn('n', ln.sets, base('n', 'sets')));
@@ -2905,7 +2909,7 @@
       var nb = E('button', { type: 'button', class: 'bs-note', tabindex: '-1', 'aria-label': 'Notes: ' + tags.join(', ') + '. Open week ' + d.weekN });
       tip(nb, tags.join(' · ') + ' · click to open week ' + d.weekN);
       nb.addEventListener('mousedown', function (e) { e.preventDefault(); });
-      nb.addEventListener('click', function () { if (!commitOpen()) return; setWeek(prog, c); deskSetPbView('sessions'); loadProgram(); focusExercise(c, d.idx, x.idx); });
+      if (!ro) nb.addEventListener('click', function () { if (!commitOpen()) return; setWeek(prog, c); deskSetPbView('sessions'); loadProgram(); focusExercise(c, d.idx, x.idx); });
       ltd.appendChild(nb);
       ltd.classList.add('has-note');
     }
@@ -3112,6 +3116,19 @@
     wkWrite(list, 'Deload', 'Deloaded');
   }
   // The sheet fills the window under what's above it; its own scroll keeps the heads and the names in view.
+  // A read-only sheet (a template, a past block) filling the window under it, scrolling inside itself.
+  function bsFitIn(sc) {
+    if (!sc || !sc.isConnected) return;
+    var area = sc.closest('#programArea') || document.getElementById('programArea');
+    var bottom = area && area.contains(sc) ? area.getBoundingClientRect().bottom : window.innerHeight;
+    sc.style.maxHeight = Math.max(240, Math.round(bottom - sc.getBoundingClientRect().top - 12)) + 'px';
+  }
+  function readSheet(prog, aid, o) {
+    var env = envFor(prog, aid);
+    var box = E('div', { class: 'bs-ro' });
+    box.appendChild(bsSheet(prog, aid, env, Object.assign({ ro: true }, o || {})));
+    return box;
+  }
   function bsFit() {
     var sc = S.root && S.root.isConnected ? S.root.querySelector('.bs-scroll') : null, area = document.getElementById('programArea');
     if (!sc || !area) return;
@@ -4650,7 +4667,7 @@
      Programs has two sections of its own, Lifters and Templates (Teams is its own screen), each with a list and an editor.
      Each keeps its place (what was open, the scroll) while you're in the other, on Teams, or on another screen; the rail's
      Programs, pressed on Programs, and ‹ Programs go to the list. The address says the place (#programs, #programs?lifter=
-     ID, #programs?tab=templates, #programs?tpl=ID), so back and forward follow it.
+     ID, #programs?section=templates, #programs?tpl=ID), so back and forward follow it.
      ==================================================================================================== */
   S.places = {};
   function selEl() { return document.getElementById('progAthlete'); }
@@ -4682,8 +4699,8 @@
   }
   function hashQ() {
     if (typeof _dk === 'undefined') return '';
-    if (_dk.pbMode === 'templates') return _dk.pbTpl ? '?tpl=' + encodeURIComponent(_dk.pbTpl) : '?tab=templates';
-    if (S.over || S.over === null) return S.overTab === 'templates' ? '?tab=templates' : '';
+    if (_dk.pbMode === 'templates') return _dk.pbTpl ? '?tpl=' + encodeURIComponent(_dk.pbTpl) : '?section=templates';
+    if (S.over || S.over === null) return S.overTab === 'templates' ? '?section=templates' : '';
     var sel = selEl();
     return sel && sel.value ? '?lifter=' + encodeURIComponent(sel.value) : '';
   }
@@ -4695,7 +4712,7 @@
     if (opts.route) {
       var q = opts.route, aid = q.lifter ? decodeURIComponent(q.lifter) : '';
       if (q.tpl) { _dk.pbMode = 'templates'; _dk.pbTpl = decodeURIComponent(q.tpl); S.over = false; }
-      else if (q.tab === 'templates') { _dk.pbMode = 'athletes'; S.over = true; S.overTab = 'templates'; }
+      else if (q.section === 'templates') { _dk.pbMode = 'athletes'; S.over = true; S.overTab = 'templates'; }
       else if (aid) { _dk.pbMode = 'athletes'; S.overTab = 'lifters'; S.over = false; S.keepEditor = true; var sel = selEl(); if (sel) { if (!hasAid(aid)) sel.appendChild(E('option', { value: aid }, aid)); sel.value = aid; } }
       else { _dk.pbMode = 'athletes'; S.over = true; S.overTab = 'lifters'; }
       S.routed = true;
@@ -4849,7 +4866,7 @@
     // the desk
     head: head, body: body, empty: empty, paintList: paintList, paintRows: paintRows, order: order, step: step, openLifter: openLifter,
     overview: overview, forLifter: forLifter, backToOverview: backToOverview, refocus: refocus,
-    leave: leave, enter: enter, entered: entered, toList: toList, go: go, hashQ: hashQ, switchEl: switchEl, findEl: findEl, findItems: findItems, curSec: curSec,
+    readSheet: readSheet, leave: leave, enter: enter, entered: entered, toList: toList, go: go, hashQ: hashQ, switchEl: switchEl, findEl: findEl, findItems: findItems, curSec: curSec,
     focusExercise: focusExercise, repaintHead: repaintHead, publishWeek: publishWeek, writeWeekFor: doWriteWeek, writeThem: writeThem, commitOpen: commitOpen, team: team, teamTools: teamTools, teamUndo: teamUndo,
     pickWeek: pickWeek, state: function () { return S; }, preview: togglePreview, printWeek: printWeek, jumpTo: jumpTo, closePop: closePop, openDay: openDay, envFor: envFor,
     // pure, for tests
