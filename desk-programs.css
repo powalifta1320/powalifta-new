@@ -888,3 +888,24 @@ html.desk #programArea .dp-phead .dp-weeks { flex: 0 1 auto; min-width: 0; overf
 html.desk #programArea .dp-phead .dp-wks { flex: 0 1 auto; min-width: 0; overflow-x: auto; }
 html.desk #programArea .dp-vtools { flex: 0 0 auto; margin-left: auto; }
 html.desk #programArea .dp-vtools > :is(.bs-bar, .dp-wbar) { flex: 0 0 auto; }
+/* the list's head line breaks at a "·" */
+html.desk #programArea .po-sum-p { white-space: nowrap; }
+/* the weeks strip: told apart without colour too: lifted filled, this week half, written outlined, a draft dashed,
+   not written dotted */
+html.desk #programArea .po-strip i.is-now { background: linear-gradient(90deg, var(--dh, var(--text)) 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px var(--dh, var(--text)); }
+html.desk #programArea .po-strip i.is-draft { box-shadow: none; outline: 1.5px dashed var(--text-3); outline-offset: -1.5px; }
+html.desk #programArea .po-strip i.is-none { box-shadow: none; outline: 1.5px dotted color-mix(in srgb, var(--dk-warn) 80%, transparent); outline-offset: -1.5px; }
+html.desk #programArea .po-strip i { cursor: help; }
+
+/* =====================================================================
+   16 Dec, fifth pass: minor issues from the owner's crop and the coordinator's walk.
+   ===================================================================== */
+/* 1. the lifter row breathes: its crimson (and shadow) sits inside the card with the same inset as the left edge */
+html.desk #programArea > .dp-phead { padding-top: 16px; }
+html.desk.pb-full #programArea > .dp-phead { padding-top: 10px; }
+/* 2. ‹ Programs keeps its word at 1000 px (the maxes' names fold to initials first) */
+@container dkpb (max-width: 1000px) { html.desk body.powa-app #programArea .dp-phead .dp-back { width: auto; padding: 0 8px 0 2px; font-size: 14px; } }
+@container dkpb (max-width: 700px) { html.desk body.powa-app #programArea .dp-phead .dp-back { width: 32px; padding: 0; font-size: 0; } }
+/* 3. the sheet's tools wait for a picked cell */
+html.desk body.powa-app #programArea .bs-bar .bs-tool.needs-pick[aria-disabled="true"] { opacity: .45; }
+html.desk body.powa-app #programArea .bs-bar .bs-tool.needs-pick[aria-disabled="true"]:hover { background: none; color: var(--text-2); }

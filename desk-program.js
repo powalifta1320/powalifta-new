@@ -1024,6 +1024,8 @@
       if (ww >= 0) { _dk.pbWk = { prog: prog.id, wi: ww }; try { activeWeekIdx = ww; } catch (e) {} S.adopted = { prog: prog.id, awi: ww }; }
     }
     S.aid = aid; S.prog = prog.id; S.actions = actions; S.view = view === 'progress' ? 'progress' : 'sessions';
+    S.over = false;
+    pushHash();   // any way in (the list's action, a lifter's page, the finder, an invite): the address says who
     var h = E('div', { class: 'dp-head ds-thead dp-phead' });
     S.head = h;
     paintHeadInto(h, prog, aid);
@@ -1103,6 +1105,7 @@
     if (!slot) return;
     slot.innerHTML = '';
     if (S.vbar && S.vbarFor === S.view) slot.appendChild(S.vbar);
+    setTimeout(bsPickState, 0);
   }
   // Full screen: no rail, no name row; one thin bar (the lifter, the weeks, Exit). Kept per coach.
   function fsKey() { var me = typeof _dkCoachMeId === 'function' ? _dkCoachMeId() : ''; return 'powa-pb-full:' + (me || 'me'); }
@@ -2961,9 +2964,20 @@
       };
       inp._commit = commit;
       inp.addEventListener('blur', function () { commit(); });
+      // the cell this one hands on to, found again after the write draws the row anew (its keys change once it exists)
+      var cellAt = function (cc) { return S.root && S.root.querySelector('tr.bs-row[data-row="' + cssEsc(row.key) + '"][data-li="' + li + '"] input.dp-cell[data-wk="' + c + '"][data-col="' + cc + '"]'); };
       inp.addEventListener('keydown', function (e) {
         if (wkKey(e, inp, commit)) return;
-        if (e.key === 'Enter') { e.preventDefault(); var tg = neighbour(inp, e.shiftKey ? -1 : 1), k = tg && tg.getAttribute('data-k'); if (commit() !== false && k) restoreFocus(k); }
+        if (e.key === 'Tab' && !e.shiftKey && inp.value.trim()) {
+          e.preventDefault();
+          var nx = BS_F[BS_F.indexOf(col) + 1];
+          commit();
+          var t = nx ? cellAt(nx) : null;
+          if (!t && !nx) { var tr = S.root && S.root.querySelector('tr.bs-row[data-row="' + cssEsc(row.key) + '"][data-li="' + li + '"] input.dp-cell[data-wk="' + (c + 1) + '"][data-col="n"]'); t = tr; }
+          if (t) { t.focus(); if (t.select) t.select(); }
+          return;
+        }
+        if (e.key === 'Enter') { e.preventDefault(); var tg = neighbour(inp, e.shiftKey ? -1 : 1), k = tg && tg.getAttribute('data-k'); if (commit() !== false) { var same = cellAt(col); if (same && !k) same.focus(); else if (k) restoreFocus(k); } }
         else if (e.key === 'Escape') { e.preventDefault(); inp.value = ''; inp.blur(); }
       });
       var td = E('td', { class: 'bs-c c-' + col + ' is-missing' });
@@ -2993,8 +3007,11 @@
       var ln = L[Math.min(li, L.length - 1)];
       src = (ex.sets || []).slice(ln.start, ln.start + ln.count);
     });
-    if (!src || !src.length) src = [{ reps: 5, weight: 0 }];
+    if (!src || !src.length) src = [{ weight: 0 }];   // nothing to copy: one set and nothing else (no invented sets or reps)
     var add = bsCopySets(src), ex0 = bgExAt(prog, row, c), op;
+    // Sets typed into a line that isn't there yet: that many sets of the line copied (one line, nothing invented)
+    var nSets = col === 'n' && /^\d{1,2}$/.test(String(value).trim()) ? Math.max(1, Math.min(50, +value)) : 0;
+    if (nSets && add.length) { var one = add[add.length - 1]; add = []; for (var q = 0; q < nSets; q++) add.push(Object.assign({}, one, { id: typeof uid === 'function' ? uid('set') : 's' + q + Math.random() })); }
     if (ex0) op = { t: 'sets', wi: c, di: row.di, exId: ex0.id, ei: row.at[c], sets: planOf(ex0).concat(add), label: row.title + ', week ' + wn(prog, c) };
     else {
       var ne = typeof newExercise === 'function' ? newExercise(row.lift, row.variant, row.exerciseName) : { id: uid('ex'), lift: row.lift, variant: row.variant, exerciseName: row.exerciseName, sets: [] };
@@ -3008,6 +3025,7 @@
     }
     var r = run(op, { scope: 'all' });
     if (!r || !r.ok) return true;
+    if (nSets) return true;   // the sets were the value typed
     // then the value typed, into the line just written (one undo for both)
     var p2 = progOf(aid), m = model(p2.weeks, c, envFor(p2, aid));
     var dd = m.days.find(function (x) { return x.idx === row.di; });
@@ -3052,8 +3070,20 @@
     wkPaint();
     return true;
   }
+  // The sheet's tools wait for a picked cell: dimmed, the reason in the tooltip, until one is picked.
+  function bsPickState() {
+    var bar = S.head && S.head.querySelector('.bs-bar');
+    if (!bar) return;
+    var on = !!(S.bsLast && wkByKey(S.bsLast));
+    bar.classList.toggle('has-pick', on);
+    bar.querySelectorAll('.needs-pick').forEach(function (b) {
+      b.setAttribute('aria-disabled', String(!on));
+      tip(b, on ? b._tipOn : 'Pick a cell first (click one, or Shift-click for a range): ' + b._tipOn.charAt(0).toLowerCase() + b._tipOn.slice(1), on ? b._kbd : '');
+    });
+  }
   function bsPick(inp) {
     S.bsLast = inp.getAttribute('data-k');
+    bsPickState();
     var pk = (S.head && S.head.querySelector('.bs-pick')) || (S.root && S.root.querySelector('.bs-pick'));
     if (!pk) return;
     var tr = inp.closest('tr'), th = tr && tr.querySelector('.bs-ex'), name = '';
@@ -3066,7 +3096,8 @@
     var bar = E('div', { class: 'bs-bar', role: 'toolbar', 'aria-label': 'The picked cells' });
     bar.appendChild(E('span', { class: 'bs-pick' }, 'Pick a cell to write it'));
     var btn = function (label, kbd, title, fn) {
-      var b = dkBtn(label, { cls: 'is-quiet bs-tool', onClick: function () { fn(b); } });
+      var b = dkBtn(label, { cls: 'is-quiet bs-tool needs-pick', onClick: function () { if (b.getAttribute('aria-disabled') === 'true') { say('Pick a cell first (Shift picks a range): ' + label.toLowerCase() + ' works from it'); return; } fn(b); } });
+      b._tipOn = title; b._kbd = kbd;
       tip(b, title, kbd);
       hold(b, true);
       bar.appendChild(b);
@@ -3197,26 +3228,52 @@
     b.appendChild(E('span', {}, 'Exercise'));
     b.addEventListener('click', function () {
       if (!commitOpen()) return;
-      var inp = E('input', { type: 'text', class: 'bg-addex-in', placeholder: 'Paused bench 4x4 @7', 'aria-label': 'Exercise to add to ' + d.name + ', with its sets', autocomplete: 'off', spellcheck: 'false', list: 'bgAddexList' });
-      // Suggestions as the coach types (WIDE-C12): this block's own exercises first, then the main lifts' variants and
-      // the accessories (pickerItems), from the browser's own list. The sets typed after the name stay as typed.
-      var dl = document.getElementById('bgAddexList');
-      if (!dl) { dl = E('datalist', { id: 'bgAddexList' }); document.body.appendChild(dl); }
-      var seenT = {}, opts = [];
-      (prog.weeks || []).forEach(function (w) { (w.days || []).forEach(function (dd) { (dd.exercises || []).forEach(function (e) { var t = titleOf(e); if (t && !seenT[t.toLowerCase()]) { seenT[t.toLowerCase()] = 1; opts.push(t); } }); }); });
-      pickerItems({}).forEach(function (x) { if (x.title && !seenT[x.title.toLowerCase()]) { seenT[x.title.toLowerCase()] = 1; opts.push(x.title); } });
-      dl.innerHTML = '';
-      opts.slice(0, 80).forEach(function (t) { dl.appendChild(E('option', { value: t })); });
+      // 16 Dec: the app's own suggestion list (not the browser's datalist): this block's exercises first, the three lifts in
+      // their colours with their variants, then the accessories; ↑ ↓ pick, Enter or Tab takes one (the sets typed after the
+      // name stay as typed), Esc closes.
+      var inp = E('input', { type: 'text', class: 'bg-addex-in', placeholder: 'Squat, or Paused bench 4x4 @7', 'aria-label': 'Exercise to add to ' + d.name + ', with its sets', autocomplete: 'off', spellcheck: 'false', role: 'combobox', 'aria-expanded': 'false', 'aria-autocomplete': 'list' });
+      var recent = [];
+      (prog.weeks || []).forEach(function (w) { (w.days || []).forEach(function (dd) { (dd.exercises || []).forEach(function (e) { recent.push(e); }); }); });
+      var items = pickerItems({ recent: recent });
+      var lb = E('div', { class: 'pg-res bs-pick-list', role: 'listbox' });
+      lb.hidden = true;
+      var shown = [], act = 0;
+      var paintList = function () {
+        var typed = splitTyped(inp.value), q = (typed.name || '').trim();
+        shown = q ? pickerSearch(items, q).slice(0, 8) : items.filter(function (x) { return x.group === 'recent'; }).concat(items.filter(function (x) { return x.group !== 'recent' && isMain(x.lift) && x.variant === 'Competition'; })).slice(0, 8);
+        lb.innerHTML = '';
+        if (!shown.length) { lb.hidden = true; inp.setAttribute('aria-expanded', 'false'); return; }
+        act = Math.min(act, shown.length - 1);
+        shown.forEach(function (x, i) {
+          var o = E('div', { class: 'pg-ro' + (i === act ? ' is-act' : '') + (isMain(x.lift) ? ' lift-' + x.lift : ''), role: 'option', 'aria-selected': String(i === act) });
+          o.appendChild(E('span', { class: 'pg-rn bs-pk-n' }, x.title));
+          o.appendChild(E('span', { class: 'pg-rk' }, x.group === 'recent' ? 'In this block' : isMain(x.lift) ? (x.variant === 'Competition' ? 'Competition' : 'Variant') : 'Accessory'));
+          o.addEventListener('mousedown', function (e) { e.preventDefault(); take(i); inp._commit('enter'); });
+          lb.appendChild(o);
+        });
+        lb.hidden = false; inp.setAttribute('aria-expanded', 'true');
+      };
+      var take = function (i) {
+        var x = shown[i]; if (!x) return;
+        var typed = splitTyped(inp.value);
+        inp.value = x.title + (typed.rx ? ' ' + typed.rx : '');
+      };
+      inp.addEventListener('input', function () { act = 0; paintList(); });
+      inp.addEventListener('focus', paintList);
+      inp._pick = function (dir) { if (lb.hidden || !shown.length) return false; act = (act + dir + shown.length) % shown.length; paintList(); return true; };
+      inp._take = function () { if (lb.hidden || !shown.length) return false; var typed = splitTyped(inp.value); if (normQ(typed.name) === normQ(shown[act].title)) return false; take(act); return true; };
       box.replaceChild(inp, b);
+      box.appendChild(lb);
       inp.focus();
       var done = false;
-      var close = function () { if (done) return; done = true; if (inp.isConnected) box.replaceChild(b, inp); };
+      var close = function () { if (done) return; done = true; if (lb.isConnected) lb.remove(); if (inp.isConnected) box.replaceChild(b, inp); };
       inp._commit = function (how) {
         var v = inp.value.trim();
         if (!v) { close(); return true; }
         var typed = splitTyped(v), name = typed.name.replace(/\bpause\b/i, 'Paused').replace(/\bcg\b/i, 'Close Grip').replace(/\bclose-grip\b/i, 'Close Grip');
         if (!name) { bgMsg('Start with the exercise: Squat 3x5 @8', true); return false; }
         var me = typeof matchExercise === 'function' ? matchExercise(name) : { lift: 'other', variant: '', exerciseName: name };
+        name = titleOf(me) || name;   // "squat" → "Squat", as the library names it
         var sets = [];
         if (typed.rx) {
           var rd = gridReadCell(typed.rx, aid, me.lift, prog);
@@ -3239,15 +3296,19 @@
           if (S.bg && S.bg.flat) { var rows = S.bg.flat.filter(function (r) { return r.di === d.di; }), nr = rows[rows.length - 1];
             if (nr) { S.bg.sel = { r: S.bg.flat.indexOf(nr), c: first, k: nr.key }; S.bg.anchor = S.bg.sel; }
             }
-          bgMsg(name + ' added to ' + plural(ops.length, 'week') + (sets.length ? '' : ': write its sets in each week') + '. ' + undoKey() + ' undoes it');
-          // The box opens again for the next exercise (Enter on an empty one, or Esc, closes it).
-          if (how === 'enter') setTimeout(function () { var nb = document.querySelector('.bg-addex-btn[data-k="bgadd|' + d.di + '"]'); if (nb && nb.isConnected) nb.click(); }, 0);
+          say(name + ' added to ' + plural(ops.length, 'week') + (sets.length ? '' : ': type its sets in week ' + wn(prog, first) + ', then Fill right') + '. ' + undoKey() + ' undoes it');
+          // the cursor in the new row's Sets cell, in the week it went into first: type 3 Tab 5 Tab 7 Tab
+          var p2 = progOf(aid), nb2 = blockRows(p2.weeks), day2 = nb2.days.find(function (x) { return x.di === d.di; }), want = null;
+          if (day2) day2.rows.forEach(function (rw) { if (rw.at[first] === (p2.weeks[first].days[d.di].exercises || []).length - 1) want = rw; });
+          if (want) { var cell = S.root && S.root.querySelector('tr.bs-row[data-row="' + cssEsc(want.key) + '"] input.dp-cell[data-wk="' + first + '"][data-col="n"]'); if (cell) { cell.focus(); S.bsLast = cell.getAttribute('data-k'); } }
         }
         return true;
       };
       inp.addEventListener('keydown', function (e) {
         e.stopPropagation();
-        if (e.key === 'Enter') { e.preventDefault(); inp._commit('enter'); }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (inp._pick && inp._pick(e.key === 'ArrowDown' ? 1 : -1)) e.preventDefault(); }
+        else if (e.key === 'Tab' && !e.shiftKey) { if (inp._take && inp._take()) e.preventDefault(); }
+        else if (e.key === 'Enter') { e.preventDefault(); if (inp._take) inp._take(); inp._commit('enter'); }
         else if (e.key === 'Escape') { e.preventDefault(); close(); }
       });
       inp.addEventListener('blur', function () { if (!done && !inp.value.trim()) close(); });
@@ -4207,12 +4268,13 @@
     var weeks = prog.weeks || [], sm = stripModel(weeks, { today: t0, starts: env.starts, nowIdx: env.nowIdx });
     var tiles = sm.tiles.map(function (tl) {
       var st = tl.now ? 'now' : tl.state === 'done' || tl.state === 'past' ? 'lifted' : tl.draft ? 'draft' : tl.written ? 'written' : 'none';
-      return { n: tl.n, st: st, said: 'Week ' + tl.n + ' ' + ({ now: 'this week', lifted: 'lifted', draft: 'a draft', written: 'written', none: 'not written' })[st] };
+      var said = 'Week ' + tl.n + ': ' + ({ now: 'this week' + (tl.planned ? ', ' + tl.done + ' of ' + tl.planned + ' done' : ''), lifted: 'lifted', draft: 'a draft, only you see it', written: 'written, they have it', none: 'not written' })[st];
+      return { n: tl.n, st: st, said: said };
     });
     var ni = env.nowIdx, now;
-    if (ni >= 0) { var T = sm.tiles[ni]; now = T.planned ? T.done + ' of ' + T.planned : '–'; }
+    if (ni >= 0) { var T = sm.tiles[ni]; now = T.planned ? T.done + ' of ' + T.planned : ''; }
     else if (env.starts[0] && t0 < env.starts[0]) now = 'Not started';
-    else now = weeks.length && weeks.every(function (w) { var x = weekSets(w).filter(function (y) { return !y.extra; }); return x.length && x.every(isLogged); }) ? 'Done' : '–';
+    else now = weeks.length && weeks.every(function (w) { var x = weekSets(w).filter(function (y) { return !y.extra; }); return x.length && x.every(isLogged); }) ? 'Done' : '';
     var nx = ni >= 0 ? ni + 1 : (env.starts[0] && t0 < env.starts[0] ? 0 : weeks.length), next;
     if (nx >= weeks.length) next = { text: 'Not written', tone: 'warn' };
     else { var W = weeks[nx]; next = weekSets(W).length ? (isDraft(W) ? { text: 'Draft', tone: 'draft' } : { text: 'Written', tone: 'ok' }) : { text: 'Not written', tone: 'warn' }; }
@@ -4243,16 +4305,20 @@
     // block that ends or is done says so in the list column's own words
     if (prog && /^Block (ends|done)/.test(x.s.text || '')) out = { text: x.s.text, tone: /done/.test(x.s.text) ? 'warn' : 'soon', key: out.key, end: out.end };
     // the block at a glance (15 Dec, third pass): its weeks as a strip, this week's sessions, next week's state
-    var wkInfo = prog ? weekGlance(prog, env, t0) : { tiles: [], now: '–', next: { text: 'Not written', tone: 'warn' } };
+    var wkInfo = prog ? weekGlance(prog, env, t0) : { tiles: [], now: '', next: { text: 'Not written', tone: 'warn' } };
     if (!tag) reason = { text: '', tone: '' };
+    // what is owed, said once: suggestions to take, changes not sent, a draft to publish (not "Written" beside an action)
+    if (prog && c.k === 'take') wkInfo.next = { text: plural(c.rows.length, 'suggestion'), tone: 'warn' };
+    else if (prog && c.k === 'send') wkInfo.next = { text: 'Changes unsent', tone: 'warn' };
+    else if (prog && c.k === 'publish') wkInfo.next = { text: 'Draft', tone: 'draft' };
     // the Runs out column says the date (its head says what it is); a state where there is no date to say
     if (prog && wkInfo) {
       var o2 = out;
       if (/^Block done/.test(o2.text)) o2 = { text: 'Block done', tone: o2.tone, key: o2.key, end: o2.end };
       else if (o2.end) { var dd = o2.key; o2 = { text: dd < 0 ? 'Ended ' + fmtMd(o2.end) : dd === 0 ? 'Today' : dd < 7 ? fmtWd(o2.end) : fmtMd(o2.end), tone: o2.tone, key: o2.key, end: o2.end }; }
-      else if (o2.key <= -1e6 + 1) o2 = { text: '–', tone: '', key: o2.key };
+      else if (o2.key <= -1e6 + 1) o2 = { text: '', tone: '', key: o2.key };
       out = o2;
-    } else if (!prog) out = { text: '–', tone: '', key: out.key };
+    } else if (!prog) out = { text: '', tone: '', key: out.key };
     return { kind: 'lifter', id: a.id, a: a, name: a.name || 'Lifter', reason: reason, glance: wkInfo,
       block: prog ? String(prog.name || 'Block') : 'No block yet', blockLine: prog ? blockWords(prog, a.id, env) + (dpw ? ' · ' + plural(dpw, 'day') + ' a week' : '') : '',
       out: out, c: c, act: act, quiet: c.k === 'none', urgent: c.k === 'publish' ? 0 : 1, pain: tag && tag.tone === 'pain' ? 0 : 1,
@@ -4358,12 +4424,13 @@
       var blk = E('span', { class: 'po-c po-blk' }, E('span', { class: 'po-bn' }, r.block));
       if (r.glance && r.glance.tiles.length) {
         var strip = E('span', { class: 'po-strip', 'aria-hidden': 'true' });
-        r.glance.tiles.forEach(function (tl) { strip.appendChild(E('i', { class: 'is-' + tl.st })); });
-        strip.title = r.glance.tiles.map(function (tl) { return tl.said; }).join(' · ');
+        r.glance.tiles.forEach(function (tl) { var seg = E('i', { class: 'is-' + tl.st }); seg.title = tl.said; strip.appendChild(seg); });
+        strip.setAttribute('aria-label', r.glance.tiles.map(function (tl) { return tl.said; }).join('. '));
+        strip.removeAttribute('aria-hidden'); strip.setAttribute('role', 'img');
         blk.appendChild(strip);
       } else if (r.blockLine) blk.appendChild(E('span', { class: 'po-bl' }, r.blockLine));
       b.appendChild(blk);
-      b.appendChild(E('span', { class: 'po-c po-tw' }, r.glance ? r.glance.now : '–'));
+      b.appendChild(E('span', { class: 'po-c po-tw' }, r.glance ? r.glance.now : ''));
       var nx = r.glance ? r.glance.next : { text: r.kind === 'invite' ? (r.block === 'No program yet' ? 'Not written' : 'Written') : '', tone: r.block === 'No program yet' ? 'warn' : 'ok' };
       b.appendChild(E('span', { class: 'po-c po-nx is-' + nx.tone }, nx.text));
     } else b.appendChild(E('span', { class: 'po-c po-blk' }, E('span', { class: 'po-bn' }, r.block), r.blockLine ? E('span', { class: 'po-bl' }, r.blockLine) : null));
@@ -4391,8 +4458,10 @@
     // the week's job in one line (15 Dec, third pass): is next week written for everyone?
     var all = M.write.concat(M.rest), nWr = all.filter(function (x) { return x.glance && x.glance.next.text === 'Written'; }).length;
     var nEnd = all.filter(function (x) { return x.glance && x.glance.next.text === 'Not written' && x.out && x.out.key >= 0 && x.out.key <= 6; }).length;
-    var said = none ? 'No lifters yet' : ['Next week written for ' + nWr + ' of ' + all.length, nEnd ? (nEnd === 1 ? '1 block ends' : nEnd + ' blocks end') + ' by Sunday' : '', M.empty ? plural(M.empty, 'lifter') + ' with nothing written' : '', M.drafts ? plural(M.drafts, 'draft') + ' to publish' : ''].filter(Boolean).join(' · ');
-    ht.appendChild(E('p', { class: 'dk-page-sub po-sum' }, said));
+    var parts = none ? ['No lifters yet'] : ['Next week written for ' + nWr + ' of ' + all.length, nEnd ? (nEnd === 1 ? '1 block ends' : nEnd + ' blocks end') + ' Sunday' : '', M.empty ? M.empty + ' with nothing written' : '', M.drafts ? plural(M.drafts, 'draft') + ' to publish' : ''].filter(Boolean);
+    var sumEl = E('p', { class: 'dk-page-sub po-sum' });
+    parts.forEach(function (t, i) { if (i) sumEl.appendChild(document.createTextNode(' · ')); sumEl.appendChild(E('span', { class: 'po-sum-p' }, t)); });   // a line breaks at a "·", never inside a part
+    ht.appendChild(sumEl);
     hd.appendChild(ht);
     var acts = E('div', { class: 'dk-ehead-acts' });
     var imp = dkBtn('Import…', { cls: 'is-quiet po-imp', onClick: function () { if (typeof openSheetImport === 'function') openSheetImport(null); } });
@@ -4412,7 +4481,7 @@
     if (tab === 'lifters' && !none) {
       var so = E('div', { class: 'po-sort', role: 'radiogroup', 'aria-label': 'Show' });
       if (['due', 'run', 'az'].indexOf(S.overSort) < 0) S.overSort = 'due';
-      [['due', 'Needs writing', M.write.length], ['run', 'Running', M.rest.length], ['az', 'Everyone, A to Z', M.write.length + M.rest.length]].forEach(function (x) {
+      [['due', 'Needs you', M.write.length], ['run', 'Running', M.rest.length], ['az', 'Everyone, A to Z', M.write.length + M.rest.length]].forEach(function (x) {
         var on = S.overSort === x[0];
         var b = E('button', { type: 'button', class: 'po-sort-b' + (on ? ' on' : ''), role: 'radio', 'aria-checked': String(on) }, x[1], E('span', { class: 'po-sort-n' }, String(x[2])));
         b.addEventListener('click', function () { if (on) return; S.overSort = x[0]; repaint(); });
@@ -4453,7 +4522,7 @@
       } else if (!none && S.overSort === 'run') {
         group('rest', 'Running', M.rest, Object.assign({ empty: 'Nobody’s block is written past next week yet.' }, WO));
       } else {
-        if (!none) group('due', 'Needs writing', M.write, Object.assign({ empty: q ? '' : 'Nothing to write: every block is written past next week.' }, WO));
+        if (!none) group('due', 'Needs you', M.write, Object.assign({ empty: q ? '' : 'Nothing to write: every block is written past next week.' }, WO));
         group('invited', 'Invited, not joined yet', M.invited, WO);
       }
       if (none) group('starters', 'Starter programs', M.starters, { cols: ['Program', 'Length', 'How it runs'], note: 'Real blocks to make your own' });
