@@ -617,7 +617,7 @@ for (const [w, h, maxY] of [[1000, 650, 182], [1440, 900, 190]]) for (const sche
   ok('9. the crimson on a block never sent says what happens: "Send to Hannah", waiting (off) while nothing is written', E1.cta === 'Send to Hannah' && E1.ctaOff === 'true', JSON.stringify([E1.cta, E1.ctaOff]));
   await p.click('#programArea .bs-start-b:has-text("template")'); await p.waitForTimeout(250);
   const menu = await p.evaluate(() => [...document.querySelectorAll('.dk-menu [role="menuitem"], .dk-menu button')].map(x => x.innerText.replace(/\n/g, ' / ')));
-  ok('4. From a template lists your templates and the starters, with their weeks and days (against the intake)', menu.some(m => /8-Week Strength Block/.test(m) && /intake: 4/.test(m)) && menu.some(m => /First 8 weeks/.test(m)), menu.join(' | '));
+  ok('4. From a template lists your templates and the starters, with their weeks and days (against the intake)', menu.some(m => /3-Week Strength Block/.test(m) && /intake: 4/.test(m)) && menu.some(m => /First 8 weeks/.test(m)), menu.join(' | '));
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
   // 3: the sheet's tools wait for a picked cell
   const T0 = await p.evaluate(() => [...document.querySelectorAll('#programArea .bs-bar .needs-pick')].map(b => [b.innerText, b.getAttribute('aria-disabled'), b.getAttribute('data-tip') || b.title]));
@@ -677,7 +677,7 @@ for (const scheme of ['dark', 'light']) {
   const s = await p.evaluate(() => ({ teach: (document.querySelector('#programArea .po-teach') || {}).innerText || '', starters: document.querySelectorAll('.po-g[data-group="starters"] .po-row').length,
     words: (document.getElementById('programArea').innerText || '').trim().split(/\s+/).length }));
   ok('fresh: what the page is for, in a line', /programs live here/i.test(s.teach), s.teach.slice(0, 80));
-  ok('fresh: the starters as rows, never a blank page', s.starters === 3 && s.words > 40, s.starters + ' rows, ' + s.words + ' words');
+  ok('fresh: the starters (from the shelf) as rows, never a blank page', s.starters === 2 && s.words > 40, s.starters + ' rows, ' + s.words + ' words');
   const cr = await crimsons(p, '#programArea');
   ok('fresh: one crimson, New program', cr.join('|') === 'New program', cr.join('|'));
   await p.click('.po-g[data-group="starters"] .po-row >> nth=1 >> .po-act'); await p.waitForTimeout(500);

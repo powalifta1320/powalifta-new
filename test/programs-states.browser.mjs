@@ -94,7 +94,7 @@ function audit(o) {
   }
 
   // cells: everything in a sheet cell stays inside it
-  const ALLOW = '.bg-addex-in, .bs-pick-list, .bs-pick-list *, .dk-tip, .dp-cell-ed';
+  const ALLOW = '.bg-addex-in, .bs-pick-list, .bs-pick-list *, .dk-tip, .dp-cell-ed, .dp-note-full';   // the open note grows below its cell (the editor)
   document.querySelectorAll('#programArea .bs-t td, #programArea .bs-t th, #programArea .dp-week .dp-line > *').forEach(cell => {
     if (!shown(cell)) return;
     const cr = cell.getBoundingClientRect();
@@ -177,6 +177,27 @@ function audit(o) {
     const sliver = [...sc.querySelectorAll('tbody td, thead th.bs-sub')].filter(td => getComputedStyle(td).visibility !== 'hidden' && td.closest('tr').style.visibility !== 'hidden').find(td => { const q = td.getBoundingClientRect(); return q.left < fr - 1 && q.right > fr - 0.5 + 0 && q.width > 1; });
     if (sliver) say('scroll', 'a cell shows under or beside the frozen column: ' + name(sliver));
   });
+  // 18 Dec: the focused Week row's note, when longer than its cell, shows whole under it
+  const fa = document.activeElement;
+  if (fa && fa.matches && fa.matches('#programArea .dp-week input.dp-cell.dp-f') && fa.scrollWidth > fa.clientWidth + 1) {
+    const box = fa.parentElement.querySelector('.dp-note-full');
+    if (!box || box.textContent !== fa.value) say('note', 'the long note being written is not shown whole');
+  }
+  // 18 Dec: a week's label in the strip shows whole or not at all
+  document.querySelectorAll('#programArea .dp-phead .dp-wks').forEach(w => {
+    const wr = w.getBoundingClientRect();
+    [...w.children].filter(k => shown(k) && getComputedStyle(k).visibility !== 'hidden').forEach(k => { const q = k.getBoundingClientRect(); if (q.left < wr.left - 0.5 || q.right > wr.right + 0.5) say('strip', name(k) + ' is cut by the strip\'s edge'); });
+  });
+  // 18 Dec: a menu's chevron sits centred on its words, the same in the Block and the Week
+  document.querySelectorAll('#programArea .bs-bar .bs-tool.has-menu, #programArea .dp-rebuild .dp-tool[aria-haspopup="menu"]').forEach(b => {
+    if (!shown(b)) return;
+    const caret = b.querySelector('.dp-tool-caret');
+    let mid;
+    if (caret && shown(caret)) { const q = caret.getBoundingClientRect(); mid = q.top + q.height / 2; }
+    else { const cs = getComputedStyle(b, '::after'); if (cs.content === 'none' || cs.content === 'normal') return; const br = b.getBoundingClientRect(); mid = br.top + br.height / 2 + (parseFloat(cs.marginTop) || 0) / 2; }
+    const rg = document.createRange(); const tn = [...b.childNodes].find(n => n.nodeType === 3 && n.textContent.trim()) || b.querySelector('.dp-tool-s'); if (!tn) return; rg.selectNodeContents(tn); const tr = rg.getBoundingClientRect();
+    if (Math.abs(mid - (tr.top + tr.height / 2)) > 2.5) say('caret', name(b) + ' chevron sits ' + Math.round(mid - (tr.top + tr.height / 2)) + 'px off its words');
+  });
   // one row never says the same thing twice
   ['#programArea .dp-phead .dp-tools', '#programArea .dp-phead .dp-head-b', '#programArea .bs-bar', '#programArea .dp-rebuild', '#programArea .bs-start-acts', '#programArea .po-sorts'].forEach(sel => document.querySelectorAll(sel).forEach(row => {
     const labels = [...row.querySelectorAll('button, a, .bs-pick')].filter(shown).map(b => (b.innerText || '').trim().toLowerCase()).filter(t => t.length > 2);
@@ -195,9 +216,11 @@ function audit(o) {
   // a tooltip never covers a control in its trigger's own row
   const tipEl = document.querySelector('.dk-tip.on');
   if (tipEl && opener) {
-    const row = opener.closest('.dp-tools, .bs-bar, .dp-rebuild, .dp-head-b, .po-sorts, .bs-start-acts');
+    // 18 Dec: a tooltip covers no visible control anywhere, and never half a header label
     const t = tipEl.getBoundingClientRect();
-    if (row) [...row.querySelectorAll('button, a, input')].filter(c => c !== opener && !opener.contains(c) && shown(c)).forEach(c => { const q = c.getBoundingClientRect(); if (Math.min(q.right, t.right) - Math.max(q.left, t.left) > 1 && Math.min(q.bottom, t.bottom) - Math.max(q.top, t.top) > 1) say('tip', 'the tooltip covers ' + name(c) + ' in its own row'); });
+    const hit = (q) => Math.min(q.right, t.right) - Math.max(q.left, t.left) > 1 && Math.min(q.bottom, t.bottom) - Math.max(q.top, t.top) > 1;
+    [...document.querySelectorAll('#programArea button, #programArea a, #programArea input')].filter(c => c !== opener && !opener.contains(c) && shown(c) && visRect(c)).forEach(c => { if (hit(visRect(c))) say('tip', 'the tooltip covers ' + name(c)); });
+    [...document.querySelectorAll('#programArea th, #programArea .po-cols > span')].filter(h => shown(h) && (h.textContent || '').trim()).forEach(h => { const q = h.getBoundingClientRect(); if (hit(q) && (q.left < t.left || q.right > t.right || q.top < t.top || q.bottom > t.bottom)) say('tip', 'the tooltip cuts the header ' + name(h)); });
     if (t.width > 281) say('tip', 'the tooltip is ' + Math.round(t.width) + 'px wide (280 at most)');
   }
   // rows: gaps from one step, siblings centred, one height for the controls
@@ -284,13 +307,14 @@ const STATES = [
   ['start-copy', async p => { await hannah(p); await p.click('#programArea .bs-start-b:has-text("Copy")'); await p.waitForTimeout(250); }, { opener: '#programArea .bs-start-b:nth-child(2)' }],
   ['start-copy-dialog', async p => { await hannah(p); await p.click('#programArea .bs-start-b:has-text("Copy")'); await p.waitForTimeout(250); await p.click('.dk-menu [role="menuitem"] >> nth=0'); await p.waitForTimeout(600); }],
   ['start-bring', async p => { await hannah(p); await p.click('#programArea .bs-start-b:has-text("Bring")'); await p.waitForTimeout(500); }],
-  ['start-template-dialog', async p => { await hannah(p); await p.click('#programArea .bs-start-b:has-text("template")'); await p.waitForTimeout(250); await p.click('.dk-menu [role="menuitem"]:has-text("8-Week") >> nth=0'); await p.waitForTimeout(500); }],
+  ['start-template-dialog', async p => { await hannah(p); await p.click('#programArea .bs-start-b:has-text("template")'); await p.waitForTimeout(250); await p.click('.dk-menu [role="menuitem"]:has-text("3-Week") >> nth=0'); await p.waitForTimeout(500); }],
   ['start-fit', async p => { await hannah(p); await p.click('#programArea .bs-start-b:has-text("template")'); await p.waitForTimeout(250); await p.click('.dk-menu [role="menuitem"]:has-text("First 8 weeks") >> nth=0'); await p.waitForTimeout(800); }],
   ['start-typed', async p => { await hannah(p); await p.click('#programArea .bs-start-type'); await p.waitForTimeout(500); await p.keyboard.type('squat'); await p.keyboard.press('Enter'); await p.waitForTimeout(400); for (const k of ['3', 'Tab', '4', 'Tab', '7', 'Tab']) { if (k === 'Tab') await p.keyboard.press('Tab'); else await p.keyboard.type(k); await p.waitForTimeout(200); } await p.waitForTimeout(2600); }],
   // the Week
   ['week-rest', async p => { await openLifter(p, 'demo-a3', 'sessions'); }],
   ['week-focus', async p => { await openLifter(p, 'demo-a3', 'sessions'); await p.click('#programArea .dp-week .dp-line >> nth=1 >> input.dp-cell >> nth=2'); }],
   ['week-editing', async p => { await openLifter(p, 'demo-a3', 'sessions'); await p.click('#programArea .dp-week .dp-line >> nth=1 >> input.dp-cell >> nth=2'); await p.keyboard.type('8'); }],
+  ['week-note-full', async p => { await openLifter(p, 'demo-a1', 'sessions'); await p.evaluate(() => { const i = [...document.querySelectorAll('#programArea .dp-week input.dp-cell.dp-f')].find(x => x.value); if (i) { i.focus(); i.value = i.value + ', tempo 3-1-0 on every rep, belt from the second set'; i.dispatchEvent(new Event('input', { bubbles: true })); } }); await p.waitForTimeout(300); }],
   ['week-suggestions', async p => { await openLifter(p, 'demo-a1', 'sessions'); const c = await p.$('#programArea .dp-sugchip'); if (c) { await c.click(); await p.waitForTimeout(300); } }, { opener: '#programArea .dp-sugchip' }],
   ['week-picker', async p => { await openLifter(p, 'demo-a3', 'sessions'); const a = await p.$('#programArea .dp-week .dp-addex, #programArea .dp-week button:has-text("Add exercise")'); if (a) { await a.click(); await p.keyboard.type('pa'); await p.waitForTimeout(250); } }],
   // others
@@ -328,6 +352,31 @@ if (!ONLY || ONLY.test('toolbars')) {
   const core = (x) => x.filter(t => ['fill', 'progress', 'clear', 'undo', 'redo'].includes(t.k)).map(t => t.k + (t.words ? ':w' : ':i')).join(',');
   ok('toolbars: the Block and the Week have the same tools in the same order and form', core(B) === core(Wk) && core(B) === 'fill:w,progress:w,clear:w,undo:i,redo:i', core(B) + ' | ' + core(Wk));
   ok('toolbars: every icon-only tool has a tooltip; one height', B.concat(Wk).every(t => t.words || t.tip) && new Set(B.concat(Wk).map(t => t.h)).size === 1, JSON.stringify(B.concat(Wk).map(t => t.k + t.h)));
+  await p.context().close();
+}
+if (!ONLY || ONLY.test('starters')) {
+  const p = await page('coach.html?demo=1#programs', { w: 1000, h: 650, th: 'dark' });
+  await p.evaluate(() => { window.__gen = 0; ['generateStarterProgram', 'generateProgram', 'generateMeetPrep'].forEach(n => { const f = window[n]; if (typeof f === 'function') window[n] = function () { window.__gen++; return f.apply(this, arguments); }; }); });
+  await toPrograms(p); await p.click('#programArea .pg-sw-b:has-text("Templates")'); await p.waitForTimeout(300);
+  const rows = await p.evaluate(() => [...document.querySelectorAll('.po-g[data-group="starters"] .po-row .po-t')].map(x => x.innerText.trim()));
+  const shelf = await p.evaluate(() => PowaShelf.list().map(x => x.name));
+  ok('starters: every starter row is a shelf program (program-shelf.js), none made by a formula', rows.length >= 1 && rows.every(n => shelf.includes(n)), rows.join(' | '));
+  await p.evaluate(() => { const id = Store.get().athletes.find(a => a.name === 'Hannah Berg').id; deskSetPbView('progress'); DeskProgram.openLifter(id); }); await p.waitForTimeout(500);
+  await p.click('#programArea .bs-start-b:has-text("template")'); await p.waitForTimeout(250);
+  const menu = await p.evaluate(() => [...document.querySelectorAll('.dk-menu [role="menuitem"]')].map(x => x.innerText.split('\n')[0].trim()));
+  const res = [];
+  for (const nm of rows) {
+    await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+    await p.click('#programArea .bs-start-b:has-text("template")'); await p.waitForTimeout(250);
+    await p.click('.dk-menu [role="menuitem"]:has-text("' + nm + '")'); await p.waitForTimeout(900);
+    const rev = await p.evaluate(() => (document.querySelector('.tf-modal') || {}).innerText || '');
+    const chk = await p.evaluate((nm) => { const t = Store.get().programTemplates.filter(x => x.name === nm).pop(); const id = Store.get().athletes.find(a => a.name === 'Hannah Berg').id; return t ? PowaShelf.checkProgram({ weeks: t.payload.weeks }, { experience: 'beginner', e1rms: templateLifterMaxes(id) }).map(x => x.msg) : ['no template']; }, nm);
+    res.push(nm + ': ' + (chk.length ? chk.slice(0, 2).join('; ') : 'passes') + (/limit|in a row/i.test(rev) ? ' (review warns)' : ''));
+    await p.evaluate(() => { const b = [...document.querySelectorAll('.dk-modal-actions button')].find(x => /Cancel/.test(x.innerText)); if (b) b.click(); }); await p.waitForTimeout(300);
+  }
+  ok('starters: each, built for Hannah, passes the checker at her level, and its review raises no limit', res.every(r => /passes$/.test(r)), res.join(' | '));
+  ok('starters: From a template… offers the same shelf starters', rows.every(n => menu.includes(n)), menu.join(' | '));
+  ok('starters: nothing on the Templates tab or From a template… runs a formula generator', await p.evaluate(() => window.__gen === 0), String(await p.evaluate(() => window.__gen)));
   await p.context().close();
 }
 console.log('\nevery "…" left (state count):'); Object.entries(cutsSeen).forEach(([k, v]) => console.log('  ' + v + '× ' + k));

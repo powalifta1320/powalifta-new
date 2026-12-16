@@ -1059,3 +1059,18 @@ html.desk body.powa-app #programArea .dp-phead input.dp-bname { flex: none; }
 @container dkpb (max-width: 1300px) { html.desk body.powa-app #programArea .dp-vtools .bs-help { display: none; } }
 /* a narrow head (the side list open at 1280, or 1000 px): the weeks keep every tab; Lifted steps into ⋯ › More */
 @container dkpb (max-width: 940px) { html.desk body.powa-app #programArea .dp-vtools .bs-ltog { display: none; } }
+
+/* =====================================================================
+   17 Dec, eighth pass.
+   ===================================================================== */
+/* 1. one menu chevron: the Week's Progress wears the Block's (a small turned corner, centred on the words) */
+html.desk body.powa-app #programArea .dp-vtools .dp-rebuild .dp-tool { display: inline-flex; align-items: center; }
+html.desk body.powa-app #programArea .dp-vtools .dp-rebuild .dp-tool:not(.dp-undo):not(.dp-redo) .dp-tool-caret { display: inline-block; width: 6px; height: 6px; margin: -3px 0 0 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); opacity: .7; flex: none; }
+html.desk body.powa-app #programArea .dp-vtools .dp-rebuild .dp-tool-caret svg { display: none; }
+@container dkpb (max-width: 1000px) { html.desk body.powa-app #programArea .dp-vtools .dp-rebuild .dp-tool:not(.dp-undo):not(.dp-redo) .dp-tool-caret { margin-left: 5px; } }
+/* 2. a strip short of room: the state words go first */
+html.desk #programArea .dp-phead .dp-wks.is-tight .dp-wk-m { display: none; }
+/* 3. the whole note under its cell while the row has the focus */
+html.desk .dp-week.is-sheet .dp-line > :has(> input.dp-f) { position: relative; overflow: visible; }
+html.desk .dp-week.is-sheet .dp-note-full { position: absolute; left: 0; right: 0; top: calc(100% - 2px); z-index: 8; padding: 6px 8px 8px; border-radius: 0 0 var(--r-ctl, 8px) var(--r-ctl, 8px); background: var(--bg, #131317); box-shadow: inset 0 0 0 2px var(--dk-focus), 0 10px 24px -12px rgba(0, 0, 0, .6); font: 400 14px/1.4 var(--font-body); color: var(--text); white-space: normal; overflow-wrap: anywhere; pointer-events: none; }
+html.desk[data-theme="light"] .dp-week.is-sheet .dp-note-full { background: #fff; box-shadow: inset 0 0 0 2px var(--dk-focus), 0 10px 24px -14px rgba(11, 11, 13, .25); }
