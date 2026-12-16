@@ -251,11 +251,11 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   await p.click('.bg-addex-btn'); await p.waitForTimeout(200);
   // 16 Dec: the app's own list under the box (no browser datalist): the main lifts first, then as typed
   await p.keyboard.type('b'); await p.waitForTimeout(150);
-  const opts = await p.evaluate(() => [...document.querySelectorAll('.bs-pick-list .pg-ro .pg-rn')].map(o => o.textContent));
+  const opts = await p.evaluate(() => [...document.querySelectorAll('.dp-picker .dp-pick-opt .dp-pick-t')].map(o => o.textContent));
   ok('C12 the exercise box has suggestions (the main lifts and accessories)', opts.includes('Bench') && opts.length >= 5, opts.slice(0, 5).join(', '));
   await p.keyboard.press('Backspace');
   await p.keyboard.type('squ 3x5 @7'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
-  const c12 = await p.evaluate(() => { const a = Store.get().athletes.find(x => /Hannah/.test(x.name)); const pr = Store.get().programs.find(x => x.athleteId === a.id); const e = pr.weeks[0].days[0].exercises[0]; return e ? e.lift + '/' + e.exerciseName + ' open=' + !!document.querySelector('.bg-addex-in') : 'none'; });
+  const c12 = await p.evaluate(() => { const a = Store.get().athletes.find(x => /Hannah/.test(x.name)); const pr = Store.get().programs.find(x => x.athleteId === a.id); const e = pr.weeks[0].days[0].exercises[0]; return e ? e.lift + '/' + e.exerciseName + ' open=' + !!document.querySelector('.dp-picker') : 'none'; });
   ok('C12 "squ" is Squat, and the box is open for the next one', /^squat\/ open=true$/.test(c12), c12);
   ok('C09-C12 no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();

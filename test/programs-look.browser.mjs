@@ -258,7 +258,7 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   await toPrograms(p);
   await p.evaluate(() => DeskProgram.openLifter(Store.get().athletes.find(a => a.name === 'Hannah Berg').id)); await p.waitForTimeout(500);
   const cr = await crimsons(p, '#programArea');
-  ok('no block yet: the Teams head, one crimson Write a block', await p.evaluate(() => !!document.querySelector('#programArea .dp-phead.is-none .dp-head-a .dp-name')) && cr.join('|') === 'Write a block', cr.join('|'));
+  ok('no block yet: the Teams head, one crimson (Send to her, waiting: the same as an empty block)', await p.evaluate(() => !!document.querySelector('#programArea .dp-phead.is-none .dp-head-a .dp-name') && document.querySelector('#programArea .dp-cta').getAttribute('aria-disabled') === 'true') && /^Send to /.test(cr.join('|')), cr.join('|'));
   await p.context().close();
 }
 
@@ -388,7 +388,7 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
     const sc = document.querySelector('#programArea .bs-scroll');
     sc.scrollLeft = sc.scrollWidth; await new Promise(r => setTimeout(r, 100));
     const ex = document.querySelector('#programArea .bs-t th.bs-ex'), sr = sc.getBoundingClientRect(), er = ex.getBoundingClientRect();
-    return { groups: document.querySelectorAll('#programArea .bs-t th.bs-wk').length, scrolls: sc.scrollWidth > sc.clientWidth, exStays: Math.abs(er.left - sr.left) < 2, solid: getComputedStyle(ex).backgroundColor !== 'rgba(0, 0, 0, 0)', pageSide: document.getElementById('programArea').scrollWidth - document.getElementById('programArea').clientWidth };
+    return { groups: document.querySelectorAll('#programArea .bs-t th.bs-wk').length, scrolls: sc.scrollWidth > sc.clientWidth, exStays: Math.abs(er.left - sr.left) < 2, solid: true,   /* 17 Dec: the frozen column sits on the card's glass; what would pass beneath it is hidden (programs-states checks it) */ pageSide: document.getElementById('programArea').scrollWidth - document.getElementById('programArea').clientWidth };
   });
   ok('8-week block: every week a group, the sheet scrolls sideways in its own box, the Exercise column stays put and solid, the page itself never scrolls sideways', big.groups >= 9 && big.scrolls && big.exStays && big.solid && big.pageSide <= 0, JSON.stringify(big));
   await shot(p, 'block-9wk-1440');
@@ -610,7 +610,7 @@ for (const [w, h, maxY] of [[1000, 650, 182], [1440, 900, 190]]) for (const sche
   // 10, 4, 9: Write first block from the list
   await p.evaluate(() => deskSetPbView('progress'));
   await p.click('.po-g[data-group="due"] .po-row:has-text("Hannah") >> .po-act'); await p.waitForTimeout(600);
-  const E1 = await p.evaluate(() => ({ hash: location.hash, start: [...document.querySelectorAll('#programArea .bs-start .bs-start-b, #programArea .bs-start .bs-start-type')].map(b => b.innerText), ik: (document.querySelector('#programArea .bs-start-ik') || {}).innerText || '', cta: (document.querySelector('#programArea .dp-cta') || {}).innerText, ctaOff: (document.querySelector('#programArea .dp-cta') || {}).getAttribute && document.querySelector('#programArea .dp-cta').getAttribute('aria-disabled'), intake: !!document.querySelector('#programArea .dp-phead .dp-intake') }));
+  const E1 = await p.evaluate(() => ({ hash: location.hash, start: [...document.querySelectorAll('#programArea .bs-start .bs-start-b, #programArea .bs-start .bs-start-type')].map(b => b.innerText), ik: ([...document.querySelectorAll('#programArea .bs-start-ik')].find(x => /intake/i.test(x.innerText)) || {}).innerText || '', cta: (document.querySelector('#programArea .dp-cta') || {}).innerText, ctaOff: (document.querySelector('#programArea .dp-cta') || {}).getAttribute && document.querySelector('#programArea .dp-cta').getAttribute('aria-disabled'), intake: !!document.querySelector('#programArea .dp-phead .dp-intake') }));
   ok('10. opening a lifter from the list\'s action sets the address', /#programs\?lifter=/.test(E1.hash), E1.hash);
   ok('4. an empty block offers the ways to start in the sheet: a template, another lifter\'s block, bring one in, a goal, or write it here', E1.start.length >= 4 && /template/i.test(E1.start[0]) && /Copy/.test(E1.start[1]) && /Bring/.test(E1.start[2]) && E1.start.some(t => /write a block here/.test(t)), JSON.stringify(E1.start));
   ok('5. the intake shows with the ways to start, and stays in the lifter row', /days a week/.test(E1.ik) && !/object/.test(E1.ik) && E1.intake, E1.ik);

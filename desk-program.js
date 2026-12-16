@@ -1503,6 +1503,7 @@
       items.push({ label: onTeam ? 'Open ' + (onTeam.name || 'the team') : 'Make it a team program…', run: function () { window.deskBuilderTeam(aid); } });
     }
     more.push(title('More for the block'));
+    if (S.view === 'progress') more.push({ label: bsLiftedOn() ? 'Hide what was lifted' : 'Show what was lifted', run: function () { try { if (bsLiftedOn()) localStorage.setItem('powa-bs-lifted', 'off'); else localStorage.removeItem('powa-bs-lifted'); } catch (e) {} if (S.root) fill(S.root); } });
     more.push({ label: sumOff() ? 'Show the top sets, week by week' : 'Hide the top sets', run: function () { sumSet(sumOff()); if (S.root) fill(S.root); } });
     more.push({ label: 'Maxes for % sets…', run: function () { openMaxesSheet(prog.id, aid); } });
     more.push({ label: 'Set fields…', run: function () { openSetFieldsSheet(prog.id, function () { loadProgram(); }); } });

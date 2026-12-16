@@ -1048,3 +1048,14 @@ html.desk #programArea .dp-cta .dp-cta-s { display: none; }
 /* 16. Week notes: the notes column takes the room left; a long note shows whole on hover */
 html.desk #programArea .dp-week.is-sheet { --sc-lift: minmax(190px, 1fr); --sc-f: minmax(120px, 2fr); }
 html.desk #programArea .bs-none .bs-start { box-shadow: none; }
+html.desk.pb-full #programArea .dp-phead .dp-fsname { flex: none; max-width: none; overflow: visible; }
+/* the block's name never gives way while Preview can fold to its eye (a head 1000–1100 wide, as with the side list) */
+@container dkpb (max-width: 1100px) {
+  html.desk body.powa-app #programArea .dp-phead .dp-pvbtn :is(.dp-tool-l, .dp-tool-s) { display: none; }
+  html.desk body.powa-app #programArea .dp-phead .dp-tools > .dp-pvbtn { width: 36px; padding: 0; }
+}
+html.desk body.powa-app #programArea .dp-phead input.dp-bname { flex: none; }
+@container dkpb (max-width: 1060px) { html.desk.pb-full #programArea .dp-phead .dp-fsname { display: none; } }
+@container dkpb (max-width: 1300px) { html.desk body.powa-app #programArea .dp-vtools .bs-help { display: none; } }
+/* a narrow head (the side list open at 1280, or 1000 px): the weeks keep every tab; Lifted steps into ⋯ › More */
+@container dkpb (max-width: 940px) { html.desk body.powa-app #programArea .dp-vtools .bs-ltog { display: none; } }
