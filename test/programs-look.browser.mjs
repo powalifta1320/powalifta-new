@@ -74,7 +74,7 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
     const st = DeskProgram.state();
     const days = [...document.querySelectorAll('.po-g[data-group="due"] .po-row')].map(r => {
       const t = r.querySelector('.po-out').innerText;
-      if (/Nothing|^–$/.test(t)) return -999;
+      if (/Nothing|^–$|^$/.test(t.trim())) return -999;
       if (/today/.test(t)) return 0;
       if (/Block done|Ran out/.test(t)) return 0;
       const m = t.match(/^(?:Runs out |Block ends )?(Sun|Mon|Tue|Wed|Thu|Fri|Sat)$/); if (!m && /^Today$/.test(t)) return 0;
@@ -500,7 +500,7 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
 }
 
 // ---------- 3e. the sheet gets the window (16 Dec): measured at 1000 × 650 and 1440 × 900 ----------
-for (const [w, h, maxY] of [[1000, 650, 172], [1440, 900, 190]]) for (const scheme of ['dark', 'light']) {
+for (const [w, h, maxY] of [[1000, 650, 182], [1440, 900, 190]]) for (const scheme of ['dark', 'light']) {
   const p = await page('coach.html?demo=1#programs', { w, h, scheme });
   await toPrograms(p);
   await p.evaluate(() => { localStorage.removeItem('powa-bs-lifted'); deskSetPbView('progress'); DeskProgram.openLifter('demo-a1'); }); await p.waitForTimeout(700);

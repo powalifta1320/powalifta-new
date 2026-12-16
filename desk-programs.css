@@ -730,7 +730,7 @@ html.desk #programArea .dp-phead .dp-facts.is-going > .dp-fact { flex: 0 1 auto;
 
 /* ---------- the list, third pass: is next week written for everyone? One table, the Lifters row look ---------- */
 html.desk #programArea .po-list.is-wide { grid-template-columns: minmax(150px, 1.25fr) minmax(150px, 1.1fr) 84px 104px minmax(104px, .8fr) 168px; column-gap: var(--sp-4); }
-@container dkpb (max-width: 940px) { html.desk #programArea .po-list.is-wide { grid-template-columns: minmax(130px, 1.2fr) minmax(120px, 1fr) 64px 92px 96px 164px; column-gap: 12px; } }
+@container dkpb (max-width: 940px) { html.desk #programArea .po-list.is-wide { grid-template-columns: minmax(124px, 1.2fr) minmax(116px, 1fr) 60px 112px 92px 164px; column-gap: 12px; } }
 html.desk #programArea .po-list.is-wide .po-main { grid-column: 1 / 6; }
 html.desk #programArea .po-list.is-wide .po-cols > span:nth-child(3) { text-align: right; }
 html.desk #programArea .po-tw { font: 500 15px/1.3 var(--font-body); font-variant-numeric: tabular-nums; color: var(--text); text-align: right; white-space: nowrap; }
@@ -939,3 +939,4 @@ html.desk #programArea .dp-week.is-sheet { --sc-lift: minmax(212px, 1.3fr); --sc
 html.desk body.powa-app #programArea .bs-bar .bs-sug { height: 30px; margin-left: 4px; padding: 0 10px; border: 0; border-radius: var(--r-ctl, 8px); background: none; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--dh-ink, var(--text)); font: 600 13px/30px var(--font-body); }
 html.desk #programArea .bs-bar .bs-sug svg { width: 13px; height: 13px; }
 html.desk #programArea > .dk-pbhead .dk-tpl-how { margin-left: var(--sp-2); font: 500 14px/1 var(--font-body); color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--text-4); background: none; border: 0; cursor: pointer; white-space: nowrap; }
+@container dkpb (max-width: 1060px) { html.desk #programArea .bs-bar .bs-sug-w { display: none; } }

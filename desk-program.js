@@ -3199,16 +3199,17 @@
     };
     btn('Fill right', mac() ? '⌘R' : 'Ctrl R', 'The picked cells copied into the weeks after (a range across weeks: into the rest of it)', function () { bsFill('same'); });
     var pg = btn('Progress', '', 'From the picked week on: a step a week, each cell its own way', function (b) {
-      dkPopMenu(b, [{ label: 'A step a week, each cell its own way', hint: 'Load +2.5, % +2.5, RPE +0.5', run: function () { bsFill('each'); } }, '-'].concat(bgSteps().map(function (k) { return { label: k[1], run: function () { bsFill(k[0]); } }; })));
+      dkPopMenu(b, [{ label: 'A step a week, each cell its own way', hint: 'Load +2.5, % +2.5, RPE +0.5', run: function () { bsFill('each'); } }, '-'].concat(bgSteps().map(function (k) { return { label: k[1], run: function () { bsFill(k[0]); } }; })).concat(['-', { label: 'Deload the picked cells', hint: '60% of the sets, 10% lighter, 1.5 RPE easier', run: function () { bsDeload(); } }]));
     });
     pg.classList.add('has-menu');
-    btn('Deload', '', 'The picked cells: about 60% of the sets, 10% lighter, 1.5 RPE easier', function () { bsDeload(); });
+    pg._tipOn = 'From the picked week on: a step a week, each cell its own way; or a deload';
     btn('Clear', '⌫', 'Clear the picked cells (sets and reps stay; what was lifted stays)', function () { var g = wkGrid(), R = wkRange(g) || bsOneRange(g); if (R) wkClear(g, R); });
     var sug = pendingSuggestions(prog);
     if (sug && !(S.sugOff && S.sugOff[prog.id + ':' + sug.wi])) {
       var chip = E('button', { type: 'button', class: 'dp-sugchip bs-sug', 'aria-haspopup': 'dialog', 'aria-expanded': 'false' });
       chip.insertAdjacentHTML('beforeend', IC.spark);
-      chip.appendChild(E('span', {}, plural(sug.rows.length, 'suggestion')));
+      chip.appendChild(E('span', {}, String(sug.rows.length), E('span', { class: 'bs-sug-w' }, sug.rows.length === 1 ? ' suggestion' : ' suggestions')));
+      chip.setAttribute('aria-label', plural(sug.rows.length, 'suggestion') + ' for week ' + wn(prog, sug.wi));
       tip(chip, 'For week ' + wn(prog, sug.wi) + ', from how week ' + wn(prog, Math.max(0, sug.last)) + ' was lifted: take them one by one, or all');
       chip.addEventListener('click', function (e) { e.stopPropagation(); if (!commitOpen()) return; openSugPop(chip, aid); });
       bar.appendChild(chip);
