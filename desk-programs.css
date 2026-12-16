@@ -858,3 +858,11 @@ html.desk #programArea .dp-vtools { flex: 1 1 auto; }
   html.desk body.powa-app #programArea .dp-vtools .bs-bar .bs-ltog { margin-left: 2px; padding-left: 8px; }
   html.desk body.powa-app #programArea .dp-vtools .bs-bar .bs-tool.has-menu::after { margin-left: 5px; }
 }
+/* the Week's tools in the weeks row: never over Block | Week (they start after it), icons on a narrower head */
+html.desk #programArea .dp-vtools { justify-content: flex-start; }
+html.desk #programArea .dp-vtools > :is(.bs-bar, .dp-wbar) { margin-left: auto; flex: 0 1 auto; }
+@container dkpb (max-width: 1060px) {
+  html.desk #programArea .dp-vtools .dp-wbar .dp-wn { display: none; }
+  html.desk body.powa-app #programArea .dp-vtools .dp-rebuild .dp-tool { width: 32px; padding: 0; justify-content: center; }
+  html.desk body.powa-app #programArea .dp-vtools .dp-rebuild :is(.dp-tool-l, .dp-tool-s, .dp-tool-caret) { display: none; }
+}
