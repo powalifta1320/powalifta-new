@@ -584,6 +584,86 @@ for (const [w, h, maxY] of [[1000, 650, 182], [1440, 900, 190]]) for (const sche
   await p.context().close();
 }
 
+// ---------- 3f. fifth pass (16 Dec): the head row, a first block written as a coach, the list's words ----------
+{
+  const p = await page('coach.html?demo=1#programs', { w: 1000, h: 650 });
+  await toPrograms(p);
+  // 11-14: the list
+  const L = await p.evaluate(() => {
+    const sum = document.querySelector('#programArea .po-sum'), parts = [...sum.querySelectorAll('.po-sum-p')];
+    const sarah = [...document.querySelectorAll('.po-row')].find(r => /Sarah/.test(r.innerText));
+    const hannah = [...document.querySelectorAll('.po-row')].find(r => /Hannah/.test(r.innerText));
+    const seg = document.querySelector('.po-strip i');
+    return { partsNowrap: parts.length > 1 && parts.every(x => getComputedStyle(x).whiteSpace === 'nowrap'), group: (document.querySelector('.po-g[data-group="due"] .po-gt') || {}).innerText,
+      sarahNext: sarah && sarah.querySelector('.po-nx').innerText, sarahAct: sarah && sarah.querySelector('.po-act').innerText,
+      hannahCells: hannah ? [...hannah.querySelectorAll('.po-tw, .po-out')].map(x => x.innerText) : null,
+      segTitle: seg && seg.title, segKinds: [...new Set([...document.querySelectorAll('.po-strip i')].map(i => i.className))], dashes: [...document.querySelectorAll('.po-row .po-c')].filter(c => c.innerText.trim() === '–').length };
+  });
+  ok('11. the list\'s head line breaks only at a "·"', L.partsNowrap);
+  ok('12. each week of the strip says itself in words', /^Week \d+: (lifted|this week|written|a draft|not written)/.test(L.segTitle || ''), L.segTitle);
+  ok('13. one thing per row: Sarah (suggestions to take) is under "Needs you" and her Next week says the suggestions, not "Written"', /^Needs you/.test(L.group) && /suggestion/.test(L.sarahNext) && /suggestion/.test(L.sarahAct), JSON.stringify([L.group, L.sarahNext, L.sarahAct]));
+  ok('14. no bare dashes: Hannah\'s empty cells are empty', L.dashes === 0 && L.hannahCells && L.hannahCells.every(t => t === ''), JSON.stringify(L.hannahCells));
+  // 10, 4, 9: Write first block from the list
+  await p.evaluate(() => deskSetPbView('progress'));
+  await p.click('.po-g[data-group="due"] .po-row:has-text("Hannah") >> .po-act'); await p.waitForTimeout(600);
+  const E1 = await p.evaluate(() => ({ hash: location.hash, start: [...document.querySelectorAll('#programArea .bs-start .bs-start-b, #programArea .bs-start .bs-start-type')].map(b => b.innerText), ik: (document.querySelector('#programArea .bs-start-ik') || {}).innerText || '', cta: (document.querySelector('#programArea .dp-cta') || {}).innerText, ctaOff: (document.querySelector('#programArea .dp-cta') || {}).getAttribute && document.querySelector('#programArea .dp-cta').getAttribute('aria-disabled'), intake: !!document.querySelector('#programArea .dp-phead .dp-intake') }));
+  ok('10. opening a lifter from the list\'s action sets the address', /#programs\?lifter=/.test(E1.hash), E1.hash);
+  ok('4. an empty block offers the ways to start in the sheet: a template, another lifter\'s block, bring one in, or type', E1.start.length === 4 && /template/i.test(E1.start[0]) && /Copy/.test(E1.start[1]) && /Bring/.test(E1.start[2]) && /type/.test(E1.start[3]), JSON.stringify(E1.start));
+  ok('5. the intake shows with the ways to start, and stays in the lifter row', /days a week/.test(E1.ik) && !/object/.test(E1.ik) && E1.intake, E1.ik);
+  ok('9. the crimson on a block never sent says what happens: "Send to Hannah", waiting (off) while nothing is written', E1.cta === 'Send to Hannah' && E1.ctaOff === 'true', JSON.stringify([E1.cta, E1.ctaOff]));
+  await p.click('#programArea .bs-start-b:has-text("template")'); await p.waitForTimeout(250);
+  const menu = await p.evaluate(() => [...document.querySelectorAll('.dk-menu [role="menuitem"], .dk-menu button')].map(x => x.innerText.replace(/\n/g, ' / ')));
+  ok('4. From a template lists your templates and the starters, with their weeks and days (against the intake)', menu.some(m => /8-Week Strength Block/.test(m) && /intake: 4/.test(m)) && menu.some(m => /First 8 weeks/.test(m)), menu.join(' | '));
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  // 3: the sheet's tools wait for a picked cell
+  const T0 = await p.evaluate(() => [...document.querySelectorAll('#programArea .bs-bar .needs-pick')].map(b => [b.innerText, b.getAttribute('aria-disabled'), b.getAttribute('data-tip') || b.title]));
+  ok('3. Fill right, Progress, Clear: dimmed with the reason until a cell is picked', T0.length >= 3 && T0.every(x => x[1] === 'true' && /Pick a cell first/.test(x[2] || '')), JSON.stringify(T0));
+  // 6, 7, 8: + Exercise, the picker, the cursor, 3 Tab 5 Tab 7 Tab
+  await p.click('#programArea .bs-day >> nth=0 >> .bg-addex-btn'); await p.waitForTimeout(200);
+  await p.keyboard.type('squ'); await p.waitForTimeout(200);
+  const pk = await p.evaluate(() => ({ datalist: !!document.querySelector('#programArea .bg-addex-in[list]'), items: [...document.querySelectorAll('.bs-pick-list .pg-ro')].map(x => x.className + '|' + x.innerText.replace(/\n/g, ' / ')) }));
+  ok('7. the exercise box shows the app\'s own suggestions while typing (no browser datalist), the lifts in their colour', !pk.datalist && pk.items.length >= 3 && /lift-squat/.test(pk.items[0]) && /Squat/.test(pk.items[0]), JSON.stringify(pk.items.slice(0, 3)));
+  if (SHOTS) await shot(p, 'picker-1000');
+  await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+  const f = await p.evaluate(() => { const a = document.activeElement; return { col: a.getAttribute('data-col'), wk: a.getAttribute('data-wk'), toast: [...document.querySelectorAll('.toast')].map(t => t.innerText).join(' ') }; });
+  ok('6. Enter adds the exercise and puts the cursor in its Sets cell, week 1', f.col === 'n' && f.wk === '0', JSON.stringify(f));
+  ok('8. the toast names it as the library does ("Squat", not "squat")', /^Squat added to 4 weeks/.test(f.toast), f.toast);
+  for (const k of ['3', 'Tab', '5', 'Tab', '7', 'Tab']) { if (k === 'Tab') await p.keyboard.press('Tab'); else await p.keyboard.type(k); await p.waitForTimeout(250); }
+  const typed = await p.evaluate(() => { const id = Store.get().athletes.find(x => x.name === 'Hannah Berg').id; const pr = Store.get().programs.find(x => x.athleteId === id); const e = pr.weeks[0].days[0].exercises[0]; return { sets: e.sets.map(s => (s.reps || '') + '@' + (s.rpe || '')), at: document.activeElement.getAttribute('data-col'), cta: document.querySelector('#programArea .dp-cta').innerText, off: document.querySelector('#programArea .dp-cta').getAttribute('aria-disabled') }; });
+  ok('6. typing 3 Tab 5 Tab 7 Tab writes 3 × 5 @7 (nothing invented) and lands on Load', typed.sets.join(',') === '5@7,5@7,5@7' && typed.at === 'l', JSON.stringify(typed));
+  ok('9. with a whole day written, "Send to Hannah" is on', typed.cta === 'Send to Hannah' && typed.off !== 'true', JSON.stringify(typed));
+  ok('4. the ways to start leave once the block has an exercise', await p.evaluate(() => !document.querySelector('#programArea .bs-start')));
+  const T1 = await p.evaluate(() => [...document.querySelectorAll('#programArea .bs-bar .needs-pick')].every(b => b.getAttribute('aria-disabled') === 'false'));
+  ok('3. with a cell picked the tools are on', T1);
+  // 8: the next week offers Fill right / a step a week on the row
+  await p.hover('#programArea .bs-t tr.bs-row >> nth=0'); await p.waitForTimeout(150);
+  const fh = await p.evaluate(() => [...document.querySelectorAll('#programArea .bs-t tr.bs-row')[0].querySelectorAll('.bs-fh-b')].map(b => b.innerText));
+  ok('8. the week after a written line offers "Fill right" and "A step a week" on the row', fh.join('|') === 'Fill right|A step a week', fh.join('|'));
+  await p.click('#programArea .bs-t tr.bs-row >> nth=0 >> .bs-fh-b:has-text("A step a week")'); await p.waitForTimeout(500);
+  const wk = await p.evaluate(() => { const id = Store.get().athletes.find(x => x.name === 'Hannah Berg').id; const pr = Store.get().programs.find(x => x.athleteId === id); return pr.weeks.map(w => { const e = w.days[0].exercises[0]; return e ? e.sets.length + 'x' + e.sets[0].reps + '@' + e.sets[0].rpe : '-'; }); });
+  ok('8. a step a week writes every later week from week 1, a step on', wk[0] === '3x5@7' && wk[1] === '3x5@7.5' && wk[3] === '3x5@8.5', JSON.stringify(wk));
+  ok('fifth pass: no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+// 1, 2: the head row's inset, ‹ Programs as words, every icon named
+for (const scheme of ['dark', 'light']) {
+  const p = await page('coach.html?demo=1#programs', { w: 1000, h: 650, scheme });
+  await toPrograms(p);
+  for (const who of ['demo-a1', 'Hannah Berg']) {
+    await p.evaluate((who) => { const id = /^demo-/.test(who) ? who : Store.get().athletes.find(a => a.name === who).id; deskSetPbView('progress'); DeskProgram.openLifter(id); }, who); await p.waitForTimeout(500);
+    const H = await p.evaluate(() => {
+      const card = document.getElementById('programArea').getBoundingClientRect(), cta = document.querySelector('#programArea .dp-phead .dp-cta, #programArea .dp-phead .dk-btn.is-primary').getBoundingClientRect(), nm = document.querySelector('#programArea .dp-phead .dp-name').getBoundingClientRect(), pad = parseFloat(getComputedStyle(document.getElementById('programArea')).paddingLeft);
+      const back = document.querySelector('#programArea .dp-phead .dp-back');
+      const icons = [...document.querySelectorAll('#programArea .dp-phead .dp-tools button')].filter(b => b.offsetParent && !b.innerText.trim());
+      return { ctaTop: Math.round(cta.top - card.top), nameTop: Math.round(nm.top - card.top), pad, back: back && back.innerText.trim(), unnamed: icons.filter(b => !b.getAttribute('aria-label') || !(b.getAttribute('data-tip') || b.title)).map(b => b.className) };
+    });
+    ok(`1. ${who} ${scheme}: the crimson sits inside the card with room above it (≥ 12 px), the name too`, H.ctaTop >= 12 && H.nameTop >= 12, JSON.stringify(H));
+    ok(`2. ${who} ${scheme}: "‹ Programs" in words at 1000 px; every icon tool has a name and a tooltip`, /Programs/.test(H.back || '') && !H.unnamed.length, JSON.stringify(H));
+  }
+  if (scheme === 'dark' && SHOTS) await p.screenshot({ path: SHOTS + '/head-1000.png', clip: { x: 0, y: 0, width: 1000, height: 120 } });
+  await p.context().close();
+}
+
 // ---------- 4. a new coach ----------
 {
   const p = await page('coach.html?demo=1&fresh=1#programs');

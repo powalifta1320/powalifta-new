@@ -3266,6 +3266,21 @@
       for (var w = w0 + 1; w <= to; w++) { var x = g[r][f + '@' + w]; if (x) list.push({ key: wkKeyOf(x), text: bsStep(f, v, w - w0, kind) }); }
     }
     if (!list.length) { say('Nothing after week ' + (w0 + 1) + ' to fill: add a week first'); return; }
+    // weeks where the line isn't written yet show only a Sets box: write that first (the line comes into being, copied),
+    // then fill again so every column gets its value, stepped
+    var fresh = false;
+    fresh = list.some(function (x) { return /^bsm:/.test(String(x.key)); });
+    if (fresh && !bsFill._again) {
+      var sel = S.wsel ? Object.assign({}, S.wsel) : null, last = S.bsLast;
+      var firsts = {}, pass1 = [];
+      list.forEach(function (x) { var k = String(x.key); if (!/^bsm:/.test(k)) return; var base = k.replace(/:[nrel]$/, ''); if (!firsts[base]) { firsts[base] = 1; pass1.push(/:n$/.test(k) ? x : { key: base + ':n', text: '' }); } });
+      pass1 = pass1.filter(function (x) { return wkByKey(x.key); });
+      wkWrite(pass1, kind === 'same' ? 'Fill right' : 'Progress', kind === 'same' ? 'Filled' : 'Progressed');
+      S.wsel = sel; S.bsLast = last;
+      bsFill._again = true;
+      try { bsFill(kind); } finally { bsFill._again = false; }
+      return;
+    }
     wkWrite(list, kind === 'same' ? 'Fill right' : 'Progress', kind === 'same' ? 'Filled' : 'Progressed');
   }
   function bsDeload() {
