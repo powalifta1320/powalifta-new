@@ -72,7 +72,9 @@ async function page(url, o = {}) {
 const visBtn = async (p, sel, text) => { const l = p.locator(sel, { hasText: text }); const n = await l.count(); for (let i = 0; i < n; i++) if (await l.nth(i).isVisible()) return l.nth(i); return null; };
 const click = async (p, sel, text, wait = 500) => { const l = await visBtn(p, sel, text); if (!l) throw new Error('no visible ' + sel + ' "' + text + '"'); await l.click(); await p.waitForTimeout(wait); };
 const toastText = (p) => p.evaluate(() => [...document.querySelectorAll('.toast')].map(t => t.innerText.trim()).join(' | '));
-const headState = (p) => p.evaluate(() => { const s = document.querySelector('#programArea .dp-state, #programArea .dk-pbpub'); return s ? s.innerText.replace(/\s+/g, ' ').trim() : ''; });
+// 18 Dec: the state's words are its aria-label (a narrow head shows "Saved" as its dot alone; Not saved stays in words)
+const headState = (p) => p.evaluate(() => { const s = document.querySelector('#programArea .dp-state, #programArea .dk-pbpub'); return s ? (s.getAttribute('aria-label') || s.innerText).replace(/\s+/g, ' ').trim() : ''; });
+const headShown = (p) => p.evaluate(() => { const s = document.querySelector('#programArea .dp-state, #programArea .dk-pbpub'); return s ? s.innerText.replace(/\s+/g, ' ').trim() : ''; });
 
 // ---------- X1: a refused block never tells the lifter ----------
 {
@@ -106,7 +108,8 @@ const headState = (p) => p.evaluate(() => { const s = document.querySelector('#p
   ok('X1 the header says Not saved', /Not saved/.test(st), st);
   const cta = p.locator('#programArea .dp-hact .dp-cta');
   const ctaInfo = await p.evaluate(() => { const c = document.querySelector('#programArea .dp-hact .dp-cta'); return c ? { text: c.innerText.trim(), off: c.getAttribute('aria-disabled') } : null; });
-  ok('X1 "Send the changes" is in place but off', ctaInfo && /Send the changes to Hannah/.test(ctaInfo.text) && ctaInfo.off === 'true', JSON.stringify(ctaInfo));
+  // 18 Dec: a block Hannah has never had says "Send to Hannah" (narrow: "Send changes" for a sent one); every wording is off
+  ok('X1 "Send" is in place but off', ctaInfo && /^Send (the changes )?to Hannah$|^Send changes$/.test(ctaInfo.text) && ctaInfo.off === 'true', JSON.stringify(ctaInfo));
   await shot(p, 'x1-send-off');
   await cta.click({ force: true });   // aria-disabled: Playwright won't press it otherwise; a coach's click still lands
   await p.waitForTimeout(800);
@@ -132,7 +135,7 @@ const headState = (p) => p.evaluate(() => { const s = document.querySelector('#p
   await p.waitForFunction(() => (programSaveState(window.__pid) || {}).state === 'saved', null, { timeout: 5000 });
   await p.waitForTimeout(300);
   const on = await p.evaluate(() => { const c = document.querySelector('#programArea .dp-hact .dp-cta'); return c ? { text: c.innerText.trim(), off: c.getAttribute('aria-disabled') } : null; });
-  ok('X1 once saved, Send is on again', on && /Send the changes/.test(on.text) && on.off !== 'true', JSON.stringify(on));
+  ok('X1 once saved, Send is on again', on && /^Send (the changes )?to Hannah$|^Send changes$/.test(on.text) && on.off !== 'true', JSON.stringify(on));
   await p.locator('#programArea .dp-hact .dp-cta').click();
   await p.waitForTimeout(1200);
   ok('X1 control: a saved block\'s Send does reach both functions', p.net.includes('send-push') && p.net.includes('send-program-assigned'), JSON.stringify(p.net));
@@ -168,6 +171,7 @@ const headState = (p) => p.evaluate(() => { const s = document.querySelector('#p
   await p.waitForTimeout(300);
   const s1 = await headState(p);
   ok('X2 offline: the header says it goes up when back online', /it goes up when you're back online/.test(s1), s1);
+  ok('X2 offline: "Not saved" shows in words, not only as a dot', /Not saved/.test(await headShown(p)), await headShown(p));
   await p.evaluate(async () => { window.__online = true; await flushOutbox(); });
   await p.waitForTimeout(400);
   const s2 = await headState(p);
