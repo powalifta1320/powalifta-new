@@ -16701,7 +16701,14 @@ function buildCutSection(athleteId, opts) {
   if (line) {
     const lr = uiRow({ title: line.text, chevron: !!opts.onEdit, onClick: opts.onEdit || null });
     const lt = lr.querySelector('.ui-row-title');
-    if (lt) { lt.textContent = ''; lt.appendChild(meetLineEl(line, 'ml-row')); }
+    // The meet and the class on the title line, the pace under it ("· on pace" sat alone on a second line).
+    const parts = line.parts || [];
+    if (lt) { lt.textContent = ''; lt.appendChild(meetLineEl(parts.length > 2 ? Object.assign({}, line, { parts: parts.slice(0, 2), warn: false }) : line, 'ml-row')); }
+    if (lt && parts.length > 2) {
+      const v = String(parts[2]), sub = el('span', { class: 'ui-row-sub meet-line' + (line.warn ? ' is-behind' : '') });
+      sub.appendChild(el('span', { class: line.warn ? 'ml-warn' : '' }, v.charAt(0).toUpperCase() + v.slice(1)));
+      lt.after(sub);
+    }
     lr.classList.add('meet-row');
     rows.push(lr);
   }

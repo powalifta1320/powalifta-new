@@ -8821,11 +8821,13 @@ function lifterGoalList(lastPt) {
       const lifted = k === 'total' ? ((bestSinglesTotal(user.id) || {}).kg || 0) : ((bestSingle(user.id, k) || {}).kg || 0);
       const gap = LifterDaily.goalGap(t, now);
       const done = lifted >= t;
-      const endTxt = done ? 'Lifted' : gap.reached ? 'In reach' : Math.round(kgToDisplay(gap.toGo)) + ' ' + u + ' to go';
+      // Past the goal on the estimate, not yet on the bar: "Ready to test" ("In reach" read as not there yet), its bar
+      // full in the screen's colour; lifted, the bar is green.
+      const endTxt = done ? 'Lifted' : gap.reached ? 'Ready to test' : Math.round(kgToDisplay(gap.toGo)) + ' ' + u + ' to go';
       const row = uiRow({ title: label, sub: 'Goal ' + exactW(t) + ' ' + u + ' · est. now ' + (now > 0 ? Math.round(kgToDisplay(now)) + ' ' + u : 'none yet'), subTone: done ? 'ok' : null,
         endHtml: '<b>' + escHtml(endTxt) + '</b>', chevron: true, onClick: () => openGoalsModal() });
       row.classList.add('lg-row');
-      row.querySelector('.ui-row-main').appendChild(el('span', { class: 'goal-bar' + (done ? ' done' : '') }, el('i', { style: 'width:' + Math.round((done ? 1 : gap.pct) * 100) + '%' })));
+      row.querySelector('.ui-row-main').appendChild(el('span', { class: 'goal-bar' + (done ? ' done' : gap.reached ? ' reached' : '') }, el('i', { style: 'width:' + Math.round((done ? 1 : gap.pct) * 100) + '%' })));
       rows.push(row);
     });
   }
@@ -9424,7 +9426,7 @@ function renderProgOverview(area, logs) {
   }
   // WIDE-L10 (Goal-gradient, Miller): goals where progress is read first, one measure each (the estimate now, which
   // says est.) and what is left: "15 kg to go". A goal reached on the bar says Lifted; past it on the estimate only,
-  // "In reach".
+  // "Ready to test".
   area.appendChild(el('h2', { class: 'pg-h' }, 'Goals'));
   area.appendChild(lifterGoalList(lastPt));
 

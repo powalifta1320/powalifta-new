@@ -8709,6 +8709,7 @@ body.powa-app .msg-inbox-preview { white-space: normal; display: -webkit-box; -w
 .goal-bar { display: block; height: 4px; margin-top: 8px; border-radius: 100px; background: var(--bg-3); overflow: hidden; }
 .goal-bar i { display: block; height: 100%; border-radius: inherit; background: var(--text); }
 .goal-bar.done i { background: var(--green); }
+.goal-bar.reached i { background: var(--acc, var(--text)); }
 
 /* Notes: who + when, then the words at reading size */
 .note-row { align-items: flex-start; padding: 14px 16px; }
