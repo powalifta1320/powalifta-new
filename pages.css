@@ -516,6 +516,7 @@ body.site .cp-error .quiet { margin-top: 28px; }
    ===================================================================== */
 body.site :is(.jn-wrap, .reset-wrap, .unsub-wrap) { box-sizing: border-box; display: grid; place-items: center; min-height: calc(100svh - 64px); padding: clamp(32px, 6vw, 72px) max(var(--gut), env(safe-area-inset-right)) clamp(56px, 8vw, 104px) max(var(--gut), env(safe-area-inset-left)); }
 body.site .jn-wrap { min-height: 100svh; }
+body.site .unsub-card h1:has(+ .unsub-sub[hidden]) { margin-bottom: 24px; }   /* a link that isn't valid: no promise line, the same room */
 body.site :is(.reset-card, .unsub-card) { width: 100%; max-width: 440px; padding: 32px 28px; border: 0; border-radius: 20px; background: var(--card); box-shadow: var(--card-sh); }
 body.site :is(.reset-card, .unsub-card, .jn-card) h1 { margin: 0 0 10px; font-size: clamp(30px, 1rem + 1.6vw, 38px); line-height: 1.06; letter-spacing: -0.03em; text-transform: none; max-width: none; }
 body.site :is(.reset-sub, .unsub-sub) { margin: 0 0 24px; font-size: 16px; line-height: 1.55; color: var(--text-2); }

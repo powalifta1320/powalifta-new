@@ -104,6 +104,9 @@
         '<span class="ur-body">' + esc(msg || 'The unsubscribe link is invalid or has expired. You can manage every email preference from Settings inside the app.') + '</span></span>' +
       '</div>' +
       '<a class="btn btn-primary btn-block" href="athlete.html">Manage preferences in Settings</a>';
+    // The promise above the card (changes save instantly, no login) is for a working link only.
+    const sub = document.querySelector('.unsub-sub');
+    if (sub) sub.hidden = true;
     showCard();
   }
 
