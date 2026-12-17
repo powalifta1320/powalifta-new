@@ -335,9 +335,10 @@ function sessionSummaryText(m) {
   if (c.open) bits.push(c.open + (c.open === 1 ? ' set not logged' : ' sets not logged'));
   if (c.short) bits.push(c.short + (c.short === 1 ? ' set short on reps' : ' sets short on reps'));
   if (c.over) bits.push(c.over + (c.over === 1 ? ' set over the RPE' : ' sets over the RPE'));
-  if (c.extra) bits.push(c.extra + ' added');
+  if (c.extra) bits.push(c.extra + (c.extra === 1 ? ' set added' : ' sets added'));
   if (!bits.length) return c.off ? c.off + (c.off === 1 ? ' set off the plan' : ' sets off the plan') : 'As written';
-  return bits.join(' · ');
+  // Each fact holds together (non-breaking inside), so a line breaks only between them: never "· 1" then "added".
+  return bits.map(b => b.replace(/ /g, '\u00a0')).join(' · ');
 }
 // Their sessions to review: { done: newest first [{ key, date, title, state, line }], open: this week's days with
 // nothing logged }. The block's current week is the latest week with a set logged in it (else week 1).
