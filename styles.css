@@ -11768,6 +11768,16 @@ body.powa-app .club-row.is-me .cr-av { box-shadow: 0 0 0 2px var(--bg-1), 0 0 0 
 .lift-mode .lm-num { margin-top: 2vh; }
 .lift-mode .lm-bar { height: 104px; margin-top: 4px; filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.55)); }
 .lm-then { font-size: 14px; font-weight: 600; color: var(--text-3); text-align: center; margin-bottom: -2px; }
+/* A short phone (iPhone SE, 667 pt): the stage tightens so Log set sits whole above the home bar (it ran 25 pt past the
+   screen); anything still too tall scrolls instead of pushing the button off. */
+.lift-mode { overflow-y: auto; }
+@media (max-height: 700px) {
+  .lift-mode .lm-stage { padding-top: 6px; gap: 8px; }
+  .lift-mode .lm-num { margin-top: 0; }
+  .lift-mode .lm-num b { font-size: min(26vw, 100px); }
+  .lift-mode .lm-num i { font-size: 32px; }
+  .lift-mode .lm-bar { display: none; }   /* squeezed to a 10 pt sliver here: the number says the load */
+}
 
 /* ===== Plans (2026-10-21) =====
    The plan pickers sit above sheets (opened from You → Plan & billing they used to
