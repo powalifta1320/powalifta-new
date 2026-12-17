@@ -76,7 +76,7 @@ ok(sv.length === 4 && sv[0].name === 'A' && sv[0].text.length === 200 && sv[0].p
 
 // ---- the demo: invented people, nobody shown without a yes
 const d = C.demoPage({ today: T });
-ok(d.results.length === 4 && !d.results.some((r) => /Kofi|Nina|Planned|Before Sam|Hidden/.test(r.name + r.meet)), 'demo results: only the lifters who said yes, finished, in time');
+ok(d.results.length === 3 &&!d.results.some((r) => /Kofi|Nina|Planned|Before Sam|Hidden/.test(r.name + r.meet)), 'demo results: only the lifters who said yes, finished, in time');
 ok(d.counts.lifters >= 5 && C.demoPage({ empty: true }).results.length === 0 && C.demoPage({ empty: true }).testimonials.length === 0 && C.demoPage({ empty: true }).page.services.length === 0, 'the empty demo has nothing to draw');
 ok(C.demoPage({ closed: true }).page.applications_open === false, 'the closed demo');
 

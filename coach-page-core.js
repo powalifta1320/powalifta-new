@@ -136,15 +136,16 @@
     };
     if (!opts.empty) {
       var rows = [
-        { name: 'Arjun M.', meet: 'Northern Open', date: ago(26), federation: 'BP', wc: '83', squat: 215, bench: 140, deadlift: 260, prior: 600, consent: true, status: 'done', from: ago(420) },
-        { name: 'Priya S.', meet: 'Yorkshire Classic', date: ago(54), federation: 'BP', wc: '63', squat: 132.5, bench: 72.5, deadlift: 165, prior: null, consent: true, status: 'done', from: ago(300) },
-        { name: 'Tom R.', meet: 'Autumn Open', date: ago(81), federation: 'BP', wc: '93', squat: 240, bench: 165, deadlift: 290, prior: 680, consent: true, status: 'done', from: ago(500) },
-        { name: 'Elena V.', meet: 'Spring Classic', date: ago(190), federation: 'BP', wc: '57', squat: 110, bench: 65, deadlift: 140, prior: 300, consent: true, status: 'done', from: ago(400) },
+        // The coach demo's own team and meets (app.js _buildCoachDemoData, the coach preview): the same lifters,
+        // classes and numbers wherever Sam's team shows.
+        { name: 'Arjun M.', meet: 'Spring Classic', date: ago(152), federation: 'USAPL', wc: '74', squat: 200, bench: 132.5, deadlift: 240, prior: 540, consent: true, status: 'done', from: ago(420) },
+        { name: 'Tom B.', meet: 'Ironworks Open', date: ago(210), federation: 'USAPL', wc: '105', squat: 225, bench: 160, deadlift: 280, prior: null, consent: true, status: 'done', from: ago(730) },
+        { name: 'Sarah K.', meet: 'Novice Cup', date: ago(250), federation: 'USPA', wc: '63', squat: 112.5, bench: 62.5, deadlift: 140, prior: null, consent: true, status: 'done', from: ago(340) },
         // Never shown: no consent, hidden by the coach, planned, before the coaching started.
-        { name: 'Kofi A.', meet: 'Hidden', date: ago(20), squat: 200, bench: 120, deadlift: 240, consent: false, status: 'done', from: ago(300) },
+        { name: 'Kofi M.', meet: 'Hidden', date: ago(20), squat: 200, bench: 120, deadlift: 240, consent: false, status: 'done', from: ago(300) },
         { name: 'Nina P.', meet: 'Hidden', date: ago(40), squat: 120, bench: 60, deadlift: 150, consent: true, coachHides: true, status: 'done', from: ago(300) },
-        { name: 'Arjun M.', meet: 'Planned', date: ago(-30), squat: 220, consent: true, status: 'planned', from: ago(420) },
-        { name: 'Arjun M.', meet: 'Before Sam', date: ago(700), squat: 180, bench: 120, deadlift: 220, consent: true, status: 'done', from: ago(420) }
+        { name: 'Arjun M.', meet: 'Planned', date: ago(-53), squat: 220, consent: true, status: 'planned', from: ago(420) },
+        { name: 'Arjun M.', meet: 'Before Sam', date: ago(700), squat: 170, bench: 112.5, deadlift: 210, consent: true, status: 'done', from: ago(420) }
       ];
       page.results = visibleResults(rows, today).map(function (r) {
         var t = total(r);
@@ -152,9 +153,9 @@
           squat_kg: r.squat || null, bench_kg: r.bench || null, deadlift_kg: r.deadlift || null, total: t, best_total: !!(t && r.prior && t > r.prior) };
       });
       page.testimonials = [
-        { name: 'Priya S.', text: opts.hostile ? hostile : 'I came to Sam with no idea how to peak. Twelve weeks later I went nine for nine at my first meet. Every week made sense and he answered every question the same day.', at: ago(40), current: true },
-        { name: 'Tom R.', text: 'Two years with Sam and 85 kg on my total. He changes the plan when life gets busy instead of pretending it didn’t.', at: ago(75), current: true },
-        { name: 'Elena V.', text: 'Clear programs, honest feedback on my videos, and a calm voice on meet day.', at: ago(160), current: false }
+        { name: 'Sarah K.', text: opts.hostile ? hostile : 'I came to Sam with no idea how to peak. Twelve weeks later I went eight for nine at my first meet. Every week made sense and he answered every question the same day.', at: ago(40), current: true },
+        { name: 'Tom B.', text: 'Two years with Sam and 85 kg on my total. He changes the plan when life gets busy instead of pretending it didn’t.', at: ago(75), current: true },
+        { name: 'Elena R.', text: 'Clear programs and honest feedback on my videos, every week.', at: ago(160), current: true }
       ];
     }
     return page;
