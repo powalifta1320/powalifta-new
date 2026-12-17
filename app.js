@@ -1102,7 +1102,9 @@ function _buildCoachDemoData() {
         const off = w * 7 + di * 2 + r.lastTrained;
         if (off > 42) return;
         const date = daysAgo(off);
-        const top = base + (5 - w) * (r.rise || 1.25);   // each lifter at their own pace: three identical '+19 kg' read as fake
+        // each lifter at their own pace, and each lift at its own (18 Dec: three identical '+6.4 kg' read as fake): the
+        // bench climbs slowest, the deadlift fastest
+        const top = base + (5 - w) * (r.rise || 1.25) * [1, 0.6, 1.6][di];
         [[5, 7.5], [5, 8], [3, 8.5]].forEach(([reps, rpe], si) => {
           const wgt = Math.round((top - si * 2.5) / 2.5) * 2.5;
           workoutLogs.push({
