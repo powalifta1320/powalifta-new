@@ -14058,7 +14058,8 @@ group('a session, as they lifted it (sessionReview, WIDE-C15)');
     eq(sessionRxText(sq[0].rx), '150 × 5 @8'); eq(sessionDoneText(sq[1].done), '150 × 3');
     assert(sq[0].e1rm > 150, 'an e1RM from the set when no log is linked: ' + sq[0].e1rm);
     eq(m.counts.planned, 4); eq(m.counts.done, 4); eq(m.counts.skipped, 1); eq(m.counts.extra, 1); eq(m.counts.short, 1);
-    eq(sessionSummaryText(m), '1 set skipped · 1 set short on reps · 1 set over the RPE · 1 added');
+    // each fact holds together (non-breaking spaces inside), so a line breaks only between them
+    eq(sessionSummaryText(m).replace(/\u00a0/g, ' '), '1 set skipped · 1 set short on reps · 1 set over the RPE · 1 set added');
   });
   test('sessionReview: a day not lifted yet says so; a free session reads the logs; nothing is empty', () => {
     const u = sessionReview(prog(), [], { wi: 0, di: 1 }, {});
