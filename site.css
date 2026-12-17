@@ -141,6 +141,9 @@ html.native body.site .bar { height: auto; min-height: calc(56px + env(safe-area
   .foot-in { grid-template-columns: minmax(0, 1fr); }
   .foot-brand, .foot-cols { grid-column: 1; }
 }
+/* The narrowest phones (320 px): the wordmark ran into Start free and pushed Log in off the screen; the mark alone
+   stands for it there (the link keeps its name for a screen reader). */
+@media (max-width: 359px) { .bar .bar-brand .bar-word { display: none; } }
 /* Phone width: the brand and two buttons; the chapters stay on the homepage itself. */
 @media (max-width: 759px) {
   .bar { height: 56px; }
