@@ -38,3 +38,7 @@ AI images or competitor names. Plain short English to the owner.
 
 ## Progress log
 - 17 Dec: plan written. Before pictures of Lifters, Teams, Settings, Club, templates taken.
+- 17 Dec: Teams accessories per lifter (commit 66b00be). Audits back: laptop 42 findings, website 24 (scanner 0).
+- 18 Dec: three Opus fixers running in their own worktrees, merged into feat/rows when done:
+  fix-lifters (Lifters, lifter page, Overview, Messages, numbers that disagree), fix-screens (Programs, Templates,
+  Meets, Club, Settings, dialogs, rail, demo leaks), fix-web (public pages). Phone audit still finishing.
