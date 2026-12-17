@@ -53,7 +53,10 @@ body.site .bar { position: sticky; }
    to it (home.js; a tab indicator, fired often, so 250 ms). */
 .bar-toc { position: relative; display: flex; align-items: center; gap: 26px; margin-right: 12px; }
 /* Hit areas at least 24 px tall (WCAG 2.5.8): padding the layout gives straight back, so nothing moves. */
-.bar-toc .bar-link { padding-block: 8px; margin-block: -8px; }
+.bar-toc .bar-link { padding-block: 8px; margin-block: -8px; white-space: nowrap; }
+/* Under 880 px the chapters no longer fit beside the brand and the two buttons (they touched the brand and broke
+   onto two lines): the bar is the phone's, brand and buttons. */
+@media (max-width: 879px) { .bar-toc { display: none; } }
 /* Lifters as the homepage has it (home.css): on a laptop; a tablet's bar keeps the five. */
 @media (max-width: 1099px) { .bar-toc .bar-link[href="/#lifters"] { display: none; } }
 .bar .bar-toc .bar-link[aria-current] { color: #f4f4f6; }
