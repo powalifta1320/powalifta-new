@@ -567,11 +567,10 @@ body.site .nf-wrap { box-sizing: border-box; display: flex; flex-direction: colu
 body.site .nf-wrap h1 { font-size: clamp(40px, 1rem + 4vw, 74px); line-height: 0.99; letter-spacing: -0.036em; max-width: 11em; }
 body.site .nf-wrap p { margin-top: 24px; max-width: 34em; font-size: clamp(17px, 0.9rem + 0.32vw, 19px); line-height: 1.52; color: var(--text-2); }
 body.site .nf-wrap .s-actions { margin-top: 40px; }
-/* Its crimson action is always on screen (one screen, no app.js), so the bar's ink pill is stepped back from the start. */
-body.nf-page .bar .bar-pill { display: none; }
-/* So is a one-card page's (Choose a new password, Unsubscribe): Start free gives its place back instead of leaving
-   Log in in the middle of the bar (LOOK-37). */
-body.site:has(.reset-card, .unsub-card) .bar .bar-pill { display: none; }
+/* Its crimson action is always on screen (one screen, no app.js), so the bar's ink pill is stepped back from the start.
+   So is a one-card page's (Choose a new password, Unsubscribe; LOOK-37). Hidden as every inside page hides it, never
+   removed: the bar's links keep the place they have on every other page, so the bar doesn't jump between pages. */
+body.nf-page .bar .bar-pill, body.site:has(.reset-card, .unsub-card) .bar .bar-pill { visibility: hidden; pointer-events: none; }
 
 /* =====================================================================
    Phone width: the same pages, composed for the thumb (the homepage's phone values).
