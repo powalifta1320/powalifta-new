@@ -10937,6 +10937,13 @@ html.meet-mode-open, html.meet-mode-open body { overflow: hidden; }
 .mm-light:active { transform: scale(0.94); }
 .mm-light.is-white { background: #f4f4f6; box-shadow: inset 0 -6px 12px rgba(0, 0, 0, 0.12), 0 0 26px rgba(244, 244, 246, 0.35); }
 .mm-light.is-red { background: #e5262f; box-shadow: inset 0 -6px 12px rgba(0, 0, 0, 0.2), 0 0 26px rgba(229, 38, 47, 0.4); }
+/* Light theme: the unlit lights were light grey on near-white, and a white light vanished into the page. */
+[data-theme="light"] .mm-light { background: #e2e2e7; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.2); }
+[data-theme="light"] .mm-light.is-white { background: #ffffff; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.18); }
+[data-theme="light"] .mm-light.is-red { background: #e5262f; box-shadow: inset 0 -6px 12px rgba(0, 0, 0, 0.2); }
+/* A short phone (667 pt): the bar picture steps aside (the loaders' chips say the same), so the judges' lights and
+   Good lift / No lift sit on the first screen. */
+@media (max-height: 700px) { .meet-mode .mm-bar { display: none; } .meet-mode .mm-lights { margin-top: 14px; } .meet-mode .mm-light { width: 60px; height: 60px; } }
 .mm-quick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 420px; margin-top: 18px; }
 .meet-mode .btn.mm-good { background: #f4f4f6; color: #0b0b0c; border: 0; }
 .meet-mode .btn.mm-no { background: color-mix(in srgb, #e5262f 22%, var(--fill-1)); color: #ff6b70; border: 0; }
