@@ -367,6 +367,17 @@ html.desk .cl-desk.lf .lf-tv-h span { font: 500 14px/1.3 var(--font-body); color
 html.desk .cl-desk.lf .lf-tw { min-width: 0; }
 html.desk .cl-desk.lf .lf-all { min-width: 860px; }
 html.desk .cl-desk.lf .lf-all :is(tbody td, tbody th) { height: 40px; white-space: nowrap; }
+/* A narrower window (1000 wide): the meet's countdown goes under its name and the cells close up, so "Next meet"
+   fits the window instead of running off its edge; every row grows the same, so the rows stay even (desk audit #4). */
+html.desk #rosterArea .cl-desk.lf .lf-table { container: lftable / inline-size; }
+@container lftable (max-width: 1120px) {
+  html.desk .cl-desk.lf .lf-all { min-width: 0; }
+  html.desk .cl-desk.lf .lf-all :is(thead th, tbody td, tbody th) { padding: 0 6px; }
+  html.desk .cl-desk.lf .lf-all :is(thead th, tbody td, tbody th):first-child { padding-left: 0; }
+  html.desk .cl-desk.lf .lf-all :is(tbody td, tbody th) { height: 48px; }
+  html.desk .cl-desk.lf .lf-all .lf-tm > span { display: block; line-height: 1.25; }
+  html.desk .cl-desk.lf .lf-all .lf-tm > .lf-dim { font-size: 13px; }
+}
 /* the head stays put while the rows scroll under it: the window's own glass, frosted (as a list's head) */
 html.desk .cl-desk.lf .lf-all thead th { position: sticky; top: -4px; z-index: 1; background: linear-gradient(rgb(14 14 18 / .55), rgb(14 14 18 / .35)); -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%); }
 html.desk[data-theme="light"] .cl-desk.lf .lf-all thead th { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }

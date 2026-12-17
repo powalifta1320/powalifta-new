@@ -670,6 +670,8 @@ html.desk #rosterArea.is-board > div:not([class]) { padding: 0 var(--gut); }
 .dk-bd-row .c-name { display: flex; align-items: center; gap: var(--s-3); }
 .dk-bd-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .dk-bd-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--fs-3); font-weight: var(--fw-3); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the name's own words end in an ellipsis (a flex box cannot ellipsise its loose text: "Fitzgerald-" read as a whole name, desk audit #10) */
+.dk-bd-name > .dk-bd-nt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dk-bd-sub { font-size: var(--fs-1); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dk-bd-sub.is-live { color: var(--text-2); }
 .dk-bd-go { display: grid; place-items: center; color: var(--text-4); opacity: 0; transition: opacity var(--t-fast) ease; }

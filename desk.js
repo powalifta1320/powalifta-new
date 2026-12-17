@@ -2286,7 +2286,7 @@ function dkPaintBoard(body, rows) {
       var nm = el('div', { class: 'c-name', role: 'rowheader' });
       nm.appendChild(dkRingAv(r, 'sm'));
       var idw = el('div', { class: 'dk-bd-id' });
-      var n1 = el('span', { class: 'dk-bd-name' }, a.name);
+      var n1 = el('span', { class: 'dk-bd-name', title: a.name }, el('span', { class: 'dk-bd-nt' }, a.name));
       if (unread[a.id]) n1.appendChild(el('span', { class: 'dk-unread', 'aria-label': unread[a.id] + ' unread' }, String(unread[a.id])));
       idw.appendChild(n1);
       idw.appendChild(el('span', { class: 'dk-bd-sub' + (r.live ? ' is-live' : '') }, r.live ? 'Training now · ' + r.live.sets + (r.live.sets === 1 ? ' set' : ' sets') : dkBlockText(st)));

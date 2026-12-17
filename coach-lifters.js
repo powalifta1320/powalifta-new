@@ -2732,7 +2732,7 @@
         cell(x.e.squat, 'l-sq') + cell(x.e.bench, 'l-be') + cell(x.e.deadlift, 'l-dl') +
         '<td class="n"><b>' + (x.tot ? kg0(x.tot) : '–') + '</b></td>' +
         '<td class="n' + (x.d != null && x.d < -0.5 ? ' is-down' : '') + '">' + (x.d != null && x.tot ? (function (v) { return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v); })(Math.round(kgShow(x.d))) : '–') + '</td>' +
-        '<td>' + (m && m.days >= 0 ? esc(clip(m.meet.name || 'Meet', 26)) + ' <span class="lf-dim">' + esc(daysText(m.days)) + '</span>' : '') + '</td></tr>';
+        '<td class="lf-tm"' + (m && m.days >= 0 ? ' title="' + esc((m.meet.name || 'Meet') + ', ' + daysText(m.days)) + '"><span>' + esc(clip(m.meet.name || 'Meet', 26)) + '</span> <span class="lf-dim">' + esc(daysText(m.days)) + '</span>' : '>') + '</td></tr>';
     }).join('');
     return '<div class="lf-tv-h"><h2 class="lf-tv-t" tabindex="-1">' + esc(viewLabel(M.view)) + '</h2><span>' + plural(data.length, 'lifter') + ', estimated max (e1RM) in ' + esc(unit()) + '</span></div>' +
       (data.length ? '<div class="lf-tw"><table class="lf-tbl lf-all"><thead><tr>' + th + '</tr></thead><tbody>' + tr + '</tbody></table></div>' : '<p class="lf-line2">Nobody here.</p>');
