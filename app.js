@@ -1102,12 +1102,13 @@ function _buildCoachDemoData() {
         const off = w * 7 + di * 2 + r.lastTrained;
         if (off > 42) return;
         let date = daysAgo(off);
-        // Arjun's showcase week (his block, below): this week's squat and bench sets fall on his block's squat and bench
-        // days, and deadlift day is still to do, so the Training tab, the PR cards and Progress tell one story (audit #23).
+        // Arjun's showcase week (his block, below): he lifted squat day and bench day as one session (the desk shows it
+        // as "Squat Day + Bench Day"), so this week's squat and bench sets carry that one date, and deadlift day is still
+        // to do: the Training tab, the PR cards and Progress tell one story (desk audit #23: "Tue" on a PR card, two
+        // other dates on the days).
         if (r.id === 'demo-a1' && w === 0) {
           if (lift === 'deadlift') return;
-          const sq = daysAgo(3) > _monISO(daysAgo(0)) ? daysAgo(3) : _monISO(daysAgo(0));
-          date = lift === 'bench' && sq < daysAgo(0) ? _addDaysISO(sq, 1) : sq;
+          date = daysAgo(3) > _monISO(daysAgo(0)) ? daysAgo(3) : _monISO(daysAgo(0));
         }
         const top = base + (5 - w) * (r.rise || 1.25);   // each lifter at their own pace: three identical '+19 kg' read as fake
         [[5, 7.5], [5, 8], [3, 8.5]].forEach(([reps, rpe], si) => {
@@ -1134,10 +1135,7 @@ function _buildCoachDemoData() {
   // and the block (its start snaps to that Monday) would read a week behind its dates with deadlift day missed.
   // Thursday to Sunday it is three days ago, as before.
   const wk1 = daysAgo(3) > _monISO(daysAgo(0)) ? daysAgo(3) : _monISO(daysAgo(0));
-  // Bench day is the day after squat day (never in the future): two sessions on one date read as a mistake, and his
-  // logged sets (below) carry the same two dates, so the Training tab and the PR cards agree (desk audit #23).
-  const wk1b = wk1 < daysAgo(0) ? _addDaysISO(wk1, 1) : wk1;
-  const dayOf = lift => (lift === 'bench' ? wk1b : wk1);
+  const dayOf = () => wk1;   // squat day and bench day as one session (his logged sets above carry the same date)
   const did = (sets, actual, on) => sets.map((s, i) => Object.assign(s, { completed: true, actualRpe: s.rpe, completedAt: on || wk1 }, (actual || [])[i] || {}));
   const ex2 = (lift, variant, sets, extra) => Object.assign({ id: uid('ex'), lift, variant, exerciseName: '', note: '', sets }, extra || {});
   const arjunWeeks = [0, 1, 2].map(wi => {
