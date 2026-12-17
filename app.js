@@ -1608,6 +1608,15 @@ function _injectDemoBanner(type) {
     try { sessionStorage.setItem('powa-demo-bar', 'hidden'); } catch (e) {}
   });
   document.body.appendChild(bar);
+  // Scrolling down tucks it away (it sat over set rows, the chart's axis, the feed); scrolling up or the top of a
+  // screen brings it back, as Safari's own bar does.
+  let lastY = window.scrollY || 0;
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY || 0;
+    if (y > lastY + 6 && y > 80) bar.classList.add('is-tucked');
+    else if (y < lastY - 6 || y <= 80) bar.classList.remove('is-tucked');
+    lastY = y;
+  }, { passive: true });
 }
 
 // =========================================================
