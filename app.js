@@ -8373,9 +8373,9 @@ const EXERCISE_LIBRARY = [
   {
     key: 'squat-competition', group: 'squat', lift: 'squat', variant: 'Competition', multiplier: 1.0,
     name: 'Competition Squat', pattern: 'Squat · knees + hips',
-    summary: 'Low-bar back squat to legal depth. The contested movement and the 1.0 baseline every squat variant is scored against.',
+    summary: 'Back squat to legal depth, high-bar or low-bar. The contested movement and the 1.0 baseline every squat variant is scored against.',
     setup: [
-      'Bar across the rear delts, not the neck. Pull the shoulder blades together to build the shelf.',
+      'Bar on the upper back, never the neck: on the traps for high-bar, lower across the rear delts for low-bar. Pull the shoulder blades together to build the shelf.',
       'Grip as narrow as the shoulders allow pain-free; elbows tucked down, wrists stacked over the bar.',
       'Feet just outside hip width, toes turned out 20–30°, weight centred over the mid-foot.'
     ],
