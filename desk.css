@@ -1042,10 +1042,10 @@ html.desk[data-theme="light"] .dk-veil { background: var(--dk-veil); }
 }
 html.desk[data-theme="light"] .dk-modal { background: #fff; }
 .dk-modal-title { margin: 0; font-size: var(--fs-4); font-weight: var(--fw-3); line-height: var(--lh-1); letter-spacing: -0.01em; color: var(--text); }
-.dk-faces { display: flex; align-items: center; margin: var(--s-3) 0; }
-.dk-faces .dk-av { box-shadow: 0 0 0 2px var(--bg-1); }
-.dk-faces .dk-av + .dk-av { margin-left: -6px; }
-.dk-faces-names { margin-left: var(--s-2); font-size: var(--fs-2); color: var(--text-3); }
+/* the faces sit side by side, never stacked: a stacked face hid its neighbour's initials ("AM" read "A", desk audit #16) */
+.dk-faces { display: flex; align-items: center; gap: 4px; min-width: 0; margin: var(--s-3) 0; }
+.dk-faces .dk-av { flex: none; }
+.dk-faces-names { min-width: 0; margin-left: var(--s-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-2); color: var(--text-3); }
 html.desk body.powa-app textarea.dk-ta {
   display: block; width: 100%; min-height: 104px; box-sizing: border-box; resize: vertical; margin: 0;
   padding: var(--s-3); border-radius: var(--r-2); border: 0; background: var(--dk-fill);
@@ -2227,8 +2227,9 @@ html.desk #messagesArea.dk-msgs { display: grid; grid-template-columns: var(--li
 .dk-msg-prev { font-size: var(--fs-2); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dk-msg-row.is-unread .dk-qname { font-weight: var(--fw-4); }
 .dk-msg-row.is-unread .dk-msg-prev { color: var(--text-2); }
-.dk-unread-dot { position: absolute; right: 0; top: 0; width: 8px; height: 8px; border-radius: var(--r-round); background: var(--text); box-shadow: 0 0 0 2px var(--bg); }
-.dk-needs { flex: none; width: 6px; height: 6px; border-radius: var(--r-round); background: var(--text-3); }
+/* a thread row's one mark, at its right end: a ring = read, waiting on your reply; filled = unread */
+.dk-needs { flex: none; width: 8px; height: 8px; box-sizing: border-box; border-radius: var(--r-round); border: 1.5px solid var(--text-3); background: none; }
+.dk-needs.is-unread { border: 0; background: var(--text); }
 .dk-msg-row .dk-qmain { gap: 2px; }
 .dk-msgctx { flex: 1; min-height: 0; }
 .dk-msgctx-block { display: flex; flex-direction: column; gap: var(--s-1); font-size: var(--fs-2); color: var(--text-3); }

@@ -266,6 +266,10 @@ function dkTipInit() {
     if (!t.isConnected || !isDesk()) return;
     // The sidebar opens under the pointer and says every name itself: no tooltip there.
     if (t.closest && t.closest('.dk-rail')) return;
+    // A menu open: its opener and every control outside it keep quiet, so no tip lies over the menu (desk audit #15).
+    if (t.getAttribute('aria-expanded') === 'true') return;
+    var menu = document.querySelector('.dk-menu, [role="menu"]:not([hidden])');
+    if (menu && !menu.contains(t)) return;
     tip.innerHTML = '';
     if (t.dataset.tip) tip.appendChild(el('span', {}, t.dataset.tip));
     if (t.dataset.kbd) t.dataset.kbd.split('  ').forEach(function (k) { tip.appendChild(dkKbd(k)); });
@@ -5597,12 +5601,12 @@ function dkExMsgRow(p, when, prev, opts) {
   var row = el('div', { class: 'dk-qrow dk-msg-row' + (opts.sel ? ' is-sel' : '') + (opts.unread ? ' is-unread' : '') });
   var avw = el('span', { class: 'dk-avw' });
   avw.appendChild(dkAv(p));
-  if (opts.unread) avw.appendChild(el('span', { class: 'dk-unread-dot' }));
   row.appendChild(avw);
   var main = el('div', { class: 'dk-qmain' });
   main.appendChild(el('div', { class: 'dk-qtop' }, el('span', { class: 'dk-qname' }, p.name), el('span', { class: 'dk-qago' }, when)));
   main.appendChild(el('div', { class: 'dk-msg-prev' }, prev));
   row.appendChild(main);
+  if (opts.unread) row.appendChild(el('span', { class: 'dk-needs is-unread', 'aria-label': 'Unread' }));
   return row;
 }
 // Messages before anyone has joined: the list column with the page's title and three example threads, and beside it
@@ -5706,7 +5710,6 @@ function dkPaintMsgList() {
     var row = el('div', { class: 'dk-qrow dk-msg-row' + (on ? ' is-sel' : '') + (x.unread ? ' is-unread' : ''), role: 'option', 'aria-selected': String(on), tabindex: on ? '0' : '-1', 'data-id': a.id });
     var avw = el('span', { class: 'dk-avw' });
     avw.appendChild(dkAv(a));
-    if (x.unread) avw.appendChild(el('span', { class: 'dk-unread-dot', title: x.unread + ' unread' }));
     row.appendChild(avw);
     var main = el('div', { class: 'dk-qmain' });
     var top = el('div', { class: 'dk-qtop' });
@@ -5715,8 +5718,10 @@ function dkPaintMsgList() {
     main.appendChild(top);
     main.appendChild(el('div', { class: 'dk-msg-prev' + (x.d ? '' : ' dk-dim') }, x.d ? (x.d.lastSenderId === me ? 'You: ' : '') + String(x.d.lastBody || 'Sent a set') : 'No messages yet'));
     row.appendChild(main);
-    // One mark per row: unread wins (red dot on the avatar); the quiet dot is "read, still unanswered".
-    if (x.needs && !x.unread) row.appendChild(el('span', { class: 'dk-needs', title: 'Read, waiting on your reply' }));
+    // One mark per row, always at its right end (desk audit #36: unread used to sit on the avatar, unanswered at the
+    // edge): a filled dot is unread, a ring is read and still waiting on your reply.
+    if (x.unread) row.appendChild(el('span', { class: 'dk-needs is-unread', title: x.unread + ' unread', 'aria-label': x.unread + ' unread' }));
+    else if (x.needs) row.appendChild(el('span', { class: 'dk-needs', title: 'Read, waiting on your reply', 'aria-label': 'Waiting on your reply' }));
     row.addEventListener('click', function () { dkOpenThread(a.id); });
     row.addEventListener('dblclick', function () { openAthletePage(a.id); });
     lane.appendChild(row);
