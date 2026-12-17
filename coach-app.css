@@ -824,7 +824,7 @@ html:not(.desk) .jr-yes::after { inset: -4px -4px; }
 html:not(.desk) .nl-sec { margin: 0 0 28px; scroll-margin-top: 72px; }
 html:not(.desk) button.jr-row.nl-lead { width: 100%; grid-template-columns: 44px minmax(0, 1fr) 20px; padding-bottom: 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: opacity 140ms ease-out; }
 html:not(.desk) button.jr-row.nl-lead:active { opacity: 0.6; }
-html:not(.desk) .nl-lead .jr-tx span { -webkit-line-clamp: 3; line-clamp: 3; }
+html:not(.desk) .nl-lead .jr-tx span { -webkit-line-clamp: 2; line-clamp: 2; }   /* two lines: the whole application is its sheet, and the roster stays near the top of a short phone */
 html:not(.desk) .nl-src { font-size: 13px; line-height: 1.35; color: var(--text-3); }
 html:not(.desk) .nl-chev { grid-column: 3; grid-row: 1 / span 2; align-self: center; justify-self: end; display: grid; place-items: center; width: 18px; height: 20px; color: var(--text-3); }
 html:not(.desk) .nl-chev svg { width: 18px; height: 18px; }
