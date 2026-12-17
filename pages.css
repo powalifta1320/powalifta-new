@@ -452,15 +452,17 @@ body.site .exlib-toolbar { display: flex; flex-wrap: wrap; align-items: center; 
 body.site .exlib-chips { display: inline-flex; flex-wrap: wrap; gap: 8px; }
 body.site input.exlib-search { flex: 1 1 220px; min-width: 0; max-width: 320px; height: 44px; margin-left: auto; padding: 0 16px; border-radius: 999px; }
 body.site .exlib-count { min-height: 1.3em; margin: 0 0 24px; font: 550 15px/1.3 var(--font-body); font-variant-numeric: tabular-nums; color: var(--text-3); }   /* its one line is kept from the first paint */
-body.site .exlib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--cg); align-items: start; }
+body.site .exlib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--cg); align-items: stretch; }   /* the cards of a row end level */
 /* Until the script draws the cards (app.js is the page's last and largest file), the grid holds a screen's height, so
    the note and the footer never show first and then drop away under the cards (layout shift 0.18 to 0.45). */
 body.site .exlib-grid:empty { min-height: 100vh; }
 body.site .exlib-card { padding: 24px 24px 10px; border: 0; border-radius: 20px; background: var(--card); box-shadow: var(--card-sh); transform: none; }
-body.site .exlib-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 12px; margin-bottom: 4px; }
+/* The name takes the room it needs and wraps; the carryover badge always sits at its top right, card after card. */
+body.site .exlib-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+body.site .exlib-card-head .exlib-name { flex: 1; min-width: 0; margin: 0; }
 body.site .exlib-name { font-family: var(--font-display); font-size: 22px; font-weight: 750; line-height: 1.18; letter-spacing: -0.018em; text-transform: none; font-stretch: 100%; color: var(--text); }
 body.site .exlib-pattern { display: block; margin: 0 0 14px; font: 550 14px/1.3 var(--font-body); letter-spacing: 0; text-transform: none; color: var(--text-3); }
-body.site .exlib-mult { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--fill-2); color: var(--text-2); font: 650 13px/1 var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+body.site .exlib-mult { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--fill-2); color: var(--text-2); font: 650 13px/1 var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; }
 body.site .exlib-summary { margin: 0 0 16px; font-size: 16px; line-height: 1.55; color: var(--text-2); }
 body.site .exlib-block { margin-bottom: 16px; }
 body.site .exlib-block-title { margin: 0 0 8px; font-size: 14px; font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--text); }
