@@ -217,14 +217,16 @@ function dsTeamRow(t, on) {
   main.appendChild(el('span', { class: 'dp-lname' }, t.name || 'Team'));
   var ll = el('span', { class: 'dp-lline' });
   if (typeof dkFitParts === 'function') dkFitParts(ll, String(bl.line).split(' · ')); else ll.textContent = bl.line;
-  main.appendChild(ll);
+  // 18 Dec (audit 34): the next meet's date rides on the block's line, so the team's name has the row's width
+  var tl = el('span', { class: 'ds-tline' }, ll);
+  main.appendChild(tl);
   r.appendChild(main);
   var meetText = nm ? nm.name + ' ' + meetInDays(nm.days) + dsMeetWho(nm, ids.length) : '';
   if (nm) {
     var st = el('span', { class: 'dp-lstat ds-tmeet', html: DS_IC.flag });
     st.appendChild(el('span', {}, fmtDateShort(nm.date)));
     dkTip(st, meetText);
-    r.appendChild(st);
+    tl.appendChild(st);
   }
   r.setAttribute('aria-label', (t.name || 'Team') + ', ' + _dsLifters(ids.length) + ', ' + bl.line + (meetText ? ', ' + meetText : ''));
   r.addEventListener('click', function () { if (on) return; _ds.team = t.id; _ds.wk = null; dsRenderTeams(); var m = document.querySelector('#deskTeams .ds-main'); if (m) m.scrollTop = 0; });

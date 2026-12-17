@@ -3401,3 +3401,9 @@ html.desk body.powa-app :is(#clientsArea .cs-hacts .cs-csv, section[data-pane="m
    as every settings card's words (24 px in). */
 html.desk body.powa-app :is(.prg-root.is-desk .prg-h, #youArea .dk-set-page > .dk-sec-title, #youArea .dk-sec-title.dk-set-h) { font-size: 20px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; margin: 0 0 12px; }
 html.desk body.powa-app .prg-root.is-desk .prg-pvr { padding: 0 20px; }
+/* 18 Dec (audit 34): a team's name in Teams' list takes two lines before it cuts ("Northside …" was 9 letters) */
+html.desk .dp-lrow.ds-trow { grid-template-columns: auto minmax(0, 1fr); }
+html.desk .ds-tline { display: flex; align-items: center; gap: 8px; min-width: 0; }
+html.desk .ds-tline > .dp-lline { flex: 0 1 auto; min-width: 0; }
+html.desk .ds-tline > .ds-tmeet { flex: none; max-width: none; }
+html.desk .dp-lrow.ds-trow .dp-lname { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }

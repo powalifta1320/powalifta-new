@@ -759,7 +759,7 @@ html.desk #programArea .po-main:focus-visible { outline: 2px solid var(--dk-focu
 /* the team's week in a narrow window (1000 px with Teams' list): the notes and the row's end give way so every value fits;
    an exercise's name wraps rather than cutting off */
 @container dsteam (max-width: 700px) {
-  html.desk .dp.is-team .dp-week.is-sheet { --sc-ex: minmax(130px, 1fr); --sc-n: 50px; --sc-r: 52px; --sc-e: 100px; --sc-l: 92px; --sc-f: minmax(56px, .8fr); --sc-act: 40px; }
+  html.desk .dp.is-team .dp-week.is-sheet { --sc-ex: minmax(130px, 2fr); --sc-n: 50px; --sc-r: 52px; --sc-e: 100px; --sc-l: 92px; --sc-f: minmax(56px, .6fr); --sc-act: 40px; }   /* 18 Dec: the name takes the notes' spare room first (DB shoulder press on one line) */
   html.desk .dp.is-team .dp-week.is-sheet .dp-exn { white-space: normal; }
   html.desk .dp.is-team .dp-week.is-sheet .dp-ex-head { padding-top: 6px; padding-bottom: 6px; }
 }
