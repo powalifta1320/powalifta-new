@@ -2088,9 +2088,9 @@ html:not(.desk) body.powa-app #clubArea .club-hero {
 }
 html[data-theme="light"]:not(.desk) body.powa-app #clubArea .club-hero { background: radial-gradient(130% 110% at 0% 0%, color-mix(in srgb, #f2c25b 8%, transparent) 0%, transparent 58%), var(--ca-card); border-color: color-mix(in srgb, #c9961c 26%, var(--ca-edge)); }
 html:not(.desk) body.powa-app #clubArea .club-hero::before, html:not(.desk) body.powa-app #clubArea .club-hero::after { display: none; }
-html:not(.desk) body.powa-app #clubArea .club-crest { width: 56px; height: 56px; border-radius: 16px; background: color-mix(in srgb, var(--ca-gold) 15%, transparent); color: var(--ca-gold); font-family: var(--font-body); font-stretch: 100%; font-size: 20px; font-weight: 800; box-shadow: none; }
+html:not(.desk) body.powa-app #clubArea .club-crest { width: 48px; height: 48px; border-radius: 16px; background: color-mix(in srgb, var(--ca-gold) 15%, transparent); color: var(--ca-gold); font-family: var(--font-body); font-stretch: 100%; font-size: 20px; font-weight: 800; box-shadow: none; }
 html:not(.desk) body.powa-app #clubArea .club-hero .ui-hero-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
-html:not(.desk) body.powa-app #clubArea .club-hero-name { font-family: var(--font-body); font-stretch: 100%; font-size: 22px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+html:not(.desk) body.powa-app #clubArea .club-hero-name { font-family: var(--font-body); font-stretch: 100%; font-size: 20px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
 html:not(.desk) body.powa-app #clubArea .club-invite-icon { position: relative; width: 36px; height: 36px; margin: -3px 0 0;   /* align 27 Nov: the disc 17 from the card's top and its side (was 17 / 13, 4 px past the content edge) */
   background: var(--pl-inset-2); color: var(--text-2); box-shadow: none; transition: transform var(--pl-d-press) var(--pl-spring), background-color 150ms ease-out; }
 html:not(.desk) body.powa-app #clubArea .club-invite-icon::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }
