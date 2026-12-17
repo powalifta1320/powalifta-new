@@ -2792,6 +2792,9 @@
     wire(wrap, { desk: true });
     var pg = wrap.querySelector('#clPage');
     pg.addEventListener('scroll', function () { wrap.classList.toggle('is-scrolled', pg.scrollTop > 132); }, { passive: true });
+    // The list's top edge fades only once rows have scrolled under the search (desk audit #12).
+    var ls = wrap.querySelector('.lf-scroll');
+    ls.addEventListener('scroll', function () { ls.classList.toggle('is-up', ls.scrollTop > 2); }, { passive: true });
     paint(wrap.querySelector('.cl-side'));
     if (window.PowaRetention) PowaRetention.mount(wrap.querySelector('.cl-scroll'));   // Archived + over-plan (retention.js)
     paintPage(wrap, true);

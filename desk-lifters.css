@@ -95,9 +95,14 @@ html.desk .cl-desk.lf .lf-find:focus-within kbd { display: none; }
 html.desk .cl-desk.lf .lf-find:has(input:disabled) { opacity: .6; cursor: default; }
 
 html.desk #rosterArea .cl-desk.lf .lf-scroll {
-  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 48px 24px; scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 24px), transparent);
-  mask-image: linear-gradient(transparent, #000 12px, #000 calc(100% - 24px), transparent);
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 48px 24px; scroll-padding-top: 28px; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(#000, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(#000, #000 calc(100% - 24px), transparent);
+}
+/* rows scrolled up fade out a clear step below the search, never sit against it (desk audit #12) */
+html.desk #rosterArea .cl-desk.lf .lf-scroll.is-up {
+  -webkit-mask-image: linear-gradient(transparent, transparent 2px, #000 20px, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(transparent, transparent 2px, #000 20px, #000 calc(100% - 24px), transparent);
 }
 html.desk #rosterArea .cl-desk.lf .lf-scroll::-webkit-scrollbar { display: none; }
 html.desk .cl-desk.lf .cl-groups { padding: 0; }
@@ -143,12 +148,10 @@ html.desk #rosterArea .cl-desk.lf .cl-row.lf-r.is-sel { background: var(--lf-sel
 html.desk .cl-desk.lf .lf-r.is-sel::before, html.desk .cl-desk.lf .lf-r.is-sel + .lf-r::before { opacity: 0; }
 html.desk .cl-desk.lf .lf-r:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: -2px; }
 html.desk #rosterArea .cl-desk.lf .cl-row.lf-r.is-picked:not(.is-sel) { background: var(--dk-hover); }
-/* the row's two moves (Program, Message) at its right end, on the open row and the row under the pointer; its numbers
-   step aside, and its reason stops short of them */
+/* the row's two moves (Program, Message) at its right end, on the row under the pointer; its numbers step aside, and
+   its reason stops short of them. The open row keeps its numbers like every other row (desk audit #37): the page
+   beside it carries the same two moves, and P / R still work. */
 html.desk .cl-desk.lf .lf-ra { position: absolute; top: 50%; right: 8px; display: none; gap: var(--s-1); transform: translateY(-50%); }
-html.desk .cl-desk.lf .lf-r.is-sel .lf-ra { display: inline-flex; }
-html.desk .cl-desk.lf .lf-r.is-sel :is(.lf-tv, .lf-nv) { visibility: hidden; }
-html.desk .cl-desk.lf .lf-r.is-sel .lf-rs { grid-column: 2 / -1; padding-right: 76px; }
 @media (hover: hover) and (pointer: fine) {
   html.desk #rosterArea .cl-desk.lf .cl-row.lf-r:not(.is-sel):hover { background: var(--dk-hover); }
   html.desk .cl-desk.lf .lf-r:hover::before, html.desk .cl-desk.lf .lf-r:hover + .lf-r::before { opacity: 0; }
@@ -182,17 +185,19 @@ html.desk .cl-desk.lf .lf-pg.is-swap { animation: lfIn 180ms var(--dk-ease); }
 @keyframes lfIn { from { opacity: .45; } }
 html.desk .cl-desk.lf .lf-head-t { display: flex; align-items: center; gap: var(--s-4); min-width: 0; min-height: 48px; }
 html.desk .cl-desk.lf .lf-head-t > .ui-av.lg { flex: none; width: 48px; height: 48px; font-size: 16px; }
-html.desk .cl-desk.lf .lf-name { min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 32px/1.15 var(--font-body); letter-spacing: -0.02em; color: var(--text); outline: 0; }
+/* the one place a lifter's whole name shows: it wraps to a second line rather than losing its end (desk audit #9) */
+html.desk .cl-desk.lf .lf-name { min-width: 0; margin: 0; overflow: hidden; overflow-wrap: break-word; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font: 700 32px/1.15 var(--font-body); letter-spacing: -0.02em; color: var(--text); outline: 0; }
 html.desk .cl-desk.lf .lf-name .cl-live { margin-left: 10px; vertical-align: 6px; }
 html.desk .cl-desk.lf .lf-every { flex: none; margin-left: auto; height: 36px; font-size: 15px; }
 /* a quiet button on this screen wears a hairline edge (the kit's rule): it reads as a button, never as loose words */
 html.desk .cl-desk.lf .dk-btn.is-quiet.lf-b { box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); }
-html.desk .cl-desk.lf .lf-facts { display: flex; align-items: center; gap: 0 var(--s-3); min-width: 0; margin: var(--s-2) 0 0 -8px; overflow: hidden; }
+/* the facts wrap to a second line before a weigh-in or a countdown loses its number (desk audit #8) */
+html.desk .cl-desk.lf .lf-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s-3); min-width: 0; margin: var(--s-2) 0 0 -8px; }
 html.desk .cl-desk.lf .lf-fact {
   display: inline-block; flex: 0 1 auto; min-width: 0; height: 40px; padding: 0 8px; border: 0; border-radius: var(--r-1); background: none;
   color: var(--text-2); font: 500 15px/40px var(--font-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer;
 }
-html.desk .cl-desk.lf .lf-fact:first-child { flex: none; max-width: 50%; }
+html.desk .cl-desk.lf .lf-fact { max-width: 100%; }
 html.desk .cl-desk.lf .lf-fact.is-warn { color: var(--dk-warn); }
 html.desk .cl-desk.lf .lf-fact:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: -2px; }
 @media (hover: hover) and (pointer: fine) { html.desk .cl-desk.lf .lf-fact:hover { background: var(--dk-hover); color: var(--text); } }
@@ -455,6 +460,20 @@ html.desk.ctx-show.ctx-card .cl-desk.lf .lf-ct > span, html.desk.ctx-show.ctx-ca
 /* ...and with the page's own menu (the ... button, WALK-05) beside it, the "1 of 20" count gives up its room first: the arrows stay (10 Dec scan). */
 @media (max-width: 1560px) { html.desk.ctx-show.ctx-card .cl-desk.lf .lf-pos-n { display: none; } }
 @media (max-width: 1430px) { html.desk.ctx-show.ctx-card .cl-desk.lf .lf-tb-l { gap: var(--s-1); } html.desk.ctx-show.ctx-card .cl-desk.lf .lf-tb .lf-mode .dk-seg-btn { padding: 0 8px; } html.desk.ctx-show.ctx-card .cl-desk.lf .lf-tb .dk-btn.is-primary { padding: 0 12px; } }
+/* The toolbar measures its own room, so it never runs Contact over "Calendar" (desk audit 18 Dec, #2: at 1000 wide,
+   or with a long first name on the crimson). Too short a row first drops the "7 of 20" words (the arrows stay),
+   then tightens the switch, then the arrows' gap. */
+html.desk .cl-desk.lf .lf-tb { container: lftb / inline-size; }
+@container lftb (max-width: 700px) {
+  html.desk .cl-desk.lf .lf-pos-n { display: none; }
+  html.desk .cl-desk.lf .lf-tb-l { gap: var(--s-2); }
+  html.desk .cl-desk.lf .lf-tb .lf-mode .dk-seg-btn { padding: 0 10px; }
+}
+@container lftb (max-width: 500px) {
+  html.desk .cl-desk.lf .lf-tb-l, html.desk .cl-desk.lf .lf-pos { gap: 0; }
+  html.desk .cl-desk.lf .lf-tb .lf-mode .dk-seg-btn { padding: 0 8px; }
+  html.desk .cl-desk.lf .lf-tb .dk-btn.is-primary { padding: 0 12px; }
+}
 /* Table spans the window under the head: on the title's left edge, its own line a section title, not a second page title */
 html.desk #rosterArea .cl-desk.lf .lf-table { padding-left: var(--gut, 32px); padding-top: 0; }
 html.desk .cl-desk.lf .lf-tv-t { margin: 0; font: 700 20px/1.2 var(--font-body); letter-spacing: -0.01em; color: var(--text); outline: 0; }
@@ -505,3 +524,19 @@ html.desk[data-theme="light"] body.powa-app #clientsArea .cs-page .cs-r .cs-st.s
 html.desk body.powa-app #clientsArea .cs-page .cs-ra .cl-btn { height: 36px; padding: 0 14px; border-radius: var(--r-field, 10px); background: none; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); font-size: 15px; font-weight: 600; }
 html.desk body.powa-app #clientsArea .cs-page .cs-ra .cl-quiet { height: 36px; padding: 0 12px; border-radius: var(--r-field, 10px); }
 @media (hover: hover) and (pointer: fine) { html.desk body.powa-app #clientsArea .cs-page .cs-ra .cl-btn:hover { background: var(--dk-hover); } }
+
+/* A narrow laptop (under 1200) with a side card open (Messages, Private notes) on a lifter's page: the card sits
+   beside the page, never over it (desk audit #13: it hid the name, Calendar and the page's buttons). The list steps
+   aside while the card is open, so the page keeps the width it had; closing the card brings the list back, and
+   J / K and the toolbar's arrows still move between lifters. */
+@media (max-width: 1199px) {
+  html.desk.ctx-show.ctx-card[data-place="lifters"]:has(#rosterArea .cl-desk.lf:not(.is-table):not(.is-first)) {
+    --dk-main-w: calc(100vw - var(--win-l, var(--rail-w)) - var(--win-gap, 8px) - var(--ctx-w));
+  }
+  html.desk.ctx-show.ctx-card[data-place="lifters"]:has(#rosterArea .cl-desk.lf:not(.is-table):not(.is-first)) .dash-shell { margin-right: calc(var(--ctx-w) + var(--win-gap, 8px)); }
+  html.desk.ctx-show.ctx-card #rosterArea .cl-desk.lf:not(.is-table):not(.is-first) { --lf-col: 0px; }
+  html.desk.ctx-show.ctx-card #rosterArea .cl-desk.lf:not(.is-table):not(.is-first) :is(.lf-title, .lf-side) { display: none; }
+  html.desk.ctx-show.ctx-card #rosterArea .cl-desk.lf:not(.is-table):not(.is-first) .lf-tb { padding-left: var(--gut, 24px); }
+  html.desk.ctx-show.ctx-card #rosterArea .cl-desk.lf:not(.is-table):not(.is-first) .lf-page { padding-left: var(--gut, 24px); }
+  html.desk.ctx-show.ctx-card[data-place="lifters"] .dk-ctx:not([hidden]) { box-shadow: inset 1px 0 0 var(--line); }
+}
