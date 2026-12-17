@@ -8293,7 +8293,13 @@ function restSetPausedUI(paused) {
   if (wrap) wrap.classList.toggle('paused', !!paused);
   if (ring) ring.setAttribute('aria-label', paused ? 'Resume rest' : 'Pause rest');
   if (glyph) glyph.innerHTML = paused ? RT_PLAY : RT_PAUSE;
-  if (lab) lab.textContent = (paused ? 'Paused · ' : 'Rest · ') + restLabel;
+  if (lab) { const plus = lab.querySelector('.rt-plus'); lab.textContent = _restLabelText(paused); if (plus) lab.appendChild(plus); }
+}
+// The bar's small line. In the app the ring and the clock already say it is rest, so the line is the lift ("Squat ·
+// +60 s" fits a 375 pt phone; "Rest · Squat · +…" was cut). Paused says so.
+function _restLabelText(paused) {
+  if (paused) return 'Paused · ' + restLabel;
+  return document.documentElement.classList.contains('native') && restLabel !== 'Rest' ? restLabel : 'Rest · ' + restLabel;
 }
 function restTick() {
   if (restPausedMs != null) return;
@@ -8544,7 +8550,7 @@ function startRestTimer(seconds, label, why) {
   ring.addEventListener('click', restTogglePause);
   wrap.appendChild(ring);
   wrap.appendChild(el('div', { class: 'rt-mid' },
-    el('div', { class: 'rt-label', id: 'rtLabel' }, 'Rest · ' + restLabel),
+    el('div', { class: 'rt-label', id: 'rtLabel' }, _restLabelText(false)),
     el('div', { class: 'rt-num', id: 'rtNum', 'aria-live': 'off' }, restFmt(seconds))
   ));
   wrap.classList.toggle('has-why', !!why);
