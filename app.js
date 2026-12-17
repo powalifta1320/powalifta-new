@@ -12702,20 +12702,26 @@ function renderSiteBar(bar, user) {
 // An inside page (body.site; the homepage runs its own in home.js): while one of the page's crimson actions is on
 // screen, the bar's ink pill steps back (pages.css .bar.pill-back), one action per screen as on the homepage. Actions
 // drawn later (the shop's Buy program, the leaderboard's card, a coach's profile) are picked up as they arrive.
+// A page whose action is drawn by script (a coach's profile) starts with the pill back in its HTML and a
+// [data-pill-wait] placeholder in main: nothing changes until the placeholder is gone and each new action has had
+// its first look, so the pill never paints and then fades on load.
 function _barPillStepsBack(bar) {
   if (!bar || bar._pillBack || !('IntersectionObserver' in window)) return;
   const main = document.querySelector('main');
   if (!main) return;
   bar._pillBack = true;
-  const watched = new Set(), on = new Set();
-  const paint = () => bar.classList.toggle('pill-back', on.size > 0);
+  const watched = new Set(), on = new Set(), unseen = new Set();
+  const paint = () => {
+    if (unseen.size || main.querySelector('[data-pill-wait]')) return;
+    bar.classList.toggle('pill-back', on.size > 0);
+  };
   const io = new IntersectionObserver((entries) => {
-    entries.forEach((e) => { if (e.isIntersecting && e.target.isConnected) on.add(e.target); else on.delete(e.target); });
+    entries.forEach((e) => { unseen.delete(e.target); if (e.isIntersecting && e.target.isConnected) on.add(e.target); else on.delete(e.target); });
     paint();
   });
   const scan = () => {
-    watched.forEach((b) => { if (!b.isConnected) { io.unobserve(b); watched.delete(b); on.delete(b); } });
-    main.querySelectorAll('.btn-primary').forEach((b) => { if (!watched.has(b)) { watched.add(b); io.observe(b); } });
+    watched.forEach((b) => { if (!b.isConnected) { io.unobserve(b); watched.delete(b); on.delete(b); unseen.delete(b); } });
+    main.querySelectorAll('.btn-primary').forEach((b) => { if (!watched.has(b)) { watched.add(b); unseen.add(b); io.observe(b); } });
     paint();
   };
   scan();
