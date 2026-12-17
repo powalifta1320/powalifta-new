@@ -706,8 +706,8 @@ function deskHeard(m) {
 // ---------- the sidebar ----------
 // The advertised desk's sidebar (coach-preview/kit/r6, 9 Dec: "the sidebar thing, which you know how it's supposed to go
 // inside and come out when I hover over it"): a rail of icons, each place in its own colour, that opens over the page
-// under the pointer. Hick's law: the rail holds Find and the seven places only, with Settings and the coach at its foot;
-// Club, Ask AI, Feedback, the theme and the units live in the coach's menu, the saved views ("Lifters who") in the open
+// under the pointer. Hick's law: the rail holds Find and the eight places only (Club since 18 Dec), with Settings and the
+// coach at its foot; Ask AI, Feedback, the theme and the units live in the coach's menu, the saved views ("Lifters who") in the open
 // sidebar. Every one of them keeps its key and its place in the ⌘K palette. Its look: desk-shell.css.
 // A person's name is never their email address (an account made with an email and no name carried it as its name).
 function dkCoachName(u) { var n = String((u && u.name) || '').trim(); return n && n.indexOf('@') < 0 ? n : ''; }
@@ -766,6 +766,8 @@ function dkBuildRail() {
   nav.appendChild(dkRailItem('messages', 'Messages', DK_IC.messages, function () { deskGo('messages'); }, { go: true, count: true, pip: true }));
   // Clients (clients-ui.js): packages and payments; the count is who's overdue.
   if (window.ClientsUI) nav.appendChild(dkRailItem('clients', 'Clients', DK_IC.clients, function () { deskGo('clients'); }, { go: true, count: true }));
+  // Club (18 Dec, the owner's audit): a place of its own on the rail, not only in the coach's menu.
+  nav.appendChild(dkRailItem('club', 'Club', DK_IC.club, function () { deskGo('club'); }, { go: true }));
   rail.appendChild(nav);
 
   // The saved views: words and a count, only in the open sidebar (out of sight and out of the tab order while folded).

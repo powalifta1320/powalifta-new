@@ -181,6 +181,7 @@ html.desk .dk-rail .dk-item[data-place="teams"] { --it-ink: var(--pl-teams); --i
 html.desk .dk-rail .dk-item[data-place="meets"] { --it-ink: var(--pl-meets); --it-rgb: var(--pl-meets-rgb); }
 html.desk .dk-rail .dk-item[data-place="messages"] { --it-ink: var(--pl-messages); --it-rgb: var(--pl-messages-rgb); }
 html.desk .dk-rail .dk-item[data-place="clients"] { --it-ink: var(--pl-clients); --it-rgb: var(--pl-clients-rgb); }
+html.desk .dk-rail .dk-item[data-place="club"] { --it-ink: var(--pl-meets); --it-rgb: var(--pl-meets-rgb); }   /* Club gold (the brand's Club hue) */
 html.desk .dk-rail .dk-item[data-place="settings"] { --it-ink: var(--pl-settings); --it-rgb: var(--pl-settings-rgb); }
 html.desk .dk-rail .dk-item.on { color: var(--text); font-weight: 650; }
 html.desk .dk-rail .dk-item.on::before { background: rgb(var(--it-rgb, 154 154 165) / var(--sh-pill-a)); }
@@ -210,7 +211,12 @@ html.desk .dk-rail .dk-view { min-height: 36px; padding-left: calc(var(--it-pad)
 html.desk .dk-rail .dk-view.is-zero :is(.dk-item-label, .dk-count) { color: var(--text-4); }
 
 /* the foot: Settings and the coach, pushed to the bottom */
-html.desk .dk-rail-foot { margin-top: auto; padding-top: var(--s-4); }
+html.desk .dk-rail-foot { margin-top: auto; padding-top: var(--s-4); flex: none; }
+/* 18 Dec (audit 40): Settings and the coach never leave the open sidebar. The views give way first: they scroll in what's
+   left, and in a short window (the owner's 650) they stay off the rail (Lifters and ⌘K keep every one of them). */
+html.desk .dk-rail > :is(.dk-rail-top, .dk-find, .dk-nav) { flex: none; }
+html.desk .dk-rail > .dk-views { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+@media (max-height: 760px) { html.desk .dk-rail > .dk-views { display: none; } }
 html.desk .dk-me {
   position: relative; display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 48px; box-sizing: border-box;
   margin-top: var(--s-2); padding: var(--s-1) var(--it-pad);
