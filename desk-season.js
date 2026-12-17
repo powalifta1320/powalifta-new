@@ -858,8 +858,11 @@ function dsPickDialog(opts) {
   });
   if (!(opts.people || []).length) list.appendChild(el('p', { class: 'dk-quiet-p' }, opts.none || 'Nobody to add.'));
   box.appendChild(list);
+  // 18 Dec (audit 41): more names below the fold fade out at the list's foot (never a row cut in half), until the end
+  var more = function () { list.classList.toggle('is-more', list.scrollTop + list.clientHeight < list.scrollHeight - 2); };
+  list.addEventListener('scroll', more, { passive: true });
   var row = el('div', { class: 'dk-modal-actions' });
-  var cancel = dkBtn('Cancel', { onClick: close });
+  var cancel = dkBtn('Cancel', { cls: 'is-quiet ds-cancel', onClick: close });
   var go = dkBtn(opts.go, { primary: true, onClick: function () { var ids = Object.keys(picked).filter(function (k) { return picked[k]; }); if (!ids.length && !opts.allowNone) return; close(); opts.run(ids); } });
   row.appendChild(cancel); row.appendChild(go);
   box.appendChild(row);
@@ -872,6 +875,7 @@ function dsPickDialog(opts) {
   document.addEventListener('keydown', onKey, true);
   paintGo();
   document.body.appendChild(veil);
+  more();
   var f = box.querySelector('input:not([disabled])');
   if (f) f.focus();
   return box;

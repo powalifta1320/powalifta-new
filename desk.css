@@ -3407,3 +3407,15 @@ html.desk .ds-tline { display: flex; align-items: center; gap: 8px; min-width: 0
 html.desk .ds-tline > .dp-lline { flex: 0 1 auto; min-width: 0; }
 html.desk .ds-tline > .ds-tmeet { flex: none; max-width: none; }
 html.desk .dp-lrow.ds-trow .dp-lname { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+/* 18 Dec (audit 35): Invite a lifter on the laptop: Copy link · Show QR code · Share an invite link on one line, one
+   height, the crimson last; no empty status line opening a gap above Import a client list */
+html.desk body.powa-app .invite-sheet .inv-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-top: 4px; }
+html.desk body.powa-app .invite-sheet .inv-row > .btn { width: auto; height: 40px; min-height: 40px; margin: 0; padding: 0 18px; font-size: 15px; }
+html.desk body.powa-app .invite-sheet .inv-row > .inv-share { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+html.desk body.powa-app .invite-sheet .inv-status:empty { display: none; }
+html.desk body.powa-app .invite-sheet .inv-mail-row > .btn { font-size: 15px; }
+/* 18 Dec (audit 41): the pick dialogs (Assign a template, Add lifters): Cancel is the outlined quiet button, never the
+   brightest thing in the row; both at the head's 40 px; names past the list's foot fade, never cut mid-row */
+html.desk body.powa-app .ds-pick .dk-modal-actions > .dk-btn { height: 40px; padding: 0 18px; border-radius: 999px; font-size: 15px; font-weight: 600; }
+html.desk body.powa-app .ds-pick .dk-modal-actions > .ds-cancel { background: transparent; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); }
+html.desk .ds-pick-list.is-more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 40px), transparent); }

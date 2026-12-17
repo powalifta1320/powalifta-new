@@ -3368,6 +3368,8 @@ function openInviteModal() {
       qrBtn.textContent = 'Hide QR code';
     });
     row.appendChild(copyBtn); row.appendChild(qrBtn);
+    // The laptop: the three ways to hand the link out on one line, the crimson last (18 Dec: Share sat alone, right-aligned)
+    if (document.documentElement.classList.contains('desk')) row.appendChild(shareBtn);
     sheet.appendChild(row);
     sheet.appendChild(qrBox);
 
