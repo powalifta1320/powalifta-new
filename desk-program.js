@@ -4527,6 +4527,13 @@
     if (prog && /^Block (ends|done)/.test(x.s.text || '')) out = { text: x.s.text, tone: /done/.test(x.s.text) ? 'warn' : 'soon', key: out.key, end: out.end };
     // the block at a glance (15 Dec, third pass): its weeks as a strip, this week's sessions, next week's state
     var wkInfo = prog ? weekGlance(prog, env, t0) : { tiles: [], now: '', next: { text: 'Not written', tone: 'warn' } };
+    // This week's sessions from the one count every other screen reads (coachAthleteStatus: days trained this week of
+    // the days a week written), so Programs and Lifters' table say the same "2 of 3" (desk audit #18).
+    var se = x.r && x.r.status && x.r.status.sessions;
+    if (prog && env && env.nowIdx >= 0 && se && se.planned) {
+      wkInfo.now = (se.done || 0) + ' of ' + se.planned;
+      wkInfo.tiles.forEach(function (tl) { if (tl.st === 'now') tl.said = 'Week ' + tl.n + ': this week, ' + (se.done || 0) + ' of ' + se.planned + ' done'; });
+    }
     if (!tag) reason = { text: '', tone: '' };
     // what is owed, said once: suggestions to take, changes not sent, a draft to publish (not "Written" beside an action)
     if (prog && c.k === 'take') wkInfo.next = { text: plural(c.rows.length, 'suggestion'), tone: 'warn' };

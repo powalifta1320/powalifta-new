@@ -1213,7 +1213,7 @@ function dsPaintCalendar(body, rows) {
       var whoB = el('button', { type: 'button', class: 'ds-cal-whob' });
       whoB.appendChild(dkRingAv(r, 'sm'));
       var idw = el('span', { class: 'dk-bd-id' });
-      idw.appendChild(el('span', { class: 'dk-bd-name' }, a.name));
+      idw.appendChild(el('span', { class: 'dk-bd-name', title: a.name }, el('span', { class: 'dk-bd-nt' }, a.name)));
       idw.appendChild(el('span', { class: 'dk-bd-sub' }, dkBlockText(r.status) || 'No program'));
       whoB.appendChild(idw);
       whoB.addEventListener('click', function () { openAthletePage(a.id); });

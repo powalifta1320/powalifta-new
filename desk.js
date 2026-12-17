@@ -266,6 +266,10 @@ function dkTipInit() {
     if (!t.isConnected || !isDesk()) return;
     // The sidebar opens under the pointer and says every name itself: no tooltip there.
     if (t.closest && t.closest('.dk-rail')) return;
+    // A menu open: its opener and every control outside it keep quiet, so no tip lies over the menu (desk audit #15).
+    if (t.getAttribute('aria-expanded') === 'true') return;
+    var menu = document.querySelector('.dk-menu, [role="menu"]:not([hidden])');
+    if (menu && !menu.contains(t)) return;
     tip.innerHTML = '';
     if (t.dataset.tip) tip.appendChild(el('span', {}, t.dataset.tip));
     if (t.dataset.kbd) t.dataset.kbd.split('  ').forEach(function (k) { tip.appendChild(dkKbd(k)); });
@@ -1833,7 +1837,9 @@ function dkRosterGroups(rows, flat) {
     return [{ key: 'all', label: null, rows: rows }];
   }
   var now = Date.now();
-  var needs = rows.filter(function (r) { return r.reasons.length && deskViewMatch('needs', r, now); }).sort(_dkWorst);
+  // The one Needs-you rule (coach-lifters.js clLaneKey, via deskViewMatch 'need'): the same lifters as Lifters' Needs you
+  // lane and tab (desk audit #17: the calendar said 15 where Lifters said 12).
+  var needs = rows.filter(function (r) { return r.reasons.length && deskViewMatch('need', r, now); }).sort(_dkWorst);
   var ok = rows.filter(function (r) { return needs.indexOf(r) < 0; }).sort(function (a, b) { return String(a.athlete.name).localeCompare(String(b.athlete.name)); });
   return [{ key: 'needs', label: 'Needs you', rows: needs }, { key: 'ok', label: 'On plan', rows: ok }].filter(function (g) { return g.rows.length; });
 }
@@ -1863,12 +1869,20 @@ function deskRenderRoster(area) {
   head.appendChild(tr);
   var tools = el('div', { class: 'dk-rtools' });
   var seg = el('div', { class: 'dk-seg', role: 'radiogroup', 'aria-label': 'Roster view' });
-  [['board', 'Board', DK_IC.board], ['list', 'List', DK_IC.list]].concat(typeof dsPaintCalendar === 'function' ? [['calendar', 'Calendar', DS_IC.cal]] : []).forEach(function (x) {
+  // With Lifters (coach-lifters.js) drawing the roster, the calendar's switch names its three as Lifters' own does:
+  // List · Table · Calendar (desk audit #21: here it said Board · List, and "List" meant Lifters' Table).
+  var lfOwn = window.CoachLifters && CoachLifters.useMode && !/\boldroster=1\b/.test(location.search);
+  var modes = lfOwn ? [['list', 'List', DK_IC.list, 'One lifter at a time, their page beside the list'], ['table', 'Table', DK_IC.board, 'Everyone compared']]
+    : [['board', 'Board', DK_IC.board, 'Everyone live: this week, readiness, RPE, e1RM, the meet'], ['list', 'List', DK_IC.list, 'One lifter at a time, their week beside the list']];
+  modes.concat(typeof dsPaintCalendar === 'function' ? [['calendar', 'Calendar', DS_IC.cal, 'The season: every block and meet, 16 weeks at a time']] : []).forEach(function (x) {
     var on = mode === x[0];
     var b = el('button', { type: 'button', class: 'dk-seg-btn' + (on ? ' on' : ''), role: 'radio', 'aria-checked': String(on), 'data-rmode': x[0], html: x[2] });
     b.appendChild(el('span', {}, x[1]));
-    dkTip(b, x[0] === 'board' ? 'Everyone live: this week, readiness, RPE, e1RM, the meet' : x[0] === 'calendar' ? 'The season: every block and meet, 16 weeks at a time' : 'One lifter at a time, their week beside the list', 'V');
-    b.addEventListener('click', function () { dkSetRMode(x[0]); });
+    dkTip(b, x[3], 'V');
+    b.addEventListener('click', function () {
+      if (lfOwn && x[0] !== 'calendar') { CoachLifters.useMode(x[0]); dkSetRMode('board'); return; }
+      dkSetRMode(x[0]);
+    });
     seg.appendChild(b);
   });
   tools.appendChild(seg);
@@ -2286,7 +2300,7 @@ function dkPaintBoard(body, rows) {
       var nm = el('div', { class: 'c-name', role: 'rowheader' });
       nm.appendChild(dkRingAv(r, 'sm'));
       var idw = el('div', { class: 'dk-bd-id' });
-      var n1 = el('span', { class: 'dk-bd-name' }, a.name);
+      var n1 = el('span', { class: 'dk-bd-name', title: a.name }, el('span', { class: 'dk-bd-nt' }, a.name));
       if (unread[a.id]) n1.appendChild(el('span', { class: 'dk-unread', 'aria-label': unread[a.id] + ' unread' }, String(unread[a.id])));
       idw.appendChild(n1);
       idw.appendChild(el('span', { class: 'dk-bd-sub' + (r.live ? ' is-live' : '') }, r.live ? 'Training now · ' + r.live.sets + (r.live.sets === 1 ? ' set' : ' sets') : dkBlockText(st)));
@@ -2887,6 +2901,12 @@ function dkWsList(id) {
     var v = _dk.view ? DESK_VIEWS.find(function (x) { return x.key === _dk.view; }) : null;
     out = { ids: _dk.rorder.slice(), label: 'in ' + (v ? v.label : 'Lifters') };
   }
+  // Lifters' list as drawn (coach-lifters.js), the same order its own "7 of 20" counts in, never a second one by name
+  // (desk audit #20: the page said 6 of 20, this said 2 of 20).
+  if ((!out || out.ids.indexOf(id) < 0) && window.CoachLifters && CoachLifters.listOrder) {
+    var lo = CoachLifters.listOrder(), lv = _dk.view ? DESK_VIEWS.find(function (x) { return x.key === _dk.view; }) : null;
+    if (lo && lo.indexOf(id) >= 0) out = { ids: lo, label: 'in ' + (lv ? lv.label : 'Lifters') };
+  }
   if (!out || out.ids.indexOf(id) < 0) out = { ids: rows.slice().sort(function (a, b) { return String(a.athlete.name).localeCompare(String(b.athlete.name)); }).map(function (r) { return r.athlete.id; }), label: 'in Lifters' };
   return out;
 }
@@ -3050,6 +3070,14 @@ function dkPublishBtn(aid) {
     return ns;
   }
   if (ch) return dkBtn('Notify', { primary: true, icon: DK_IC.send, count: ch, title: 'Builder edits are already live. Send a heads-up about the ' + ch + (ch === 1 ? ' edit' : ' edits') + ' since the last one.', onClick: function () { dkPublish(aid); dkPaintPub(aid); } });
+  // Suggestions ready for next week: it is still to write, as the lifter's page and Overview say (desk audit #20: this
+  // said "Week 2 up to date" beside the page's "Next week to write").
+  var sug = (rev.rows || []).filter(function (x) { return typeof deskSuggestActionable === 'function' ? deskSuggestActionable(x) : !!(x.suggest && x.suggest.delta); }).length;
+  if (sug && wkn) {
+    var tw = el('span', { class: 'dk-state is-end', role: 'status' }, 'Week ' + wkn + ' to write');
+    dkTip(tw, sug + (sug === 1 ? ' suggestion is' : ' suggestions are') + ' ready from how this week was lifted: take them below, or write your own.');
+    return tw;
+  }
   // Nothing waiting: the state as a few quiet words, not a disabled button.
   var st = el('span', { class: 'dk-state', role: 'status' }, wkn ? 'Week ' + wkn + ' up to date' : 'Up to date');
   dkTip(st, 'Nothing waiting: what they see is what you wrote.');
@@ -3806,6 +3834,8 @@ function dkSxNext(r, prog, rev, row, nn, pend, inputs, paintCount, line) {
   });
   inp.addEventListener('focus', function () { line.classList.add('is-focus'); });
   inp.addEventListener('blur', function () { line.classList.remove('is-focus'); });
+  // A long prescription ends in "…" at rest (desk.css), the whole of it on hover (desk audit #42).
+  inp.addEventListener('pointerenter', function () { inp.title = inp.scrollWidth > inp.clientWidth + 1 && !inp.dataset.tip ? inp.value : ''; });
   inp._accept = accept;
   inp._canTake = function () { return can && !pend.rows[row.key]; };
   inputs.push(inp);
@@ -5597,12 +5627,12 @@ function dkExMsgRow(p, when, prev, opts) {
   var row = el('div', { class: 'dk-qrow dk-msg-row' + (opts.sel ? ' is-sel' : '') + (opts.unread ? ' is-unread' : '') });
   var avw = el('span', { class: 'dk-avw' });
   avw.appendChild(dkAv(p));
-  if (opts.unread) avw.appendChild(el('span', { class: 'dk-unread-dot' }));
   row.appendChild(avw);
   var main = el('div', { class: 'dk-qmain' });
   main.appendChild(el('div', { class: 'dk-qtop' }, el('span', { class: 'dk-qname' }, p.name), el('span', { class: 'dk-qago' }, when)));
   main.appendChild(el('div', { class: 'dk-msg-prev' }, prev));
   row.appendChild(main);
+  if (opts.unread) row.appendChild(el('span', { class: 'dk-needs is-unread', 'aria-label': 'Unread' }));
   return row;
 }
 // Messages before anyone has joined: the list column with the page's title and three example threads, and beside it
@@ -5706,7 +5736,6 @@ function dkPaintMsgList() {
     var row = el('div', { class: 'dk-qrow dk-msg-row' + (on ? ' is-sel' : '') + (x.unread ? ' is-unread' : ''), role: 'option', 'aria-selected': String(on), tabindex: on ? '0' : '-1', 'data-id': a.id });
     var avw = el('span', { class: 'dk-avw' });
     avw.appendChild(dkAv(a));
-    if (x.unread) avw.appendChild(el('span', { class: 'dk-unread-dot', title: x.unread + ' unread' }));
     row.appendChild(avw);
     var main = el('div', { class: 'dk-qmain' });
     var top = el('div', { class: 'dk-qtop' });
@@ -5715,8 +5744,10 @@ function dkPaintMsgList() {
     main.appendChild(top);
     main.appendChild(el('div', { class: 'dk-msg-prev' + (x.d ? '' : ' dk-dim') }, x.d ? (x.d.lastSenderId === me ? 'You: ' : '') + String(x.d.lastBody || 'Sent a set') : 'No messages yet'));
     row.appendChild(main);
-    // One mark per row: unread wins (red dot on the avatar); the quiet dot is "read, still unanswered".
-    if (x.needs && !x.unread) row.appendChild(el('span', { class: 'dk-needs', title: 'Read, waiting on your reply' }));
+    // One mark per row, always at its right end (desk audit #36: unread used to sit on the avatar, unanswered at the
+    // edge): a filled dot is unread, a ring is read and still waiting on your reply.
+    if (x.unread) row.appendChild(el('span', { class: 'dk-needs is-unread', title: x.unread + ' unread', 'aria-label': x.unread + ' unread' }));
+    else if (x.needs) row.appendChild(el('span', { class: 'dk-needs', title: 'Read, waiting on your reply', 'aria-label': 'Waiting on your reply' }));
     row.addEventListener('click', function () { dkOpenThread(a.id); });
     row.addEventListener('dblclick', function () { openAthletePage(a.id); });
     lane.appendChild(row);

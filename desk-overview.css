@@ -275,6 +275,11 @@ html.desk .ov .ov-bt-pic { position: relative; min-width: 0; height: 72px; displ
 html.desk .ov .ov-bt-f { display: flex; align-items: center; gap: 8px; min-width: 0; height: 20px; font-size: var(--type-body, 15px); line-height: 20px; color: var(--text-3); }
 html.desk .ov .ov-bt-w { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 html.desk .ov .ov-bt-w .ov-nb { color: var(--text-2); }
+/* a foot whose name may shrink but whose number may not (PRs: the latest lift keeps its weight and reps) */
+html.desk .ov .ov-keep-f { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; }
+html.desk .ov .ov-keep-f > .ov-bt-lab { flex: none; margin-right: 0.3em; }
+html.desk .ov .ov-keep-f > .ov-nb { display: block; flex: 0 1 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; margin: 0; padding: 0; }
+html.desk .ov .ov-keep-f > .ov-keep { flex: none; white-space: pre; }
 html.desk .ov .ov-plus { color: var(--text-3); }
 html.desk .ov .ov-bt-lab { color: var(--text-3); }
 html.desk .ov .ov-bt-lab.k-pain { color: var(--ov-pain); }

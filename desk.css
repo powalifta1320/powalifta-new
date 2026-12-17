@@ -670,6 +670,8 @@ html.desk #rosterArea.is-board > div:not([class]) { padding: 0 var(--gut); }
 .dk-bd-row .c-name { display: flex; align-items: center; gap: var(--s-3); }
 .dk-bd-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .dk-bd-name { display: inline-flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--fs-3); font-weight: var(--fw-3); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the name's own words end in an ellipsis (a flex box cannot ellipsise its loose text: "Fitzgerald-" read as a whole name, desk audit #10) */
+.dk-bd-name > .dk-bd-nt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .dk-bd-sub { font-size: var(--fs-1); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dk-bd-sub.is-live { color: var(--text-2); }
 .dk-bd-go { display: grid; place-items: center; color: var(--text-4); opacity: 0; transition: opacity var(--t-fast) ease; }
@@ -837,7 +839,7 @@ html.desk .dk-key-bar.t-alert { background: var(--dk-over-fill); box-shadow: ins
 .dk-sessions { display: flex; flex-direction: column; gap: var(--s-3); }
 .dk-sess {
   /* What was written, then its bars right beside it, then what they lifted; next week on the right. */
-  --sx-cols: minmax(176px, 264px) 88px minmax(120px, 1fr) minmax(248px, 360px);
+  --sx-cols: minmax(176px, 248px) 88px minmax(120px, 1fr) minmax(248px, 360px);
   padding: 0 0 var(--s-2); border-radius: var(--r-2); background: var(--dk-raise); container: dksx / inline-size;
 }
 .dk-wk.no-next .dk-sess { --sx-cols: minmax(200px, 300px) 88px minmax(160px, 1fr); }
@@ -924,6 +926,7 @@ html.desk body.powa-app input.dk-wk-in {
   flex: 1 1 120px; min-width: 112px; height: var(--ctl-h) !important; min-height: 0 !important; margin: 0; padding: 0 var(--s-2) !important; box-sizing: border-box;
   border: 0 !important; border-radius: var(--r-1); background: var(--bg) !important; box-shadow: inset 0 0 0 1px var(--line) !important;
   color: var(--text); font: var(--fw-2) var(--fs-2) var(--font-num); font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;   /* a long one says there is more ("paused 2s at bott…"), never stops mid-word (desk audit #42) */
   transition: box-shadow var(--t-fast) ease;
 }
 html.desk[data-theme="light"] body.powa-app input.dk-wk-in { background: #fff !important; }
@@ -1040,10 +1043,10 @@ html.desk[data-theme="light"] .dk-veil { background: var(--dk-veil); }
 }
 html.desk[data-theme="light"] .dk-modal { background: #fff; }
 .dk-modal-title { margin: 0; font-size: var(--fs-4); font-weight: var(--fw-3); line-height: var(--lh-1); letter-spacing: -0.01em; color: var(--text); }
-.dk-faces { display: flex; align-items: center; margin: var(--s-3) 0; }
-.dk-faces .dk-av { box-shadow: 0 0 0 2px var(--bg-1); }
-.dk-faces .dk-av + .dk-av { margin-left: -6px; }
-.dk-faces-names { margin-left: var(--s-2); font-size: var(--fs-2); color: var(--text-3); }
+/* the faces sit side by side, never stacked: a stacked face hid its neighbour's initials ("AM" read "A", desk audit #16) */
+.dk-faces { display: flex; align-items: center; gap: 4px; min-width: 0; margin: var(--s-3) 0; }
+.dk-faces .dk-av { flex: none; }
+.dk-faces-names { min-width: 0; margin-left: var(--s-1); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-2); color: var(--text-3); }
 html.desk body.powa-app textarea.dk-ta {
   display: block; width: 100%; min-height: 104px; box-sizing: border-box; resize: vertical; margin: 0;
   padding: var(--s-3); border-radius: var(--r-2); border: 0; background: var(--dk-fill);
@@ -2225,8 +2228,9 @@ html.desk #messagesArea.dk-msgs { display: grid; grid-template-columns: var(--li
 .dk-msg-prev { font-size: var(--fs-2); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dk-msg-row.is-unread .dk-qname { font-weight: var(--fw-4); }
 .dk-msg-row.is-unread .dk-msg-prev { color: var(--text-2); }
-.dk-unread-dot { position: absolute; right: 0; top: 0; width: 8px; height: 8px; border-radius: var(--r-round); background: var(--text); box-shadow: 0 0 0 2px var(--bg); }
-.dk-needs { flex: none; width: 6px; height: 6px; border-radius: var(--r-round); background: var(--text-3); }
+/* a thread row's one mark, at its right end: a ring = read, waiting on your reply; filled = unread */
+.dk-needs { flex: none; width: 8px; height: 8px; box-sizing: border-box; border-radius: var(--r-round); border: 1.5px solid var(--text-3); background: none; }
+.dk-needs.is-unread { border: 0; background: var(--text); }
 .dk-msg-row .dk-qmain { gap: 2px; }
 .dk-msgctx { flex: 1; min-height: 0; }
 .dk-msgctx-block { display: flex; flex-direction: column; gap: var(--s-1); font-size: var(--fs-2); color: var(--text-3); }
