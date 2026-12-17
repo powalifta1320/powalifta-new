@@ -2193,8 +2193,10 @@ function buildTodayHero(cur) {
     const as = ask.set;
     const what = (Number(as.weight) > 0 ? formatWeight(as.weight) + ' × ' : '') + (Number(as.reps) || 0);
     const whose = ask.ex.id === next.ex.id ? 'set ' + (ask.a.si + 1) : shortExTitle(ask.ex) + ' set ' + (ask.a.si + 1);
+    // The ask is its own lit panel (same height: no Log set jump), saying which set it rates and its load; Log set
+    // under it names the set it logs, so the set being rated and the set being logged are never mixed up.
     scale = uiRpeScale(null, (r) => rateLoggedSet(ask.a, r),
-      { cls: 'tx-rpe tx-ask is-ask', target: as.rpe, empty: 'How hard was ' + whose + '? ' + what, label: 'How hard was ' + whose + '? RPE' });
+      { cls: 'tx-rpe tx-ask is-ask', target: as.rpe, empty: 'Rate ' + whose + ' · ' + what, label: 'How hard was ' + whose + ', ' + what + '? RPE' });
     const skip = el('button', { type: 'button', class: 'ui-text-btn tx-ask-skip', 'aria-label': 'Skip rating ' + whose }, 'Skip');
     skip.addEventListener('click', () => { _askRpe = null; renderToday(); });
     scale.appendChild(skip);
@@ -2205,7 +2207,7 @@ function buildTodayHero(cur) {
   hero.appendChild(scale);
 
   const btn = el('button', { class: 'btn btn-primary btn-lg tdh-log', type: 'button' });
-  btn.innerHTML = ICONS.check + '<span>Log set</span>';
+  btn.innerHTML = ICONS.check + '<span>' + (ask ? 'Log set ' + (next.si + 1) : 'Log set') + '</span>';
   // Logs on finger-up (uiFastTap) so iOS can never swallow the tap that logs a set.
   // No pick yet: it logs anyway and the slot above asks right after (_askRpe); a pick made first goes with it.
   // While the slot is asking about the set before, the scale is that set's, so Log set logs this one unrated.

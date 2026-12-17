@@ -127,6 +127,12 @@ html body.powa-app #todayArea .tx-felt:active { background: var(--fill-1, rgba(2
   font-size: 15px; font-weight: 650; color: var(--text-2);
 }
 #todayArea .tx-hero .tx-rpe.is-ask.has-value .tx-ask-skip { visibility: hidden; }   /* mid-drag: the caption is the reading */
+/* Asking about the set just logged: the scale and its caption sit on their own lit panel (the screen's accent), so
+   it reads as a different set from the one named above and logged below. The panel is drawn behind (::before), so
+   nothing moves: the card keeps its height and Log set its place. */
+#todayArea .tx-hero .tx-rpe.is-ask { isolation: isolate; }
+#todayArea .tx-hero .tx-rpe.is-ask::before { content: ''; position: absolute; z-index: -1; inset: -6px -10px -8px; border-radius: 20px; pointer-events: none;
+  background: color-mix(in srgb, var(--acc, #ff6a3d) 12%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acc, #ff6a3d) 55%, transparent); }
 
 /* ---- the rest timer: a slim bar riding on the tab bar (iOS's "now playing" place), one bottom ---- */
 html.native body.powa-app .rest-timer {
