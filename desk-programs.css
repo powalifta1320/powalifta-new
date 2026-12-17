@@ -1126,3 +1126,6 @@ html.desk.pb-full #programArea > .dp-phead { padding-top: 10px; }
    empty cell is a quiet "–" */
 html.desk body.powa-app #programArea .po-row > .po-act:not(.is-open) { min-width: 160px; justify-content: center; }
 html.desk #programArea .po-c.is-none { color: var(--text-4, var(--text-3)); }
+/* a long template name shows whole (two lines) in its head and its list row, never cut to "…(" */
+html.desk body.powa-app #programArea > .dk-pbhead.dk-tplhead .dk-pbtitle { white-space: normal !important; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+html.desk .dp-list .dk-pb-row .dk-qname { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
