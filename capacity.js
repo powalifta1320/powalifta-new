@@ -583,7 +583,7 @@
   }
   function registerSaver(key, fn) { if (key && typeof fn === 'function') OPENERS[key] = fn; }
 
-  window.CapacityUI = { renderPhone: renderPhone, renderDesk: renderDesk, refresh: refresh, rowValue: rowValue, registerSaver: registerSaver, LABEL: TITLE,
+  window.CapacityUI = { renderPhone: renderPhone, renderDesk: renderDesk, refresh: refresh, rowValue: rowValue, seatsLeft: seatsLeft, registerSaver: registerSaver, LABEL: TITLE,
     ICON: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + IC.gauge + '</svg>' };
   Capacity.registerSaver = registerSaver;
 })();

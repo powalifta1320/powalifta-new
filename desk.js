@@ -2811,7 +2811,7 @@ function dkSetAthletes(p, redraw) {
     dkSetLeaverRow(redraw)
   ].filter(Boolean)));
   if (!inv.length) return;
-  p.appendChild(el('h3', { class: 'dk-sec-title' }, 'Waiting to be used'));
+  p.appendChild(el('h3', { class: 'dk-sec-title dk-set-h' }, 'Waiting to be used'));
   p.appendChild(dkSetGroup(inv.map(function (i) {
     var url = typeof _inviteUrl === 'function' ? _inviteUrl(i.code) : 'powalifta.com/j/' + i.code;
     var acts = el('span', { class: 'dk-set-acts' });
@@ -5956,7 +5956,10 @@ function dkSetState() {
   if (window.CapacityUI && CapacityUI.rowValue) {
     try {
       var v = CapacityUI.rowValue(), m = /^Room for (\d+)$/.exec(v || '');
-      week = m ? 'Room for ' + m[1] + ' more ' + (m[1] === '1' ? 'lifter' : 'lifters') : /over$/.test(v || '') ? v + ' your hours' : v === 'Full' ? 'Full: your hours are taken' : v === 'Plan full' ? 'Plan full: every seat is taken' : '';
+      // 18 Dec (audit 26): say which room it is, beside the plan's own seats: the hours ("Your hours fit 2 more lifters")
+      // or the plan ("2 seats left on your plan"), never a bare "Room for 2" next to "4 free"
+      var sl = m && CapacityUI.seatsLeft ? CapacityUI.seatsLeft() : null, n = m ? +m[1] : 0;
+      week = m ? (sl != null && sl <= n ? n + (n === 1 ? ' seat' : ' seats') + ' left on your plan' : 'Your hours fit ' + n + ' more ' + (n === 1 ? 'lifter' : 'lifters')) : /over$/.test(v || '') ? v + ' your hours' : v === 'Full' ? 'Full: your hours are taken' : v === 'Plan full' ? 'Plan full: every seat is taken' : '';
     } catch (e) { week = ''; }
   }
   var rules = null;
