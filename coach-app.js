@@ -901,7 +901,7 @@
     // The sentence already names them ("Sarah reported low back pain"): it says the full name once, never a
     // "Sarah Kim" line under "Sarah ...".
     var title = caFocalTitle(it1), fn = group ? '' : first(r.athlete.name);
-    if (fn && fn !== r.athlete.name && title.indexOf(fn) === 0 && /^[\s\u2019']/.test(title.slice(fn.length))) { title = r.athlete.name + title.slice(fn.length); who = ''; }
+    if (fn && title.indexOf(fn) === 0 && /^[\s\u2019']/.test(title.slice(fn.length))) { title = r.athlete.name + title.slice(fn.length); who = ''; }
     var sub = (who ? '<span class="ca-focal-n">' + esc(who) + '</span>' : '') + (d ? '<span class="ca-focal-d">' + (t.voice && it.type === 'message' ? '<i class="ca-vplay" aria-hidden="true">' + ic('play') + '</i>' : '') + keepDots(esc(d)) + '</span>' : '');
     return '<div class="ca-focal ca-rise tone-' + esc(t.tone) + '" data-job="' + esc(it.key) + '" data-aid="' + esc(r.athlete.id) + '">' +
       '<button type="button" class="ca-focal-main" data-open="' + esc(r.athlete.id) + '" aria-label="' + esc(title + '. Open ' + r.athlete.name) + '">' + face +
