@@ -631,6 +631,13 @@ html.desk #rosterArea.is-board > .dk-rhead {
 html.desk #rosterArea.is-board .dk-rtools { margin: 0; justify-content: flex-end; flex-wrap: nowrap; }
 html.desk #rosterArea.is-board .dk-rhead .dk-title-row { justify-content: flex-start; gap: var(--s-3); }
 html.desk #rosterArea.is-board .dk-rhead .dk-title-row .dk-h1 { flex: none; }
+/* The meta ("20 of 25 · 15 trained this week", training now, invites) is its own line under the title, as every
+   other screen's subtitle: beside it, it ran under the Board / List / Calendar switch at 1000 wide. */
+html.desk #rosterArea.is-board .dk-rhead .dk-title-row { display: contents; }
+html.desk #rosterArea.is-board .dk-rhead .dk-h1 { grid-column: 1; grid-row: 1; }
+html.desk #rosterArea.is-board .dk-rhead > .dk-rtools { grid-column: 2; grid-row: 1; }
+html.desk #rosterArea.is-board .dk-rhead .dk-rmeta { grid-column: 1 / -1; grid-row: 2; }
+html.desk #rosterArea.is-board .dk-rhead > .dk-rchips { grid-row: 3; }
 html.desk #rosterArea.is-board .dk-rchips { grid-column: 1 / -1; margin-top: var(--s-1); }
 html.desk #rosterArea.is-board > div:not([class]) { padding: 0 var(--gut); }
 .dk-rmeta-live { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); }
