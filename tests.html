@@ -5361,7 +5361,21 @@ test('team: the first push links every week, day, exercise and set to the master
   eq(sq.srcId, 'mw1sq'); eq(r.weeks[0].srcId, 'mw1'); eq(r.weeks[0].days[0].srcId, 'mw1d1'); eq(sq.sets[0].srcId, 'mw1sq1');
   assert(sq.id !== 'mw1sq' && sq.sets[0].id !== 'mw1sq1', 'the lifter-s copy has its own ids');
   eq(sq.sets[0].weight, 150, '75% of 200'); eq(sq.sets[0].pct, 75); eq(sq.note, 'Brace');
-  eq(_tEx(r.weeks, 0, 0, 1).sets[0].weight, 60, 'an accessory keeps the master-s load');
+  // An accessory is never the team's one number: the lifter's own weight (from what they last lifted), else blank and reported.
+  eq(_tEx(r.weeks, 0, 0, 1).sets[0].weight, 0, 'an accessory never takes the team-s shared load');
+  eq(r.noWeight.join(','), 'Barbell row', 'and the push says it has no weight for them');
+  const lw = teamMemberWeeks(master, null, { maxes: { squat: 200 }, unit: 'kg', accKg: (ex) => ex.exerciseName === 'Barbell row' ? 82.5 : 0 });
+  eq(_tEx(lw.weeks, 0, 0, 1).sets[0].weight, 82.5, 'what this lifter last rowed starts it');
+  eq(lw.noWeight.length, 0);
+  const mine = _tc(lw.weeks); _tEx(mine, 0, 0, 1).sets.forEach(s => { s.weight = 90; });
+  eq(_tEx(teamMemberWeeks(master, mine, { maxes: { squat: 200 }, unit: 'kg', accKg: () => 82.5 }).weeks, 0, 0, 1).sets[0].weight, 90, 'their own weight stays push after push');
+  const old = _tc(r.weeks); _tEx(old, 0, 0, 1).sets.forEach(s => { s.weight = 60; });
+  eq(_tEx(teamMemberWeeks(master, old, { maxes: { squat: 200 }, unit: 'kg', accKg: () => 0 }).weeks, 0, 0, 1).sets[0].weight, 0, 'the team-s old shared 60 is not taken as theirs');
+  const pk = _tc(master); pk.forEach(w => w.days.forEach(d => d.exercises.forEach(e => { if (e.exerciseName === 'Barbell row') e.pick = true; })));
+  const pr = teamMemberWeeks(pk, null, { maxes: { squat: 200 }, unit: 'kg', accKg: () => 82.5 });
+  eq(_tEx(pr.weeks, 0, 0, 1).sets[0].weight, 0, 'lifter picks: no weight, the RPE stays'); eq(_tEx(pr.weeks, 0, 0, 1).sets[0].rpe, 8); eq(pr.noWeight.length, 0, 'and nothing to report');
+  eq(teamAccMode({ exerciseName: 'Pull-ups' }), 'bw'); eq(teamAccMode({ exerciseName: 'Weighted pull-ups' }), 'coach'); eq(teamAccMode({ exerciseName: 'Leg press' }), 'coach');
+  eq(teamAccLast('a', { exerciseName: 'barbell row ' }, [{ athleteId: 'a', exerciseName: 'Barbell row', weight: 70, date: '2026-12-01' }, { athleteId: 'a', exerciseName: 'Barbell row', weight: 75, date: '2026-12-08' }, { athleteId: 'b', exerciseName: 'Barbell row', weight: 120, date: '2026-12-09' }]), 75, 'their last day, by name, never someone else-s');
   eq(r.noMax.length, 0);
   const n = teamMemberWeeks(master, null, { maxes: { bench: 100 }, unit: 'kg' });
   eq(n.noMax.join(','), 'squat', 'no squat max: reported');
@@ -5449,7 +5463,7 @@ test('team acceptance: editing W5 squat updates 24 lifters and leaves Dan-s over
   eq(_tEx(l3.weeks, 4, 0, 0).sets[0].weight, 145, '87.5% of 165, to 2.5 kg');
   eq(l3.rev, 3, 'each row carries the rev it was built from (compare-and-swap)');
   eq(JSON.stringify(_tEx(members[7].program.weeks, 4, 0, 0)), JSON.stringify(danW5));
-  eq(teamPushSummary(plan, { weekNumber: 5 }), 'Publish Week 5 to 25 lifters · 1 keeps their own edits (Dan)');
+  eq(teamPushSummary(plan, { weekNumber: 5 }), 'Publish Week 5 to 25 lifters · 1 keeps their own edits (Dan) · 25 have accessories with no weight set (Lifter, Lifter, Lifter +22)', 'the master-s barbell row has no weight for anyone yet: said once');
 });
 test('team: the push dialog counts lifters with no max, and new members get a program', () => {
   const master = _tmMaster(2);
@@ -5461,7 +5475,7 @@ test('team: the push dialog counts lifters with no max, and new members get a pr
   eq(plan.rows.map(r => r.action).join(','), 'create,create');
   eq(plan.rows[0].name, 'Peak');
   eq(plan.noMax.length, 1); eq(plan.noMax[0].name, 'Nina Petrova'); eq(plan.noMax[0].lifts.join(','), 'squat');
-  eq(teamPushSummary(plan), 'Publish to 2 lifters · 1 has no squat max');
+  eq(teamPushSummary(plan), 'Publish to 2 lifters · 1 has no squat max · 2 have accessories with no weight set (Ana, Nina)');
   const rep = teamNoMaxReport(master, members);
   eq(rep.length, 1); eq(rep[0].text, 'Nina: no squat max, % left blank');
 });
@@ -5518,7 +5532,7 @@ test('team demo: six lifters, two own edits, one with no maxes, one master edit 
     eq(plan.rows.filter(r => r.action === 'update').length, 5); eq(plan.rows.filter(r => r.action === 'create').length, 1);
     eq(plan.keepOwn.map(k => k.name).join(','), 'Kofi Mensah,Dev Patel');
     eq(plan.noMax.map(k => k.name).join(','), 'Hannah Berg');
-    eq(teamPushSummary(plan), 'Publish to 6 lifters · 2 keep their own edits (Kofi, Dev) · 1 has no squat, bench or deadlift max');
+    eq(teamPushSummary(plan), 'Publish to 6 lifters · 2 keep their own edits (Kofi, Dev) · 1 has no squat, bench or deadlift max · 1 has accessories with no weight set (Hannah)');
     const leo = plan.rows.find(r => r.athleteId === 'demo-d1');
     eq(leo.changedWeeks.join(','), '4', 'only week 4 changed');
     eq(leo.weeks[0].days[0].exercises[0].sets.every(x => x.completed), true, 'week 1 stays logged');

@@ -19992,6 +19992,28 @@ function teamLoadKg(pct, maxKg, unit, stepKg) {
   const step = Number(stepKg) > 0 ? Number(stepKg) : (unit === 'lbs' || unit === 'lb' ? 5 * KG_PER_LB : 2.5);
   return Math.round(Math.round(m * p / 100 / step) * step * 100) / 100;
 }
+// A team's accessory (rows, leg press, presses) has no one weight for everyone: a 55 kg lifter and a 120 kg lifter
+// don't row the same bar. The coach sets each lifter's (their copy keeps it, push after push); until then it starts from
+// what that lifter last lifted on it. Two other ways: the coach lets lifters pick by the RPE written (ex.pick), and a
+// bodyweight movement needs no weight. 'coach' | 'pick' | 'bw'.
+function teamAccNoLoad(name) {
+  const n = String(name || '');
+  return !/weighted|\bkg\b|\blbs?\b/i.test(n) && /pull-?ups?|chin-?ups?|push-?ups?|\bdips?\b|ab wheel|plank|hanging|sit-?ups?|crunch|dead ?bugs?|bird ?dogs?|copenhagen/i.test(n);
+}
+function teamAccMode(ex) { return ex && ex.pick ? 'pick' : teamAccNoLoad(ex && ex.exerciseName) ? 'bw' : 'coach'; }
+// The heaviest weight on this lifter's last day of the same exercise (by name), in kg; 0 when they never did it.
+function teamAccLast(athleteId, ex, logs) {
+  const name = String((ex && ex.exerciseName) || '').trim().toLowerCase();
+  if (!athleteId || !name) return 0;
+  const list = logs || (typeof Store !== 'undefined' && Store.get ? Store.get().workoutLogs : null) || [];
+  let date = '', kg = 0;
+  list.forEach(l => {
+    if (!l || l.athleteId !== athleteId || String(l.exerciseName || '').trim().toLowerCase() !== name || !(Number(l.weight) > 0)) return;
+    const d = String(l.date || '');
+    if (d > date) { date = d; kg = Number(l.weight); } else if (d === date && Number(l.weight) > kg) kg = Number(l.weight);
+  });
+  return kg;
+}
 // A master set's prescription (no logs, no links): every other field rides along, so custom set
 // fields (tempo, pauses, bands...) reach every lifter.
 function _tmRx(ms) {
@@ -20000,11 +20022,25 @@ function _tmRx(ms) {
   Object.keys(ms || {}).forEach(k => { if (k !== 'id' && k !== 'srcId' && k !== 'ovr' && k !== 'adj' && TEAM_LOG_FIELDS.indexOf(k) < 0) o[k] = _tmClone(ms[k]); });
   return o;
 }
-function _tmSet(ms, i, xs, lift, opts, ctx) {
+function _tmSet(ms, i, xs, lift, opts, ctx, mex) {
   const n = _tmRx(ms);
   n.id = xs && xs.id != null ? xs.id : uid('set');
   n.srcId = _tmKey(ms, i);
   n.completed = false;
+  if (MAIN_LIFTS.indexOf(lift) < 0 && !(Number(n.pct) > 0) && !opts.keepAcc) {
+    // An accessory: never the team's one number. This lifter's own weight stays (from an earlier push, or the coach's;
+    // the team's old shared number doesn't count as theirs), else what they last lifted on it, else blank for the coach.
+    const mode = teamAccMode(mex);
+    let kg = 0;
+    if (mode === 'coach') {
+      const own = xs ? Number(xs.weight) || 0 : 0;
+      kg = own > 0 && own !== (Number(ms.weight) || 0) ? own : (opts.accKg ? Number(opts.accKg(mex)) || 0 : 0);
+      if (!(kg > 0) && ctx && ctx.noAcc) ctx.noAcc.push(String((mex && mex.exerciseName) || lift));
+    }
+    n.weight = kg;
+    delete n.weightHi;
+    return n;
+  }
   if (n.pct != null && n.pct !== '' && MAIN_LIFTS.indexOf(lift) >= 0) {
     const max = teamMaxKg(opts.maxes, lift);
     const kg = teamLoadKg(n.pct, max, opts.unit, opts.stepKg);
@@ -20078,7 +20114,7 @@ function _tmEx(mex, i, xex, opts, ctx) {
   out.srcId = _tmKey(mex, i);
   delete out.ovr;
   out.sets = _tmMergeList(mex.sets, xex ? xex.sets : null,
-    (ms, si, xs) => (xs && (isLoggedSet(xs) || xs.ovr)) ? xs : _tmSet(ms, si, xs, mex.lift, opts, ctx),
+    (ms, si, xs) => (xs && (isLoggedSet(xs) || xs.ovr)) ? xs : _tmSet(ms, si, xs, mex.lift, opts, ctx, mex),
     (xs) => isLoggedSet(xs) || !!xs.ovr);
   return out;
 }
@@ -20101,7 +20137,7 @@ function _tmResolveSwaps(weeks) {
 }
 function teamMemberWeeks(masterWeeks, memberWeeks, opts) {
   opts = opts || {};
-  const ctx = { noMax: {}, keptOwn: [] };
+  const ctx = { noMax: {}, keptOwn: [], noAcc: [] };
   memberWeeks = memberWeeks ? _tmResolveSwaps(memberWeeks) : memberWeeks;
   const weeks = _tmMergeList(masterWeeks, memberWeeks, (mw, wi, xw) => {
     const w = Object.assign({}, xw || {});
@@ -20119,7 +20155,7 @@ function teamMemberWeeks(masterWeeks, memberWeeks, opts) {
     }, _tmDayPrecious);
     return w;
   }, _tmWeekPrecious);
-  return { weeks, keptOwn: ctx.keptOwn, noMax: MAIN_LIFTS.filter(L => ctx.noMax[L]) };
+  return { weeks, keptOwn: ctx.keptOwn, noMax: MAIN_LIFTS.filter(L => ctx.noMax[L]), noWeight: Array.from(new Set(ctx.noAcc)) };
 }
 function isTeamLinked(prog) {
   return !!(prog && (prog.weeks || []).some(w => w.srcId != null || (w.days || []).some(d => d.srcId != null || (d.exercises || []).some(e => e.srcId != null))));
@@ -20240,7 +20276,8 @@ function reuseBlockWeeks(weeks, opts) {
     return nd;
   }) }));
   const master = teamMasterFromProgram({ weeks: clean }, src).weeks;
-  const member = teamMemberWeeks(master, null, { maxes: dst, unit: opts.unit, stepKg: opts.stepKg });
+  // One lifter's copy, opened in their own builder after: an accessory keeps the kilos written, a start the coach edits there.
+  const member = teamMemberWeeks(master, null, { maxes: dst, unit: opts.unit, stepKg: opts.stepKg, keepAcc: true });
   return { weeks: teamDetachProgram(member.weeks), noMax: member.noMax, noSrcMax };
 }
 // The top sets a preview shows: per main lift, the heaviest loaded set of week 1 (the competition lift first, then
@@ -20319,7 +20356,7 @@ function teamPushPlan(team, members, opts) {
   opts = opts || {};
   const master = (team && team.weeks) || [];
   const tStart = team ? _isoDay(team.startsOn) : null, tMeet = team ? _isoDay(team.meetDate) : null;
-  const rows = [], keepOwn = [], noMax = [];
+  const rows = [], keepOwn = [], noMax = [], noWeight = [];
   (members || []).forEach(mb => {
     const prog = mb.program || null;
     const linked = !!prog && isTeamLinked(prog);
@@ -20327,7 +20364,7 @@ function teamPushPlan(team, members, opts) {
     // (opts.overwrite { athleteId: [exId] | true }); their logged sets still stay.
     const ow = opts.overwrite && opts.overwrite[mb.athleteId];
     const own = linked && ow ? teamStripOverrides(prog.weeks, ow) : linked ? prog.weeks : null;
-    const r = teamMemberWeeks(master, own, { maxes: mb.maxes, unit: mb.unit, stepKg: mb.stepKg });
+    const r = teamMemberWeeks(master, own, { maxes: mb.maxes, unit: mb.unit, stepKg: mb.stepKg, accKg: mb.accKg || (ex => teamAccLast(mb.athleteId, ex)) });
     const dates = linked ? { startsOn: _isoDay(prog.startsOn), meetDate: _isoDay(prog.meetDate) } : { startsOn: null, meetDate: null };
     const datesMissing = linked && opts.datesReady !== false && ((tStart && !dates.startsOn) || (tMeet && !dates.meetDate));
     const action = !prog ? 'create' : !linked ? 'replace' : (_deq(r.weeks, prog.weeks) && !datesMissing ? 'same' : 'update');
@@ -20338,8 +20375,9 @@ function teamPushPlan(team, members, opts) {
       changedWeeks: action === 'same' ? [] : _tmWeekNums(r.weeks, linked ? prog.weeks : []) });
     if (r.keptOwn.length) keepOwn.push({ athleteId: mb.athleteId, name: mb.name || '', cells: r.keptOwn });
     if (r.noMax.length) noMax.push({ athleteId: mb.athleteId, name: mb.name || '', lifts: r.noMax });
+    if (r.noWeight.length) noWeight.push({ athleteId: mb.athleteId, name: mb.name || '', exercises: r.noWeight });
   });
-  return { teamId: team && team.id, masterRev: team && typeof team.rev === 'number' ? team.rev : 0, rows, keepOwn, noMax };
+  return { teamId: team && team.id, masterRev: team && typeof team.rev === 'number' ? team.rev : 0, rows, keepOwn, noMax, noWeight };
 }
 function _tmFirst(name) { return String(name || '').trim().split(/\s+/)[0] || 'Athlete'; }
 function _tmNames(list) {
@@ -20364,6 +20402,8 @@ function teamPushSummary(plan, opts) {
     const lifts = MAIN_LIFTS.filter(L => nm.some(x => x.lifts.indexOf(L) >= 0));
     parts.push(nm.length + (nm.length === 1 ? ' has' : ' have') + ' no ' + _tmLiftList(lifts) + ' max');
   }
+  const nw = plan.noWeight || [];
+  if (nw.length) parts.push(nw.length + (nw.length === 1 ? ' has' : ' have') + ' accessories with no weight set (' + _tmNames(nw) + ')');
   return parts.join(' · ');
 }
 // The Members tab's "Nina: no squat max, % left blank".
@@ -20808,16 +20848,27 @@ function rpePctOfMax(reps, rpe) {
 // to their plates. A lifter's own edit (ovr) shows their load and says so.
 // → { week: { id, number, index } | null, cols: [{ dayId, day, exId, lift, label, rx, kind, pct, pctHi, reps, rpe, weight }],
 //     rows: [{ athleteId, name, unit, cells: [{ kg, kgHi, approx, ovr, noMax, logged, max, source, note }] }] }
-function teamWeekLoads(masterWeeks, weekId, members) {
+// opts { acc: true } adds each accessory the coach sets per lifter (kind 'acc': their own weight, else what they last
+// lifted on it, flagged sug, else need), opts.dayId keeps one day. Lifter-picks and bodyweight ones have no column.
+function teamWeekLoads(masterWeeks, weekId, members, opts) {
+  opts = opts || {};
   const weeks = masterWeeks || [];
   const wi = weeks.findIndex((w, i) => _tmKey(w, i) === String(weekId));
   const wk = wi >= 0 ? weeks[wi] : null;
   const cols = [];
   ((wk && wk.days) || []).forEach((d, di) => {
     const dayId = _tmKey(d, di);
+    if (opts.dayId != null && dayId !== String(opts.dayId)) return;
     (d.exercises || []).forEach((e, ei) => {
       const sets = (e.sets || []).filter(s => !s.extra);
-      if (MAIN_LIFTS.indexOf(e.lift) < 0 || !sets.length) return;
+      if (!sets.length) return;
+      if (MAIN_LIFTS.indexOf(e.lift) < 0) {
+        if (!opts.acc || teamAccMode(e) !== 'coach' || sets.some(s => Number(s.pct) > 0)) return;
+        const t = sets[0], same = sets.filter(s => s.reps === t.reps && s.rpe === t.rpe).length;
+        cols.push({ dayId, day: d.name || 'Day ' + (di + 1), exId: _tmKey(e, ei), lift: e.lift, ex: e, label: e.exerciseName || (LIFT_LABELS[e.lift] || e.lift), kind: 'acc',
+          rx: same + '×' + (t.reps || '') + (t.rpe != null && t.rpe !== '' ? ' @' + _num(Number(t.rpe)) : ''), pct: null, pctHi: null, reps: Number(t.reps) || 0, rpe: t.rpe != null && t.rpe !== '' ? Number(t.rpe) : null, weight: 0 });
+        return;
+      }
       const pctSets = sets.filter(s => s.pct != null && s.pct !== '' && Number(s.pct) > 0);
       const rpeSets = sets.filter(s => !(Number(s.weight) > 0) && Number(s.rpe) > 0 && Number(s.reps) > 0);
       let top, kind;
@@ -20843,6 +20894,16 @@ function teamWeekLoads(masterWeeks, weekId, members) {
       const own = ownOf(c);
       const max = teamMaxKg(mb.maxes, c.lift), source = teamMaxSource(mb.maxes, c.lift);
       const logged = !!(own && (own.sets || []).some(isLoggedSet));
+      if (c.kind === 'acc') {
+        // Theirs: what their copy holds (the coach's number, or a push's), never the team's old shared one.
+        const shared = Math.max(0, ...((c.ex && c.ex.sets) || []).map(s => Number(s.weight) || 0));
+        const mine = own ? Math.max(0, ...(own.sets || []).map(s => Number(planWeight(s)) || 0)) : 0;
+        const claimed = !!(own && _tmExClaimed(own));
+        if (mine > 0 && (claimed || mine !== shared)) return { kg: mine, kgHi: null, approx: false, ovr: claimed, noMax: false, logged, max: 0, source: null, note: claimed ? 'Set by you for ' + _tmFirst(mb.name) : '' };
+        const last = mb.accKg ? Number(mb.accKg(c.ex)) || 0 : teamAccLast(mb.athleteId, c.ex);
+        return { kg: last, kgHi: null, approx: false, ovr: false, noMax: false, logged, max: 0, source: null, sug: last > 0, need: !(last > 0),
+          note: last > 0 ? 'What ' + _tmFirst(mb.name) + ' lifted last time' : 'No weight set for ' + _tmFirst(mb.name) };
+      }
       if (own && _tmExClaimed(own)) {
         const kg = Math.max(0, ...(own.sets || []).map(s => Number(planWeight(s)) || 0));
         return { kg, kgHi: null, approx: false, ovr: true, noMax: false, logged, max, source, note: 'Adjusted for ' + _tmFirst(mb.name) };
@@ -21262,7 +21323,7 @@ function seedTeamDemo(store, h) {
   const ACC = [[['legs', 'Leg press', 10, 8]], [['pull', 'Pull-ups', 8, 8], ['push', 'DB shoulder press', 10, 8]], [['pull', 'Romanian deadlift', 8, 7], ['other', 'Ab wheel', 10, 8]]];
   const dayOf = (wn, di, lift, name, pct, reps) => ({ id: 'demo-tm-w' + wn + 'd' + di, name, exercises: [
     { id: 'demo-tm-w' + wn + 'e' + di, lift, variant: 'Competition', exerciseName: '', note: '', sets: [1, 2, 3].map(k => set('demo-tm-w' + wn + 'e' + di + 's' + k, reps, pct, 8)) },
-    di === 0 ? { id: 'demo-tm-w' + wn + 'acc', lift: 'pull', variant: '', exerciseName: 'Barbell row', note: '', sets: [1, 2, 3].map(k => ({ id: 'demo-tm-w' + wn + 'acc' + k, weight: 60, reps: 10, rpe: 8, completed: false })) } : null
+    di === 0 ? { id: 'demo-tm-w' + wn + 'acc', lift: 'pull', variant: '', exerciseName: 'Barbell row', note: '', sets: [1, 2, 3].map(k => ({ id: 'demo-tm-w' + wn + 'acc' + k, weight: 0, reps: 10, rpe: 8, completed: false })) } : null
   ].filter(Boolean).concat(ACC[di].map((a, ai) => acc('demo-tm-w' + wn + 'x' + di + ai, a[0], a[1], a[2], a[3]))) });
   const master = [1, 2, 3, 4].map(wn => ({ id: 'demo-tm-w' + wn, number: wn, days: [
     dayOf(wn, 0, 'squat', 'Squat Day', 72.5 + wn * 2.5, 5 - Math.min(2, wn - 1)),
@@ -21285,7 +21346,12 @@ function seedTeamDemo(store, h) {
   ids.forEach(aid => {
     if (aid === 'demo-d10') { team.members.push({ athleteId: aid, programId: null, pushedRev: null, pushedAt: null }); return; }
     const old = (store.programs || []).find(p => p.athleteId === aid);
-    let weeks = teamMemberWeeks(pushed, null, { maxes: maxesOf(aid), unit: 'kg' }).weeks;
+    // The coach's own accessory weights for each lifter (a share of their main lift, on 2.5 kg plates): never one number
+    // for the whole team. Pull-ups and the ab wheel are bodyweight.
+    const mx = maxesOf(aid);
+    const ACC_OF = { 'barbell row': ['bench', 0.6], 'leg press': ['squat', 1.5], 'romanian deadlift': ['deadlift', 0.5], 'db shoulder press': ['bench', 0.18] };
+    const accKg = (ex) => { const r = ACC_OF[String((ex && ex.exerciseName) || '').toLowerCase()]; const m = r ? teamMaxKg(mx, r[0]) : 0; return m > 0 ? Math.max(2.5, Math.round(m * r[1] / 2.5) * 2.5) : 0; };
+    let weeks = teamMemberWeeks(pushed, null, { maxes: mx, unit: 'kg', accKg }).weeks;
     const trains = aid !== 'demo-d5';
     weeks.forEach((w, wi) => w.days.forEach((d, di) => {
       const done = trains && (wi === 0 || (aid === 'demo-d11' && wi === 1 && di === 0));

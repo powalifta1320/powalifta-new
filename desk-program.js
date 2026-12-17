@@ -444,7 +444,7 @@
           // the title row: the lift's name in its ink and the variant as a tag ("Squat" · "Paused"); an accessory by its own name
           name: main ? (typeof LIFT_LABELS !== 'undefined' && LIFT_LABELS[ex.lift]) || ex.lift : titleOf(wx), tag: vr ? vr.split(' ').map(function (w, k) { return /^[A-Z]{2,}$/.test(w) || !k ? w : w.toLowerCase(); }).join(' ') : '',
           maxKg: main && !env.team && env.maxKg ? Number(env.maxKg(ex.lift)) || 0 : 0,
-          lift: ex.lift, main: main, note: ex.note || '', athleteNote: env.team ? '' : (ex.athleteNote || ''), lock: !env.team && (!!sw || anyDone), swapped: !!sw,
+          lift: ex.lift, main: main, accMode: env.team && !main && typeof teamAccMode === 'function' ? teamAccMode(ex) : null, note: ex.note || '', athleteNote: env.team ? '' : (ex.athleteNote || ''), lock: !env.team && (!!sw || anyDone), swapped: !!sw,
           swap: sw ? (anyDone && typeof variantName === 'function' ? 'Lifted as ' + variantName(ex.lift, sw.to) : (typeof swapLine === 'function' ? swapLine(ex) : 'Swapped')) : '',
           extras: env.team ? 0 : L.extras, lines: [] };
         L.lines.forEach(function (ln, li) {
@@ -658,7 +658,7 @@
       if (op.t === 'removeGroup' && ln.all.length <= 1) return 'only';
       return '';
     }
-    if (/^(note|removeEx|moveEx|dupEx|variant)$/.test(op.t)) { var a2 = exAt(weeks, op); if (!a2) return 'stale'; if (op.t === 'variant' && !o.team && (a2.ex.sets || []).some(isLogged)) return 'logged'; return ''; }
+    if (/^(note|removeEx|moveEx|dupEx|variant|pick)$/.test(op.t)) { var a2 = exAt(weeks, op); if (!a2) return 'stale'; if (op.t === 'variant' && !o.team && (a2.ex.sets || []).some(isLogged)) return 'logged'; return ''; }
     // Moved to another place or day: what was lifted stays on the day it was lifted; a rest day takes nothing.
     if (op.t === 'moveExTo') {
       var a3 = exAt(weeks, op), to = dayAt(weeks, { wi: op.wi, di: op.toDi, dayId: op.toDayId });
@@ -700,7 +700,7 @@
     o = o || {};
     if (!op || refuse(weeks, op, o)) return false;
     var at, ln;
-    if (LINE_OPS[op.t] || op.t === 'addGroup' || op.t === 'addSet' || op.t === 'sets' || /^(note|removeEx|moveEx|moveExTo|dupEx|variant)$/.test(op.t)) at = exAt(weeks, op);
+    if (LINE_OPS[op.t] || op.t === 'addGroup' || op.t === 'addSet' || op.t === 'sets' || /^(note|removeEx|moveEx|moveExTo|dupEx|variant|pick)$/.test(op.t)) at = exAt(weeks, op);
     switch (op.t) {
       case 'patch': ln = lineAt(at.ex, op); blockPatch(at.ex.sets, ln.line.start, ln.line.count, op.patch); break;
       case 'resize': ln = lineAt(at.ex, op); blockResize(at.ex.sets, ln.line.start, ln.line.count, op.to); break;
@@ -719,6 +719,16 @@
       case 'sets': at.ex.sets = typedLineSets(at.ex.sets, op.sets); break;
       case 'note': at.ex.note = String(op.text || '').slice(0, 300); break;
       case 'variant': at.ex.variant = op.variant; break;
+      // A team's accessory: the lifter picks the weight by RPE, or the coach sets each lifter's. Every week's copy of the
+      // same exercise follows, so the block doesn't switch back and forth.
+      case 'pick': {
+        var pn = String(at.ex.exerciseName || '').trim().toLowerCase();
+        weeks.forEach(function (w) { (w.days || []).forEach(function (dd) { (dd.exercises || []).forEach(function (e) {
+          if (e !== at.ex && !(pn && e.lift === at.ex.lift && String(e.exerciseName || '').trim().toLowerCase() === pn)) return;
+          if (op.on) e.pick = true; else delete e.pick;
+        }); }); });
+        break;
+      }
       case 'removeEx': at.D.exercises.splice(op.ei, 1); break;
       case 'moveEx': if (!moveIn(at.D.exercises, op.ei, op.dir)) return false; break;
       // To place toEi of day toDi (counted without the one moving); the same place is no change.
@@ -2151,10 +2161,14 @@
     if (!ln.lock) tip(ec, 'RPE like 8 or 7-8, reps in reserve like 2 RIR, or a % of the max like 75% (the load fills from the max). ⌥↑ ↓ move it a step');
     row.appendChild(ec);
     wire(ce, ln);
-    var lv = loadView(ln.load, ln.g, Object.assign({}, env, { team: team }));
-    var lc = E('div', { class: 'dp-c-load' + (lv.warn ? ' is-warn' : '') + (lv.est ? ' is-est' : '') });
-    var cl = cellIn('l', lv.rest, Object.assign(base('l', 'load'), { edit: lv.edit, ph: lv.ph, cls: ln.load.kind === 'pct' ? ' is-pct' : lv.est ? ' is-est' : '' }));
+    // A team's accessory has no one weight for everyone: the coach sets each lifter's in "Each lifter's loads"
+    // (or the lifter picks by RPE, or it's bodyweight). The cell says which, and takes no number.
+    var accT = team && x.accMode && ln.load.kind !== 'pct' ? x.accMode : null;
+    var lv = accT ? { rest: '', edit: '', ph: accT === 'pick' ? 'Lifter picks' : accT === 'bw' ? 'BW' : 'Per lifter' } : loadView(ln.load, ln.g, Object.assign({}, env, { team: team }));
+    var lc = E('div', { class: 'dp-c-load' + (lv.warn ? ' is-warn' : '') + (lv.est ? ' is-est' : '') + (accT ? ' is-acc' : '') });
+    var cl = cellIn('l', lv.rest, Object.assign(base('l', 'load'), { edit: lv.edit, ph: lv.ph, cls: ln.load.kind === 'pct' || accT ? ' is-pct' : lv.est ? ' is-est' : '' }, accT ? { lock: true } : {}));
     lc.appendChild(cl);
+    if (accT) tip(lc, accT === 'pick' ? 'Each lifter chooses the weight for this effort. Change it in the exercise’s ⋯' : accT === 'bw' ? 'A bodyweight movement: no weight to set' : 'You set each lifter’s weight in “Each lifter’s loads” below. Or let them pick it: the exercise’s ⋯');
     if (!team) {
       if (ln.load.noMax) tip(lc, 'No ' + String(x.lift) + ' max yet: set one in the maxes above, or type a load');
       else if (ln.load.est) tip(lc, 'About ' + showKg(ln.load.est) + ' ' + env.unit + ' from their max for ' + ln.reps + ' ' + ln.effort.text + '. Type a load to write one');
@@ -4891,6 +4905,10 @@
     items.push({ label: 'Add a set', hint: 'Like the last', run: function () { teamRun(T, Object.assign({ t: 'addSet', label: 'Add a set' }, base), null, 'last:' + x.key); } });
     items.push({ label: 'Add a line', hint: 'A back-off', run: function () { teamRun(T, Object.assign({ t: 'addGroup', label: 'Add a line' }, base), null, 'last:' + x.key); } });
     if (x.lines.length > 1) x.lines.forEach(function (ln) { items.push({ label: 'Remove ' + roleWord(ln.role).toLowerCase() + ' ' + ln.sets + ' × ' + ln.reps, run: function () { teamRun(T, Object.assign({ t: 'removeGroup', start: ln.start, sid: ln.sid, label: 'Remove a line' }, base)); } }); });
+    if (x.accMode === 'coach' || x.accMode === 'pick') {
+      var on = x.accMode === 'pick';
+      items.push('-', { label: on ? 'You set each lifter’s weight' : 'Let lifters pick the weight', hint: on ? 'In Each lifter’s loads' : 'By the RPE you wrote', run: function () { teamRun(T, Object.assign({ t: 'pick', on: !on, label: on ? 'You set ' + x.title + ' weights' : 'Lifters pick ' + x.title + ' weights' }, base)); } });
+    }
     items.push('-', { label: 'Remove from week ' + d.weekN, danger: true, run: function () { teamRun(T, Object.assign({ t: 'removeEx', label: 'Remove ' + x.title }, base)); } });
     return items;
   }

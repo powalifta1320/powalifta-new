@@ -346,13 +346,28 @@ function dsWatchEdge(sc) {
 // own load from their own max; clicked, it takes a number for that lifter only (dsSetMemberLoad: theirs from then on, a
 // push asks before changing it). Lifted sets, and a lift with no max, can't be changed here.
 function dsLoadRows(team, members, W, wi) {
-  var mx = teamWeekLoads(team.weeks, _tmKey(W, wi), members);
+  // One training day at a time (its main lift and its accessories), picked by the tabs over the card.
+  var tdays = (W.days || []).map(function (d, i) { return { id: _tmKey(d, i), name: d.name || 'Day ' + (i + 1), n: (d.exercises || []).length }; }).filter(function (d) { return d.n; });
+  window._dsLoadDay = window._dsLoadDay || {};
+  var dkey = team.id + ':' + _tmKey(W, wi);
+  var dayId = (tdays.find(function (d) { return d.id === window._dsLoadDay[dkey]; }) || tdays[0] || {}).id;
+  var mx = teamWeekLoads(team.weeks, _tmKey(W, wi), members, { acc: true, dayId: dayId });
   var wn = W.number || wi + 1;
   var sec = el('div', { class: 'ds-sec ds-loads', role: 'region', 'aria-label': 'Each lifter’s loads, week ' + wn });
   var hd = el('div', { class: 'ds-sec-head' });
   hd.appendChild(el('h2', { class: 'ds-sec-title' }, 'Each lifter’s loads'));
-  hd.appendChild(el('p', { class: 'ds-sec-sub' }, mx.cols.length ? 'Week ' + wn + ', from each lifter’s own max, rounded to their plates. Click a load to change it for that lifter only.' : 'Week ' + wn + ' has no squat, bench or deadlift written.'));
+  hd.appendChild(el('p', { class: 'ds-sec-sub' }, tdays.length ? 'Week ' + wn + '. Main lifts come from each lifter’s own max; accessories are the weight you set for each lifter, starting from what they lifted last time. Click any load to change it for that lifter only.' : 'Week ' + wn + ' has no training written.'));
   sec.appendChild(hd);
+  if (tdays.length > 1) {
+    var tabs = el('div', { class: 'ds-ldays', role: 'tablist', 'aria-label': 'Day' });
+    tdays.forEach(function (d) {
+      var on = d.id === dayId;
+      var b = el('button', { type: 'button', role: 'tab', class: 'ds-lday' + (on ? ' is-on' : ''), 'aria-selected': on ? 'true' : 'false' }, d.name);
+      b.addEventListener('click', function () { window._dsLoadDay[dkey] = d.id; dsRenderTeams(); });
+      tabs.appendChild(b);
+    });
+    sec.appendChild(tabs);
+  }
   if (!members.length) {
     var none = el('div', { class: 'ds-lcard is-empty' });
     none.appendChild(el('p', {}, el('b', {}, 'Nobody on the team yet'), el('span', {}, 'Add lifters and each one gets the block with their own loads.')));
@@ -362,7 +377,17 @@ function dsLoadRows(team, members, W, wi) {
   }
   var card = el('div', { class: 'ds-lcard', role: 'list' });
   card.style.setProperty('--ds-n', String(Math.max(1, mx.cols.length)));
-  var noMaxLines = [];
+  var noMaxLines = [], noWtLines = [];
+  if (mx.cols.length) {
+    // the column names, over the chips (the chips themselves carry only a dot and a number)
+    var lh = el('div', { class: 'ds-lrow ds-lhead', 'aria-hidden': 'true' });
+    lh.appendChild(el('span', {}, ''));
+    var lhc = el('div', { class: 'ds-lchips' });
+    mx.cols.forEach(function (col) { lhc.appendChild(el('span', { class: 'ds-lhead-c' + (col.kind === 'acc' ? ' is-acc' : ' lift-' + col.lift), title: col.label + ' · ' + col.rx }, col.label)); });
+    lh.appendChild(lhc);
+    lh.appendChild(el('span', {}, ''));
+    card.appendChild(lh);
+  }
   mx.rows.forEach(function (row, ri) {
     var mb = members.find(function (m) { return m.athleteId === row.athleteId; }) || {};
     var r = dkRow(row.athleteId);
@@ -380,14 +405,15 @@ function dsLoadRows(team, members, W, wi) {
     who.appendChild(nb);
     li.appendChild(who);
     var chips = el('div', { class: 'ds-lchips' });
-    var miss = [];
+    var miss = [], needs = [];
     row.cells.forEach(function (c, ci) {
       var col = mx.cols[ci];
-      var chip = el('button', { type: 'button', class: 'ds-lchip lift-' + col.lift + (c.ovr ? ' is-own' : '') + (c.over ? ' is-over' : '') + (c.noMax ? ' is-nomax' : '') + (c.logged ? ' is-lifted' : '') });
-      chip.appendChild(el('i', { class: 'dk-lift-dot', 'aria-hidden': 'true' }));
-      chip.appendChild(el('span', { class: 'ds-lchip-l' }, col.label));
+      var acc = col.kind === 'acc';
+      var chip = el('button', { type: 'button', class: 'ds-lchip ' + (acc ? 'is-acc' : 'lift-' + col.lift) + (c.ovr ? ' is-own' : '') + (c.over ? ' is-over' : '') + (c.noMax ? ' is-nomax' : '') + (c.need ? ' is-need' : '') + (c.sug ? ' is-sug' : '') + (c.logged ? ' is-lifted' : '') });
+      if (!acc) chip.appendChild(el('i', { class: 'dk-lift-dot', 'aria-hidden': 'true' }));
       var v = el('span', { class: 'ds-lchip-v' });
       if (c.noMax) { miss.push((LIFT_LABELS[col.lift] || col.lift).toLowerCase()); v.textContent = 'No max'; }
+      else if (c.need) { needs.push(col.label); v.textContent = 'Set weight'; }
       else {
         var ld = _dsLoad(c.kg, row.unit);
         v.appendChild(document.createTextNode((c.approx ? '≈' : '') + (ld ? ld.n : '')));
@@ -396,18 +422,20 @@ function dsLoadRows(team, members, W, wi) {
       chip.appendChild(v);
       if (c.ovr) chip.appendChild(el('i', { class: 'ds-lchip-own', 'aria-hidden': 'true' }));
       if (c.logged) chip.insertAdjacentHTML('beforeend', '<span class="ds-lchip-ok" aria-hidden="true">' + DK_IC.check + '</span>');
-      var why = c.noMax ? 'No ' + (LIFT_LABELS[col.lift] || col.lift).toLowerCase() + ' max yet: their load stays blank until one is set'
+      var why = acc ? (c.need ? 'No weight yet: ' + first + ' hasn’t done ' + col.label + '. Click to set theirs' : c.sug ? col.rx + ': what ' + first + ' lifted last time. Click to change it' : col.rx + ', ' + first + '’s own weight')
+        : c.noMax ? 'No ' + (LIFT_LABELS[col.lift] || col.lift).toLowerCase() + ' max yet: their load stays blank until one is set'
         : c.over ? 'The same ' + teamLoadText(c.kg, row.unit) + ' for everyone: above ' + first + '’s ' + (LIFT_LABELS[col.lift] || '').toLowerCase() + ' max of ' + _num(kgToDisplay(c.max)) + '. Click to change it for them, or write the team’s set as a %'
         : c.ovr ? 'Changed by you for ' + first + '. A push asks before changing it'
         : c.approx ? col.rx + ' from their ' + (LIFT_LABELS[col.lift] || '').toLowerCase() + ' max of ' + _num(kgToDisplay(c.max)) + ' (RPE chart)'
         : col.pct != null ? col.rx + ': ' + col.pct + '% of their max of ' + _num(kgToDisplay(c.max)) : col.rx + ', as written';
-      chip.setAttribute('aria-label', row.name + ', ' + col.label + ': ' + (c.noMax ? 'no max' : teamLoadText(c.kg, row.unit)) + '. ' + why + (c.logged ? '. Lifted' : ''));
+      chip.setAttribute('aria-label', row.name + ', ' + col.label + ': ' + (c.noMax ? 'no max' : c.need ? 'no weight set' : teamLoadText(c.kg, row.unit)) + '. ' + why + (c.logged ? '. Lifted' : ''));
       dkTip(chip, why + (c.logged ? ' · lifted' : c.noMax ? '' : ' · click to change'));
       if (c.noMax) chip.setAttribute('aria-disabled', 'true');
       else chip.addEventListener('click', function () { dsChipEdit(team, mb, W, wi, col, c, chip); });
       chips.appendChild(chip);
     });
     li.appendChild(chips);
+    if (needs.length) noWtLines.push(first + ': no weight yet for ' + _dsList(needs));
     if (miss.length) noMaxLines.push(first + ' has no ' + _dsList(miss) + ' max yet: ' + (miss.length === 1 ? 'that load stays' : 'those loads stay') + ' blank');
     var end = el('div', { class: 'ds-lend' });
     var prog = mb.program && isTeamLinked(mb.program) ? mb.program : null;
@@ -431,6 +459,7 @@ function dsLoadRows(team, members, W, wi) {
   });
   sec.appendChild(card);
   if (noMaxLines.length) sec.appendChild(el('p', { class: 'ds-note' }, noMaxLines.join(' · ')));
+  if (noWtLines.length) sec.appendChild(el('p', { class: 'ds-note is-warn' }, noWtLines.join(' · ')));
   return sec;
 }
 // A chip, changed in place: a number for that lifter only. Enter or leaving saves, Esc puts it back.
