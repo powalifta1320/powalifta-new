@@ -1122,3 +1122,7 @@ html.desk body.powa-app #programArea > .dk-pbhead.dk-tplhead > :is(.dk-btn, .dk-
    not jammed at the card's top; full screen keeps its thin bar */
 html.desk #programArea > .dp-phead { padding-top: calc(var(--page-top) - 4px); }
 html.desk.pb-full #programArea > .dp-phead { padding-top: 10px; }
+/* 18 Dec (audit 38): the row's actions are one width (the column reads as a column, not as three button sizes), and an
+   empty cell is a quiet "–" */
+html.desk body.powa-app #programArea .po-row > .po-act:not(.is-open) { min-width: 160px; justify-content: center; }
+html.desk #programArea .po-c.is-none { color: var(--text-4, var(--text-3)); }

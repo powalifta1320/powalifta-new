@@ -817,6 +817,7 @@
     var weeksN = prog ? (prog.weeks || []).length : 0;
     var nowN = prog && o.nowIdx != null && o.nowIdx >= 0 && prog.weeks[o.nowIdx] ? (Number(prog.weeks[o.nowIdx].number) || o.nowIdx + 1) : null;
     var line = !prog ? 'No program' : name + (nowN != null ? ' · week ' + nowN + ' of ' + weeksN : wk ? (wk.finished ? ' · done' : ' · week ' + wk.number + ' of ' + wk.total) : '');
+    if (!prog && o.team) return { write: true, text: 'On ' + (o.team.name || 'a team') + ', not pushed yet', line: line };   // 18 Dec: the team's push, not a block by hand
     if (!prog) return { write: true, text: 'No block yet', line: line };
     var weeks = prog.weeks || [];
     var dr = weeks.findIndex(function (w) { return isDraft(w) && weekSets(w).length; });
@@ -4294,7 +4295,8 @@
       try { var starts = prog ? dkPbStarts(prog) : []; var ls = starts[starts.length - 1]; if (ls) endDay = new Date(_addDaysISO(ls, 6) + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' }); } catch (e) {}
       var nowIdx = null;
       try { if (prog && (prog.weeks || []).length) nowIdx = dkPbNow(prog, dkPbStarts(prog)).now; } catch (e) {}
-      var s = listStatus({ prog: prog, week: st.week, reasons: r.reasons, live: !!r.live, toWrite: tw[r.athlete.id] || null, endDay: endDay, nowIdx: nowIdx });
+      var tm = !prog && typeof dsTeamOf === 'function' ? dsTeamOf(r.athlete.id) : null;
+      var s = listStatus({ prog: prog, week: st.week, reasons: r.reasons, live: !!r.live, toWrite: tw[r.athlete.id] || null, endDay: endDay, nowIdx: nowIdx, team: tm && (tm.weeks || []).length ? tm : null });
       (s.write ? out.write : out.rest).push({ a: r.athlete, r: r, s: s });
     });
     var by = function (x, y) { return String(x.a.name).localeCompare(String(y.a.name)); };
@@ -4577,6 +4579,18 @@
       else if (o2.key <= -1e6 + 1) o2 = { text: '', tone: '', key: o2.key };
       out = o2;
     } else if (!prog) out = { text: '', tone: '', key: out.key };
+    // 18 Dec (audit 22): a lifter on a team with no block of their own yet is waiting on the team's push, not on a
+    // block written by hand: "On Meet team · Not pushed yet", and Push (the team's preview) is the row's action
+    var team = !prog && typeof dsTeamOf === 'function' ? dsTeamOf(a.id) : null;
+    if (team && !(team.weeks || []).length) team = null;
+    if (team) {
+      wkInfo = { tiles: [], now: '', next: { text: 'Not pushed', tone: 'warn' } };
+      return { kind: 'lifter', id: a.id, a: a, name: a.name || 'Lifter', reason: reason, glance: wkInfo,
+        block: 'On ' + (team.name || 'a team'), blockLine: 'Not pushed yet', out: out, c: { k: 'push' }, act: 'Push', quiet: false, urgent: 1, pain: tag && tag.tone === 'pain' ? 0 : 1,
+        open: function () { openFromOverview(a.id); },
+        run: function () { if (typeof _ds !== 'undefined') { _ds.team = team.id; _ds.wk = null; } if (typeof deskGo === 'function') deskGo('teams'); if (typeof dsPushPreview === 'function') setTimeout(function () { dsPushPreview(team); }, 0); },
+        find: [a.name, team.name, reason.text].join(' ') };
+    }
     return { kind: 'lifter', id: a.id, a: a, name: a.name || 'Lifter', reason: reason, glance: wkInfo,
       block: prog ? String(prog.name || 'Block') : 'No block yet', blockLine: prog ? blockWords(prog, a.id, env) + (dpw ? ' · ' + plural(dpw, 'day') + ' a week' : '') : '',
       out: out, c: c, act: act, quiet: c.k === 'none', urgent: c.k === 'publish' ? 0 : 1, pain: tag && tag.tone === 'pain' ? 0 : 1,
@@ -4722,11 +4736,12 @@
         blk.appendChild(strip);
       } else if (r.blockLine) blk.appendChild(E('span', { class: 'po-bl' }, r.blockLine));
       b.appendChild(blk);
-      b.appendChild(E('span', { class: 'po-c po-tw' }, r.glance ? r.glance.now : ''));
+      // an empty cell says so ("–"), as every other empty cell in the app (18 Dec, audit 38)
+      b.appendChild(E('span', { class: 'po-c po-tw' + (r.glance && r.glance.now ? '' : ' is-none') }, (r.glance && r.glance.now) || '–'));
       var nx = r.glance ? r.glance.next : { text: r.kind === 'invite' ? (r.block === 'No program yet' ? 'Not written' : 'Written') : '', tone: r.block === 'No program yet' ? 'warn' : 'ok' };
       b.appendChild(E('span', { class: 'po-c po-nx is-' + nx.tone }, nx.text));
     } else b.appendChild(E('span', { class: 'po-c po-blk' }, E('span', { class: 'po-bn' }, r.block), r.blockLine ? E('span', { class: 'po-bl' }, r.blockLine) : null));
-    b.appendChild(E('span', { class: 'po-c po-out' + (r.out.tone ? ' is-' + r.out.tone : ''), title: r.out.text }, r.out.text));
+    b.appendChild(E('span', { class: 'po-c po-out' + (r.out.tone ? ' is-' + r.out.tone : '') + (r.out.text ? '' : ' is-none'), title: r.out.text }, r.out.text || '–'));
     b.setAttribute('aria-label', r.name + (r.reason.text ? ', ' + r.reason.text : '') + '. ' + r.block + (r.glance ? ', this week ' + r.glance.now + ', next week ' + r.glance.next.text.toLowerCase() : r.blockLine ? ', ' + r.blockLine : '') + '. ' + r.out.text + '. Open');
     hold(b);
     b.addEventListener('click', function () { r.open(); });
