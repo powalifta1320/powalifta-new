@@ -1963,8 +1963,10 @@ function exTileText(ex) {
   if (ex.lift === 'squat') return 'S';
   if (ex.lift === 'bench') return 'B';
   if (ex.lift === 'deadlift') return 'D';
+  // The equipment word is skipped, so "DB Incline Press" reads I, never the Deadlift's D.
   const n = (ex.exerciseName || LIFT_LABELS[ex.lift] || '?').trim();
-  return n.charAt(0).toUpperCase();
+  const m = n.replace(/^(?:DB|BB|KB|SSB|EZ(?:-bar)?|Dumbbell|Barbell|Kettlebell|Cable|Machine|Smith)\s+(?=\S)/i, '');
+  return m.charAt(0).toUpperCase();
 }
 
 // HOW HARD WAS IT? (20 Nov). A set logged without a pick is asked about right after, in the NOW card's own RPE
