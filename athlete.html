@@ -3729,6 +3729,11 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
       add.addEventListener('click', () => addExtraSet(ex.id));
       card.appendChild(add);
     }
+    // The load column is as wide as this card's widest load (it was always "000.0" wide, so "120 kg" started 20 px
+    // right of the squat's "137.5" above): loads right-aligned within the card, every card's loads on one left edge.
+    let ldD = 0, ldDot = false;
+    card.querySelectorAll('.tx-set-load > b:first-child').forEach((b) => { const t = b.textContent.trim(); ldD = Math.max(ldD, t.replace(/[^0-9]/g, '').length); ldDot = ldDot || /[.,]/.test(t); });
+    if (ldD) card.style.setProperty('--ld-w', 'calc(' + ldD + 'ch' + (ldDot ? ' + 0.26em' : '') + ')');
     return card;
   }
   // (Before v10: the row of pills below. Unreachable now; kept until the new Train is approved, then deleted.)

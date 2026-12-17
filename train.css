@@ -229,6 +229,8 @@ html.native body.powa-app.rest-open .toast {
   /* RPE: "@8.5" and "@8" were centred in boxes of their own widths, so they shared neither an edge nor a centre
      (centres 298 and 302). One width: one centre line down the list. */
   html body.powa-app #todayArea .tx-felt { min-width: 52px; }
+  /* …and right-aligned in it, like the loads: "@8.5" and "@8" end on one edge (centred, neither edge matched). */
+  html body.powa-app #todayArea .tx-felt:not(.is-unrated) { justify-content: flex-end; text-align: right; }
 
   /* the coach's note: the face 19 px from the side and 19 from the top (was 17) */
   #todayArea .tn-group.tn-coach .today-note.tn-row { padding: 18px; }

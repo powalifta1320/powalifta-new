@@ -12401,7 +12401,7 @@ body.powa-app .tx-set.is-missed { opacity: 0.85; }
    sit in one column down the card (165 / 165 / 162.5). */
 /* The column is exactly as wide as "000.0" (four digits, the point, less the -0.01em of tracking on each): it was
    4.6ch, 2 px wider, so "182.5" started 2 px right of the sub-line under it (27 Nov, measured 53.8 vs 52). */
-body.powa-app .tx-set-load > b:first-child { display: inline-block; min-width: calc(4ch + 0.26em); text-align: right; }
+body.powa-app .tx-set-load > b:first-child { display: inline-block; min-width: var(--ld-w, calc(4ch + 0.26em)); text-align: right; }   /* --ld-w: the card's widest load (athlete.html) */
 body.powa-app .tx-set-load > .tx-w-input { text-align: right; }
 
 /* ===== Design review fixes, round 1 (2026-10-22) ===== */
