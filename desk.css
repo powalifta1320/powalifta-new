@@ -3382,3 +3382,16 @@ html.desk #messagesArea .dk-msg-prev { font-size: var(--fs-3); line-height: 1.4;
 /* Messages' side pane: a session's date never breaks over two lines ("Nov / 30" at 1280). */
 html.desk .dk-ses-row { grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--s-3); }
 html.desk .dk-ses-date { white-space: nowrap; min-width: 44px; }
+
+/* 18 Dec (audit 32): a page's head actions sit on the title's line at the head's one size (40 px, 15 px words), as on
+   Programs, Teams and Lifters: Meets' Plan a lifter's meet and Clients' Download payments were 32 px on the line under
+   it; Meets' Open the board (its one crimson) is the same 40 px. */
+html.desk section[data-pane="meets"] .md-screen .md-screen-head.has-act { align-items: flex-start; flex-wrap: nowrap; }
+html.desk section[data-pane="meets"] .md-screen .md-screen-head .md-head-act,
+html.desk #clientsArea .cl-thead .cs-hacts { margin-top: calc((var(--title-lh) - var(--head-ctl)) / 2); }
+html.desk #clientsArea .cl-thead:has(> .cs-hacts) { align-items: flex-start; }
+html.desk body.powa-app section[data-pane="meets"] .md-screen :is(.md-head-act, .md-today .md-btn-primary),
+html.desk body.powa-app #clientsArea .cs-hacts .cs-csv { height: var(--head-ctl); padding: 0 16px; border-radius: 999px; font-size: 15px; font-weight: 600; }
+html.desk body.powa-app section[data-pane="meets"] .md-screen .md-today .md-btn-primary { padding: 0 18px; }
+html.desk body.powa-app :is(#clientsArea .cs-hacts .cs-csv, section[data-pane="meets"] .md-screen .md-head-act) { background: transparent; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); }
+@media (hover: hover) and (pointer: fine) { html.desk body.powa-app :is(#clientsArea .cs-hacts .cs-csv, section[data-pane="meets"] .md-screen .md-head-act):hover { background: var(--dk-hover); } }
