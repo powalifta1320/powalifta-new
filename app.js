@@ -1101,7 +1101,14 @@ function _buildCoachDemoData() {
       [['squat', r.base.s], ['bench', r.base.b], ['deadlift', r.base.d]].forEach(([lift, base], di) => {
         const off = w * 7 + di * 2 + r.lastTrained;
         if (off > 42) return;
-        const date = daysAgo(off);
+        let date = daysAgo(off);
+        // Arjun's showcase week (his block, below): this week's squat and bench sets fall on his block's squat and bench
+        // days, and deadlift day is still to do, so the Training tab, the PR cards and Progress tell one story (audit #23).
+        if (r.id === 'demo-a1' && w === 0) {
+          if (lift === 'deadlift') return;
+          const sq = daysAgo(3) > _monISO(daysAgo(0)) ? daysAgo(3) : _monISO(daysAgo(0));
+          date = lift === 'bench' && sq < daysAgo(0) ? _addDaysISO(sq, 1) : sq;
+        }
         const top = base + (5 - w) * (r.rise || 1.25);   // each lifter at their own pace: three identical '+19 kg' read as fake
         [[5, 7.5], [5, 8], [3, 8.5]].forEach(([reps, rpe], si) => {
           const wgt = Math.round((top - si * 2.5) / 2.5) * 2.5;
@@ -1127,12 +1134,16 @@ function _buildCoachDemoData() {
   // and the block (its start snaps to that Monday) would read a week behind its dates with deadlift day missed.
   // Thursday to Sunday it is three days ago, as before.
   const wk1 = daysAgo(3) > _monISO(daysAgo(0)) ? daysAgo(3) : _monISO(daysAgo(0));
-  const did = (sets, actual) => sets.map((s, i) => Object.assign(s, { completed: true, actualRpe: s.rpe, completedAt: wk1 }, (actual || [])[i] || {}));
+  // Bench day is the day after squat day (never in the future): two sessions on one date read as a mistake, and his
+  // logged sets (below) carry the same two dates, so the Training tab and the PR cards agree (desk audit #23).
+  const wk1b = wk1 < daysAgo(0) ? _addDaysISO(wk1, 1) : wk1;
+  const dayOf = lift => (lift === 'bench' ? wk1b : wk1);
+  const did = (sets, actual, on) => sets.map((s, i) => Object.assign(s, { completed: true, actualRpe: s.rpe, completedAt: on || wk1 }, (actual || [])[i] || {}));
   const ex2 = (lift, variant, sets, extra) => Object.assign({ id: uid('ex'), lift, variant, exerciseName: '', note: '', sets }, extra || {});
   const arjunWeeks = [0, 1, 2].map(wi => {
     const w1 = wi === 0;
-    const top = (lift, reps, rpe, liftedKg) => { const s = rxSets(1, reps, 0, rpe); if (w1 && liftedKg) did(s, [{ weight: liftedKg, plannedWeight: 0 }]); return s; };
-    const back = (n, reps, kg, rpe, log, actual) => { const s = rxSets(n, reps, kg, rpe); if (w1 && log) did(s, actual); return s; };
+    const top = (lift, reps, rpe, liftedKg) => { const s = rxSets(1, reps, 0, rpe); if (w1 && liftedKg) did(s, [{ weight: liftedKg, plannedWeight: 0 }], dayOf(lift)); return s; };
+    const back = (n, reps, kg, rpe, log, actual, lift) => { const s = rxSets(n, reps, kg, rpe); if (w1 && log) did(s, actual, dayOf(lift)); return s; };
     const sq = [[3, 8], [3, 8.5], [2, 9]][wi], sqB = [[3, 5, 155, 7], [3, 5, 160, 7.5], [3, 4, 165, 8]][wi], psq = [[3, 4, 70], [3, 4, 72.5], [3, 3, 75]][wi];
     const bp = [[4, 8], [4, 8.5], [3, 9]][wi], bpB = [[4, 5, 100, 7], [4, 5, 102.5, 7.5], [4, 4, 105, 8]][wi], cg = [[3, 8, 85, 8], [3, 8, 87.5, 8], [3, 6, 90, 9]][wi];
     const dl = [[3, 8], [3, 8.5], [2, 9]][wi], dlB = [[3, 4, 190, 7], [3, 4, 195, 7.5], [3, 3, 200, 8]][wi], rdl = [[3, 6, 150, 7], [3, 6, 155, 7], [3, 5, 160, 7.5]][wi];
@@ -1143,8 +1154,8 @@ function _buildCoachDemoData() {
         ex2('squat', 'Competition', top('squat', sq[0], sq[1], 180).concat(back(sqB[0], sqB[1], sqB[2], sqB[3], true, [null, null, { actualRpe: 7.5 }])), { note: 'Drive hard out of the hole.' }),
         ex2('squat', 'Paused', paused.map(s => Object.assign(s, { pause: 2, pauseAt: 'bottom' }))) ] },
       { id: uid('day'), name: 'Bench Day', exercises: [
-        ex2('bench', 'Competition', top('bench', bp[0], bp[1], 115).concat(back(bpB[0], bpB[1], bpB[2], bpB[3], true).map(s => Object.assign(s, { acc: 'bands', accTxt: 'light' })))),
-        ex2('bench', 'Close Grip', back(cg[0], cg[1], cg[2], cg[3], true).map(s => Object.assign(s, { rir: true, pause: 1, pauseAt: 'chest' }))) ] },
+        ex2('bench', 'Competition', top('bench', bp[0], bp[1], 115).concat(back(bpB[0], bpB[1], bpB[2], bpB[3], true, null, 'bench').map(s => Object.assign(s, { acc: 'bands', accTxt: 'light' })))),
+        ex2('bench', 'Close Grip', back(cg[0], cg[1], cg[2], cg[3], true, null, 'bench').map(s => Object.assign(s, { rir: true, pause: 1, pauseAt: 'chest' }))) ] },
       { id: uid('day'), name: 'Deadlift Day', exercises: [
         ex2('deadlift', 'Competition', top('deadlift', dl[0], dl[1], null).concat(back(dlB[0], dlB[1], dlB[2], dlB[3], false)), { note: 'Slack out of the bar before you pull.' }),
         ex2('deadlift', 'RDL', back(rdl[0], rdl[1], rdl[2], rdl[3], false).map(s => Object.assign(s, { tempo: '3s down', cx: { Belt: 'off' } }))) ] },
@@ -15566,7 +15577,7 @@ function deskQueue(rows, opts) {
 // 'need' is Lifters' Need you tab, exactly the Need you lane (coach-lifters.js clLaneKey, the one grouping on Lifters and
 // Today): it has an address (#roster?view=need) but no rail item. Old links and names land on it (DESK_VIEW_ALIAS).
 const DESK_VIEWS = [
-  { key: 'need', label: 'Need you' },
+  { key: 'need', label: 'Needs you' },
   { key: 'meet', label: 'Meet ≤ 8 wk' },
   { key: 'pain', label: 'Pain' },
   { key: 'quiet', label: 'Quiet 7d+' },

@@ -1763,7 +1763,7 @@ function renderRosterTable(area) {
   const stats = el('div', { class: 'ws-stats' });
   [[rows.length, rows.length === 1 ? 'Lifter' : 'Lifters', ''],
    [trained + '<small>/' + rows.length + '</small>', 'Trained in the last 7 days', trained === rows.length ? 'ok' : ''],
-   [String(needs), needs === 1 ? 'Needs you' : 'Need you', needs ? 'alert' : 'ok']].forEach(([v, l, tone]) => {
+   [String(needs), 'Needs you', needs ? 'alert' : 'ok']].forEach(([v, l, tone]) => {
     stats.appendChild(el('div', { class: 'ws-stat' + (tone ? ' is-' + tone : '') }, el('b', { html: v }), el('span', {}, l)));
   });
   area.appendChild(stats);

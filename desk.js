@@ -1837,7 +1837,9 @@ function dkRosterGroups(rows, flat) {
     return [{ key: 'all', label: null, rows: rows }];
   }
   var now = Date.now();
-  var needs = rows.filter(function (r) { return r.reasons.length && deskViewMatch('needs', r, now); }).sort(_dkWorst);
+  // The one Needs-you rule (coach-lifters.js clLaneKey, via deskViewMatch 'need'): the same lifters as Lifters' Needs you
+  // lane and tab (desk audit #17: the calendar said 15 where Lifters said 12).
+  var needs = rows.filter(function (r) { return r.reasons.length && deskViewMatch('need', r, now); }).sort(_dkWorst);
   var ok = rows.filter(function (r) { return needs.indexOf(r) < 0; }).sort(function (a, b) { return String(a.athlete.name).localeCompare(String(b.athlete.name)); });
   return [{ key: 'needs', label: 'Needs you', rows: needs }, { key: 'ok', label: 'On plan', rows: ok }].filter(function (g) { return g.rows.length; });
 }
@@ -1867,12 +1869,20 @@ function deskRenderRoster(area) {
   head.appendChild(tr);
   var tools = el('div', { class: 'dk-rtools' });
   var seg = el('div', { class: 'dk-seg', role: 'radiogroup', 'aria-label': 'Roster view' });
-  [['board', 'Board', DK_IC.board], ['list', 'List', DK_IC.list]].concat(typeof dsPaintCalendar === 'function' ? [['calendar', 'Calendar', DS_IC.cal]] : []).forEach(function (x) {
+  // With Lifters (coach-lifters.js) drawing the roster, the calendar's switch names its three as Lifters' own does:
+  // List · Table · Calendar (desk audit #21: here it said Board · List, and "List" meant Lifters' Table).
+  var lfOwn = window.CoachLifters && CoachLifters.useMode && !/\boldroster=1\b/.test(location.search);
+  var modes = lfOwn ? [['list', 'List', DK_IC.list, 'One lifter at a time, their page beside the list'], ['table', 'Table', DK_IC.board, 'Everyone compared']]
+    : [['board', 'Board', DK_IC.board, 'Everyone live: this week, readiness, RPE, e1RM, the meet'], ['list', 'List', DK_IC.list, 'One lifter at a time, their week beside the list']];
+  modes.concat(typeof dsPaintCalendar === 'function' ? [['calendar', 'Calendar', DS_IC.cal, 'The season: every block and meet, 16 weeks at a time']] : []).forEach(function (x) {
     var on = mode === x[0];
     var b = el('button', { type: 'button', class: 'dk-seg-btn' + (on ? ' on' : ''), role: 'radio', 'aria-checked': String(on), 'data-rmode': x[0], html: x[2] });
     b.appendChild(el('span', {}, x[1]));
-    dkTip(b, x[0] === 'board' ? 'Everyone live: this week, readiness, RPE, e1RM, the meet' : x[0] === 'calendar' ? 'The season: every block and meet, 16 weeks at a time' : 'One lifter at a time, their week beside the list', 'V');
-    b.addEventListener('click', function () { dkSetRMode(x[0]); });
+    dkTip(b, x[3], 'V');
+    b.addEventListener('click', function () {
+      if (lfOwn && x[0] !== 'calendar') { CoachLifters.useMode(x[0]); dkSetRMode('board'); return; }
+      dkSetRMode(x[0]);
+    });
     seg.appendChild(b);
   });
   tools.appendChild(seg);
@@ -2891,6 +2901,12 @@ function dkWsList(id) {
     var v = _dk.view ? DESK_VIEWS.find(function (x) { return x.key === _dk.view; }) : null;
     out = { ids: _dk.rorder.slice(), label: 'in ' + (v ? v.label : 'Lifters') };
   }
+  // Lifters' list as drawn (coach-lifters.js), the same order its own "7 of 20" counts in, never a second one by name
+  // (desk audit #20: the page said 6 of 20, this said 2 of 20).
+  if ((!out || out.ids.indexOf(id) < 0) && window.CoachLifters && CoachLifters.listOrder) {
+    var lo = CoachLifters.listOrder(), lv = _dk.view ? DESK_VIEWS.find(function (x) { return x.key === _dk.view; }) : null;
+    if (lo && lo.indexOf(id) >= 0) out = { ids: lo, label: 'in ' + (lv ? lv.label : 'Lifters') };
+  }
   if (!out || out.ids.indexOf(id) < 0) out = { ids: rows.slice().sort(function (a, b) { return String(a.athlete.name).localeCompare(String(b.athlete.name)); }).map(function (r) { return r.athlete.id; }), label: 'in Lifters' };
   return out;
 }
@@ -3054,6 +3070,14 @@ function dkPublishBtn(aid) {
     return ns;
   }
   if (ch) return dkBtn('Notify', { primary: true, icon: DK_IC.send, count: ch, title: 'Builder edits are already live. Send a heads-up about the ' + ch + (ch === 1 ? ' edit' : ' edits') + ' since the last one.', onClick: function () { dkPublish(aid); dkPaintPub(aid); } });
+  // Suggestions ready for next week: it is still to write, as the lifter's page and Overview say (desk audit #20: this
+  // said "Week 2 up to date" beside the page's "Next week to write").
+  var sug = (rev.rows || []).filter(function (x) { return typeof deskSuggestActionable === 'function' ? deskSuggestActionable(x) : !!(x.suggest && x.suggest.delta); }).length;
+  if (sug && wkn) {
+    var tw = el('span', { class: 'dk-state is-end', role: 'status' }, 'Week ' + wkn + ' to write');
+    dkTip(tw, sug + (sug === 1 ? ' suggestion is' : ' suggestions are') + ' ready from how this week was lifted: take them below, or write your own.');
+    return tw;
+  }
   // Nothing waiting: the state as a few quiet words, not a disabled button.
   var st = el('span', { class: 'dk-state', role: 'status' }, wkn ? 'Week ' + wkn + ' up to date' : 'Up to date');
   dkTip(st, 'Nothing waiting: what they see is what you wrote.');

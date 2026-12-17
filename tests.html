@@ -6940,7 +6940,7 @@ test('groups: the four lanes, the worst wins and every lifter lands once', () =>
   ];
   const g = CL.clGroups(rows, { order: { p: 0, b: 1, m: 2 } });
   eq(g.map(x => x.key).join(','), 'need,meet,plan', 'the lanes with someone in them, in order');
-  eq(g.map(x => x.title).join(' | '), 'Need you | Peaking | On plan');
+  eq(g.map(x => x.title).join(' | '), 'Needs you | Peaking | On plan');
   eq(g[0].rows.map(r => r.athlete.id).join(','), 'p,b', 'pain beats a meet; a block to write is Need you too');
   eq(g[1].rows.map(r => r.athlete.id).join(','), 'm,q', 'Peaking: the nearest meet first');
   eq(g[2].rows.map(r => r.athlete.id).join(','), 'a,z', 'on plan by name');
@@ -7168,7 +7168,7 @@ test('a view’s line answers the view; the usual line everywhere else', () => {
 test('Today’s lanes: every lifter in exactly one, worst first, each opening the tab that holds its faces', () => {
   const rows = clDesk(), L = CL.clLanes(rows, { order: { p: 0, k: 1, t: 2, h: 3 } });
   eq(L.map(l => l.key).join(','), 'need,meet,plan,quiet');
-  eq(L.map(l => l.title).join(' | '), 'Need you | Peaking | On plan | Quiet', 'Peaking: a meet and nothing for the coach (the Meets card counts every meet)');
+  eq(L.map(l => l.title).join(' | '), 'Needs you | Peaking | On plan | Quiet', 'Peaking: a meet and nothing for the coach (the Meets card counts every meet)');
   eq(L.map(l => l.tab === null ? 'all' : l.tab).join(','), 'need,meet,all,quiet');
   const ids = (k) => L.find(l => l.key === k).rows.map(r => r.athlete.id).join(',');
   eq(ids('need'), 'p,k,t,h', 'pain first (the jobs’ order); quiet and a message is Need you; a block to write too');

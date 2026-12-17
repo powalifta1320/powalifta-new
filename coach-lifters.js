@@ -536,7 +536,7 @@
   // (a meet in 8 weeks and nothing for the coach: a lifter in Need you with a meet counts there), On plan.
   // A lane opens Lifters: Need you on the Need you tab (the same lifters), Peaking on Meet soon (every meet in 8 weeks),
   // On plan on All at its group, Quiet on Quiet (everyone 7 days quiet, whatever else).
-  var LANES = [{ key: 'need', title: 'Need you', tab: 'need' }, { key: 'meet', title: 'Peaking', tab: 'meet' }, { key: 'plan', title: 'On plan', tab: null }, { key: 'quiet', title: 'Quiet', tab: 'quiet' }];
+  var LANES = [{ key: 'need', title: 'Needs you', tab: 'need' }, { key: 'meet', title: 'Peaking', tab: 'meet' }, { key: 'plan', title: 'On plan', tab: null }, { key: 'quiet', title: 'Quiet', tab: 'quiet' }];
   function clLaneKey(r) {
     var g = baseKey(r);
     if (g === 'need') {
@@ -1573,6 +1573,12 @@
         : '<button type="button" class="dk-btn ov-fix' + (o.red ? ' is-primary' : '') + '" data-fix="' + esc(it.key) + '" aria-label="' + esc(fix.label + (meet ? '' : ', ' + name)) + '">' + esc(ovFixLabel(fix)) + '</button>') + '</div>';
   }
   function peopleOf(list) { var p = {}; list.forEach(function (it) { (it.r ? [it.r] : it.rows || []).forEach(function (r) { p[r.athlete.id] = 1; }); }); return Object.keys(p).length; }
+  // The lifters on a list of jobs, counted by their lane: { need, meet, plan, quiet }.
+  function lanesOf(list) {
+    var seen = {}, n = { need: 0, meet: 0, plan: 0, quiet: 0 };
+    list.forEach(function (it) { (it.r ? [it.r] : it.rows || []).forEach(function (r) { if (seen[r.athlete.id]) return; seen[r.athlete.id] = 1; n[clLaneKey(r)]++; }); });
+    return n;
+  }
   // Needs you: every open job (the old Do first and Your list are one list now), most urgent first, tabs by kind.
   function yourListHtml(M) {
     var tab = S.yl || null, open = M.open, list = open.filter(function (it) { return inKind(it, tab); });
@@ -1582,8 +1588,14 @@
       return tabBtn(x[0], x[1], open.filter(function (it) { return inKind(it, x[0]); }).length, tab === x[0]);
     }).join('') + '</div>';
     var rows = shown.concat(more > 0 ? [] : doneList).map(function (it) { return ovRowHtml(it, { red: it === top }); }).join('');
-    var np = peopleOf(open);
-    var sub = open.length ? plural(np, 'lifter') + ', most urgent first' : (M.done ? M.done + ' done this week' : '');
+    // The count is the Needs you lane's (clLaneKey, the same lifters Lifters and the calendar call Needs you); the list
+    // also holds the jobs of lifters in another lane (gone quiet, at a meet), so the line names those lanes, and the
+    // numbers add up to what Lifters shows (desk audit #17: "15 lifters" here, "Need you 12" there).
+    var lanes = lanesOf(open), sub = '';
+    if (open.length) {
+      var more = [['quiet', 'gone quiet'], ['meet', 'peaking'], ['plan', 'on plan']].filter(function (x) { return lanes[x[0]]; }).map(function (x) { return lanes[x[0]] + ' ' + x[1]; });
+      sub = lanes.need ? plural(lanes.need, 'lifter') + (more.length ? ' + ' + more.join(', ') : '') + ', most urgent first' : more.join(', ');
+    } else if (M.done) sub = M.done + ' done this week';
     return '<div class="cl-sh ov-sh"><h2 id="ovNeedH">Needs you</h2>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + (open.length || doneList.length ? tabs : '') + '</div>' +
       (rows ? '<div class="ov-list" role="list" aria-labelledby="ovNeedH">' + rows + '</div>'
         : '<p class="ov-calm"><b>' + (tab ? 'Nothing of this kind.' : 'Nobody needs you right now.') + '</b> ' + (tab ? 'The rest are under All.' : 'Everyone is on plan. The week is below.') + '</p>') +
@@ -2282,7 +2294,7 @@
   function lfMode() { if (!S.mode) S.mode = lsGet(LF_MODE_KEY) === 'table' ? 'table' : 'list'; return S.mode; }
   function lfFold() { if (!S.fold) { try { S.fold = JSON.parse(lsGet(LF_FOLD_KEY) || '{}') || {}; } catch (e) { S.fold = {}; } } return S.fold; }
   function views() {
-    var list = typeof DESK_VIEWS !== 'undefined' ? DESK_VIEWS : [{ key: 'need', label: 'Need you' }, { key: 'meet', label: 'Meet soon' }, { key: 'pain', label: 'Pain' }, { key: 'quiet', label: 'Quiet' }, { key: 'new', label: 'New this month' }, { key: 'wins', label: 'Wins' }];
+    var list = typeof DESK_VIEWS !== 'undefined' ? DESK_VIEWS : [{ key: 'need', label: 'Needs you' }, { key: 'meet', label: 'Meet soon' }, { key: 'pain', label: 'Pain' }, { key: 'quiet', label: 'Quiet' }, { key: 'new', label: 'New this month' }, { key: 'wins', label: 'Wins' }];
     return [{ key: null, label: 'Everyone' }].concat(list);
   }
   function viewLabel(key) { var v = views().filter(function (x) { return (x.key || null) === (key || null); })[0]; return v ? v.label : 'Everyone'; }
@@ -2671,7 +2683,7 @@
   // The list as it will look, faded and labelled: no names, no numbers, only the kinds of line a coach will read.
   function exampleListHtml() {
     var ex = [['Pain on the check-in', 'pain'], ['Meet in 3 weeks', 'meet'], ['Wrote you', 'msg'], ['Bench felt harder than written', 'warn'], ['Week 2 of 4', ''], ['Week 3 of 4', '']];
-    return '<div class="lf-ex lf-ex-side" aria-hidden="true" inert><p class="lf-ex-tag">Example</p><div class="lf-ex-in"><p class="lf-ex-k">Need you</p>' + ex.map(function (x, i) {
+    return '<div class="lf-ex lf-ex-side" aria-hidden="true" inert><p class="lf-ex-tag">Example</p><div class="lf-ex-in"><p class="lf-ex-k">Needs you</p>' + ex.map(function (x, i) {
       return (i === 4 ? '<p class="lf-ex-k">On plan</p>' : '') + '<div class="lf-r lf-x-r"><span class="cl-face"><span class="ui-av av-h' + (i + 2) + '"></span></span><span class="lf-nm"><i class="lf-x-bar" style="width:' + (104 - (i % 3) * 14) + 'px"></i></span>' +
         '<span class="lf-rs' + (x[1] ? ' k-' + x[1] : '') + '">' + esc(x[0]) + '</span></div>';
     }).join('') + '</div></div>';
@@ -3367,5 +3379,9 @@
     // the desk, 9 Dec (the website's lifters.html): the lifter page's tab ('overview' | 'training' | 'progress' | 'meets' |
     // 'notes'), set before a lifter is opened (desk-day.js reviewSession: the session is on Overview), or shown now
     pageTab: function (k, now) { S.tab = LF_TABS.some(function (t) { return t[0] === k; }) ? k : 'overview'; if (now) setTab(S.tab); }, setTab: setTab, clTabCounts: clTabCounts, clViewLine: clViewLine, clViewNumber: clViewNumber, clMeetNumber: clMeetNumber, clLanes: clLanes, clLaneKey: clLaneKey, clRingOf: clRingOf,
-    clSeason: clSeason, clBusiness: clBusiness };
+    clSeason: clSeason, clBusiness: clBusiness,
+    // the list's order as drawn (lanes, worst first; a folded lane left out): every "7 of 20" walks it
+    listOrder: function () { return S.order && S.order.length ? S.order.slice() : null; },
+    // List or Table, set before Lifters draws (the calendar's own switch names the same three: List · Table · Calendar)
+    useMode: function (m) { S.mode = m === 'table' ? 'table' : 'list'; lsSet(LF_MODE_KEY, S.mode === 'table' ? 'table' : null); } };
 })();
