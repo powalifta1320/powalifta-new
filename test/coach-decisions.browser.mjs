@@ -411,7 +411,7 @@ if (run('d14')) {
     await shot(ph, 'after-d14-phone-remove-' + theme);
     await ph.keyboard.press('Escape'); await ph.waitForTimeout(300);
     await ph.evaluate(() => document.getElementById('tab-you').click()); await ph.waitForTimeout(1200);
-    ok('[' + theme + '] D14 phone You: the "When a lifter leaves" row', /When a lifter leaves\s*They keep my program/.test(await ph.evaluate(() => (document.getElementById('youLeaver') || {}).innerText || '')));
+    ok('[' + theme + '] D14 phone You: the "When a lifter leaves" row', /When a lifter leaves\s*They keep it/.test(await ph.evaluate(() => (document.getElementById('youLeaver') || {}).innerText || '')));
     await ph.evaluate(() => document.getElementById('youLeaver').click()); await ph.waitForTimeout(700);
     await ph.evaluate(() => [...document.querySelectorAll('.rm-keep-sheet .rm-keep-seg button')][1].click()); await ph.waitForTimeout(300);
     ok('[' + theme + '] D14 phone: picking Remove it saves and says Saved; the row follows', /Saved/.test(await ph.evaluate(() => document.querySelector('.rm-keep-status').innerText)) && /removed/.test(await ph.evaluate(() => document.querySelector('#youLeaver').innerText)));

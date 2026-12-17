@@ -307,7 +307,9 @@
   // You's row: what there is to share, in a word.
   function resultsRow() {
     var M = resultsModel();
-    var value = M.block ? signed(M.block.avg) + ' this block' : (M.prs.length ? plural(M.prs.length, 'PR') + ' this week' : '');
+    // A block barely started reads "0 kg this block" beside lifters up 9 to 19 kg (it looked broken): the row says the
+    // week's PRs then, and the block's number once it has moved.
+    var value = M.block && M.block.avg !== 0 ? signed(M.block.avg) + ' this block' : M.prs.length ? plural(M.prs.length, 'PR') + ' this week' : M.block ? 'Held this block' : '';
     return { label: 'Results cards', value: value, icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5"/><path d="M9.5 15l2-3 1.5 2 1.5-2.5"/></svg>',
       tint: 'gold', onClick: function () { openResults(); } };
   }
