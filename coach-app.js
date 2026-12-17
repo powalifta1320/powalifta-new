@@ -898,10 +898,14 @@
     var who = group ? names.slice(0, 3).join(', ') + (names.length > 3 ? ' +' + (names.length - 3) : '') : r.athlete.name;
     // The face wears its lip in the job's family (the card's --pf), like every face on Home.
     var face = group ? '<span class="ca-stack" aria-hidden="true">' + (it.rows || []).slice(0, 2).map(function (q) { return avHtml(q.athlete); }).join('') + '</span>' : avHtml(r.athlete, 'is-56 pl-lip');
-    var sub = '<span class="ca-focal-n">' + esc(who) + '</span>' + (d ? '<span class="ca-focal-d">' + (t.voice && it.type === 'message' ? '<i class="ca-vplay" aria-hidden="true">' + ic('play') + '</i>' : '') + keepDots(esc(d)) + '</span>' : '');
+    // The sentence already names them ("Sarah reported low back pain"): it says the full name once, never a
+    // "Sarah Kim" line under "Sarah ...".
+    var title = caFocalTitle(it1), fn = group ? '' : first(r.athlete.name);
+    if (fn && fn !== r.athlete.name && title.indexOf(fn) === 0 && /^[\s\u2019']/.test(title.slice(fn.length))) { title = r.athlete.name + title.slice(fn.length); who = ''; }
+    var sub = (who ? '<span class="ca-focal-n">' + esc(who) + '</span>' : '') + (d ? '<span class="ca-focal-d">' + (t.voice && it.type === 'message' ? '<i class="ca-vplay" aria-hidden="true">' + ic('play') + '</i>' : '') + keepDots(esc(d)) + '</span>' : '');
     return '<div class="ca-focal ca-rise tone-' + esc(t.tone) + '" data-job="' + esc(it.key) + '" data-aid="' + esc(r.athlete.id) + '">' +
-      '<button type="button" class="ca-focal-main" data-open="' + esc(r.athlete.id) + '" aria-label="' + esc(caFocalTitle(it1) + '. Open ' + r.athlete.name) + '">' + face +
-        '<span class="ca-focal-tx"><span class="ca-focal-t">' + esc(caFocalTitle(it1)) + '</span>' + sub + '</span></button>' +
+      '<button type="button" class="ca-focal-main" data-open="' + esc(r.athlete.id) + '" aria-label="' + esc(title + '. Open ' + r.athlete.name) + '">' + face +
+        '<span class="ca-focal-tx"><span class="ca-focal-t">' + esc(title) + '</span>' + sub + '</span></button>' +
       '<button type="button" class="ca-btn ' + (red ? 'is-red' : 'is-soft') + '" data-fix="' + esc(it.key) + '">' + esc(caFixLabel(it, f)) + '</button></div>';
   }
   function jobRowHtml(x) {
@@ -955,10 +959,11 @@
     });
     var wins = caWins(X.rows).filter(function (w) { return w.lifts.length; });
     var lane = caMeetLane(X.rows, 84), groups = caLaneGroups(lane.marks);
-    // The meets Needs you shows above (its focal card and the two rows under it, needsHtml): the countdown sets the
-    // next one big instead (never the same meet twice). With pain first, a meet today is often the row under the focal card.
+    // The meet Needs you's focal card already sets big (needsHtml): the countdown sets the next one big instead (never
+    // the same meet twice in big type). A meet in the small rows under the focal card still leads here: Meets never
+    // says "33 days" while a lifter is on the platform today.
     var skip = [];
-    (X.lead || []).slice(0, 3).forEach(function (f) {
+    (X.lead || []).slice(0, 1).forEach(function (f) {
       if (f && f.job && /^(meet|meetday)$/.test(f.job.type)) (f.rows || [f.r]).forEach(function (r) { skip.push(r.athlete.id); });
     });
     return {
@@ -1017,7 +1022,7 @@
     var aria = (S.range ? 'Week of ' + S.range + '. ' : '') + (quiet ? 'Nothing logged yet this week, ' + plural(planned, 'session') + ' written' + (LW && LW.sessionsPlanned ? '. Last week ' + LW.sessionsDone + ' of ' + LW.sessionsPlanned + ' lifted' : '')
       : 'This week, ' + (planned ? done + ' of ' + planned + ' sessions lifted' : plural(done, 'session') + ' logged') + ', ' + W.trained + ' of ' + W.of + ' lifters trained') + '. ' +
       (S.behind.length ? S.behind.length + ' behind: ' + nameList(names, 6) : 'Nobody behind') + '. Show who is behind';
-    return gTile({ cls: 'ca-g-wk', name: 'Training', win: 'This week', num: String(done), unit: planned ? 'of ' + planned : 'logged',
+    return gTile({ cls: 'ca-g-wk', name: 'Training', win: 'This week', num: String(done), unit: planned ? 'of ' + plural(planned, 'session') : (done === 1 ? 'session' : 'sessions'),
       pic: daysPicHtml(S.strip, S.roster), foot: esc(foot), warn: behind, attr: 'data-lifters="behind"', aria: aria });
   }
   // Monday to Sunday: a column per day as tall as the share of the team that trained that day (scaled to the
