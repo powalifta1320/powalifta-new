@@ -46,6 +46,8 @@
   const MAIN = ['squat', 'bench', 'deadlift'];
   const me = () => window._user || (typeof getCurrentUser === 'function' ? getCurrentUser() : null);
   const isDemo = () => !!window._demoMode;
+  // ?demo=1&fresh=1 is a brand-new account: in nobody's club yet (never the demo team's name under theirs).
+  if (window._demoClubLeft === undefined && /[?&]fresh=1/.test(location.search)) window._demoClubLeft = true;
   const firstName = (n) => String(n || 'Lifter').trim().split(/\s+/)[0];
   const shortName = (n) => { const s = String(n || 'your club'); return s.length > 22 ? s.slice(0, 21) + '…' : s; };
 

@@ -66,7 +66,12 @@
     var u = me();
     if (!u) return Promise.resolve(S);
     if (demo()) {
-      if (!S.loaded) { var d = demoState(); S.row = d.row; S.lifters = d.lifters; S.ready = true; S.loaded = true; }
+      // The demo page is the demo coach's own (Sam Ellis, @sam.ellis). Any other demo account (?fresh=1, a brand-new
+      // coach) has no page yet: it never shows another coach's handle.
+      if (!S.loaded) {
+        var mineDemo = u.id === 'demo-coach' && u.name === 'Sam Ellis', d = mineDemo ? demoState() : { row: null, lifters: [] };
+        S.row = d.row; S.lifters = d.lifters; S.ready = true; S.loaded = true;
+      }
       return Promise.resolve(S);
     }
     S.loading = Promise.all([
