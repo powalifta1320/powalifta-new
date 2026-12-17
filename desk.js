@@ -4415,6 +4415,8 @@ function deskBuilderFrame() {
     var list = el('aside', { class: 'dk-list dk-pb-list', id: 'dkPbList', 'aria-label': 'Programs' });
     sec.insertBefore(list, sec.firstChild);
   }
+  // 18 Dec: a template open keeps the list beside it at every width, as Teams does (desk-programs.css .dk-tpl-on)
+  sec.classList.toggle('dk-tpl-on', _dk.pbMode === 'templates');
   dkPaintPbList();
   if (dkWpOn() && DeskProgram.overview && DeskProgram.overview(sec)) { _dk.pbInfo = null; dkSyncCtx(); return true; }   // the overview (desk-program.js)
   if (_dk.pbMode === 'templates') { _dk.pbInfo = null; dkPaintTemplate(); return true; }
@@ -5387,7 +5389,7 @@ function dkPaintTemplate() {
   }
   _dk.pbTpl = tpl.id;
   var weeks = (tpl.payload && tpl.payload.weeks) || [];
-  var head = el('div', { class: 'dk-pbhead' });
+  var head = el('div', { class: 'dk-pbhead dk-tplhead' });
   var tid = el('div', { class: 'dk-pbid' });
   tid.appendChild(el('h2', { class: 'dk-pbtitle' }, tpl.name || 'Template'));
   var sets = weeks.flatMap(function (w) { return w.days || []; }).flatMap(function (d) { return d.exercises || []; }).flatMap(function (e) { return e.sets || []; }).length;
@@ -5395,12 +5397,12 @@ function dkPaintTemplate() {
   tmeta.appendChild(el('span', {}, weeks.length + (weeks.length === 1 ? ' week' : ' weeks')));
   tmeta.appendChild(el('span', {}, sets + ' sets'));
   if (tpl.createdAt) tmeta.appendChild(el('span', {}, 'saved ' + fmtDateShort(isoLocal(new Date(tpl.createdAt)))));
-  tid.appendChild(tmeta);
-  // 16 Dec: a template reads here; how to change one, said where the coach looks for it
+  // 16 Dec: a template reads here; how to change one, said where the coach looks for it (18 Dec: on the facts' line)
   var how = el('button', { type: 'button', class: 'dk-link dk-tpl-how' }, 'How do I change it?');
   dkTip(how, 'Assign it to a lifter (or start a lifter from it), change that block, then ⋯ › Save as a template: it saves as a new version you can name the same');
   how.addEventListener('click', function () { toast('To change a template: assign it to a lifter, change their block, then ⋯ › Save as a template', 7000); });
-  tid.appendChild(how);
+  tmeta.appendChild(how);
+  tid.appendChild(tmeta);
   head.appendChild(tid);
   if (!document.documentElement.classList.contains('native') && typeof openPublishModal === 'function') head.appendChild(dkBtn('Sell it', { cls: 'is-quiet', onClick: function () { openPublishModal(tpl); } }));
   var del = el('button', { type: 'button', class: 'dk-icon-btn', 'aria-label': 'Delete template', html: ICONS.trash });

@@ -2990,9 +2990,15 @@
     var t = sc.querySelector('table.bs-t'), corner = t && t.querySelector('th.bs-corner');
     if (!corner) return;
     var fr = corner.getBoundingClientRect().right, hb = t.tHead ? t.tHead.getBoundingClientRect().bottom : 0, rules = [];
+    // 18 Dec: a week cut by the sheet's right edge ("Week 3 D", "Re…", a stray "1") is hidden whole, as one passing under
+    // the names is, and a quiet "Week 3 ›" there says there is more and goes to it
+    var sr = sc.getBoundingClientRect().left + sc.clientWidth, more = [];
     t.querySelectorAll('th.bs-wk[data-c]').forEach(function (th) {
-      if (th.getBoundingClientRect().left < fr - 1) { var g = th.getAttribute('data-c'); rules.push('[data-g="' + g + '"]', 'th.bs-wk[data-c="' + g + '"]'); }
+      var r = th.getBoundingClientRect(), g = th.getAttribute('data-c');
+      if (r.left < fr - 1 || r.right > sr + 1) rules.push('[data-g="' + g + '"]', 'th.bs-wk[data-c="' + g + '"]');
+      if (r.right > sr + 1) more.push(th);
     });
+    bsMore(sc, more);
     var st = sc._clip || (sc._clip = sc.appendChild(document.createElement('style')));
     var id = sc._cid || (sc._cid = 'bs' + Math.random().toString(36).slice(2, 8));
     sc.setAttribute('data-bs', id);
@@ -3002,6 +3008,36 @@
     t.querySelectorAll('tbody tr').forEach(function (tr) { var r = tr.getBoundingClientRect(); tr.style.visibility = sc.scrollTop > 0 && r.top < hb - 1 ? 'hidden' : ''; });
   }
   // the sheet at rest sits on a week-group start (whatever moved it: a wheel, a week tab, a restored place)
+  // The cue at the sheet's right edge: the first week not in view (and how many more), a click brings it in.
+  function bsMore(sc, more) {
+    var host = sc.parentNode, cue = sc._more;
+    if (!more.length) { if (cue) cue.hidden = true; return; }
+    if (!cue) {
+      cue = sc._more = E('button', { type: 'button', class: 'bs-more' });
+      cue.addEventListener('click', function () {
+        var th = cue._th, t = sc.querySelector('table.bs-t'), corner = t && t.querySelector('th.bs-corner');
+        if (!th || !corner) return;
+        sc.scrollLeft = Math.max(0, th.offsetLeft - corner.offsetWidth);
+      });
+      host.appendChild(cue);
+    }
+    var first = more[0], n = +first.getAttribute('data-c') + 1, last = +more[more.length - 1].getAttribute('data-c') + 1;
+    cue._th = first;
+    cue.textContent = (n === last ? 'Week ' + n : 'Weeks ' + n + '–' + last) + ' ›';
+    cue.setAttribute('aria-label', 'Show ' + cue.textContent.replace(' ›', ''));
+    // just after the last whole week (the cut one is hidden), on the weeks' heads' line
+    var shown = [].slice.call(sc.querySelectorAll('th.bs-wk[data-c]')).filter(function (th) { return more.indexOf(th) < 0; });
+    var lastR = shown.length ? shown[shown.length - 1].getBoundingClientRect().right : sc.getBoundingClientRect().left;
+    cue.style.top = (sc.offsetTop + 6) + 'px';
+    cue.hidden = false;
+    cue.classList.remove('is-tight');
+    var at = lastR - host.getBoundingClientRect().left + 16;
+    // too little room for the words beside the last week: just the arrow (its name in the label and the tip)
+    if (at + cue.offsetWidth > host.clientWidth) { cue.classList.add('is-tight'); cue.title = cue.textContent.replace(' ›', ''); cue.textContent = '›'; at = lastR - host.getBoundingClientRect().left + 8; }
+    else cue.title = '';
+    cue.style.left = Math.round(Math.min(at, host.clientWidth - cue.offsetWidth)) + 'px';
+  }
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', function () { [].forEach.call(document.querySelectorAll('.bs-scroll'), bsClip); });
   function bsSnap(sc) {
     if (!sc || !sc.isConnected || sc.scrollLeft < 1) return;
     var t = sc.querySelector('table.bs-t'), corner = t && t.querySelector('th.bs-corner');
@@ -3009,6 +3045,7 @@
     var tl = t.getBoundingClientRect().left, fw = corner.getBoundingClientRect().width;
     var starts = [0].concat([].slice.call(t.querySelectorAll('th.bs-wk[data-c]')).map(function (h) { return Math.round(h.getBoundingClientRect().left - tl - fw); }));
     var max = sc.scrollWidth - sc.clientWidth, x = sc.scrollLeft, best = 0;
+    starts.push(max);   // the sheet's end is a resting place too: the last week can't come to the left edge
     starts.forEach(function (s0) { if (s0 <= max + 1 && Math.abs(s0 - x) < Math.abs(best - x)) best = s0; });
     if (Math.abs(best - x) > 1) sc.scrollLeft = Math.max(0, Math.min(max, best));
   }
