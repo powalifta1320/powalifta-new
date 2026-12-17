@@ -83,7 +83,7 @@ html.native #nativeWelcome::before { display: none; }
 .nw-btn-text { min-height: 50px; background: none; color: #f2f2f4; font-weight: 600; }
 .nw-btn[disabled] { opacity: 0.55; pointer-events: none; }
 .nw2-demo { margin-top: 2px; text-align: center; font-size: 13px; color: #7d7d88; }
-.nw2-demo a, #nativeWelcome .nw2-demo a { color: #d6d6de; font-weight: 600; text-decoration: none; display: inline-block; padding: 8px 3px; margin: -8px 0; }   /* the welcome is always dark; a tap target, not a 14px line */
+.nw2-demo a, #nativeWelcome .nw2-demo a { color: #d6d6de; font-weight: 600; text-decoration: none; display: inline-block; padding: 13px 8px; margin: -13px -4px; }   /* 44 pt tall, each its own target */   /* the welcome is always dark; a tap target, not a 14px line */
 
 /* ---------- Vignettes: small live pieces of the real app ---------- */
 .vg { position: relative; width: 100%; max-width: 352px; }
@@ -323,6 +323,13 @@ html.native .nw2-slide { place-items: center; padding: 86px 26px 24px; }
   html.native .nw2-slide { padding: 64px 22px 16px; }
   .vg-top { top: -52px; }
 }
+/* A short phone (667 pt): the deck is ~234 pt tall, the cards up to 257, so the legend under each card hid behind the
+   words. The floating chip steps aside and the card draws at 82 %: the whole card shows above the words. */
+@media (max-height: 700px) {
+  html.native .nw2-slide { padding: 6px 22px 10px; }
+  html.native .vg-top { display: none; }
+  html.native .vg { zoom: 0.82; }
+}
 @media (prefers-reduced-motion: reduce) { .nw2-slide.on .vg-top, .nw2-slide.on .vg-ring-f { animation: none !important; } }
 /* Target RPE as a pill at the end of the line, same as the real Train card. */
 .vg-presc .vg-rpe {
@@ -399,6 +406,8 @@ html.native .nw2-slide { place-items: center; padding: 86px 26px 24px; }
 .ob-sheet input.ob-input.ob-code { font-size: 24px; font-weight: 800; }
 .ob-sheet input.ob-input:focus { border-color: rgba(255, 255, 255, 0.55); box-shadow: none; }
 .ob-sheet .ob-fine a { color: #c9c9d2; }
+/* Log in / Create an account: 44 pt to the touch (they were 14 pt tall lines), drawn as before. */
+.ob-sheet .ob-fine a:is([data-login], [data-signup]) { display: inline-block; padding: 13px 8px; margin: -13px -8px; }
 /* The Terms and Privacy Policy links in the 16+ line are words in a sentence, 15 pt tall: a taller tap
    area for a finger (padding an inline box doesn't move its line), 29 pt. (6 Nov: uiscan on sign-up step 3,
    where Continue with Google shows again in 1.5.) */
