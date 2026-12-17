@@ -18357,6 +18357,19 @@ function _sheetDrag(veil, sheet, close) {
     }
     const scrolled = (document.scrollingElement || document.documentElement).scrollTop > 4;
     nav.classList.toggle('is-docked', ttl ? show : scrolled);
+    // The docked title is centred while it fits between the back link and Ask, else it moves aside, then ends in …:
+    // never closer than 12 px to either (it ran into Ask: "Aleksandra Wiśni…", "Welcome, Demo"). After the dock
+    // above: a back link that shows only in the docked bar is measured where it is.
+    if (show && actions) {
+      const W = nav.clientWidth, rightLim = actions.getBoundingClientRect().left - 12;
+      let leftLim = 16;
+      document.querySelectorAll('[class*="navback"]').forEach((b) => { const r = b.getBoundingClientRect(); if (r.width && r.bottom > navBottom - 44 && r.top < navBottom) leftLim = Math.max(leftLim, r.right + 8); });
+      const room = Math.max(60, rightLim - leftLim);
+      mini.style.maxWidth = room + 'px';
+      const w = Math.min(mini.scrollWidth, room);
+      const left = Math.max(leftLim, Math.min(W / 2 - w / 2, rightLim - w));
+      mini.style.left = (left + w / 2).toFixed(1) + 'px';
+    }
     // The club's Feed / Board switch sticks under the docked bar (styles.css "UI v8" 4).
     document.querySelectorAll('.club-view-seg').forEach((seg) => {
       seg.classList.toggle('is-stuck', scrolled && seg.getBoundingClientRect().top <= navBottom + 1);
