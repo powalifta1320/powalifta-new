@@ -641,7 +641,18 @@ html.desk .md-ro-kg { color: var(--text); font-weight: var(--fw-2); }
 html.desk .md-ro-at { text-align: right; color: var(--text-3); font-size: var(--fs-1); }
 html.desk .md-ro-list li.is-cur .md-ro-at { color: var(--text-2); font-weight: var(--fw-3); }
 html.desk .md-ro-next { margin: var(--s-3) 0 0; font-size: var(--fs-1); color: var(--text-3); }
-@media (max-width: 1360px) { html.desk .md-lb-row { --lb-cols: minmax(140px, 1.1fr) repeat(3, minmax(156px, 1fr)) 56px; gap: var(--s-2); } html.desk .md-lb .md-att { padding: 0 6px; gap: 4px; } }
+/* Below 1440 wide: nine attempts and a name in the board's column, never under the side cards. The side
+   narrows at 1180, the columns and the attempt cells tighten, and the Up tag goes (the row is lit, the First up card names them). */
+@media (max-width: 1439px) {
+  html.desk .md-lb-row { --lb-cols: minmax(136px, 1fr) repeat(3, minmax(0, 1.25fr)) 40px; gap: 8px; padding: 0 var(--s-2); }
+  html.desk .md-lb .md-att { padding: 0 1px; gap: 3px; }
+  html.desk .md-lb .md-att .md-cell-kg { font-size: var(--fs-2); }
+  html.desk :is(.md-lb, .md-ro) .md-att-m { width: 8px; height: 8px; }
+  html.desk .md-lb-row.is-head .md-lb-lift { padding-left: 3px; }
+  html.desk .md-lb-up { display: none; }
+  html.desk .md-lb-tot { font-size: var(--fs-2); }
+}
+@media (max-width: 1180px) { html.desk .md-root .md-board { grid-template-columns: minmax(0, 1fr) 260px; gap: var(--s-4); } }
 @media (prefers-reduced-motion: reduce) { html.desk .md-lb .md-att .md-att-m { transition: none; } html.desk .md-lb-up::before { animation: none; } }
 html.desk .md-lb-legend .md-att { flex: none; }
 html.desk .md-lb-row.is-head .md-lb-tot { font-size: var(--fs-1); font-weight: var(--fw-1); color: var(--text-3); }
