@@ -10879,6 +10879,12 @@ body.powa-app .msg-ring .av { width: 44px; height: 44px; box-shadow: 0 0 0 2px v
 /* Loads like 157.5 don't fit beside the bar at 44px on a 375pt phone: one step down. */
 .tx-load .tdh-presc.is-long { flex-wrap: nowrap; }
 .tx-load .tdh-presc.is-long b { font-size: 36px; }
+/* The numbers never break ("850 lbs ×" / "3") and never touch the plates: they keep their width, and a long bar of
+   plates draws smaller (the picture scales into what is left, 12 pt from the "× 3"). */
+.tx-load .tdh-presc { flex-wrap: nowrap; white-space: nowrap; }
+.tx-load .tx-load-col { flex: none; }
+.tx-load .tx-bar { flex: 0 1 auto; min-width: 0; }
+.tx-load .tx-bar .ui-barbell { max-width: 100%; }
 .tx-smart-keep { flex: none; min-height: 44px; font-size: var(--fs-sm, 14px); }
 .tx-hero.is-advancing .tx-smart { animation: txAdvance var(--t-enter) var(--ease-out-quint) 120ms both; }
 .tx-smart-note { margin-top: 10px; }
