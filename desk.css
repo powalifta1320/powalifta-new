@@ -1075,9 +1075,14 @@ html.desk body.powa-app .dk-pal-in input[type="text"] {
 .dk-pal-hint { max-width: 45%; font-size: var(--fs-1); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dk-pal-none { padding: var(--s-6) var(--s-3); text-align: center; font-size: var(--fs-2); color: var(--text-3); }
 
-.dk-keys { width: min(760px, 100%); }
+/* 18 Dec (audit 7, 39): the groups flow down columns (no shared row heights, so no dead gap under a short group), and
+   the sheet fits the window: past 650 tall it scrolls inside, its head staying put. */
+.dk-keys { width: min(860px, 100%); max-height: calc(100vh - 2 * var(--s-5)); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .dk-keys-head { display: flex; align-items: center; justify-content: space-between; }
-.dk-keys-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-6); margin-top: var(--s-4); }
+.dk-keys > .dk-keys-head { position: sticky; top: calc(-1 * var(--s-5)); z-index: 1; margin: calc(-1 * var(--s-5)) calc(-1 * var(--s-5)) 0; padding: var(--s-5) var(--s-5) var(--s-2); background: inherit; border-radius: var(--r-3) var(--r-3) 0 0; }
+.dk-keys-cols { display: block; columns: 3 220px; column-gap: var(--s-6); margin: var(--s-2) 0 calc(-1 * var(--s-5)); }
+.dk-keys-col { break-inside: avoid; padding-bottom: var(--s-5); }
+html.desk .dk-keys-cols .dk-keys-col > .dk-sec-title { margin-top: 0; }
 .dk-keys-row { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 28px; font-size: var(--fs-2); color: var(--text-2); }
 .dk-keys-k { display: inline-flex; gap: var(--s-1); flex: none; }
 
@@ -2335,7 +2340,7 @@ html.desk #youArea .dk-set-card { scroll-margin-block: 16px; }   /* Tab scrolls 
 .dk-meter { height: 4px; margin-top: var(--s-3); border-radius: var(--r-round); background: var(--dk-fill); overflow: hidden; }
 .dk-meter i { display: block; height: 100%; background: var(--text); transform-origin: left center; }
 .dk-swatch { width: 16px; height: 16px; flex: none; border-radius: var(--r-round); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15); }
-.dk-set-keys { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 0; }
+.dk-set-keys { columns: 2 240px; margin-top: 0; }
 .dk-set-acts { display: inline-flex; gap: 6px; flex: none; }
 .dk-reasons { display: flex; flex-direction: column; border-radius: var(--r-2); background: var(--dk-raise); overflow: hidden; }
 .dk-reason { display: flex; align-items: center; gap: var(--s-3); min-height: 44px; padding: var(--s-2) var(--s-2) var(--s-2) var(--s-3); box-sizing: border-box; }
