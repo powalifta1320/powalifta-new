@@ -665,7 +665,8 @@ html.m .b-pro:not(.is-on) .band-k b, html.m .b-pro:not(.is-on) .price b { color:
 .rc-money input[type="number"] { width: 6.2em; }
 .rc-share { margin-top: 10px; min-height: 4.5em; font-size: 15px; line-height: 1.5; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .rc-note { grid-column: 1 / span 2; line-height: 1.4; font-size: clamp(17px, 0.9rem + 0.32vw, 19px); font-weight: 650; color: var(--text); }
-.rc .fine { justify-self: end; text-align: right; }
+/* Under the note, across the row: in the last column alone it broke "any time." onto a line of its own. */
+.rc .fine { grid-column: 1 / -1; justify-self: start; margin-top: calc(-1 * var(--s2)); }
 
 /* =====================================================================
    QUESTIONS (the coach's graphite): closed until opened.
@@ -793,9 +794,19 @@ html.m .hphone { animation: easeUp 1200ms var(--ease-enter) 320ms both; }
   .seats { order: 3; margin-top: var(--s2); grid-auto-flow: row; grid-template-columns: repeat(8, 30px); gap: var(--s1); height: auto; }
   .f { width: 30px; font-size: 10.5px; }
   .band-k { margin-top: 0; }
+  .band-k em { flex-basis: 100%; }   /* two plans a row: Your branding on its own line in both, so their prices sit level */
   .brand-ph { grid-column: 1; justify-self: start; margin-top: 8px; }
   .qs-cols { grid-template-columns: minmax(0, 1fr); }
   .qs:first-child .q:last-child { border-bottom: 0; }
+}
+/* With motion the list's own figure is hidden (the window above pans to it): the words on the left, the list
+   beside them, so the band is filled instead of its right half standing empty. Where a row would wrap (under
+   900 px) the list stays under the words. */
+@media (max-width: 1099px) and (min-width: 900px) {
+  html.m .who { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "h l" "s l"; column-gap: var(--s5); align-content: center; }
+  html.m .who .h2 { align-self: end; }
+  html.m .who .sub { align-self: start; }
+  html.m .who .chain { align-self: center; margin-top: 0; max-width: none; }
 }
 
 /* =====================================================================
@@ -873,8 +884,8 @@ html.m .hphone { animation: easeUp 1200ms var(--ease-enter) 320ms both; }
   .step-i { grid-template-columns: 34px minmax(0, 1fr); column-gap: 14px; padding: 14px 0 16px; }
   .sn { width: 28px; height: 28px; font-size: 13px; }
   .st p { font-size: 17px; }
-  .imp { margin-inline: -16px; width: auto; justify-self: stretch; }   /* the column's width before its picture loads (no caption sizes it now) */
-  .imp .sheet-crop { border-radius: 0; }
+  .imp { width: auto; justify-self: stretch; }   /* the column's width before its picture loads (no caption sizes it now); inside the margins, rounded, like every other picture */
+  .imp .sheet-crop { border-radius: 14px; }
   .money { margin-top: 30px; padding-top: 30px; }
   .money-copy p { font-size: 16px; }
   .cl .sheet-crop { width: 251px; border-radius: 14px; }
@@ -884,11 +895,12 @@ html.m .hphone { animation: easeUp 1200ms var(--ease-enter) 320ms both; }
   .seats { order: 3; margin-top: 12px; grid-auto-flow: row; grid-template-columns: repeat(5, minmax(0, 1fr)); row-gap: 6px; height: auto; }
   .f { width: 28px; font-size: 10px; }
   .band-k { margin-top: 0; }
+  .band-k em { flex-basis: 100%; }   /* two plans a row: Your branding on its own line in both, so their prices sit level */
   .price b { font-size: 26px; }
   .scale-cap { flex-direction: column; align-items: flex-start; margin-top: var(--s3); }
   .scale-cap.rc { grid-template-columns: minmax(0, 1fr); gap: var(--s3); }
   .rc-note { grid-column: auto; min-height: 2.8em; }
-  .rc .fine { justify-self: start; text-align: left; }
+  .rc .fine { margin-top: 0; }
   .rc-out dd { font-size: 22px; }
   .q summary { font-size: 17px; padding: 16px 0; }
   .qa p { padding-right: 0; font-size: 16px; }
