@@ -152,7 +152,7 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   // Since 15 Dec (the owner: "those infographics on the top which will give a better overview before going to needs you"):
   // the band, then Needs you right under it, then the week. At 1440x900 the first jobs (pain, the meet today) are still in view.
   ok('C03 ' + w + 'x' + h + ': the band on top, Needs you right under it, the week after', r.band < 200 && r.yl > r.bandEnd && r.yl - r.bandEnd <= 48 && r.yl < r.day, JSON.stringify({ band: r.band, bandEnd: r.bandEnd, yl: r.yl, day: r.day }));
-  if (h >= 900) ok('C03 ' + w + 'x' + h + ': pain and the meet today are in view on the first screen', /Pain/.test(seen) && /Autumn Open/.test(seen) && /Meet today/.test(seen), r.rows.length + ' rows in view');
+  if (h >= 900) ok('C03 ' + w + 'x' + h + ': pain and the meet today are in view on the first screen', /Pain/.test(seen) && /Riverside Open/.test(seen) && /Meet today/.test(seen), r.rows.length + ' rows in view');
   ok('C03 ' + w + 'x' + h + ': the band has its tiles', r.tiles >= 5, r.tiles + ' tiles');
   await p.context().close();
 }

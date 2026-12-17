@@ -6417,7 +6417,7 @@ function deskSeedDemo(store, h) {
     { n: 'Kofi Mensah', b: [220, 160, 265], last: 2, shape: 'up', prog: ['Volume Block', 4, 2, 1], msg: [31, 'Can we move Friday to Saturday this week? Work trip.'] },
     { n: 'Hannah Berg', b: [85, 47.5, 110], last: null, joined: 6, prog: null },
     { n: 'Dev Patel', b: [170, 115, 215], last: 0, streak: 4, shape: 'flat', prog: ['Foundation', 4, 3, 1] },
-    { n: 'Sofia Alvarez', b: [140, 82.5, 180], last: 1, shape: 'pr', prog: ['Strength Block', 4, 2, 2], meet: ['Autumn Classic', 34, '76 kg', 75.1] },
+    { n: 'Sofia Alvarez', b: [140, 82.5, 180], last: 1, shape: 'pr', prog: ['Strength Block', 4, 2, 2], meet: ['Harbour Classic', 34, '76 kg', 75.1] },
     { n: 'Ryan O\'Neill', b: [200, 140, 235], last: 0, shape: 'flat', prog: ['Strength Block', 4, 1, 1], live: true },
     { n: 'Amara Okafor', b: [130, 80, 170], last: 1, shape: 'flat', prog: ['Volume Block', 4, 1, 2], meet: ['Nationals Qualifier', 45, '84 kg', 81.6], rhr: [62, 56, 55, 57, 56, 55, 56] },
     { n: 'Tomas Novak', b: [175, 120, 220], last: 6, shape: 'flat', prog: ['Strength Block', 4, 1, 1], sleep: 5 },
@@ -6493,7 +6493,7 @@ function deskSeedDemo(store, h) {
       if (p.meetToday) {
         dp.startsOn = _addDaysISO(_monISO(today), -7 * (total - 1)); dp.meetDate = today;
         // Today's meet, planned (meetday.js's board uses the same id and adds the attempts).
-        S.meets.push({ id: 'demo-md-meet-' + p.meetToday, athleteId: id, name: 'Autumn Open', date: today, status: 'planned', planned: true, federation: 'USAPL', division: 'Raw Open',
+        S.meets.push({ id: 'demo-md-meet-' + p.meetToday, athleteId: id, name: 'Riverside Open', date: today, status: 'planned', planned: true, federation: 'USAPL', division: 'Raw Open',
           weightClass: weightClassFor(p.bw, p.sex) || '', weighIn: '2h', weighInAt: today + 'T07:00:00', bodyweight: null, squat: null, bench: null, deadlift: null, notes: '', createdAt: daysAgo(40) + 'T12:00:00Z' });
       }
       S.programs.push(dp);
@@ -6546,7 +6546,7 @@ function deskSeedDemo(store, h) {
     v: 1, best: { squat: { kg: 85, reps: 3, when: daysAgo(40) }, bench: { kg: 47.5, reps: 5, when: daysAgo(40) }, deadlift: { kg: 110, reps: 2, when: daysAgo(33) } },
     bodyweightKg: 61.8, weightClass: '63', federation: 'USAPL', yearsLifting: '1-2', daysPerWeek: 4, days: ['Mon', 'Tue', 'Thu', 'Sat'], sessionMinutes: 75,
     equipment: ['Belt', 'Knee sleeves', 'Wrist wraps'], injuries: { parts: ['Left knee'], note: 'Patellar tendon gets cranky if I squat more than twice a week.' },
-    goals: 'First meet in the spring. Squat 100 kg and pull 130.', meet: { name: 'Spring Novice Open', date: daysAgo(-150), federation: 'USAPL' },
+    goals: 'First meet in five months. Squat 100 kg and pull 130.', meet: { name: 'Novice Open', date: daysAgo(-150), federation: 'USAPL' },
     phone: '+1 555 0198', timezone: 'America/Chicago', instagram: 'hannah.lifts', notes: 'Early shifts at the hospital, so I train after 4 pm.' } });
   // The coach's last four weeks of work for the capacity check (capacity.js), at the desk's scale of twenty.
   S.coachTally = { weeks: 4, messages: 272, notes: 72, formChecks: 40, checkins: 72 };
@@ -6591,7 +6591,7 @@ function dkSeedHealth(S, id, daysAgo, k, state) {
   }
 }
 
-// 17 Dec: a line of parts ("Strength · week 2 of 4 · Autumn Classic in 34 days") that never ends mid-word: the parts
+// 17 Dec: a line of parts ("Strength · week 2 of 4 · Harbour Classic in 34 days") that never ends mid-word: the parts
 // that don't fit are dropped whole from the end (the whole line is the tooltip). node: an empty element; parts: strings.
 var _dkFitNodes = [];
 function dkFitParts(node, parts) {

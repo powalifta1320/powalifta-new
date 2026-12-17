@@ -50,8 +50,8 @@
     if (!c || !c.fixForJob || !c.shortLabel) return 'Open';
     try { return c.shortLabel(c.fixForJob(it)); } catch (e) { return 'Open'; }
   }
-  // One row of Need you. A meet day with several lifters leads with the meet ("Autumn Open", "Today · Tom,
-  // Priya, Callum"); one lifter at it reads like any other job ("Tom", "Autumn Open · today").
+  // One row of Need you. A meet day with several lifters leads with the meet ("Riverside Open", "Today · Tom,
+  // Priya, Callum"); one lifter at it reads like any other job ("Tom", "Riverside Open · today").
   function jobRow(x) {
     var it = x.job;
     var tone = TONE[CA() && CA().caJobFamily ? CA().caJobFamily(it) : 'steel'] || 'plan';

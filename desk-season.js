@@ -1053,7 +1053,7 @@ function dsExTeam() {
   var head = el('div', { class: 'dp-head ds-thead' });
   var who = el('div', { class: 'dp-who' });
   who.appendChild(el('b', { class: 'dp-name' }, 'Meet team'));
-  who.appendChild(el('p', { class: 'dp-sub' }, 'Strength · week 2 of 4 · Spring Open in 5 weeks'));
+  who.appendChild(el('p', { class: 'dp-sub' }, 'Strength · week 2 of 4 · Harbour Classic in 5 weeks'));
   head.appendChild(el('div', { class: 'dp-head-a' }, who));
   wrap.appendChild(head);
   var sec = el('div', { class: 'ds-sec ds-loads' });

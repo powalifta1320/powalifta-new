@@ -8803,8 +8803,8 @@ test('the demos: a career worth showing (athlete.html?demo=1 and Arjun on coach.
   assert(R.events.some(e => e.kind === 'class' && e.direction === 'down'), 'Arjun cut to 74');
   assert(R.events.filter(e => e.kind === 'block').length >= 5, 'Arjun\'s blocks');
   assert(R.hero.years >= 2, 'two years and more');
-  eq(R.hero.bestMeetTotal, 572.5, 'the Spring Classic is his best');
-  eq(careerEvents('demo-a1', CD.store, { unit: 'kg' }).events.filter(e => e.kind === 'meet' && /Fall Nationals/.test(e.title)).length, 0, 'the planned meet is not a result');
+  eq(R.hero.bestMeetTotal, 572.5, 'the Lakeside Classic is his best');
+  eq(careerEvents('demo-a1', CD.store, { unit: 'kg' }).events.filter(e => e.kind === 'meet' && /Capital Classic/.test(e.title)).length, 0, 'the planned meet is not a result');
 });
 
 /* ===========================================================
