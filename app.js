@@ -17444,8 +17444,12 @@ function uiStepper(opts) {
     minus.disabled = opts.min != null && v <= opts.min;
     plus.disabled = opts.max != null && v >= opts.max;
   };
+  // The sheets' big steppers (bw-stepper): the box is as wide as its number, so the unit sits right after it ("83.1 kg",
+  // not "83.1" then "kg" 40 px off), and the pair is centred between − and +.
+  const fit = () => { if (inp && opts.cls && /\bbw-stepper\b/.test(opts.cls)) { const t = String(inp.value || ''); inp.style.width = (Math.max(1, t.replace(/[^0-9]/g, '').length) + (/[.,]/.test(t) ? 0.5 : 0) + 0.2) + 'ch'; } };
+  if (inp) inp.addEventListener('input', fit);
   const paint = () => {
-    if (inp) inp.value = v.toFixed(dec);
+    if (inp) { inp.value = v.toFixed(dec); fit(); }
     else val.innerHTML = opts.fmt ? opts.fmt(v) : String(v);
     syncBtns();
   };
