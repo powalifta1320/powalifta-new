@@ -2401,7 +2401,7 @@ html.desk #youArea .dk-set-card { scroll-margin-block: 16px; }   /* Tab scrolls 
    fill with a gold hairline (--dk-gold-edge) in both themes. The week's ring is green; a post's lift wears its lift colour.
    Cards radius 20, 24 inside. Everything that opens has a hover; the keyboard's ring is the desk's one (--dk-focus). */
 /* the page frame: the shared rule caps single-column screens at --page-w; the club's two columns take up to 1240 */
-html.desk .dash-main > section[data-pane="club"] { --page-w: calc(1240px + 2 * var(--gut)); }
+html.desk .dash-main > section[data-pane="club"] { --page-w: calc(1480px + 2 * var(--gut)); }   /* 18 Dec: to the right edge other screens keep at 1440 */
 html.desk body.powa-app section[data-pane="club"] > .dash-header { margin: 0; padding: 0; }
 html.desk body.powa-app section[data-pane="club"] > .dash-header h2 { margin: 0; font-family: var(--font-display); font-stretch: var(--display-stretch, 100%); font-size: var(--fs-7) !important; font-weight: 800; letter-spacing: -0.025em; line-height: 1.05; text-transform: none; }
 html.desk section[data-pane="club"] > #challengeArea:empty { display: none; }
@@ -2436,9 +2436,12 @@ html.desk body.powa-app .cb-av.ui-av { width: 28px; height: 28px; font-size: var
 .cb-faces-n { margin-left: 6px; font-size: var(--fs-1); font-weight: var(--fw-3); color: var(--text-3); font-variant-numeric: tabular-nums; }
 .cb-acts { display: flex; align-items: center; gap: var(--s-2); }
 /* two columns that fill the pane: the feed, and a column that stays in view (clubs.js deskStick keeps its foot reachable) */
-.cb-cols { display: grid; grid-template-columns: minmax(0, 1fr) clamp(300px, 34%, 420px); gap: var(--s-6); align-items: start; margin-top: var(--s-6); }
+.cb-cols { display: grid; grid-template-columns: minmax(0, 1fr) clamp(344px, 36%, 420px); gap: var(--s-6); align-items: start; margin-top: var(--s-6); }
+/* 18 Dec (audit 30, 31): the side's first card starts level with the feed's first card (the word Feed sits above the
+   feed's), and at 1000 wide the side is wide enough for a name, the board's tabs and a challenge's title */
 .cb-feed { display: flex; flex-direction: column; gap: var(--s-3); min-width: 0; }
 .cb-side { position: sticky; top: 24px; display: flex; flex-direction: column; gap: var(--s-4); min-width: 0; }
+.cb-cols > .cb-side { margin-top: calc(var(--fs-5) * 1.2 + var(--s-3)); }
 .cb-feed > .cb-h { margin-bottom: 2px; }
 .cb-more { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 44px; margin-top: var(--s-2); padding: 0 4px; border: 0; border-radius: 0; background: none; cursor: pointer;
   color: var(--text-2); font: var(--fw-3) var(--fs-3)/1 var(--font-body); transition: color 0.14s var(--dk-ease); }
@@ -2527,9 +2530,9 @@ html.desk[data-theme="light"] body.powa-app :is(.cb-row.is-r1 .cb-rank, .cb-side
 html.desk[data-theme="light"] body.powa-app :is(.cb-row.is-r2 .cb-rank, .cb-side .chl-row.is-r2 .chl-rank) { box-shadow: inset 0 0 0 1px color-mix(in srgb, #9aa1ad 75%, transparent); }
 html.desk[data-theme="light"] body.powa-app :is(.cb-row.is-r3 .cb-rank, .cb-side .chl-row.is-r3 .chl-rank) { box-shadow: inset 0 0 0 1px color-mix(in srgb, #d89c6c 85%, transparent); }
 .cb-row.is-me .cb-row-b { background: var(--dk-fill); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dk-gold-edge) 40%, transparent); }
-.cb-row-id { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; overflow: hidden; }   /* one line: the name, then why */
+.cb-row-id { display: flex; flex-direction: column; gap: 1px; min-width: 0; white-space: nowrap; overflow: hidden; }   /* the name, then why under it (18 Dec: one line cut "5 sessions" to "5." at 1000 wide) */
 .cb-row-n { flex: 0 1 auto; font-size: var(--fs-3); font-weight: var(--fw-3); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cb-row-m { flex: 1 1 0; min-width: 0; font-size: var(--fs-1); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cb-row-m { flex: none; min-width: 0; font-size: var(--fs-1); color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cb-row-v { font: var(--fw-4) var(--fs-3)/1 var(--font-num); font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
 .cb-row-v small { font: var(--fw-2) var(--fs-1)/1 var(--font-body); color: var(--text-3); }
 .cb-row-v.is-up { color: var(--cb-green); }
