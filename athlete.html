@@ -3969,7 +3969,8 @@ function openExerciseDetail(exId) {
           'aria-label': 'Set ' + (si + 1) + ': ' + setLine(kg, set.reps, felt) + (set.completed ? ', done' : '') });
         row.innerHTML = '<span class="xd-n">' + (set.completed ? ICONS.check : String(si + 1)) + '</span>' +
           '<span class="xd-load">' + (kg > 0 ? '<b>' + kgToDisplay(kg) + '</b><small>' + u + '</small>' : '<b class="dim">–</b>') + '<i>×</i><b>' + escHtml(String(set.reps)) + '</b>' + setFieldsHtml(sfx.per[si]) + '</span>' +
-          '<span class="xd-rpe" style="--rc:' + (felt == null ? 'var(--text-3)' : rpeColor(felt)) + '">' + (felt == null ? 'RPE' : 'RPE ' + felt) + '</span>';
+          // Not rated yet: the coach's target, faint ("@8.5", as on Train), never a bare "RPE".
+          '<span class="xd-rpe" style="--rc:' + (felt == null ? 'var(--text-3)' : rpeColor(felt)) + '">' + (felt != null ? 'RPE ' + escHtml(String(felt)) : !set.completed && set.rpe != null && set.rpe !== '' ? '@' + escHtml(String((set.rpeHi != null || set.rir) ? setEffortText(set).replace(/^RPE /, '') : _num(set.rpe)).replace(/^@\s*/, '')) : '') + '</span>';
         row.addEventListener('click', () => {
           if (liftWritesLoad(ex, set) && !set.completed && isMain && !(kg > 0)) { close(); setTimeout(() => focusSetRow(ex.id, si, 'wt'), 240); return; }
           openSetSheet(ex, si);

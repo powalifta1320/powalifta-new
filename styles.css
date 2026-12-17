@@ -10280,6 +10280,13 @@ body.powa-app .tx-done-nw .tx-done-nw-go { width: 100%; margin-top: 8px; min-hei
 :is(.tx-card, .ml-warm, .xd-body) .warmup-reps { color: var(--text-3); font-size: var(--fs-meta, 13px); margin-left: 4px; }
 :is(.tx-card, .ml-warm, .xd-body) .warmup-pl { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 :is(.tx-card, .ml-warm, .xd-body) .warmup-pl .pl-chip { height: 22px; font-size: var(--fs-label, 11px); padding: 0 7px 0 6px; }
+/* One line per step: a fourth plate chip wrapped the 75 % row to twice the height of its neighbours. Tighter chips
+   on the phone, and the plates stay on the row's one line. */
+@media (max-width: 600px) {
+  :is(.tx-card, .ml-warm, .xd-body) .warmup-pl { flex-wrap: nowrap; gap: 3px; }
+  :is(.tx-card, .ml-warm, .xd-body) .warmup-pl .pl-chip { gap: 4px; padding: 0 6px 0 5px; }
+  :is(.tx-card, .ml-warm, .xd-body) .warmup-pl .pl-chip::before { width: 8px; height: 8px; }
+}
 :is(.tx-card, .ml-warm, .xd-body) .warmup-row.work { background: color-mix(in srgb, var(--lc) 13%, transparent); }
 .lw-list { display: grid; gap: 6px; margin-bottom: 10px; }
 .lw-row { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-ctl); background: var(--fill-1); font-size: var(--fs-sm, 14px); }
@@ -11879,7 +11886,7 @@ html.native body.powa-app #btn-invite svg { margin: 0; }
 /* Exercise detail: "Last time" rows sit on the same grid as "Today" (.xd-set), so each
    weight and RPE lines up under the one above it. */
 .xd-sec .lw-row { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; min-height: 44px; padding: 0 14px 0 12px; border-radius: 14px; }
-.xd-sec .lw-n { width: 30px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.xd-sec .lw-n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--fill-2, rgba(255, 255, 255, 0.08)); color: var(--text-2); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }   /* the same numbered disc as Today's rows above */
 .xd-sec .lw-load { font-stretch: var(--num-stretch, 112%); font-size: 16px; font-weight: 700; color: var(--text-2); white-space: nowrap; }
 .xd-sec .lw-rpe { font-size: 14px; }
 
