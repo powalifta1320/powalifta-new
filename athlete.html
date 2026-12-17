@@ -10340,6 +10340,22 @@ async function renderLibrary() {
   const owned = _ownedSales();
   const waiting = _pendingCards();
   if (!owned.length && waiting) { area.innerHTML = ''; area.appendChild(waiting); return; }
+  // Nothing bought, but a program is running (the coach's, or one off the shelf): it is theirs and it is listed,
+  // never "No programs yet" under a lifter in week 3 of a block.
+  const running0 = !owned.length && (Store.get().programs || []).find(p => p.athleteId === user.id && (p.weeks || []).length);
+  if (running0) {
+    area.innerHTML = '';
+    const co = _isCoached() ? (Store.get().coaches || []).find(c => c.id === user.coachId) : null, cn = co && co.name;
+    area.appendChild(uiList([uiRow({ title: running0.name || 'My program', sub: _isCoached() ? 'From ' + (cn || 'your coach') : 'Your program',
+      end: 'Running', chevron: true, onClick: () => document.getElementById('tab-program')?.click() })]));
+    if (!(inShell && !_appleShopOn())) {
+      const b = el('button', { class: 'ui-text-btn lib-browse', type: 'button' }, 'Browse programs');
+      b.addEventListener('click', () => document.getElementById('tab-marketplace')?.click());
+      area.appendChild(b);
+    }
+    if (inShell && _appleShopOn()) area.appendChild(_appleRestoreEl());
+    return;
+  }
   if (!owned.length) {
     area.innerHTML = '';
     area.appendChild(uiEmpty({
