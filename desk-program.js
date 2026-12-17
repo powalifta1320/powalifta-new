@@ -817,6 +817,7 @@
     var weeksN = prog ? (prog.weeks || []).length : 0;
     var nowN = prog && o.nowIdx != null && o.nowIdx >= 0 && prog.weeks[o.nowIdx] ? (Number(prog.weeks[o.nowIdx].number) || o.nowIdx + 1) : null;
     var line = !prog ? 'No program' : name + (nowN != null ? ' · week ' + nowN + ' of ' + weeksN : wk ? (wk.finished ? ' · done' : ' · week ' + wk.number + ' of ' + wk.total) : '');
+    if (!prog && o.team) return { write: true, text: 'On ' + (o.team.name || 'a team') + ', not pushed yet', line: line };   // 18 Dec: the team's push, not a block by hand
     if (!prog) return { write: true, text: 'No block yet', line: line };
     var weeks = prog.weeks || [];
     var dr = weeks.findIndex(function (w) { return isDraft(w) && weekSets(w).length; });
@@ -2990,9 +2991,15 @@
     var t = sc.querySelector('table.bs-t'), corner = t && t.querySelector('th.bs-corner');
     if (!corner) return;
     var fr = corner.getBoundingClientRect().right, hb = t.tHead ? t.tHead.getBoundingClientRect().bottom : 0, rules = [];
+    // 18 Dec: a week cut by the sheet's right edge ("Week 3 D", "Re…", a stray "1") is hidden whole, as one passing under
+    // the names is, and a quiet "Week 3 ›" there says there is more and goes to it
+    var sr = sc.getBoundingClientRect().left + sc.clientWidth, more = [];
     t.querySelectorAll('th.bs-wk[data-c]').forEach(function (th) {
-      if (th.getBoundingClientRect().left < fr - 1) { var g = th.getAttribute('data-c'); rules.push('[data-g="' + g + '"]', 'th.bs-wk[data-c="' + g + '"]'); }
+      var r = th.getBoundingClientRect(), g = th.getAttribute('data-c');
+      if (r.left < fr - 1 || r.right > sr + 1) rules.push('[data-g="' + g + '"]', 'th.bs-wk[data-c="' + g + '"]');
+      if (r.right > sr + 1) more.push(th);
     });
+    bsMore(sc, more);
     var st = sc._clip || (sc._clip = sc.appendChild(document.createElement('style')));
     var id = sc._cid || (sc._cid = 'bs' + Math.random().toString(36).slice(2, 8));
     sc.setAttribute('data-bs', id);
@@ -3002,6 +3009,36 @@
     t.querySelectorAll('tbody tr').forEach(function (tr) { var r = tr.getBoundingClientRect(); tr.style.visibility = sc.scrollTop > 0 && r.top < hb - 1 ? 'hidden' : ''; });
   }
   // the sheet at rest sits on a week-group start (whatever moved it: a wheel, a week tab, a restored place)
+  // The cue at the sheet's right edge: the first week not in view (and how many more), a click brings it in.
+  function bsMore(sc, more) {
+    var host = sc.parentNode, cue = sc._more;
+    if (!more.length) { if (cue) cue.hidden = true; return; }
+    if (!cue) {
+      cue = sc._more = E('button', { type: 'button', class: 'bs-more' });
+      cue.addEventListener('click', function () {
+        var th = cue._th, t = sc.querySelector('table.bs-t'), corner = t && t.querySelector('th.bs-corner');
+        if (!th || !corner) return;
+        sc.scrollLeft = Math.max(0, th.offsetLeft - corner.offsetWidth);
+      });
+      host.appendChild(cue);
+    }
+    var first = more[0], n = +first.getAttribute('data-c') + 1, last = +more[more.length - 1].getAttribute('data-c') + 1;
+    cue._th = first;
+    cue.textContent = (n === last ? 'Week ' + n : 'Weeks ' + n + '–' + last) + ' ›';
+    cue.setAttribute('aria-label', 'Show ' + cue.textContent.replace(' ›', ''));
+    // just after the last whole week (the cut one is hidden), on the weeks' heads' line
+    var shown = [].slice.call(sc.querySelectorAll('th.bs-wk[data-c]')).filter(function (th) { return more.indexOf(th) < 0; });
+    var lastR = shown.length ? shown[shown.length - 1].getBoundingClientRect().right : sc.getBoundingClientRect().left;
+    cue.style.top = (sc.offsetTop + 6) + 'px';
+    cue.hidden = false;
+    cue.classList.remove('is-tight');
+    var at = lastR - host.getBoundingClientRect().left + 16;
+    // too little room for the words beside the last week: just the arrow (its name in the label and the tip)
+    if (at + cue.offsetWidth > host.clientWidth) { cue.classList.add('is-tight'); cue.title = cue.textContent.replace(' ›', ''); cue.textContent = '›'; at = lastR - host.getBoundingClientRect().left + 8; }
+    else cue.title = '';
+    cue.style.left = Math.round(Math.min(at, host.clientWidth - cue.offsetWidth)) + 'px';
+  }
+  if (typeof window !== 'undefined' && window.addEventListener) window.addEventListener('resize', function () { [].forEach.call(document.querySelectorAll('.bs-scroll'), bsClip); });
   function bsSnap(sc) {
     if (!sc || !sc.isConnected || sc.scrollLeft < 1) return;
     var t = sc.querySelector('table.bs-t'), corner = t && t.querySelector('th.bs-corner');
@@ -3009,6 +3046,7 @@
     var tl = t.getBoundingClientRect().left, fw = corner.getBoundingClientRect().width;
     var starts = [0].concat([].slice.call(t.querySelectorAll('th.bs-wk[data-c]')).map(function (h) { return Math.round(h.getBoundingClientRect().left - tl - fw); }));
     var max = sc.scrollWidth - sc.clientWidth, x = sc.scrollLeft, best = 0;
+    starts.push(max);   // the sheet's end is a resting place too: the last week can't come to the left edge
     starts.forEach(function (s0) { if (s0 <= max + 1 && Math.abs(s0 - x) < Math.abs(best - x)) best = s0; });
     if (Math.abs(best - x) > 1) sc.scrollLeft = Math.max(0, Math.min(max, best));
   }
@@ -4257,7 +4295,8 @@
       try { var starts = prog ? dkPbStarts(prog) : []; var ls = starts[starts.length - 1]; if (ls) endDay = new Date(_addDaysISO(ls, 6) + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short' }); } catch (e) {}
       var nowIdx = null;
       try { if (prog && (prog.weeks || []).length) nowIdx = dkPbNow(prog, dkPbStarts(prog)).now; } catch (e) {}
-      var s = listStatus({ prog: prog, week: st.week, reasons: r.reasons, live: !!r.live, toWrite: tw[r.athlete.id] || null, endDay: endDay, nowIdx: nowIdx });
+      var tm = !prog && typeof dsTeamOf === 'function' ? dsTeamOf(r.athlete.id) : null;
+      var s = listStatus({ prog: prog, week: st.week, reasons: r.reasons, live: !!r.live, toWrite: tw[r.athlete.id] || null, endDay: endDay, nowIdx: nowIdx, team: tm && (tm.weeks || []).length ? tm : null });
       (s.write ? out.write : out.rest).push({ a: r.athlete, r: r, s: s });
     });
     var by = function (x, y) { return String(x.a.name).localeCompare(String(y.a.name)); };
@@ -4547,6 +4586,18 @@
       else if (o2.key <= -1e6 + 1) o2 = { text: '', tone: '', key: o2.key };
       out = o2;
     } else if (!prog) out = { text: '', tone: '', key: out.key };
+    // 18 Dec (audit 22): a lifter on a team with no block of their own yet is waiting on the team's push, not on a
+    // block written by hand: "On Meet team · Not pushed yet", and Push (the team's preview) is the row's action
+    var team = !prog && typeof dsTeamOf === 'function' ? dsTeamOf(a.id) : null;
+    if (team && !(team.weeks || []).length) team = null;
+    if (team) {
+      wkInfo = { tiles: [], now: '', next: { text: 'Not pushed', tone: 'warn' } };
+      return { kind: 'lifter', id: a.id, a: a, name: a.name || 'Lifter', reason: reason, glance: wkInfo,
+        block: 'On ' + (team.name || 'a team'), blockLine: 'Not pushed yet', out: out, c: { k: 'push' }, act: 'Push', quiet: false, urgent: 1, pain: tag && tag.tone === 'pain' ? 0 : 1,
+        open: function () { openFromOverview(a.id); },
+        run: function () { if (typeof _ds !== 'undefined') { _ds.team = team.id; _ds.wk = null; } if (typeof deskGo === 'function') deskGo('teams'); if (typeof dsPushPreview === 'function') setTimeout(function () { dsPushPreview(team); }, 0); },
+        find: [a.name, team.name, reason.text].join(' ') };
+    }
     return { kind: 'lifter', id: a.id, a: a, name: a.name || 'Lifter', reason: reason, glance: wkInfo,
       block: prog ? String(prog.name || 'Block') : 'No block yet', blockLine: prog ? blockWords(prog, a.id, env) + (dpw ? ' · ' + plural(dpw, 'day') + ' a week' : '') : '',
       out: out, c: c, act: act, quiet: c.k === 'none', urgent: c.k === 'publish' ? 0 : 1, pain: tag && tag.tone === 'pain' ? 0 : 1,
@@ -4692,11 +4743,12 @@
         blk.appendChild(strip);
       } else if (r.blockLine) blk.appendChild(E('span', { class: 'po-bl' }, r.blockLine));
       b.appendChild(blk);
-      b.appendChild(E('span', { class: 'po-c po-tw' }, r.glance ? r.glance.now : ''));
+      // an empty cell says so ("–"), as every other empty cell in the app (18 Dec, audit 38)
+      b.appendChild(E('span', { class: 'po-c po-tw' + (r.glance && r.glance.now ? '' : ' is-none') }, (r.glance && r.glance.now) || '–'));
       var nx = r.glance ? r.glance.next : { text: r.kind === 'invite' ? (r.block === 'No program yet' ? 'Not written' : 'Written') : '', tone: r.block === 'No program yet' ? 'warn' : 'ok' };
       b.appendChild(E('span', { class: 'po-c po-nx is-' + nx.tone }, nx.text));
     } else b.appendChild(E('span', { class: 'po-c po-blk' }, E('span', { class: 'po-bn' }, r.block), r.blockLine ? E('span', { class: 'po-bl' }, r.blockLine) : null));
-    b.appendChild(E('span', { class: 'po-c po-out' + (r.out.tone ? ' is-' + r.out.tone : ''), title: r.out.text }, r.out.text));
+    b.appendChild(E('span', { class: 'po-c po-out' + (r.out.tone ? ' is-' + r.out.tone : '') + (r.out.text ? '' : ' is-none'), title: r.out.text }, r.out.text || '–'));
     b.setAttribute('aria-label', r.name + (r.reason.text ? ', ' + r.reason.text : '') + '. ' + r.block + (r.glance ? ', this week ' + r.glance.now + ', next week ' + r.glance.next.text.toLowerCase() : r.blockLine ? ', ' + r.blockLine : '') + '. ' + r.out.text + '. Open');
     hold(b);
     b.addEventListener('click', function () { r.open(); });

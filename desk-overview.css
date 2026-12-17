@@ -241,6 +241,9 @@ html.desk .ov .ov-exstrip b { display: block; margin-bottom: 4px; font-family: v
   html.desk .ov .ov-aside { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px; }
   html.desk .ov .ov-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* 18 Dec (audit 14): a new coach in a narrow window (1000 wide) sees Getting started alone: the Example under it was cut
+   in half by the window's foot at first view. Open the example desk stays in Getting started's ⋯ menu. */
+@container ov (max-width: 900px) { html.desk .ov.ov-fresh .ov-aside { display: none; } }
 @media (prefers-reduced-motion: reduce) { html.desk .ov :is(.ov-row, .ov-fr) { transition: none; } }
 
 /* the shared pieces inside Overview speak at the body size; faces on the meets' track wear no ring */

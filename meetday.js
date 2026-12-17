@@ -1519,13 +1519,13 @@ var MeetDay = (function () {
     { id: 'md-l3', athleteId: 'demo-a3', name: 'Tom Boyle', sex: 'male', flight: 'B', lot: 3, bodyweight: 103.8, base: [215, 145, 262.5] },
     { id: 'md-l4', athleteId: 'demo-d7', name: 'Callum Ward', sex: 'male', flight: 'B', lot: 4, bodyweight: 92.4, base: [195, 135, 240] }
   ];
-  var DEMO_V = 3;   // a day seeded by an older demo (other lifters, the old plans) is seeded again
+  var DEMO_V = 4;   // a day seeded by an older demo (other lifters, the old plans) is seeded again
   function demoSeed() {
     var srv = lsGet(DEMO_SRV);
     if (srv && srv.day && srv.day.date === today() && srv.v === DEMO_V) return srv;
     var t = today(), start = Date.now() + 25 * 60000;
     start = Math.ceil(start / 300000) * 300000;   // on a five-minute mark, like a real schedule
-    var day = { id: DEMO_ID, name: 'Autumn Open', date: t, federation: 'USAPL', division: 'Raw Open', status: 'setup', sec: 60,
+    var day = { id: DEMO_ID, name: 'Riverside Open', date: t, federation: 'USAPL', division: 'Raw Open', status: 'setup', sec: 60,
       breakSec: BREAK_SEC,
       // The venue's flights are bigger than the coach's team: ten in A and twelve in B, two of each ours.
       flights: { A: { start: new Date(start).toISOString(), size: 10 }, B: { start: new Date(start + 45 * 60000).toISOString(), size: 12 } } };
@@ -1579,6 +1579,13 @@ var MeetDay = (function () {
     });
   }
 
+  // The shared demo seed carries every demo's lifters (the lifter demo's own Demo Lifter rides along for
+  // a second tab on athlete.html?demo=1). A board shows only this viewer's own: their roster, themselves
+  // and the guests added on it, so a coach never sees a stranger on their board.
+  function demoOwn(lifters) { return (lifters || []).filter(function (l) { return !l.athleteId || !!athlete(l.athleteId); }); }
+  // Writing the board back keeps the other demo's lifters in the seed.
+  function demoShared(had) { return B.lifters.concat((had || []).filter(function (l) { return l.athleteId && !athlete(l.athleteId); })); }
+
   // Board state. mode: 'demo' (the stand-in above), 'remote' (Supabase), 'local' (this device only:
   // before the migration). Everything is kept in localStorage first: the board opens and marks
   // offline, and the outbox goes up when the wifi is back.
@@ -1596,7 +1603,7 @@ var MeetDay = (function () {
     if (mode === 'demo') {
       var srv = demoSeed();
       demoStoreMeets(srv);
-      b.day = srv.day; b.lifters = srv.lifters;
+      b.day = srv.day; b.lifters = demoOwn(srv.lifters);
       b.cells = mergeIncoming(b.cells, b.outbox, Object.keys(srv.srv).map(function (k) { return Object.assign({ key: k }, srv.srv[k]); }));
     }
     return b;
@@ -1800,7 +1807,7 @@ var MeetDay = (function () {
     var onStorage = function (e) {
       if (!B || B.mode !== 'demo' || e.key !== DEMO_SRV) return;
       var srv = lsGet(DEMO_SRV); if (!srv) return;
-      B.day = srv.day; B.lifters = srv.lifters;
+      B.day = srv.day; B.lifters = demoOwn(srv.lifters);
       B.cells = mergeIncoming(B.cells, B.outbox, Object.keys(srv.srv).map(function (k) { return Object.assign({ key: k }, srv.srv[k]); }));
       persist(); paintBoard();
     };
@@ -2373,7 +2380,7 @@ var MeetDay = (function () {
   // ---------- Lifters tab: flights, lots, weigh-in against class, rack heights ----------
   // patch: the fields this edit changed (rack: { key: value }). Remote: dirty per field, up on the next flush.
   function saveLifter(l, patch) {
-    if (B.mode === 'demo') { persist(); var srv = lsGet(DEMO_SRV); if (srv) { srv.lifters = B.lifters; lsSet(DEMO_SRV, srv); } return; }
+    if (B.mode === 'demo') { persist(); var srv = lsGet(DEMO_SRV); if (srv) { srv.lifters = demoShared(srv.lifters); lsSet(DEMO_SRV, srv); } return; }
     if (B.mode !== 'remote' || !root.DB) { persist(); return; }
     B.dirtyLifters[l.id] = markDirty(B.dirtyLifters[l.id], patch || {});
     persist(); paintSync();
@@ -2531,7 +2538,7 @@ var MeetDay = (function () {
     B.lifters = B.lifters.concat([l]);
     keys.forEach(function (k) { cells[k].at = Date.now(); B.cells[k] = cells[k]; });
     if (B.mode === 'demo') {
-      var srv = lsGet(DEMO_SRV); if (srv) { srv.lifters = B.lifters; lsSet(DEMO_SRV, srv); }
+      var srv = lsGet(DEMO_SRV); if (srv) { srv.lifters = demoShared(srv.lifters); lsSet(DEMO_SRV, srv); }
     } else if (B.mode === 'remote') B.dirtyLifters[id] = { _new: 1, _v: 1 };
     B.outbox = queue(B.outbox, keys, B.cells);
     persist(); paintBoard(); scheduleFlush(50);
@@ -2547,7 +2554,7 @@ var MeetDay = (function () {
     if (B.mode === 'demo') {
       drop();
       var srv = lsGet(DEMO_SRV);
-      if (srv) { srv.lifters = B.lifters; Object.keys(srv.srv).forEach(function (k) { if (srv.srv[k].lifterId === l.id) delete srv.srv[k]; }); lsSet(DEMO_SRV, srv); }
+      if (srv) { srv.lifters = demoShared(srv.lifters); Object.keys(srv.srv).forEach(function (k) { if (srv.srv[k].lifterId === l.id) delete srv.srv[k]; }); lsSet(DEMO_SRV, srv); }
       return;
     }
     if (B.mode !== 'remote' || (B.dirtyLifters[l.id] && B.dirtyLifters[l.id]._new) || B.pendingCreate) { drop(); return; }
@@ -2679,7 +2686,7 @@ var MeetDay = (function () {
   var _meetsHost = null;
   function listBoards() {
     var out = [];
-    if (isDemo() && me() && me().userType !== 'athlete') { var srv = demoSeed(); demoStoreMeets(srv); out.push({ id: DEMO_ID, name: srv.day.name, date: srv.day.date, status: srv.day.status, lifters: srv.lifters.length, local: false }); }
+    if (isDemo() && me() && me().userType !== 'athlete') { var srv = demoSeed(); demoStoreMeets(srv); out.push({ id: DEMO_ID, name: srv.day.name, date: srv.day.date, status: srv.day.status, lifters: demoOwn(srv.lifters).length, local: false }); }
     (lsGet(localBoardsKey()) || []).forEach(function (d) {
       var sv = lsGet(boardKey(d.id));
       if (sv && sv.day) d = Object.assign({}, d, { status: sv.day.status || d.status, name: sv.day.name || d.name });
@@ -2844,7 +2851,7 @@ var MeetDay = (function () {
     var startAt = new Date(g.date + 'T09:00:00');
     if (g.weighIn === '2h' && g.weighInAt && isFinite(Date.parse(g.weighInAt))) startAt = new Date(Date.parse(g.weighInAt) + 2 * 3600000);
     var flights = {}; lifters.forEach(function (l) { if (!flights[l.flight]) flights[l.flight] = { start: new Date(startAt.getTime() + (l.flight.charCodeAt(0) - 65) * 45 * 60000).toISOString() }; });
-    if (isDemo()) { say('The demo has its own meet day: Autumn Open'); openMeetDayBoard(DEMO_ID); return; }
+    if (isDemo()) { say('The demo has its own meet day: Riverside Open'); openMeetDayBoard(DEMO_ID); return; }
     // Every id is made here, so the board works at once, wifi or not: the day, its lifters and every
     // planned attempt go up through the board's own outbox (ensureCreated, then the marks), and a board
     // started before the meet-day update goes up the first time it opens after it.
@@ -2875,7 +2882,7 @@ var MeetDay = (function () {
     if (daysBetween(today(), iso(meet.date)) <= 1) wrap.appendChild(btn('Meet day', 'md-btn-quiet', function (e) { e.stopPropagation(); before(); setTimeout(function () { openMeetsScreen(); }, opts && opts.before ? 220 : 0); }));
     return wrap;
   }
-  // Today's board, if one is set up and not finished (the demo has Autumn Open): open it; else the Meets screen,
+  // Today's board, if one is set up and not finished (the demo has Riverside Open): open it; else the Meets screen,
   // where today's meet can be started. The phone's "Open meet day" lands here.
   function openTodayBoard() {
     var t = today(), live = null;

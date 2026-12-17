@@ -710,8 +710,8 @@ function deskHeard(m) {
 // ---------- the sidebar ----------
 // The advertised desk's sidebar (coach-preview/kit/r6, 9 Dec: "the sidebar thing, which you know how it's supposed to go
 // inside and come out when I hover over it"): a rail of icons, each place in its own colour, that opens over the page
-// under the pointer. Hick's law: the rail holds Find and the seven places only, with Settings and the coach at its foot;
-// Club, Ask AI, Feedback, the theme and the units live in the coach's menu, the saved views ("Lifters who") in the open
+// under the pointer. Hick's law: the rail holds Find and the eight places only (Club since 18 Dec), with Settings and the
+// coach at its foot; Ask AI, Feedback, the theme and the units live in the coach's menu, the saved views ("Lifters who") in the open
 // sidebar. Every one of them keeps its key and its place in the ⌘K palette. Its look: desk-shell.css.
 // A person's name is never their email address (an account made with an email and no name carried it as its name).
 function dkCoachName(u) { var n = String((u && u.name) || '').trim(); return n && n.indexOf('@') < 0 ? n : ''; }
@@ -770,6 +770,8 @@ function dkBuildRail() {
   nav.appendChild(dkRailItem('messages', 'Messages', DK_IC.messages, function () { deskGo('messages'); }, { go: true, count: true, pip: true }));
   // Clients (clients-ui.js): packages and payments; the count is who's overdue.
   if (window.ClientsUI) nav.appendChild(dkRailItem('clients', 'Clients', DK_IC.clients, function () { deskGo('clients'); }, { go: true, count: true }));
+  // Club (18 Dec, the owner's audit): a place of its own on the rail, not only in the coach's menu.
+  nav.appendChild(dkRailItem('club', 'Club', DK_IC.club, function () { deskGo('club'); }, { go: true }));
   rail.appendChild(nav);
 
   // The saved views: words and a count, only in the open sidebar (out of sight and out of the tab order while folded).
@@ -2823,7 +2825,7 @@ function dkSetAthletes(p, redraw) {
     dkSetLeaverRow(redraw)
   ].filter(Boolean)));
   if (!inv.length) return;
-  p.appendChild(el('h3', { class: 'dk-sec-title' }, 'Waiting to be used'));
+  p.appendChild(el('h3', { class: 'dk-sec-title dk-set-h' }, 'Waiting to be used'));
   p.appendChild(dkSetGroup(inv.map(function (i) {
     var url = typeof _inviteUrl === 'function' ? _inviteUrl(i.code) : 'powalifta.com/j/' + i.code;
     var acts = el('span', { class: 'dk-set-acts' });
@@ -4445,6 +4447,8 @@ function deskBuilderFrame() {
     var list = el('aside', { class: 'dk-list dk-pb-list', id: 'dkPbList', 'aria-label': 'Programs' });
     sec.insertBefore(list, sec.firstChild);
   }
+  // 18 Dec: a template open keeps the list beside it at every width, as Teams does (desk-programs.css .dk-tpl-on)
+  sec.classList.toggle('dk-tpl-on', _dk.pbMode === 'templates');
   dkPaintPbList();
   if (dkWpOn() && DeskProgram.overview && DeskProgram.overview(sec)) { _dk.pbInfo = null; dkSyncCtx(); return true; }   // the overview (desk-program.js)
   if (_dk.pbMode === 'templates') { _dk.pbInfo = null; dkPaintTemplate(); return true; }
@@ -5417,7 +5421,7 @@ function dkPaintTemplate() {
   }
   _dk.pbTpl = tpl.id;
   var weeks = (tpl.payload && tpl.payload.weeks) || [];
-  var head = el('div', { class: 'dk-pbhead' });
+  var head = el('div', { class: 'dk-pbhead dk-tplhead' });
   var tid = el('div', { class: 'dk-pbid' });
   tid.appendChild(el('h2', { class: 'dk-pbtitle' }, tpl.name || 'Template'));
   var sets = weeks.flatMap(function (w) { return w.days || []; }).flatMap(function (d) { return d.exercises || []; }).flatMap(function (e) { return e.sets || []; }).length;
@@ -5425,12 +5429,12 @@ function dkPaintTemplate() {
   tmeta.appendChild(el('span', {}, weeks.length + (weeks.length === 1 ? ' week' : ' weeks')));
   tmeta.appendChild(el('span', {}, sets + ' sets'));
   if (tpl.createdAt) tmeta.appendChild(el('span', {}, 'saved ' + fmtDateShort(isoLocal(new Date(tpl.createdAt)))));
-  tid.appendChild(tmeta);
-  // 16 Dec: a template reads here; how to change one, said where the coach looks for it
+  // 16 Dec: a template reads here; how to change one, said where the coach looks for it (18 Dec: on the facts' line)
   var how = el('button', { type: 'button', class: 'dk-link dk-tpl-how' }, 'How do I change it?');
   dkTip(how, 'Assign it to a lifter (or start a lifter from it), change that block, then ⋯ › Save as a template: it saves as a new version you can name the same');
   how.addEventListener('click', function () { toast('To change a template: assign it to a lifter, change their block, then ⋯ › Save as a template', 7000); });
-  tid.appendChild(how);
+  tmeta.appendChild(how);
+  tid.appendChild(tmeta);
   head.appendChild(tid);
   if (!document.documentElement.classList.contains('native') && typeof openPublishModal === 'function') head.appendChild(dkBtn('Sell it', { cls: 'is-quiet', onClick: function () { openPublishModal(tpl); } }));
   var del = el('button', { type: 'button', class: 'dk-icon-btn', 'aria-label': 'Delete template', html: ICONS.trash });
@@ -5983,7 +5987,10 @@ function dkSetState() {
   if (window.CapacityUI && CapacityUI.rowValue) {
     try {
       var v = CapacityUI.rowValue(), m = /^Room for (\d+)$/.exec(v || '');
-      week = m ? 'Room for ' + m[1] + ' more ' + (m[1] === '1' ? 'lifter' : 'lifters') : /over$/.test(v || '') ? v + ' your hours' : v === 'Full' ? 'Full: your hours are taken' : v === 'Plan full' ? 'Plan full: every seat is taken' : '';
+      // 18 Dec (audit 26): say which room it is, beside the plan's own seats: the hours ("Your hours fit 2 more lifters")
+      // or the plan ("2 seats left on your plan"), never a bare "Room for 2" next to "4 free"
+      var sl = m && CapacityUI.seatsLeft ? CapacityUI.seatsLeft() : null, n = m ? +m[1] : 0;
+      week = m ? (sl != null && sl <= n ? n + (n === 1 ? ' seat' : ' seats') + ' left on your plan' : 'Your hours fit ' + n + ' more ' + (n === 1 ? 'lifter' : 'lifters')) : /over$/.test(v || '') ? v + ' your hours' : v === 'Full' ? 'Full: your hours are taken' : v === 'Plan full' ? 'Plan full: every seat is taken' : '';
     } catch (e) { week = ''; }
   }
   var rules = null;
@@ -6448,7 +6455,7 @@ function deskSeedDemo(store, h) {
     { n: 'Kofi Mensah', b: [220, 160, 265], last: 2, shape: 'up', prog: ['Volume Block', 4, 2, 1], msg: [31, 'Can we move Friday to Saturday this week? Work trip.'] },
     { n: 'Hannah Berg', b: [85, 47.5, 110], last: null, joined: 6, prog: null },
     { n: 'Dev Patel', b: [170, 115, 215], last: 0, streak: 4, shape: 'flat', prog: ['Foundation', 4, 3, 1] },
-    { n: 'Sofia Alvarez', b: [140, 82.5, 180], last: 1, shape: 'pr', prog: ['Strength Block', 4, 2, 2], meet: ['Autumn Classic', 34, '76 kg', 75.1] },
+    { n: 'Sofia Alvarez', b: [140, 82.5, 180], last: 1, shape: 'pr', prog: ['Strength Block', 4, 2, 2], meet: ['Harbour Classic', 34, '76 kg', 75.1] },
     { n: 'Ryan O\'Neill', b: [200, 140, 235], last: 0, shape: 'flat', prog: ['Strength Block', 4, 1, 1], live: true },
     { n: 'Amara Okafor', b: [130, 80, 170], last: 1, shape: 'flat', prog: ['Volume Block', 4, 1, 2], meet: ['Nationals Qualifier', 45, '84 kg', 81.6], rhr: [62, 56, 55, 57, 56, 55, 56] },
     { n: 'Tomas Novak', b: [175, 120, 220], last: 6, shape: 'flat', prog: ['Strength Block', 4, 1, 1], sleep: 5 },
@@ -6524,7 +6531,7 @@ function deskSeedDemo(store, h) {
       if (p.meetToday) {
         dp.startsOn = _addDaysISO(_monISO(today), -7 * (total - 1)); dp.meetDate = today;
         // Today's meet, planned (meetday.js's board uses the same id and adds the attempts).
-        S.meets.push({ id: 'demo-md-meet-' + p.meetToday, athleteId: id, name: 'Autumn Open', date: today, status: 'planned', planned: true, federation: 'USAPL', division: 'Raw Open',
+        S.meets.push({ id: 'demo-md-meet-' + p.meetToday, athleteId: id, name: 'Riverside Open', date: today, status: 'planned', planned: true, federation: 'USAPL', division: 'Raw Open',
           weightClass: weightClassFor(p.bw, p.sex) || '', weighIn: '2h', weighInAt: today + 'T07:00:00', bodyweight: null, squat: null, bench: null, deadlift: null, notes: '', createdAt: daysAgo(40) + 'T12:00:00Z' });
       }
       S.programs.push(dp);
@@ -6577,7 +6584,7 @@ function deskSeedDemo(store, h) {
     v: 1, best: { squat: { kg: 85, reps: 3, when: daysAgo(40) }, bench: { kg: 47.5, reps: 5, when: daysAgo(40) }, deadlift: { kg: 110, reps: 2, when: daysAgo(33) } },
     bodyweightKg: 61.8, weightClass: '63', federation: 'USAPL', yearsLifting: '1-2', daysPerWeek: 4, days: ['Mon', 'Tue', 'Thu', 'Sat'], sessionMinutes: 75,
     equipment: ['Belt', 'Knee sleeves', 'Wrist wraps'], injuries: { parts: ['Left knee'], note: 'Patellar tendon gets cranky if I squat more than twice a week.' },
-    goals: 'First meet in the spring. Squat 100 kg and pull 130.', meet: { name: 'Spring Novice Open', date: daysAgo(-150), federation: 'USAPL' },
+    goals: 'First meet in five months. Squat 100 kg and pull 130.', meet: { name: 'Novice Open', date: daysAgo(-150), federation: 'USAPL' },
     phone: '+1 555 0198', timezone: 'America/Chicago', instagram: 'hannah.lifts', notes: 'Early shifts at the hospital, so I train after 4 pm.' } });
   // The coach's last four weeks of work for the capacity check (capacity.js), at the desk's scale of twenty.
   S.coachTally = { weeks: 4, messages: 272, notes: 72, formChecks: 40, checkins: 72 };
@@ -6622,7 +6629,7 @@ function dkSeedHealth(S, id, daysAgo, k, state) {
   }
 }
 
-// 17 Dec: a line of parts ("Strength · week 2 of 4 · Autumn Classic in 34 days") that never ends mid-word: the parts
+// 17 Dec: a line of parts ("Strength · week 2 of 4 · Harbour Classic in 34 days") that never ends mid-word: the parts
 // that don't fit are dropped whole from the end (the whole line is the tooltip). node: an empty element; parts: strings.
 var _dkFitNodes = [];
 function dkFitParts(node, parts) {

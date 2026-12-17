@@ -217,14 +217,16 @@ function dsTeamRow(t, on) {
   main.appendChild(el('span', { class: 'dp-lname' }, t.name || 'Team'));
   var ll = el('span', { class: 'dp-lline' });
   if (typeof dkFitParts === 'function') dkFitParts(ll, String(bl.line).split(' · ')); else ll.textContent = bl.line;
-  main.appendChild(ll);
+  // 18 Dec (audit 34): the next meet's date rides on the block's line, so the team's name has the row's width
+  var tl = el('span', { class: 'ds-tline' }, ll);
+  main.appendChild(tl);
   r.appendChild(main);
   var meetText = nm ? nm.name + ' ' + meetInDays(nm.days) + dsMeetWho(nm, ids.length) : '';
   if (nm) {
     var st = el('span', { class: 'dp-lstat ds-tmeet', html: DS_IC.flag });
     st.appendChild(el('span', {}, fmtDateShort(nm.date)));
     dkTip(st, meetText);
-    r.appendChild(st);
+    tl.appendChild(st);
   }
   r.setAttribute('aria-label', (t.name || 'Team') + ', ' + _dsLifters(ids.length) + ', ' + bl.line + (meetText ? ', ' + meetText : ''));
   r.addEventListener('click', function () { if (on) return; _ds.team = t.id; _ds.wk = null; dsRenderTeams(); var m = document.querySelector('#deskTeams .ds-main'); if (m) m.scrollTop = 0; });
@@ -856,8 +858,11 @@ function dsPickDialog(opts) {
   });
   if (!(opts.people || []).length) list.appendChild(el('p', { class: 'dk-quiet-p' }, opts.none || 'Nobody to add.'));
   box.appendChild(list);
+  // 18 Dec (audit 41): more names below the fold fade out at the list's foot (never a row cut in half), until the end
+  var more = function () { list.classList.toggle('is-more', list.scrollTop + list.clientHeight < list.scrollHeight - 2); };
+  list.addEventListener('scroll', more, { passive: true });
   var row = el('div', { class: 'dk-modal-actions' });
-  var cancel = dkBtn('Cancel', { onClick: close });
+  var cancel = dkBtn('Cancel', { cls: 'is-quiet ds-cancel', onClick: close });
   var go = dkBtn(opts.go, { primary: true, onClick: function () { var ids = Object.keys(picked).filter(function (k) { return picked[k]; }); if (!ids.length && !opts.allowNone) return; close(); opts.run(ids); } });
   row.appendChild(cancel); row.appendChild(go);
   box.appendChild(row);
@@ -870,6 +875,7 @@ function dsPickDialog(opts) {
   document.addEventListener('keydown', onKey, true);
   paintGo();
   document.body.appendChild(veil);
+  more();
   var f = box.querySelector('input:not([disabled])');
   if (f) f.focus();
   return box;
@@ -1053,7 +1059,7 @@ function dsExTeam() {
   var head = el('div', { class: 'dp-head ds-thead' });
   var who = el('div', { class: 'dp-who' });
   who.appendChild(el('b', { class: 'dp-name' }, 'Meet team'));
-  who.appendChild(el('p', { class: 'dp-sub' }, 'Strength · week 2 of 4 · Spring Open in 5 weeks'));
+  who.appendChild(el('p', { class: 'dp-sub' }, 'Strength · week 2 of 4 · Harbour Classic in 5 weeks'));
   head.appendChild(el('div', { class: 'dp-head-a' }, who));
   wrap.appendChild(head);
   var sec = el('div', { class: 'ds-sec ds-loads' });

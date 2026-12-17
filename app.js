@@ -1110,7 +1110,9 @@ function _buildCoachDemoData() {
           if (lift === 'deadlift') return;
           date = daysAgo(3) > _monISO(daysAgo(0)) ? daysAgo(3) : _monISO(daysAgo(0));
         }
-        const top = base + (5 - w) * (r.rise || 1.25);   // each lifter at their own pace: three identical '+19 kg' read as fake
+        // each lifter at their own pace, and each lift at its own (18 Dec: three identical '+6.4 kg' read as fake): the
+        // bench climbs slowest, the deadlift fastest
+        const top = base + (5 - w) * (r.rise || 1.25) * [1, 0.6, 1.6][di];
         [[5, 7.5], [5, 8], [3, 8.5]].forEach(([reps, rpe], si) => {
           const wgt = Math.round((top - si * 2.5) / 2.5) * 2.5;
           workoutLogs.push({
@@ -1227,7 +1229,7 @@ function _buildCoachDemoData() {
     bodyweight.push({ id: 'demo-cbw-demo-a2-' + d, athleteId: 'demo-a2', date: daysAgo(d), weight: kg, unit: 'kg' });
   });
   const goals = [{ id: 'demo-a2', athleteId: 'demo-a2', bodyweight: 63, bwDirection: 'cut', targetClass: 63, cutBy: daysAgo(-21), kcalTarget: 1900, proteinTarget: 130 },
-    // Arjun's total for Fall Nationals (the planner's Aim for a total starts on it): within reach of
+    // Arjun's total for the Capital Classic (the planner's Aim for a total starts on it): within reach of
     // his 572.5 meet best, a long way off his maxes mid-block, so it opens on an honest chance.
     { id: 'demo-a1', athleteId: 'demo-a1', squat: null, bench: null, deadlift: null, total: 570, bodyweight: null, bwDirection: 'maintain' }];
   // Seeded conversations so the Messages inbox is alive: an active back-and-forth
@@ -1420,8 +1422,8 @@ function _buildCoachDemoData() {
       });
       return { id, athleteId: 'demo-a1', coachId: DC, name, weeks, maxes: null, stats: blockStats(weeks), startedOn: start, endedOn: end, createdAt: end + 'T09:00:00Z' };
     };
-    [['demo-blk-2', 'Strength · Wave 1', 112, 86], ['demo-blk-3', 'Off-season', 145, 115], ['demo-blk-4', 'Peak · Spring Classic', 186, 154],
-      ['demo-blk-5', 'Strength · Base', 237, 190], ['demo-blk-6', 'Hypertrophy · Winter', 283, 241], ['demo-blk-7', 'Foundation', 328, 287]]
+    [['demo-blk-2', 'Strength · Wave 1', 112, 86], ['demo-blk-3', 'Off-season', 145, 115], ['demo-blk-4', 'Peak · Lakeside Classic', 186, 154],
+      ['demo-blk-5', 'Strength · Base', 237, 190], ['demo-blk-6', 'Hypertrophy', 283, 241], ['demo-blk-7', 'Foundation', 328, 287]]
       .forEach(([id, name, from, to]) => programBlocks.push(pastBlock(id, name, from, to)));
   }
   const ans = (qi, a, d, num, text) => ciAs.push({ id: 'demo-cia-' + ciAs.length, questionId: 'demo-ciq-' + qi, athleteId: a, coachId: DC,
@@ -1452,12 +1454,12 @@ function _buildCoachDemoData() {
       nutritionDaily: [0, 1, 2, 4, 5, 6].map(i => ({ athleteId: 'demo-a2', day: daysAgo(i), kcal: [2150, 2080, 1990, 0, 2240, 2010, 2120][i], proteinG: [118, 124, 131, 0, 112, 127, 121][i] })),
       // Arjun's last two meets, as they come in from OpenPowerlifting: his real 1RMs.
       meets: [
-        { id: 'demo-cmeet-1', athleteId: 'demo-a1', name: 'Spring Classic', date: daysAgo(152), federation: 'USAPL', weightClass: '74 kg', bodyweight: 73.6, squat: 200, bench: 132.5, deadlift: 240,
+        { id: 'demo-cmeet-1', athleteId: 'demo-a1', name: 'Lakeside Classic', date: daysAgo(152), federation: 'USAPL', weightClass: '74 kg', bodyweight: 73.6, squat: 200, bench: 132.5, deadlift: 240,
           notes: '1st place · Raw · Open · DOTS 415.8. Squat 185, 195, 200 · Bench 125, 130, 132.5 · Deadlift 225, 240, x250 kg. From OpenPowerlifting', createdAt: daysAgo(150) + 'T18:00:00Z' },
-        { id: 'demo-cmeet-2', athleteId: 'demo-a1', name: 'Winter Open', date: daysAgo(334), federation: 'USAPL', weightClass: '74 kg', bodyweight: 73.9, squat: 187.5, bench: 125, deadlift: 227.5,
+        { id: 'demo-cmeet-2', athleteId: 'demo-a1', name: 'Northgate Open', date: daysAgo(334), federation: 'USAPL', weightClass: '74 kg', bodyweight: 73.9, squat: 187.5, bench: 125, deadlift: 227.5,
           notes: '2nd place · Raw · Open · DOTS 391.1. Squat 175, 182.5, 187.5 · Bench 117.5, 122.5, 125 · Deadlift 210, 227.5, x237.5 kg. From OpenPowerlifting', createdAt: daysAgo(330) + 'T18:00:00Z' },
         // His first two, at 83 kg before the cut to 74 (his Career's class move).
-        { id: 'demo-cmeet-3', athleteId: 'demo-a1', name: 'Spring Open', date: daysAgo(560), federation: 'USAPL', weightClass: '83 kg', bodyweight: 79.6, squat: 182.5, bench: 117.5, deadlift: 220,
+        { id: 'demo-cmeet-3', athleteId: 'demo-a1', name: 'Eastside Open', date: daysAgo(560), federation: 'USAPL', weightClass: '83 kg', bodyweight: 79.6, squat: 182.5, bench: 117.5, deadlift: 220,
           notes: '4th place · Raw · Open · DOTS ' + Math.round(dotsScore(520, 79.6, 'male') * 10) / 10 + '. Squat 170, 177.5, 182.5 · Bench 110, 117.5, x122.5 · Deadlift 205, 220, x230 kg. From OpenPowerlifting', createdAt: daysAgo(330) + 'T18:01:00Z' },
         { id: 'demo-cmeet-4', athleteId: 'demo-a1', name: 'Novice Classic', date: daysAgo(700), federation: 'USAPL', weightClass: '83 kg', bodyweight: 80.4, squat: 170, bench: 112.5, deadlift: 210,
           notes: '6th place · Raw · Open · DOTS ' + Math.round(dotsScore(492.5, 80.4, 'male') * 10) / 10 + '. Squat 160, 170, x177.5 · Bench 105, 112.5, x117.5 · Deadlift 190, 200, 210 kg. From OpenPowerlifting', createdAt: daysAgo(330) + 'T18:02:00Z' },
@@ -1467,10 +1469,10 @@ function _buildCoachDemoData() {
         { id: 'demo-cmeet-6', athleteId: 'demo-a2', name: 'Novice Cup', date: daysAgo(250), federation: 'USPA', weightClass: '63 kg', bodyweight: 63.6, squat: 112.5, bench: 62.5, deadlift: 140,
           notes: '2nd place. First meet, 8 for 9.', createdAt: daysAgo(249) + 'T18:00:00Z' },
         // Two PLANNED meets (brief M3): dates, never results; they never touch a best total or DOTS.
-        { id: 'demo-cmeet-p1', athleteId: 'demo-a1', name: 'Fall Nationals', date: daysAgo(-53), status: 'planned', federation: 'Powerlifting America', division: 'Open', weightClass: '74 kg',
+        { id: 'demo-cmeet-p1', athleteId: 'demo-a1', name: 'Capital Classic', date: daysAgo(-53), status: 'planned', federation: 'Powerlifting America', division: 'Open', weightClass: '74 kg',
           weighIn: '2h', weighInAt: daysAgo(-53) + 'T07:00:00', bodyweight: null, squat: null, bench: null, deadlift: null, notes: '', createdAt: daysAgo(20) + 'T12:00:00Z' },
         // Today's meet day (meetday.js DEMO_LIFTERS, same id): Tom's Meet Prep counts down to it.
-        { id: 'demo-md-meet-md-l3', athleteId: 'demo-a3', name: 'Autumn Open', date: daysAgo(0), status: 'planned', planned: true, federation: 'USAPL', division: 'Raw Open', weightClass: '105 kg',
+        { id: 'demo-md-meet-md-l3', athleteId: 'demo-a3', name: 'Riverside Open', date: daysAgo(0), status: 'planned', planned: true, federation: 'USAPL', division: 'Raw Open', weightClass: '105 kg',
           weighIn: '2h', weighInAt: daysAgo(0) + 'T07:00:00', bodyweight: null, squat: null, bench: null, deadlift: null, notes: '', createdAt: daysAgo(40) + 'T12:00:00Z' },
         { id: 'demo-cmeet-p2', athleteId: 'demo-a2', name: 'City Classic', date: daysAgo(-33), status: 'planned', federation: 'USPA', division: 'Open', weightClass: '63 kg',
           weighIn: '24h', weighInAt: daysAgo(-34) + 'T17:00:00', bodyweight: null, squat: null, bench: null, deadlift: null, notes: '', createdAt: daysAgo(12) + 'T12:00:00Z' }
@@ -1506,7 +1508,7 @@ function _buildCoachDemoData() {
   // her first month when she started, and her intake came in the day after.
   demoClientsSeed(demo.store, [
     ['demo-a1', 'Meet prep', 220, 'monthly', 18, { startedAgo: 330, method: 'bank', period: true, late: 0, phone: '+1 555 0142', timezone: 'America/New_York',
-      note: 'Bank transfer on the day, every month. Meet prep runs to Fall Nationals.' }],
+      note: 'Bank transfer on the day, every month. Meet prep runs to the Capital Classic.' }],
     ['demo-a2', 'Meet prep', 220, 'monthly', 2, { startedAgo: 160, method: 'paypal', timezone: 'America/Los_Angeles' }],
     ['demo-a3', 'Meet prep', 220, 'monthly', -5, { startedAgo: 250, method: 'card', note: 'Pays by card. Usually late the week of a meet.' }],
     ['demo-a4', 'Online coaching', 150, 'monthly', 'start', { startedAgo: 9, method: 'card', timezone: 'America/Denver' }]

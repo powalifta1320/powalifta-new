@@ -15,12 +15,12 @@
    status colours on what a week or a set is. The phone (html:not(.desk)) never matches any rule here.
    ===================================================================== */
 
-html.desk #programArea {
+html.desk :is(#programArea, #dkPbList) {   /* the list beside the builder reads --pg-sel too (its picked row) */
   --pg-tb-pt: calc(var(--page-top) - (var(--head-ctl) - var(--title-lh)) / 2);   /* the crimson's top on the title's line */
   --pg-sel: rgb(var(--pl-programs-rgb, 125 162 255) / .12);
   --pg-band: rgb(255 255 255 / .035);
 }
-html.desk[data-theme="light"] #programArea { --pg-sel: rgb(var(--pl-programs-rgb, 79 125 240) / .10); --pg-band: rgb(11 11 13 / .035); }
+html.desk[data-theme="light"] :is(#programArea, #dkPbList) { --pg-sel: rgb(var(--pl-programs-rgb, 79 125 240) / .10); --pg-band: rgb(11 11 13 / .035); }
 /* lift colours: words (--lc-ink, darker in light so they pass 4.5:1 on the window) */
 html.desk :is(#programArea, #deskTeams) .lift-squat { --lc-ink: var(--dk-sq); }
 html.desk :is(#programArea, #deskTeams) .lift-bench { --lc-ink: var(--dk-bp); }
@@ -624,6 +624,14 @@ html.desk body.powa-app :is(#programArea, .bs-ro) .bs-bar .bs-tool { height: 32p
 html.desk body.powa-app :is(#programArea, .bs-ro) .bs-bar .bs-tool:hover { background: var(--dk-hover); color: var(--text); }
 html.desk body.powa-app :is(#programArea, .bs-ro) .bs-bar .bs-tool.has-menu::after { content: ''; width: 6px; height: 6px; margin: -3px 0 0 8px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); opacity: .7; }
 html.desk body.powa-app :is(#programArea, .bs-ro) .bs-bar .bs-ltog { margin-left: var(--sp-3); box-shadow: inset 1px 0 0 var(--line); border-radius: 0 var(--r-ctl, 8px) var(--r-ctl, 8px) 0; padding-left: 14px; }
+/* 18 Dec: the week cut by the right edge is hidden whole (desk-program.js bsClip); this cue stands where it was */
+html.desk :is(#programArea, .bs-ro) .bs { position: relative; }
+html.desk :is(#programArea, .bs-ro) .bs-more { position: absolute; z-index: 3; display: inline-flex; align-items: center; height: 30px; padding: 0 12px; border: 0; border-radius: var(--r-round, 999px); background: var(--dk-fill, rgba(255, 255, 255, .06)); color: var(--text-2); font: 600 13px/1 var(--font-body); white-space: nowrap; cursor: pointer; transition: background-color .15s ease, transform .12s ease; }
+html.desk :is(#programArea, .bs-ro) .bs-more[hidden] { display: none; }
+html.desk :is(#programArea, .bs-ro) .bs-more.is-tight { width: 30px; padding: 0; justify-content: center; font-size: 16px; }
+@media (hover: hover) { html.desk :is(#programArea, .bs-ro) .bs-more:hover { background: var(--dk-fill-2, rgba(255, 255, 255, .1)); color: var(--text); } }
+html.desk :is(#programArea, .bs-ro) .bs-more:active { transform: scale(.97); }
+html.desk :is(#programArea, .bs-ro) .bs-more:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 2px; }
 html.desk :is(#programArea, .bs-ro) .bs-scroll { position: relative; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; box-shadow: inset 0 1px 0 var(--line); }
 html.desk body.powa-app :is(#programArea, .bs-ro) .bs-t { width: max-content; min-width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: 15px; }
 html.desk :is(#programArea, .bs-ro) .bs-col-ex { width: var(--bs-ex); } html.desk :is(#programArea, .bs-ro) .bs-col-n { width: var(--bs-n); } html.desk :is(#programArea, .bs-ro) .bs-col-r { width: var(--bs-r); }
@@ -751,7 +759,7 @@ html.desk #programArea .po-main:focus-visible { outline: 2px solid var(--dk-focu
 /* the team's week in a narrow window (1000 px with Teams' list): the notes and the row's end give way so every value fits;
    an exercise's name wraps rather than cutting off */
 @container dsteam (max-width: 700px) {
-  html.desk .dp.is-team .dp-week.is-sheet { --sc-ex: minmax(130px, 1fr); --sc-n: 50px; --sc-r: 52px; --sc-e: 100px; --sc-l: 92px; --sc-f: minmax(56px, .8fr); --sc-act: 40px; }
+  html.desk .dp.is-team .dp-week.is-sheet { --sc-ex: minmax(130px, 2fr); --sc-n: 50px; --sc-r: 52px; --sc-e: 100px; --sc-l: 92px; --sc-f: minmax(56px, .6fr); --sc-act: 40px; }   /* 18 Dec: the name takes the notes' spare room first (DB shoulder press on one line) */
   html.desk .dp.is-team .dp-week.is-sheet .dp-exn { white-space: normal; }
   html.desk .dp.is-team .dp-week.is-sheet .dp-ex-head { padding-top: 6px; padding-bottom: 6px; }
 }
@@ -1093,3 +1101,31 @@ html.desk #programArea .po-list:not(.is-wide) .po-blk .po-bl { display: block; m
 /* the program's own line may take two lines rather than cut a word; every row the same height */
 html.desk #programArea .po-list:not(.is-wide) .po-rs { white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 html.desk #programArea .po-list:not(.is-wide) .po-row, html.desk #programArea .po-list:not(.is-wide) .po-main { min-height: 84px; }
+
+/* 18 Dec (owner's audit 5, 28): a template opens as a team does. The list stays beside it at every width (the page's
+   title, Lifters · Teams · Templates, each template), the template's name sits on the list title's line, its facts on
+   one line under it, Sell it · delete · Assign to… at the right; the weeks that don't fit wait behind "Week 3 ›". */
+@media (max-width: 1100px) {
+  html.desk section[data-pane="program"].dp-on.dk-tpl-on:not(.is-over) { grid-template-columns: var(--list-w) minmax(0, 1fr); }
+  html.desk section[data-pane="program"].dp-on.dk-tpl-on:not(.is-over) > #dkPbList { display: block; }
+}
+html.desk section[data-pane="program"]:not(.is-over) > #programArea > .dk-pbhead.dk-tplhead { padding-top: calc(var(--page-top) - (var(--head-ctl, 40px) - 28px) / 2); align-items: flex-start; gap: var(--sp-2); }
+html.desk #programArea > .dk-pbhead.dk-tplhead .dk-pbid { flex-direction: column !important; align-items: flex-start; gap: 2px; flex: 1 1 0; min-width: 0; margin-top: calc((var(--head-ctl, 40px) - 28px) / 2); }
+html.desk body.powa-app #programArea > .dk-pbhead.dk-tplhead .dk-pbtitle { max-width: 100%; }
+html.desk #programArea > .dk-pbhead.dk-tplhead .dk-pbmeta { flex-wrap: wrap; row-gap: 2px; white-space: normal; color: var(--text-2); font-size: 15px; line-height: 22px; }
+html.desk #programArea > .dk-pbhead.dk-tplhead .dk-pbmeta > span { white-space: nowrap; }
+html.desk #programArea > .dk-pbhead.dk-tplhead .dk-tpl-how { margin-left: var(--sp-1); line-height: 22px; }
+html.desk #programArea > .dk-pbhead.dk-tplhead .dk-tpl-how::before { content: none; }
+html.desk body.powa-app #programArea > .dk-pbhead.dk-tplhead > :is(.dk-btn, .dk-icon-btn) { flex: none; height: var(--head-ctl, 40px); }
+
+/* 18 Dec (audit 29): a lifter's block opens with its name on the line every other screen's title is on (--page-top),
+   not jammed at the card's top; full screen keeps its thin bar */
+html.desk #programArea > .dp-phead { padding-top: calc(var(--page-top) - 4px); }
+html.desk.pb-full #programArea > .dp-phead { padding-top: 10px; }
+/* 18 Dec (audit 38): the row's actions are one width (the column reads as a column, not as three button sizes), and an
+   empty cell is a quiet "–" */
+html.desk body.powa-app #programArea .po-row > .po-act:not(.is-open) { min-width: 160px; justify-content: center; }
+html.desk #programArea .po-c.is-none { color: var(--text-4, var(--text-3)); }
+/* a long template name shows whole (two lines) in its head and its list row, never cut to "…(" */
+html.desk body.powa-app #programArea > .dk-pbhead.dk-tplhead .dk-pbtitle { white-space: normal !important; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+html.desk .dp-list .dk-pb-row .dk-qname { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }

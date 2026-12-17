@@ -814,7 +814,7 @@
     html += phone
       ? '<header class="cs-ph"><h1 class="cl-h1">Clients</h1><p class="cl-sub">' + esc(month) + ' · ' + subBits.join(' · ') + '</p></header>'
       : '<header class="cl-thead"><div><h1 class="cl-h1x">Clients</h1><p class="cl-sub">' + esc(month) + ' · ' + subBits.join(' · ') + '</p></div>' +
-        '<div class="cs-hacts"><button type="button" class="cl-quiet" data-cs="csv">' + ic('down') + 'Download payments</button></div></header>';
+        '<div class="cs-hacts"><button type="button" class="dk-btn is-quiet cs-csv" data-cs="csv">' + ic('down') + 'Download payments</button></div></header>';
     html += tilesHtml(sm, phone);
     html += '<div class="cs-bar"><div class="cs-filters" role="tablist" aria-label="Show">' + FILTERS.filter(function (f) { return f[0] === 'all' || counts[f[0]]; }).map(function (f) {
       return '<button type="button" role="tab" class="' + (view.filter === f[0] ? 'on' : '') + '" aria-selected="' + (view.filter === f[0] ? 'true' : 'false') + '" data-cs="filter" data-f="' + f[0] + '">' + esc(f[1]) + ' <span>' + counts[f[0]] + '</span></button>';
