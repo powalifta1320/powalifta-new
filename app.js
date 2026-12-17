@@ -969,7 +969,7 @@ function _buildDemoData() {
   const sessionNotes = [
     // Dated TODAY so the live session leads with the "Coach feedback" card —
     // the clearest signal in the demo that a real coach is programming for you.
-    { id: 'demo-note-today', athleteId: DA, weekId: null, dayId: null, date: iso(new Date()), note: '', coachComment: 'Before today: the top triple is RPE 8.5. Leave 1–2 in the tank, this isn\'t a max. Back-offs at 8. Film the triple and drop it in the form-check tab, I want eyes on your brace out of the hole.', coachCommentAt: iso(new Date()) + 'T08:30:00Z', coachId: DC },
+    { id: 'demo-note-today', athleteId: DA, weekId: null, dayId: null, date: iso(new Date()), note: '', coachComment: 'Before today: the top triple is RPE 8.5. Leave 1–2 in the tank, this isn\'t a max. Back-offs at 8. Same cue as last time: big air, brace, then break at the hips.', coachCommentAt: iso(new Date()) + 'T08:30:00Z', coachId: DC },
     { id: 'demo-note-1', athleteId: DA, weekId: null, dayId: null, date: daysAgo(2), note: 'Pulls felt heavy off the floor today but lockout was easy.', coachComment: 'Bar speed on video looked fine. That\'s just deficit fatigue. We deload in two weeks. Keep the openers honest.', coachCommentAt: daysAgo(1) + 'T10:00:00Z', coachId: DC },
     { id: 'demo-note-2', athleteId: DA, weekId: null, dayId: null, date: daysAgo(7), note: 'Bench PR! Moved fast.', coachComment: 'Saw it. Adding 2.5kg to your top sets.', coachCommentAt: daysAgo(6) + 'T10:00:00Z', coachId: DC }
   ];

@@ -11957,7 +11957,7 @@ body.powa-app .cp-card::before { border-radius: 0 20px 0 0; }
 .pb-tile { margin-top: 2px; }
 .pb-week-head { margin: 22px 0 10px; }
 /* The coach's notes read as messages (they were small centred grey text, like timestamps). */
-body.powa-app .msg-note { align-self: flex-start; max-width: 86%; margin: 6px 0; padding: 10px 14px; text-align: left; border-radius: 18px 18px 18px 6px; background: var(--bg-2); }
+body.powa-app .msg-note { align-self: flex-start; max-width: 78%; margin: 6px 0; padding: 10px 14px; text-align: left; border-radius: 18px 18px 18px 6px; background: var(--bg-2); border: 1px solid var(--edge, var(--line)); }   /* the coach's note is one of their bubbles: same width cap and edge (it was wider, unedged) */
 body.powa-app .msg-note-body { font-size: 15px; line-height: 1.45; color: var(--text); }
 /* You: the avatar loses its old ring and glow, and sits level with the name. */
 body.powa-app .you-hero .you-av { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
