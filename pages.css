@@ -276,6 +276,17 @@ body.site .prose blockquote { margin-inline: 0; padding: 22px 0; border: 0; bord
 body.site .prose blockquote p { max-width: none; margin: 0; }
 body.site .guide-formula { padding: 18px 22px; border: 0; border-radius: 14px; background: var(--card); box-shadow: var(--card-sh); color: var(--text);
   font: 600 16px/1.65 var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: -0.005em; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+/* A two-column table inside one (the RPE-to-RIR rows): the values in one column, their meaning lined up beside them. */
+body.site .guide-formula .fx-rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 20px; margin: 0; }
+body.site .guide-formula .fx-rows dt { margin: 0; font-weight: 700; white-space: nowrap; }
+body.site .guide-formula .fx-rows dd { margin: 0; overflow-wrap: anywhere; }
+body.site .guide-formula .fx-rows .fx-gap { margin-top: 14px; }
+/* Long labels (the e1RM working) go above their value on a phone instead of squeezing it. */
+@media (max-width: 559px) {
+  body.site .guide-formula .fx-rows.fx-stack { grid-template-columns: minmax(0, 1fr); }
+  body.site .guide-formula .fx-rows.fx-stack dt { color: var(--text-3); font-weight: 600; }
+  body.site .guide-formula .fx-rows.fx-stack dd + dt { margin-top: 8px; }
+}
 body.site .guide-formula .fx-note { display: block; margin-top: 10px; font: 500 14px/1.5 var(--font-body); color: var(--text-3); }
 /* The app, in one line: a caption's bold lead, then the sentence (no icon, no wash). */
 body.site .guide-callout { display: block; margin: 40px 0; padding: 20px 22px; border: 0; border-radius: 20px; background: var(--card); box-shadow: var(--card-sh); }
