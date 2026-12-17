@@ -434,7 +434,8 @@
     if (!h) return;
     var a = athOf(aid);
     if (!a) { h.textContent = 'Programs'; return; }
-    h.innerHTML = '<button type="button" class="cp-title" aria-haspopup="dialog" aria-label="' + esc(a.name) + '. Choose a lifter"><span>' + esc(first(a.name)) + '</span>' + CHEV_DOWN + '</button>';
+    // A name past nine letters ("Christopher", "Aleksandra") steps down a size so it fits whole beside the ⋯.
+    h.innerHTML = '<button type="button" class="cp-title' + (first(a.name).length > 9 ? ' is-long' : '') + '" aria-haspopup="dialog" aria-label="' + esc(a.name) + '. Choose a lifter"><span>' + esc(first(a.name)) + '</span>' + CHEV_DOWN + '</button>';
     h.querySelector('.cp-title').addEventListener('click', openPicker);
   }
   // Under the title, Train's way: one quiet line about the block ("Strength Block · 9 sessions · 23% done", the first

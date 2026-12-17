@@ -1238,8 +1238,12 @@ html:not(.desk) body.powa-app .cp-title svg { flex: none; width: 22px; height: 2
 html:not(.desk) .cp-title:active { opacity: 0.6; }
 html:not(.desk) .cp { padding-top: 0; padding-bottom: 8px; }
 /* the quiet line under the name (Train's date line, on the coach's scale), and the block's ⋯ at the top right */
-html:not(.desk) section[data-pane="program"] > .dash-header { flex-wrap: nowrap; }
-html:not(.desk) section[data-pane="program"] > .dash-header > div:last-child { flex: none; }
+/* body.powa-app: out-ranks styles.css's html.native one-row-each header (the lifter's builder), which dropped the ⋯
+   under any name past ten letters ("Christopher"). A long name ends in … beside it instead. */
+html:not(.desk) body.powa-app section[data-pane="program"] > .dash-header { flex-wrap: nowrap; }
+html:not(.desk) body.powa-app section[data-pane="program"] > .dash-header > div:last-child { flex: none; width: auto; }
+html:not(.desk) body.powa-app section[data-pane="program"] .cp-title span { overflow: hidden; text-overflow: ellipsis; }
+html:not(.desk) body.powa-app section[data-pane="program"] .cp-title.is-long span { font-size: 26px; }
 html:not(.desk) body.powa-app .cp-sub { margin: -16px 0 20px; padding: 0 2px 0 0; font-size: 15px; font-weight: 500; line-height: 1.35; color: var(--text-3); overflow-wrap: anywhere; }
 html.desk .cp-sub, html.desk .cp-more { display: none !important; }
 
