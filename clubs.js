@@ -406,9 +406,9 @@
     const req = window._demoClubRequested || {};
     return [
       { id: 'demo-club', name: 'Iron Temple Barbell', city: 'Leeds', memberCount: 10, visibility: 'public', code: 'IRNTMP' },
-      { id: 'demo-ucl', name: 'UCL Powerlifting', city: 'London', memberCount: 41, visibility: 'private' },
+      { id: 'demo-ucl', name: 'Campus Powerlifting', city: 'London', memberCount: 41, visibility: 'private' },
       { id: 'demo-nrth', name: 'Northside Strength', city: 'Manchester', memberCount: 23, visibility: 'public', code: 'NRTHSD' },
-      { id: 'demo-gls', name: 'Glasgow Barbell Club', city: 'Glasgow', memberCount: 17, visibility: 'private' },
+      { id: 'demo-gls', name: 'Clydeside Barbell', city: 'Glasgow', memberCount: 17, visibility: 'private' },
       { id: 'demo-sbd', name: 'Sunday SBD', city: 'Bristol', memberCount: 8, visibility: 'public', code: 'SNDSBD' }
     ].map(c => Object.assign({ myStatus: req[c.id] ? 'requested' : null }, c));
   }
@@ -462,7 +462,8 @@
   async function load() {
     const u = me();
     if (isDemo()) {
-      _data = window._demoClubLeft ? null : demoClubData();
+      // ?fresh=1 is a brand-new coach: no club yet, so the real empty state (Find, Got a code?, Start a club), never the seeded one
+      _data = window._demoClubLeft || /[?&]fresh=1/.test(location.search) ? null : demoClubData();
       _posts = _data ? demoPosts() : null;
       _reacts = _data ? demoReacts() : {};
       _requests = [];
