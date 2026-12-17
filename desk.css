@@ -839,7 +839,7 @@ html.desk .dk-key-bar.t-alert { background: var(--dk-over-fill); box-shadow: ins
 .dk-sessions { display: flex; flex-direction: column; gap: var(--s-3); }
 .dk-sess {
   /* What was written, then its bars right beside it, then what they lifted; next week on the right. */
-  --sx-cols: minmax(176px, 264px) 88px minmax(120px, 1fr) minmax(248px, 360px);
+  --sx-cols: minmax(176px, 248px) 88px minmax(120px, 1fr) minmax(248px, 360px);
   padding: 0 0 var(--s-2); border-radius: var(--r-2); background: var(--dk-raise); container: dksx / inline-size;
 }
 .dk-wk.no-next .dk-sess { --sx-cols: minmax(200px, 300px) 88px minmax(160px, 1fr); }
@@ -926,6 +926,7 @@ html.desk body.powa-app input.dk-wk-in {
   flex: 1 1 120px; min-width: 112px; height: var(--ctl-h) !important; min-height: 0 !important; margin: 0; padding: 0 var(--s-2) !important; box-sizing: border-box;
   border: 0 !important; border-radius: var(--r-1); background: var(--bg) !important; box-shadow: inset 0 0 0 1px var(--line) !important;
   color: var(--text); font: var(--fw-2) var(--fs-2) var(--font-num); font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;   /* a long one says there is more ("paused 2s at bott…"), never stops mid-word (desk audit #42) */
   transition: box-shadow var(--t-fast) ease;
 }
 html.desk[data-theme="light"] body.powa-app input.dk-wk-in { background: #fff !important; }

@@ -3810,6 +3810,8 @@ function dkSxNext(r, prog, rev, row, nn, pend, inputs, paintCount, line) {
   });
   inp.addEventListener('focus', function () { line.classList.add('is-focus'); });
   inp.addEventListener('blur', function () { line.classList.remove('is-focus'); });
+  // A long prescription ends in "…" at rest (desk.css), the whole of it on hover (desk audit #42).
+  inp.addEventListener('pointerenter', function () { inp.title = inp.scrollWidth > inp.clientWidth + 1 && !inp.dataset.tip ? inp.value : ''; });
   inp._accept = accept;
   inp._canTake = function () { return can && !pend.rows[row.key]; };
   inputs.push(inp);
