@@ -130,7 +130,7 @@ html:not(.desk) .cy-fr-sample { margin-top: 32px; }
 html:not(.desk) .cy-fr-h { margin-bottom: 12px; }
 html:not(.desk) .cy-fr-sample .fr-sample { gap: 0; }
 html:not(.desk) .cy-fr-cap { margin: 12px 0 0; font-size: 13px; line-height: 1.4; color: var(--text-3); text-wrap: pretty; }
-html:not(.desk) .cy-fr-rows { margin-top: 20px; }
+html:not(.desk) .cy-fr-rows { margin: 20px 0 0; padding: 0 16px; background: var(--ca-card); border: 1px solid var(--ca-edge); border-radius: 20px; box-shadow: var(--pl-lip); }   /* a card, as the same row is on Home */
 /* Messages: the sample thread under the card, its own Sample chip on the coach scale */
 html:not(.desk) .fr-msgs .cy-fr-wrap { max-width: none; }
 html:not(.desk) .cy-fr-sample .fr-thread { padding: 16px;   /* align 27 Nov: 16 on every side like the coach's other cards (was 14 / 14 / 16) */

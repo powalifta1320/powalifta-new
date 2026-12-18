@@ -46,6 +46,8 @@
   const MAIN = ['squat', 'bench', 'deadlift'];
   const me = () => window._user || (typeof getCurrentUser === 'function' ? getCurrentUser() : null);
   const isDemo = () => !!window._demoMode;
+  // ?demo=1&fresh=1 is a brand-new account: in nobody's club yet (never the demo team's name under theirs).
+  if (window._demoClubLeft === undefined && /[?&]fresh=1/.test(location.search)) window._demoClubLeft = true;
   const firstName = (n) => String(n || 'Lifter').trim().split(/\s+/)[0];
   const shortName = (n) => { const s = String(n || 'your club'); return s.length > 22 ? s.slice(0, 21) + '…' : s; };
 
@@ -350,6 +352,9 @@
     const wk = mondayISO();
     const u = me() || { id: 'demo-athlete', name: 'Demo Lifter' };
     const mine = Object.assign({ clubId: 'demo-club', userId: u.id, role: 'member' }, myClubStats() || {});
+    // The coach's seat sees the same club week as the lifter's demo (it read 8 of 10 there, 9 of 10 here): the demo
+    // coach lifts too, three sessions this week like the demo lifter.
+    if (u.userType === 'coach' && !(mine.weekStart === wk && mine.weekSessions > 0)) Object.assign(mine, { weekStart: wk, weekSessions: 3, weekPoints: Math.max(mine.weekPoints || 0, Math.min(3, POINTS.sessionCap) * POINTS.session) });
     // name, sex, bw, squat, bench, deadlift, sessions, tonnage, hard sets, PRs, 4-week gain %.
     // Different lifters lead each board: Nina this week, Priya most improved, the heavies on DOTS.
     const seed = [
@@ -467,8 +472,8 @@
       _posts = _data ? demoPosts() : null;
       _reacts = _data ? demoReacts() : {};
       _requests = [];
-      // Demo: Nina is your training buddy and nudged you this morning.
-      if (!window._demoBuddies) window._demoBuddies = _data ? [{ id: 'demo-bud', clubId: 'demo-club', requesterId: 'demo-m3', addresseeId: (u && u.id) || 'demo-athlete', status: 'active',
+      // Demo: Nina is your training buddy and nudged you this morning (a lifter's; a coach has no training buddy).
+      if (!window._demoBuddies) window._demoBuddies = _data && !(u && u.userType === 'coach') ? [{ id: 'demo-bud', clubId: 'demo-club', requesterId: 'demo-m3', addresseeId: (u && u.id) || 'demo-athlete', status: 'active',
         lastNudgeBy: 'demo-m3', lastNudgeAt: new Date(Date.now() - 2 * 3600000).toISOString() }] : [];
       _buddies = window._demoBuddies;
       _loaded = true; return;

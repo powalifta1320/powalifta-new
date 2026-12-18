@@ -335,9 +335,10 @@ function sessionSummaryText(m) {
   if (c.open) bits.push(c.open + (c.open === 1 ? ' set not logged' : ' sets not logged'));
   if (c.short) bits.push(c.short + (c.short === 1 ? ' set short on reps' : ' sets short on reps'));
   if (c.over) bits.push(c.over + (c.over === 1 ? ' set over the RPE' : ' sets over the RPE'));
-  if (c.extra) bits.push(c.extra + ' added');
+  if (c.extra) bits.push(c.extra + (c.extra === 1 ? ' set added' : ' sets added'));
   if (!bits.length) return c.off ? c.off + (c.off === 1 ? ' set off the plan' : ' sets off the plan') : 'As written';
-  return bits.join(' · ');
+  // Each fact holds together (non-breaking inside), so a line breaks only between them: never "· 1" then "added".
+  return bits.map(b => b.replace(/ /g, '\u00a0')).join(' · ');
 }
 // Their sessions to review: { done: newest first [{ key, date, title, state, line }], open: this week's days with
 // nothing logged }. The block's current week is the latest week with a set logged in it (else week 1).
@@ -969,7 +970,7 @@ function _buildDemoData() {
   const sessionNotes = [
     // Dated TODAY so the live session leads with the "Coach feedback" card —
     // the clearest signal in the demo that a real coach is programming for you.
-    { id: 'demo-note-today', athleteId: DA, weekId: null, dayId: null, date: iso(new Date()), note: '', coachComment: 'Before today: the top triple is RPE 8.5. Leave 1–2 in the tank, this isn\'t a max. Back-offs at 8. Film the triple and drop it in the form-check tab, I want eyes on your brace out of the hole.', coachCommentAt: iso(new Date()) + 'T08:30:00Z', coachId: DC },
+    { id: 'demo-note-today', athleteId: DA, weekId: null, dayId: null, date: iso(new Date()), note: '', coachComment: 'Before today: the top triple is RPE 8.5. Leave 1–2 in the tank, this isn\'t a max. Back-offs at 8. Same cue as last time: big air, brace, then break at the hips.', coachCommentAt: iso(new Date()) + 'T08:30:00Z', coachId: DC },
     { id: 'demo-note-1', athleteId: DA, weekId: null, dayId: null, date: daysAgo(2), note: 'Pulls felt heavy off the floor today but lockout was easy.', coachComment: 'Bar speed on video looked fine. That\'s just deficit fatigue. We deload in two weeks. Keep the openers honest.', coachCommentAt: daysAgo(1) + 'T10:00:00Z', coachId: DC },
     { id: 'demo-note-2', athleteId: DA, weekId: null, dayId: null, date: daysAgo(7), note: 'Bench PR! Moved fast.', coachComment: 'Saw it. Adding 2.5kg to your top sets.', coachCommentAt: daysAgo(6) + 'T10:00:00Z', coachId: DC }
   ];
@@ -1621,6 +1622,15 @@ function _injectDemoBanner(type) {
     try { sessionStorage.setItem('powa-demo-bar', 'hidden'); } catch (e) {}
   });
   document.body.appendChild(bar);
+  // Scrolling down tucks it away (it sat over set rows, the chart's axis, the feed); scrolling up or the top of a
+  // screen brings it back, as Safari's own bar does.
+  let lastY = window.scrollY || 0;
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY || 0;
+    if (y > lastY + 6 && y > 80) bar.classList.add('is-tucked');
+    else if (y < lastY - 6 || y <= 80) bar.classList.remove('is-tucked');
+    lastY = y;
+  }, { passive: true });
 }
 
 // =========================================================
@@ -16721,7 +16731,14 @@ function buildCutSection(athleteId, opts) {
   if (line) {
     const lr = uiRow({ title: line.text, chevron: !!opts.onEdit, onClick: opts.onEdit || null });
     const lt = lr.querySelector('.ui-row-title');
-    if (lt) { lt.textContent = ''; lt.appendChild(meetLineEl(line, 'ml-row')); }
+    // The meet and the class on the title line, the pace under it ("· on pace" sat alone on a second line).
+    const parts = line.parts || [];
+    if (lt) { lt.textContent = ''; lt.appendChild(meetLineEl(parts.length > 2 ? Object.assign({}, line, { parts: parts.slice(0, 2), warn: false }) : line, 'ml-row')); }
+    if (lt && parts.length > 2) {
+      const v = String(parts[2]), sub = el('span', { class: 'ui-row-sub meet-line' + (line.warn ? ' is-behind' : '') });
+      sub.appendChild(el('span', { class: line.warn ? 'ml-warn' : '' }, v.charAt(0).toUpperCase() + v.slice(1)));
+      lt.after(sub);
+    }
     lr.classList.add('meet-row');
     rows.push(lr);
   }
@@ -17464,8 +17481,12 @@ function uiStepper(opts) {
     minus.disabled = opts.min != null && v <= opts.min;
     plus.disabled = opts.max != null && v >= opts.max;
   };
+  // The sheets' big steppers (bw-stepper): the box is as wide as its number, so the unit sits right after it ("83.1 kg",
+  // not "83.1" then "kg" 40 px off), and the pair is centred between − and +.
+  const fit = () => { if (inp && opts.cls && /\bbw-stepper\b/.test(opts.cls)) { const t = String(inp.value || ''); inp.style.width = (Math.max(1, t.replace(/[^0-9]/g, '').length) + (/[.,]/.test(t) ? 0.5 : 0) + 0.2) + 'ch'; } };
+  if (inp) inp.addEventListener('input', fit);
   const paint = () => {
-    if (inp) inp.value = v.toFixed(dec);
+    if (inp) { inp.value = v.toFixed(dec); fit(); }
     else val.innerHTML = opts.fmt ? opts.fmt(v) : String(v);
     syncBtns();
   };
@@ -18377,6 +18398,19 @@ function _sheetDrag(veil, sheet, close) {
     }
     const scrolled = (document.scrollingElement || document.documentElement).scrollTop > 4;
     nav.classList.toggle('is-docked', ttl ? show : scrolled);
+    // The docked title is centred while it fits between the back link and Ask, else it moves aside, then ends in …:
+    // never closer than 12 px to either (it ran into Ask: "Aleksandra Wiśni…", "Welcome, Demo"). After the dock
+    // above: a back link that shows only in the docked bar is measured where it is.
+    if (show && actions) {
+      const W = nav.clientWidth, rightLim = actions.getBoundingClientRect().left - 12;
+      let leftLim = 16;
+      document.querySelectorAll('[class*="navback"]').forEach((b) => { const r = b.getBoundingClientRect(); if (r.width && r.bottom > navBottom - 44 && r.top < navBottom) leftLim = Math.max(leftLim, r.right + 8); });
+      const room = Math.max(60, rightLim - leftLim);
+      mini.style.maxWidth = room + 'px';
+      const w = Math.min(mini.scrollWidth, room);
+      const left = Math.max(leftLim, Math.min(W / 2 - w / 2, rightLim - w));
+      mini.style.left = (left + w / 2).toFixed(1) + 'px';
+    }
     // The club's Feed / Board switch sticks under the docked bar (styles.css "UI v8" 4).
     document.querySelectorAll('.club-view-seg').forEach((seg) => {
       seg.classList.toggle('is-stuck', scrolled && seg.getBoundingClientRect().top <= navBottom + 1);

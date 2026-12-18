@@ -6982,6 +6982,12 @@ html.native.web-demo body.powa-app:has(.demo-banner) .dash-main { padding-bottom
 html.native.web-demo body.rest-open .demo-banner,
 html.native.web-demo body:has(.msg-inbox.is-detail-open) .demo-banner,
 html.native.web-demo body:has(.ui-sheet-veil, .modal-backdrop.open, .lift-mode) .demo-banner { display: none !important; }
+/* …nor on a thread with its composer (the lifter's Coach: it sat on the message box), and it tucks away while the
+   screen scrolls down (_injectDemoBanner), back on the way up. */
+html.native.web-demo body:has(section[data-pane]:not(.hidden) .msg-composer) .demo-banner { display: none !important; }
+html.native.web-demo .demo-banner { transition: transform 240ms cubic-bezier(0.23, 1, 0.32, 1), opacity 200ms ease; }
+html.native.web-demo .demo-banner.is-tucked { transform: translate(-50%, calc(100% + 110px)); opacity: 0; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { html.native.web-demo .demo-banner { transition: opacity 150ms linear; } html.native.web-demo .demo-banner.is-tucked { transform: translateX(-50%); } }
 html.native .nav-actions .theme-toggle { display: none; }
 
 /* 3. The PWA "add to home screen" chrome is meaningless in-app (belt-and-
@@ -8709,6 +8715,7 @@ body.powa-app .msg-inbox-preview { white-space: normal; display: -webkit-box; -w
 .goal-bar { display: block; height: 4px; margin-top: 8px; border-radius: 100px; background: var(--bg-3); overflow: hidden; }
 .goal-bar i { display: block; height: 100%; border-radius: inherit; background: var(--text); }
 .goal-bar.done i { background: var(--green); }
+.goal-bar.reached i { background: var(--acc, var(--text)); }
 
 /* Notes: who + when, then the words at reading size */
 .note-row { align-items: flex-start; padding: 14px 16px; }
@@ -10280,6 +10287,13 @@ body.powa-app .tx-done-nw .tx-done-nw-go { width: 100%; margin-top: 8px; min-hei
 :is(.tx-card, .ml-warm, .xd-body) .warmup-reps { color: var(--text-3); font-size: var(--fs-meta, 13px); margin-left: 4px; }
 :is(.tx-card, .ml-warm, .xd-body) .warmup-pl { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
 :is(.tx-card, .ml-warm, .xd-body) .warmup-pl .pl-chip { height: 22px; font-size: var(--fs-label, 11px); padding: 0 7px 0 6px; }
+/* One line per step: a fourth plate chip wrapped the 75 % row to twice the height of its neighbours. Tighter chips
+   on the phone, and the plates stay on the row's one line. */
+@media (max-width: 600px) {
+  :is(.tx-card, .ml-warm, .xd-body) .warmup-pl { flex-wrap: nowrap; gap: 3px; }
+  :is(.tx-card, .ml-warm, .xd-body) .warmup-pl .pl-chip { gap: 4px; padding: 0 6px 0 5px; }
+  :is(.tx-card, .ml-warm, .xd-body) .warmup-pl .pl-chip::before { width: 8px; height: 8px; }
+}
 :is(.tx-card, .ml-warm, .xd-body) .warmup-row.work { background: color-mix(in srgb, var(--lc) 13%, transparent); }
 .lw-list { display: grid; gap: 6px; margin-bottom: 10px; }
 .lw-row { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border-radius: var(--r-ctl); background: var(--fill-1); font-size: var(--fs-sm, 14px); }
@@ -10337,6 +10351,10 @@ body.powa-app .tx-done-nw .tx-done-nw-go { width: 100%; margin-top: 8px; min-hei
 .weigh-sheet .bw-stepper { display: grid; grid-template-columns: 60px 1fr 60px; width: 100%; margin: 10px 0 16px; }
 .weigh-sheet .bw-stepper .st-btn { width: 60px; height: 60px; font-size: 28px; }
 .weigh-sheet .bw-stepper .st-input { font-size: 54px; width: 4.4ch; }
+/* Plate math: the weight is the sheet's subject, a big number between 52 pt − and + (it was a 49 x 17 pt box). */
+.plate-sheet > .bw-stepper, .plate-sheet .ui-sheet-body > .bw-stepper { display: grid; grid-template-columns: 52px 1fr 52px; width: 100%; }
+.plate-sheet .bw-stepper .st-btn { width: 52px; height: 52px; font-size: 24px; }
+.plate-sheet .bw-stepper .st-input { height: 48px; font-size: 34px; }
 .bw-date-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; margin-bottom: 16px; border-radius: var(--r-ctl); background: var(--fill-2); font-size: var(--fs-body, 15px); color: var(--text-2); }
 .bw-date-row input { border: 0 !important; background: none !important; box-shadow: none !important; color: var(--text); font: inherit; font-weight: 600; text-align: right; padding: 0; min-height: 0; }
 .weigh-sheet .bw-stepper { margin-bottom: 6px; }
@@ -10868,6 +10886,12 @@ body.powa-app .msg-ring .av { width: 44px; height: 44px; box-shadow: 0 0 0 2px v
 /* Loads like 157.5 don't fit beside the bar at 44px on a 375pt phone: one step down. */
 .tx-load .tdh-presc.is-long { flex-wrap: nowrap; }
 .tx-load .tdh-presc.is-long b { font-size: 36px; }
+/* The numbers never break ("850 lbs ×" / "3") and never touch the plates: they keep their width, and a long bar of
+   plates draws smaller (the picture scales into what is left, 12 pt from the "× 3"). */
+.tx-load .tdh-presc { flex-wrap: nowrap; white-space: nowrap; }
+.tx-load .tx-load-col { flex: none; }
+.tx-load .tx-bar { flex: 0 1 auto; min-width: 0; }
+.tx-load .tx-bar .ui-barbell { max-width: 100%; }
 .tx-smart-keep { flex: none; min-height: 44px; font-size: var(--fs-sm, 14px); }
 .tx-hero.is-advancing .tx-smart { animation: txAdvance var(--t-enter) var(--ease-out-quint) 120ms both; }
 .tx-smart-note { margin-top: 10px; }
@@ -10937,6 +10961,13 @@ html.meet-mode-open, html.meet-mode-open body { overflow: hidden; }
 .mm-light:active { transform: scale(0.94); }
 .mm-light.is-white { background: #f4f4f6; box-shadow: inset 0 -6px 12px rgba(0, 0, 0, 0.12), 0 0 26px rgba(244, 244, 246, 0.35); }
 .mm-light.is-red { background: #e5262f; box-shadow: inset 0 -6px 12px rgba(0, 0, 0, 0.2), 0 0 26px rgba(229, 38, 47, 0.4); }
+/* Light theme: the unlit lights were light grey on near-white, and a white light vanished into the page. */
+[data-theme="light"] .mm-light { background: #e2e2e7; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.2); }
+[data-theme="light"] .mm-light.is-white { background: #ffffff; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.35), 0 4px 14px rgba(0, 0, 0, 0.18); }
+[data-theme="light"] .mm-light.is-red { background: #e5262f; box-shadow: inset 0 -6px 12px rgba(0, 0, 0, 0.2); }
+/* A short phone (667 pt): the bar picture steps aside (the loaders' chips say the same), so the judges' lights and
+   Good lift / No lift sit on the first screen. */
+@media (max-height: 700px) { .meet-mode .mm-bar { display: none; } .meet-mode .mm-lights { margin-top: 14px; } .meet-mode .mm-light { width: 60px; height: 60px; } }
 .mm-quick { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 420px; margin-top: 18px; }
 .meet-mode .btn.mm-good { background: #f4f4f6; color: #0b0b0c; border: 0; }
 .meet-mode .btn.mm-no { background: color-mix(in srgb, #e5262f 22%, var(--fill-1)); color: #ff6b70; border: 0; }
@@ -11768,6 +11799,16 @@ body.powa-app .club-row.is-me .cr-av { box-shadow: 0 0 0 2px var(--bg-1), 0 0 0 
 .lift-mode .lm-num { margin-top: 2vh; }
 .lift-mode .lm-bar { height: 104px; margin-top: 4px; filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.55)); }
 .lm-then { font-size: 14px; font-weight: 600; color: var(--text-3); text-align: center; margin-bottom: -2px; }
+/* A short phone (iPhone SE, 667 pt): the stage tightens so Log set sits whole above the home bar (it ran 25 pt past the
+   screen); anything still too tall scrolls instead of pushing the button off. */
+.lift-mode { overflow-y: auto; }
+@media (max-height: 700px) {
+  .lift-mode .lm-stage { padding-top: 6px; gap: 8px; }
+  .lift-mode .lm-num { margin-top: 0; }
+  .lift-mode .lm-num b { font-size: min(26vw, 100px); }
+  .lift-mode .lm-num i { font-size: 32px; }
+  .lift-mode .lm-bar { display: none; }   /* squeezed to a 10 pt sliver here: the number says the load */
+}
 
 /* ===== Plans (2026-10-21) =====
    The plan pickers sit above sheets (opened from You → Plan & billing they used to
@@ -11862,7 +11903,7 @@ html.native body.powa-app #btn-invite svg { margin: 0; }
 /* Exercise detail: "Last time" rows sit on the same grid as "Today" (.xd-set), so each
    weight and RPE lines up under the one above it. */
 .xd-sec .lw-row { grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; min-height: 44px; padding: 0 14px 0 12px; border-radius: 14px; }
-.xd-sec .lw-n { width: 30px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.xd-sec .lw-n { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--fill-2, rgba(255, 255, 255, 0.08)); color: var(--text-2); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }   /* the same numbered disc as Today's rows above */
 .xd-sec .lw-load { font-stretch: var(--num-stretch, 112%); font-size: 16px; font-weight: 700; color: var(--text-2); white-space: nowrap; }
 .xd-sec .lw-rpe { font-size: 14px; }
 
@@ -11923,7 +11964,7 @@ body.powa-app .cp-card::before { border-radius: 0 20px 0 0; }
 .pb-tile { margin-top: 2px; }
 .pb-week-head { margin: 22px 0 10px; }
 /* The coach's notes read as messages (they were small centred grey text, like timestamps). */
-body.powa-app .msg-note { align-self: flex-start; max-width: 86%; margin: 6px 0; padding: 10px 14px; text-align: left; border-radius: 18px 18px 18px 6px; background: var(--bg-2); }
+body.powa-app .msg-note { align-self: flex-start; max-width: 78%; margin: 6px 0; padding: 10px 14px; text-align: left; border-radius: 18px 18px 18px 6px; background: var(--bg-2); border: 1px solid var(--edge, var(--line)); }   /* the coach's note is one of their bubbles: same width cap and edge (it was wider, unedged) */
 body.powa-app .msg-note-body { font-size: 15px; line-height: 1.45; color: var(--text); }
 /* You: the avatar loses its old ring and glow, and sits level with the name. */
 body.powa-app .you-hero .you-av { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08); }
@@ -12384,7 +12425,7 @@ body.powa-app .tx-set.is-missed { opacity: 0.85; }
    sit in one column down the card (165 / 165 / 162.5). */
 /* The column is exactly as wide as "000.0" (four digits, the point, less the -0.01em of tracking on each): it was
    4.6ch, 2 px wider, so "182.5" started 2 px right of the sub-line under it (27 Nov, measured 53.8 vs 52). */
-body.powa-app .tx-set-load > b:first-child { display: inline-block; min-width: calc(4ch + 0.26em); text-align: right; }
+body.powa-app .tx-set-load > b:first-child { display: inline-block; min-width: var(--ld-w, calc(4ch + 0.26em)); text-align: right; }   /* --ld-w: the card's widest load (athlete.html) */
 body.powa-app .tx-set-load > .tx-w-input { text-align: right; }
 
 /* ===== Design review fixes, round 1 (2026-10-22) ===== */

@@ -824,7 +824,7 @@ html:not(.desk) .jr-yes::after { inset: -4px -4px; }
 html:not(.desk) .nl-sec { margin: 0 0 28px; scroll-margin-top: 72px; }
 html:not(.desk) button.jr-row.nl-lead { width: 100%; grid-template-columns: 44px minmax(0, 1fr) 20px; padding-bottom: 14px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: opacity 140ms ease-out; }
 html:not(.desk) button.jr-row.nl-lead:active { opacity: 0.6; }
-html:not(.desk) .nl-lead .jr-tx span { -webkit-line-clamp: 3; line-clamp: 3; }
+html:not(.desk) .nl-lead .jr-tx span { -webkit-line-clamp: 2; line-clamp: 2; }   /* two lines: the whole application is its sheet, and the roster stays near the top of a short phone */
 html:not(.desk) .nl-src { font-size: 13px; line-height: 1.35; color: var(--text-3); }
 html:not(.desk) .nl-chev { grid-column: 3; grid-row: 1 / span 2; align-self: center; justify-self: end; display: grid; place-items: center; width: 18px; height: 20px; color: var(--text-3); }
 html:not(.desk) .nl-chev svg { width: 18px; height: 18px; }
@@ -1238,8 +1238,12 @@ html:not(.desk) body.powa-app .cp-title svg { flex: none; width: 22px; height: 2
 html:not(.desk) .cp-title:active { opacity: 0.6; }
 html:not(.desk) .cp { padding-top: 0; padding-bottom: 8px; }
 /* the quiet line under the name (Train's date line, on the coach's scale), and the block's ⋯ at the top right */
-html:not(.desk) section[data-pane="program"] > .dash-header { flex-wrap: nowrap; }
-html:not(.desk) section[data-pane="program"] > .dash-header > div:last-child { flex: none; }
+/* body.powa-app: out-ranks styles.css's html.native one-row-each header (the lifter's builder), which dropped the ⋯
+   under any name past ten letters ("Christopher"). A long name ends in … beside it instead. */
+html:not(.desk) body.powa-app section[data-pane="program"] > .dash-header { flex-wrap: nowrap; }
+html:not(.desk) body.powa-app section[data-pane="program"] > .dash-header > div:last-child { flex: none; width: auto; }
+html:not(.desk) body.powa-app section[data-pane="program"] .cp-title span { overflow: hidden; text-overflow: ellipsis; }
+html:not(.desk) body.powa-app section[data-pane="program"] .cp-title.is-long span { font-size: 26px; }
 html:not(.desk) body.powa-app .cp-sub { margin: -16px 0 20px; padding: 0 2px 0 0; font-size: 15px; font-weight: 500; line-height: 1.35; color: var(--text-3); overflow-wrap: anywhere; }
 html.desk .cp-sub, html.desk .cp-more { display: none !important; }
 
@@ -2084,9 +2088,9 @@ html:not(.desk) body.powa-app #clubArea .club-hero {
 }
 html[data-theme="light"]:not(.desk) body.powa-app #clubArea .club-hero { background: radial-gradient(130% 110% at 0% 0%, color-mix(in srgb, #f2c25b 8%, transparent) 0%, transparent 58%), var(--ca-card); border-color: color-mix(in srgb, #c9961c 26%, var(--ca-edge)); }
 html:not(.desk) body.powa-app #clubArea .club-hero::before, html:not(.desk) body.powa-app #clubArea .club-hero::after { display: none; }
-html:not(.desk) body.powa-app #clubArea .club-crest { width: 56px; height: 56px; border-radius: 16px; background: color-mix(in srgb, var(--ca-gold) 15%, transparent); color: var(--ca-gold); font-family: var(--font-body); font-stretch: 100%; font-size: 20px; font-weight: 800; box-shadow: none; }
+html:not(.desk) body.powa-app #clubArea .club-crest { width: 48px; height: 48px; border-radius: 16px; background: color-mix(in srgb, var(--ca-gold) 15%, transparent); color: var(--ca-gold); font-family: var(--font-body); font-stretch: 100%; font-size: 20px; font-weight: 800; box-shadow: none; }
 html:not(.desk) body.powa-app #clubArea .club-hero .ui-hero-label { font-size: 13px; font-weight: 600; color: var(--text-2); }
-html:not(.desk) body.powa-app #clubArea .club-hero-name { font-family: var(--font-body); font-stretch: 100%; font-size: 22px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
+html:not(.desk) body.powa-app #clubArea .club-hero-name { font-family: var(--font-body); font-stretch: 100%; font-size: 20px; font-weight: 800; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; }
 html:not(.desk) body.powa-app #clubArea .club-invite-icon { position: relative; width: 36px; height: 36px; margin: -3px 0 0;   /* align 27 Nov: the disc 17 from the card's top and its side (was 17 / 13, 4 px past the content edge) */
   background: var(--pl-inset-2); color: var(--text-2); box-shadow: none; transition: transform var(--pl-d-press) var(--pl-spring), background-color 150ms ease-out; }
 html:not(.desk) body.powa-app #clubArea .club-invite-icon::after { content: ''; position: absolute; inset: -4px; border-radius: 50%; }

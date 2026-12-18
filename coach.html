@@ -758,7 +758,7 @@ function renderCoachYou() {
         // Clients: what's overdue. (Applications wait on Lifters, under New lifters: night C review M5.)
         window.ClientsUI && roster.length ? { label: 'Clients', value: overdue ? overdue + ' overdue' : '', warn: !!overdue, icon: ClientsUI.ICON, tint: 'green', onClick: go('clients') } : null,
         // Your coaching week (capacity.js): the roster's hours at the coaching standard against yours; room left, or how far over.
-        window.CapacityUI ? { label: CapacityUI.LABEL || 'Your coaching week', value: CapacityUI.rowValue(), icon: CapacityUI.ICON, tint: 'iris', onClick: go('capacity') } : null,
+        window.CapacityUI ? { label: 'Coaching week', value: CapacityUI.rowValue(),   /* one line beside its value ("Your coaching week" wrapped) */ icon: CapacityUI.ICON, tint: 'iris', onClick: go('capacity') } : null,
         Object.assign({ label: 'Lifter progress', onClick: go('progress') }, rowIcon('Athlete progress')),
         { label: 'Check-in questions', value: String((Store.get().checkinQuestions || []).filter(q => q.coachId === user.id && q.active !== false).length || ''), icon: svg('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16M9 14.5l2 2 4-4"/>'), tint: 'blue', onClick: () => openCheckinQuestionsSheet() },
         // How next week moves (progression.js): a screen of its own, pushed from here.
@@ -2612,7 +2612,8 @@ async function saveLeaverKeeps(keep) {
   if (r && r.ok) { _leaver = { ready: true, keep: r.keep }; return { ok: true }; }
   return { ok: false, why: r && r.notReady ? 'this needs the latest server update' : 'check your connection and try again' };
 }
-function leaverSettingText(keep) { return keep ? 'They keep my program' : 'My program is removed'; }
+// You's row value, in the sheet's own two words (a sentence here wrapped the label and was cut: "They keep my prog…").
+function leaverSettingText(keep) { return keep ? 'They keep it' : 'Remove it'; }
 // The coach's own program in this lifter's slot (the only thing the choice is about).
 function _hasCoachProgram(athleteId) {
   const p = (Store.get().programs || []).find(x => x.athleteId === athleteId);

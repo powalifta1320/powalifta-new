@@ -434,7 +434,8 @@
     if (!h) return;
     var a = athOf(aid);
     if (!a) { h.textContent = 'Programs'; return; }
-    h.innerHTML = '<button type="button" class="cp-title" aria-haspopup="dialog" aria-label="' + esc(a.name) + '. Choose a lifter"><span>' + esc(first(a.name)) + '</span>' + CHEV_DOWN + '</button>';
+    // A name past nine letters ("Christopher", "Aleksandra") steps down a size so it fits whole beside the ⋯.
+    h.innerHTML = '<button type="button" class="cp-title' + (first(a.name).length > 9 ? ' is-long' : '') + '" aria-haspopup="dialog" aria-label="' + esc(a.name) + '. Choose a lifter"><span>' + esc(first(a.name)) + '</span>' + CHEV_DOWN + '</button>';
     h.querySelector('.cp-title').addEventListener('click', openPicker);
   }
   // Under the title, Train's way: one quiet line about the block ("Strength Block · 9 sessions · 23% done", the first
@@ -1058,7 +1059,7 @@
     body.appendChild(el('p', { class: 'ui-sheet-sub cp-ed-sub' }, sub.join(' · ')));
     var logged = (ex.sets || []).some(function (s) { return s.completed || s.missed; });
     var last = !logged && typeof getLastSetForExercise === 'function' ? getLastSetForExercise(aid, ex.lift, ex.variant, ex.exerciseName) : null;
-    if (last) body.appendChild(el('p', { class: 'cp-ed-last' }, 'Last time ' + disp(last.weight) + ' ' + u + ' × ' + n2(last.reps) + (last.rpe != null ? ' @ ' + n2(last.rpe) : '') + (typeof fmtDateShort === 'function' ? ' · ' + fmtDateShort(last.date) : '')));
+    if (last) body.appendChild(el('p', { class: 'cp-ed-last' }, 'Last time ' + disp(last.weight) + ' ' + u + ' × ' + n2(last.reps) + (last.rpe != null ? ' @' + n2(last.rpe) : '') + (typeof fmtDateShort === 'function' ? ' · ' + fmtDateShort(last.date) : '')));
     // What they logged, said once: as written and as lifted, why those sets stay, and the way to next week's.
     if (logged && ex.lift !== 'cardio') body.appendChild(loggedEl(prog, aid, wi, di, ex, close));
     if (ex.lift === 'cardio') {
@@ -1165,7 +1166,7 @@
     var headT = el('span', { class: 'cp-blk-t' });
     var paintHead = function () {
       var role = nBlocks < 2 ? '' : bi === 0 ? (blk.count === 1 ? 'Top set' : 'First') : 'Back-offs';
-      headT.textContent = (role ? role + ' · ' : '') + cpSetText(blk, unit(), disp);
+      headT.textContent = (role ? role + ' · ' : '') + cpSetText(blk, unit(), disp).replace(/@ (?=\d)/g, '@');   // "@8", as every list writes it
     };
     paintHead();
     head.appendChild(headT);
@@ -1219,7 +1220,7 @@
         onChange: function (v) { var rpe = 10 - (v + rSpan), rpeHi = rSpan ? 10 - v : null; setBlockRx(wi, di, ei, blk.startIdx, blk.count, { rpe: rpe, rpeHi: rpeHi }); blk.rpe = rpe; blk.rpeHi = rpeHi; bgRefresh(); paintHead(); paintHint(); } })));
     } else {
       var eSpan = blk.rpeHi != null && blk.rpeHi > blk.rpe ? Number(blk.rpeHi) - Number(blk.rpe) : 0;
-      grid.appendChild(stepCell('RPE', uiStepper({ value: blk.rpe != null ? Number(blk.rpe) : 4.5, step: 0.5, min: 4.5, max: 10 - eSpan, label: 'RPE', fmt: function (v) { return v < 5 ? '<span class="st-word">None</span>' : '@\u00a0' + n2(v) + (eSpan ? '–' + n2(v + eSpan) : ''); },
+      grid.appendChild(stepCell('RPE', uiStepper({ value: blk.rpe != null ? Number(blk.rpe) : 4.5, step: 0.5, min: 4.5, max: 10 - eSpan, label: 'RPE', fmt: function (v) { return v < 5 ? '<span class="st-word">None</span>' : '@' + n2(v) + (eSpan ? '–' + n2(v + eSpan) : ''); },
         onChange: function (v) { var rpe = v < 5 ? null : v, hi = rpe != null && eSpan ? v + eSpan : null; setBlockRx(wi, di, ei, blk.startIdx, blk.count, { rpe: rpe, rpeHi: hi }); blk.rpe = rpe; blk.rpeHi = hi; bgRefresh(); paintHead(); paintHint(); } })));
     }
     box.appendChild(grid);
@@ -1237,7 +1238,7 @@
       if (!kg) return;
       var who = first((athOf(aid) || {}).name) || 'them';
       var off = Math.abs((Number(blk.weight) || 0) - kg) >= stepKg * 2;
-      var rx = blk.rir ? n2(blk.reps) + ' with ' + n2(10 - top) + ' left' : n2(blk.reps) + ' @ ' + n2(top);
+      var rx = blk.rir ? n2(blk.reps) + ' with ' + n2(10 - top) + ' left' : n2(blk.reps) + ' @' + n2(top);
       hint.appendChild(el('span', { class: 'cp-hint-t' }, rx + ' is about ' + disp(kg) + ' ' + u + ' for ' + who));
       if (off) {
         var use = el('button', { type: 'button', class: 'cp-hint-use' }, 'Use ' + disp(kg));

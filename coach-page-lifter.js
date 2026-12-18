@@ -24,7 +24,8 @@
   function load() {
     var u = me();
     if (!u) return Promise.resolve();
-    if (demo()) { S.ready = true; S.rows = S.demoRows; S.coachPage = { page: { handle: 'sam.ellis', published: true } }; return Promise.resolve(); }
+    // The demo's coach is Sam Ellis: his page, and only for a lifter he coaches.
+    if (demo()) { S.ready = true; S.rows = S.demoRows; S.coachPage = coachName() === 'Sam Ellis' ? { page: { handle: 'sam.ellis', published: true } } : null; return Promise.resolve(); }
     return Promise.all([
       sb.from('coach_page_lifters').select('*').eq('athlete_id', u.id),
       u.coachId ? sb.rpc('coach_page_public', { p_handle: null, p_coach: u.coachId }) : Promise.resolve({ data: null })
@@ -141,7 +142,8 @@
     var u = me();
     if (!u || (!u.coachId && !(S.rows || []).length)) return null;
     var cur = mine();
-    return { label: u.coachId ? 'Your coach’s page' : 'Coach pages', value: cur && (cur.show_results || cur.testimonial) ? 'On' : 'Off', id: 'youCoachPageL', onClick: function () { open(); } };
+    return { label: u.coachId ? 'Your coach’s page' : 'Coach pages', value: cur && (cur.show_results || cur.testimonial) ? 'On' : 'Off', id: 'youCoachPageL',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></svg>', tint: 'teal', onClick: function () { open(); } };
   }
   if (!demo()) setTimeout(function () { if (me()) load().then(function () { var v = document.querySelector('#youCoachPageL .yr-value'); var c = mine(); if (v) v.textContent = c && (c.show_results || c.testimonial) ? 'On' : 'Off'; }); }, 1500);
   window.CoachPageLifter = { open: open, youRow: youRow, _state: S };

@@ -495,7 +495,8 @@
   // A number keeps its unit and a date stays whole on a narrow row (LOOK-21: "265" then "kg", "meet Feb" then "1, 2027").
   function leadLine(l) {
     var s = C().leadLine(l, liftNum, unitNow(), { bw: bwNum, date: function (iso) { return String(dateShort(iso)).replace(/ /g, '\u00a0'); }, today: today() });
-    return String(s).replace(/(\d) (kg|lbs?)\b/g, '$1\u00a0$2');
+    // A number keeps its unit, the lifts "230 / 150 / 265 kg" stay one piece, and a " · " never starts a line.
+    return String(s).replace(/(\d) (kg|lbs?)\b/g, '$1\u00a0$2').replace(/(\d) \/ (?=\d)/g, '$1\u00a0/\u00a0').replace(/ · /g, '\u00a0· ');
   }
   // Lifters' New lifters, Home's row, the tab's count: they all follow a change here.
   function leadsChanged() {

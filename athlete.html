@@ -1963,8 +1963,10 @@ function exTileText(ex) {
   if (ex.lift === 'squat') return 'S';
   if (ex.lift === 'bench') return 'B';
   if (ex.lift === 'deadlift') return 'D';
+  // The equipment word is skipped, so "DB Incline Press" reads I, never the Deadlift's D.
   const n = (ex.exerciseName || LIFT_LABELS[ex.lift] || '?').trim();
-  return n.charAt(0).toUpperCase();
+  const m = n.replace(/^(?:DB|BB|KB|SSB|EZ(?:-bar)?|Dumbbell|Barbell|Kettlebell|Cable|Machine|Smith)\s+(?=\S)/i, '');
+  return m.charAt(0).toUpperCase();
 }
 
 // HOW HARD WAS IT? (20 Nov). A set logged without a pick is asked about right after, in the NOW card's own RPE
@@ -2193,8 +2195,10 @@ function buildTodayHero(cur) {
     const as = ask.set;
     const what = (Number(as.weight) > 0 ? formatWeight(as.weight) + ' × ' : '') + (Number(as.reps) || 0);
     const whose = ask.ex.id === next.ex.id ? 'set ' + (ask.a.si + 1) : shortExTitle(ask.ex) + ' set ' + (ask.a.si + 1);
+    // The ask is its own lit panel (same height: no Log set jump), saying which set it rates and its load; Log set
+    // under it names the set it logs, so the set being rated and the set being logged are never mixed up.
     scale = uiRpeScale(null, (r) => rateLoggedSet(ask.a, r),
-      { cls: 'tx-rpe tx-ask is-ask', target: as.rpe, empty: 'How hard was ' + whose + '? ' + what, label: 'How hard was ' + whose + '? RPE' });
+      { cls: 'tx-rpe tx-ask is-ask', target: as.rpe, empty: 'Rate ' + whose + ' · ' + what, label: 'How hard was ' + whose + ', ' + what + '? RPE' });
     const skip = el('button', { type: 'button', class: 'ui-text-btn tx-ask-skip', 'aria-label': 'Skip rating ' + whose }, 'Skip');
     skip.addEventListener('click', () => { _askRpe = null; renderToday(); });
     scale.appendChild(skip);
@@ -2205,7 +2209,7 @@ function buildTodayHero(cur) {
   hero.appendChild(scale);
 
   const btn = el('button', { class: 'btn btn-primary btn-lg tdh-log', type: 'button' });
-  btn.innerHTML = ICONS.check + '<span>Log set</span>';
+  btn.innerHTML = ICONS.check + '<span>' + (ask ? 'Log set ' + (next.si + 1) : 'Log set') + '</span>';
   // Logs on finger-up (uiFastTap) so iOS can never swallow the tap that logs a set.
   // No pick yet: it logs anyway and the slot above asks right after (_askRpe); a pick made first goes with it.
   // While the slot is asking about the set before, the scale is that set's, so Log set logs this one unrated.
@@ -3727,6 +3731,11 @@ function buildExerciseCard(ex, cur, prog, nextKey) {
       add.addEventListener('click', () => addExtraSet(ex.id));
       card.appendChild(add);
     }
+    // The load column is as wide as this card's widest load (it was always "000.0" wide, so "120 kg" started 20 px
+    // right of the squat's "137.5" above): loads right-aligned within the card, every card's loads on one left edge.
+    let ldD = 0, ldDot = false;
+    card.querySelectorAll('.tx-set-load > b:first-child').forEach((b) => { const t = b.textContent.trim(); ldD = Math.max(ldD, t.replace(/[^0-9]/g, '').length); ldDot = ldDot || /[.,]/.test(t); });
+    if (ldD) card.style.setProperty('--ld-w', 'calc(' + ldD + 'ch' + (ldDot ? ' + 0.26em' : '') + ')');
     return card;
   }
   // (Before v10: the row of pills below. Unreachable now; kept until the new Train is approved, then deleted.)
@@ -3962,7 +3971,8 @@ function openExerciseDetail(exId) {
           'aria-label': 'Set ' + (si + 1) + ': ' + setLine(kg, set.reps, felt) + (set.completed ? ', done' : '') });
         row.innerHTML = '<span class="xd-n">' + (set.completed ? ICONS.check : String(si + 1)) + '</span>' +
           '<span class="xd-load">' + (kg > 0 ? '<b>' + kgToDisplay(kg) + '</b><small>' + u + '</small>' : '<b class="dim">–</b>') + '<i>×</i><b>' + escHtml(String(set.reps)) + '</b>' + setFieldsHtml(sfx.per[si]) + '</span>' +
-          '<span class="xd-rpe" style="--rc:' + (felt == null ? 'var(--text-3)' : rpeColor(felt)) + '">' + (felt == null ? 'RPE' : 'RPE ' + felt) + '</span>';
+          // Not rated yet: the coach's target, faint ("@8.5", as on Train), never a bare "RPE".
+          '<span class="xd-rpe" style="--rc:' + (felt == null ? 'var(--text-3)' : rpeColor(felt)) + '">' + (felt != null ? 'RPE ' + escHtml(String(felt)) : !set.completed && set.rpe != null && set.rpe !== '' ? '@' + escHtml(String((set.rpeHi != null || set.rir) ? setEffortText(set).replace(/^RPE /, '') : _num(set.rpe)).replace(/^@\s*/, '')) : '') + '</span>';
         row.addEventListener('click', () => {
           if (liftWritesLoad(ex, set) && !set.completed && isMain && !(kg > 0)) { close(); setTimeout(() => focusSetRow(ex.id, si, 'wt'), 240); return; }
           openSetSheet(ex, si);
@@ -8285,7 +8295,13 @@ function restSetPausedUI(paused) {
   if (wrap) wrap.classList.toggle('paused', !!paused);
   if (ring) ring.setAttribute('aria-label', paused ? 'Resume rest' : 'Pause rest');
   if (glyph) glyph.innerHTML = paused ? RT_PLAY : RT_PAUSE;
-  if (lab) lab.textContent = (paused ? 'Paused · ' : 'Rest · ') + restLabel;
+  if (lab) { const plus = lab.querySelector('.rt-plus'); lab.textContent = _restLabelText(paused); if (plus) lab.appendChild(plus); }
+}
+// The bar's small line. In the app the ring and the clock already say it is rest, so the line is the lift ("Squat ·
+// +60 s" fits a 375 pt phone; "Rest · Squat · +…" was cut). Paused says so.
+function _restLabelText(paused) {
+  if (paused) return 'Paused · ' + restLabel;
+  return document.documentElement.classList.contains('native') && restLabel !== 'Rest' ? restLabel : 'Rest · ' + restLabel;
 }
 function restTick() {
   if (restPausedMs != null) return;
@@ -8536,7 +8552,7 @@ function startRestTimer(seconds, label, why) {
   ring.addEventListener('click', restTogglePause);
   wrap.appendChild(ring);
   wrap.appendChild(el('div', { class: 'rt-mid' },
-    el('div', { class: 'rt-label', id: 'rtLabel' }, 'Rest · ' + restLabel),
+    el('div', { class: 'rt-label', id: 'rtLabel' }, _restLabelText(false)),
     el('div', { class: 'rt-num', id: 'rtNum', 'aria-live': 'off' }, restFmt(seconds))
   ));
   wrap.classList.toggle('has-why', !!why);
@@ -8807,11 +8823,13 @@ function lifterGoalList(lastPt) {
       const lifted = k === 'total' ? ((bestSinglesTotal(user.id) || {}).kg || 0) : ((bestSingle(user.id, k) || {}).kg || 0);
       const gap = LifterDaily.goalGap(t, now);
       const done = lifted >= t;
-      const endTxt = done ? 'Lifted' : gap.reached ? 'In reach' : Math.round(kgToDisplay(gap.toGo)) + ' ' + u + ' to go';
+      // Past the goal on the estimate, not yet on the bar: "Ready to test" ("In reach" read as not there yet), its bar
+      // full in the screen's colour; lifted, the bar is green.
+      const endTxt = done ? 'Lifted' : gap.reached ? 'Ready to test' : Math.round(kgToDisplay(gap.toGo)) + ' ' + u + ' to go';
       const row = uiRow({ title: label, sub: 'Goal ' + exactW(t) + ' ' + u + ' · est. now ' + (now > 0 ? Math.round(kgToDisplay(now)) + ' ' + u : 'none yet'), subTone: done ? 'ok' : null,
         endHtml: '<b>' + escHtml(endTxt) + '</b>', chevron: true, onClick: () => openGoalsModal() });
       row.classList.add('lg-row');
-      row.querySelector('.ui-row-main').appendChild(el('span', { class: 'goal-bar' + (done ? ' done' : '') }, el('i', { style: 'width:' + Math.round((done ? 1 : gap.pct) * 100) + '%' })));
+      row.querySelector('.ui-row-main').appendChild(el('span', { class: 'goal-bar' + (done ? ' done' : gap.reached ? ' reached' : '') }, el('i', { style: 'width:' + Math.round((done ? 1 : gap.pct) * 100) + '%' })));
       rows.push(row);
     });
   }
@@ -9410,7 +9428,7 @@ function renderProgOverview(area, logs) {
   }
   // WIDE-L10 (Goal-gradient, Miller): goals where progress is read first, one measure each (the estimate now, which
   // says est.) and what is left: "15 kg to go". A goal reached on the bar says Lifted; past it on the estimate only,
-  // "In reach".
+  // "Ready to test".
   area.appendChild(el('h2', { class: 'pg-h' }, 'Goals'));
   area.appendChild(lifterGoalList(lastPt));
 
@@ -10333,6 +10351,22 @@ async function renderLibrary() {
   const owned = _ownedSales();
   const waiting = _pendingCards();
   if (!owned.length && waiting) { area.innerHTML = ''; area.appendChild(waiting); return; }
+  // Nothing bought, but a program is running (the coach's, or one off the shelf): it is theirs and it is listed,
+  // never "No programs yet" under a lifter in week 3 of a block.
+  const running0 = !owned.length && (Store.get().programs || []).find(p => p.athleteId === user.id && (p.weeks || []).length);
+  if (running0) {
+    area.innerHTML = '';
+    const co = _isCoached() ? (Store.get().coaches || []).find(c => c.id === user.coachId) : null, cn = co && co.name;
+    area.appendChild(uiList([uiRow({ title: running0.name || 'My program', sub: _isCoached() ? 'From ' + (cn || 'your coach') : 'Your program',
+      end: 'Running', chevron: true, onClick: () => document.getElementById('tab-program')?.click() })]));
+    if (!(inShell && !_appleShopOn())) {
+      const b = el('button', { class: 'ui-text-btn lib-browse', type: 'button' }, 'Browse programs');
+      b.addEventListener('click', () => document.getElementById('tab-marketplace')?.click());
+      area.appendChild(b);
+    }
+    if (inShell && _appleShopOn()) area.appendChild(_appleRestoreEl());
+    return;
+  }
   if (!owned.length) {
     area.innerHTML = '';
     area.appendChild(uiEmpty({
