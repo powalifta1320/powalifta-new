@@ -111,8 +111,8 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
   ok(nm + ' L02: no note sheet on top of the summary', !(await p.evaluate(() => document.getElementById('noteModal').classList.contains('open'))));
   await p.evaluate(() => document.scrollingElement.scrollTo(0, 0));
   const txt = (await p.locator('[data-pane=today] .tx-hero.is-done').innerText()).replace(/\n+/g, ' | ');
-  ok(nm + ' L02: the week count is on the summary', /Session \d of \d this week · Week 3 of 4/.test(txt), txt.slice(0, 160));
-  ok(nm + ' L02: what is next', /Next \| Bench Day/.test(txt), txt.slice(0, 400));
+  ok(nm + ' L02: the week count is on the summary', (nm === 'solo' ? /Week \d of \d+ · session \d of \d/ : /Week 3 of 4 · session \d of \d/).test(txt), txt.slice(0, 160));
+  ok(nm + ' L02: what is next', /Next \| Bench( Day)?/.test(txt), txt.slice(0, 400));
   ok(nm + ' L02: the note is asked inside the summary', await p.locator('[data-pane=today] .tx-hero.is-done textarea').count() === 1);
   const prim = await p.evaluate(() => [...document.querySelectorAll('[data-pane=today] .btn-primary')].filter(e => e.getBoundingClientRect().height > 0).map(e => e.innerText.trim()));
   ok(nm + ' L02: one crimson action, the next step', prim.length === 1 && prim[0] === (nm === 'coached' ? 'Send to coach' : 'Done'), prim.join('|'));
@@ -155,9 +155,9 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
 // ---------- 4. next week follows what was logged (solo, a program with loads) ----------
 {
   const p = await page('athlete.html?demo=1&solo=1');
-  // Week 3: Bench and Deadlift days already done at their targets; Squat Day is today's.
-  await p.evaluate(() => { Store.update(s => { const pr = s.programs.find(x => x.athleteId === user.id); const w = pr.weeks.find(x => x.number === 3); w.days.filter(d => d.name !== 'Squat Day').forEach(d => d.exercises.forEach(e => e.sets.forEach(st => { st.completed = true; st.actualRpe = st.rpe || 7; st.completedAt = _addDaysISO(todayISO(), -1); }))); }); renderToday(); });
-  const w4before = await p.evaluate(() => { const w = getProgram().weeks.find(x => x.number === 4); return w.days.flatMap(d => d.exercises.filter(e => e.lift === 'squat' && (e.variant || 'Competition') === 'Competition').flatMap(e => e.sets.map(s => s.weight))); });
+  // This week: every day but the first already done at its target; the first (the shelf's Squat) is today's.
+  await p.evaluate(() => { Store.update(s => { const pr = s.programs.find(x => x.athleteId === user.id); const w = pr.weeks.find(x => String(x.id) === String(getCurrentDay().week.id)); w.days.filter((d, di) => di > 0).forEach(d => d.exercises.forEach(e => e.sets.forEach(st => { st.completed = true; st.actualRpe = st.rpe || 7; st.completedAt = _addDaysISO(todayISO(), -1); }))); }); renderToday(); });
+  const w4before = await p.evaluate(() => { const w = getProgram().weeks.find(x => x.number === getCurrentDay().week.number + 1); return w.days.flatMap(d => d.exercises.filter(e => e.lift === 'squat' && (e.variant || 'Competition') === 'Competition').flatMap(e => e.sets.map(s => s.weight))); });
   // Every squat set at its target or under: rate each a point under.
   await logAll(p, 6);
   // The set that ended the session had no question left to ask it on the card: the summary's quiet "Rate it".
@@ -176,11 +176,11 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
     await tap(p, '[data-pane=today] .tx-done-nw-go', 'Review next week', 900);
     await shot(p, 'next-week-sheet');
     await tap(p, '.ui-sheet-veil .btn-primary', 'Apply to next week', 900);
-    const w4after = await p.evaluate(() => { const w = getProgram().weeks.find(x => x.number === 4); return w.days.flatMap(d => d.exercises.filter(e => e.lift === 'squat' && (e.variant || 'Competition') === 'Competition').flatMap(e => e.sets.map(s => s.weight))); });
+    const w4after = await p.evaluate(() => { const w = getProgram().weeks.find(x => x.number === getCurrentDay().week.number + 1); return w.days.flatMap(d => d.exercises.filter(e => e.lift === 'squat' && (e.variant || 'Competition') === 'Competition').flatMap(e => e.sets.map(s => s.weight))); });
     ok('next week: applied, every loaded squat set +2.5', w4after.every((v, i) => !(w4before[i] > 0) || Math.abs(v - w4before[i] - 2.5) < 0.01) && w4after.some((v, i) => v !== w4before[i]), w4before.join() + ' -> ' + w4after.join());
     ok('next week: asked once (gone from the summary)', (await p.locator('[data-pane=today] .tx-done-nw').count()) === 0);
     await tap(p, '.toast .ta-btn', 'Undo', 700);
-    const w4undo = await p.evaluate(() => { const w = getProgram().weeks.find(x => x.number === 4); return w.days.flatMap(d => d.exercises.filter(e => e.lift === 'squat' && (e.variant || 'Competition') === 'Competition').flatMap(e => e.sets.map(s => s.weight))); });
+    const w4undo = await p.evaluate(() => { const w = getProgram().weeks.find(x => x.number === getCurrentDay().week.number + 1); return w.days.flatMap(d => d.exercises.filter(e => e.lift === 'squat' && (e.variant || 'Competition') === 'Competition').flatMap(e => e.sets.map(s => s.weight))); });
     ok('next week: Undo puts the loads back', w4undo.join() === w4before.join(), w4undo.join());
   }
   ok('next week: no page errors', !p.errs.length, p.errs.join(' | '));
@@ -191,7 +191,7 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
 {
   const p = await page('athlete.html?demo=1&solo=1');
   const eb = await p.locator('#todayEyebrow').innerText();
-  ok('Goal-gradient: Train\'s header says Week 3 of 4', /Week 3 of 4/.test(eb), eb);
+  ok('Goal-gradient: Train\'s header says the week of its program', /Week \d of \d+/.test(eb), eb);
   const lab = await p.locator('[data-pane=today] .tx-sets-done').first().innerText();
   ok('Goal-gradient: the session counts its sets', /^0 of \d+ sets$/.test(lab), lab);
   await p.evaluate(EMPTY);

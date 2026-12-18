@@ -78,6 +78,16 @@ test('repMaxToE1rm: a single is the max; a 3RM and 5RM read up (app.js calcE1RM 
   assert.equal(S.repMaxToE1rm(100, 20), S.repMaxToE1rm(100, 10));
   assert.equal(S.repMaxToE1rm(0, 5), 0);
 });
+test('P3-15 bestSetToE1rm: a best set read at how hard it was; all-out is the rep max; never above the formula', () => {
+  assert.equal(S.bestSetToE1rm(140, 5, 10), S.repMaxToE1rm(140, 5), 'all-out = the rep max');
+  assert.equal(S.bestSetToE1rm(140, 5), S.repMaxToE1rm(140, 5), 'no answer = all-out (the safe reading)');
+  assert.equal(Math.round(S.bestSetToE1rm(100, 5, 8) * 10) / 10, 125.0, '100 x 5 @ 8 = 125, as the glossary says');
+  assert.equal(Math.round(S.bestSetToE1rm(100, 3, 9) * 10) / 10, Math.round(100 / (1 - 3 * 0.0333) * 10) / 10, 'a triple with one left');
+  assert.ok(S.bestSetToE1rm(140, 5, 8) > S.bestSetToE1rm(140, 5, 10), 'reps left read higher');
+  assert.equal(S.bestSetToE1rm(140, 1, 10), 140);
+  assert.equal(S.bestSetToE1rm(140, 5, 4), S.bestSetToE1rm(140, 5, 6), 'under 6 counts as 6');
+  assert.equal(S.bestSetToE1rm(0, 5, 8), 0);
+});
 test('checkSetupLifts: all three, in order, each named when wrong', () => {
   assert.deepEqual(S.checkSetupLifts({ squat: 140, bench: 0, deadlift: 180 }, 1), { ok: false, lift: 'bench', why: 'missing' });
   assert.deepEqual(S.checkSetupLifts({ squat: 0, bench: 0, deadlift: 0 }, 1), { ok: false, lift: 'squat', why: 'missing' });
