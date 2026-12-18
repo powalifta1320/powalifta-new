@@ -444,7 +444,7 @@
           // the title row: the lift's name in its ink and the variant as a tag ("Squat" · "Paused"); an accessory by its own name
           name: main ? (typeof LIFT_LABELS !== 'undefined' && LIFT_LABELS[ex.lift]) || ex.lift : titleOf(wx), tag: vr ? vr.split(' ').map(function (w, k) { return /^[A-Z]{2,}$/.test(w) || !k ? w : w.toLowerCase(); }).join(' ') : '',
           maxKg: main && !env.team && env.maxKg ? Number(env.maxKg(ex.lift)) || 0 : 0,
-          lift: ex.lift, main: main, accMode: env.team && !main && typeof teamAccMode === 'function' ? teamAccMode(ex) : null, note: ex.note || '', athleteNote: env.team ? '' : (ex.athleteNote || ''), lock: !env.team && (!!sw || anyDone), swapped: !!sw,
+          lift: ex.lift, variant: wx.variant || 'Competition', main: main, accMode: env.team && !main && typeof teamAccMode === 'function' ? teamAccMode(ex) : null, note: ex.note || '', athleteNote: env.team ? '' : (ex.athleteNote || ''), lock: !env.team && (!!sw || anyDone), swapped: !!sw,
           swap: sw ? (anyDone && typeof variantName === 'function' ? 'Lifted as ' + variantName(ex.lift, sw.to) : (typeof swapLine === 'function' ? swapLine(ex) : 'Swapped')) : '',
           extras: env.team ? 0 : L.extras, lines: [] };
         L.lines.forEach(function (ln, li) {
@@ -538,13 +538,20 @@
         }
       }
       var same = Object.keys(patch).every(function (k) { var a = patch[k], b = g[k]; return (a == null || a === 0) && (b == null || b === 0 || b === '') ? true : Number(a) === Number(b); });
-      return same ? { none: true } : { t: 'patch', patch: patch };
+      if (same) return { none: true };
+      // A load typed over a % (P3 review #13): the % gives way to the kg, the effort (@7) stays, and the cell says so.
+      var hadPct = g.pct != null && g.pct !== '' && Number(g.pct) > 0;
+      return { t: 'patch', patch: patch, dropped: hadPct && L.kind === 'kg' ? num(g.pct) + (Number(g.pctHi) > Number(g.pct) ? '-' + num(g.pctHi) : '') + '%' : null };
     }
     if (col === 'e') {
       var E = parseEffortCell(t, !!g.rir);
       if (!E) return { error: 'Effort: @8, @7-8 or 2 RIR' };
       if (Number(E.rpe) === Number(g.rpe) && (E.rpeHi == null ? g.rpeHi == null : Number(E.rpeHi) === Number(g.rpeHi)) && !!E.rir === !!g.rir && !(E.rpe == null && g.rpe != null)) return { none: true };
-      return { t: 'patch', patch: E };
+      // A written load moves with its effort (P3 review #13: 160 for 5 @7.5 stayed 160 at 4 RIR): the kg scales by
+      // what the RPE chart asks of those reps (rpeLoadPct), on the lifter's plates, and the cell says so. A % line
+      // keeps its % (its kg comes from the max).
+      var moved = effortLoad(g, E, ctx);
+      return moved ? { t: 'patch', patch: Object.assign({}, E, moved.patch), moved: moved } : { t: 'patch', patch: E };
     }
     if (col === 'f') {
       var P = fieldsPatch(g, t, ctx);
@@ -553,6 +560,19 @@
       return t === cur ? { none: true } : { t: 'fields', patch: P };
     }
     return { error: 'That cell can’t be changed here' };
+  }
+  // A written kg on a line whose effort changes, scaled to the new effort. → { patch: { weight, weightHi? }, from, to } | null
+  function effortLoad(g, E, ctx) {
+    var w0 = num(g.weight), reps = num(g.reps);
+    var top = function (lo, hi) { return num(hi) != null && num(hi) > num(lo) ? num(hi) : num(lo); };
+    var r0 = top(g.rpe, g.rpeHi), r1 = top(E.rpe, E.rpeHi);
+    if (!(w0 > 0) || !(reps > 0) || r0 == null || r1 == null || r0 === r1 || (g.pct != null && g.pct !== '' && Number(g.pct) > 0) || typeof rpeLoadPct !== 'function') return null;
+    var step = typeof loadStepKg === 'function' ? loadStepKg(ctx && ctx.unit === 'lbs' ? 'lbs' : 'kg') : 2.5;
+    var f = rpeLoadPct(reps, r1) / rpeLoadPct(reps, r0);
+    var at = function (kg) { return Math.round(Math.round(kg * f / step) * step * 100) / 100; };
+    var patch = { weight: at(w0) };
+    if (num(g.weightHi) > w0) patch.weightHi = at(num(g.weightHi));
+    return patch.weight === w0 ? null : { patch: patch, from: w0, to: patch.weight };
   }
   // The week sheet's "RPE or %" cell (9 Dec, the spec): "@8", "7-8", "2 RIR", "75%", "70-75% @7". A % is the line's load
   // (its kg from the max, as the Load cell takes a %); the rest is its effort. A line that had a % and is typed without
@@ -567,7 +587,9 @@
     var ep = planCell(line, 'e', rest, ctx);
     if (ep.error) return { error: 'RPE or %: 8, 2 RIR, 75% or 70-75% @7' };
     if (lp.none && ep.none) return { none: true };
-    return { t: 'patch', patch: Object.assign({}, lp.none ? {} : lp.patch, ep.none ? {} : ep.patch) };
+    var epPatch = ep.none ? {} : Object.assign({}, ep.patch);
+    if (m && ep.moved) { delete epPatch.weight; delete epPatch.weightHi; }
+    return { t: 'patch', patch: Object.assign({}, lp.none ? {} : lp.patch, epPatch), moved: m ? null : ep.moved || null, dropped: lp.dropped || null };
   }
   // ↑ / ↓ in that cell: a % by 2.5, else the effort by half a step.
   function stepEffort(text, dir, o) {
@@ -1385,21 +1407,23 @@
   // The maxes % loads and the estimates come from, a lift dot beside each; a click opens them.
   function maxesEl(prog, aid) {
     var b = E('button', { type: 'button', class: 'dp-maxes' });
-    var said = [], est = false, cols = [];
+    var said = [], srcs = [], cols = [];
     MAIN.forEach(function (L) {
-      var v = typeof programMaxKg === 'function' ? programMaxKg(prog, aid, L) : 0;
+      // The working max (app.js workingMax), the same number the lifter page and the meet planner show.
+      var w = typeof workingMax === 'function' ? workingMax(aid, L, { prog: prog }) : { kg: programMaxKg(prog, aid, L), source: 'block', short: 'block max', label: 'from the block' };
+      var v = w.kg;
       if (!(v > 0)) return;
-      if (!(prog.maxes && Number(prog.maxes[L]) > 0)) est = true;
+      if (srcs.indexOf(w.short) < 0) srcs.push(w.short);
       var t = String(Math.round(typeof kgToDisplay === 'function' ? kgToDisplay(v) : v));
       var nm = (typeof LIFT_LABELS !== 'undefined' && LIFT_LABELS[L]) || L;
-      said.push(nm + ' ' + t);
-      // the spec's maxes: the lift's name in its colour over the number
-      cols.push(E('span', { class: 'dp-max lift-' + L }, E('span', { class: 'dp-max-l' }, E('span', { class: 'dp-max-full' }, nm), E('span', { class: 'dp-max-s', 'aria-hidden': 'true' }, nm.charAt(0))), E('b', { class: 'dp-max-v' }, t)));
+      said.push(nm + ' ' + t + ' (' + w.short + ')');
+      // the spec's maxes: the lift's name in its colour over the number; where it comes from on hover
+      cols.push(E('span', { class: 'dp-max lift-' + L, title: nm + ' ' + t + ' ' + unitTag() + ', ' + w.label }, E('span', { class: 'dp-max-l' }, E('span', { class: 'dp-max-full' }, nm), E('span', { class: 'dp-max-s', 'aria-hidden': 'true' }, nm.charAt(0))), E('b', { class: 'dp-max-v' }, t)));
     });
-    if (said.length) { b.appendChild(E('span', { class: 'dp-max-u' }, 'Maxes, ' + unitTag(), est ? E('span', { class: 'dp-max-est' }, 'from their e1RM') : null)); cols.forEach(function (c) { b.appendChild(c); }); }
+    if (said.length) { b.appendChild(E('span', { class: 'dp-max-u' }, 'Maxes, ' + unitTag(), E('span', { class: 'dp-max-est' }, srcs.join(' · ')))); cols.forEach(function (c) { b.appendChild(c); }); }
     else b.appendChild(E('span', { class: 'dp-max-none' }, 'Set maxes for % sets'));
     b.setAttribute('aria-label', said.length ? 'Maxes: ' + said.join(', ') + ' ' + unitTag() + '. Change them' : 'Set maxes for % sets');
-    tip(b, 'The maxes % loads and the estimates work from' + (est ? '. A lift with none set uses their best e1RM' : '') + '. Click to change them');
+    tip(b, 'The maxes % loads and the estimates work from: ' + said.join(', ') + '. Click to change them');
     hold(b);
     b.addEventListener('click', function () { if (commitOpen() && typeof openMaxesSheet === 'function') openMaxesSheet(prog.id, aid); });
     return b;
@@ -2134,6 +2158,14 @@
     return out;
   }
   // The RPE or % cell: the line's % (its load) and its effort, "75% @7", "@8", "2 RIR".
+  // A % and an RPE on one line more than 1 RPE apart on the app's chart (app.js pctRpeMismatch): the cell says so.
+  function mismatchOf(ln, x) {
+    var g = (ln && ln.g) || {};
+    if (!ln || !ln.load || ln.load.kind !== 'pct' || typeof pctRpeMismatch !== 'function') return null;
+    // A variant's % is of the competition max: a harder variant (paused, tempo) asks more of it (app.js multiplierFor).
+    var mult = x && isMain(x.lift) && typeof multiplierFor === 'function' ? Number(multiplierFor(x.lift, x.variant || 'Competition')) || 1 : 1;
+    return pctRpeMismatch(g.reps, num(g.pct) * mult, g.rpe, g.rpeHi);
+  }
   function effortView(ln, env) {
     var pct = ln.load.kind === 'pct' ? rangeText(num(ln.g.pct), ln.g.pctHi, n2) + '%' : '';
     var pEdit = ln.load.kind === 'pct' ? rangeText(num(ln.g.pct), ln.g.pctHi, n2, '-') + '%' : '';
@@ -2159,7 +2191,9 @@
     var ce = cellIn('e', ev.rest, Object.assign(base('e', 'RPE or %'), { edit: ev.edit, ph: ln.lock ? '' : 'RPE' }));
     if (topRpe(ln.g) != null) ce.classList.add('has-rc');
     ec.appendChild(ce);
-    if (!ln.lock) tip(ec, 'RPE like 8 or 7-8, reps in reserve like 2 RIR, or a % of the max like 75% (the load fills from the max). ⌥↑ ↓ move it a step');
+    var mm = mismatchOf(ln, x);
+    if (mm) { ec.classList.add('is-mismatch'); ce.setAttribute('aria-description', mm.text); tip(ec, mm.text + '. Change one of them, or keep both'); }
+    else if (!ln.lock) tip(ec, 'RPE like 8 or 7-8, reps in reserve like 2 RIR, or a % of the max like 75% (the load fills from the max). ⌥↑ ↓ move it a step');
     row.appendChild(ec);
     wire(ce, ln);
     // A team's accessory has no one weight for everyone: the coach sets each lifter's in "Each lifter's loads"
@@ -2598,6 +2632,16 @@
       e.preventDefault();
       wkPaste(t, tx);
     });
+    // A cell entered by a click has its value selected, so typing replaces it (P3 review #8: "90" typed into 82.5 made 9082.5);
+    // a second click inside a cell already being edited places the caret as usual.
+    root.addEventListener('mousedown', function (e) {
+      var t = e.target.closest && e.target.closest('input.dp-cell');
+      if (t && document.activeElement !== t && !e.shiftKey && !t.readOnly) t._selNext = true;
+    }, true);
+    root.addEventListener('mouseup', function (e) {
+      var t = e.target.closest && e.target.closest('input.dp-cell');
+      if (t && t._selNext) { t._selNext = false; e.preventDefault(); try { t.select(); } catch (er) {} }
+    });
     root.addEventListener('mousedown', function (e) {
       var t = e.target.closest && e.target.closest('input.dp-cell');
       if (!t || t.closest('.dp.is-team')) return;
@@ -2625,7 +2669,7 @@
       try { return commitNow(why, want); } finally { inp._committing = false; }
     };
     var commitNow = function (why, want) {
-      var op;
+      var op, plan = null, ctx2 = null;
       if (col === 'w') {
         var prog = progOf(aid), ex = prog && prog.weeks[wi] && prog.weeks[wi].days[d.idx] && prog.weeks[wi].days[d.idx].exercises[x.idx];
         if (!ex) return true;
@@ -2635,15 +2679,32 @@
         op = { t: 'sets', wi: wi, di: d.idx, ei: x.idx, exId: x.key, sets: parsed, label: x.title + ', week ' + d.weekN };
       } else {
         var prog2 = progOf(aid);
-        var ctx2 = { unit: unitTag(), toKg: function (v) { return displayToKg(v); }, maxKg: isMain(x.lift) ? programMaxKg(prog2, aid, x.lift) : 0, main: isMain(x.lift), cols: programSetFields(prog2).cols };
-        var plan = col === 'e' ? planEffort(ln, inp.value, ctx2) : planCell(ln, col, inp.value, ctx2);
+        ctx2 = { unit: unitTag(), toKg: function (v) { return displayToKg(v); }, maxKg: isMain(x.lift) ? programMaxKg(prog2, aid, x.lift) : 0, main: isMain(x.lift), cols: programSetFields(prog2).cols };
+        plan = col === 'e' ? planEffort(ln, inp.value, ctx2) : planCell(ln, col, inp.value, ctx2);
         if (plan.error) { bad(inp, plan.error); return false; }
         if (plan.none) { inp.classList.remove('is-bad'); focusVal = inp.value; return true; }
         op = { t: plan.t, wi: wi, di: d.idx, ei: x.idx, exId: x.key, start: ln.start, sid: ln.sid, patch: plan.patch, to: plan.to, label: x.title + ', week ' + d.weekN };
+        // A load over what that lift could plausibly be (loadSanity): ask "Did you mean …?" before it saves.
+        if (col === 'l' && plan.patch && num(plan.patch.weight) > 0 && typeof loadSanity === 'function') {
+          var chk = loadSanity({ kg: num(plan.patch.weight), main: isMain(x.lift), maxKg: ctx2.maxKg, prevKg: num(ln.g && ln.g.weight), typed: inp.value, unit: unitTag() });
+          if (chk) {
+            var back = focusVal, sop = op;
+            inp.value = back; unbad(inp);
+            askLoadSanity(chk, unitTag()).then(function (kg) {
+              if (kg == null) return;
+              var f = kg / num(sop.patch.weight);
+              sop.patch = Object.assign({}, sop.patch, { weight: kg }, num(sop.patch.weightHi) > 0 ? { weightHi: Math.round(num(sop.patch.weightHi) * f / 2.5) * 2.5 } : {});
+              run(sop, { scope: 'ex', ex: x.key });
+            });
+            return true;
+          }
+        }
       }
       unbad(inp);
       focusVal = inp.value;
       var r = run(op, { scope: col === 'w' ? 'all' : 'ex', ex: x.key, want: want });
+      if (r && r.ok && plan && plan.moved) say('Load ' + showKg(plan.moved.from) + ' → ' + showKg(plan.moved.to) + ' ' + unitTag() + ' for the new effort. ⌘Z undoes it');
+      else if (r && r.ok && plan && plan.dropped) say(plan.dropped + ' gave way to the load you typed. ⌘Z brings it back');
       return !!(r && r.ok);
     };
     inp._commit = commit;
@@ -3171,7 +3232,8 @@
     put('r', cellIn('r', ln.reps, base('r', 'reps')));
     var ev = effortView(ln, env);
     var ce = cellIn('e', ev.rest, Object.assign(base('e', 'RPE or %'), { edit: ev.edit, ph: '' }));
-    put('e', ce);
+    var mmB = mismatchOf(ln, x), etd = put('e', ce, mmB ? ' is-mismatch' : '');
+    if (mmB) { ce.setAttribute('aria-description', mmB.text); tip(etd, mmB.text + '. Change one of them, or keep both'); }
     var lv = loadView(ln.load, ln.g, env);
     var cl = cellIn('l', lv.rest, Object.assign(base('l', 'load'), { edit: lv.edit, ph: lv.ph, cls: ln.load.kind === 'pct' ? ' is-pct' : lv.est ? ' is-est' : '' }));
     var ltd = put('l', cl, lv.warn ? ' is-warn' : '');
@@ -3376,9 +3438,17 @@
     };
     btn('Fill right', mac() ? '⌘R' : 'Ctrl R', 'Copies the picked cells into the weeks after', function () { bsFill('same'); });
     var pg = btn('Progress', '', 'A step heavier each week, or a deload', function (b) {
-      dkPopMenu(b, [{ label: 'A step a week, each cell its own way', hint: 'Load +2.5, % +2.5, RPE +0.5', run: function () { bsFill('each'); } }, '-'].concat(bgSteps().map(function (k) { return { label: k[1], run: function () { bsFill(k[0]); } }; })).concat(['-', { label: 'Deload the picked cells', hint: '60% of the sets, 10% lighter, 1.5 RPE easier', run: function () { bsDeload(); } }]));
+      // The whole week a step on into the next, in one go (P3 review #14), whether or not a cell is picked; the
+      // picked cells' own steps under it.
+      var pr0 = progOf(S.aid), fw = pr0 ? fwdWeek(pr0) : 0, picked = !!(S.bsLast && wkByKey(S.bsLast));
+      var whole = { label: 'Copy week ' + (pr0 ? wn(pr0, fw) : '') + ' forward, progressed', hint: 'Into week ' + (pr0 ? wn(pr0, fw) + 1 : '') + ': load +2.5, % +2.5, RPE +0.5', run: function () { copyWeekForward(S.aid, fw); } };
+      var items = [whole];
+      if (picked) items = items.concat(['-', { label: 'A step a week, each cell its own way', hint: 'Load +2.5, % +2.5, RPE +0.5', run: function () { bsFill('each'); } }, '-'].concat(bgSteps().map(function (k) { return { label: k[1], run: function () { bsFill(k[0]); } }; })).concat(['-', { label: 'Deload the picked cells', hint: '60% of the sets, 10% lighter, 1.5 RPE easier', run: function () { bsDeload(); } }]));
+      else items.push({ node: E('div', { class: 'dk-menu-title', role: 'presentation' }, 'Pick cells (Shift picks a range) to step only those, or to deload') });
+      dkPopMenu(b, items);
     });
     pg.classList.add('has-menu');
+    pg.classList.remove('needs-pick');
     pg._tipOn = 'A step heavier each week, or a deload';
     btn('Clear', '⌫', 'Clears the picked cells (lifted sets stay)', function () { var g = wkGrid(), R = wkRange(g) || bsOneRange(g); if (R) wkClear(g, R); });
     // undo and redo, as the Week has them (the same tools, in the same order and form, in both views)
@@ -3723,6 +3793,27 @@
     afterEdit({ scope: 'all' });
     if (S.view === 'progress') setTimeout(function () { bsShowWeek(at, true); }, 0);   // the week just added, in view, ready to change
     say('Week ' + wn(progOf(aid), at) + ' added' + (write ? ' from week ' + wn(progOf(aid), at - 1) : '') + '. ' + undoKey() + ' undoes it');
+  }
+  // The week "Copy forward" starts from: the picked cell's week, else the week on now.
+  function fwdWeek(prog) {
+    var c = S.bsLast && wkByKey(S.bsLast);
+    var w = c ? Number(c.getAttribute('data-wk')) : curWeek(prog);
+    return w >= 0 && w < prog.weeks.length ? w : 0;
+  }
+  // Week wi copied into the week after it, every exercise a step on its own way (desk.js dkPbStep 'each': a load
+  // +2.5, a % +2.5, an RPE +0.5), a week added when it is the last. Lifted sets in the next week stay.
+  function copyWeekForward(aid, wi) {
+    var prog = progOf(aid);
+    if (!prog || !commitOpen() || typeof dkPbProgress !== 'function') return;
+    if (!weekSets(prog.weeks[wi]).length) { say('Week ' + wn(prog, wi) + ' has nothing written to copy forward'); return; }
+    if (wi >= prog.weeks.length - 1) {
+      dkPbRemember(prog, 'Add a week');
+      Store.update(function (s) { var p = s.programs.find(function (x) { return x.id === prog.id; }); if (p) appendWeeks(p.weeks, 1); });
+      persistProgram(prog.id);
+    }
+    dkPbProgress(aid, wi, null, 'each', { weeks: [wi + 1] });
+    afterEdit({ scope: 'all' });
+    if (S.view === 'progress') setTimeout(function () { bsShowWeek(wi + 1, true); }, 0);
   }
   function copyLastWeek(aid, wi) {
     var prog = progOf(aid);
@@ -4842,7 +4933,7 @@
     ht.appendChild(sumEl);
     hd.appendChild(ht);
     var acts = E('div', { class: 'dk-ehead-acts' });
-    var imp = dkBtn('Import…', { cls: 'is-quiet po-imp', onClick: function () { if (typeof openSheetImport === 'function') openSheetImport(null); } });
+    var imp = dkBtn('Import…', { cls: 'is-quiet po-imp', title: 'Import a program: Google Sheets or Excel (paste the cells), a photo, a PDF or a file', onClick: function () { if (typeof openSheetImport === 'function') openSheetImport(null); } });
     tip(imp, 'Bring a program in: a photo, a screenshot, a spreadsheet or a Google Sheets link');
     acts.appendChild(imp);
     var nb = dkBtn('New program', { primary: true, cls: 'po-new', onClick: function () { newProgram(nb); } });
@@ -5070,13 +5161,21 @@
     inp.value = cur > 0 ? String(unitLb ? Math.round(cur / KG_PER_LB * 10) / 10 : n2(cur)) : '';
     var v = btn.querySelector('.dp-mem-v');
     v.replaceWith(inp);
+    if (typeof selectOnEntry === 'function') selectOnEntry(inp);
     inp.focus(); inp.select();
     var done = false;
     var finish = function (save) {
       if (done) return;
       done = true;
       var x = parseFloat(String(inp.value).replace(',', '.'));
-      if (save && x > 0) { var kg = unitLb ? x * KG_PER_LB : x; if (Math.abs(kg - cur) >= 0.01 && typeof dsSetMemberLoad === 'function') { dsSetMemberLoad(T, mb, W, wi, col, c, kg); return; } }
+      if (save && x > 0) {
+        var kg = unitLb ? x * KG_PER_LB : x;
+        if (Math.abs(kg - cur) >= 0.01 && typeof dsSetMemberLoad === 'function') {
+          var guard = typeof dsGuardLoad === 'function' ? dsGuardLoad(mb, col, kg, inp.value, cur) : Promise.resolve(kg);
+          guard.then(function (k) { if (k != null) dsSetMemberLoad(T, mb, W, wi, col, c, k); else if (typeof dsRenderTeams === 'function') dsRenderTeams(); });
+          return;
+        }
+      }
       if (typeof dsRenderTeams === 'function') dsRenderTeams();
     };
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); } });

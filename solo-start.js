@@ -93,6 +93,15 @@
     if (r === 1) return w;
     return w / (1 - (r - 1) * 0.0333);
   }
+  // P3-15: a best recent set with how hard it was (RPE 10 = all-out, the rep max above; 9 = one rep left), read as
+  // an estimated max by the app's formula (calcE1RM's: reps + reps left, capped at 10; RPE under 6 counts as 6).
+  function bestSetToE1rm(weight, reps, rpe) {
+    var w = Number(weight), r = Math.max(1, Math.min(10, Math.round(Number(reps) || 1)));
+    var e = Number(rpe); if (!(e >= 1 && e <= 10)) e = 10; e = Math.max(6, e);
+    if (!(w > 0)) return 0;
+    var adj = Math.min(10, (r - 1) + (10 - e));
+    return adj <= 0 ? w : w / (1 - adj * 0.0333);
+  }
   // Kilos nobody has lifted raw (the world records sit near 500 / 355 / 500) and less than an empty bar.
   var LIMITS_KG = { squat: [20, 520], bench: [20, 400], deadlift: [20, 520] };
   // The first-run numbers, in kg, for a rep max of `reps`. → { ok: true, e1rms } or
@@ -204,7 +213,7 @@
 
   var api = {
     mondayIso: mondayIso, isEmptyProgram: isEmptyProgram, isLogProgram: isLogProgram, logDayFor: logDayFor, logDayName: logDayName,
-    addLogSession: addLogSession, repMaxToE1rm: repMaxToE1rm, LIMITS_KG: LIMITS_KG, checkSetupLifts: checkSetupLifts,
+    addLogSession: addLogSession, repMaxToE1rm: repMaxToE1rm, bestSetToE1rm: bestSetToE1rm, LIMITS_KG: LIMITS_KG, checkSetupLifts: checkSetupLifts,
     previewSummary: previewSummary, weekOutline: weekOutline, exerciseChoices: exerciseChoices, filterChoices: filterChoices, seedSets: seedSets
   };
   root.SoloStart = api;

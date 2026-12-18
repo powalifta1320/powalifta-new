@@ -475,13 +475,14 @@ function dsChipEdit(team, mb, W, wi, col, c, chip) {
   v.replaceWith(inp);
   chip.classList.add('is-editing');
   inp.addEventListener('click', function (e) { e.stopPropagation(); });
+  if (typeof selectOnEntry === 'function') selectOnEntry(inp);
   inp.focus(); inp.select();
   var done = false;
   var finish = function (save) {
     if (done) return;
     done = true;
     var x = parseFloat(String(inp.value).replace(',', '.'));
-    if (save && x > 0) { var kg = unitLb ? x * KG_PER_LB : x; if (Math.abs(kg - cur) >= 0.01) { dsSetMemberLoad(team, mb, W, wi, col, c, kg); return; } }
+    if (save && x > 0) { var kg = unitLb ? x * KG_PER_LB : x; if (Math.abs(kg - cur) >= 0.01) { dsGuardLoad(mb, col, kg, inp.value, cur).then(function (k) { if (k != null) dsSetMemberLoad(team, mb, W, wi, col, c, k); else dsRenderTeams(); }); return; } }
     dsRenderTeams();
   };
   inp.addEventListener('keydown', function (e) {
@@ -684,6 +685,13 @@ function dsProgressMaster(team, wi, kind) {
     if (!n) { toast('Week ' + (W.number || wi + 1) + ' has no ' + (kind === 'pct' ? '% sets' : 'RPE-only sets') + ' on the main lifts'); return false; }
     return n;
   }, function (n) { toast('Week ' + (W.number || wi + 1) + ': ' + n + (n === 1 ? ' set' : ' sets') + ' a step on. Push when it reads right'); dsRenderTeams(); });
+}
+// A lifter's load typed by hand, checked first (app.js loadSanity: over 500 kg, or 1.6 × their max on a main lift, asks
+// "Did you mean …?"). → Promise<kg to save | null>
+function dsGuardLoad(mb, col, kg, typed, cur) {
+  var main = MAIN_LIFTS.indexOf(col && col.lift) >= 0 && col.kind !== 'acc';
+  var chk = typeof loadSanity === 'function' ? loadSanity({ kg: kg, main: main, maxKg: main ? teamMaxKg(mb.maxes, col.lift) : 0, prevKg: cur, typed: typed, unit: mb.unit }) : null;
+  return chk && typeof askLoadSanity === 'function' ? askLoadSanity(chk, mb.unit) : Promise.resolve(kg);
 }
 // One lifter's load for a team exercise, set by hand (the Teams page's load chips and the program editor's lifter
 // rows call it): their copy of that exercise is theirs from now on (ovr: the next push asks), sets they lifted stay,
@@ -1447,6 +1455,8 @@ function dsPlanMeet(aid, opts) {
   var cls = el('input', { type: 'text', class: 'ds-in', maxlength: '12', placeholder: '74 kg', list: 'dsClasses', 'aria-label': 'Weight class' });
   var classes = [];
   try { ['male', 'female'].forEach(function (sx) { var l = IPF_CLASSES[sx] || []; l.forEach(function (c) { var t = c + ' kg'; if (classes.indexOf(t) < 0) classes.push(t); }); if (l.length) { var sh = l[l.length - 1] + '+ kg'; if (classes.indexOf(sh) < 0) classes.push(sh); } }); } catch (e) {}
+  // The sub-junior and junior classes (43 kg women, 53 kg men: IPF_YOUTH_CLASS), named so they're not picked for an open lifter.
+  try { [IPF_YOUTH_CLASS.female, IPF_YOUTH_CLASS.male].forEach(function (c) { classes.unshift(c + ' kg'); }); } catch (e) {}
   // One class only makes sense for one lifter: with several, each keeps the class on their profile.
   if (!many) form.appendChild(el('label', { class: 'ds-field' }, el('span', {}, 'Weight class'), cls, dl('dsClasses', classes)));
   box.appendChild(form);

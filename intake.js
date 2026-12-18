@@ -140,6 +140,8 @@
           var sex = (u.sex === 'female' || u.sex === 'male') ? u.sex : null;
           var classes = typeof IPF_CLASSES !== 'undefined' ? (sex ? IPF_CLASSES[sex] : IPF_CLASSES.male) : [59, 66, 74, 83, 93, 105, 120];
           var cl = classes.map(function (c) { return [c + '', c + ' kg']; }).concat([[classes[classes.length - 1] + '+', classes[classes.length - 1] + '+ kg'], ['unsure', 'Not sure']]);
+          // The sub-junior and junior class (IPF: 43 kg women, 53 kg men), said as such, first.
+          if (typeof IPF_YOUTH_CLASS !== 'undefined') (sex ? [IPF_YOUTH_CLASS[sex]] : [IPF_YOUTH_CLASS.male]).forEach(function (c) { cl.unshift([c + '', c + ' kg (sub-junior, junior)']); });
           body.appendChild(label('Weight class', sex ? null : 'IPF classes'));
           body.appendChild(chips(cl, function (v) { return a.weightClass === v; }, function (v) { a.weightClass = a.weightClass === v ? '' : v; save(); }));
           body.appendChild(label('Federation'));

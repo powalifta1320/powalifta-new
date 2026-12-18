@@ -389,7 +389,10 @@
     });
     members.push(mine);
     return {
-      club: { id: 'demo-club', name: 'Iron Temple Barbell', city: 'Leeds', description: 'Thursday heavy night. Chalk is free.',
+      // P3-12: training alone (?solo=1) the club is labelled a sample: a solo lifter's first day has no club.
+      club: { id: 'demo-club', name: 'Iron Temple Barbell', city: 'Leeds', description: /[?&]solo=1/.test(location.search)
+          ? 'A sample club, to show the Club tab. Training alone you start with none: find one, or join with a code.'
+          : 'Thursday heavy night. Chalk is free.',
         code: 'IRNTMP', visibility: 'public', ownerId: 'demo-m1', memberCount: members.length },
       role: 'member', members
     };
@@ -399,12 +402,20 @@
     const ago = (min) => new Date(Date.now() - min * 60000).toISOString();
     const P = (i, name, mins, f) => Object.assign({ id: 'demo-p' + i, clubId: 'demo-club', userId: 'demo-m' + i, displayName: name, createdAt: ago(mins) }, f);
     window._demoClubPosts = [
-      P(3, 'Nina Petrova', 38, { kind: 'pr', lift: 'deadlift', exercise: 'Competition Deadlift', weightKg: 175, reps: 2, rpe: 9, e1rmKg: 190.4, caption: 'Finally. Hips stayed down the whole way.' }),
-      P(1, 'Arjun Mehta', 140, { kind: 'set', lift: 'bench', exercise: 'Pause Bench', weightKg: 122.5, reps: 3, rpe: 8, e1rmKg: 150.2, caption: 'Long pause, still moving.' }),
+      P(3, 'Nina Petrova', 38, { kind: 'pr', lift: 'deadlift', exercise: 'Competition Deadlift', weightKg: 175, reps: 2, rpe: 9, caption: 'Finally. Hips stayed down the whole way.' }),
+      P(1, 'Arjun Mehta', 140, { kind: 'set', lift: 'bench', variant: 'Paused', exercise: 'Pause Bench', weightKg: 122.5, reps: 3, rpe: 8, caption: 'Long pause, still moving.' }),
       P(6, 'Anshul Date', 300, { kind: 'session', exercise: 'Squat day', setsCount: 17, tonnageKg: 9400, caption: 'Volume Thursday done. Legs gone.' }),
-      P(0, 'Sarah Kim', 1500, { kind: 'set', lift: 'squat', exercise: 'Competition Squat', weightKg: 130, reps: 4, rpe: 8.5, e1rmKg: 150.6, caption: '' }),
-      P(8, 'Kofi Mensah', 2900, { kind: 'pr', lift: 'squat', exercise: 'Competition Squat', weightKg: 260, reps: 1, rpe: 9.5, e1rmKg: 268.7, caption: 'Comp is in 5 weeks.' })
+      P(0, 'Sarah Kim', 1500, { kind: 'set', lift: 'squat', exercise: 'Competition Squat', weightKg: 130, reps: 4, rpe: 8.5, caption: '' }),
+      P(8, 'Kofi Mensah', 2900, { kind: 'pr', lift: 'squat', exercise: 'Competition Squat', weightKg: 260, reps: 1, rpe: 9.5, caption: 'Comp is in 5 weeks.' })
     ];
+    // P3-10: every demo e1RM from the app's own formula (a hard-coded 190 under 175 x 2 @ 9 read as a wrong app):
+    // calcCompE1RM, as a real post carries (the log's e1rmComp), else calcE1RM.
+    window._demoClubPosts.forEach(p => {
+      if (!(p.weightKg > 0 && p.reps > 0 && p.rpe > 0)) return;
+      const e = typeof calcCompE1RM === 'function' ? calcCompE1RM(p.weightKg, p.reps, p.rpe, p.lift, p.variant || 'Competition')
+        : typeof calcE1RM === 'function' ? calcE1RM(p.weightKg, p.reps, p.rpe) : 0;
+      if (e > 0) p.e1rmKg = Math.round(e * 10) / 10;
+    });
     return window._demoClubPosts;
   }
   function demoDirectory() {

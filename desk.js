@@ -4907,8 +4907,16 @@ function dkPbKinds() {
 // Base sets moved on k weeks (the fill the grid had, now behind "Progress the block").
 function dkPbStep(base, kind, k, maxKg) {
   var stepKg = getUnit() === 'lbs' ? 5 * KG_PER_LB : 2.5;
+  var kind0 = kind;
   return base.map(function (b) {
     var n = Object.assign({}, b, { id: uid('set'), completed: false, actualRpe: null, completedAt: null });
+    kind = kind0;
+    // 'each': every set its own way (P3 review #14, Copy week forward): a % +2.5, else a load +1 step, else an RPE +0.5.
+    if (kind === 'each') {
+      if (n.pct != null) kind = 'pct';
+      else if (n.weight > 0) kind = 'kg1';
+      else if (n.rpe != null) kind = 'rpe';
+    }
     if ((kind === 'kg1' || kind === 'kg2') && n.pct == null && n.weight > 0) {
       var add = k * stepKg * (kind === 'kg2' ? 2 : 1);
       n.weight = Math.round((n.weight + add) * 100) / 100;
@@ -4926,7 +4934,7 @@ function dkPbStep(base, kind, k, maxKg) {
   });
 }
 function _dkPbFits(base, kind) {
-  if (kind === 'same') return true;
+  if (kind === 'same' || kind === 'each') return true;
   if (kind === 'pct') return base.some(function (x) { return x.pct != null; });
   if (kind === 'rpe') return base.some(function (x) { return x.rpe != null; });
   return base.some(function (x) { return x.pct == null && x.weight > 0; });
@@ -6593,9 +6601,11 @@ function deskSeedDemo(store, h) {
         // Each lifter moves at their own rate (and bench slower), so no two trends read the same.
         // Kept believable (14 Dec): a trained lifter's total moves a few percent a block, not 15 to 17.
         var rate = [0.8, 0.7, 0.9, 0.5, 0.9, 0.9, 1.2][pi % 7] * [1, 0.6, 1.15][x[1]];
-        var top = base * 0.82 + (shape[Math.max(0, shape.length - (p.streak || weeks) + x[2])] || 0) * rate;
-        [[5, 7.5], [5, 8], [3, 8.5]].forEach(function (rr, si) {
-          var wgt = Math.round((top - si * 2.5) / 2.5) * 2.5;
+        var top = base * 0.87 + (shape[Math.max(0, shape.length - (p.streak || weeks) + x[2])] || 0) * rate;
+        // A top triple @8 at about 87% of the base, then two fives @7 at 88% of it (P3 review: the triple is the
+        // heaviest set, so the heavy sets, the e1RM and a meet's attempts agree).
+        [[3, 8, 1], [5, 7, 0.88], [5, 7, 0.88]].forEach(function (rr) {
+          var wgt = Math.round(top * rr[2] / 2.5) * 2.5;
           S.workoutLogs.push({ id: 'demo-dlog-' + (++seq), athleteId: id, lift: lift, variant: 'Competition', exerciseName: '', weight: wgt, reps: rr[0], rpe: rr[1],
             e1rm: calcE1RM(wgt, rr[0], rr[1]), e1rmComp: calcCompE1RM(wgt, rr[0], rr[1], lift, 'Competition'), date: x[0], note: '' });
         });

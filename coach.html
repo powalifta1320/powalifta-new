@@ -3854,9 +3854,9 @@ function openSheetImport(athleteId, opts) {
     // Program from a photo first (program-photo.js); pasting the text stays right under it.
     if (window.PhotoImport) {
       sheet.appendChild(PhotoImport.pickTile({ athleteId, closeImport: close, sheet }));
-      sheet.appendChild(el('div', { class: 'imp-or' }, 'Or paste the text'));
+      sheet.appendChild(el('div', { class: 'imp-or' }, 'Or paste from Google Sheets or Excel'));
     }
-    sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, _desk() ? 'Paste the block the way you write it ("Week 1", "Day 1", "Squat 3x5 @8"), or a table of weeks, days and sets.' : 'Copy the cells from Google Sheets or Excel and paste them here. Written programs work too: "Week 1", "Day 1", "Squat 3x5 @8".'));
+    sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, _desk() ? 'Copy the cells in Google Sheets or Excel and paste them here, weeks across or a table of weeks, days and sets. A written block works too ("Week 1", "Day 1", "Squat 3x5 @8").' : 'Copy the cells from Google Sheets or Excel and paste them here. Written programs work too: "Week 1", "Day 1", "Squat 3x5 @8".'));
     const ta = el('textarea', { class: 'imp-text', rows: '8', spellcheck: 'false', 'aria-label': 'Program to import',
       placeholder: 'Week\tDay\tExercise\tSets\tReps\tLoad\tRPE\n1\tDay 1\tSquat\t3\t5\t160\t7\n\nor\n\nWeek 1\nDay 1\nSquat 3x5 @7\nBench 4x6 @ 82.5kg' });
     sheet.appendChild(ta);
@@ -3969,15 +3969,16 @@ function openMaxesSheet(progId, athleteId) {
   const ath = (Store.get().athletes || []).find(a => a.id === athleteId) || {};
   const u = unitLabel();
   uiSheet('Maxes for % work', (sheet, close) => {
-    sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, 'The max ' + ((ath.name || 'their').split(' ')[0]) + '\'s % sets work from in this block. Leave one blank to use their best e1RM.'));
+    sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, 'The max ' + ((ath.name || 'their').split(' ')[0]) + '\'s % sets work from in this block, the one every screen shows. Leave one blank to use their estimated max from the last 8 weeks (else their meet best).'));
     const inputs = {};
     const list = el('div', { class: 'mx-list' });
     MAIN_LIFTS.forEach(L => {
-      const e1 = bestE1RM(athleteId, L), one = bestSingle(athleteId, L);
+      // What a blank uses: the working max without a block max (workingMax), said with where it comes from.
+      const fb = workingMax(athleteId, L, { prog: null }), e1 = fb.kg, one = bestSingle(athleteId, L);
       const own = prog.maxes && Number(prog.maxes[L]) > 0 ? Number(prog.maxes[L]) : null;
       const row = el('label', { class: 'mx-row' });
-      // The dimmed number in the field is their e1RM (what a blank uses); under the lift, their best single.
-      const hint = one ? 'Best single ' + exactW(one.kg) + ' ' + u : (e1 ? null : 'No max yet');
+      // The dimmed number in the field is what a blank uses; under the lift, where that comes from and their best single.
+      const hint = [e1 ? 'Blank: ' + Math.round(kgToDisplay(e1)) + ' ' + u + ' ' + fb.short : 'No max yet', one ? 'best single ' + exactW(one.kg) + (one.source === 'meet' ? ' (meet)' : '') : ''].filter(Boolean).join(' · ');
       row.appendChild(el('span', { class: 'mx-name' },
         el('span', { class: 'mx-lift' }, el('span', { class: 'lift-dot lift-' + L, 'aria-hidden': 'true' }), LIFT_LABELS[L]),
         hint ? el('span', { class: 'mx-hint' }, hint) : null));
@@ -4549,8 +4550,11 @@ function loadProgram() {
   // The maxes % sets work from (the coach's for this block, else their best e1RM): tap to set.
   if (_pbSets.some(s => s.pct != null) || (prog.maxes && Object.keys(prog.maxes).length)) {
     const mx = el('button', { class: 'pb-maxes', type: 'button', title: 'The maxes % sets work from' });
-    const bits = MAIN_LIFTS.map(L => { const v = programMaxKg(prog, athleteId, L); const own = prog.maxes && Number(prog.maxes[L]) > 0; return v > 0 ? LIFT_LABELS[L].charAt(0) + ' ' + Math.round(kgToDisplay(v)) + (own ? '' : '*') : null; }).filter(Boolean);
-    mx.innerHTML = '<span>Maxes for %</span><b>' + (bits.length ? escHtml(bits.join(' · ')) + ' ' + unitLabel() : 'not set') + '</b>' + (bits.some(b => /\*$/.test(b)) ? '<small>* their best e1RM</small>' : '');
+    // The working max per lift (workingMax), with where each comes from, as every other screen says it.
+    const wms = MAIN_LIFTS.map(L => workingMax(athleteId, L, { prog })).filter(w => w.kg > 0);
+    const bits = MAIN_LIFTS.map(L => { const w = workingMax(athleteId, L, { prog }); return w.kg > 0 ? LIFT_LABELS[L].charAt(0) + ' ' + Math.round(kgToDisplay(w.kg)) : null; }).filter(Boolean);
+    const srcs = Array.from(new Set(wms.map(w => w.short)));
+    mx.innerHTML = '<span>Maxes for %</span><b>' + (bits.length ? escHtml(bits.join(' · ')) + ' ' + unitLabel() : 'not set') + '</b>' + (srcs.length ? '<small>' + escHtml(srcs.join(' · ')) + '</small>' : '');
     mx.addEventListener('click', () => openMaxesSheet(prog.id, athleteId));
     head.appendChild(mx);
   }
