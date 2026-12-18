@@ -338,7 +338,7 @@
     uiSheet('Warm-ups · ' + exTitleOf(ex), function (sheet, close) {
       sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, 'To your top set, ' + disp(kg) + ' ' + unitLabel() + ' × ' + num(set && set.reps) + '. Plates per side on every row.'));
       var box = el('div', { class: 'at-warm' });
-      box.innerHTML = buildWarmupHtml(kg, set ? '× ' + num(set.reps) + (effortOf(set) ? ' ' + effortOf(set) : '') : '');
+      box.innerHTML = buildWarmupHtml(kg, set ? '× ' + num(set.reps) + (effortOf(set) ? ' ' + effortOf(set) : '') : '', { lift: ex.lift, reps: set ? set.reps : null, rpe: set ? set.rpe : null });
       sheet.appendChild(box);
       var done = el('button', { class: 'btn btn-lg btn-block', type: 'button' }, 'Close');
       done.addEventListener('click', close);
@@ -510,6 +510,7 @@
     window.toast = function () {}; window.toastAction = function () {}; window.startRestTimer = function () {};
     window.getSmartLoadOn = function () { return false; };
     var n = 0, skipped = 0;
+    var m0 = 0; try { m0 = _sessMoments.length; } catch (e) {}   // the session's new bests (P3-01) land here, celebrated on Session done
     try {
       var list = Object.keys(st).map(function (k) { return st[k]; });
       for (var i = 0; i < list.length; i++) {
@@ -544,6 +545,7 @@
     var fresh = getCurrentDay();
     if (sendToCoach && fresh) { try { await sendSessionToCoach(fresh); } catch (e) {} }
     var best = {};
+    try { _sessMoments.slice(m0).forEach(function (mo) { if (mo && mo.log && mo.lift && (mo.kind === 'pr' || mo.kind === 'single')) prs.push({ lift: mo.lift, kg: mo.kind === 'single' ? mo.log.weight : mo.log.e1rmComp }); }); } catch (e) {}
     prs.forEach(function (p) { if (p.kg > 0 && (!best[p.lift] || p.kg > best[p.lift])) best[p.lift] = p.kg; });
     var prTxt = Object.keys(best).map(function (l) { return (LIFT_LABELS[l] || l) + ' ' + Math.round(kgToDisplay(best[l])); }).join(', ');
     renderToday();
