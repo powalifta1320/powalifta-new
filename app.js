@@ -809,6 +809,21 @@ window.showSignedOutNote = showSignedOutNote;
 // Activated by ?demo=1 on athlete.html. All persistence no-ops.
 // =========================================================
 window._demoMode = /[?&]demo=1/.test(location.search);
+// ?demo=1&fresh=1: a brand-new coach (or lifter) with nothing of the full demo (no archived lifter, meet-day board,
+// form checks, page or referral code of Sam Ellis's). A function declaration: safe during the first render.
+function isFreshDemo() { return !!(typeof window !== 'undefined' && window._demoMode) && /[?&]fresh=1/.test(location.search); }
+window.isFreshDemo = isFreshDemo;
+// A new profile's referral code, as sql/migration-referrals.sql gen_referral_code() makes it: six characters from
+// an alphabet without 0/O/1/I/L. rand: a 0..1 source (Math.random by default; tests pass their own).
+function genReferralCode(rand) {
+  const A = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', r = typeof rand === 'function' ? rand : Math.random;
+  let out = '';
+  for (let i = 0; i < 6; i++) out += A.charAt(Math.min(A.length - 1, Math.floor(r() * A.length)));
+  return out;
+}
+window.genReferralCode = genReferralCode;
+// The demo's features stand where a real coach's do once every migration has run (db.js demoAssumeApplied).
+if (window._demoMode && typeof DB !== 'undefined' && DB && typeof DB.demoAssumeApplied === 'function') DB.demoAssumeApplied();
 
 function _buildDemoData() {
   const DA = 'demo-athlete', DC = 'demo-coach';
@@ -1066,14 +1081,16 @@ function _buildCoachDemoData() {
     id: DC, name: 'Sam Ellis', email: 'demo-coach@powalifta.com', bio: 'Classic powerlifting coach in Leeds. Strength blocks, meet prep and first meets, every block written for the lifter in front of me.',
     coachId: null, userType: 'coach', isAdmin: false,
     subscriptionTier: 'pro', subscriptionStatus: 'active', avatarUrl: null, countryCode: null,
-    billingProvider: document.documentElement.classList.contains('native') ? 'apple' : 'ls',  // no TDZ-prone helper this early
+    billingProvider: (document.documentElement.classList.contains('native') && !document.documentElement.classList.contains('web-app')) ? 'apple' : 'ls',  // no TDZ-prone helper this early
     subscriptionPeriodEnd: new Date(Date.now() + 19 * 864e5).toISOString(),
     referralCode: 'COACH7', referredByCode: null
   };
   // ?demo=1&fresh=1: the first minute of a brand-new coach account (free plan, nobody yet),
   // so the empty screens can be seen and judged without signing up.
   if (/[?&]fresh=1/.test(location.search)) {
-    Object.assign(user, { name: 'Alex Morgan', bio: '', subscriptionTier: 'free', subscriptionStatus: 'inactive', subscriptionPeriodEnd: null, billingProvider: null });
+    // Nothing of the full demo coach: an id and address of its own, and a referral code made the way a new
+    // profile gets one (genReferralCode, as sql gen_referral_code), never Sam Ellis's COACH7.
+    Object.assign(user, { id: 'demo-coach-new', email: 'new-coach@demo.invalid', name: 'Alex Morgan', bio: '', subscriptionTier: 'free', subscriptionStatus: 'inactive', subscriptionPeriodEnd: null, billingProvider: null, referralCode: genReferralCode() });
     return { user, store: { coaches: [], athletes: [], invites: [], programs: [], programTemplates: [], workoutLogs: [], bodyweight: [], sessionNotes: [], goals: [], restDays: [], checkins: [], messages: [], meets: [], messageReactions: [], marketplacePrograms: [], mySales: [], myPurchases: [], checkinQuestions: [], checkinAnswers: [], painReports: [], coachNotes: [], clientBilling: [], clientPayments: [], intakes: [], scheduleRequests: [] } };
   }
 
@@ -1761,6 +1778,9 @@ async function bootstrap(expectedType, onReady, opts) {
   // Live demo: skip auth + hydration entirely, run on generated data.
   if (window._demoMode && (expectedType === 'athlete' || expectedType === 'coach')) {
     const demo = expectedType === 'coach' ? _buildCoachDemoData() : _buildDemoData();
+    // Every set through the same estimate a real load gives it (db.js mapDbLog → e1rmOfLog, to 0.1 kg), so the same
+    // sets give the same estimated total in the demo and for real (18 Dec: demo 593 kg, real 594).
+    try { (demo.store.workoutLogs || []).forEach(e1rmOfLog); } catch (e) {}
     window._user = demo.user;
     Store._data = demo.store;
     _injectDemoBanner(expectedType);
@@ -2875,8 +2895,9 @@ function lifterOrPendingOf(aid) { return (((typeof Store !== 'undefined' && Stor
 // What the builder's head says while they haven't joined: never "Saved · sees it" (nobody sees it yet).
 function inviteWaitText(name) { const f = String(name || '').trim().split(/\s+/)[0]; return 'Waiting for ' + (f || 'them') + ' to join · they get this when they do'; }
 function inviteLoadsText(name) { const f = String(name || '').trim().split(/\s+/)[0]; return 'Write loads as RPE or %: they fill in from ' + (f ? f + '’s' : 'their') + ' maxes once ' + (f || 'they') + ' enter' + (f ? 's' : '') + ' them.'; }
-// Whether this account can write for an invite: the demo, or db.js has read the drafts table (the migration ran).
-function inviteDraftsOn() { return !!(typeof window !== 'undefined' && window._demoMode) || !!(typeof DB !== 'undefined' && DB && typeof DB.inviteDraftsReady === 'function' && DB.inviteDraftsReady()); }
+// Whether this account can write for an invite: db.js has read the drafts table (the migration ran). The demo goes
+// through the same flag (db.js demoAssumeApplied), never round it.
+function inviteDraftsOn() { return !!(typeof DB !== 'undefined' && DB && typeof DB.inviteDraftsReady === 'function' && DB.inviteDraftsReady()); }
 // The coach's invites that can take a program now (live, unused), each with its draft: [{ inv, aid, name, prog }].
 function invitedLifters(coachId) {
   if (typeof Store === 'undefined') return [];
@@ -4760,6 +4781,7 @@ function liveDemoStep(store, nowMs) {
   const e1rm = calcE1RM(kg, reps, felt);
   const log = { id: 'demo-live-log-' + n, athleteId: prog.athleteId, lift: e.lift, variant: e.variant || '', exerciseName: e.exerciseName || '',
     weight: kg, reps, rpe: felt, e1rm, e1rmComp: MAIN_LIFTS.includes(e.lift) ? calcCompE1RM(kg, reps, felt, e.lift, e.variant) : e1rm, date, note: '' };
+  e1rmOfLog(log);   // as a real set arrives (db.js mapDbLog): estimates to 0.1 kg
   return { theirs, log };
 }
 function _lvDemoTick() {
@@ -6819,7 +6841,7 @@ function _anchorDownload(blob, filename) {
   a.click();
   setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 0);
 }
-const _inAppShell = () => document.documentElement.classList.contains('native') || _isNativeShell();
+const _inAppShell = () => (document.documentElement.classList.contains('native') && !document.documentElement.classList.contains('web-app')) || _isNativeShell();
 // The iPhone app's WKWebView ignores <a download> on blob URLs, so nothing would
 // be saved there. Inside the app a generated file goes to the iOS share sheet
 // instead (Save to Files, AirDrop, Mail). Resolves 'shared' once the sheet is
@@ -7338,9 +7360,12 @@ function msgAgoWords(iso, now) {
 window.msgAgoWords = msgAgoWords;
 // The inbox's one answer: how many threads wait on the coach, and who has waited longest (by their last
 // message; 12 hours is when the triage counts their words as waiting too). → { n, title, sub }
-function msgInboxHead(order, digest, now) {
+// failed: the digest read failed or came back partial: say so (with Try again beside it), never "No messages
+// yet" or "All answered", which would tell the coach nobody is waiting when someone may be.
+function msgInboxHead(order, digest, now, failed) {
   order = order || { list: [], waiting: [] };
   digest = digest || {};
+  if (failed) return { n: 0, title: "Couldn't load messages", sub: '', failed: true };
   const n = order.waiting.length;
   if (!n) {
     const any = order.list.some(a => digest[a.id] && digest[a.id].lastAt);
@@ -7639,22 +7664,44 @@ async function renderMessageThread(container, opts) {
     // Clear unread on open (in-memory only — nothing persists in demo).
     if (markRead) markNow();
   } else {
-    try {
-      const [msgs, nts, rx, pv] = await Promise.all([DB.listMessages(coachId, athleteId), loadNotes(),
-        (typeof DB.listMessageReactions === 'function' ? DB.listMessageReactions(coachId, athleteId).catch(() => []) : []),
-        (voice ? PowaVoice.pending(coachId, athleteId).catch(() => []) : [])]);
-      messages = msgs; notes = nts; pendingVoice = pv || [];
-      pendingVoice.forEach(p => PowaVoice.rememberLocal(p.id, p.blob));
-      if (pendingVoice.length && navigator.onLine) PowaVoice.flush();
-      (rx || []).forEach(putReaction);
-      paint(buildTimeline(messages, notes));
-      // Mark the ones addressed to me as read (fire and forget).
-      if (markRead) markNow();
-    } catch (e) {
-      console.warn('renderMessageThread load', e);
-      list.innerHTML = '';
-      list.appendChild(el('div', { class: 'msg-empty dim text-sm' }, 'Could not load messages. Try reloading.'));
-    }
+    // A failed read (or one still out after 15 s) says so with Try again: never an empty thread that reads
+    // as "nobody wrote", never "Loading messages…" for good. Until a read lands, a message heard live
+    // reads the thread again instead of painting a thread of one.
+    let loaded = false, loading = null;
+    const loadThread = () => {
+      if (loading) return loading;
+      const tok = loading = (async () => {
+        let timer;
+        try {
+          const read = Promise.all([DB.listMessages(coachId, athleteId, { strict: true }), loadNotes(),
+            (typeof DB.listMessageReactions === 'function' ? DB.listMessageReactions(coachId, athleteId).catch(() => []) : []),
+            (voice ? PowaVoice.pending(coachId, athleteId).catch(() => []) : [])]);
+          const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('messages read timed out')), 15000); });
+          const [msgs, nts, rx, pv] = await Promise.race([read, late]);
+          messages = msgs; notes = nts; pendingVoice = pv || [];
+          loaded = true;
+          pendingVoice.forEach(p => PowaVoice.rememberLocal(p.id, p.blob));
+          if (pendingVoice.length && navigator.onLine) PowaVoice.flush();
+          (rx || []).forEach(putReaction);
+          paint(buildTimeline(messages, notes));
+          // Mark the ones addressed to me as read (fire and forget).
+          if (markRead) markNow();
+        } catch (e) {
+          console.warn('renderMessageThread load', e);
+          if (loaded) return;
+          list.innerHTML = '';
+          const box = el('div', { class: 'msg-empty msg-load-failed dim text-sm', role: 'status' }, "Couldn't load messages. ");
+          box.appendChild(el('button', { type: 'button', class: 'msg-retry', onclick: () => {
+            list.innerHTML = '';
+            list.appendChild(el('div', { class: 'msg-loading dim text-sm' }, 'Loading messages…'));
+            loadThread();
+          } }, 'Try again'));
+          list.appendChild(box);
+        } finally { clearTimeout(timer); if (loading === tok) loading = null; }
+      })();
+      return tok;
+    };
+    await loadThread();
 
     // Live updates — append messages the moment they land (real mode only).
     // Filtered server-side on athlete_id (one thread per athlete); we re-check
@@ -7662,6 +7709,7 @@ async function renderMessageThread(container, opts) {
     const insertCleanup = (typeof DB.subscribeMessages === 'function')
       ? DB.subscribeMessages({ column: 'athlete_id', value: athleteId }, (m) => {
           if (!m || m.coachId !== coachId || m.athleteId !== athleteId) return;
+          if (!loaded) { loadThread(); return; }
           if (messages.some(x => x.id === m.id)) return;
           messages.push(m);
           paint(buildTimeline(messages, notes));
@@ -18180,7 +18228,7 @@ function openAppIconSheet(onDone) {
 
 function youSettingsRows(role, rerender) {
   const u = getCurrentUser() || {};
-  const inShell = document.documentElement.classList.contains('native');
+  const inShell = (document.documentElement.classList.contains('native') && !document.documentElement.classList.contains('web-app'));   // a phone browser (web-app) bills on the web
   const showPlan = role === 'coach' && (!inShell || !!window._iapReady);
   const tier = getCurrentTier();
   return [

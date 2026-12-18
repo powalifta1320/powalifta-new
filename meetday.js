@@ -2670,7 +2670,7 @@ var MeetDay = (function () {
     return wrap;
   }
   // Inside the iPhone app (html.native without web-demo: a phone browser's ?demo=1 borrows the app's layout, and its browser prints).
-  function inAppShell() { var c = document.documentElement.classList; return c.contains('native') && !c.contains('web-demo'); }
+  function inAppShell() { var c = document.documentElement.classList; return c.contains('native') && !c.contains('web-demo') && !c.contains('web-app'); }
   function printCards() {
     if (!B || inAppShell()) return;
     buildPrint(B.day, B.lifters, B.cells);
@@ -2686,7 +2686,7 @@ var MeetDay = (function () {
   var _meetsHost = null;
   function listBoards() {
     var out = [];
-    if (isDemo() && me() && me().userType !== 'athlete') { var srv = demoSeed(); demoStoreMeets(srv); out.push({ id: DEMO_ID, name: srv.day.name, date: srv.day.date, status: srv.day.status, lifters: demoOwn(srv.lifters).length, local: false }); }
+    if (isDemo() && !freshDemo() && me() && me().userType !== 'athlete') { var srv = demoSeed(); demoStoreMeets(srv); out.push({ id: DEMO_ID, name: srv.day.name, date: srv.day.date, status: srv.day.status, lifters: demoOwn(srv.lifters).length, local: false }); }
     (lsGet(localBoardsKey()) || []).forEach(function (d) {
       var sv = lsGet(boardKey(d.id));
       if (sv && sv.day) d = Object.assign({}, d, { status: sv.day.status || d.status, name: sv.day.name || d.name });
@@ -2995,7 +2995,9 @@ var MeetDay = (function () {
   // planFor(athleteId): the attempt planner for one lifter (the desk's "Plan a meet" on a lifter with none).
   function planFor(athleteId) { if (hasDom && athleteId) openAttemptPlanner(athleteId); }
   // The desk demo: today's meet day and its planned meets in the roster from the start.
-  function deskDemo() { if (isDemo() && me() && me().userType !== 'athlete') demoStoreMeets(demoSeed()); }
+  // ?fresh=1 (a brand-new coach) has no meets, so no Riverside Open board either.
+  function freshDemo() { return typeof root.isFreshDemo === 'function' && root.isFreshDemo(); }
+  function deskDemo() { if (isDemo() && !freshDemo() && me() && me().userType !== 'athlete') demoStoreMeets(demoSeed()); }
   return { pure: pure, lifterPlan: lifterPlan, saveLifterPlan: saveLifterPlan, fixAttempt: function (k, kg, st) { return B ? fixAttempt(k, kg, st) : Promise.resolve(false); }, lifterNextEl: lifterNextEl, openMeetsScreen: openMeetsScreen, openTodayBoard: openTodayBoard, plannerLink: plannerLink, planFor: planFor, deskDemo: deskDemo, buildPrint: buildPrint,
     oddsMax: oddsMax,
     platesPerSide: platesPerSide, DEMO_ID: DEMO_ID, _board: function () { return B; } };

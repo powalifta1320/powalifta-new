@@ -2609,6 +2609,22 @@ test('an RPE below 6 counts as 6; everyday top sets are unchanged', () => {
   eq(calcE1RM(100, 3, 0), 0, 'no RPE, no estimate');
   assert(calcE1RM(100, 5, 11) === calcE1RM(100, 5, 10), 'RPE above 10 reads as 10');
 });
+test('the same sets give the same estimated total in the demo and for real (the demo boot runs e1rmOfLog, as a real load)', () => {
+  // 18 Dec: three sets whose unrounded estimates summed to 593.45 (593) where a real load's 0.1 kg ones read 594.
+  const sets = () => [{ lift: 'squat', w: 187.5, r: 3, e: 8.5 }, { lift: 'bench', w: 120, r: 3, e: 8 }, { lift: 'deadlift', w: 227.5, r: 3, e: 8.5 }]
+    .map((x, i) => ({ id: 's' + i, athleteId: 'a', lift: x.lift, variant: 'Competition', weight: x.w, reps: x.r, rpe: x.e, e1rm: calcE1RM(x.w, x.r, x.e), e1rmComp: calcCompE1RM(x.w, x.r, x.e, x.lift, 'Competition') }));
+  const total = (logs) => ['squat', 'bench', 'deadlift'].reduce((t, L) => t + Math.max(...logs.filter(l => l.lift === L).map(l => l.e1rmComp)), 0);
+  const demo = sets(); demo.forEach(e1rmOfLog);
+  // A real load: the row as saved (e1rm_comp), read back through mapDbLog's e1rmOfLog.
+  const real = sets().map(l => e1rmOfLog({ id: l.id, athleteId: 'a', lift: l.lift, variant: l.variant, weight: l.weight, reps: l.reps, rpe: l.rpe, e1rm: l.e1rm, e1rmComp: l.e1rmComp }));
+  eq(Math.round(total(demo)), Math.round(total(real))); close(total(demo), total(real), 1e-9, 'to the gram');
+  demo.forEach(l => eq(Math.round(l.e1rmComp * 10) / 10, l.e1rmComp, 'each to 0.1 kg'));
+  // The whole coach demo: every set already to 0.1 kg once it has been through e1rmOfLog, and twice changes nothing.
+  const CD = _buildCoachDemoData();
+  const logs = CD.store.workoutLogs.map(l => Object.assign({}, l)); logs.forEach(e1rmOfLog);
+  const again = logs.map(l => e1rmOfLog(Object.assign({}, l)).e1rmComp);
+  eq(JSON.stringify(again), JSON.stringify(logs.map(l => l.e1rmComp)), 'idempotent');
+});
 test('e1rmOfLog: today\'s estimate from what was logged, the stored one kept, never raised', () => {
   const old = { lift: 'squat', variant: 'Competition', weight: 140, reps: 8, rpe: 5, e1rm: 233.2, e1rmComp: 233.2 };
   e1rmOfLog(old);
@@ -9490,16 +9506,34 @@ test('the quiet line: what each lifter got from you, only on a real account with
   const idle = capacitySignals({ today: T0, lifters: [{ id: 'a', hasProgram: false }], tally: { weeks: 4, messages: 0, notes: 0, formChecks: 0, checkins: 0 }, trained: true, logs: [] });
   eq(Capacity.measuredMinutes({ lifters: 1, trained: true, tally: { weeks: 4 }, signals: idle }), null, 'under a minute says nothing');
 });
-test('the demo coach: 15 h; the laptop\'s twenty need 13 h 20 min (room for 2), and the demo never shows the quiet line', () => {
-  eq(Capacity.DEMO_HOURS, 15);
-  const desk = capacityEstimate({ lifters: 20, hours: Capacity.DEMO_HOURS });
-  eq(Capacity.durText(desk.weekMinutes), '13 h 20 min'); eq(Capacity.lineText(desk), 'Room for 2 more lifters at 40 min each.');
+test('hours before the coach sets any: what the roster needs, 10 at least, the same for the demo and a real coach', () => {
+  eq(Capacity.DEMO_HOURS, undefined, 'no demo-only hours');
+  eq(Capacity.defaultHours(0), 10, 'nobody yet: 10 h');
+  eq(Capacity.defaultHours(4 * 40), 10, 'four lifters (2 h 40 min): 10 h');
+  eq(Capacity.defaultHours(20 * 40), 14, 'twenty lifters (13 h 20 min): 14 h');
+  eq(Capacity.defaultHours('x'), 10);
+  // A brand-new coach: room for 15 at the hours alone; a Free plan's 3 seats come first in both (rowValue).
+  eq(capacityEstimate({ lifters: 0, hours: Capacity.defaultHours(0) }).more, 15);
+  eq(capacityEstimate({ lifters: 0, hours: Capacity.defaultHours(0), seats: 3 }).seats.left, 3, 'Free: 3 seats left, fewer than the hours allow');
+  eq(capacityEstimate({ lifters: 4, hours: Capacity.defaultHours(160) }).more, 11, 'four lifters: room for 11');
+});
+test('the demo coach: the laptop\'s twenty need 13 h 20 min, and the demo never shows the quiet line', () => {
+  const desk = capacityEstimate({ lifters: 20, hours: Capacity.defaultHours(20 * 40) });
+  eq(Capacity.durText(desk.weekMinutes), '13 h 20 min'); eq(Capacity.lineText(desk), 'Room for 1 more lifter at 40 min.');
   const CD = _buildCoachDemoData();
   const lifters = CD.store.athletes.map(a => ({ id: a.id, hasProgram: CD.store.programs.some(p => p.athleteId === a.id) }));
   const sig = capacitySignals({ today: todayISO(), lifters, tally: CD.store.coachTally, trained: true, logs: CD.store.workoutLogs });
   eq(Capacity.measuredMinutes({ demo: true, lifters: lifters.length, trained: true, tally: CD.store.coachTally, signals: sig }), null);
-  const r = capacityEstimate({ lifters: lifters.length, hours: Capacity.DEMO_HOURS });
+  const r = capacityEstimate({ lifters: lifters.length, hours: Capacity.defaultHours(lifters.length * 40) });
   eq(r.minPerLifter, 40); assert(r.more > 0, 'the phone demo has room');
+});
+
+test('a new profile\'s referral code: six characters, none of 0 O 1 I L (as sql gen_referral_code)', () => {
+  let k = 0; const seq = [0, 0.999, 0.5, 0.1, 0.9, 0.3];
+  const c = genReferralCode(() => seq[k++ % seq.length]);
+  eq(c.length, 6); eq(c, '2ZH5WB');
+  for (let i = 0; i < 200; i++) { const x = genReferralCode(); eq(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/.test(x), true, x); }
+  eq(genReferralCode(() => 1), 'ZZZZZZ', 'a source that reaches 1 stays in the alphabet');
 });
 
 group('busy weeks (busy-week.js)');
@@ -12005,6 +12039,12 @@ group('messages: the coach inbox (waiting on you)');
     eq(h.n, 0); eq(h.title, 'All answered'); eq(h.sub, '');
     const h0 = msgInboxHead(msgInboxOrder(roster, {}, 'c1'), {}, NOW);
     eq(h0.title, 'No messages yet'); eq(/land here/.test(h0.sub), true);
+  });
+  test('a failed or partial read: "Couldn\'t load messages", never "No messages yet" or "All answered"', () => {
+    const hf = msgInboxHead(msgInboxOrder(roster, {}, 'c1'), {}, NOW, true);
+    eq(hf.failed, true); eq(hf.title, "Couldn't load messages"); eq(hf.n, 0);
+    const hp = msgInboxHead(msgInboxOrder(roster, digest, 'c1'), digest, NOW, true);
+    eq(hp.title, "Couldn't load messages");
   });
   test('ages in a coach\'s words', () => {
     eq(msgAgoWords(new Date(NOW - 30e3).toISOString(), NOW), '');
