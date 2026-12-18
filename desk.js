@@ -5430,7 +5430,9 @@ function dkPaintTemplate() {
   var head = el('div', { class: 'dp-head ds-thead dk-tplhead' });
   var ha = el('div', { class: 'dp-head-a' });
   var who = el('div', { class: 'dp-who' });
-  who.appendChild(el('h2', { class: 'dp-name' }, tpl.name || 'Template'));
+  var tn = el('h2', { class: 'dp-name' }, tpl.name || 'Template');
+  if (String(tpl.name || '').length > 30) dkTip(tn, tpl.name);   // the head keeps one line: the whole name on hover
+  who.appendChild(tn);
   var sub = el('p', { class: 'dp-sub dk-tplfacts' });
   // the facts drop a part whole (saved Dec 18 first) rather than cut a word, beside the link
   sub.appendChild(dkFitParts(el('span', { class: 'dk-tplfacts-t' }), [weeks.length + (weeks.length === 1 ? ' week' : ' weeks'), sets + ' sets', tpl.createdAt ? 'saved ' + fmtDateShort(isoLocal(new Date(tpl.createdAt))) : '']));

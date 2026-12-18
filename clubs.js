@@ -623,7 +623,9 @@
     const head = el('div', { class: 'dp-head ds-thead cb-phead' });
     const a = el('div', { class: 'dp-head-a' });
     const who = el('div', { class: 'dp-who' });
-    who.appendChild(el('h2', { class: 'dp-name' }, title));
+    const h = el('h2', { class: 'dp-name' }, title);
+    if (String(title).length > 30) h.title = title;   // the head keeps one line: the whole name on hover
+    who.appendChild(h);
     if (facts) { const p = el('p', { class: 'dp-sub' }, facts); if (facts.length > 60) p.title = facts; who.appendChild(p); }
     a.appendChild(who);
     const t = el('div', { class: 'dp-tools' });
