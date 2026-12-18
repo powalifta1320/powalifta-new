@@ -787,3 +787,8 @@ html.desk body.powa-app .cb-main .dk-seg.cb-seg { margin: 0 0 var(--sp-3); }
 html.desk body.powa-app .cb-main .cb-foot { padding: 0; }
 /* a long name in a list row wraps to a second line, as a team's does (desk.css .ds-trow .dp-lname), never cut short */
 html.desk .dk-tsplit .dp-list .dp-lrow:is(.dk-set-row2, .cb-lrow) .dp-lname { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+
+/* Messages before the threads are read, or when that read failed (desk.js dkMsgState): one quiet line under the
+   search, with Try again; the rows keep what each lifter is doing instead of "No messages yet". */
+html.desk .dk-msg-state { display: flex; align-items: center; gap: var(--s-2, 8px); flex-wrap: wrap; margin-top: var(--s-2, 8px); font-size: 13px; color: var(--text-2); }
+html.desk .dk-msg-state .msg-retry { min-height: 32px; margin: 0; padding: 4px 2px; font-size: 13px; }

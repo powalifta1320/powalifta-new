@@ -650,7 +650,7 @@ function dkCtxClear() {
 // A digest never takes back a reply this desk knows went after it was read (app.js deskThreadsMerge).
 function deskRefresh(opts) {
   if (!isDesk() || !_dk.booted) return;
-  if (opts && opts.threads) { clearTimeout(_dk.threadT); _dk.threads = deskThreadsMerge(_dk.threads, opts.threads); dkRepaint(); return; }
+  if (opts && opts.threads && !opts.threads.readFailed) { clearTimeout(_dk.threadT); _dk.threads = deskThreadsMerge(_dk.threads, opts.threads); _dk.threadsFailed = false; dkRepaint(); return; }
   dkRepaint();
   dkFetchThreads(1200);
 }
@@ -690,7 +690,13 @@ function dkFetchThreads(delay) {
   _dk.threadT = setTimeout(function () {
     var u = _dkUser();
     if (!u) return;
-    DB.listThreadsForCoach(u.id).then(function (rows) { _dk.threads = deskThreadsMerge(_dk.threads, rows || []); dkRepaint(); }).catch(function () {});
+    // A failed read keeps the threads on screen and says so (dkMsgState); a partial one adds what it got.
+    var ids = typeof window._rosterIds === 'function' ? window._rosterIds() : (_dk.rows || []).map(function (r) { return r.athlete.id; });
+    DB.listThreadsForCoach(u.id, { athleteIds: ids }).then(function (rows) {
+      if (Array.isArray(rows)) _dk.threads = deskThreadsMerge(_dk.threads, rows);
+      _dk.threadsFailed = !Array.isArray(rows) || !!rows.readFailed;
+      dkRepaint();
+    }).catch(function () { _dk.threadsFailed = true; dkRepaint(); });
   }, delay || 0);
 }
 // The coach just wrote to them: their "Message" reason clears now, not at the next fetch. m: the message
@@ -5504,6 +5510,14 @@ function dkPaintTemplate() {
 // block and week, their last three sessions, flags, meet and bodyweight,
 // the latest form check and the coach's private notes.
 // =====================================================================
+// null when the thread digest is in hand (or the demo); 'loading' before a real account's first read lands;
+// 'failed' when the last read failed or came back partial.
+function dkMsgState() {
+  if (window._demoMode) return null;
+  if (_dk.threadsFailed) return 'failed';
+  return _dk.threads ? null : 'loading';
+}
+function _msgLifterLineSafe(id) { try { return typeof _msgLifterLine === 'function' ? _msgLifterLine(id) : ''; } catch (e) { return ''; } }
 function dkMsgDigest() {
   var me = _dkCoachMeId(), out = {};
   if (_dk.threads) Object.keys(_dk.threads).forEach(function (k) { out[k] = Object.assign({}, _dk.threads[k]); });
@@ -5780,6 +5794,15 @@ function dkPaintMsgList() {
   var vis = dkMsgVisible();
   _dk.msgOrder = vis.map(function (x) { return x.r.athlete.id; });
   var me = _dkCoachMeId();
+  // Real accounts before the threads are read, or when that read failed: say which, never "No messages yet".
+  var mst = dkMsgState();
+  var note = list.querySelector('.dk-msg-state');
+  if (note) note.remove();
+  if (mst) {
+    note = el('div', { class: 'dk-msg-state', role: 'status' }, mst === 'failed' ? "Couldn't load messages" : 'Loading messages…');
+    if (mst === 'failed') note.appendChild(el('button', { type: 'button', class: 'msg-retry', onclick: function () { _dk.threadsFailed = false; dkPaintMsgList(); dkFetchThreads(0); } }, 'Try again'));
+    head.appendChild(note);
+  }
   vis.forEach(function (x) {
     var a = x.r.athlete, on = _dk.msgSel === a.id;
     var row = el('div', { class: 'dk-qrow dk-msg-row' + (on ? ' is-sel' : '') + (x.unread ? ' is-unread' : ''), role: 'option', 'aria-selected': String(on), tabindex: on ? '0' : '-1', 'data-id': a.id });
@@ -5791,7 +5814,7 @@ function dkPaintMsgList() {
     top.appendChild(el('span', { class: 'dk-qname' }, a.name));
     if (x.d && x.d.lastAt) top.appendChild(el('span', { class: 'dk-qago' }, _dkAgoShortIso(x.d.lastAt)));
     main.appendChild(top);
-    main.appendChild(el('div', { class: 'dk-msg-prev' + (x.d ? '' : ' dk-dim') }, x.d ? (x.d.lastSenderId === me ? 'You: ' : '') + String(x.d.lastBody || 'Sent a set') : 'No messages yet'));
+    main.appendChild(el('div', { class: 'dk-msg-prev' + (x.d ? '' : ' dk-dim') }, x.d ? (x.d.lastSenderId === me ? 'You: ' : '') + String(x.d.lastBody || 'Sent a set') : (mst ? (_msgLifterLineSafe(a.id) || '') : 'No messages yet')));
     row.appendChild(main);
     // One mark per row, always at its right end (desk audit #36: unread used to sit on the avatar, unanswered at the
     // edge): a filled dot is unread, a ring is read and still waiting on your reply.
@@ -5802,7 +5825,7 @@ function dkPaintMsgList() {
     lane.appendChild(row);
   });
   list.appendChild(lane);
-  if (!vis.length) list.appendChild(el('div', { class: 'dk-list-foot' }, (_dk.msgFilter === 'needs' ? 'Nobody is waiting on a reply.' : _dk.msgFilter === 'unread' ? 'Nothing unread.' : 'Nobody matches.')));
+  if (!vis.length && !mst) list.appendChild(el('div', { class: 'dk-list-foot' }, (_dk.msgFilter === 'needs' ? 'Nobody is waiting on a reply.' : _dk.msgFilter === 'unread' ? 'Nothing unread.' : 'Nobody matches.')));
   if (hadFocus) { var sel = list.querySelector('.dk-msg-row.is-sel'); if (sel) sel.focus({ preventScroll: true }); }
 }
 function _dkAgoShortIso(iso) {

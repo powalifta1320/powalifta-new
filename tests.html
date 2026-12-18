@@ -12006,6 +12006,12 @@ group('messages: the coach inbox (waiting on you)');
     const h0 = msgInboxHead(msgInboxOrder(roster, {}, 'c1'), {}, NOW);
     eq(h0.title, 'No messages yet'); eq(/land here/.test(h0.sub), true);
   });
+  test('a failed or partial read: "Couldn\'t load messages", never "No messages yet" or "All answered"', () => {
+    const hf = msgInboxHead(msgInboxOrder(roster, {}, 'c1'), {}, NOW, true);
+    eq(hf.failed, true); eq(hf.title, "Couldn't load messages"); eq(hf.n, 0);
+    const hp = msgInboxHead(msgInboxOrder(roster, digest, 'c1'), digest, NOW, true);
+    eq(hp.title, "Couldn't load messages");
+  });
   test('ages in a coach\'s words', () => {
     eq(msgAgoWords(new Date(NOW - 30e3).toISOString(), NOW), '');
     eq(msgAgoWords(new Date(NOW - 60e3).toISOString(), NOW), '1 minute');

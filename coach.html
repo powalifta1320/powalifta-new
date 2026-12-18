@@ -2780,6 +2780,9 @@ function _demoUnreadCounts() {
 // before this line runs, and a `= null` here would wipe it).
 var _demoUnreadPainted;
 function _unreadSig(map) { return Object.keys(map || {}).filter(k => map[k]).sort().map(k => k + ':' + map[k]).join(','); }
+// The coach's lifters' ids: the inbox reads the last message of anyone not among the newest 500 (db.js _olderThreads).
+function _rosterIds() { try { return getRosterOverview(user.id).map(o => o.athlete.id); } catch (e) { return []; } }
+window._rosterIds = _rosterIds;
 async function refreshUnreadBadges() {
   try {
     let map = {};
@@ -2792,7 +2795,7 @@ async function refreshUnreadBadges() {
     } else if (_desk() && DB.coachInbox) {
       // The desk wants who wrote last too: one read gives the thread digest and the unread (two past
       // 500 messages), then one repaint. No digest (that read failed): the desk reads its own shortly.
-      const inbox = await DB.coachInbox(user.id);
+      const inbox = await DB.coachInbox(user.id, { athleteIds: _rosterIds() });
       // As below: only threads with a live link count (a former lifter's thread is read-only, row 59).
       inbox.unread.forEach(m => { if (m.coachId === user.id && msgThreadLive(user.id, m.athleteId)) map[m.athleteId] = (map[m.athleteId] || 0) + 1; });
       _unreadByAthlete = map;
@@ -2803,7 +2806,7 @@ async function refreshUnreadBadges() {
       // Store, which a real account never fills, so a lifter's message never came up there. The same one read
       // as the desk; the phone keeps the digest where the desk does (_dk.threads, merged so a read that left
       // before the coach's own reply can't put "Wrote you" back). No digest (that read failed): keep the last.
-      const inbox = await DB.coachInbox(user.id);
+      const inbox = await DB.coachInbox(user.id, { athleteIds: _rosterIds() });
       inbox.unread.forEach(m => { if (m.coachId === user.id && msgThreadLive(user.id, m.athleteId)) map[m.athleteId] = (map[m.athleteId] || 0) + 1; });
       if (inbox.threads && typeof _dk !== 'undefined') _dk.threads = deskThreadsMerge(_dk.threads, inbox.threads);
     } else {
@@ -3058,6 +3061,7 @@ async function renderMessages(opts) {
   // One pass → last-message + unread per athlete. Real mode hits one query; demo
   // reduces the seeded in-memory thread so the inbox previews + badges are live.
   const digestByAthlete = {};
+  let readFailed = false;
   if (window._demoMode) {
     (Store.get().messages || []).slice()
       .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)))
@@ -3068,10 +3072,21 @@ async function renderMessages(opts) {
         if (m.senderId !== user.id && !m.readAt) t.unread += 1;
       });
   } else {
+    // A failed (or partial) read says "Couldn't load messages · Try again" and keeps the last digest this
+    // device had (refreshUnreadBadges's, _dk.threads): never "No messages yet" when someone may be waiting.
+    let threads = null;
     try {
-      const threads = await DB.listThreadsForCoach(user.id);
+      // A read still out after 15 s counts as failed: the skeleton never stays for good.
+      threads = await Promise.race([DB.listThreadsForCoach(user.id, { athleteIds: roster.map(a => a.id) }),
+        new Promise(ok => setTimeout(() => ok(null), 15000))]);
+    }
+    catch (e) { console.warn('renderMessages digest', e); }
+    if (!Array.isArray(threads) || threads.readFailed) readFailed = true;
+    if (Array.isArray(threads)) {
+      if (typeof _dk !== 'undefined' && !threads.readFailed) _dk.threads = deskThreadsMerge(_dk.threads, threads);
       threads.forEach(t => { digestByAthlete[t.athleteId] = t; });
-    } catch (e) { console.warn('renderMessages digest', e); }
+    }
+    if (readFailed && typeof _dk !== 'undefined' && _dk.threads) Object.keys(_dk.threads).forEach(k => { if (!digestByAthlete[k]) digestByAthlete[k] = _dk.threads[k]; });
   }
 
   // Waiting on you first (the lifter wrote last, newest first), then the other threads, then everyone with
@@ -3139,7 +3154,7 @@ async function renderMessages(opts) {
   sorted.forEach(athlete => {
     const d0 = digestByAthlete[athlete.id];
     const d = d0 && d0.lastAt ? d0 : null;
-    if (!d && anyThread && !capDone) { capDone = true; listCol.appendChild(el('div', { class: 'msg-inbox-cap' }, 'No messages yet')); }
+    if (!d && anyThread && !capDone && !readFailed) { capDone = true; listCol.appendChild(el('div', { class: 'msg-inbox-cap' }, 'No messages yet')); }
     const unread = d ? d.unread : 0;
     // A row is a button: face, name, their last words, when (and how many unread).
     const row = el('div', { class: 'msg-inbox-row' + (waitingIds[athlete.id] ? ' is-waiting' : '') + (unread > 0 ? ' is-unread' : ''),
@@ -3163,7 +3178,7 @@ async function renderMessages(opts) {
       if (d.lastSenderId === user.id) prev.appendChild(document.createTextNode('You: '));
       if (/^Voice note · \d/.test(String(d.lastBody || ''))) prev.appendChild(el('span', { class: 'msg-vplay', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></svg>' }));
       prev.appendChild(document.createTextNode(String(d.lastBody || '')));
-    } else prev.textContent = _msgLifterLine(athlete.id) || 'No messages yet';
+    } else prev.textContent = _msgLifterLine(athlete.id) || (readFailed ? '' : 'No messages yet');
     bot.appendChild(prev);
     if (unread > 0) bot.appendChild(el('span', { class: 'msg-badge msg-inbox-badge', 'aria-label': unread + ' unread' }, String(unread)));
     mid.appendChild(bot);
@@ -3173,10 +3188,12 @@ async function renderMessages(opts) {
 
   // The one answer, on the ground above the list (as Home's): how many threads wait on you, and who has
   // waited longest; nothing waiting reads "All answered".
-  const headAns = msgInboxHead(order, digestByAthlete);
+  const headAns = msgInboxHead(order, digestByAthlete, undefined, readFailed);
   const sum = el('div', { class: 'msg-sum ca-rise', style: '--i:0' });
   const sumHead = el('div', { class: 'msg-sum-head' });
-  if (headAns.n) {
+  if (headAns.failed) {
+    sumHead.appendChild(el('span', { class: 'msg-sum-w is-clear' }, headAns.title));
+  } else if (headAns.n) {
     sumHead.appendChild(el('span', { class: 'msg-sum-n' }, String(headAns.n)));
     sumHead.appendChild(el('span', { class: 'msg-sum-w' }, headAns.title));
   } else {
@@ -3185,6 +3202,11 @@ async function renderMessages(opts) {
   }
   sum.appendChild(sumHead);
   if (headAns.sub) sum.appendChild(el('p', { class: 'msg-sum-sub' }, headAns.sub));
+  if (headAns.failed) {
+    const sub = el('p', { class: 'msg-sum-sub' }, 'Check your connection. ');
+    sub.appendChild(el('button', { type: 'button', class: 'msg-retry', onclick: () => renderMessages({ pop: true }) }, 'Try again'));
+    sum.appendChild(sub);
+  }
   root.appendChild(sum);
   shell.classList.add('ca-rise');
   shell.style.setProperty('--i', '1');
