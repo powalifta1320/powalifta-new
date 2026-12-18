@@ -389,7 +389,10 @@
     });
     members.push(mine);
     return {
-      club: { id: 'demo-club', name: 'Iron Temple Barbell', city: 'Leeds', description: 'Thursday heavy night. Chalk is free.',
+      // P3-12: training alone (?solo=1) the club is labelled a sample: a solo lifter's first day has no club.
+      club: { id: 'demo-club', name: 'Iron Temple Barbell', city: 'Leeds', description: /[?&]solo=1/.test(location.search)
+          ? 'A sample club, to show the Club tab. Training alone you start with none: find one, or join with a code.'
+          : 'Thursday heavy night. Chalk is free.',
         code: 'IRNTMP', visibility: 'public', ownerId: 'demo-m1', memberCount: members.length },
       role: 'member', members
     };

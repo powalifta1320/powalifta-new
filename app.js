@@ -965,7 +965,31 @@ function _buildDemoData() {
     e.srcId = 'demo-tmx-w' + (wi + 1) + 'd' + di + 'e' + ei;
     if (wi === 2 && di === 0 && e.variant === 'Paused') e.ovr = true;
   })));
-  const programs = [{ id: 'demo-prog', athleteId: DA, coachId: SOLO ? DA : DC, name: 'Strength Block · Wave 2', weeks, setFields: { on: ['tempo', 'pause', 'acc'], cols: ['Bar', 'Belt'] } }];
+  let programs = [{ id: 'demo-prog', athleteId: DA, coachId: SOLO ? DA : DC, name: 'Strength base', weeks, setFields: { on: ['tempo', 'pause', 'acc'], cols: ['Bar', 'Belt'] } }];
+  if (!SOLO) programs[0].name = 'Strength Block · Wave 2';
+  // P3-12: training alone, the demo's program is what a solo lifter starts: the shelf's Strength base (4 days), its
+  // loads from this lifter's own recent maxes, week 1 done, week 2's first day today. Never the coach's
+  // block with SSB pauses, chains and belt columns.
+  if (SOLO && typeof window !== 'undefined' && window.PowaShelf && PowaShelf.build) {
+    try {
+      const since = daysAgo(42), e1rms = {};
+      ['squat', 'bench', 'deadlift'].forEach(l => {
+        e1rms[l] = workoutLogs.filter(x => x.lift === l && x.date >= since && Number(x.rpe) > 0).reduce((m, x) => Math.max(m, Number(x.e1rmComp) || 0), 0) || null;
+      });
+      const built = PowaShelf.build('base', { days: 4, e1rms, stepKg: 2.5, barKg: 20, uid, athleteId: DA, coachId: DA });
+      if (built && built.weeks && built.weeks.length >= 3) {
+        // Week 1 done, week 2's first day today (week 3 is a build week, so Session done can offer next week).
+        built.weeks.forEach((w, wi) => {
+          const dt = daysAgo((1 - wi) * 7 + 3);
+          w.days.forEach((d, di) => {
+            if (wi < 1) d.exercises.forEach(e => e.sets.forEach(st => { st.completed = true; st.actualRpe = st.rpe; st.completedAt = dt; }));
+            if (wi === 1 && di === 0) d.scheduledDate = iso(new Date());
+          });
+        });
+        programs = [Object.assign(built, { id: 'demo-prog', athleteId: DA, coachId: DA })];
+      }
+    } catch (e) { console.warn('solo demo program', e); }
+  }
 
   const sessionNotes = [
     // Dated TODAY so the live session leads with the "Coach feedback" card —
