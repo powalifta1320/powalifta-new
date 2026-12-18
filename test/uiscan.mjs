@@ -204,6 +204,13 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
     { name: 'ob-login' + suf, page: 'index.html', theme, eval: "obOpen('login')" },
     { name: 'ob-login-g' + suf, page: 'index.html', theme, eval: OB_GOOGLE + "obOpen('login')" },
     { name: 'ob-signup-g' + suf, page: 'index.html', theme, eval: OB_GOOGLE + "obOpen('signup', { role: 'coach' }); " + OB_SIGNUP_STEP3 },
+    // 18 Dec: the welcome and the sheets follow the phone (dark and light above), and "Weights in: kg | lbs" on the name
+    // step: the role cards, a coached lifter's name step (code, Paste, units), Reset password, and a 375 x 667 phone.
+    { name: 'ob-signup-roles' + suf, page: 'index.html', theme, eval: "obOpen('signup')" },
+    { name: 'ob-signup-lifter' + suf, page: 'index.html', theme, eval: "obOpen('signup', { role: 'athlete' })" },
+    { name: 'ob-forgot' + suf, page: 'index.html', theme, eval: "obOpen('login'); setTimeout(() => [...document.querySelectorAll('.ob-sheet .ob-link')].find(b => /Forgot/.test(b.textContent)).click(), 300); true" },
+    { name: 'ob-welcome-se' + suf, page: 'index.html', theme, w: 375, h: 667 },
+    { name: 'ob-signup-se' + suf, page: 'index.html', theme, w: 375, h: 667, eval: "obOpen('signup', { role: 'solo' })" },
     // Coach challenges (challenges.js): New challenge, and the board from the lifter's side (you marked);
     // Aim for a total (meetday.js): the attempt planner with its row under the plans.
     { name: 'sh-chl-new' + suf, page: C, theme, eval: tab('club') + ';Challenges.openNew()' },
@@ -262,6 +269,8 @@ for (const [w, h, suf] of [[1440, 900, ''], [390, 844, '-m']]) {
   }
 }
 screens.push({ name: 'w-index-l', page: 'index.html', mode: 'web', theme: 'light' }, { name: 'w-index-m-l', page: 'index.html', mode: 'web', w: 390, h: 844, theme: 'light' });
+// The website's sign-up modal with "Weights in: kg | lbs" (18 Dec), dark and light, laptop and phone.
+for (const [w, h, suf] of [[1440, 900, ''], [390, 844, '-m']]) for (const [theme, t] of [['dark', ''], ['light', '-l']]) screens.push({ name: 'w-index-signup' + suf + t, page: 'index.html', mode: 'web', w, h, theme, eval: "openSignupModal('solo'); new Promise(r => setTimeout(() => r(true), 1500))" });
 // POWALIFTA vs Google Sheets (14 Dec): dark and light, laptop and phone; and the homepage with the roster calculator in use.
 screens.push({ name: 'w-vs-google-sheets', page: 'vs-google-sheets.html', mode: 'web' }, { name: 'w-vs-google-sheets-m', page: 'vs-google-sheets.html', mode: 'web', w: 390, h: 844 },
   { name: 'w-vs-google-sheets-l', page: 'vs-google-sheets.html', mode: 'web', theme: 'light' }, { name: 'w-vs-google-sheets-m-l', page: 'vs-google-sheets.html', mode: 'web', w: 390, h: 844, theme: 'light' });
@@ -773,8 +782,10 @@ let total = 0, failed = 0;
 for (const s of run) {
   const app = (s.mode || 'app') === 'app';
   const ctx = await browser.newContext(app
-    ? { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
-        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148' }
+    ? Object.assign({ viewport: { width: s.w || 393, height: s.h || 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+        userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148' },
+        // The app's signed-out welcome and its sheets (index.html) follow the phone's setting (18 Dec): the phone is set to the theme scanned.
+        /^index\.html/.test(s.page) ? { colorScheme: s.theme || 'dark' } : {})
     : Object.assign({ viewport: { width: s.w || 1440, height: s.h || 900 }, deviceScaleFactor: 1, isMobile: (s.w || 1440) < 600, hasTouch: (s.w || 1440) < 600 },
       // The website (the homepage and every public page) follows the visitor's setting, not the stored theme: its screens
       // set the colour scheme they scan (3 Nov). The dashboards keep the browser's default, as before.

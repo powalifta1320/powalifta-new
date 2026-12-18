@@ -313,6 +313,8 @@
     state.role = normalizeRole(val('signupType'));
     state.name = cleanName(val('signupName'));
     state.code = state.role === 'athlete' ? val('signupCode').toUpperCase().slice(0, 6) : '';
+    var unit = val('signupUnit');   // "Weights in" (index.html): saved as the app's unit once the account is made
+    if (unit === 'lbs' || unit === 'kg') state.unit = unit;
     var age = document.getElementById('signupAge');
     if (age && age.checked) state.consent = consentNow();
     // The same content filter the form applies (it explains itself).
