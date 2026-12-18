@@ -110,26 +110,32 @@
       return true;
     }).catch(function () { toast('Couldn’t save that. Check your connection.'); return false; });
   }
+  // Record a payment, then move the next due date: only once the payment is saved (18 Dec: a payment that failed to
+  // save still moved the date, so the lifter looked paid a period ahead). → Promise<{ ok, nb, local }>: ok false when
+  // nothing was saved (the payment is taken back off the list and the date stays).
   function addPayment(aid, p) {
     var b = billingOf(aid), tmp = 'tmp-' + Date.now();
     var pay = Object.assign({ id: tmp, coachId: me(), athleteId: aid, createdAt: new Date().toISOString() }, p);
     Store.update(function (s) { s.clientPayments = [pay].concat(s.clientPayments || []); });
+    afterChange();
     var nb = b ? C().recordPayment(b, pay) : null;
-    var moved = nb ? { nextDue: nb.nextDue, dueDay: nb.dueDay } : null;
-    if (moved) saveBilling(aid, moved);
-    else afterChange();
-    if (window._demoMode || !window.DB || !DB.addClientPayment) return Promise.resolve(nb);
-    return DB.addClientPayment(pay).then(function (res) {
-      if (!res || !res.ok) {
-        Store.update(function (s) { s.clientPayments = (s.clientPayments || []).filter(function (x) { return x.id !== tmp; }); });
-        toast((res && res.error && res.error.message) || 'Couldn’t save the payment. Check your connection.');
-        afterChange();
-        return null;
-      }
-      Store.update(function (s) { s.clientPayments = (s.clientPayments || []).map(function (x) { return x.id === tmp ? res.payment : x; }); });
+    var moveDue = function () { if (nb) saveBilling(aid, { nextDue: nb.nextDue, dueDay: nb.dueDay }); };
+    if (window._demoMode || !window.DB || !DB.addClientPayment) { moveDue(); return Promise.resolve({ ok: true, nb: nb }); }
+    var fail = function (res) {
+      Store.update(function (s) { s.clientPayments = (s.clientPayments || []).filter(function (x) { return x.id !== tmp; }); });
+      // Plain words: the app's own check ("Enter an amount above zero") as it is, never the server's message.
+      var own = res && res.error && !res.error.code && /^(Enter an amount|A payment needs)/.test(String(res.error.message || ''));
+      toast(own ? res.error.message : 'Couldn’t save the payment, so the next due date hasn’t moved. Check your connection and try again.');
       afterChange();
-      return nb;
-    });
+      return { ok: false, nb: null };
+    };
+    return DB.addClientPayment(pay).then(function (res) {
+      if (!res || !res.ok) return fail(res);
+      Store.update(function (s) { s.clientPayments = (s.clientPayments || []).map(function (x) { return x.id === tmp ? res.payment : x; }); });
+      moveDue();
+      afterChange();
+      return { ok: true, nb: nb, local: !!(res.local || (res.payment && res.payment.local)) };
+    }, function () { return fail(null); });
   }
   function deletePayment(pay, then) {
     uiActionSheet('Delete this payment?', [{ label: 'Delete ' + money(pay.amountCents, pay.currency) + ' · ' + dateShort(pay.paidOn), danger: true, onClick: function () {
@@ -277,9 +283,10 @@
         var cents = centsFrom(amt.value);
         if (!cents) { amt.focus(); toast('Add the amount'); return; }
         close();
-        addPayment(aid, { amountCents: cents, currency: b.currency || 'USD', paidOn: on.value || today(), method: method || null, period: forIn.value.trim() || null, note: note.value.trim() || null }).then(function (nb) {
-          var next = nb && nb.nextDue ? ' · next ' + dateShort(nb.nextDue) : '';
-          toast(first(a.name) + ' paid ' + money(cents, b.currency) + next);
+        addPayment(aid, { amountCents: cents, currency: b.currency || 'USD', paidOn: on.value || today(), method: method || null, period: forIn.value.trim() || null, note: note.value.trim() || null }).then(function (r) {
+          if (!r || !r.ok) return;   // addPayment said why
+          var nb = r.nb, next = nb && nb.nextDue ? ' · next ' + dateShort(nb.nextDue) : '';
+          toast(first(a.name) + ' paid ' + money(cents, b.currency) + next + (r.local ? '. Saved on this device until a quick database update runs' : ''));
         });
         if (done) done();
       });
