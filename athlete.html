@@ -423,11 +423,14 @@ const _readyLoad = {};   // readiness: today's lighter loads per set (see smartF
 let _coachThreadHost = null;
 let _coachMsgCleanup = null;
 function setCoachTabDot(on) {
-  const tab = document.getElementById('tab-coach');
-  if (!tab) return;
-  let dot = tab.querySelector('.tab-dot');
-  if (on) { if (!dot) tab.appendChild(el('span', { class: 'tab-dot', 'aria-label': 'New message' })); }
-  else if (dot) dot.remove();
+  // The sidebar's tab (laptop, the website's tab strip) and the bottom bar's button (the app's layout: phone browser and
+  // iPhone app), which is a separate button the dot never reached before.
+  [document.getElementById('tab-coach'), document.querySelector('#bottomTabs .bottom-tab[data-src="coach"]')].forEach(tab => {
+    if (!tab) return;
+    const dot = tab.querySelector('.tab-dot');
+    if (on) { if (!dot) tab.appendChild(el('span', { class: 'tab-dot', 'aria-label': 'New message from your coach' })); }
+    else if (dot) dot.remove();
+  });
 }
 function subscribeCoachMessages() {
   if (window._demoMode || !user || !user.coachId || _coachMsgCleanup || typeof DB.subscribeMessages !== 'function') return;
@@ -438,6 +441,29 @@ function subscribeCoachMessages() {
     // When the Coach tab IS active its mounted thread appends + marks read itself.
   });
 }
+// The Coach tab's dot for what the coach wrote while the app was closed (the live channel above only hears what
+// arrives while the page is open): counted from messages.read_at at boot and whenever the page comes back. The demo
+// counts its own Store the same way. A failed read changes nothing (the dot stays as it was).
+async function countCoachUnread() {
+  if (!user || !user.coachId) return;
+  const coachTab = document.getElementById('tab-coach');
+  if (coachTab && coachTab.classList.contains('active')) return;   // the open thread marks them read itself
+  let list;
+  if (window._demoMode) list = Store.get().messages || [];
+  else {
+    if (typeof DB === 'undefined' || typeof DB.listUnreadForUser !== 'function') return;
+    try { list = await DB.listUnreadForUser(user.id); } catch (e) { return; }
+  }
+  const n = (list || []).filter(m => m && m.coachId === user.coachId && m.athleteId === user.id && m.senderId && m.senderId !== user.id && !m.readAt).length;
+  const tab = document.getElementById('tab-coach');
+  if (n && !(tab && tab.classList.contains('active'))) setCoachTabDot(true);
+}
+let _unreadSeenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || Date.now() - _unreadSeenAt < 60000) return;
+  _unreadSeenAt = Date.now();
+  countCoachUnread();
+});
 
 // REV-S01 (review 10 Dec): when a coach's program took the lifter's slot, their own program went to their past blocks
 // (theirs only). On the next open they are told, once: "Your coach Nina sent you a program. Your own program 'Base' is
@@ -779,6 +805,7 @@ bootstrap('athlete', () => {
   initModalA11y();
   wireNotifToggle();
   subscribeCoachMessages();
+  countCoachUnread();
   tellMovedPrograms();
   tellInvitePrograms();
 

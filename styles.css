@@ -3734,6 +3734,9 @@ footer .footer-base {
   background: var(--red); box-shadow: 0 0 8px var(--red-glow);
 }
 
+/* The same dot on the app's bottom bar (phone browser and iPhone app): at the icon's top-right corner. */
+html.native .bottom-tab > .tab-dot { position: absolute; top: 6px; left: calc(50% + 7px); margin: 0; pointer-events: none; box-shadow: 0 0 0 2px var(--bg, #0b0b0c); }
+
 /* "Make weight" readout under the DOTS hero (athlete score card) */
 .wc-line {
   display: flex; align-items: center; gap: 8px;
