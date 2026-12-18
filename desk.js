@@ -6431,13 +6431,33 @@ function dkFirstRunSteps() {
   return [
     { key: 'add', title: 'Add your first lifter', done: invited, run: function () { openInviteModal(); },
       sub: invited ? (raw[1].sub || 'Your invite is out. They land here when they sign up.') : 'Send them a link, a QR code or an email. They join in a minute.' },
-    { key: 'intake', title: 'Read your lifter’s intake', sub: 'Their answers land here the day they join: maxes, injuries, the meet they want.' },
+    { key: 'intake', title: 'Read your lifter’s intake', run: dkIntakeExample, sub: 'Their answers land here the day they join: maxes, injuries, the meet they want.' },
     { key: 'block', title: team ? 'Write the team’s first block' : 'Write your first block now', done: hasBlock, run: writeBlock,
       sub: forInv ? (forInv.prog ? 'Written: ' + (forInv.name || 'your lifter') + ' gets it the moment they join.' : 'Write it for ' + (forInv.name || 'your lifter') + ' now, in the builder. They get it the moment they join.')
         : hasBlock ? 'A template is ready: it goes to them in one tap when they join.' : 'Type it the way you write it, or paste it from a sheet. It waits as a template, and each lifter gets it on their own maxes when they join.' },
-    { key: 'send', title: 'Send it', sub: 'They see it on their phone the moment you do.' },
-    { key: 'watch', title: 'Watch week one', sub: 'Every set they log lands here, live, with how they slept.' }
+    // Send it: Programs, where Publish is (with no block yet, writing it comes first). Watch week one: Lifters, where
+    // each set lands live (its sample shows what that looks like until someone joins).
+    { key: 'send', title: 'Send it', run: hasBlock ? function () { deskGo('programs'); } : writeBlock, sub: 'They see it on their phone the moment you do.' },
+    { key: 'watch', title: 'Watch week one', run: function () { deskGo('roster'); }, sub: 'Every set they log lands here, live, with how they slept.' }
   ];
+}
+// Getting started › Read your lifter's intake, before anyone has joined: what they're asked and what lands on their
+// page (Clients.intakeLines over an example, tagged Example), then the one action that brings the real one.
+var DK_INTAKE_EXAMPLE = { v: 1, best: { squat: { kg: 160, reps: 3 }, bench: { kg: 100, reps: 5 }, deadlift: { kg: 200, reps: 1 } }, bodyweightKg: 81.4, weightClass: '83',
+  federation: 'IPF', yearsLifting: '3-5', daysPerWeek: 4, days: ['Mon', 'Tue', 'Thu', 'Sat'], sessionMinutes: 75, equipment: ['Belt', 'Knee sleeves'],
+  injuries: { parts: ['Lower back'], note: 'Tweaked it in March, fine now' }, goals: 'A 500 kg total and my first meet' };
+function dkIntakeExample() {
+  if (typeof uiSheet !== 'function') return;
+  uiSheet('Your lifter’s intake', function (sheet, close) {
+    sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, 'They fill it in when they join, in about two minutes. Everything is optional. Their answers land on their page, like this:'));
+    var cap = el('p', { class: 'dk-intake-cap' }, el('span', { class: 'dk-ex-tag' }, 'Example'));
+    sheet.appendChild(cap);
+    var lines = window.Clients && Clients.intakeLines ? Clients.intakeLines(DK_INTAKE_EXAMPLE, { unit: typeof getUnit === 'function' ? getUnit() : 'kg' }) : [];
+    sheet.appendChild(uiList(lines.map(function (x) { return uiRow({ title: x.k, sub: x.v }); })));
+    var go = el('button', { type: 'button', class: 'btn btn-primary btn-lg btn-block' }, 'Add your first lifter');
+    go.addEventListener('click', function () { close(); openInviteModal(); });
+    sheet.appendChild(go);
+  });
 }
 function dkFirstRun() {
   var raw = typeof coachSetupSteps === 'function' ? coachSetupSteps() : [];
@@ -6481,7 +6501,7 @@ function dkFirstRun() {
   var list = el('ol', { class: 'dk-gs-steps' });
   steps.forEach(function (x, i) {
     var li = el('li', { class: 'dk-gs-step' + (x.done ? ' is-done' : i === next ? ' is-next' : '') });
-    // A step the coach can take now is a button; the ones that wait for a lifter are words.
+    // Every step is a button: what can be done now, or where it will happen (18 Dec: three steps were words only).
     var row = el(x.run ? 'button' : 'div', x.run ? { type: 'button', class: 'dk-gs-row' } : { class: 'dk-gs-row' });
     if (x.done) row.appendChild(el('i', { class: 'dk-gs-tick', 'aria-hidden': 'true', html: ICONS.check }));
     var words = el('span', { class: 'dk-gs-words' });

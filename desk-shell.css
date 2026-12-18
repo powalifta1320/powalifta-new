@@ -792,3 +792,5 @@ html.desk .dk-tsplit .dp-list .dp-lrow:is(.dk-set-row2, .cb-lrow) .dp-lname { di
    search, with Try again; the rows keep what each lifter is doing instead of "No messages yet". */
 html.desk .dk-msg-state { display: flex; align-items: center; gap: var(--s-2, 8px); flex-wrap: wrap; margin-top: var(--s-2, 8px); font-size: 13px; color: var(--text-2); }
 html.desk .dk-msg-state .msg-retry { min-height: 32px; margin: 0; padding: 4px 2px; font-size: 13px; }
+/* Getting started › Read your lifter's intake: the example's tag above its rows (desk.js dkIntakeExample). */
+.dk-intake-cap { margin: 4px 0 8px; }
