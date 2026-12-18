@@ -1778,6 +1778,9 @@ async function bootstrap(expectedType, onReady, opts) {
   // Live demo: skip auth + hydration entirely, run on generated data.
   if (window._demoMode && (expectedType === 'athlete' || expectedType === 'coach')) {
     const demo = expectedType === 'coach' ? _buildCoachDemoData() : _buildDemoData();
+    // Every set through the same estimate a real load gives it (db.js mapDbLog → e1rmOfLog, to 0.1 kg), so the same
+    // sets give the same estimated total in the demo and for real (18 Dec: demo 593 kg, real 594).
+    try { (demo.store.workoutLogs || []).forEach(e1rmOfLog); } catch (e) {}
     window._user = demo.user;
     Store._data = demo.store;
     _injectDemoBanner(expectedType);
@@ -4778,6 +4781,7 @@ function liveDemoStep(store, nowMs) {
   const e1rm = calcE1RM(kg, reps, felt);
   const log = { id: 'demo-live-log-' + n, athleteId: prog.athleteId, lift: e.lift, variant: e.variant || '', exerciseName: e.exerciseName || '',
     weight: kg, reps, rpe: felt, e1rm, e1rmComp: MAIN_LIFTS.includes(e.lift) ? calcCompE1RM(kg, reps, felt, e.lift, e.variant) : e1rm, date, note: '' };
+  e1rmOfLog(log);   // as a real set arrives (db.js mapDbLog): estimates to 0.1 kg
   return { theirs, log };
 }
 function _lvDemoTick() {
