@@ -326,3 +326,28 @@ body.powa-app .at-tbl :is(th, td) * { letter-spacing: 0; }
 .ab-key { margin: 12px 0 0; font-size: 12.5px; color: var(--text-3); line-height: 1.4; }
 @media (max-width: 380px) { .ab-ex th, .ab-ex td { font-size: 12.5px; } .ab-l i { margin-left: 4px; } }
 @media (hover: hover) and (pointer: fine) { .ab-wk:not(.on):hover { background: var(--bg-1); } .ab-dname:hover b { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); } }
+
+/* ---- PROGRESS additions (athlete-progress.js) ---- */
+.ap { margin: 8px 0 8px; }
+.ap .ui-label { margin-top: 24px; }
+.ap-tbl tbody th { width: 52%; }
+.ap-tbl tbody th small { white-space: normal; }
+.ap-tbl .ap-bw { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ap-tbl td b { font-size: 17px; }
+.ap-prs .ap-d { width: 64px; font-size: 13px; color: var(--text-3); padding-left: 0; padding-top: 12px; }
+.ap-prs thead th:first-child { padding-left: 0; }
+.ap-prs tbody th { padding-left: 8px; width: auto; }
+.ap-up { color: var(--ok, #34d982) !important; }
+[data-theme="light"] .ap-up { color: #157a43 !important; }
+@media (hover: hover) and (pointer: fine) { .ap-tbl .ap-bw:hover th { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-2); } }
+/* the tools: plain rows on hairlines, like the desk's, not tiles */
+body.powa-app.at-v2 .pg-tools { display: flex !important; flex-direction: column; gap: 0 !important; grid-template-columns: none !important; border-top: 1px solid var(--at-hair); }
+body.powa-app.at-v2 .pg-tool {
+  display: flex !important; flex-direction: row !important; align-items: center !important; gap: 12px !important; min-height: 56px !important; height: auto !important;
+  padding: 8px 0 !important; border: 0 !important; border-bottom: 1px solid var(--at-hair) !important; border-radius: 0 !important;
+  background: none !important; box-shadow: none !important; text-align: left !important;
+}
+body.powa-app.at-v2 .pg-tool > :first-child:not(.pg-tool-tx) { flex: none; width: 32px; height: 32px; margin: 0 !important; background: none !important; box-shadow: none !important; }
+body.powa-app.at-v2 .pg-tool .pg-tool-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+body.powa-app.at-v2 .pg-tool .pg-tool-tx b { font-size: 15px; }
+body.powa-app.at-v2 .pg-tool .pg-tool-tx small { font-size: 13px; color: var(--text-3); }
