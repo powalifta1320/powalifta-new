@@ -45,10 +45,15 @@
     box.appendChild(uiList(rows));
     box.appendChild(uiLabel('Straight answers'));
     var qa = el('div', { class: 'ac-qa' });
-    qa.innerHTML =
-      '<details><summary>When do I test my max?</summary><p>At the end of a peak, not in the middle of a block. An estimate past your goal means the strength is there; to put it on the bar, run <b>Peak for a meet or test</b> from the shelf: six weeks, lighter at the end, finishing on the test day.</p></details>' +
-      '<details><summary>What RPE should my top set be?</summary><p>Most strength blocks keep top sets at RPE 7 to 9: one to three reps left. Rate honestly; the next set and your estimated max both come from it.</p></details>' +
-      '<details><summary>Why log after the session?</summary><p>Your phone stays in the bag. Today shows the whole session with your loads and plates; afterwards you rate the top sets and change only what was different.</p></details>';
+    [['When do I test my max?', 'At the end of a peak, not in the middle of a block. An estimate past your goal means the strength is there; to put it on the bar, run Peak for a meet or test from the shelf: six weeks, lighter at the end, finishing on the test day.'],
+     ['What RPE should my top set be?', 'Most strength blocks keep top sets at RPE 7 to 9: one to three reps left. Rate honestly; the next set and your estimated max both come from it.'],
+     ['Why log after the session?', 'Your phone stays in the bag. Today shows the whole session with your loads and plates; afterwards you rate the top sets and change only what was different.']].forEach(function (x) {
+      var item = el('div', { class: 'ac-q' });
+      var b = el('button', { type: 'button', class: 'ac-qb', 'aria-expanded': 'false' }, x[0]);
+      var a = el('p', { hidden: '' }, x[1]);
+      b.addEventListener('click', function () { var open = a.hasAttribute('hidden'); if (open) a.removeAttribute('hidden'); else a.setAttribute('hidden', ''); b.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+      item.appendChild(b); item.appendChild(a); qa.appendChild(item);
+    });
     box.appendChild(qa);
     var glo = el('button', { type: 'button', class: 'at-live ac-glo' }, 'RPE and every term, in plain words');
     glo.addEventListener('click', function () { try { openGlossary(); } catch (e) {} });
