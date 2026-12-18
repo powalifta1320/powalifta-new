@@ -5938,31 +5938,175 @@ function dkSettingsSections() {
 // Open a section (or the overview, key null) by its address: the rail's Settings, a card, Back and ‹ Settings all come here.
 function dkSetOpen(key) { deskGo('settings', { sec: key || null }); }
 // coach.html's renderCoachYou hands the desk its area.
+// 18 Dec (the owner: Teams is "so clean and sharp and easy to understand and use ... use that approach towards other
+// dashboards too"): Settings is Teams' two panes. The list on the left (the page's title, a search, the profile and the
+// plan, then every section as a row: its icon, its name, its state in one grey line); the picked section on the right
+// under its name, one line of facts and its one crimson at the top right. No section picked (#settings) opens Profile.
 function deskRenderSettings(area) {
   if (!area) return;
   var secs = dkSettingsSections();
   if (_dk.setSec && !secs.some(function (s) { return s[0] === _dk.setSec; })) _dk.setSec = null;
-  var pane = area.closest('section[data-pane]');
-  if (pane && area.dataset.sec !== String(_dk.setSec || '')) pane.scrollTop = 0;   // a new page starts at its top
+  var cur = _dk.setSec || 'profile';
+  var oldList = area.querySelector('.dk-set-list'), oldMain = area.querySelector('.dk-set-main');
+  var keepList = oldList ? oldList.scrollTop : 0;
+  var keepMain = oldMain && area.dataset.sec === String(_dk.setSec || '') ? oldMain.scrollTop : 0;   // a new section starts at its top
+  var hadFocus = document.activeElement && oldList && oldList.contains(document.activeElement) ? document.activeElement.getAttribute('data-sec') : null;
   area.dataset.sec = String(_dk.setSec || '');
   area.innerHTML = '';
-  area.classList.add('dk-set');
-  area.classList.toggle('is-overview', !_dk.setSec);
+  area.classList.add('dk-set', 'dk-tsplit');
+  area.classList.remove('is-overview');
   var redraw = function () { deskRenderSettings(area); try { dkPaintRail(); } catch (e) {} };
-  if (!_dk.setSec) { dkSetOverview(area, redraw); return; }
+  var list = el('aside', { class: 'dk-list dp-list dk-set-list', 'aria-label': 'Settings' });
+  dkSetList(list, cur, redraw);
+  area.appendChild(list);
+  var main = el('div', { class: 'dk-tsplit-main dk-set-main', role: 'region', 'aria-label': (secs.find(function (s) { return s[0] === cur; }) || [cur, cur])[1] });
   var panel = el('div', { class: 'dk-set-panel' });
-  var back = el('button', { type: 'button', class: 'dk-set-back', html: DK_IC.chevL });
-  back.appendChild(el('span', {}, 'Settings'));
-  back.addEventListener('click', function () { dkSetOpen(null); });
-  panel.appendChild(back);
-  var title = secs.find(function (s) { return s[0] === _dk.setSec; })[1];
-  var h = el('div', { class: 'dk-set-h' });
-  h.appendChild(dkSetTile(_dk.setSec));
-  h.appendChild(el('h1', { class: 'dk-h1' }, title));
-  panel.appendChild(h);
-  ({ profile: dkSetProfile, plan: dkSetPlan, checkins: dkSetCheckins, rules: dkSetRules, brand: dkSetBrand, market: dkSetMarket, athletes: dkSetAthletes, prefs: dkSetPrefs, keys: dkSetKeys, help: dkSetHelp })[_dk.setSec](panel, redraw);
-  area.appendChild(panel);
+  panel.appendChild(dkSetHead(cur, redraw));
+  ({ profile: dkSetProfile, plan: dkSetPlan, checkins: dkSetCheckins, rules: dkSetRules, brand: dkSetBrand, market: dkSetMarket, athletes: dkSetAthletes, prefs: dkSetPrefs, keys: dkSetKeys, help: dkSetHelp })[cur](panel, redraw);
+  dkSetLiftAction(panel);
+  main.appendChild(panel);
+  area.appendChild(main);
+  list.scrollTop = keepList;
+  main.scrollTop = keepMain;
+  if (hadFocus) { var fr = list.querySelector('.dk-set-row2[data-sec="' + hadFocus + '"]'); if (fr) fr.focus({ preventScroll: true }); }
   if (_dk.setFocus) { var f = panel.querySelector(_dk.setFocus); _dk.setFocus = null; if (f && f.scrollIntoView) setTimeout(function () { f.scrollIntoView({ block: 'start', behavior: _dkReduced() ? 'auto' : 'smooth' }); }, 30); }
+}
+// The section's head, as Teams' (desk-season.js dsTeamHead): its name, one line of facts, its crimson at the top right
+// (dkSetLiftAction moves the section's own main button up there, so there is one way to it, not two).
+function dkSetHead(key, redraw) {
+  var secs = dkSettingsSections(), L = dkSetState(), u = _dkUser() || {};
+  var title = (secs.find(function (s) { return s[0] === key; }) || [key, key])[1];
+  var t = getCurrentTier(), seats = dkSeatsNow();
+  var end = u.subscriptionPeriodEnd ? new Date(u.subscriptionPeriodEnd) : null;
+  var facts = {
+    profile: ['Coach', u.email || ''].filter(Boolean).join(' · '),
+    plan: [(TIER_LABELS[t] || t) + ' plan', seats.unlimited ? seats.text : seats.text + (seats.free ? ' · ' + seats.free + ' free' : ' · every seat taken'), end && t !== 'free' ? 'renews ' + end.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''].filter(Boolean).join(' · '),
+    checkins: L.checkins, rules: L.rules, brand: L.brand, market: L.market, athletes: L.athletes, prefs: L.prefs, keys: L.keys, help: L.help
+  }[key] || '';
+  var head = el('div', { class: 'dp-head ds-thead dk-set-head' });
+  var a = el('div', { class: 'dp-head-a' });
+  var who = el('div', { class: 'dp-who' });
+  who.appendChild(el('h2', { class: 'dp-name' }, title));
+  var sub = el('p', { class: 'dp-sub' }, facts);
+  if (facts.length > 56) dkTip(sub, facts);
+  who.appendChild(sub);
+  a.appendChild(who);
+  var tools = el('div', { class: 'dp-tools' });
+  // the sections whose main action isn't a button of their own below: Profile and Plan
+  if (key === 'profile') tools.appendChild(dkBtn('Edit profile', { primary: true, onClick: function () { openProfileSheet(redraw); } }));
+  if (key === 'plan') tools.appendChild(dkBtn(t === 'free' ? 'See plans' : 'Change plan', { primary: true, onClick: function () { openPlanSheet(); } }));
+  a.appendChild(tools);
+  head.appendChild(a);
+  return head;
+}
+// A section's own main button (its first ink one, under its rows) goes up to the head as the screen's one crimson.
+function dkSetLiftAction(panel) {
+  var tools = panel.querySelector('.dk-set-head .dp-tools');
+  if (!tools || tools.children.length) return;
+  var b = panel.querySelector('.dk-actions > .dk-btn.is-ink');
+  if (!b) return;
+  var box = b.parentNode;
+  b.classList.remove('is-ink');
+  b.classList.add('is-primary');
+  tools.appendChild(b);
+  if (!box.children.length) box.remove();
+}
+// The list: the title and a search, you and your plan, then every section in two groups, each its state in one line.
+// Notifications, Security and Your data open their sheets (as the phone's You does); a section opens on the right.
+function dkSetList(list, cur, redraw) {
+  var u = _dkUser() || {}, L = dkSetState();
+  var native = document.documentElement.classList.contains('native');
+  var head = el('div', { class: 'dk-list-head dp-list-head' });
+  head.appendChild(el('div', { class: 'dk-title-row' }, el('h1', { class: 'dk-h1' }, 'Settings')));
+  var sw = el('label', { class: 'dk-search dk-search-wide dk-set-find' });
+  sw.insertAdjacentHTML('beforeend', DK_IC.search);
+  var si = el('input', { type: 'search', placeholder: 'Find a setting', 'aria-label': 'Find a setting', autocomplete: 'off', spellcheck: 'false' });
+  si.value = _dk.setFind || '';
+  sw.appendChild(si);
+  head.appendChild(sw);
+  list.appendChild(head);
+  var box = el('div', { class: 'dk-lane dp-rows dk-set-rows' });
+  var row = function (key, label, line, run, lead) {
+    var on = key === cur;
+    var b = el('button', { type: 'button', class: 'dp-lrow dk-set-row2' + (on ? ' is-sel' : ''), 'data-sec': key, 'aria-current': on ? 'true' : 'false' });
+    b.appendChild(lead || dkSetTile(key));
+    var m = el('span', { class: 'dp-lmain' });
+    m.appendChild(el('span', { class: 'dp-lname' }, label));
+    m.appendChild(el('span', { class: 'dp-lline' }, line));
+    b.appendChild(m);
+    b.setAttribute('aria-label', label + ': ' + line + (run ? ', opens a sheet' : ''));
+    if (line.length > 34) dkTip(b, line);
+    b.addEventListener('click', run || function () { if (!on) dkSetOpen(key); });
+    return b;
+  };
+  var seats = dkSeatsNow(), t = getCurrentTier();
+  box.appendChild(row('profile', u.name || 'You', u.email || 'Coach', null, dkAv(u, 'is-sm')));
+  // the seats in one line that fits the column; who holds them (lifters + an unused invite) is the plan's page
+  box.appendChild(row('plan', (TIER_LABELS[t] || t) + ' plan', seats.unlimited ? seats.text : seats.text + (seats.free ? ' · ' + seats.free + ' free' : ' · every seat taken')));
+  var group = function (title, rows) {
+    rows = rows.filter(Boolean);
+    box.appendChild(el('div', { class: 'dp-lgrp', role: 'presentation' }, title));
+    rows.forEach(function (r) { box.appendChild(r); });
+  };
+  group('Your coaching', [
+    row('checkins', 'Check-ins', L.checkins),
+    window.ProgressionUI ? row('rules', 'Progression rules', L.rules) : null,
+    window.CapacityUI ? row('week', CapacityUI.LABEL || 'Your coaching week', L.week, function () { _dk.setFocus = '.cap-root'; dkSetOpen('plan'); }) : null,
+    row('athletes', 'Invite lifters', L.athletes),
+    row('brand', 'Branding', L.brand),
+    native ? null : row('market', 'Marketplace', L.market)
+  ]);
+  group('Your account', [
+    row('notify', 'Notifications', L.notify, function () { openNotificationsSheet(); }),
+    row('security', 'Security', L.security, function () { openSecuritySheet(); }),
+    row('prefs', 'Preferences', L.prefs),
+    row('data', 'Your data', L.data, function () { openDataSheet(); }),
+    row('keys', 'Keyboard', L.keys),
+    row('help', 'Help & account', L.help)
+  ]);
+  var none = el('p', { class: 'dk-set-none', hidden: '' }, 'No setting by that name');
+  box.appendChild(none);
+  list.appendChild(box);
+  // the search: rows whose name or line has the words; a group with none left hides its title
+  var filter = function () {
+    var q = String(si.value || '').trim().toLowerCase(), any = false, grp = null, grpAny = false;
+    var close = function () { if (grp) grp.hidden = !grpAny; };
+    [].forEach.call(box.children, function (c) {
+      if (c.classList.contains('dp-lgrp')) { close(); grp = c; grpAny = false; return; }
+      if (!c.classList.contains('dk-set-row2')) return;
+      var hit = !q || c.textContent.toLowerCase().indexOf(q) >= 0;
+      c.hidden = !hit; if (hit) { any = true; grpAny = true; }
+    });
+    close();
+    none.hidden = any;
+  };
+  si.addEventListener('input', function () { _dk.setFind = si.value; filter(); });
+  si.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { e.preventDefault(); if (si.value) { si.value = ''; _dk.setFind = ''; filter(); } else si.blur(); }
+    if (e.key === 'ArrowDown') { var f = box.querySelector('.dk-set-row2:not([hidden])'); if (f) { e.preventDefault(); f.focus(); } }
+  });
+  // ↑ ↓ move along the rows, as Lifters' list does
+  box.addEventListener('keydown', function (e) {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    var rows = [].slice.call(box.querySelectorAll('.dk-set-row2:not([hidden])')), i = rows.indexOf(document.activeElement);
+    if (i < 0) return;
+    e.preventDefault();
+    if (e.key === 'ArrowUp' && i === 0) { si.focus(); return; }
+    var n = rows[Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+    if (n) n.focus();
+  });
+  if (si.value) filter();
+  // Two-factor isn't known until it's read (never in the demo): its line follows once it is.
+  if (!window._demoMode && typeof _dk.mfaOn !== 'boolean' && window.DB && DB.mfaListFactors && !_dk.mfaReading) {
+    _dk.mfaReading = true;
+    DB.mfaListFactors().then(function (r) {
+      _dk.mfaReading = false;
+      if (!r || !r.ok) return;
+      _dk.mfaOn = (r.verified || []).length > 0;
+      var c = list.querySelector('.dk-set-row2[data-sec="security"] .dp-lline');
+      if (c && list.isConnected) c.textContent = _dk.mfaOn ? 'Two-factor on' : 'Two-factor off';
+    }).catch(function () { _dk.mfaReading = false; });
+  }
 }
 // An icon tile in its hue (Branding: the coach's own colour, when they have one).
 function dkSetTile(key) {
@@ -6011,123 +6155,6 @@ function dkSeatsNow() {
   var u = _dkUser() || {};
   return planSeats(u.id ? getAthleteCount(u.id) : 0, u.id && typeof getPendingInviteCount === 'function' ? getPendingInviteCount(u.id) : 0, getCurrentTierLimit());
 }
-// The seats ring (violet): taken over the plan's limit, the count inside.
-function dkSeatsRing(seats) {
-  var R = 25, C = 2 * Math.PI * R;
-  var w = el('span', { class: 'dk-set-ring' + (seats.near ? ' is-near' : ''), role: 'img', 'aria-label': seats.unlimited ? seats.text : seats.used + ' of ' + seats.limit + ' seats taken' });
-  w.innerHTML = '<svg viewBox="0 0 60 60" aria-hidden="true"><circle class="dk-set-ring-t" cx="30" cy="30" r="' + R + '"/>' +
-    (seats.unlimited ? '' : '<circle class="dk-set-ring-v" cx="30" cy="30" r="' + R + '" stroke-dasharray="' + C.toFixed(2) + '" stroke-dashoffset="' + (C * (1 - seats.frac)).toFixed(2) + '"/>') + '</svg>';
-  w.appendChild(el('b', {}, seats.unlimited ? '∞' : String(seats.used)));
-  return w;
-}
-function dkSetOverview(area, redraw) {
-  var u = _dkUser() || {};
-  var L = dkSetState();
-  var page = el('div', { class: 'dk-set-ov' });
-  var head = el('div', { class: 'dk-set-ovh' });
-  head.appendChild(el('h1', { class: 'dk-h1' }, 'Settings'));
-  head.appendChild(el('p', { class: 'dk-set-ovsub' }, 'Your profile and plan, and how POWALIFTA works for you and your lifters.'));
-  page.appendChild(head);
-
-  // The profile and the plan: who you are to your lifters, and what you pay for.
-  var top = el('div', { class: 'dk-set-top' });
-  var pc = el('div', { class: 'dk-set-card dk-set-me2', role: 'group', 'aria-label': 'Profile' });
-  var who = el('button', { type: 'button', class: 'dk-set-open', 'aria-label': 'Open Profile' });
-  who.appendChild(dkAv(u, 'is-lg'));
-  var wt = el('span', { class: 'dk-set-t' });
-  wt.appendChild(el('b', { class: 'dk-set-name2' }, u.name || 'You'));
-  wt.appendChild(el('span', { class: 'dk-set-line' }, ['Coach', u.email || ''].filter(Boolean).join(' · ')));
-  who.appendChild(wt);
-  who.insertAdjacentHTML('beforeend', '<span class="dk-set-chev" aria-hidden="true">' + DK_IC.chevR + '</span>');
-  who.addEventListener('click', function () { dkSetOpen('profile'); });
-  pc.appendChild(who);
-  var links = el('div', { class: 'dk-set-links' });
-  links.appendChild(el('a', { class: 'dk-set-link', href: 'coach-profile.html?id=' + encodeURIComponent(u.id || ''), target: '_blank', rel: 'noopener' }, 'Public profile'));
-  var ig = el('button', { type: 'button', class: 'dk-set-link' }, u.instagram ? '@' + u.instagram : 'Add your Instagram');
-  ig.addEventListener('click', function () { openProfileSheet(redraw); });
-  links.appendChild(ig);
-  if (!u.avatarUrl) { var ph = el('button', { type: 'button', class: 'dk-set-link' }, 'Add a photo'); ph.addEventListener('click', function () { pickAvatar(redraw); }); links.appendChild(ph); }
-  pc.appendChild(links);
-  top.appendChild(pc);
-
-  var t = getCurrentTier(), seats = dkSeatsNow();
-  var end = u.subscriptionPeriodEnd ? new Date(u.subscriptionPeriodEnd) : null;
-  var plc = el('div', { class: 'dk-set-card dk-set-plan2', role: 'group', 'aria-label': 'Plan & seats' });
-  var po = el('button', { type: 'button', class: 'dk-set-open', 'aria-label': 'Open Plan & seats' });
-  po.appendChild(dkSeatsRing(seats));
-  var pt = el('span', { class: 'dk-set-t' });
-  pt.appendChild(el('b', { class: 'dk-set-name2' }, (TIER_LABELS[t] || t) + ' plan'));
-  // "21 of 25 seats · 20 lifters + 1 unused invite" when an invite holds a seat, else the seats left.
-  pt.appendChild(el('span', { class: 'dk-set-line' }, seats.unlimited ? seats.text : seats.text + (seats.invites ? ' · ' + seats.sub.replace(' · ', ' + ') : seats.free ? ' · ' + seats.free + ' free' : '')));
-  if (end && t !== 'free') pt.appendChild(el('span', { class: 'dk-set-line' }, 'Renews ' + end.toLocaleDateString(undefined, { day: 'numeric', month: 'short' })));
-  else if (seats.free === 0) pt.appendChild(el('span', { class: 'dk-set-line' }, 'Every seat is taken'));
-  po.appendChild(pt);
-  po.insertAdjacentHTML('beforeend', '<span class="dk-set-chev" aria-hidden="true">' + DK_IC.chevR + '</span>');
-  po.addEventListener('click', function () { dkSetOpen('plan'); });
-  plc.appendChild(po);
-  var pl = el('div', { class: 'dk-set-links' });
-  var cp = el('button', { type: 'button', class: 'dk-set-link' }, t === 'free' ? 'See plans' : 'Change plan');
-  cp.addEventListener('click', function () { openPlanSheet(); });
-  pl.appendChild(cp);
-  var inv = el('button', { type: 'button', class: 'dk-set-link' }, 'Invite a lifter');
-  inv.addEventListener('click', function () { openInviteModal(); });
-  pl.appendChild(inv);
-  plc.appendChild(pl);
-  top.appendChild(plc);
-  page.appendChild(top);
-
-  // Every section, in two groups, its state in one line. A card opens its section in place (or its sheet).
-  var card = function (key, label, line, run) {
-    var b = el('button', { type: 'button', class: 'dk-set-card dk-set-sc', 'data-sec': key });
-    b.appendChild(dkSetTile(key));
-    var tx = el('span', { class: 'dk-set-t' });
-    tx.appendChild(el('b', {}, label));
-    tx.appendChild(el('span', { class: 'dk-set-line' }, line));
-    b.appendChild(tx);
-    b.insertAdjacentHTML('beforeend', '<span class="dk-set-chev" aria-hidden="true">' + DK_IC.chevR + '</span>');
-    b.setAttribute('aria-label', label + ': ' + line);
-    if (line.length > 40) dkTip(b, line);
-    b.addEventListener('click', run || function () { dkSetOpen(key); });
-    return b;
-  };
-  var native = document.documentElement.classList.contains('native');
-  var group = function (title, cards) {
-    var g = el('div', { class: 'dk-set-grp' });
-    g.appendChild(el('h2', { class: 'dk-set-gh' }, title));
-    var grid = el('div', { class: 'dk-set-grid' });
-    cards.filter(Boolean).forEach(function (c, i) { c.style.setProperty('--i', String(i)); grid.appendChild(c); });
-    g.appendChild(grid);
-    return g;
-  };
-  page.appendChild(group('Your coaching', [
-    card('checkins', 'Check-ins', L.checkins),
-    window.ProgressionUI ? card('rules', 'Progression rules', L.rules) : null,
-    window.CapacityUI ? card('week', CapacityUI.LABEL || 'Your coaching week', L.week, function () { _dk.setFocus = '.cap-root'; dkSetOpen('plan'); }) : null,
-    card('athletes', 'Invite lifters', L.athletes),
-    card('brand', 'Branding', L.brand),
-    native ? null : card('market', 'Marketplace', L.market)
-  ]));
-  page.appendChild(group('Your account', [
-    card('notify', 'Notifications', L.notify, function () { openNotificationsSheet(); }),
-    card('security', 'Security', L.security, function () { openSecuritySheet(); }),
-    card('prefs', 'Preferences', L.prefs),
-    card('data', 'Your data', L.data, function () { openDataSheet(); }),
-    card('keys', 'Keyboard', L.keys),
-    card('help', 'Help & account', L.help)
-  ]));
-  area.appendChild(page);
-  // Two-factor isn't known until it's read (never in the demo): its line follows once it is.
-  if (!window._demoMode && typeof _dk.mfaOn !== 'boolean' && window.DB && DB.mfaListFactors && !_dk.mfaReading) {
-    _dk.mfaReading = true;
-    DB.mfaListFactors().then(function (r) {
-      _dk.mfaReading = false;
-      if (!r || !r.ok) return;
-      _dk.mfaOn = (r.verified || []).length > 0;
-      var c = area.querySelector('.dk-set-sc[data-sec="security"] .dk-set-line');
-      if (c && area.isConnected) c.textContent = _dk.mfaOn ? 'Two-factor on' : 'Two-factor off';
-    }).catch(function () { _dk.mfaReading = false; });
-  }
-}
 // One settings row: label + value on the left, the action on the right.
 function dkSetRow(label, value, action) {
   var r = el('div', { class: 'dk-set-row' });
@@ -6146,10 +6173,8 @@ function dkSetProfile(p, redraw) {
   card.appendChild(av);
   var who = el('div', { class: 'dk-set-who' });
   var nm = el('div', { class: 'dk-set-name' });
-  nm.appendChild(el('b', {}, u.name || 'You'));
-  nm.appendChild(dkBtn('Edit', { cls: 'dk-btn-sm', onClick: function () { openProfileSheet(redraw); } }));
-  who.appendChild(nm);
-  who.appendChild(el('span', { class: 'dk-set-val' }, u.email || ''));
+  nm.appendChild(el('b', {}, u.name || 'You'));   // Edit profile is the head's crimson (dkSetHead)
+  who.appendChild(nm);   // the email is the head's line (dkSetHead)
   if (u.bio) who.appendChild(el('p', { class: 'dk-set-bio' }, u.bio));
   card.appendChild(who);
   p.appendChild(card);
@@ -6172,20 +6197,10 @@ function dkSetDirectoryRow() {
   return row;
 }
 function dkSetPlan(p) {
-  var t = getCurrentTier(), u = _dkUser() || {};
   var seats = dkSeatsNow();
-  // The seats: lifters plus unused invites against the plan, as the rail, Today and the overview count them (one number).
-  var card = el('div', { class: 'dk-set-card dk-set-seats2' });
-  card.appendChild(dkSeatsRing(seats));
-  var tx = el('div', { class: 'dk-set-t' });
-  tx.appendChild(el('b', { class: 'dk-set-name2' }, (TIER_LABELS[t] || t) + ' plan'));
-  tx.appendChild(el('span', { class: 'dk-set-line' }, seats.unlimited ? seats.text : seats.text + (seats.free ? ' · ' + seats.free + ' free' : ' · every seat taken')));
-  tx.appendChild(el('span', { class: 'dk-set-line' }, seats.sub + (seats.invites ? ' (an unused invite holds a seat)' : '')));
-  card.appendChild(tx);
-  p.appendChild(card);
-  var end = u.subscriptionPeriodEnd ? new Date(u.subscriptionPeriodEnd) : null;
   p.appendChild(dkSetGroup([
-    dkSetRow('Plan', (TIER_LABELS[t] || t) + (end && t !== 'free' ? ' · renews ' + end.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''), dkBtn(t === 'free' ? 'See plans' : 'Change plan', { cls: 'dk-btn-sm', onClick: function () { openPlanSheet(); } })),
+    // the plan, the seats taken and its renewal are the head's line, Change plan its crimson (dkSetHead); who holds the seats here
+    dkSetRow('Seats', seats.sub + (seats.invites ? ' (an unused invite holds a seat)' : ''), null),
     dkSetRow('Pending invites', seats.invites ? seats.invites + (seats.invites === 1 ? ' link' : ' links') + ' waiting to be used' : 'None out', dkBtn('Invite', { cls: 'dk-btn-sm is-quiet', onClick: function () { dkSetOpen('athletes'); } })),
     dkSetRow('Refer a coach', 'Rewards for coaches who join, reviewed before they’re granted', dkBtn('Get your link', { cls: 'dk-btn-sm is-quiet', onClick: function () { openReferralSheet(); } }))
   ]));
