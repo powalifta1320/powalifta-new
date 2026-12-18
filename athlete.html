@@ -408,6 +408,11 @@ const _feltRpe = {};
 // The set just logged without an RPE (20 Nov): the NOW card asks how hard it was, once, skippable.
 // { exId, si, weekId, dayId, logId } or null. Up here for the same reason (TDZ).
 let _askRpe = null;
+// P3-01: a new best during a session is a chip on the NOW card (never a full-screen moment that eats the next tap);
+// the celebration and its Share wait for Session done (buildSessionDone). Up here for the TDZ.
+// _sessMoments: [{ kind: 'pr'|'single'|'plates'|'bw', lift, log, n, m, before, date, dayId }]; _txChip: { text, key } or null.
+let _sessMoments = [];
+let _txChip = null;
 const _bouncerAsked = new Set();   // sets the bouncer has already asked about this visit
 const _pinnedThisSession = new Set();   // WALK2-N1: days the lifter put on a date other than today in this session (pinDayToDate)
 let _heroBarKg = null;   // the weight the Train card's bar showed last, so a change loads plates on (uiBarbell opts.from)
@@ -2014,7 +2019,13 @@ function rateLoggedSet(a, rpe) {
   const fresh = (getCurrentDay() || { day: { exercises: [] } }).day.exercises.find(e => e.id === a.exId);
   const nextSmart = fresh ? planSmartNext(fresh, a.si, r) : null;
   const moment = log && MAIN_LIFTS.includes(log.lift) ? e1rmMomentNow(user.id, log) : '';
-  if (moment === 'pr') showPRToast(log.lift, log.e1rmComp, log);
+  if (moment === 'pr') {
+    // P3-01: a chip and the toast, never the full-screen moment mid-session (Session done celebrates it).
+    const mo = queueSessionMoment(log), chip = momentChipText(mo);
+    const cd = getCurrentDay(), open = cd && cd.day.exercises.some(e => e.sets.some(setOpen));
+    _txChip = open ? { text: chip, key: a.exId + '_' + a.si } : null;
+    toast('RPE ' + r + ' · ' + momentToastText(mo));
+  }
   else if (moment === 'first' && Math.round(kgToDisplay(log.e1rmComp)) > 0) toast('RPE ' + r + ' · new estimated max ' + Math.round(kgToDisplay(log.e1rmComp)) + ' ' + unitLabel());
   else toast('RPE ' + r + (nextSmart ? ' · next set ' + (nextSmart.dir === 'down' ? 'lighter, ' : nextSmart.dir === 'up' ? 'heavier, ' : '') + formatWeight(nextSmart.kg) : ''));
   renderToday();
@@ -2159,6 +2170,10 @@ function buildTodayHero(cur) {
   hero.appendChild(load);
   const sfNow = isCardio ? null : setFieldsEl(setFieldBits(s), 'tx-sf');   // SET FIELDS hook: this set's tempo, pause, bands, columns
   if (sfNow) hero.appendChild(sfNow);
+  // P3-01: a new best from the set just logged, inline (no overlay, nothing to tap); Session done celebrates it.
+  if (_txChip && _txChip.text) hero.appendChild(el('div', { class: 'tx-moment-chip', role: 'status' },
+    el('span', { class: 'tmc-ic', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>' }),
+    el('span', {}, _txChip.text)));
   if (smart) {
     // Down because the set before came in over what was written: the laptop's amber on the icon (a point or more
     // over solid, half a point an outline); a readiness discount is not an over.
@@ -2251,6 +2266,9 @@ function buildSessionDone(cur) {
       requestAnimationFrame(step);
     });
   }
+  // P3-01: the session's new bests, celebrated here (they were only a chip while sets were left).
+  const moBox = buildSessionMoment(cur, getSessionDate());
+  if (moBox) hero.appendChild(moBox);
   // WIDE-L02 (Peak-end, Goal-gradient): the summary is the ending. Where this session sits in the week and the block.
   const date = getSessionDate();
   const prog = getProgram();
@@ -5548,16 +5566,28 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
     if ((isPR || singlePR) && newLogObj) pushCoachPR(user, newLogObj, { unit: getUnit() });
     // A PR attempt that lands is THE moment (over a plate milestone); a near-max single that beats
     // the best gets it too unless it also put new plates on the bar.
-    if (singlePR && (set.attempt || !plates)) {
-      showPRToast(ex.lift, newLogObj.weight, newLogObj, { single: true, before: prevSingle });
-    } else if (plates) {
-      showPlateMoment(ex.lift, plates, newLogObj, isPR);
-    } else if (bwm) {
-      showBwMoment(bwm, newLogObj, isPR);
-    } else if (isPR) {
-      showPRToast(ex.lift, newLogObj.e1rmComp, newLogObj);
+    // P3-01: never a full-screen moment mid-session (it ate the next set's taps): the moment is queued for Session
+    // done, the NOW card wears a chip and the toast says the same number.
+    const mKind = singlePR && (set.attempt || !plates) ? 'single' : plates ? 'plates' : bwm ? 'bw' : isPR ? 'pr' : '';
+    if (mKind) {
+      const mo = { kind: mKind, lift: ex.lift, log: newLogObj, n: plates, m: bwm, isPR,
+        before: mKind === 'single' ? prevSingle : e1rmBestBefore(user.id, newLogObj), date: sessionDate, dayId: day.id };
+      _sessMoments = _sessMoments.filter(x => !(x.lift === mo.lift && x.kind === mo.kind && x.date === mo.date));
+      _sessMoments.push(mo);
+      const chip = momentChipText(mo);
+      _txChip = sessionDoneNow ? null : { text: chip, key: exerciseId + '_' + setIndex };
+      const nextTxt = nextSmart ? ' · next set ' + (nextSmart.dir === 'down' ? 'lighter, ' : nextSmart.dir === 'up' ? 'heavier, ' : '') + formatWeight(nextSmart.kg) : '';
+      const tmsg = 'Logged · ' + momentToastText(mo) + nextTxt;
+      if (user.coachId) { const lg = newLogObj; toastAction(tmsg, 'Send to coach', () => sendLogToCoach(lg)); }
+      else toast(tmsg);
+      try {
+        if (window.PowaNative && PowaNative.isNative && PowaNative.isNative()) PowaNative.notify('SUCCESS');
+        else if (navigator.vibrate) navigator.vibrate([40, 60, 120]);
+      } catch (e) {}
     } else {
-      const e1Now = rated && Number(set.weight) > 0 ? calcE1RM(set.weight, set.reps, actualRpe) : 0;
+      _txChip = null;
+      // P3-06: one estimate, said one way (the competition-equivalent the PR chip and Progress use, whole kg).
+      const e1Now = rated && newLogObj && Number(newLogObj.weight) > 0 ? (Number(newLogObj.e1rmComp) || Number(newLogObj.e1rm) || 0) : 0;
       // WALK2-F6: no estimate text without a real one (an unloaded accessory said "Logged · e1RM 0 kg").
       const nextTxt = nextSmart ? 'next set ' + (nextSmart.dir === 'down' ? 'lighter, ' : nextSmart.dir === 'up' ? 'heavier, ' : '') + formatWeight(nextSmart.kg) : '';
       const firstTxt = moment === 'first' && Math.round(kgToDisplay(newLogObj.e1rmComp)) > 0 ? 'New estimated max ' + Math.round(kgToDisplay(newLogObj.e1rmComp)) + ' ' + unitLabel() : '';
@@ -5608,6 +5638,7 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
 
   } else {
     let logIdToDelete = null;
+    _txChip = null;
     const undoOpts = { undo: true, restoredWeight: false, restoredReps: false };
     Store.update(s => {
       const p = s.programs.find(p => p.athleteId === user.id);
@@ -5648,6 +5679,90 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
   renderToday();
   populateDaySelect();
   document.getElementById('daySelect').value = cur.week.id + '|' + cur.day.id;
+}
+
+// P3-01: the best estimate of this lift before today's session (earlier days), for the chip's "+2".
+function e1rmBestBefore(athleteId, log) {
+  return (Store.get().workoutLogs || [])
+    .filter(l => l.athleteId === athleteId && l.lift === log.lift && l.id !== log.id && String(l.date) < String(log.date) && Number(l.rpe) >= 1)
+    .reduce((m, l) => Math.max(m, Number(l.e1rmComp) || 0), 0);
+}
+// The words on the NOW card's chip and in the toast, one number one way (an estimate in whole units, a single exact).
+function momentChipText(mo) {
+  const L = LIFT_LABELS[mo.lift] || '';
+  if (mo.kind === 'plates') return 'Your first ' + plateWord(mo.n) + ' ' + L.toLowerCase();
+  if (mo.kind === 'bw') return 'Your first ' + mo.m.title.charAt(0).toLowerCase() + mo.m.title.slice(1);
+  if (mo.kind === 'single') return 'New 1RM · ' + L + ' ' + formatWeight(mo.log.weight);
+  const now = Math.round(kgToDisplay(mo.log.e1rmComp)), was = mo.before > 0 ? Math.round(kgToDisplay(mo.before)) : 0;
+  return 'New estimated max · ' + L + ' ' + now + ' ' + unitLabel() + (was && now > was ? ' (+' + (now - was) + ')' : '');
+}
+// The toast says the same number in fewer words ("Logged · new estimated max 209 kg").
+function momentToastText(mo) {
+  if (mo.kind === 'pr') return 'new estimated max ' + Math.round(kgToDisplay(mo.log.e1rmComp)) + ' ' + unitLabel();
+  if (mo.kind === 'single') return 'new 1RM ' + formatWeight(mo.log.weight);
+  const t = momentChipText(mo);
+  return t.charAt(0).toLowerCase() + t.slice(1);
+}
+// A rated-later set (rateLoggedSet) that made a moment: the same chip, the same queue.
+function queueSessionMoment(log) {
+  const cur = getCurrentDay();
+  const mo = { kind: 'pr', lift: log.lift, log, before: e1rmBestBefore(user.id, log), date: log.date, dayId: cur ? cur.day.id : '' };
+  _sessMoments = _sessMoments.filter(x => !(x.lift === mo.lift && x.kind === 'pr' && x.date === mo.date));
+  _sessMoments.push(mo);
+  return mo;
+}
+// Session done: the moments of this session, best first (a PR attempt, then plates, bodyweight, an estimate).
+function sessionMomentsFor(cur, date) {
+  const order = { single: 0, plates: 1, bw: 2, pr: 3 };
+  const logIds = new Set(cur.day.exercises.flatMap(e => e.sets.filter(s => s.completed).map(s => s.lastLogId)).filter(Boolean));
+  return _sessMoments.filter(m => m.date === date && logIds.has(m.log.id))
+    .sort((a, b) => order[a.kind] - order[b.kind]);
+}
+// The celebration, inside the Session done card (no overlay): the moment's number counts up once, Share beside it.
+function buildSessionMoment(cur, date) {
+  const ms = sessionMomentsFor(cur, date);
+  if (!ms.length) return null;
+  const mo = ms[0];
+  const box = el('div', { class: 'tx-done-moment' });
+  const isE1 = mo.kind === 'pr';
+  const tag = mo.kind === 'single' ? 'New 1RM' : mo.kind === 'plates' ? 'Plate milestone' : mo.kind === 'bw' ? 'Bodyweight milestone' : 'New estimated max';
+  box.appendChild(el('div', { class: 'tdm-tag' }, tag));
+  if (isE1 || mo.kind === 'single') {
+    const now = isE1 ? Math.round(kgToDisplay(mo.log.e1rmComp)) : kgToDisplay(mo.log.weight, 1);
+    const was = mo.before > 0 ? (isE1 ? Math.round(kgToDisplay(mo.before)) : kgToDisplay(mo.before, 1)) : 0;
+    const val = el('b', { class: 'tdm-val' }, String(now));
+    box.appendChild(el('div', { class: 'tdm-num' }, val, el('small', {}, unitLabel()),
+      was && now > was ? el('span', { class: 'tdm-delta' }, '+' + (Math.round((now - was) * 10) / 10) + ' ' + unitLabel()) : null));
+    box.appendChild(el('div', { class: 'tdm-sub' }, LIFT_LABELS[mo.lift] + ' · ' + formatWeight(mo.log.weight) + ' × ' + mo.log.reps + (mo.log.rpe ? ' @ RPE ' + mo.log.rpe : '')));
+    const reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const key = mo.log.id;
+    if (!reduce && was && now > was && window._txMomentCounted !== key) {
+      window._txMomentCounted = key;
+      val.textContent = String(was);
+      requestAnimationFrame((t0) => {
+        const step = (t) => {
+          const k = Math.min(1, (t - t0) / 800), e = 1 - Math.pow(1 - k, 3);
+          val.textContent = k < 1 ? String(isE1 ? Math.round(was + (now - was) * e) : Math.round((was + (now - was) * e) * 2) / 2) : String(now);
+          if (k < 1 && val.isConnected) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      });
+    }
+  } else {
+    box.appendChild(el('div', { class: 'tdm-title' }, momentChipText(mo)));
+    box.appendChild(el('div', { class: 'tdm-sub' }, formatWeight(mo.log.weight) + ' × ' + mo.log.reps + (mo.log.rpe ? ' @ RPE ' + mo.log.rpe : '')));
+  }
+  const more = ms.slice(1).map(momentChipText);
+  if (more.length) box.appendChild(el('div', { class: 'tdm-more' }, more.join(' · ')));
+  const share = el('button', { class: 'btn btn-ghost tdm-share', type: 'button' }, mo.kind === 'plates' || mo.kind === 'bw' ? 'Make it a card' : 'Share to Story');
+  share.addEventListener('click', () => {
+    if (mo.kind === 'plates') sharePlateCard(mo.lift, mo.n, mo.log);
+    else if (mo.kind === 'bw') shareBwCard(mo.m, mo.log);
+    else sharePRCard(mo.lift, { format: 'story' });
+  });
+  box.appendChild(share);
+  if (!window._txMomentRated) { window._txMomentRated = true; try { maybeAskForRating(mo.kind === 'plates' ? 'plates' : mo.kind === 'bw' ? 'bodyweight' : 'pr'); } catch (e) {} }
+  return box;
 }
 
 // ===== PR TOAST =====
