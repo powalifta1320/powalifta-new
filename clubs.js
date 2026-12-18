@@ -469,6 +469,13 @@
     if (isDemo()) {
       // ?fresh=1 is a brand-new coach: no club yet, so the real empty state (Find, Got a code?, Start a club), never the seeded one
       _data = window._demoClubLeft || /[?&]fresh=1/.test(location.search) ? null : demoClubData();
+      // A club joined in the demo (from the list or by its code) is that club by name, never Iron Temple; its people and
+      // posts are the demo's own, and the card says so (a real join shows the club's own members and feed).
+      const pick = window._demoClubPick;
+      if (_data && pick && pick.id !== 'demo-club') {
+        _data.club = Object.assign({}, _data.club, { id: pick.id, name: pick.name, city: pick.city || '', code: pick.code || null,
+          visibility: pick.visibility || 'public', description: 'Example: the members and posts here are sample data. In a real club you see its own.' });
+      }
       _posts = _data ? demoPosts() : null;
       _reacts = _data ? demoReacts() : {};
       _requests = [];
@@ -895,12 +902,25 @@
     _container = container || _container || document.getElementById('clubArea');
     if (!_container) return;
     chlHome();   // the laptop's challenge column goes home before anything is drawn over it
-    if (!_loaded) _container.innerHTML = '<div class="ui-skel"><i style="height:190px"></i><i style="height:46px"></i><i style="height:120px"></i><i style="height:120px"></i></div>';
+    // The placeholder says what it is (a bare skeleton read as a black pane on a phone browser for the 10-25 s a weak
+    // signal takes): club-loading pins its own visible blocks (club.css).
+    if (!_loaded) _container.innerHTML = '<div class="ui-skel club-loading" role="status" aria-label="Loading your club"><i style="height:190px"></i><i style="height:46px"></i><i style="height:120px"></i><i style="height:120px"></i></div>';
     await load();
-    if (_data && _data.club) renderClub(_container); else renderJoin(_container);
+    if (_data && _data.club) renderClub(_container);
+    else if (_loadFailed && !isDemo()) renderLoadFailed(_container);
+    else renderJoin(_container);
     // PULL TO REFRESH (app.js uiPullRefresh, phones only): the club's pane, once.
     const pane = _container.closest ? _container.closest('section[data-pane]') : null;
     if (pane && typeof uiPullRefresh === 'function') uiPullRefresh(pane, { onRefresh: reloadClub, when: () => !pane.classList.contains('hidden') });
+  }
+  // The first read failed (offline, a weak signal: getMyClub throws; no club is null): never Find / Start a club, which
+  // could start a member on a second club. The club's name from this device when there is one.
+  function renderLoadFailed(root) {
+    if (typeof deskUnsplit === 'function') deskUnsplit(root);
+    let name = null; try { name = localStorage.getItem('powa-club-name'); } catch (e) {}
+    root.innerHTML = '';
+    root.appendChild(uiLoadFailed(name ? 'Couldn\'t load ' + name : 'Couldn\'t load your club', 'Check your connection, then try again.',
+      () => { _loaded = false; return renderClubTab(); }));
   }
   // A pull to refresh: the club read again through its own loader and drawn in place (no skeleton), with the
   // coach's challenge card above it. Offline, or a read that failed while the phone still thinks it's online
@@ -1777,7 +1797,7 @@
         window._demoClubRequested = Object.assign({}, window._demoClubRequested, { [c.id]: true });
         c.myStatus = 'requested'; paint('requested'); toast('Request sent to ' + c.name); return;
       }
-      window._demoClubLeft = false; toast('Welcome to ' + c.name); _loaded = false; return renderClubTab();
+      window._demoClubLeft = false; window._demoClubPick = c; window._demoBuddies = c.id === 'demo-club' ? null : []; toast('Welcome to ' + c.name); _loaded = false; _view = 'feed'; return renderClubTab();
     }
     if (c.legacy && c.code) return joinWithCode(c.code, btn);   // pre-migration fallback
     btn.disabled = true;
@@ -1823,7 +1843,14 @@
   async function joinWithCode(code, btn) {
     code = String(code || '').trim().toUpperCase();
     if (!/^[A-Z0-9]{6}$/.test(code)) { toast('Club codes are 6 characters'); return false; }
-    if (isDemo()) { window._demoClubLeft = false; toast('Joined: welcome to the club'); try { localStorage.removeItem('powa-club-code'); } catch (e) {} _loaded = false; renderClubTab(); return true; }
+    if (isDemo()) {
+      // The demo joins the club the code names (its list's codes), and an unknown code fails as the real one does.
+      const hit = demoDirectory().find(c => c.code === code);
+      if (!hit) { toast('No club with that code'); return false; }
+      window._demoClubLeft = false; window._demoClubPick = hit; window._demoBuddies = hit.id === 'demo-club' ? null : [];   // a club just joined has no training buddy yet
+      toast('Joined: welcome to ' + hit.name); try { localStorage.removeItem('powa-club-code'); } catch (e) {}
+      _loaded = false; _view = 'feed'; renderClubTab(); return true;
+    }
     if (btn) { btn.disabled = true; }
     try {
       await DB.joinClub(code, (me() || {}).name);
@@ -2241,7 +2268,7 @@
   window.seasonOf = seasonOf;                 // pure — unit-tested in tests.html
   window.clubSeasonScore = clubSeasonScore;   // pure — unit-tested in tests.html
   window.seasonChampion = seasonChampion;     // pure — unit-tested in tests.html
-  const cachedName = () => { if (isDemo()) return window._demoClubLeft ? null : 'Iron Temple Barbell'; if (_data && _data.club) return _data.club.name; try { return localStorage.getItem('powa-club-name') || null; } catch (e) { return null; } };
+  const cachedName = () => { if (isDemo()) return window._demoClubLeft || /[?&]fresh=1/.test(location.search) ? null : (window._demoClubPick && window._demoClubPick.name) || 'Iron Temple Barbell'; if (_data && _data.club) return _data.club.name; try { return localStorage.getItem('powa-club-name') || null; } catch (e) { return null; } };
   // After a logged set: push my row a little later (one write per burst of sets),
   // so the weekly board is live without anyone opening the Club tab.
   let _syncT = null;
