@@ -9392,7 +9392,7 @@ function renderProgOverview(area, logs) {
   const pct = el('button', { type: 'button', class: 'pg-pct', hidden: '' });   // stronger than X%: painted once the table is in
   pct.addEventListener('click', () => openStrongerSheet());
   const fourWk = (prevPt && prevPt.total > 0) ? Math.round(kgToDisplay(total - prevPt.total)) : null;
-  const moveHtml = fourWk == null ? '' : '<span class="pg-move ' + (fourWk > 0 ? 'ui-up' : 'ui-flat') + '">' + (fourWk > 0 ? '+' : fourWk < 0 ? '−' : '') + Math.abs(fourWk) + ' in 4 weeks</span>';
+  const moveHtml = fourWk == null ? '' : '<span class="pg-move ' + (fourWk > 0 ? 'ui-up' : 'ui-flat') + '">' + (fourWk > 0 ? '+' : fourWk < 0 ? '−' : '') + Math.abs(fourWk) + ' ' + unitLabel() + ' in 4 weeks</span>';   // P3-06: the laptop says this same number the same way
   if (singles) {
     const allMeet = ['squat', 'bench', 'deadlift'].every(l => singles.parts[l].source === 'meet');
     const meetNames = new Set(['squat', 'bench', 'deadlift'].map(l => singles.parts[l].meet).filter(Boolean));

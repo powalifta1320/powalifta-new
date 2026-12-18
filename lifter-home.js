@@ -187,6 +187,15 @@
     if (!isFinite(d) || Math.abs(d) < 0.5) return 'Level ' + spanOver;
     return (d > 0 ? 'Up ' : 'Down ') + fmtNum(Math.abs(d)) + ' ' + unit + ' ' + spanIn;
   }
+  // P3-06: the phone's Progress says the total's move "in 4 weeks"; the laptop's range is 8, 16 or 52. The laptop says
+  // the phone's number beside its own, so the two never read as two apps: " · +22 kg in 4 weeks".
+  function lhFourWeeks(series, lastPt, today, rangeW, un, disp) {
+    if (rangeW === 4) return '';
+    var b4 = lhBase(series, addDays(today, -28));
+    if (!b4 || b4.since || !(b4.pt.total > 0)) return '';
+    var d = Math.round(disp(lastPt.total) - disp(b4.pt.total));
+    return ' · ' + (d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d) + ' ' + un + ' in 4 weeks';
+  }
   // Which ranges have data: 8 weeks once anything is logged, 16 once the first rated set is older than 8 weeks, a year
   // once it is older than 16. firstIso: the first rated set's date. → [8, 16, 52] or a part of it
   function lhRanges(firstIso, today) {
@@ -416,7 +425,7 @@
     tv.appendChild(el('span', { class: 'lh-total-k', id: 'lh-total-k' }, 'Estimated total'));
     sum.appendChild(tv);
     sum.appendChild(el('p', { class: 'lh-chg' }, missing.length ? 'Still needs ' + missing.map(function (l) { return LIFT_LABELS[l].toLowerCase(); }).join(' and ') + '. A total is all three lifts.'
-      : base && base.pt.total > 0 ? lhChangeWords(disp(lastPt.total) - disp(base.pt.total), un, span) : ''));
+      : base && base.pt.total > 0 ? lhChangeWords(disp(lastPt.total) - disp(base.pt.total), un, span) + lhFourWeeks(series, lastPt, t, rangeW, un, disp) : ''));
     var lifts = el('div', { class: 'lh-lifts', role: 'group', 'aria-label': 'Show one lift on the chart' });
     var lc = typeof liftColors === 'function' ? liftColors() : {};   // the chart's own colours (the light theme's are darker)
     MAIN.forEach(function (lift) {
