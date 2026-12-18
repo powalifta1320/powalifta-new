@@ -4,8 +4,8 @@
    on hairlines, the composer is a row whose + is the screen's one crimson, each post is a section on a hairline
    with its lift line set as Train sets it (dot, name, weight × reps, RPE as text), and the board is one ledger
    from rank 1 (no podium; clubs.js flatOn), first place in the club's gold.
-   Scoped to #clubArea.club-flat and #challengeArea.club-flat, which only athlete.html sets, so the coach's
-   phone and laptop Club are untouched. Every button, sheet and menu stays; only how they are drawn changes.
+   Scoped to #clubArea.club-flat and #challengeArea.club-flat: athlete.html sets it, and clubs.js on the coach's phone
+   (18 Dec: both phones one look); the laptop never wears it (Teams' panes draw Club there). Every button, sheet and menu stays; only how they are drawn changes.
      text    22 name · 19 section · 16 row · 15 body · 13 meta · 28 the lift's numbers
      space   4 · 8 · 12 · 16 · 24 · 32
    ===================================================================== */

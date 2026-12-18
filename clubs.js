@@ -566,6 +566,7 @@
   function deskSplit(root, label) {
     const sec = root.closest ? root.closest('section[data-pane]') : null;
     if (sec) sec.classList.add('cb-split-on');
+    clubFlat(root, false);
     const oldList = root.querySelector(':scope > .cb-list'), oldMain = root.querySelector(':scope > .cb-main');
     const keep = { list: oldList ? oldList.scrollTop : 0, main: oldMain && oldMain.dataset.sel === _deskSel ? oldMain.scrollTop : 0,
       focus: document.activeElement && oldList && oldList.contains(document.activeElement) ? document.activeElement.getAttribute('data-k') : null };
@@ -595,8 +596,17 @@
     };
     return { list, rows, main, done };
   }
+  // The coach's phone draws Club as the lifter's does (18 Dec, the owner: one flat look on both phones): #clubArea wears
+  // .club-flat (club.css, flatOn) everywhere but the laptop, where Teams' panes draw it.
+  function clubFlat(root, on) {
+    if (!root || !root.classList) return;
+    root.classList.toggle('club-flat', on);
+    const c = document.getElementById('challengeArea');
+    if (c && c.parentNode === root.parentNode) c.classList.toggle('club-flat', on);
+  }
   function deskUnsplit(root) {
     if (!root || !root.classList) return;
+    clubFlat(root, true);
     root.classList.remove('dk-tsplit', 'cb-split');
     const sec = root.closest ? root.closest('section[data-pane]') : null;
     if (sec) sec.classList.remove('cb-split-on');
