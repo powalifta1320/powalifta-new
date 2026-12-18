@@ -10725,6 +10725,46 @@ test('a cell typed: each input maps to its change', () => {
   p = DPg.planCell(ln, 'e', '', ctx).patch; eq(p.rpe, null, 'empty: no RPE');
   assert(DPg.planCell(ln, 'e', '@11', ctx).error && DPg.planCell(ln, 'e', '@4', ctx).error, 'RPE 5 to 10');
 });
+test('a load typed over a %: the effort stays and the cell says what gave way (P3 review #13)', () => {
+  const ctx = { unit: 'kg', toKg: (v) => v, maxKg: 210, main: true };
+  const pl = { count: 3, g: { weight: 152.5, reps: 4, rpe: null, pct: 72.5 } };
+  const r = DPg.planCell(pl, 'l', '150-155', ctx);
+  eq(r.patch.weight, 150); eq(r.patch.weightHi, 155); eq(r.patch.pct, null); eq(r.dropped, '72.5%', 'the % that gave way is said');
+  const withRpe = DPg.planCell({ count: 3, g: { weight: 157.5, reps: 3, rpe: 7, pct: 75 } }, 'l', '160', ctx);
+  assert(!('rpe' in withRpe.patch), 'the effort (@7) is not touched'); eq(withRpe.dropped, '75%');
+  eq(DPg.planCell({ count: 3, g: { weight: 150, reps: 5, rpe: 7 } }, 'l', '155', ctx).dropped, null, 'no % to lose: nothing said');
+});
+test('the effort changed on a written load moves the load by the RPE chart (P3 review #13)', () => {
+  const ctx = { unit: 'kg', toKg: (v) => v, maxKg: 210, main: true };
+  const ln = { count: 3, g: { weight: 160, reps: 5, rpe: 7.5, rir: false, pct: null } };
+  const r = DPg.planCell(ln, 'e', '4 RIR', ctx);
+  eq(r.patch.rpe, 6); eq(r.patch.rir, true);
+  eq(r.patch.weight, Math.round(160 * rpeLoadPct(5, 6) / rpeLoadPct(5, 7.5) / 2.5) * 2.5, '160 at 5 @7.5 is 150 at 4 RIR');
+  eq(r.moved.from, 160); eq(r.moved.to, 150);
+  const up = DPg.planCell(ln, 'e', '@8.5', ctx); assert(up.patch.weight > 160, 'harder effort, heavier load');
+  const range = DPg.planCell({ count: 3, g: { weight: 160, weightHi: 165, reps: 5, rpe: 7.5 } }, 'e', '@7', ctx);
+  assert(range.patch.weightHi > range.patch.weight, 'a range moves both ends');
+  eq(DPg.planCell({ count: 3, g: { weight: 157.5, reps: 3, rpe: 7, pct: 75 } }, 'e', '@8', ctx).moved, undefined, 'a % line keeps its % load');
+  eq(DPg.planCell({ count: 1, g: { weight: 0, reps: 3, rpe: 8 } }, 'e', '@9', ctx).moved, undefined, 'an estimate line has no written kg to move');
+  const pe = DPg.planEffort(ln, '75% @7', ctx);
+  eq(pe.patch.pct, 75); eq(pe.patch.weight, 157.5, 'a % typed with the effort: the % decides the kg'); eq(pe.moved, null);
+});
+group('load sanity (P3 review #8)');
+test('a load past belief asks, with a guess at what was meant', () => {
+  eq(loadSanity({ kg: 82.5, main: false, prevKg: 80 }), null, 'a normal row');
+  const row = loadSanity({ kg: 9082.5, main: false, prevKg: 82.5, typed: '9082.5', unit: 'kg' });
+  eq(row.suggestKg, 90, '"90" typed in front of the 82.5 left in the box'); eq(row.ceiling, 500);
+  eq(loadSanity({ kg: 82.590, prevKg: 82.5, typed: '82.590' }), null, 'under 500: fine');
+  const tail = loadSanity({ kg: 82590, prevKg: 82.5, typed: '82.590'.replace('.', '') });
+  assert(tail && tail.suggestKg == null || tail.suggestKg <= 500, 'never a guess over the ceiling');
+  const sq = loadSanity({ kg: 340, main: true, maxKg: 210, prevKg: 160, typed: '340', unit: 'kg' });
+  eq(sq.ceiling, 336, '1.6 × the max on a main lift'); eq(sq.suggestKg, null, '34 is nowhere near 160: no guess'); assert(/210 kg max/.test(sq.why), sq.why);
+  eq(loadSanity({ kg: 330, main: true, maxKg: 210 }), null, 'under 1.6 × the max');
+  eq(loadSanity({ kg: 1600, main: true, maxKg: 210, prevKg: 160, typed: '1600' }).suggestKg, 160, 'a digit slipped: 1600 for 160');
+  eq(loadSanity({ kg: 600, main: true, maxKg: 400 }).ceiling, 500, 'never past 500 kg');
+  const lb = loadSanity({ kg: 90200 * KG_PER_LB, main: false, prevKg: 200 * KG_PER_LB, typed: '90200', unit: 'lbs' });
+  eq(Math.round(lb.suggestKg / KG_PER_LB), 90, 'pounds read in pounds: "90" in front of the 200 lbs left in the box');
+});
 test('set fields typed: the patch clears what the text dropped', () => {
   const g = { tempo: '3-1-0', pause: 2, pauseAt: 'chest', cx: { Bar: 'SSB', Belt: 'no' } };
   const p = DPg.fieldsPatch(g, 'tempo 2-0-1 · Bar: Cambered', { unit: 'kg', cols: ['Bar', 'Belt'] });
@@ -10747,7 +10787,7 @@ test('↑ / ↓ steps and their limits', () => {
 test('the week sheet’s RPE or % cell: a % is the load, the rest the effort', () => {
   const ctx = { unit: 'kg', toKg: (v) => v, maxKg: 200, main: true };
   const kg = { count: 3, g: { weight: 160, reps: 5, rpe: 7.5, rpeHi: null, rir: false, pct: null } };
-  let p = DPg.planEffort(kg, '@8', ctx).patch; eq(p.rpe, 8); eq(p.weight, undefined, 'an effort alone leaves a typed load');
+  let p = DPg.planEffort(kg, '@8', ctx).patch; eq(p.rpe, 8); eq(p.weight, 162.5, 'an effort alone moves a written load by the RPE chart (P3 review #13: it used to stay put)');
   p = DPg.planEffort(kg, '75%', ctx).patch; eq(p.pct, 75); eq(p.weight, 150, 'the load fills from the max'); eq(p.rpe, null, 'no effort typed: none');
   p = DPg.planEffort(kg, '70-75% @7', ctx).patch; eq(p.pct, 70); eq(p.pctHi, 75); eq(p.rpe, 7);
   p = DPg.planEffort(kg, '72,5%', ctx).patch; eq(p.pct, 72.5, 'a decimal comma');

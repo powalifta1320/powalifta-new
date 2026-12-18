@@ -10827,6 +10827,66 @@ function effortInputText(s, rirMode) {
   if (rirMode) return hi != null ? _num(10 - hi) + '-' + _num(10 - lo) : String(_num(10 - lo));
   return hi != null ? _num(lo) + '-' + _num(hi) : String(_num(lo));
 }
+// LOAD SANITY (P3 review #8: "90" typed into a box holding 82.5 saved a 9,082.5 kg row). A load is past belief over
+// 500 kg for anything, or over 1.6 × the lifter's working max on a main lift. Pure: unit-tested.
+//   o: { kg, main, maxKg, prevKg, typed (the text as typed, in the viewer's unit), unit: 'kg' | 'lbs' }
+//   → null (fine) | { kg, ceiling (kg), suggestKg (kg, or null), why }
+// The suggestion reads the typing back: the old value left in the box ("9082.5" over 82.5 → 90), else the typed
+// number with a slipped digit (÷10, ÷100) that lands under the ceiling.
+var LOAD_CEILING_KG = 500, LOAD_MAX_FACTOR = 1.6;
+function loadSanity(o) {
+  o = o || {};
+  const kg = Number(o.kg);
+  if (!(kg > 0)) return null;
+  const main = !!o.main && Number(o.maxKg) > 0;
+  const ceiling = main ? Math.min(LOAD_CEILING_KG, Number(o.maxKg) * LOAD_MAX_FACTOR) : LOAD_CEILING_KG;
+  if (kg <= ceiling + 1e-9) return null;
+  const lb = o.unit === 'lbs' || o.unit === 'lb', f = lb ? KG_PER_LB : 1;
+  const typed = String(o.typed == null ? '' : o.typed).trim().replace(/,/g, '.');
+  const prev = Number(o.prevKg) > 0 ? String(Math.round(Number(o.prevKg) / f * 100) / 100) : '';
+  const cands = [];   // [display value, needs to look like the old load]
+  if (prev && typed.length > prev.length) {
+    if (typed.endsWith(prev)) cands.push([parseFloat(typed.slice(0, typed.length - prev.length)), false]);
+    if (typed.startsWith(prev)) cands.push([parseFloat(typed.slice(prev.length)), false]);
+  }
+  const x = parseFloat(typed);
+  if (x > 0) { cands.push([x / 10, true]); cands.push([x / 100, true]); }
+  // A slipped digit is only a guess when it lands near the old load (half to double), or near the max on a main lift.
+  const near = (k) => Number(o.prevKg) > 0 ? k >= Number(o.prevKg) * 0.5 && k <= Number(o.prevKg) * 2 : main ? k >= Number(o.maxKg) * 0.3 : true;
+  let suggestKg = null;
+  for (const [c, guess] of cands) {
+    if (!(c > 0)) continue;
+    const k = Math.round(c * f * 100) / 100;
+    if (k >= 1 && k <= ceiling + 1e-9 && (!guess || near(k))) { suggestKg = k; break; }
+  }
+  return { kg, ceiling: Math.round(ceiling * 10) / 10, suggestKg, why: main ? 'over 1.6 times their ' + (lb ? Math.round(Number(o.maxKg) / KG_PER_LB) + ' lbs' : Math.round(Number(o.maxKg)) + ' kg') + ' max' : 'over 500 kg' };
+}
+// Ask before a load past belief saves: "Did you mean 90 kg?" → Promise<kg to save | null (cancelled)>.
+function askLoadSanity(chk, unit) {
+  const lb = unit === 'lbs' || unit === 'lb';
+  const show = (kg) => (lb ? Math.round(kg / KG_PER_LB * 10) / 10 : Math.round(kg * 100) / 100) + (lb ? ' lbs' : ' kg');
+  return new Promise((resolve) => {
+    let done = false;
+    const pick = (v) => { if (!done) { done = true; resolve(v); } };
+    const acts = [];
+    if (chk.suggestKg) acts.push({ label: 'Use ' + show(chk.suggestKg), onClick: () => pick(chk.suggestKg) });
+    acts.push({ label: 'Keep ' + show(chk.kg), onClick: () => pick(chk.kg) });
+    uiActionSheet(chk.suggestKg ? 'Did you mean ' + show(chk.suggestKg) + '?' : 'Is ' + show(chk.kg) + ' right?', acts,
+      { sub: show(chk.kg) + ' is ' + chk.why + '.', onClose: () => setTimeout(() => pick(null), 0) });
+  });
+}
+// A number box a coach types over: its value is selected when it's entered (by a click too), so typing replaces it.
+function selectOnEntry(inp) {
+  if (!inp || inp._selOnEntry) return inp;
+  inp._selOnEntry = true;
+  let fresh = false;
+  inp.addEventListener('focus', () => { fresh = true; try { inp.select(); } catch (e) {} });
+  inp.addEventListener('mouseup', (e) => { if (fresh) { e.preventDefault(); fresh = false; } });
+  inp.addEventListener('keydown', () => { fresh = false; });
+  inp.addEventListener('blur', () => { fresh = false; });
+  return inp;
+}
+if (typeof window !== 'undefined') { window.loadSanity = loadSanity; window.askLoadSanity = askLoadSanity; window.selectOnEntry = selectOnEntry; }
 // What a coach types in the builder's load box: "140", or a range "140-145" ("70-75" in % mode).
 // Returns { lo, hi } in the box's own units (hi null unless it's a range), { lo: null, hi: null }
 // for an empty box, or null when it doesn't read.

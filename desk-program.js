@@ -538,13 +538,20 @@
         }
       }
       var same = Object.keys(patch).every(function (k) { var a = patch[k], b = g[k]; return (a == null || a === 0) && (b == null || b === 0 || b === '') ? true : Number(a) === Number(b); });
-      return same ? { none: true } : { t: 'patch', patch: patch };
+      if (same) return { none: true };
+      // A load typed over a % (P3 review #13): the % gives way to the kg, the effort (@7) stays, and the cell says so.
+      var hadPct = g.pct != null && g.pct !== '' && Number(g.pct) > 0;
+      return { t: 'patch', patch: patch, dropped: hadPct && L.kind === 'kg' ? num(g.pct) + (Number(g.pctHi) > Number(g.pct) ? '-' + num(g.pctHi) : '') + '%' : null };
     }
     if (col === 'e') {
       var E = parseEffortCell(t, !!g.rir);
       if (!E) return { error: 'Effort: @8, @7-8 or 2 RIR' };
       if (Number(E.rpe) === Number(g.rpe) && (E.rpeHi == null ? g.rpeHi == null : Number(E.rpeHi) === Number(g.rpeHi)) && !!E.rir === !!g.rir && !(E.rpe == null && g.rpe != null)) return { none: true };
-      return { t: 'patch', patch: E };
+      // A written load moves with its effort (P3 review #13: 160 for 5 @7.5 stayed 160 at 4 RIR): the kg scales by
+      // what the RPE chart asks of those reps (rpeLoadPct), on the lifter's plates, and the cell says so. A % line
+      // keeps its % (its kg comes from the max).
+      var moved = effortLoad(g, E, ctx);
+      return moved ? { t: 'patch', patch: Object.assign({}, E, moved.patch), moved: moved } : { t: 'patch', patch: E };
     }
     if (col === 'f') {
       var P = fieldsPatch(g, t, ctx);
@@ -553,6 +560,19 @@
       return t === cur ? { none: true } : { t: 'fields', patch: P };
     }
     return { error: 'That cell can’t be changed here' };
+  }
+  // A written kg on a line whose effort changes, scaled to the new effort. → { patch: { weight, weightHi? }, from, to } | null
+  function effortLoad(g, E, ctx) {
+    var w0 = num(g.weight), reps = num(g.reps);
+    var top = function (lo, hi) { return num(hi) != null && num(hi) > num(lo) ? num(hi) : num(lo); };
+    var r0 = top(g.rpe, g.rpeHi), r1 = top(E.rpe, E.rpeHi);
+    if (!(w0 > 0) || !(reps > 0) || r0 == null || r1 == null || r0 === r1 || (g.pct != null && g.pct !== '' && Number(g.pct) > 0) || typeof rpeLoadPct !== 'function') return null;
+    var step = typeof loadStepKg === 'function' ? loadStepKg(ctx && ctx.unit === 'lbs' ? 'lbs' : 'kg') : 2.5;
+    var f = rpeLoadPct(reps, r1) / rpeLoadPct(reps, r0);
+    var at = function (kg) { return Math.round(Math.round(kg * f / step) * step * 100) / 100; };
+    var patch = { weight: at(w0) };
+    if (num(g.weightHi) > w0) patch.weightHi = at(num(g.weightHi));
+    return patch.weight === w0 ? null : { patch: patch, from: w0, to: patch.weight };
   }
   // The week sheet's "RPE or %" cell (9 Dec, the spec): "@8", "7-8", "2 RIR", "75%", "70-75% @7". A % is the line's load
   // (its kg from the max, as the Load cell takes a %); the rest is its effort. A line that had a % and is typed without
@@ -567,7 +587,9 @@
     var ep = planCell(line, 'e', rest, ctx);
     if (ep.error) return { error: 'RPE or %: 8, 2 RIR, 75% or 70-75% @7' };
     if (lp.none && ep.none) return { none: true };
-    return { t: 'patch', patch: Object.assign({}, lp.none ? {} : lp.patch, ep.none ? {} : ep.patch) };
+    var epPatch = ep.none ? {} : Object.assign({}, ep.patch);
+    if (m && ep.moved) { delete epPatch.weight; delete epPatch.weightHi; }
+    return { t: 'patch', patch: Object.assign({}, lp.none ? {} : lp.patch, epPatch), moved: m ? null : ep.moved || null, dropped: lp.dropped || null };
   }
   // ↑ / ↓ in that cell: a % by 2.5, else the effort by half a step.
   function stepEffort(text, dir, o) {
@@ -2600,6 +2622,16 @@
       e.preventDefault();
       wkPaste(t, tx);
     });
+    // A cell entered by a click has its value selected, so typing replaces it (P3 review #8: "90" typed into 82.5 made 9082.5);
+    // a second click inside a cell already being edited places the caret as usual.
+    root.addEventListener('mousedown', function (e) {
+      var t = e.target.closest && e.target.closest('input.dp-cell');
+      if (t && document.activeElement !== t && !e.shiftKey && !t.readOnly) t._selNext = true;
+    }, true);
+    root.addEventListener('mouseup', function (e) {
+      var t = e.target.closest && e.target.closest('input.dp-cell');
+      if (t && t._selNext) { t._selNext = false; e.preventDefault(); try { t.select(); } catch (er) {} }
+    });
     root.addEventListener('mousedown', function (e) {
       var t = e.target.closest && e.target.closest('input.dp-cell');
       if (!t || t.closest('.dp.is-team')) return;
@@ -2627,7 +2659,7 @@
       try { return commitNow(why, want); } finally { inp._committing = false; }
     };
     var commitNow = function (why, want) {
-      var op;
+      var op, plan = null, ctx2 = null;
       if (col === 'w') {
         var prog = progOf(aid), ex = prog && prog.weeks[wi] && prog.weeks[wi].days[d.idx] && prog.weeks[wi].days[d.idx].exercises[x.idx];
         if (!ex) return true;
@@ -2637,15 +2669,32 @@
         op = { t: 'sets', wi: wi, di: d.idx, ei: x.idx, exId: x.key, sets: parsed, label: x.title + ', week ' + d.weekN };
       } else {
         var prog2 = progOf(aid);
-        var ctx2 = { unit: unitTag(), toKg: function (v) { return displayToKg(v); }, maxKg: isMain(x.lift) ? programMaxKg(prog2, aid, x.lift) : 0, main: isMain(x.lift), cols: programSetFields(prog2).cols };
-        var plan = col === 'e' ? planEffort(ln, inp.value, ctx2) : planCell(ln, col, inp.value, ctx2);
+        ctx2 = { unit: unitTag(), toKg: function (v) { return displayToKg(v); }, maxKg: isMain(x.lift) ? programMaxKg(prog2, aid, x.lift) : 0, main: isMain(x.lift), cols: programSetFields(prog2).cols };
+        plan = col === 'e' ? planEffort(ln, inp.value, ctx2) : planCell(ln, col, inp.value, ctx2);
         if (plan.error) { bad(inp, plan.error); return false; }
         if (plan.none) { inp.classList.remove('is-bad'); focusVal = inp.value; return true; }
         op = { t: plan.t, wi: wi, di: d.idx, ei: x.idx, exId: x.key, start: ln.start, sid: ln.sid, patch: plan.patch, to: plan.to, label: x.title + ', week ' + d.weekN };
+        // A load over what that lift could plausibly be (loadSanity): ask "Did you mean …?" before it saves.
+        if (col === 'l' && plan.patch && num(plan.patch.weight) > 0 && typeof loadSanity === 'function') {
+          var chk = loadSanity({ kg: num(plan.patch.weight), main: isMain(x.lift), maxKg: ctx2.maxKg, prevKg: num(ln.g && ln.g.weight), typed: inp.value, unit: unitTag() });
+          if (chk) {
+            var back = focusVal, sop = op;
+            inp.value = back; unbad(inp);
+            askLoadSanity(chk, unitTag()).then(function (kg) {
+              if (kg == null) return;
+              var f = kg / num(sop.patch.weight);
+              sop.patch = Object.assign({}, sop.patch, { weight: kg }, num(sop.patch.weightHi) > 0 ? { weightHi: Math.round(num(sop.patch.weightHi) * f / 2.5) * 2.5 } : {});
+              run(sop, { scope: 'ex', ex: x.key });
+            });
+            return true;
+          }
+        }
       }
       unbad(inp);
       focusVal = inp.value;
       var r = run(op, { scope: col === 'w' ? 'all' : 'ex', ex: x.key, want: want });
+      if (r && r.ok && plan && plan.moved) say('Load ' + showKg(plan.moved.from) + ' → ' + showKg(plan.moved.to) + ' ' + unitTag() + ' for the new effort. ⌘Z undoes it');
+      else if (r && r.ok && plan && plan.dropped) say(plan.dropped + ' gave way to the load you typed. ⌘Z brings it back');
       return !!(r && r.ok);
     };
     inp._commit = commit;
@@ -5072,13 +5121,21 @@
     inp.value = cur > 0 ? String(unitLb ? Math.round(cur / KG_PER_LB * 10) / 10 : n2(cur)) : '';
     var v = btn.querySelector('.dp-mem-v');
     v.replaceWith(inp);
+    if (typeof selectOnEntry === 'function') selectOnEntry(inp);
     inp.focus(); inp.select();
     var done = false;
     var finish = function (save) {
       if (done) return;
       done = true;
       var x = parseFloat(String(inp.value).replace(',', '.'));
-      if (save && x > 0) { var kg = unitLb ? x * KG_PER_LB : x; if (Math.abs(kg - cur) >= 0.01 && typeof dsSetMemberLoad === 'function') { dsSetMemberLoad(T, mb, W, wi, col, c, kg); return; } }
+      if (save && x > 0) {
+        var kg = unitLb ? x * KG_PER_LB : x;
+        if (Math.abs(kg - cur) >= 0.01 && typeof dsSetMemberLoad === 'function') {
+          var guard = typeof dsGuardLoad === 'function' ? dsGuardLoad(mb, col, kg, inp.value, cur) : Promise.resolve(kg);
+          guard.then(function (k) { if (k != null) dsSetMemberLoad(T, mb, W, wi, col, c, k); else if (typeof dsRenderTeams === 'function') dsRenderTeams(); });
+          return;
+        }
+      }
       if (typeof dsRenderTeams === 'function') dsRenderTeams();
     };
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); } });
