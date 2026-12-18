@@ -395,7 +395,8 @@
     var pinnedNow = left.sessions.map(function (x) { return x.pinned; }).filter(function (d) { return d && dates.indexOf(d) >= 0; });
     (existing ? datesOf(mon, existing.days) : (!coached && pinnedNow.length ? pinnedNow : prepick(dates, intakeDays(u)))).forEach(function (d) { if (dates.indexOf(d) >= 0) picked[d] = 1; });
     uiSheet('Which days can you train?', function (sheet, close) {
-      sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, 'This week · ' + plural(left.sessions.length, 'session') + ' left'));
+      // P3-05: the sessions are the program's week (by its number); the days are this calendar week's.
+      sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, (left.weekNumber ? 'Week ' + left.weekNumber + ' of your program · ' : '') + plural(left.sessions.length, 'session') + ' left · days until Sunday'));
       var grid = el('div', { class: 'bwk-days', role: 'group', 'aria-label': 'Days you can train this week' });
       dates.forEach(function (d) {
         var b = el('button', { type: 'button', class: 'bwk-day' + (picked[d] ? ' on' : ''), 'aria-pressed': picked[d] ? 'true' : 'false' });

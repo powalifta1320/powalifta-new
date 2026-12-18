@@ -280,3 +280,39 @@ html body.powa-app #todayArea .today-start .block-review { margin: 12px 0 16px; 
    the touch without moving a pixel. */
 html.native body.powa-app .rest-timer :is(.rt-chip, .rt-skip) { position: relative; }
 html.native body.powa-app .rest-timer :is(.rt-chip, .rt-skip)::after { content: ''; position: absolute; inset: -2px 0; }
+
+/* P3-01: a new best mid-session is a quiet chip on the NOW card (never a full-screen moment: it ate the next set's
+   taps). Nothing in it takes a tap; pointer-events off so a stray thumb lands on the card, not the chip. */
+.tx-hero .tx-moment-chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; padding: 5px 10px 5px 7px; border-radius: 999px; background: color-mix(in srgb, var(--ok, #2fd27a) 14%, transparent); color: var(--ok, #2fd27a); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; pointer-events: none; }
+.tx-hero .tx-moment-chip .tmc-ic { display: inline-grid; place-items: center; width: 16px; height: 16px; }
+.tx-hero .tx-moment-chip .tmc-ic svg { width: 14px; height: 14px; }
+[data-theme="light"] .tx-hero .tx-moment-chip { color: #13804a; }
+/* Session done: the celebration lives in the summary, the number counting up from the old best, Share beside it. */
+.tx-hero .tx-done-moment { margin-top: 14px; padding: 14px 16px; border-radius: var(--r-inner, 14px); background: color-mix(in srgb, var(--ok, #2fd27a) 10%, var(--fill-1, rgba(255,255,255,.04))); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ok, #2fd27a) 28%, transparent); }
+.tx-done-moment .tdm-tag { font-size: 13px; font-weight: 700; color: var(--ok, #2fd27a); }
+[data-theme="light"] .tx-done-moment .tdm-tag, [data-theme="light"] .tx-done-moment .tdm-delta { color: #13804a; }
+.tx-done-moment .tdm-num { display: flex; align-items: baseline; gap: 6px; margin-top: 2px; font-family: var(--font-num); font-stretch: var(--num-stretch, 112%); font-variant-numeric: tabular-nums; }
+.tx-done-moment .tdm-val { font-size: 40px; font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; }
+.tx-done-moment .tdm-num small { font-size: 15px; color: var(--text-2); font-weight: 600; }
+.tx-done-moment .tdm-delta { margin-left: 4px; font-size: 15px; font-weight: 750; color: var(--ok, #2fd27a); }
+.tx-done-moment .tdm-title { margin-top: 2px; font-size: 18px; font-weight: 750; }
+.tx-done-moment .tdm-sub, .tx-done-moment .tdm-more { margin-top: 4px; font-size: 13.5px; color: var(--text-2); }
+.tx-done-moment .tdm-share { margin-top: 12px; min-height: 44px; width: 100%; }
+
+/* P3-07: a toast never sits on a sheet's bottom action (the set sheet's Log set): while a sheet is up it waits. */
+body:has(> .ui-sheet-veil:not(.leaving)) > .toast { visibility: hidden; }
+
+/* P3-19: on a laptop the rest bar sat bottom-right over the coach card's reply box and Check in, and the Logged
+   toast sat beside it over Log. It docks to the page's bottom edge now, the width of the page (right of the rail),
+   the page has room under it (body.rest-open .dash-main pads 128 px), a toast rises above it, and the demo's bar
+   steps aside while it is up (as on a phone). */
+@media (min-width: 701px) {
+  html:not(.native):not(#_) body.powa-app .rest-timer {
+    left: var(--ls-w, 0px); right: 0; bottom: 0; width: auto; border-radius: 0; flex-wrap: wrap; justify-content: center;
+    padding: 8px max(24px, calc((100vw - var(--ls-w, 0px) - 760px) / 2)) calc(8px + env(safe-area-inset-bottom, 0px));
+    border-width: 1px 0 0;
+  }
+  html:not(.native):not(#_) body.powa-app .rest-timer > .rt-why { text-align: center; }
+  html:not(.native):not(#_) body.powa-app.rest-open .toast { bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
+  html:not(.native):not(#_) body.powa-app.rest-open > .demo-banner { display: none; }
+}

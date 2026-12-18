@@ -505,7 +505,9 @@ var Challenges = (function () {
       var st = challengeState(ch, t), rows = boardRows(ch, { live: myLive(ch) }), mineRow = rows.filter(function (r) { return r.mine; })[0];
       var n = (ch.memberIds || []).length;
       var line = st === 'upcoming' ? 'Starts ' + shortDate(ch.startsOn) + ' · ' + plural(n, 'lifter')
-        : mineRow && mineRow.rank ? (st === 'ended' ? 'You finished ' : 'You\'re ') + (rows.filter(function (r) { return r.rank === mineRow.rank; }).length > 1 ? 'tied ' : '') + ordinal(mineRow.rank) + ' of ' + n + ' · ' + challengeText(ch.metric, mineRow.value, unitNow())
+        // P3-18: say whose group it is ("3rd of 12" beside the club's "9 of 10 trained" read as one group).
+        : mineRow && mineRow.rank ? (st === 'ended' ? 'You finished ' : 'You\'re ') + (rows.filter(function (r) { return r.rank === mineRow.rank; }).length > 1 ? 'tied ' : '') + ordinal(mineRow.rank) + ' of ' +
+          (ch.teamName ? n + ' in ' + ch.teamName : (coach && coach.name ? String(coach.name).split(' ')[0] + '\'s ' : '') + plural(n, 'lifter')) + ' · ' + challengeText(ch.metric, mineRow.value, unitNow())
         // No value yet: say why in the metric's own terms (training today puts no one on a gain board
         // without a total from before it started).
         : ch.metric === 'gain' ? 'No total from before it started'
@@ -637,7 +639,8 @@ var Challenges = (function () {
       if (root.Store) root.Store.update(function (x) { (x.challenges = x.challenges || []).unshift(saved); });
       syncCoach({ only: saved.id });
       haptic('MEDIUM');
-      say(isDemo() ? 'Challenge started (demo)' : 'Challenge started. They see it in Club');
+      // Kept on this device only (the challenges update isn't installed yet): nobody else sees it, so never "They see it".
+      say(isDemo() ? 'Challenge started (demo)' : saved.local ? 'Saved on this device only. Your lifters see it once the challenges update is installed' : 'Challenge started. They see it in Club');
       if (!isDemo() && !saved.local && root.DB && root.DB.sendPush) {
         var who = firstName(u && u.name);
         (saved.memberIds || []).forEach(function (id) {
@@ -647,11 +650,13 @@ var Challenges = (function () {
       refresh();
       return saved;
     };
-    if (isDemo() || !root.DB || !root.DB.saveChallenge) {
+    if (isDemo()) {
       return Promise.resolve(done(Object.assign({ id: 'demo-ch-' + Date.now(), createdAt: new Date().toISOString(), endedAt: null }, ch)));
     }
+    // No database to save to (a real account): nothing started, never a demo challenge.
+    if (!root.DB || !root.DB.saveChallenge) { say('Couldn\'t start it. Try again'); return Promise.resolve(null); }
     return root.DB.saveChallenge(ch).then(function (r) {
-      if (r && r.ok) { if (r.local) say('Saved on this device until the challenges update is installed'); return done(r.challenge); }
+      if (r && r.ok) return done(r.local ? Object.assign({}, r.challenge, { local: true }) : r.challenge);
       say('Couldn\'t start it. Try again');
       return null;
     }, function () { say('Couldn\'t start it. Try again'); return null; });

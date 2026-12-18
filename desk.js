@@ -650,7 +650,7 @@ function dkCtxClear() {
 // A digest never takes back a reply this desk knows went after it was read (app.js deskThreadsMerge).
 function deskRefresh(opts) {
   if (!isDesk() || !_dk.booted) return;
-  if (opts && opts.threads) { clearTimeout(_dk.threadT); _dk.threads = deskThreadsMerge(_dk.threads, opts.threads); dkRepaint(); return; }
+  if (opts && opts.threads && !opts.threads.readFailed) { clearTimeout(_dk.threadT); _dk.threads = deskThreadsMerge(_dk.threads, opts.threads); _dk.threadsFailed = false; dkRepaint(); return; }
   dkRepaint();
   dkFetchThreads(1200);
 }
@@ -690,7 +690,13 @@ function dkFetchThreads(delay) {
   _dk.threadT = setTimeout(function () {
     var u = _dkUser();
     if (!u) return;
-    DB.listThreadsForCoach(u.id).then(function (rows) { _dk.threads = deskThreadsMerge(_dk.threads, rows || []); dkRepaint(); }).catch(function () {});
+    // A failed read keeps the threads on screen and says so (dkMsgState); a partial one adds what it got.
+    var ids = typeof window._rosterIds === 'function' ? window._rosterIds() : (_dk.rows || []).map(function (r) { return r.athlete.id; });
+    DB.listThreadsForCoach(u.id, { athleteIds: ids }).then(function (rows) {
+      if (Array.isArray(rows)) _dk.threads = deskThreadsMerge(_dk.threads, rows);
+      _dk.threadsFailed = !Array.isArray(rows) || !!rows.readFailed;
+      dkRepaint();
+    }).catch(function () { _dk.threadsFailed = true; dkRepaint(); });
   }, delay || 0);
 }
 // The coach just wrote to them: their "Message" reason clears now, not at the next fetch. m: the message
@@ -5512,6 +5518,14 @@ function dkPaintTemplate() {
 // block and week, their last three sessions, flags, meet and bodyweight,
 // the latest form check and the coach's private notes.
 // =====================================================================
+// null when the thread digest is in hand (or the demo); 'loading' before a real account's first read lands;
+// 'failed' when the last read failed or came back partial.
+function dkMsgState() {
+  if (window._demoMode) return null;
+  if (_dk.threadsFailed) return 'failed';
+  return _dk.threads ? null : 'loading';
+}
+function _msgLifterLineSafe(id) { try { return typeof _msgLifterLine === 'function' ? _msgLifterLine(id) : ''; } catch (e) { return ''; } }
 function dkMsgDigest() {
   var me = _dkCoachMeId(), out = {};
   if (_dk.threads) Object.keys(_dk.threads).forEach(function (k) { out[k] = Object.assign({}, _dk.threads[k]); });
@@ -5788,6 +5802,15 @@ function dkPaintMsgList() {
   var vis = dkMsgVisible();
   _dk.msgOrder = vis.map(function (x) { return x.r.athlete.id; });
   var me = _dkCoachMeId();
+  // Real accounts before the threads are read, or when that read failed: say which, never "No messages yet".
+  var mst = dkMsgState();
+  var note = list.querySelector('.dk-msg-state');
+  if (note) note.remove();
+  if (mst) {
+    note = el('div', { class: 'dk-msg-state', role: 'status' }, mst === 'failed' ? "Couldn't load messages" : 'Loading messages…');
+    if (mst === 'failed') note.appendChild(el('button', { type: 'button', class: 'msg-retry', onclick: function () { _dk.threadsFailed = false; dkPaintMsgList(); dkFetchThreads(0); } }, 'Try again'));
+    head.appendChild(note);
+  }
   vis.forEach(function (x) {
     var a = x.r.athlete, on = _dk.msgSel === a.id;
     var row = el('div', { class: 'dk-qrow dk-msg-row' + (on ? ' is-sel' : '') + (x.unread ? ' is-unread' : ''), role: 'option', 'aria-selected': String(on), tabindex: on ? '0' : '-1', 'data-id': a.id });
@@ -5799,7 +5822,7 @@ function dkPaintMsgList() {
     top.appendChild(el('span', { class: 'dk-qname' }, a.name));
     if (x.d && x.d.lastAt) top.appendChild(el('span', { class: 'dk-qago' }, _dkAgoShortIso(x.d.lastAt)));
     main.appendChild(top);
-    main.appendChild(el('div', { class: 'dk-msg-prev' + (x.d ? '' : ' dk-dim') }, x.d ? (x.d.lastSenderId === me ? 'You: ' : '') + String(x.d.lastBody || 'Sent a set') : 'No messages yet'));
+    main.appendChild(el('div', { class: 'dk-msg-prev' + (x.d ? '' : ' dk-dim') }, x.d ? (x.d.lastSenderId === me ? 'You: ' : '') + String(x.d.lastBody || 'Sent a set') : (mst ? (_msgLifterLineSafe(a.id) || '') : 'No messages yet')));
     row.appendChild(main);
     // One mark per row, always at its right end (desk audit #36: unread used to sit on the avatar, unanswered at the
     // edge): a filled dot is unread, a ring is read and still waiting on your reply.
@@ -5810,7 +5833,7 @@ function dkPaintMsgList() {
     lane.appendChild(row);
   });
   list.appendChild(lane);
-  if (!vis.length) list.appendChild(el('div', { class: 'dk-list-foot' }, (_dk.msgFilter === 'needs' ? 'Nobody is waiting on a reply.' : _dk.msgFilter === 'unread' ? 'Nothing unread.' : 'Nobody matches.')));
+  if (!vis.length && !mst) list.appendChild(el('div', { class: 'dk-list-foot' }, (_dk.msgFilter === 'needs' ? 'Nobody is waiting on a reply.' : _dk.msgFilter === 'unread' ? 'Nothing unread.' : 'Nobody matches.')));
   if (hadFocus) { var sel = list.querySelector('.dk-msg-row.is-sel'); if (sel) sel.focus({ preventScroll: true }); }
 }
 function _dkAgoShortIso(iso) {
@@ -6416,13 +6439,33 @@ function dkFirstRunSteps() {
   return [
     { key: 'add', title: 'Add your first lifter', done: invited, run: function () { openInviteModal(); },
       sub: invited ? (raw[1].sub || 'Your invite is out. They land here when they sign up.') : 'Send them a link, a QR code or an email. They join in a minute.' },
-    { key: 'intake', title: 'Read your lifter’s intake', sub: 'Their answers land here the day they join: maxes, injuries, the meet they want.' },
+    { key: 'intake', title: 'Read your lifter’s intake', run: dkIntakeExample, sub: 'Their answers land here the day they join: maxes, injuries, the meet they want.' },
     { key: 'block', title: team ? 'Write the team’s first block' : 'Write your first block now', done: hasBlock, run: writeBlock,
       sub: forInv ? (forInv.prog ? 'Written: ' + (forInv.name || 'your lifter') + ' gets it the moment they join.' : 'Write it for ' + (forInv.name || 'your lifter') + ' now, in the builder. They get it the moment they join.')
         : hasBlock ? 'A template is ready: it goes to them in one tap when they join.' : 'Type it the way you write it, or paste it from a sheet. It waits as a template, and each lifter gets it on their own maxes when they join.' },
-    { key: 'send', title: 'Send it', sub: 'They see it on their phone the moment you do.' },
-    { key: 'watch', title: 'Watch week one', sub: 'Every set they log lands here, live, with how they slept.' }
+    // Send it: Programs, where Publish is (with no block yet, writing it comes first). Watch week one: Lifters, where
+    // each set lands live (its sample shows what that looks like until someone joins).
+    { key: 'send', title: 'Send it', run: hasBlock ? function () { deskGo('programs'); } : writeBlock, sub: 'They see it on their phone the moment you do.' },
+    { key: 'watch', title: 'Watch week one', run: function () { deskGo('roster'); }, sub: 'Every set they log lands here, live, with how they slept.' }
   ];
+}
+// Getting started › Read your lifter's intake, before anyone has joined: what they're asked and what lands on their
+// page (Clients.intakeLines over an example, tagged Example), then the one action that brings the real one.
+var DK_INTAKE_EXAMPLE = { v: 1, best: { squat: { kg: 160, reps: 3 }, bench: { kg: 100, reps: 5 }, deadlift: { kg: 200, reps: 1 } }, bodyweightKg: 81.4, weightClass: '83',
+  federation: 'IPF', yearsLifting: '3-5', daysPerWeek: 4, days: ['Mon', 'Tue', 'Thu', 'Sat'], sessionMinutes: 75, equipment: ['Belt', 'Knee sleeves'],
+  injuries: { parts: ['Lower back'], note: 'Tweaked it in March, fine now' }, goals: 'A 500 kg total and my first meet' };
+function dkIntakeExample() {
+  if (typeof uiSheet !== 'function') return;
+  uiSheet('Your lifter’s intake', function (sheet, close) {
+    sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, 'They fill it in when they join, in about two minutes. Everything is optional. Their answers land on their page, like this:'));
+    var cap = el('p', { class: 'dk-intake-cap' }, el('span', { class: 'dk-ex-tag' }, 'Example'));
+    sheet.appendChild(cap);
+    var lines = window.Clients && Clients.intakeLines ? Clients.intakeLines(DK_INTAKE_EXAMPLE, { unit: typeof getUnit === 'function' ? getUnit() : 'kg' }) : [];
+    sheet.appendChild(uiList(lines.map(function (x) { return uiRow({ title: x.k, sub: x.v }); })));
+    var go = el('button', { type: 'button', class: 'btn btn-primary btn-lg btn-block' }, 'Add your first lifter');
+    go.addEventListener('click', function () { close(); openInviteModal(); });
+    sheet.appendChild(go);
+  });
 }
 function dkFirstRun() {
   var raw = typeof coachSetupSteps === 'function' ? coachSetupSteps() : [];
@@ -6466,7 +6509,7 @@ function dkFirstRun() {
   var list = el('ol', { class: 'dk-gs-steps' });
   steps.forEach(function (x, i) {
     var li = el('li', { class: 'dk-gs-step' + (x.done ? ' is-done' : i === next ? ' is-next' : '') });
-    // A step the coach can take now is a button; the ones that wait for a lifter are words.
+    // Every step is a button: what can be done now, or where it will happen (18 Dec: three steps were words only).
     var row = el(x.run ? 'button' : 'div', x.run ? { type: 'button', class: 'dk-gs-row' } : { class: 'dk-gs-row' });
     if (x.done) row.appendChild(el('i', { class: 'dk-gs-tick', 'aria-hidden': 'true', html: ICONS.check }));
     var words = el('span', { class: 'dk-gs-words' });

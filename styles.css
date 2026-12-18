@@ -5851,6 +5851,8 @@ body:has(.dash-main)::after {
   padding: 6px 2px; scroll-behavior: smooth;
 }
 .msg-loading, .msg-empty { text-align: center; padding: 28px 12px; }
+/* A thread that couldn't load: the words and Try again, a plain text button in the destination's accent. */
+.msg-retry { background: none; border: 0; padding: 6px 4px; margin: -6px 0; min-height: 44px; font: inherit; font-weight: 700; color: var(--acc, var(--text)); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .msg-daysep {
   text-align: center; font-size: 0.72rem; letter-spacing: 0.08em;
   text-transform: uppercase; color: var(--text-3);
@@ -7040,8 +7042,10 @@ html.native .pricing-copy { display: none !important; }
    carry an App Store product with Apple in-app purchase: apple-programs.js sets
    html.apple-shop once the App Store has priced at least one, and only then the
    pane can show (with Apple's prices only; no web price or checkout). */
-html.native:not(.apple-shop) #tab-marketplace,
-html.native:not(.apple-shop) #pane-marketplace { display: none !important; }
+/* P3-11: only the tab hides; the pane, if anything routes there, shows where programs come from in the app (never a
+   black page), its shop header and search hidden. A phone-width ?demo=1 (web-demo) is the website: the shop shows. */
+html.native:not(.apple-shop):not(.web-demo) #tab-marketplace { display: none !important; }
+html.native:not(.apple-shop):not(.web-demo) #pane-marketplace > :not(#marketplaceArea):not(.pane-back) { display: none !important; }
 .mp-apple-restore { display: flex; justify-content: center; margin: 20px 0 8px; }
 .mp-apple-fine { flex-basis: 100%; margin: 6px 0 0; text-align: center; }
 
@@ -11729,7 +11733,7 @@ body.powa-app .xd-cues .exlib-block { margin-bottom: 16px; }
 @media (prefers-reduced-motion: reduce) { .lmr-prog, .lm-prog i { transition: none; } }
 
 /* 15. Web-only bits (the marketplace and anything billed outside the App Store) never show in the shell. */
-html.native .web-only { display: none !important; }
+html.native:not(.web-app) .web-only { display: none !important; }   /* web-app: a phone browser in the app's layout still bills on the web */
 
 /* 16. Polish round (2026-10-20): the rail's first chip was snapping to the scrollport's edge
    (the rail is edge to edge), the chart breathes, weigh-ins are one tap on Train. */
@@ -13819,3 +13823,9 @@ html[data-theme="light"] body .dr-ghost.dr-ghost { background: #fff; box-shadow:
 .dir-switch-txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .dir-switch-say { color: var(--text-2); font-size: 14px; line-height: 1.4; }
 .dir-switch { flex: none; }
+
+/* P3-15: each lift's rep count sits under its weight, small (the weight is the field; the reps qualify it). */
+.setup-lift-item { display: grid; gap: 4px; }
+.setup-lifts:has(> .setup-lift-item) { gap: 16px; }
+.setup-lift-reps.ui-seg { min-height: 36px; }
+.setup-lift-reps.ui-seg button { min-height: 32px; font-size: 14px; }

@@ -135,12 +135,15 @@
     var u = me() || {};
     var tierOk = typeof getCurrentTier === 'function' && /^(pro|premium)$/.test(String(getCurrentTier()));
     var shownLifters = S.lifters.filter(function (l) { return l.show_results && !l.coach_hides_results; });
-    var base = demo() ? C.demoPage({}) : (S.publicData || { results: [], testimonials: [], counts: null });
-    var results = demo() ? base.results.filter(function (r) { return shownLifters.some(function (l) { return l.display_name === r.name; }); }) : (base.results || []);
+    // The demo coach's saved page is Sam Ellis's; any other demo coach (?fresh=1) has saved nothing, as a new real
+    // coach: no results, no counts, no "Coaching since" (never Sam's 18 lifters under their name).
+    var samDemo = demo() && u.id === 'demo-coach' && u.name === 'Sam Ellis';
+    var base = samDemo ? C.demoPage({}) : demo() ? { results: [], testimonials: [], counts: null, coach: {} } : (S.publicData || { results: [], testimonials: [], counts: null });
+    var results = samDemo ? base.results.filter(function (r) { return shownLifters.some(function (l) { return l.display_name === r.name; }); }) : (base.results || []);
     var words = S.lifters.filter(function (l) { return l.testimonial && l.coach_shows_testimonial; }).map(function (l) { return { name: l.display_name, text: l.testimonial, current: !l.coached_until }; });
     return {
       coach: { id: u.id, name: u.name || 'You', bio: u.bio || '', avatar_url: u.avatarUrl || null, instagram: u.instagram || null, tiktok: u.tiktok || null, country_code: u.countryCode || null,
-        since: demo() ? base.coach.since : null, brand_name: tierOk ? u.brandName || null : null, brand_color: tierOk ? u.brandColor || null : null, brand_logo_url: tierOk ? u.brandLogoUrl || null : null },
+        since: samDemo ? base.coach.since : null, brand_name: tierOk ? u.brandName || null : null, brand_color: tierOk ? u.brandColor || null : null, brand_logo_url: tierOk ? u.brandLogoUrl || null : null },
       page: { handle: C.handleNorm(draft.handle) || null, published: !!draft.published, headline: draft.headline, services: C.cleanServices(draft.services), link_url: C.safeHttps(draft.link_url) || null, applications_open: !!draft.applications_open },
       results: draft.show_results ? results : [],
       testimonials: words,
@@ -227,7 +230,16 @@
         try { navigator.clipboard.writeText(url).then(done, function () { toast(url); }); } catch (e) { toast(url); }
       });
       box.appendChild(copy);
-      box.appendChild(el('a', { class: 'btn btn-sm', href: demo() ? 'coach-profile.html?demo=1' : '/@' + S.row.handle, target: '_blank', rel: 'noopener' }, 'Open'));
+      // Open: a real coach's own /@handle. The demo coach's own page is the demo page (Sam Ellis); any other demo
+      // coach (?fresh=1) has no page on the web, so Open shows their own page in the preview below, never Sam's.
+      var samDemo = demo() && u && u.id === 'demo-coach' && u.name === 'Sam Ellis';
+      if (demo() && !samDemo) {
+        box.appendChild(el('button', { type: 'button', class: 'btn btn-sm', onclick: function () {
+          var pb = document.getElementById('cpePrevBtn'), pv = pb && pb.parentNode && pb.parentNode.querySelector('.cpe-prev');
+          if (pb && pv && pv.hidden) pb.click();
+          if (pb) pb.parentNode.scrollIntoView({ block: 'start' });
+        } }, 'Open'));
+      } else box.appendChild(el('a', { class: 'btn btn-sm', href: samDemo ? 'coach-profile.html?demo=1' : '/@' + S.row.handle, target: '_blank', rel: 'noopener' }, 'Open'));
       linkBox.appendChild(el('h4', {}, S.row.published ? 'Your link' : 'Your link (not published yet)'));
       linkBox.appendChild(box);
       linkBox.appendChild(el('p', { class: 'cpe-p', style: 'margin-top:10px' }, 'Put this in your Instagram bio: Edit profile, then Links, then Add external link. Paste it and save.'));

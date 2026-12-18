@@ -34,7 +34,7 @@
   // provable "we do not track" posture. A total no-op on the web.
   var _nativeShell = !!(
     (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ||
-    (document.documentElement && document.documentElement.classList.contains('native'))
+    (document.documentElement && document.documentElement.classList.contains('native') && !document.documentElement.classList.contains('web-app'))
   );
   if (_nativeShell) {
     try { localStorage.setItem('plausible_ignore', 'true'); } catch (e) {}
