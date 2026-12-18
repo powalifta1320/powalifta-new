@@ -131,6 +131,13 @@
     var orig = renderProgramTab;
     window.renderProgramTab = function () {
       var area = document.getElementById('fullProgram');
+      // Training alone on a laptop: Program stays the coach desk's editor (lifter-program.js), which has its own week
+      // and block views; with no program yet, the builder's own start. The table is the phone's view of the block.
+      if (!user.coachId) {
+        var p0 = null; try { p0 = getProgram(); } catch (e) {}
+        var laptop = false; try { laptop = !!(window.LifterProgram && LifterProgram.fits && LifterProgram.fits() && !document.documentElement.classList.contains('native')); } catch (e) {}
+        if (laptop || !p0 || !(p0.weeks || []).length) return orig.apply(this, arguments);
+      }
       if (!user.coachId && editing) {
         var r = orig.apply(this, arguments);
         if (area && !area.querySelector('.ab-back')) {
