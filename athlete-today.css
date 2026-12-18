@@ -380,3 +380,8 @@ html.native[data-theme="light"] body.powa-app .at-gowrap { background: linear-gr
 .ac-qb[aria-expanded="true"]::after { content: '−'; }
 .ac-q p[hidden] { display: none; }
 body.powa-app .at-tbl :is(th, td) { letter-spacing: 0 !important; text-transform: none !important; }
+/* 19 Dec: Log the session sits in the column under the table, never floating over it (the floating version let the
+   table's rows and the demo banner show through and over it). The table is a short glance, so the button is close. */
+html.native body.powa-app .at-gowrap { position: static; margin: 20px 0 0; padding: 0; background: none; }
+@media (max-width: 900px) { html:not(.native) body.powa-app .at-gowrap { position: static; margin: 20px 0 0; padding: 0; background: none; } }
+.at-gowrap .at-go { box-shadow: none; }
