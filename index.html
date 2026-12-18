@@ -1084,6 +1084,19 @@
       <label for="signupHp">Leave this empty</label>
       <input type="text" id="signupHp" name="powa_hp" tabindex="-1" autocomplete="off">
     </div>
+    <!-- Units, asked once (the owner, 18 Dec: "u can js ask them during sign up"): pre-picked lbs for a US locale,
+         kg anywhere else (openSignupModal); doSignup saves it as the app's unit (powa-unit), changeable later in You. -->
+    <div class="unit-pick">
+      <span class="unit-pick-label" id="signupUnitLabel">Weights in</span>
+      <div class="auth-seg auth-seg-unit" data-for="signupUnit" role="radiogroup" aria-labelledby="signupUnitLabel">
+        <button type="button" role="radio" data-v="kg" class="on">kg</button>
+        <button type="button" role="radio" data-v="lbs">lbs</button>
+      </div>
+      <select id="signupUnit" class="auth-seg-src" aria-hidden="true" tabindex="-1">
+        <option value="kg">kg</option>
+        <option value="lbs">lbs</option>
+      </select>
+    </div>
     <label class="age-check" for="signupAge">
       <input type="checkbox" id="signupAge">
       <span>I'm 16 or older and I agree to the <a href="terms.html" target="_blank" rel="noopener">Terms</a> and <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.</span>
@@ -1468,6 +1481,13 @@ async function doForgotPassword() {
 }
 window.doForgotPassword = doForgotPassword;
 
+// "Weights in" starts on this browser's unit when it has one, else lbs for a US locale and kg anywhere else
+// (the same default as the app's onboarding, native-onboard.js).
+function _signupUnitDefault() {
+  try { const u = localStorage.getItem('powa-unit'); if (u === 'lbs' || u === 'kg') return u; } catch (e) {}
+  let loc = ''; try { loc = Intl.DateTimeFormat().resolvedOptions().locale || navigator.language || ''; } catch (e) { loc = navigator.language || ''; }
+  return /[-_]US\b/i.test(loc) ? 'lbs' : 'kg';
+}
 function openSignupModal(type) {
   // type: 'solo' | 'athlete' | 'coach'
   const valid = ['solo', 'athlete', 'coach'];
@@ -1475,6 +1495,8 @@ function openSignupModal(type) {
   signupShowForm();
   onSignupTypeChange();
   if (window._syncSeg_signupType) window._syncSeg_signupType();
+  document.getElementById('signupUnit').value = _signupUnitDefault();
+  if (window._syncSeg_signupUnit) window._syncSeg_signupUnit();
   _trackSignupStarted(document.getElementById('signupType').value, window.__powaIntent);
   openModal('signupModal');
 }
@@ -1560,6 +1582,7 @@ async function doSignup() {
   const pwd = document.getElementById('signupPwd').value;
   const bio = document.getElementById('signupBio').value.trim();
   const code = document.getElementById('signupCode').value.trim().toUpperCase();
+  const unit = document.getElementById('signupUnit').value === 'lbs' ? 'lbs' : 'kg';
   if (!name || !email || !pwd) { _fieldNeeded(!name ? 'signupName' : !email ? 'signupEmail' : 'signupPwd'); return toast('Name, email, password required'); }
   if (pwdProblem(pwd)) { _fieldNeeded('signupPwd'); return toast(pwdProblem(pwd)); }
   if (!document.getElementById('signupAge').checked) { _fieldNeeded('signupAge'); return toast('Please confirm you\'re 16 or older.'); }
@@ -1586,14 +1609,10 @@ async function doSignup() {
       // Solo — same as athlete but no code claimed
       await DB.signUpAthlete(name, email, pwd, '', consent);
     }
-    // The unit, as the app's onboarding picks it (native-onboard.js): pounds for a US locale, else kilograms, unless
-    // this browser already has one (9 Dec audit LIFTER-15: the website always started in kg). Changeable in You.
-    try {
-      if (!localStorage.getItem('powa-unit')) {
-        let loc = ''; try { loc = Intl.DateTimeFormat().resolvedOptions().locale || navigator.language || ''; } catch (x) { loc = navigator.language || ''; }
-        localStorage.setItem('powa-unit', /[-_]US\b/i.test(loc) ? 'lbs' : 'kg');
-      }
-    } catch (x) {}
+    // The unit they picked ("Weights in", pre-picked by _signupUnitDefault), stored where the app's own unit setting
+    // keeps it (app.js setUnit → powa-unit). The first dashboard load sends it up to profiles.unit (syncUnitWithProfile).
+    // Not toggleUnit(): that reloads the page. Changeable in You.
+    try { localStorage.setItem('powa-unit', unit); } catch (x) {}
     // signUp may auto-sign-in OR require email confirmation depending on Auth settings
     const session = await DB.getSession();
     if (!session) {

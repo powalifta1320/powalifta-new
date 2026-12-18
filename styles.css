@@ -8580,6 +8580,12 @@ body.powa-app .dash-main .today-start h3 { text-align: left; }
 .auth-seg button.on { background: var(--bg-3); border-color: var(--text-2); color: var(--text); }
 .auth-seg button.on span { color: var(--text-2); }
 .auth-seg-3 button { min-height: 62px; }
+/* "Weights in: kg | lbs" in the sign-up modal (18 Dec): one line, a small two-way capsule at its end. */
+.unit-pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 2px 0 16px; }
+.unit-pick-label { font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-3); }   /* the modal's field labels (label, above) */
+.auth-seg-unit { display: inline-grid; margin: 0; gap: 2px; padding: 3px; border-radius: 999px; background: var(--bg-2); border: 1px solid var(--line); }
+.auth-seg-unit button { min-width: 64px; min-height: 40px; padding: 0 14px; border-radius: 999px; border-color: transparent; background: transparent; font-size: 15px; }
+.auth-seg-unit button.on { background: var(--text); border-color: var(--text); color: var(--bg); }
 .nwp-chip { top: auto; bottom: -18px; right: 14px; }
 #nativeWelcome .nw-title { font-size: clamp(1.75rem, 8vw, 2.25rem); }
 .nw-preview { margin-bottom: 40px; }
