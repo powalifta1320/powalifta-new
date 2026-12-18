@@ -42,3 +42,7 @@ AI images or competitor names. Plain short English to the owner.
 - 18 Dec: three Opus fixers running in their own worktrees, merged into feat/rows when done:
   fix-lifters (Lifters, lifter page, Overview, Messages, numbers that disagree), fix-screens (Programs, Templates,
   Meets, Club, Settings, dialogs, rail, demo leaks), fix-web (public pages). Phone audit still finishing.
+- 18 Dec evening: merged lifters, screens, web, phone, onboarding, teams-look, site-decisions; demo links → coach.html?demo=1.
+  Phase 2 (demo vs real) and Phase 3 (coach + lifter reviews) done; fixing in p2-coach, p2-lifter, p3-numbers, p3-lifter.
+  Owner approved: athlete app redesign (Today, log after session by default, live logging optional, meet mode) in
+  athlete-v2; coach look round 2 "sharp but alive" in design-sys. No middle pricing tier. Must finish tonight.
