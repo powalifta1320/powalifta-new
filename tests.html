@@ -12175,6 +12175,47 @@ group('the merge review\'s two-factor follow-ups (29 Oct)');
   }
 })();
 
+group('warm-ups a loader would load (app.js warmupRamp, P3-08)');
+(() => {
+  const loads = (r) => r.map(s => s.load);
+  test('a 182.5 triple at RPE 8.5: 5 kg jumps, whole plates, a ~92% single, no big last jump', () => {
+    const r = warmupRamp(182.5, { unit: 'kg', bar: 20, lift: 'squat', reps: 3, rpe: 8.5 });
+    eq(loads(r).join(), '20,70,100,130,150,170');
+    assert(loads(r).every(k => k % 5 === 0), 'every load on 5 kg jumps: no 1.25s');
+    const last = r[r.length - 1];
+    eq(last.reps, 1, 'a single'); assert(last.load / 182.5 >= 0.9 && last.load / 182.5 <= 0.95, 'about 92%: ' + last.load);
+    assert(182.5 - last.load <= 15, 'the last jump is 12.5, not 27.5');
+    eq(r[0].label, 'Bar');
+  });
+  test('steps go up evenly, every load under the work set, and each is a real jump', () => {
+    [[182.5, 'squat'], [252, 'deadlift'], [162.5, 'squat'], [132.5, 'bench'], [80, 'squat']].forEach(([w, lift]) => {
+      const r = warmupRamp(w, { unit: 'kg', bar: 20, lift, reps: 3, rpe: 8.5 });
+      const k = loads(r);
+      for (let i = 1; i < k.length; i++) assert(k[i] > k[i - 1], w + ': rising ' + k.join());
+      assert(k.every(x => x < w), w + ': all under the work set');
+      const jumps = k.slice(1).map((x, i) => x - k[i]).slice(1);   // after the first jump off the bar
+      assert(Math.max(...jumps) <= 2.5 * Math.min(...jumps), w + ': even steps ' + k.join());
+    });
+  });
+  test('2.5 kg for a bench or a light lifter; 5 kg otherwise; pounds in 10s (5s light)', () => {
+    const b = warmupRamp(132.5, { unit: 'kg', bar: 20, lift: 'bench', reps: 3, rpe: 8 });
+    assert(loads(b).every(k => (k * 10) % 25 === 0), 'bench on 2.5s: ' + loads(b).join());
+    assert(loads(b).some(k => k % 5 !== 0), 'and uses them: ' + loads(b).join());
+    const lt = warmupRamp(80, { unit: 'kg', bar: 20, lift: 'squat', reps: 5, rpe: 8 });
+    assert(loads(lt).every(k => (k * 10) % 25 === 0), 'light on 2.5s');
+    const lb = warmupRamp(405, { unit: 'lbs', bar: 45, lift: 'squat', reps: 3, rpe: 8 });
+    assert(loads(lb).slice(1).every(k => k % 5 === 0 && (k === 135 || k === 225 || k === 315 || k % 10 === 0)), 'pounds: ' + loads(lb).join());
+    assert(loads(lb).includes(225), 'two plates a side, kept on: ' + loads(lb).join());
+  });
+  test('a whole-plate load within one jump is taken (its plates stay on); no single before a light set; a light top set needs few', () => {
+    const r = warmupRamp(150, { unit: 'kg', bar: 20, lift: 'squat', reps: 5, rpe: 7 });
+    assert(loads(r).includes(60) && loads(r).includes(100) && loads(r).includes(120), '20s, then 2×20 a side, then 2×25 a side: ' + loads(r).join());
+    eq(r.some(s => s.label === 'Single'), false, 'RPE 7 fives: no single');
+    eq(warmupRamp(45, { unit: 'kg', bar: 20 }).length <= 2, true);
+    eq(warmupRamp(20, { unit: 'kg', bar: 20 }).length, 0, 'the bar is the work set');
+  });
+})();
+
 group('swap an exercise (app.js swapApply)');
 (() => {
   const S = (id, weight, reps, rpe, extra) => Object.assign({ id, weight, reps, rpe, completed: false, actualRpe: null, completedAt: null }, extra || {});

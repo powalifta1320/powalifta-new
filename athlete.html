@@ -1697,26 +1697,24 @@ async function saveCheckin() {
 window.saveCheckin = saveCheckin;
 
 // =========================================================
-// WARMUP RAMP — given working weight, produce a sensible warmup ladder.
-// Standard powerlifting approach: build to working in ~5 sets.
-// Rounded to the nearest 2.5kg (common smallest plate).
+// WARMUP RAMP (P3-08): app.js warmupRamp, in the lifter's unit: 5 kg jumps (2.5 for a bench or a light top set),
+// whole-plate loads that stay on the bar, even steps, and a ~92% single before a heavy top set.
+// opts: { lift, reps, rpe } of the work set (a meet opener is a single).
 // =========================================================
-function buildWarmupHtml(workingWeight, workLabel) {
+// The work set a warm-up builds to: the heaviest set of the exercise, its reps and RPE.
+function warmOptsFor(ex, kg) {
+  const top = ((ex && ex.sets) || []).find(x => (Number(x.weight) || 0) === kg);
+  return { lift: ex && ex.lift, reps: top ? top.reps : null, rpe: top ? top.rpe : null };
+}
+function buildWarmupHtml(workingWeight, workLabel, opts) {
   const w = Number(workingWeight) || 0;
   if (w <= 0) return '';
-  // Round to lifter-friendly increments based on the displayed unit.
-  // kg gyms: 2.5kg increments. lb gyms: 5lb increments.
+  opts = opts || {};
   const isLbs = getUnit() === 'lbs';
-  const barKg = isLbs ? (gymBarDisplay() * KG_PER_LB) : gymBarDisplay(); // the gym's bar (You → Plates)
-  const stepKg = loadStepKg(isLbs ? 'lbs' : 'kg');                       // its smallest jump
-  const round = v => Math.max(barKg, Math.round(v / stepKg) * stepKg);
-  const sets = [
-    { label: 'Bar',  kg: barKg,             reps: 8 },
-    { label: '40%',  kg: round(w * 0.40),   reps: 5 },
-    { label: '60%',  kg: round(w * 0.60),   reps: 3 },
-    { label: '75%',  kg: round(w * 0.75),   reps: 2 },
-    { label: '85%',  kg: round(w * 0.85),   reps: 1 }
-  ].filter(s => s.kg < w);
+  const toU = (kg) => isLbs ? kg / KG_PER_LB : kg;
+  const toKg = (v) => isLbs ? v * KG_PER_LB : v;
+  const ramp = warmupRamp(Math.round(toU(w) * 100) / 100, { unit: isLbs ? 'lbs' : 'kg', bar: gymBarDisplay(), lift: opts.lift, reps: opts.reps, rpe: opts.rpe });
+  const sets = ramp.map(r => ({ label: r.label, kg: toKg(r.load), reps: r.reps }));
 
   if (!sets.length) return '<div class="faint text-sm">Working weight is light enough to start cold-ish. Bar × 8 should be plenty.</div>';
 
@@ -4056,7 +4054,7 @@ function openExerciseDetail(exId) {
     if (working > 0) {
       const sec = el('div', { class: 'xd-sec' });
       sec.appendChild(uiLabel('Warm-up'));
-      sec.appendChild(el('div', { class: 'xd-warm', html: buildWarmupHtml(working) }));   // its rows are the surface (no card in a card)
+      sec.appendChild(el('div', { class: 'xd-warm', html: buildWarmupHtml(working, '', warmOptsFor(ex0, working)) }));   // its rows are the surface (no card in a card)
       body.appendChild(sec);
     }
     const cues = _exCues(ex0);
@@ -4146,7 +4144,7 @@ function openSetSheet(ex, si) {
     // one tap from the NOW card (they were 930 px down the exercise detail). Under Log set, so it never moves down.
     const info = el('div', { class: 'ss-info' });
     if (!set.completed && MAIN_LIFTS.includes(ex.lift) && !ex.sets.some(x => x.completed) && selKg > 0) {
-      const wu = buildWarmupHtml(selKg, '× ' + selReps);
+      const wu = buildWarmupHtml(selKg, '× ' + selReps, { lift: ex.lift, reps: selReps, rpe: set.rpe });
       if (wu) { info.appendChild(uiLabel('Warm-up')); info.appendChild(el('div', { class: 'ss-warmup', html: wu })); }
     }
     if (!set.completed && !isCardio && si === ex.sets.findIndex(x => !x.completed)) {
@@ -6044,7 +6042,7 @@ function renderMeetPlan() {
     sum.innerHTML = '<span class="badge">' + LIFT_LABELS[lift] + '</span> <span class="mono">opener ' + kgToDisplay(opener) + ' ' + unitLabel() + '</span>';
     det.appendChild(sum);
     const body = el('div', { style: 'padding-top: 8px;' });
-    body.innerHTML = buildWarmupHtml(opener, 'opener');
+    body.innerHTML = buildWarmupHtml(opener, 'opener', { reps: 1, rpe: 8 });
     det.appendChild(body);
     warmWrap.appendChild(det);
   });
@@ -6214,7 +6212,7 @@ function openMeetSheet() {
         c.appendChild(att);
         const det = el('details', { class: 'ml-warm' });
         det.appendChild(el('summary', {}, 'Warm-up room'));
-        det.appendChild(el('div', { class: 'ml-warm-body', html: buildWarmupHtml(p.attempts[0], 'opener') }));
+        det.appendChild(el('div', { class: 'ml-warm-body', html: buildWarmupHtml(p.attempts[0], 'opener', { reps: 1, rpe: 8 }) }));
         c.appendChild(det);
         body.appendChild(c);
       });

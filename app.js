@@ -18507,6 +18507,48 @@ function meetStanding(lifts) {
   });
   return out;
 }
+// P3-08: the training warm-up ramp a loader would actually load. Loads in the lifter's own unit (work, opts.bar);
+// opts: { unit: 'kg'|'lbs', lift, reps, rpe }. Rules:
+//   - jumps of 5 kg (10 lb), or 2.5 kg (5 lb) for a bench or a light top set (under 100 kg / 225 lb), so no
+//     warm-up needs 1.25s;
+//   - a load one jump from a whole-plate load (bar + 25s or 20s a side; 45s in pounds) takes it: those plates stay
+//     on for the next one;
+//   - even steps from the bar, and before a heavy top set (RPE 8+, or 3 reps or fewer) a single at about 92%, so
+//     the last jump is never a big one.
+// -> [{ load, reps, label }] in the same unit, every one under the work set. Pure; unit-tested.
+function warmupRamp(work, opts) {
+  opts = opts || {};
+  const w = Number(work) || 0, lb = opts.unit === 'lbs';
+  const bar = Number(opts.bar) > 0 ? Number(opts.bar) : (lb ? 45 : 20);
+  if (!(w > bar)) return [];
+  const light = w < (lb ? 225 : 100);
+  const step = (opts.lift === 'bench' || light) ? (lb ? 5 : 2.5) : (lb ? 10 : 5);
+  const plates = lb ? [45] : [25, 20];
+  const snap = (v) => {
+    let best = Math.round(v / step) * step, whole = null;
+    plates.forEach(p => {
+      const k = Math.round((v - bar) / (2 * p)), c = bar + 2 * p * k;
+      if (k > 0 && Math.abs(c - v) <= step + 1e-9 && (whole == null || Math.abs(c - v) < Math.abs(whole - v))) whole = c;
+    });
+    if (whole != null) best = whole;
+    return Math.max(bar, Math.round(best * 1000) / 1000);
+  };
+  const heavy = Number(opts.rpe) >= 8 || (Number(opts.reps) > 0 && Number(opts.reps) <= 3);
+  // Even steps: lighter top sets need fewer of them.
+  const pcts = w < (lb ? 135 : 60) ? [0.5, 0.75] : w < (lb ? 265 : 120) ? [0.45, 0.65, 0.82] : [0.4, 0.55, 0.7, 0.82];
+  if (heavy && w >= (lb ? 135 : 60)) pcts.push(0.92);
+  const repsFor = (p) => p < 0.5 ? 5 : p < 0.66 ? 3 : p < 0.85 ? 2 : 1;
+  const out = [{ load: bar, reps: w < (lb ? 135 : 60) ? 10 : 8, label: 'Bar' }];
+  pcts.forEach(p => {
+    const load = snap(w * p);
+    const prev = out[out.length - 1].load;
+    const minJump = Math.max(2 * step, w * 0.08);   // never a warm-up a plate's width from the last
+    if (load - prev < minJump - 1e-9 || !(load < w - step / 2)) return;
+    out.push({ load, reps: repsFor(p), label: p >= 0.9 ? 'Single' : Math.round(load / w * 100) + '%' });
+  });
+  return out;
+}
+if (typeof window !== 'undefined') window.warmupRamp = warmupRamp;
 // Warm-up caller: when to take each warm-up, counted in attempts still to go
 // before yours (about a minute each); the last one about four out.
 function warmupCaller(openerKg, unit) {
