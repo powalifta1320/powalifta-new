@@ -9512,6 +9512,14 @@ test('the demo coach: the laptop\'s twenty need 13 h 20 min, and the demo never 
   eq(r.minPerLifter, 40); assert(r.more > 0, 'the phone demo has room');
 });
 
+test('a new profile\'s referral code: six characters, none of 0 O 1 I L (as sql gen_referral_code)', () => {
+  let k = 0; const seq = [0, 0.999, 0.5, 0.1, 0.9, 0.3];
+  const c = genReferralCode(() => seq[k++ % seq.length]);
+  eq(c.length, 6); eq(c, '2ZH5WB');
+  for (let i = 0; i < 200; i++) { const x = genReferralCode(); eq(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/.test(x), true, x); }
+  eq(genReferralCode(() => 1), 'ZZZZZZ', 'a source that reaches 1 stays in the alphabet');
+});
+
 group('busy weeks (busy-week.js)');
 const BWT = '2026-10-27';   // a Tuesday
 const bwS = (dayIdx, name, lifts, acc) => ({ dayIdx, name, lifts, heavy: lifts.indexOf('squat') >= 0 || lifts.indexOf('deadlift') >= 0, accessories: acc == null ? 1 : acc });

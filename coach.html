@@ -3230,7 +3230,8 @@ window.renderMessages = renderMessages;
 
 async function refreshFormChecks() {
   // VIDEO REVIEW hook: ?demo=1 gets two sample squat clips from Arjun (video-review.js), never the network.
-  if (window._demoMode) { _coachFormChecks = (window.VideoReview && VideoReview.demoFormChecks) ? VideoReview.demoFormChecks() : []; if (!_coachFormChecks.length) return; }
+  // A brand-new demo coach (?fresh=1) has no lifters, so no clips either.
+  if (window._demoMode) { _coachFormChecks = (!isFreshDemo() && window.VideoReview && VideoReview.demoFormChecks) ? VideoReview.demoFormChecks() : []; if (!_coachFormChecks.length) return; }
   try {
     if (!window._demoMode) _coachFormChecks = await DB.listFormChecksForCoach(user.id);
     if (_desk()) { _deskCall('deskRefresh'); return; }

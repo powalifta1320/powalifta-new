@@ -809,6 +809,19 @@ window.showSignedOutNote = showSignedOutNote;
 // Activated by ?demo=1 on athlete.html. All persistence no-ops.
 // =========================================================
 window._demoMode = /[?&]demo=1/.test(location.search);
+// ?demo=1&fresh=1: a brand-new coach (or lifter) with nothing of the full demo (no archived lifter, meet-day board,
+// form checks, page or referral code of Sam Ellis's). A function declaration: safe during the first render.
+function isFreshDemo() { return !!(typeof window !== 'undefined' && window._demoMode) && /[?&]fresh=1/.test(location.search); }
+window.isFreshDemo = isFreshDemo;
+// A new profile's referral code, as sql/migration-referrals.sql gen_referral_code() makes it: six characters from
+// an alphabet without 0/O/1/I/L. rand: a 0..1 source (Math.random by default; tests pass their own).
+function genReferralCode(rand) {
+  const A = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', r = typeof rand === 'function' ? rand : Math.random;
+  let out = '';
+  for (let i = 0; i < 6; i++) out += A.charAt(Math.min(A.length - 1, Math.floor(r() * A.length)));
+  return out;
+}
+window.genReferralCode = genReferralCode;
 // The demo's features stand where a real coach's do once every migration has run (db.js demoAssumeApplied).
 if (window._demoMode && typeof DB !== 'undefined' && DB && typeof DB.demoAssumeApplied === 'function') DB.demoAssumeApplied();
 
@@ -1075,7 +1088,9 @@ function _buildCoachDemoData() {
   // ?demo=1&fresh=1: the first minute of a brand-new coach account (free plan, nobody yet),
   // so the empty screens can be seen and judged without signing up.
   if (/[?&]fresh=1/.test(location.search)) {
-    Object.assign(user, { name: 'Alex Morgan', bio: '', subscriptionTier: 'free', subscriptionStatus: 'inactive', subscriptionPeriodEnd: null, billingProvider: null });
+    // Nothing of the full demo coach: an id and address of its own, and a referral code made the way a new
+    // profile gets one (genReferralCode, as sql gen_referral_code), never Sam Ellis's COACH7.
+    Object.assign(user, { id: 'demo-coach-new', email: 'new-coach@demo.invalid', name: 'Alex Morgan', bio: '', subscriptionTier: 'free', subscriptionStatus: 'inactive', subscriptionPeriodEnd: null, billingProvider: null, referralCode: genReferralCode() });
     return { user, store: { coaches: [], athletes: [], invites: [], programs: [], programTemplates: [], workoutLogs: [], bodyweight: [], sessionNotes: [], goals: [], restDays: [], checkins: [], messages: [], meets: [], messageReactions: [], marketplacePrograms: [], mySales: [], myPurchases: [], checkinQuestions: [], checkinAnswers: [], painReports: [], coachNotes: [], clientBilling: [], clientPayments: [], intakes: [], scheduleRequests: [] } };
   }
 
