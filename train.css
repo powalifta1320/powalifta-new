@@ -301,3 +301,18 @@ html.native body.powa-app .rest-timer :is(.rt-chip, .rt-skip)::after { content: 
 
 /* P3-07: a toast never sits on a sheet's bottom action (the set sheet's Log set): while a sheet is up it waits. */
 body:has(> .ui-sheet-veil:not(.leaving)) > .toast { visibility: hidden; }
+
+/* P3-19: on a laptop the rest bar sat bottom-right over the coach card's reply box and Check in, and the Logged
+   toast sat beside it over Log. It docks to the page's bottom edge now, the width of the page (right of the rail),
+   the page has room under it (body.rest-open .dash-main pads 128 px), a toast rises above it, and the demo's bar
+   steps aside while it is up (as on a phone). */
+@media (min-width: 701px) {
+  html:not(.native):not(#_) body.powa-app .rest-timer {
+    left: var(--ls-w, 0px); right: 0; bottom: 0; width: auto; border-radius: 0; flex-wrap: wrap; justify-content: center;
+    padding: 8px max(24px, calc((100vw - var(--ls-w, 0px) - 760px) / 2)) calc(8px + env(safe-area-inset-bottom, 0px));
+    border-width: 1px 0 0;
+  }
+  html:not(.native):not(#_) body.powa-app .rest-timer > .rt-why { text-align: center; }
+  html:not(.native):not(#_) body.powa-app.rest-open .toast { bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
+  html:not(.native):not(#_) body.powa-app.rest-open > .demo-banner { display: none; }
+}

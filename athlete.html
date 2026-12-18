@@ -8715,7 +8715,7 @@ function startRestTimer(seconds, label, why) {
     const lab = wrap.querySelector('#rtLabel');
     if (lab) {
       lab.textContent = _restLabelText(false);
-      lab.appendChild(el('span', { class: 'rt-plus', title: why }, (lab.textContent ? ' · ' : '') + '+' + add[1] + ' s' + (restWhyShort ? ' · ' + restWhyShort : '')));
+      lab.appendChild(el('span', { class: 'rt-plus', title: why }, (lab.textContent ? ' · ' : '') + '+' + add[1] + ' s' + (restWhyShort && document.documentElement.classList.contains('native') ? ' · ' + restWhyShort : '')));
     }
   }
 
@@ -8794,16 +8794,26 @@ function openPlateSheet(kg) {
     const gymVal = el('span', {}, gymPlatesLabel());
     const gymRow = uiRow({ title: 'Your gym\'s plates', endNode: gymVal, chevron: true,
       onClick: () => openGymPlatesSheet(() => { gymVal.textContent = gymPlatesLabel(); syncSeg(); paint(); }) });
-    sheet.appendChild(uiList([gymRow]));
+    // P3-20: competition collars (2.5 kg each), for loading comp style in training (meet day always counts them).
+    let collarsOn = false;
+    try { collarsOn = localStorage.getItem('powa-plate-collars') === '1'; } catch (e) {}
+    const collarRow = el('div', { class: 'ui-row pm-collars' });
+    const collarMain = el('span', { class: 'ui-row-main' });
+    collarMain.appendChild(el('span', { class: 'ui-row-title' }, '2.5 kg collars'));
+    collarMain.appendChild(el('span', { class: 'ui-row-sub' }, 'Count them, as on the platform'));
+    collarRow.appendChild(collarMain);
+    collarRow.appendChild(uiSwitch(collarsOn, (on) => { collarsOn = !!on; try { localStorage.setItem('powa-plate-collars', collarsOn ? '1' : '0'); } catch (e) {} paint(); }, 'Count 2.5 kg collars'));
+    sheet.appendChild(uiList([gymRow, collarRow]));
     let first = true, shown = null;
     function paint() {
       const kgv = displayToKg(w);
-      vis.innerHTML = uiBarbell(kgv, first ? {} : { from: shown });
+      const co = collarsOn ? { collarKg: MEET_COLLAR_KG } : {};
+      vis.innerHTML = uiBarbell(kgv, Object.assign({}, co, first ? {} : { from: shown }));
       shown = kgv;
       vis.classList.toggle('settled', !first); first = false;
-      chips.innerHTML = '<span class="tx-plates-lbl">Per side</span>' + plateChipsHtml(kgv);
-      const r = plateLoadout(kgv);
-      note.textContent = r.error ? r.error : 'Collars not counted.';   // the bar is the switch just above
+      chips.innerHTML = '<span class="tx-plates-lbl">Per side</span>' + plateChipsHtml(kgv, co);
+      const r = plateLoadout(kgv, co);
+      note.textContent = r.error ? r.error : collarsOn ? 'With 2.5 kg collars.' : 'Collars not counted.';   // the bar is the switch just above
     }
     paint();
   }, { cls: 'plate-sheet' });
