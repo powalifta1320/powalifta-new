@@ -703,3 +703,87 @@ html.desk .cs-page > .dk-ex { max-width: 1100px; }
 html.desk .dk-ehead-acts > .dk-btn.is-quiet { box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); }
 /* Club's title: the same 32 px display cut as every page's (desk.css sized it 28 with !important) */
 html.desk body.powa-app .dash-main > section[data-pane="club"] > .dash-header h2 { font-size: 32px !important; line-height: 1.1; }
+
+/* =====================================================================
+   TEAMS' LOOK, ON EVERY TWO-PANE PAGE (18 Dec; the owner: Teams is "so clean and sharp and easy to understand and use
+   ... use that approach towards other dashboards too"). Settings (desk.js deskRenderSettings) and Club (clubs.js
+   renderClubDesk / renderJoinDesk) are Teams' frame: a list column (the page title, a search or the tabs, rows of a
+   round icon, a bold name, one grey line, hairlines between, the picked row lit) and the picked thing beside it (its
+   name, one line of facts, its one crimson at the top right; plain rows under it, no cards, no rings).
+   ===================================================================== */
+html.desk #youArea.dk-tsplit, html.desk #clubArea.dk-tsplit {
+  display: grid; grid-template-columns: var(--list-w) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr);
+  height: 100vh; min-height: 0; max-width: none; margin: 0; padding: 0; overflow: hidden; box-sizing: border-box;
+}
+html.desk .dk-tsplit > .dk-list { --pg-sel: var(--dh-wash); min-height: 0; }
+html.desk .dk-tsplit-main {
+  min-width: 0; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 var(--gut) 64px; box-sizing: border-box;
+  scrollbar-width: thin; scrollbar-color: var(--bg-3) transparent;
+}
+html.desk .dk-tsplit-main > :is(.dk-set-panel, .cb-pane) { max-width: none; }
+/* the head: Teams' (the name 24, the facts 15, the crimson on the page title's line) */
+html.desk .dk-tsplit-main .dp-head.ds-thead { padding-top: var(--page-top); padding-bottom: var(--sp-5); }
+html.desk .dk-tsplit-main .ds-thead .dp-sub { margin: 2px 0 0; font: 400 15px/21px var(--font-body); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html.desk .dk-tsplit-main .ds-thead .dp-tools { display: flex; align-items: center; gap: var(--sp-2); flex: none; }
+html.desk body.powa-app .dk-tsplit-main .ds-thead .dp-tools > .dk-btn { height: var(--head-ctl); padding: 0 18px; font-size: 15px; font-weight: 600; }
+html.desk body.powa-app .dk-tsplit-main .ds-thead .dp-tools > .dk-btn.is-quiet { box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); }
+/* a list row's lead: a round tile the size of a face (36), its icon in the section's hue */
+html.desk .dk-tsplit .dp-list .dp-lrow .dk-set-tile, html.desk .dk-tsplit .dp-list .dp-lrow .cb-lic { width: 36px; height: 36px; border-radius: 50%; }
+html.desk .dk-tsplit .dp-list .dp-lrow .dk-set-tile svg, html.desk .dk-tsplit .dp-list .dp-lrow .cb-lic svg { width: 18px; height: 18px; }
+html.desk .dk-tsplit .dp-list .dp-lrow[hidden], html.desk .dk-tsplit .dp-list .dp-lgrp[hidden] { display: none; }
+html.desk .dk-tsplit .dp-list .dk-list-head .dk-search { margin-top: var(--sp-3); }
+html.desk .dk-set-none { margin: var(--sp-4) 12px 0; font-size: 15px; color: var(--text-3); }
+
+/* Settings' sections on the right: plain rows on hairlines, no card round them */
+html.desk body.powa-app .dk-set-main .dk-set-group { margin: 0 0 var(--sp-6); border: 0; border-radius: 0; background: none; box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); overflow: visible; }
+html.desk .dk-set-main .dk-set-row { min-height: 60px; padding: var(--sp-3) 0; gap: var(--sp-4); }
+html.desk .dk-set-main .dk-set-label { font-size: 16px; font-weight: 600; }
+html.desk .dk-set-main .dk-set-val { font-size: 15px; line-height: 1.4; color: var(--text-2); }
+html.desk .dk-set-main .dk-set-lead { margin: 0 0 var(--sp-4); font-size: 15px; line-height: 1.45; color: var(--text-2); }
+html.desk .dk-set-main .dk-set-me { margin: 0 0 var(--sp-5); }
+html.desk .dk-set-main .dk-actions { margin-top: 0; }
+/* Progression rules on the right: its lists as plain rows, its titles the 20 px section title */
+html.desk body.powa-app .dk-set-main .prg-root.is-desk :is(.prg-list, .prg-pvl, .prg-empty) { border: 0; border-radius: 0; background: none; box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+html.desk body.powa-app .dk-set-main .prg-root.is-desk .prg-rule { padding-left: 0; padding-right: 0; }
+html.desk body.powa-app .dk-set-main .prg-root.is-desk .prg-rule + .prg-rule::before { left: 46px; right: 0; }
+html.desk body.powa-app .dk-set-main .prg-root.is-desk .prg-pvl { padding: 0; }
+html.desk body.powa-app .dk-set-main .prg-root.is-desk .prg-pvr { padding: 0; border-radius: 0; }
+html.desk body.powa-app .dk-set-main .prg-root.is-desk .prg-empty { padding: var(--sp-4) 0; }
+html.desk body.powa-app .dk-set-main :is(.prg-h, .dk-sec-title, .cap-root h2, .cap-root h3) { font-family: var(--font-body); font-stretch: 100%; font-size: 20px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; text-transform: none; }
+html.desk body.powa-app .dk-set-main .dk-actions > .dk-btn.is-quiet { box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); background: none; }
+html.desk body.powa-app .dk-set-main .cap-root .cap-hero { padding: var(--sp-4) 0; border: 0; border-radius: 0; background: none; box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+/* one crimson a screen: the head's (Change plan, See plans); the coaching week's Invite a lifter is a quiet button here */
+html.desk body.powa-app .dk-set-main .cap-root .cl-btn.red.cap-invite { background: none; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text) !important; }
+html.desk body.powa-app .dk-set-main .cap-root .cl-list.cap-list { border: 0; border-radius: 0; background: none; box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+html.desk body.powa-app .dk-set-main .cap-root .cl-list.cap-list > * { padding-left: 0; padding-right: 0; }
+html.desk body.powa-app .dk-set-main .cap-root .cap-gh { padding: 0; }
+
+/* Club in Teams' panes (clubs.js deskSplit): the section gives the window to the two panes; its old title and the
+   challenge card above (#challengeArea) step aside: the list's title and its challenge rows say them */
+html.desk .dash-main > section[data-pane="club"].cb-split-on { max-width: none !important; height: 100vh; padding: 0 !important; overflow: hidden; }
+html.desk section[data-pane="club"].cb-split-on > :is(.dash-header, #challengeArea) { display: none; }
+html.desk .cb-lic.cb-lcrest { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; box-sizing: border-box;
+  background: color-mix(in srgb, var(--cb-gold, #ffbf3c) 16%, transparent); color: var(--cb-gold, #ffbf3c); font: 700 13px/1 var(--font-body); letter-spacing: -0.01em; }
+html.desk[data-theme="light"] .cb-lic.cb-lcrest { --cb-gold: #8a5d00; }
+html.desk .cb-list .dk-pb-new { margin-top: 2px; }
+/* the right pane: plain rows on hairlines */
+html.desk body.powa-app .cb-main .club-feed { gap: 0; box-shadow: inset 0 1px 0 var(--line); }
+html.desk body.powa-app .cb-main .cp-card { margin: 0; padding: var(--sp-4) 0; border: 0; border-radius: 0; background: none; background-image: none; box-shadow: inset 0 -1px 0 var(--line); }
+html.desk body.powa-app .cb-main :is(.club-spot, .club-req) { margin: 0 0 var(--sp-4); }
+html.desk body.powa-app .cb-main :is(.cb-board, .cb-recs, .cb-buddy, .chl-desk) { padding: 0; border: 0; border-radius: 0; background: none; background-image: none; box-shadow: none; }
+html.desk body.powa-app .cb-main .cb-rows { box-shadow: inset 0 1px 0 var(--line); }
+html.desk body.powa-app .cb-main .cb-sec { margin-top: var(--sp-7); }
+html.desk body.powa-app .cb-main .cb-phead + .cb-sec { margin-top: 0; }
+html.desk body.powa-app .cb-main .cb-h { margin: 0 0 var(--sp-3); font: 700 20px/1.25 var(--font-body); font-stretch: 100%; letter-spacing: -0.01em; text-transform: none; color: var(--text); }
+html.desk .cb-main .cb-lead { max-width: 64ch; margin: 0 0 var(--sp-5); font-size: 15px; line-height: 1.45; color: var(--text-2); text-wrap: pretty; }
+html.desk .cb-main .cb-wk { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); min-height: 48px; font-size: 15px; color: var(--text-2); box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+html.desk .cb-main .cb-search { margin: 0 0 var(--sp-3); }
+html.desk body.powa-app .cb-main .ui-list.cb-dir { border: 0; border-radius: 0; background: none; background-image: none; box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+html.desk body.powa-app .cb-main .ui-list.cb-dir > .ui-row { padding-left: 0; padding-right: 0; }
+html.desk body.powa-app .cb-main :is(.cb-row-b, .chl-desk .chl-row) { padding-left: 0; padding-right: 0; }
+html.desk body.powa-app .cb-main .chl-desk .chl-rows { margin: 0; box-shadow: inset 0 1px 0 var(--line); }
+html.desk body.powa-app .cb-main .club-buddy { margin: 0; padding: var(--sp-3) 0; border: 0; border-radius: 0; background: none; background-image: none; box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+html.desk body.powa-app .cb-main .dk-seg.cb-seg { margin: 0 0 var(--sp-3); }
+html.desk body.powa-app .cb-main .cb-foot { padding: 0; }
+/* a long name in a list row wraps to a second line, as a team's does (desk.css .ds-trow .dp-lname), never cut short */
+html.desk .dk-tsplit .dp-list .dp-lrow:is(.dk-set-row2, .cb-lrow) .dp-lname { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }

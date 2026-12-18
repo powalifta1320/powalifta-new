@@ -556,8 +556,6 @@
     return c;
   }
   let _deskBoard = null;   // the laptop board's mode: 'week' | 'improved' | 'dots'
-  let _deskAll = false;    // the laptop board showing everyone, not the top 5
-  let _deskStick = null;   // the side column's sticky top, kept in view however tall it is
   const deskBtn = (label, cls, icon) => {
     const b = el('button', { class: 'dk-btn' + (cls ? ' ' + cls : ''), type: 'button' });
     if (icon) b.insertAdjacentHTML('beforeend', icon);
@@ -565,111 +563,213 @@
     return b;
   };
   const deskFace = (name, cls) => el('span', { class: 'ui-av cb-av av-h' + (typeof avatarHue === 'function' ? avatarHue(name || '?') : 0) + (cls ? ' ' + cls : ''), 'aria-hidden': 'true' }, initials(name || '?'));
-  // A ring that fills as the week does: green, the share inside.
-  function deskRing(n, of) {
-    const R = 21, C = 2 * Math.PI * R, f = of ? Math.min(1, n / of) : 0;
-    const w = el('span', { class: 'cb-ring', role: 'img', 'aria-label': n + ' of ' + of + ' trained this week' });
-    w.innerHTML = '<svg viewBox="0 0 50 50" aria-hidden="true"><circle class="cb-ring-t" cx="25" cy="25" r="' + R + '"/>' +
-      (n ? '<circle class="cb-ring-v" cx="25" cy="25" r="' + R + '" stroke-dasharray="' + C.toFixed(2) + '" stroke-dashoffset="' + (C * (1 - f)).toFixed(2) + '"/>' : '') + '</svg>';
-    w.appendChild(el('b', {}, Math.round(f * 100) + '%'));
-    return w;
+  // 18 Dec: Club is Teams' two panes (the owner: Teams is "so clean and sharp and easy to understand and use ... use that
+  // approach towards other dashboards too"). The list on the left: the club, Feed, Board, then the coach's challenges
+  // (each with its days left; the past ones under them); the picked one on the right under its name, one line of facts
+  // and its one crimson (Share a lift on the feed). Posts and places as plain rows on hairlines, no cards, no ring.
+  let _deskSel = 'feed';   // 'club' | 'feed' | 'board' | 'chl:<id>' | (no club) 'find' | 'chl-none'
+  function deskSplit(root, label) {
+    const sec = root.closest ? root.closest('section[data-pane]') : null;
+    if (sec) sec.classList.add('cb-split-on');
+    clubFlat(root, false);
+    const oldList = root.querySelector(':scope > .cb-list'), oldMain = root.querySelector(':scope > .cb-main');
+    const keep = { list: oldList ? oldList.scrollTop : 0, main: oldMain && oldMain.dataset.sel === _deskSel ? oldMain.scrollTop : 0,
+      focus: document.activeElement && oldList && oldList.contains(document.activeElement) ? document.activeElement.getAttribute('data-k') : null };
+    root.innerHTML = '';
+    root.classList.add('dk-tsplit', 'cb-split');
+    const list = el('aside', { class: 'dk-list dp-list cb-list', 'aria-label': label });
+    const head = el('div', { class: 'dk-list-head dp-list-head' });
+    head.appendChild(el('div', { class: 'dk-title-row' }, el('h1', { class: 'dk-h1' }, 'Club')));
+    list.appendChild(head);
+    const rows = el('div', { class: 'dk-lane dp-rows cb-lrows' });
+    list.appendChild(rows);
+    const main = el('div', { class: 'dk-tsplit-main cb-main cb-desk', role: 'region' });
+    main.dataset.sel = _deskSel;
+    root.appendChild(list); root.appendChild(main);
+    // ↑ ↓ along the rows, as every list does
+    rows.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const all = [].slice.call(rows.querySelectorAll('.cb-lrow')), i = all.indexOf(document.activeElement);
+      if (i < 0) return;
+      e.preventDefault();
+      const n = all[Math.max(0, Math.min(all.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))];
+      if (n) n.focus();
+    });
+    const done = () => {
+      list.scrollTop = keep.list; main.scrollTop = keep.main;
+      if (keep.focus) { const f = rows.querySelector('.cb-lrow[data-k="' + keep.focus + '"]'); if (f) f.focus({ preventScroll: true }); }
+    };
+    return { list, rows, main, done };
   }
-  function deskSub(page, text) { page.appendChild(el('p', { class: 'cb-sub' }, text)); }
+  // The coach's phone draws Club as the lifter's does (18 Dec, the owner: one flat look on both phones): #clubArea wears
+  // .club-flat (club.css, flatOn) everywhere but the laptop, where Teams' panes draw it.
+  function clubFlat(root, on) {
+    if (!root || !root.classList) return;
+    root.classList.toggle('club-flat', on);
+    const c = document.getElementById('challengeArea');
+    if (c && c.parentNode === root.parentNode) c.classList.toggle('club-flat', on);
+  }
+  function deskUnsplit(root) {
+    if (!root || !root.classList) return;
+    clubFlat(root, true);
+    root.classList.remove('dk-tsplit', 'cb-split');
+    const sec = root.closest ? root.closest('section[data-pane]') : null;
+    if (sec) sec.classList.remove('cb-split-on');
+  }
+  // A list row: a round lead (an icon tile or the club's crest), the bold name, one grey line. key picks it, or run acts.
+  function deskLRow(o) {
+    const on = !o.run && o.key === _deskSel;
+    const b = el('button', { type: 'button', class: 'dp-lrow cb-lrow' + (on ? ' is-sel' : ''), 'data-k': o.key, 'aria-current': on ? 'true' : 'false' });
+    b.appendChild(o.lead);
+    const m = el('span', { class: 'dp-lmain' });
+    m.appendChild(el('span', { class: 'dp-lname' }, o.name));
+    const ln = el('span', { class: 'dp-lline' });
+    if (o.lineEl) ln.appendChild(o.lineEl); else ln.textContent = o.line || '';
+    m.appendChild(ln);
+    b.appendChild(m);
+    b.setAttribute('aria-label', o.name + (o.line ? ': ' + o.line : '') + (o.run ? (o.opens ? ', ' + o.opens : '') : ''));
+    if (o.line && o.line.length > 34) b.title = o.line;
+    b.addEventListener('click', o.run || (() => { if (on) return; _deskSel = o.key; renderClubTabNow(); }));
+    return b;
+  }
+  const deskTile = (tone, icon) => el('span', { class: 'dk-set-tile cb-lic is-' + tone, 'aria-hidden': 'true', html: icon });
+  // The pane's head, as Teams': its name, one line of facts, the tools at the top right (the crimson last).
+  function deskHead(title, facts, tools) {
+    const head = el('div', { class: 'dp-head ds-thead cb-phead' });
+    const a = el('div', { class: 'dp-head-a' });
+    const who = el('div', { class: 'dp-who' });
+    const h = el('h2', { class: 'dp-name' }, title);
+    if (String(title).length > 30) h.title = title;   // the head keeps one line: the whole name on hover
+    who.appendChild(h);
+    if (facts) { const p = el('p', { class: 'dp-sub' }, facts); if (facts.length > 60) p.title = facts; who.appendChild(p); }
+    a.appendChild(who);
+    const t = el('div', { class: 'dp-tools' });
+    (tools || []).filter(Boolean).forEach(x => t.appendChild(x));
+    a.appendChild(t);
+    head.appendChild(a);
+    return head;
+  }
+  function renderClubTabNow() { if (!_container) return; if (_data && _data.club) renderClub(_container); else renderJoin(_container); }
+  // challenges.js draws its boards again (a new challenge, an end, the boards synced): Club's list follows, when it shows.
+  if (typeof window !== 'undefined') window._chlDeskRepaint = () => {
+    if (!_container || !_loaded || !deskOn() || !_container.classList.contains('cb-split') || !document.body.contains(_container)) return;
+    const sec = _container.closest('section[data-pane]');
+    if (sec && sec.classList.contains('hidden')) return;
+    renderClubTabNow();
+  };
+  // The coach's challenges in the list: a group of the live ones (days left), New challenge, then the past ones.
+  function deskChlRows(rows) {
+    const C = window.Challenges && Challenges.desk ? Challenges.desk : null;
+    if (!C) return [];
+    const d = C.data(), all = d.live.concat(d.past);
+    // none running: one row that says what a challenge is (its pane: how, and the way to the first)
+    if (d.live.length) rows.appendChild(el('div', { class: 'dp-lgrp', role: 'presentation' }, d.live.length > 1 ? 'Challenges' : 'Challenge', el('span', {}, String(d.live.length))));
+    else rows.appendChild(el('div', { class: 'dp-lgrp', role: 'presentation' }, 'For your lifters'));
+    d.live.forEach(ch => rows.appendChild(deskLRow({ key: 'chl:' + ch.id, lead: deskTile('gold', IC.trophy), name: ch.name, line: C.when(ch) + ' · ' + C.who(ch) })));
+    if (!d.live.length) rows.appendChild(deskLRow({ key: 'chl-none', lead: deskTile('gold', IC.trophy), name: 'Challenges', line: d.roster ? 'Set your lifters one' : 'Invite a lifter, then set one' }));
+    if (d.roster) {
+      const nb = el('button', { type: 'button', class: 'dk-pb-new cb-lnew', html: IC.plus });
+      nb.appendChild(el('span', {}, 'New challenge'));
+      nb.addEventListener('click', () => Challenges.openNew());
+      rows.appendChild(nb);
+    }
+    if (d.past.length) {
+      rows.appendChild(el('div', { class: 'dp-lgrp', role: 'presentation' }, 'Past challenges', el('span', {}, String(d.past.length))));
+      d.past.forEach(ch => rows.appendChild(deskLRow({ key: 'chl:' + ch.id, lead: deskTile('steel', IC.trophy), name: ch.name, line: C.winner(ch) + ' · ' + C.when(ch) })));
+    }
+    return all;
+  }
+  // One challenge on the right: its name, who and when (and the prize), its board in full; End challenge while it runs.
+  function deskChlPane(main, ch) {
+    const C = Challenges.desk;
+    const tools = [];
+    if (C.state(ch) !== 'ended') { const end = deskBtn('End challenge', 'is-quiet'); end.addEventListener('click', () => C.end(ch)); tools.push(end); }
+    main.appendChild(deskHead(ch.name, C.meta(ch), tools));
+    main.appendChild(C.board(ch));
+  }
+  function deskChlNone(main) {
+    const C = window.Challenges && Challenges.desk ? Challenges.desk : null, d = C ? C.data() : { roster: 0 };
+    const tools = [];
+    if (d.roster) { const nb = deskBtn('New challenge', 'is-primary', IC.plus); nb.addEventListener('click', () => Challenges.openNew()); tools.push(nb); }
+    else if (typeof openInviteModal === 'function') { const iv = deskBtn('Invite a lifter', 'is-primary', IC.plus); iv.addEventListener('click', () => openInviteModal()); tools.push(iv); }
+    main.appendChild(deskHead('Challenges', d.roster ? 'Your lifters race a board of their own' : 'For your lifters, once you have one', tools));
+    main.appendChild(el('p', { class: 'cb-lead' }, 'Most sessions, most PRs, the biggest gain or training as written: pick one, pick who (everyone or a team) and the dates, and they get a board of their own. Names and values only: nobody sees anyone’s sessions.'));
+  }
   function renderClubDesk(root) {
     const { club, role, members } = _data;
     const staff = role === 'owner' || role === 'admin';
     const wk = mondayISO();
-    const chl = chlHome();
-    root.innerHTML = '';
-    const page = el('div', { class: 'cb-desk' });
-    deskSub(page, 'Your lifters share their lifts here and race the board. Separate from coaching.');
-
-    // The header card: who the club is, how its week is going, and the one thing to do here.
-    const head = el('div', { class: 'cb-head' });
-    const id = el('div', { class: 'cb-head-id' });
-    id.appendChild(el('span', { class: 'cb-crest', 'aria-hidden': 'true' }, initials(club.name || 'Club')));
-    const t = el('div', { class: 'cb-head-t' });
-    t.appendChild(el('h2', { class: 'cb-name' }, club.name));
-    const meta = el('p', { class: 'cb-meta' });
-    [club.city || '', members.length + (members.length === 1 ? ' member' : ' members'), club.visibility === 'private' ? 'Private' : ''].filter(Boolean).forEach((x, i) => {
-      if (i) meta.appendChild(el('span', { class: 'cb-sep', 'aria-hidden': 'true' }, ' · '));
-      meta.appendChild(el('span', {}, x));
-    });
-    t.appendChild(meta);
-    if (club.description) t.appendChild(el('p', { class: 'cb-desc' }, maskUserText(club.description)));
-    id.appendChild(t);
-    head.appendChild(id);
+    chlHome();
+    const S = deskSplit(root, 'Club');
+    const { rows, main } = S;
     const trained = members.filter(m => m.weekStart === wk && (m.weekSessions || 0) > 0).sort((a, b) => (b.weekSessions || 0) - (a.weekSessions || 0));
-    const pulse = el('div', { class: 'cb-pulse' });
-    pulse.appendChild(deskRing(trained.length, members.length));
-    const pt = el('div', { class: 'cb-pulse-t' });
-    pt.appendChild(el('b', {}, !trained.length ? 'Nobody has trained yet this week' : trained.length === members.length ? 'All ' + members.length + ' trained this week' : trained.length + ' of ' + members.length + ' trained this week'));
-    if (trained.length) {
-      const faces = el('span', { class: 'cb-faces' });
-      trained.slice(0, 8).forEach(m => faces.appendChild(deskFace(m.displayName)));
-      if (trained.length > 8) faces.appendChild(el('span', { class: 'cb-faces-n' }, '+' + (trained.length - 8)));
-      faces.setAttribute('title', trained.map(m => firstName(m.displayName)).join(', '));
-      pt.appendChild(faces);
-    }
-    pulse.appendChild(pt);
-    head.appendChild(pulse);
-    const acts = el('div', { class: 'cb-acts' });
-    const inv = deskBtn('Invite', 'is-quiet', IC.share);
-    inv.setAttribute('aria-label', 'Invite lifters to ' + club.name);
-    inv.addEventListener('click', () => openInviteSheet(club));
-    acts.appendChild(inv);
-    const share = deskBtn('Share a lift', 'is-primary', IC.plus);
-    share.setAttribute('aria-label', 'Share a lift with ' + club.name);
-    share.addEventListener('click', () => openShareSheet());
-    acts.appendChild(share);
-    head.appendChild(acts);
-    page.appendChild(head);
-
-    const cols = el('div', { class: 'cb-cols' });
-    // The feed: who is waiting to get in (owner/admin), the lift of the week, then the posts.
-    const feed = el('div', { class: 'cb-feed' });
-    feed.appendChild(el('h2', { class: 'cb-h' }, 'Feed'));
-    if (staff && _requests.length) feed.appendChild(requestsRow());
-    deskFeed(feed);
-    cols.appendChild(feed);
-    // The side: the coach's challenge, the board, the records, a training buddy, the club's own links.
-    const side = el('aside', { class: 'cb-side', 'aria-label': 'Challenge, board and records' });
-    if (chl) side.appendChild(chl);
-    side.appendChild(deskBoard(members, wk));
-    const recs = clubRecords(members);
-    if (recs) {
-      const rc = el('div', { class: 'cb-card cb-recs' });
-      rc.appendChild(el('h2', { class: 'cb-h' }, 'Club records'));
-      rc.appendChild(recs);
-      rc.appendChild(el('p', { class: 'cb-fine' }, 'Best estimated maxes, competition equivalent.'));
-      side.appendChild(rc);
-    }
-    const bud = buddyRow();
-    if (bud) side.appendChild(bud);
-    const foot = el('div', { class: 'cb-foot' });
-    const links = el('div', { class: 'cb-links' });
-    links.appendChild(el('span', { class: 'cb-code' }, 'Code ' + club.code));
-    if (staff) { const mg = el('button', { class: 'cb-link', type: 'button' }, 'Manage club'); mg.addEventListener('click', () => openManageModal()); links.appendChild(mg); }
-    if (role !== 'owner') {
-      const lv = el('button', { class: 'cb-link', type: 'button' }, 'Leave'); lv.addEventListener('click', () => leaveClub()); links.appendChild(lv);
-      const rp = el('button', { class: 'cb-link', type: 'button' }, 'Report'); rp.addEventListener('click', () => reportClub(club)); links.appendChild(rp);
-    }
-    foot.appendChild(links);
-    foot.appendChild(el('p', { class: 'cb-fine' }, 'Your club sees your name, class, best lifts, DOTS and how often you train, plus anything you post. Never your program or logs.'));
-    side.appendChild(foot);
-    cols.appendChild(side);
-    page.appendChild(cols);
-    root.appendChild(page);
-    deskStick(side);
-  }
-  // The side column stays in view as the feed scrolls: stuck at the top when it fits the window, else at its foot (a
-  // column taller than the window scrolls with the page until its end shows). Never a scroller of its own.
-  function deskStick(side) {
-    const fit = () => { if (!side.isConnected) return; const top = Math.min(24, window.innerHeight - side.offsetHeight - 24); side.style.top = top + 'px'; };
-    fit();
-    if (_deskStick) { try { _deskStick.disconnect(); } catch (e) {} }
-    if (typeof ResizeObserver === 'function') { _deskStick = new ResizeObserver(fit); _deskStick.observe(side); }
-    if (!deskStick._wired) { deskStick._wired = true; window.addEventListener('resize', () => { const s = document.querySelector('.cb-side'); if (s) s.style.top = Math.min(24, window.innerHeight - s.offsetHeight - 24) + 'px'; }); }
+    const pulseText = !trained.length ? 'Nobody has trained yet this week' : trained.length === members.length ? 'All ' + members.length + ' trained this week' : trained.length + ' of ' + members.length + ' trained this week';
+    const where = [club.city || '', members.length + (members.length === 1 ? ' member' : ' members'), club.visibility === 'private' ? 'Private' : ''].filter(Boolean).join(' · ');
+    rows.appendChild(deskLRow({ key: 'club', lead: el('span', { class: 'cb-lic cb-lcrest', 'aria-hidden': 'true' }, initials(club.name || 'Club')), name: club.name, line: where }));
+    const n = (_posts || []).length;
+    rows.appendChild(deskLRow({ key: 'feed', lead: deskTile('gold', IC.feed), name: 'Feed', line: _posts === null ? 'Coming with the next update' : n ? (n >= 40 ? '40+' : n) + (n === 1 ? ' post' : ' posts') + ' · latest ' + fmtRelative(_posts[0].createdAt) : 'No posts yet' }));
+    rows.appendChild(deskLRow({ key: 'board', lead: deskTile('green', IC.crown), name: 'Board', line: pulseText }));
+    const chls = deskChlRows(rows);
+    const keys = ['club', 'feed', 'board'].concat(chls.map(c => 'chl:' + c.id)).concat(chls.length || !(window.Challenges && Challenges.desk) ? [] : ['chl-none']);
+    if (keys.indexOf(_deskSel) < 0) _deskSel = 'feed';
+    rows.querySelectorAll('.cb-lrow').forEach(r => { const on = r.getAttribute('data-k') === _deskSel; r.classList.toggle('is-sel', on); r.setAttribute('aria-current', on ? 'true' : 'false'); });
+    main.dataset.sel = _deskSel;
+    const sel = _deskSel;
+    if (sel === 'feed') {
+      const share = deskBtn('Share a lift', 'is-primary', IC.plus);
+      share.setAttribute('aria-label', 'Share a lift with ' + club.name);
+      share.addEventListener('click', () => openShareSheet());
+      main.appendChild(deskHead('Feed', club.name + ' · ' + 'what the club lifted, newest first', [share]));
+      if (staff && _requests.length) main.appendChild(requestsRow());
+      deskFeed(main);
+    } else if (sel === 'board') {
+      main.appendChild(deskHead('Board', pulseText, []));
+      main.appendChild(deskBoard(members, wk));
+    } else if (sel === 'club') {
+      const inv = deskBtn('Invite', 'is-quiet', IC.share);
+      inv.setAttribute('aria-label', 'Invite lifters to ' + club.name);
+      inv.addEventListener('click', () => openInviteSheet(club));
+      let mg = null;
+      if (staff) { mg = deskBtn('Manage club', 'is-quiet'); mg.addEventListener('click', () => openManageModal()); }
+      main.appendChild(deskHead(club.name, where, [inv, mg]));
+      if (club.description) main.appendChild(el('p', { class: 'cb-lead' }, maskUserText(club.description)));
+      const week = el('div', { class: 'cb-sec' });
+      week.appendChild(el('h3', { class: 'cb-h' }, 'This week'));
+      const wl = el('div', { class: 'cb-wk' });
+      wl.appendChild(el('span', {}, pulseText));
+      if (trained.length) {
+        const faces = el('span', { class: 'cb-faces' });
+        trained.slice(0, 8).forEach(m => faces.appendChild(deskFace(m.displayName)));
+        if (trained.length > 8) faces.appendChild(el('span', { class: 'cb-faces-n' }, '+' + (trained.length - 8)));
+        faces.setAttribute('title', trained.map(m => firstName(m.displayName)).join(', '));
+        wl.appendChild(faces);
+      }
+      week.appendChild(wl);
+      main.appendChild(week);
+      const recs = clubRecords(members);
+      if (recs) {
+        const rc = el('div', { class: 'cb-sec cb-recs' });
+        rc.appendChild(el('h3', { class: 'cb-h' }, 'Club records'));
+        rc.appendChild(recs);
+        rc.appendChild(el('p', { class: 'cb-fine' }, 'Best estimated maxes, competition equivalent.'));
+        main.appendChild(rc);
+      }
+      const bud = buddyRow();
+      if (bud) { const bs = el('div', { class: 'cb-sec' }); bs.appendChild(bud); main.appendChild(bs); }
+      const foot = el('div', { class: 'cb-sec cb-foot' });
+      const links = el('div', { class: 'cb-links' });
+      links.appendChild(el('span', { class: 'cb-code' }, 'Code ' + club.code));
+      if (role !== 'owner') {
+        const lv = el('button', { class: 'cb-link', type: 'button' }, 'Leave'); lv.addEventListener('click', () => leaveClub()); links.appendChild(lv);
+        const rp = el('button', { class: 'cb-link', type: 'button' }, 'Report'); rp.addEventListener('click', () => reportClub(club)); links.appendChild(rp);
+      }
+      foot.appendChild(links);
+      foot.appendChild(el('p', { class: 'cb-fine' }, 'Your club sees your name, class, best lifts, DOTS and how often you train, plus anything you post. Never your program or logs.'));
+      main.appendChild(foot);
+    } else if (sel === 'chl-none') deskChlNone(main);
+    else { const ch = chls.find(c => 'chl:' + c.id === sel); if (ch) deskChlPane(main, ch); }
+    main.setAttribute('aria-label', (rows.querySelector('.cb-lrow.is-sel .dp-lname') || {}).textContent || 'Club');
+    S.done();
   }
   // The feed on the laptop: the phone's, without its composer (Share a lift is the header's crimson).
   function deskFeed(root) {
@@ -708,8 +808,8 @@
     const keys = DESK_BOARD.map(x => x[0]);
     if (keys.indexOf(_deskBoard) < 0) _deskBoard = keys.indexOf(_mode) >= 0 ? _mode : 'week';
     const mode = _deskBoard;
-    const box = el('div', { class: 'cb-card cb-board' });
-    box.appendChild(el('h2', { class: 'cb-h' }, 'Board'));
+    // the pane's head names it (Board); every place shows, as plain rows (18 Dec: no card, no top 5 to open)
+    const box = el('div', { class: 'cb-board' });
     const card = box;
     const seg = el('div', { class: 'dk-seg cb-seg', role: 'tablist', 'aria-label': 'Rank the club by' });
     DESK_BOARD.forEach(([k, label]) => {
@@ -717,7 +817,7 @@
       const b = el('button', { type: 'button', class: 'dk-seg-btn' + (on ? ' on' : ''), role: 'tab', 'aria-selected': on ? 'true' : 'false' }, label);
       b.addEventListener('click', () => {
         if (on) return;
-        _deskBoard = k; _deskAll = false; _mode = k;
+        _deskBoard = k; _mode = k;
         try { localStorage.setItem('powa-club-board', k); } catch (e) {}
         const nb = deskBoard(members, wk);
         box.replaceWith(nb);
@@ -728,7 +828,7 @@
     card.appendChild(seg);
     const ranked = rankClubMembers(members, mode, wk);
     const list = el('ol', { class: 'cb-rows', 'aria-label': 'Places' });
-    (_deskAll ? ranked : ranked.slice(0, 5)).forEach((m, i) => {
+    ranked.forEach((m, i) => {
       const isMe = !!(u && m.userId === u.id);
       const li = el('li', { class: 'cb-row' + (isMe ? ' is-me' : '') + (m.rank && m.rank <= 3 ? ' is-r' + m.rank : ''), style: '--i:' + Math.min(i, 8) });
       const b = el('button', { type: 'button', class: 'cb-row-b' });
@@ -749,60 +849,42 @@
       list.appendChild(li);
     });
     card.appendChild(list);
-    if (ranked.length > 5) {
-      const more = el('button', { type: 'button', class: 'cb-more' }, el('span', {}, _deskAll ? 'Show the top 5' : 'See all ' + ranked.length));
-      more.insertAdjacentHTML('beforeend', '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>');
-      if (_deskAll) more.classList.add('is-open');
-      more.addEventListener('click', () => { _deskAll = !_deskAll; box.replaceWith(deskBoard(members, wk)); });
-      card.appendChild(more);
-    }
     card.appendChild(el('p', { class: 'cb-fine' }, BOARD_NOTE[mode]));
     return box;
   }
-  // Not in a club, on the laptop: the three ways in as cards, then the clubs to join beside the coach's challenge.
+  // Not in a club, on the laptop (18 Dec, Teams' panes): the three ways in as the list's rows (Find a club opens beside it;
+  // Got a code? and Start a club open their sheets), the coach's challenges under them; the clubs to join on the right.
   function renderJoinDesk(root) {
-    const chl = chlHome();
-    root.innerHTML = '';
-    const page = el('div', { class: 'cb-desk is-join' });
-    deskSub(page, 'Share lifts and race a board with the lifters you train with. Free, and separate from coaching.');
-    const three = el('div', { class: 'cb-three' });
-    const opt = (tone, icon, title, line, run) => {
-      const b = el('button', { type: 'button', class: 'cb-card cb-opt' });
-      b.appendChild(el('span', { class: 'cb-tile is-' + tone, html: icon }));
-      const tx = el('span', { class: 'cb-opt-t' });
-      tx.appendChild(el('b', {}, title));
-      tx.appendChild(el('span', {}, line));
-      b.appendChild(tx);
-      b.addEventListener('click', run);
-      return b;
-    };
-    three.appendChild(opt('gold', IC.search, 'Find a club', 'Search clubs by name or city', () => { const i = page.querySelector('.cb-search input'); if (i) { i.focus({ preventScroll: true }); i.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }));
-    three.appendChild(opt('green', IC.key, 'Got a code?', 'Join a club straight away', () => openCodeSheet()));
-    three.appendChild(opt('violet', IC.plus, 'Start a club', 'Free. Public or private, your call', () => openCreateModal()));
-    page.appendChild(three);
-    const cols = el('div', { class: 'cb-cols' });
-    const main = el('div', { class: 'cb-feed' });
-    main.appendChild(el('h2', { class: 'cb-h' }, 'Clubs'));
-    const search = el('label', { class: 'cb-search' });
-    search.insertAdjacentHTML('beforeend', IC.search);
-    const input = el('input', { type: 'search', placeholder: 'Search clubs or cities', 'aria-label': 'Search clubs or cities', autocomplete: 'off', spellcheck: 'false' });
-    search.appendChild(input);
-    main.appendChild(search);
-    const list = el('div', { class: 'ui-list club-dir cb-dir' });
-    list.innerHTML = '<div class="ui-skel club-dir-skel"><i></i><i></i><i></i></div>';
-    main.appendChild(list);
-    let tm = null;
-    input.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => fetchDir(list, input.value.trim()), 250); });
-    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(tm); fetchDir(list, input.value.trim()); } });
-    main.appendChild(el('p', { class: 'cb-fine' }, 'Joining shares your name, class, best lifts, DOTS and how often you train with that club only. Never your program or logs.'));
-    cols.appendChild(main);
-    const side = el('aside', { class: 'cb-side', 'aria-label': 'Your challenge' });
-    if (chl) side.appendChild(chl);
-    cols.appendChild(side);
-    page.appendChild(cols);
-    root.appendChild(page);
-    fetchDir(list, '');
-    deskStick(side);
+    chlHome();
+    const S = deskSplit(root, 'Club');
+    const { rows, main } = S;
+    rows.appendChild(deskLRow({ key: 'find', lead: deskTile('gold', IC.search), name: 'Find a club', line: 'Search clubs by name or city' }));
+    rows.appendChild(deskLRow({ key: 'code', lead: deskTile('green', IC.key), name: 'Got a code?', line: 'Join a club straight away', run: () => openCodeSheet(), opens: 'opens a sheet' }));
+    rows.appendChild(deskLRow({ key: 'start', lead: deskTile('violet', IC.plus), name: 'Start a club', line: 'Free, public or private', run: () => openCreateModal(), opens: 'opens a sheet' }));
+    const chls = deskChlRows(rows);
+    const keys = ['find'].concat(chls.map(c => 'chl:' + c.id)).concat(chls.length || !(window.Challenges && Challenges.desk) ? [] : ['chl-none']);
+    if (keys.indexOf(_deskSel) < 0) _deskSel = 'find';
+    rows.querySelectorAll('.cb-lrow').forEach(r => { const on = r.getAttribute('data-k') === _deskSel; r.classList.toggle('is-sel', on); r.setAttribute('aria-current', on ? 'true' : 'false'); });
+    main.dataset.sel = _deskSel;
+    if (_deskSel === 'find') {
+      main.appendChild(deskHead('Find a club', 'Share lifts and race a board. Free, and apart from coaching', []));
+      const search = el('label', { class: 'cb-search' });
+      search.insertAdjacentHTML('beforeend', IC.search);
+      const input = el('input', { type: 'search', placeholder: 'Search clubs or cities', 'aria-label': 'Search clubs or cities', autocomplete: 'off', spellcheck: 'false' });
+      search.appendChild(input);
+      main.appendChild(search);
+      const list = el('div', { class: 'ui-list club-dir cb-dir' });
+      list.innerHTML = '<div class="ui-skel club-dir-skel"><i></i><i></i><i></i></div>';
+      main.appendChild(list);
+      let tm = null;
+      input.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => fetchDir(list, input.value.trim()), 250); });
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { clearTimeout(tm); fetchDir(list, input.value.trim()); } });
+      main.appendChild(el('p', { class: 'cb-fine' }, 'Joining shares your name, class, best lifts, DOTS and how often you train with that club only. Never your program or logs.'));
+      fetchDir(list, '');
+    } else if (_deskSel === 'chl-none') deskChlNone(main);
+    else { const ch = chls.find(c => 'chl:' + c.id === _deskSel); if (ch) deskChlPane(main, ch); }
+    main.setAttribute('aria-label', (rows.querySelector('.cb-lrow.is-sel .dp-lname') || {}).textContent || 'Club');
+    S.done();
     let pre = new URLSearchParams(location.search).get('club');
     if (!pre) { try { pre = localStorage.getItem('powa-club-code'); } catch (e) {} }
     if (pre && !_codeSheetShown) { _codeSheetShown = true; setTimeout(() => openCodeSheet(pre), 250); }
@@ -860,6 +942,7 @@
   function renderClub(root) {
     try { localStorage.removeItem('powa-club-code'); } catch (e) {}   // already in a club
     if (deskOn()) { renderClubDesk(root); return; }
+    deskUnsplit(root);
     chlHome();
     const { club, role, members } = _data;
     const staff = role === 'owner' || role === 'admin';
@@ -1595,6 +1678,7 @@
   // ---- FIND (not in a club) -----------------------------------------------------
   function renderJoin(root) {
     if (deskOn()) { renderJoinDesk(root); return; }
+    deskUnsplit(root);
     chlHome();
     root.innerHTML = '';
     const hero = el('div', { class: 'ui-hero club-hero club-hero-join' });

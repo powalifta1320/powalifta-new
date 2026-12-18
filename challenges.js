@@ -451,6 +451,36 @@ var Challenges = (function () {
     host.appendChild(wrap);
   }
 
+  // ---------- the coach's laptop: Club's list beside the pane (clubs.js renderClubDesk, Teams' look) ----------
+  // The challenges as rows in Club's list (each its name and its days left) and one at a time on the right: its board in
+  // full, the same rows as the sheet's. The card above (renderCoach) still draws for #challengeArea, which the split hides.
+  function deskData() {
+    var u = me(), t = today();
+    var mine = challengesNow().filter(function (c) { return !u || c.coachId === u.id; });
+    return {
+      live: mine.filter(function (c) { return challengeState(c, t) !== 'ended'; }).sort(function (a, b) { return a.startsOn < b.startsOn ? -1 : 1; }),
+      past: mine.filter(function (c) { return challengeState(c, t) === 'ended'; }).sort(function (a, b) { return endDay(a) < endDay(b) ? 1 : -1; }),
+      roster: rosterNow().length
+    };
+  }
+  function deskBoard(ch) {
+    var st = challengeState(ch, today()), rows = boardRows(ch);
+    var wrap = E('div', { class: 'chl chl-desk' });
+    if (st === 'upcoming') wrap.appendChild(E('p', { class: 'chl-note' }, 'The board fills from ' + shortDate(ch.startsOn) + '.'));
+    if (rows.length) wrap.appendChild(rowsEl(rows, ch, 0, { group: true }));
+    else if (st !== 'upcoming') wrap.appendChild(E('p', { class: 'chl-note' }, 'Nobody on the board yet: it fills as they train.'));
+    var none = rows.filter(function (r) { return r.rank == null; }).length;
+    if (none && ch.metric === 'gain') wrap.appendChild(E('p', { class: 'chl-note' }, 'No value yet: no total in the 8 weeks before it started.'));
+    if (none && ch.metric === 'asWritten') wrap.appendChild(E('p', { class: 'chl-note' }, 'No value yet: no block, or nothing planned so far.'));
+    return wrap;
+  }
+  function deskWinner(ch) {
+    var lead = boardRows(ch).filter(function (r) { return r.rank === 1; });
+    return lead.length ? (lead.length === 1 ? 'Won by ' + firstName(lead[0].name) : 'Shared by ' + lead.map(function (r) { return firstName(r.name); }).slice(0, 2).join(' and ') + (lead.length > 2 ? ' and ' + (lead.length - 2) + ' more' : '')) : 'No winner';
+  }
+  var desk = { data: deskData, board: deskBoard, winner: deskWinner, end: confirmEnd, meta: metaText, who: whoText,
+    when: function (ch) { return challengeWhen(ch, today()); }, state: function (ch) { return challengeState(ch, today()); } };
+
   // ---------- the lifter: "Coach's challenge" at the top of Club ----------
   function myLive(ch) {
     var u = me();
@@ -739,7 +769,7 @@ var Challenges = (function () {
   function render(host) {
     _host = host || _host || (hasDom ? document.getElementById('challengeArea') : null);
     if (!_host || !root.el) return;
-    if (isCoachView()) { syncCoach(); renderCoach(_host); }
+    if (isCoachView()) { syncCoach(); renderCoach(_host); if (typeof root._chlDeskRepaint === 'function') root._chlDeskRepaint(); }   // Club's list on the laptop, after the boards moved
     else { syncMine(); renderLifter(_host); refetch(); }
   }
   // The lifter's boards move as their teammates train: Club opening reads them again (at most every
@@ -771,7 +801,7 @@ var Challenges = (function () {
     challengeText: challengeText, challengeWindow: challengeWindow, challengeName: challengeName, challengeState: challengeState, challengeWhen: challengeWhen,
     challengeEntry: challengeEntry, ordinal: ordinal, sessionsPerWeek: sessionsPerWeek, addDays: addDays, daysBetween: daysBetween };
   Object.assign(root, { challengeValue: challengeValue, rankChallenge: rankChallenge, challengeText: challengeText });
-  return Object.assign({ pure: pure, render: render, refresh: refresh, openNew: openNew, openBoard: openBoard, syncCoach: syncCoach, syncMine: syncMine, syncSoon: syncSoon,
+  return Object.assign({ pure: pure, render: render, desk: desk, refresh: refresh, openNew: openNew, openBoard: openBoard, syncCoach: syncCoach, syncMine: syncMine, syncSoon: syncSoon,
     seedCoachDemo: seedCoachDemo, seedLifterDemo: seedLifterDemo }, pure);
 })();
 (typeof window !== 'undefined' ? window : globalThis).Challenges = Challenges;
