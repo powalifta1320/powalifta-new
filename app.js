@@ -21341,8 +21341,8 @@ if (typeof window !== 'undefined') Object.assign(window, {
 
 // =========================================================
 // TEAM DEMO (coach.html?demo=1 on a laptop): "Meet team", six lifters on one master.
-// Leo, Jonah, Kofi, Hitesh and Sofia train from linked copies (week 1 logged by those training);
-// Kofi has his own W2 squat (a cranky knee) and Hitesh his own W3 bench; Hannah has no program and no
+// Leo, Jonah, Kofi, Dev and Sofia train from linked copies (week 1 logged by those training);
+// Kofi has his own W2 squat (a cranky knee) and Dev his own W3 bench; Hannah has no program and no
 // maxes yet (the first push creates hers; % sets stay blank: the noMax report). Since the last push
 // the master's W4 deadlift went up 2.5%: Publish updates the five linked lifters.
 // =========================================================
@@ -21398,7 +21398,7 @@ function seedTeamDemo(store, h) {
       weeks[1].days[0].exercises[0].sets.forEach(s => { delete s.pct; s.weight = 150; s.reps = 3; s.rpe = 7; });
       weeks[1].days[0].exercises[0].note = 'Knee: box squats to depth this week.';
     }
-    if (aid === 'demo-d11') {  // Hitesh: his own W3 bench
+    if (aid === 'demo-d11') {  // Dev: his own W3 bench
       weeks = teamOverrideExercise(weeks, weeks[2].days[1].exercises[0].id);
       const benchMax = teamMaxKg(maxesOf(aid), 'bench');
       weeks[2].days[1].exercises[0].sets.forEach(s => { s.pct = 75; s.reps = 6; s.weight = teamLoadKg(75, benchMax, 'kg'); });

@@ -6514,10 +6514,10 @@ function deskSeedDemo(store, h) {
     { n: 'Ines Duarte', b: [120, 75, 155], last: 1, shape: 'flat', prog: ['Strength Block', 3, 0, 2], drift: true },
     { n: 'Kofi Mensah', b: [220, 160, 265], last: 2, shape: 'up', prog: ['Volume Block', 4, 2, 1], msg: [31, 'Can we move Friday to Saturday this week? Work trip.'] },
     { n: 'Hannah Berg', b: [85, 47.5, 110], last: null, joined: 6, prog: null },
-    { n: 'Hitesh Patel', b: [170, 115, 215], last: 0, streak: 4, shape: 'flat', prog: ['Foundation', 4, 3, 1] },
+    { n: 'Dev Patel', b: [170, 115, 215], last: 0, streak: 4, shape: 'flat', prog: ['Foundation', 4, 3, 1] },
     { n: 'Sofia Alvarez', b: [140, 82.5, 180], last: 1, shape: 'pr', prog: ['Strength Block', 4, 2, 2], meet: ['Harbour Classic', 34, '76 kg', 75.1] },
-    { n: 'Tushar Rao', b: [200, 140, 235], last: 0, shape: 'flat', prog: ['Strength Block', 4, 1, 1], live: true },
-    { n: 'Anshul Kapoor', b: [130, 80, 170], last: 1, shape: 'flat', prog: ['Volume Block', 4, 1, 2], meet: ['Nationals Qualifier', 45, '84 kg', 81.6], rhr: [62, 56, 55, 57, 56, 55, 56] },
+    { n: 'Tushar Iyenger', b: [200, 140, 235], last: 0, shape: 'flat', prog: ['Strength Block', 4, 1, 1], live: true },
+    { n: 'Anshul Date', b: [130, 80, 170], last: 1, shape: 'flat', prog: ['Volume Block', 4, 1, 2], meet: ['Nationals Qualifier', 45, '84 kg', 81.6], rhr: [62, 56, 55, 57, 56, 55, 56] },
     { n: 'Tomas Novak', b: [175, 120, 220], last: 6, shape: 'flat', prog: ['Strength Block', 4, 1, 1], sleep: 5 },
     { n: 'Grace Liu', b: [110, 62.5, 140], last: 1, joined: 20, shape: 'flat', weeks: 3, prog: ['Foundation', 4, 0, 2] }
   ];
