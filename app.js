@@ -9099,9 +9099,25 @@ const IPF_CLASSES = {
   male:   [59, 66, 74, 83, 93, 105, 120],
   female: [47, 52, 57, 63, 69, 76, 84]
 };
-function weightClassFor(bwKg, sex) {
+// The IPF's sub-junior and junior lifters (to 23) have one class more, under the lightest open one: 53 kg men, 43 kg
+// women. Never offered to an open or masters lifter. (P3 review: missing for a coach's sub-juniors and juniors.)
+const IPF_YOUTH_CLASS = { male: 53, female: 43 };
+// A division or age that is sub-junior or junior: opts { division: 'Classic Junior', age: 19 }. Pure.
+function ipfYouth(opts) {
+  if (!opts) return false;
+  if (opts.youth != null) return !!opts.youth;
+  const age = Number(opts.age);
+  if (age > 0) return age <= 23;
+  return /\b(sub[\s-]?)?juniors?\b|\bt(ee)?n\b|\byouth\b/i.test(String(opts.division || ''));
+}
+// The classes for a sex, the youth one first when it applies. → [43, 47, …] / [59, 66, …]
+function ipfClassList(sex, opts) {
+  const k = sex === 'female' ? 'female' : 'male', arr = IPF_CLASSES[k];
+  return ipfYouth(opts) ? [IPF_YOUTH_CLASS[k]].concat(arr) : arr.slice();
+}
+function weightClassFor(bwKg, sex, opts) {
   if (!bwKg || bwKg <= 0) return null;
-  const arr = IPF_CLASSES[sex === 'female' ? 'female' : 'male'];
+  const arr = ipfClassList(sex, opts);
   for (const c of arr) if (bwKg <= c) return c + ' kg';
   return arr[arr.length - 1] + ' kg+';
 }
@@ -9250,9 +9266,9 @@ if (typeof window !== 'undefined') Object.assign(window, { loadOplTable, getEqui
 //   - toCeiling  = limit - bw (room before they're bumped UP a class)
 //   - belowLimit = the next class DOWN's ceiling (a realistic cut target)
 //   - toCutKg    = bw - belowLimit (kg to drop to make that class; >0 = work to do)
-function weightClassInfo(bwKg, sex) {
+function weightClassInfo(bwKg, sex, opts) {
   if (!bwKg || bwKg <= 0) return null;
-  const arr = IPF_CLASSES[sex === 'female' ? 'female' : 'male'];
+  const arr = ipfClassList(sex, opts);
   let limit = null, idx = -1;
   for (let i = 0; i < arr.length; i++) { if (bwKg <= arr[i]) { limit = arr[i]; idx = i; break; } }
   const isTop = limit == null;

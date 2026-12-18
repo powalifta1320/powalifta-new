@@ -10306,8 +10306,8 @@ test('a busy week names its days, and Approve says what it agrees to', () => {
 test("a lifter's header line: under the bar, the meet with their weight, or on plan", () => {
   const r = caRow('t', 'Tom', { meet: { days: 23, meet: { name: 'Autumn Open' } }, bw: { bw: 84.1, cls: 83, over: 1.1 } });
   eq(CA.caHeadChip(Object.assign({}, r, { live: { sets: 1 } }), null).text, 'Training now');
-  eq(CA.caHeadChip(r, null).text, 'Autumn Open in 23 days · 84.1 kg in the 83s');
-  eq(CA.caHeadChip(r, { type: 'meet', tier: 1 }).text, 'Autumn Open · 84.1 kg in the 83s', 'the flag already says when');
+  eq(CA.caHeadChip(r, null).text, 'Autumn Open in 23 days · 84.1 kg, 1.1 over the 83s');
+  eq(CA.caHeadChip(r, { type: 'meet', tier: 1 }).text, 'Autumn Open · 84.1 kg, 1.1 over the 83s', 'the flag already says when');
   eq(CA.caHeadChip(caRow('m', 'Mo', { meet: { days: 1, meet: { name: 'City Open' } } }), null).text, 'City Open is tomorrow');
   eq(CA.caHeadChip(caRow('a', 'Ada'), { type: 'message', tier: 2 }), null, 'needs you: the flag below says it');
   eq(CA.caHeadChip(caRow('a', 'Ada'), null).text, 'On plan');
@@ -10778,6 +10778,18 @@ test('the effort changed on a written load moves the load by the RPE chart (P3 r
   eq(DPg.planCell({ count: 1, g: { weight: 0, reps: 3, rpe: 8 } }, 'e', '@9', ctx).moved, undefined, 'an estimate line has no written kg to move');
   const pe = DPg.planEffort(ln, '75% @7', ctx);
   eq(pe.patch.pct, 75); eq(pe.patch.weight, 157.5, 'a % typed with the effort: the % decides the kg'); eq(pe.moved, null);
+});
+group('IPF classes: sub-junior and junior');
+test('43 kg women and 53 kg men only for sub-juniors and juniors', () => {
+  eq(weightClassFor(42.5, 'female'), '47 kg', 'an open lifter: the lightest open class');
+  eq(weightClassFor(42.5, 'female', { division: 'Classic Sub-Junior' }), '43 kg');
+  eq(weightClassFor(52.4, 'male', { age: 18 }), '53 kg'); eq(weightClassFor(52.4, 'male', { age: 30 }), '59 kg');
+  eq(weightClassFor(55, 'male', { division: 'Junior' }), '59 kg', 'over 53: the open ladder');
+  eq(weightClassFor(52.4, 'male', { division: 'Classic Open' }), '59 kg');
+  eq(weightClassInfo(44, 'female', { youth: true }).cls, '47 kg'); eq(weightClassInfo(44, 'female', { youth: true }).belowLimit, 43, 'the cut to 43 is offered to a junior');
+  eq(weightClassInfo(48, 'female').belowLimit, 47);
+  eq(MeetDay.pure.sexFromClass('43 kg'), 'female'); eq(MeetDay.pure.sexFromClass('53'), 'male');
+  eq(ipfClassList('female', { age: 16 })[0], 43); eq(ipfClassList('male')[0], 59);
 });
 group('% against RPE (P3 review #15)');
 test('a % and an RPE more than 1 RPE apart on the app-s own chart are flagged', () => {

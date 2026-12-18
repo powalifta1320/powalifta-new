@@ -190,12 +190,12 @@ var MeetDay = (function () {
     total = r1(total); opening = r1(opening);
     var score = typeof root.meetScore === 'function' ? root.meetScore(total, num(o.bw), o.sex || 'male', { federation: o.federation, division: o.division, age: o.age })
       : { label: 'DOTS', points: 0 };
-    var cls = o.weightClass || (num(o.bw) > 0 && typeof root.weightClassFor === 'function' ? root.weightClassFor(num(o.bw), o.sex) : '') || '';
+    var cls = o.weightClass || (num(o.bw) > 0 && typeof root.weightClassFor === 'function' ? root.weightClassFor(num(o.bw), o.sex, { division: o.division, age: o.age }) : '') || '';
     return { total: total, opening: opening, score: { label: score.label, points: score.points || 0, formula: score.formula }, cls: cls };
   }
   // The sex an IPF class belongs to ('63 kg' → female, '120 kg+' → male). 52 is also a USPA men's
   // class and anything with a half kilo is USPA / WRPF, so those say nothing (null).
-  var CLS_F = [47, 57, 63, 69, 76, 84], CLS_M = [59, 66, 74, 83, 93, 105, 120];
+  var CLS_F = [43, 47, 57, 63, 69, 76, 84], CLS_M = [53, 59, 66, 74, 83, 93, 105, 120];   // 43 and 53: sub-junior / junior
   function sexFromClass(cls) {
     var m = /^\s*(\d+(?:\.\d+)?)\s*(?:kg)?\s*\+?\s*$/i.exec(String(cls == null ? '' : cls));
     if (!m) return null;

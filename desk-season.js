@@ -1455,6 +1455,8 @@ function dsPlanMeet(aid, opts) {
   var cls = el('input', { type: 'text', class: 'ds-in', maxlength: '12', placeholder: '74 kg', list: 'dsClasses', 'aria-label': 'Weight class' });
   var classes = [];
   try { ['male', 'female'].forEach(function (sx) { var l = IPF_CLASSES[sx] || []; l.forEach(function (c) { var t = c + ' kg'; if (classes.indexOf(t) < 0) classes.push(t); }); if (l.length) { var sh = l[l.length - 1] + '+ kg'; if (classes.indexOf(sh) < 0) classes.push(sh); } }); } catch (e) {}
+  // The sub-junior and junior classes (43 kg women, 53 kg men: IPF_YOUTH_CLASS), named so they're not picked for an open lifter.
+  try { [IPF_YOUTH_CLASS.female, IPF_YOUTH_CLASS.male].forEach(function (c) { classes.unshift(c + ' kg'); }); } catch (e) {}
   // One class only makes sense for one lifter: with several, each keeps the class on their profile.
   if (!many) form.appendChild(el('label', { class: 'ds-field' }, el('span', {}, 'Weight class'), cls, dl('dsClasses', classes)));
   box.appendChild(form);
