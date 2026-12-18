@@ -50,6 +50,7 @@
 <script>try{if(!document.documentElement.classList.contains('native')){var v=localStorage.getItem('powa-lifter-side');if(v==='open'||(v!=='fold'&&window.matchMedia&&matchMedia('(hover: none) and (min-width: 1100px)').matches))document.documentElement.classList.add('ls-pinned');}}catch(e){}</script>
 <link rel="stylesheet" href="lifter-side.css">
 <link rel="stylesheet" href="train-like.css"><!-- TRAIN LIKE: My programs rows, the owned sheet, lifter cards in the shop pane (train-like.js) -->
+<link rel="stylesheet" href="athlete-today.css"><!-- TODAY v2 (18 Dec): the session as one table, the meet, Program and Progress tables, the rack card, Log the session (athlete-today.js, athlete-block.js, athlete-progress.js) -->
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
 <script>/* Plausible counts a page by its path (utm_ tags kept): never its query or hash, which carry reset, sign-in and email tokens; an invite link counts as /j/ (sweep 2026-10-28 #13) */window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)};plausible('pageview',{u:location.origin+location.pathname.replace(/^\/j\/[^/]+/,'/j/')+(location.search.match(/[?&]utm_[a-z]+=[^&#]*/g)||[]).join('').replace(/^&/,'?')})</script><script defer data-domain="powalifta.com" src="https://plausible.io/js/script.manual.js"></script>
 <script defer src="error-log.js"></script>
@@ -12434,6 +12435,7 @@ function closeModal(id) { document.getElementById(id).classList.remove('open'); 
 <script src="support-kb.js"></script>
 <script src="ai-chat.js"></script>
 <script src="lifter-glass.js"></script>
+<script src="athlete-today.js"></script><!-- TODAY v2: wraps renderToday / _applyCoachShape (after the glue on purpose): Today as a table, Log the session, Log live, the meet, the rack card; Today · Program · Progress · Coach · You -->
 <script>/* the demo's guided tour (demo-tour.js): loaded only in the demo, never for an account */(function(){if(!/[?&]demo=1\b/.test(location.search))return;var s=document.createElement('script');s.src='demo-tour.js';s.defer=true;document.body.appendChild(s);})();</script>
 </body>
 </html>
