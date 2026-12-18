@@ -166,7 +166,7 @@ body.site :is(.mk-tier-btn, .mk-cat-btn, .exlib-chip).active { background: var(-
 /* 44 px to tap, the chip still drawn 36: the 4 px above and below are the chip's too (rows sit 8 apart) (LOOK-39). */
 body.site :is(.mk-tier-btn, .mk-cat-btn, .exlib-chip) { position: relative; }
 body.site :is(.mk-tier-btn, .mk-cat-btn, .exlib-chip)::after { content: ''; position: absolute; inset: -4px 0; }
-body.site :is(input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], select, textarea) { width: 100%; height: 48px; margin: 0; padding: 0 14px; border: 0; border-radius: 12px;
+body.site :is(input[type=text], input[type=email], input[type=password], input[type=number], input[type=search], input[type=date], select, textarea) { width: 100%; height: 48px; margin: 0; padding: 0 14px; border: 0; border-radius: 12px;
   background: var(--fill-1); box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); font: 500 16px/1.3 var(--font-body); letter-spacing: -0.005em; transition: box-shadow var(--t-state) ease; }
 body.site textarea { height: auto; min-height: 96px; padding: 12px 14px; line-height: 1.5; }
 body.site :is(input, select, textarea):focus { outline: none; border-color: transparent; box-shadow: inset 0 0 0 1.5px var(--text); }
@@ -276,6 +276,17 @@ body.site .prose blockquote { margin-inline: 0; padding: 22px 0; border: 0; bord
 body.site .prose blockquote p { max-width: none; margin: 0; }
 body.site .guide-formula { padding: 18px 22px; border: 0; border-radius: 14px; background: var(--card); box-shadow: var(--card-sh); color: var(--text);
   font: 600 16px/1.65 var(--font-num); font-variant-numeric: tabular-nums; letter-spacing: -0.005em; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+/* A two-column table inside one (the RPE-to-RIR rows): the values in one column, their meaning lined up beside them. */
+body.site .guide-formula .fx-rows { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0 20px; margin: 0; }
+body.site .guide-formula .fx-rows dt { margin: 0; font-weight: 700; white-space: nowrap; }
+body.site .guide-formula .fx-rows dd { margin: 0; overflow-wrap: anywhere; }
+body.site .guide-formula .fx-rows .fx-gap { margin-top: 14px; }
+/* Long labels (the e1RM working) go above their value on a phone instead of squeezing it. */
+@media (max-width: 559px) {
+  body.site .guide-formula .fx-rows.fx-stack { grid-template-columns: minmax(0, 1fr); }
+  body.site .guide-formula .fx-rows.fx-stack dt { color: var(--text-3); font-weight: 600; }
+  body.site .guide-formula .fx-rows.fx-stack dd + dt { margin-top: 8px; }
+}
 body.site .guide-formula .fx-note { display: block; margin-top: 10px; font: 500 14px/1.5 var(--font-body); color: var(--text-3); }
 /* The app, in one line: a caption's bold lead, then the sentence (no icon, no wash). */
 body.site .guide-callout { display: block; margin: 40px 0; padding: 20px 22px; border: 0; border-radius: 20px; background: var(--card); box-shadow: var(--card-sh); }
@@ -441,15 +452,19 @@ body.site .exlib-toolbar { display: flex; flex-wrap: wrap; align-items: center; 
 body.site .exlib-chips { display: inline-flex; flex-wrap: wrap; gap: 8px; }
 body.site input.exlib-search { flex: 1 1 220px; min-width: 0; max-width: 320px; height: 44px; margin-left: auto; padding: 0 16px; border-radius: 999px; }
 body.site .exlib-count { min-height: 1.3em; margin: 0 0 24px; font: 550 15px/1.3 var(--font-body); font-variant-numeric: tabular-nums; color: var(--text-3); }   /* its one line is kept from the first paint */
-body.site .exlib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--cg); align-items: start; }
+body.site .exlib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: var(--cg); align-items: stretch; }   /* the cards of a row end level */
 /* Until the script draws the cards (app.js is the page's last and largest file), the grid holds a screen's height, so
    the note and the footer never show first and then drop away under the cards (layout shift 0.18 to 0.45). */
 body.site .exlib-grid:empty { min-height: 100vh; }
 body.site .exlib-card { padding: 24px 24px 10px; border: 0; border-radius: 20px; background: var(--card); box-shadow: var(--card-sh); transform: none; }
-body.site .exlib-card-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 12px; margin-bottom: 4px; }
+/* The name takes the room it needs and wraps; the carryover badge always sits at its top right, card after card. */
+body.site .exlib-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+body.site .exlib-card-head .exlib-name { flex: 1; min-width: 0; margin: 0; }
+/* On a phone the name gets the card's full width and the badge its own line under it, on every card. */
+@media (max-width: 559px) { body.site .exlib-card-head { flex-direction: column; gap: 8px; } }
 body.site .exlib-name { font-family: var(--font-display); font-size: 22px; font-weight: 750; line-height: 1.18; letter-spacing: -0.018em; text-transform: none; font-stretch: 100%; color: var(--text); }
 body.site .exlib-pattern { display: block; margin: 0 0 14px; font: 550 14px/1.3 var(--font-body); letter-spacing: 0; text-transform: none; color: var(--text-3); }
-body.site .exlib-mult { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--fill-2); color: var(--text-2); font: 650 13px/1 var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; }
+body.site .exlib-mult { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border: 0; border-radius: 999px; background: var(--fill-2); color: var(--text-2); font: 650 13px/1 var(--font-num); font-variant-numeric: tabular-nums; white-space: nowrap; flex: none; }
 body.site .exlib-summary { margin: 0 0 16px; font-size: 16px; line-height: 1.55; color: var(--text-2); }
 body.site .exlib-block { margin-bottom: 16px; }
 body.site .exlib-block-title { margin: 0 0 8px; font-size: 14px; font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--text); }
@@ -503,6 +518,7 @@ body.site .cp-error .quiet { margin-top: 28px; }
    ===================================================================== */
 body.site :is(.jn-wrap, .reset-wrap, .unsub-wrap) { box-sizing: border-box; display: grid; place-items: center; min-height: calc(100svh - 64px); padding: clamp(32px, 6vw, 72px) max(var(--gut), env(safe-area-inset-right)) clamp(56px, 8vw, 104px) max(var(--gut), env(safe-area-inset-left)); }
 body.site .jn-wrap { min-height: 100svh; }
+body.site .unsub-card h1:has(+ .unsub-sub[hidden]) { margin-bottom: 24px; }   /* a link that isn't valid: no promise line, the same room */
 body.site :is(.reset-card, .unsub-card) { width: 100%; max-width: 440px; padding: 32px 28px; border: 0; border-radius: 20px; background: var(--card); box-shadow: var(--card-sh); }
 body.site :is(.reset-card, .unsub-card, .jn-card) h1 { margin: 0 0 10px; font-size: clamp(30px, 1rem + 1.6vw, 38px); line-height: 1.06; letter-spacing: -0.03em; text-transform: none; max-width: none; }
 body.site :is(.reset-sub, .unsub-sub) { margin: 0 0 24px; font-size: 16px; line-height: 1.55; color: var(--text-2); }
@@ -567,11 +583,10 @@ body.site .nf-wrap { box-sizing: border-box; display: flex; flex-direction: colu
 body.site .nf-wrap h1 { font-size: clamp(40px, 1rem + 4vw, 74px); line-height: 0.99; letter-spacing: -0.036em; max-width: 11em; }
 body.site .nf-wrap p { margin-top: 24px; max-width: 34em; font-size: clamp(17px, 0.9rem + 0.32vw, 19px); line-height: 1.52; color: var(--text-2); }
 body.site .nf-wrap .s-actions { margin-top: 40px; }
-/* Its crimson action is always on screen (one screen, no app.js), so the bar's ink pill is stepped back from the start. */
-body.nf-page .bar .bar-pill { display: none; }
-/* So is a one-card page's (Choose a new password, Unsubscribe): Start free gives its place back instead of leaving
-   Log in in the middle of the bar (LOOK-37). */
-body.site:has(.reset-card, .unsub-card) .bar .bar-pill { display: none; }
+/* Its crimson action is always on screen (one screen, no app.js), so the bar's ink pill is stepped back from the start.
+   So is a one-card page's (Choose a new password, Unsubscribe; LOOK-37). Hidden as every inside page hides it, never
+   removed: the bar's links keep the place they have on every other page, so the bar doesn't jump between pages. */
+body.nf-page .bar .bar-pill, body.site:has(.reset-card, .unsub-card) .bar .bar-pill { visibility: hidden; pointer-events: none; }
 
 /* =====================================================================
    Phone width: the same pages, composed for the thumb (the homepage's phone values).
@@ -640,9 +655,10 @@ body.site .cp-lifts-row { display: grid; grid-template-columns: repeat(3, minmax
 /* .cp-liftbox, not .cp-lift: that one is the app's lift card (styles.css), which drew a box around each field. */
 body.site .cp-f label.cp-liftbox { display: flex; flex-direction: column; gap: 6px; min-width: 0; margin: 0; font-size: 13px; font-weight: 600; color: var(--text-2); }
 body.site .cp-liftbox input { width: 100%; }
-body.site .cp-bw-row { display: flex; align-items: center; gap: 10px; }
-body.site .cp-bw-row input { flex: 1; min-width: 0; }
-body.site .cp-u { flex: none; min-width: 20px; font-size: 15px; font-weight: 600; color: var(--text-2); }
+/* The unit sits inside the box, so Bodyweight is as wide as the field beside it. */
+body.site .cp-bw-row { position: relative; display: flex; align-items: center; }
+body.site .cp-bw-row input { flex: 1; min-width: 0; padding-right: 48px; }
+body.site .cp-u { position: absolute; right: 14px; min-width: 20px; font-size: 15px; font-weight: 600; color: var(--text-2); text-align: right; pointer-events: none; }
 /* The honeypot: a field a bot fills and a person never sees or reaches (not display: none, which some bots skip). */
 body.site .cp-hp { position: absolute; left: -10000px; top: auto; width: 1px; height: 1px; overflow: hidden; }
 body.site .cp-sent .cp-sent-next { margin-top: 10px; font-size: 15px; color: var(--text-3); }

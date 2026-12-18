@@ -52,6 +52,11 @@ body.site .bar { position: sticky; }
 /* The contents of the coach's week. The chapter in view is ink-bright, and a 2 px marker on the bar's lower edge slides
    to it (home.js; a tab indicator, fired often, so 250 ms). */
 .bar-toc { position: relative; display: flex; align-items: center; gap: 26px; margin-right: 12px; }
+/* Hit areas at least 24 px tall (WCAG 2.5.8): padding the layout gives straight back, so nothing moves. */
+.bar-toc .bar-link { padding-block: 8px; margin-block: -8px; white-space: nowrap; }
+/* Under 880 px the chapters no longer fit beside the brand and the two buttons (they touched the brand and broke
+   onto two lines): the bar is the phone's, brand and buttons. */
+@media (max-width: 879px) { .bar-toc { display: none; } }
 /* Lifters as the homepage has it (home.css): on a laptop; a tablet's bar keeps the five. */
 @media (max-width: 1099px) { .bar-toc .bar-link[href="/#lifters"] { display: none; } }
 .bar .bar-toc .bar-link[aria-current] { color: #f4f4f6; }
@@ -127,7 +132,7 @@ html.native body.site .bar { height: auto; min-height: calc(56px + env(safe-area
 .foot-cols { grid-column: 7 / span 6; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--bar-cg); }
 .foot-cols div { display: grid; gap: 10px; align-content: start; }
 .foot .fc-h { margin: 0 0 4px; padding: 0; font-size: 13px; font-weight: 650; color: #8c8c96; }
-.foot .foot-cols a { font-size: 15px; font-weight: 550; color: #c8c8d0; text-decoration: none; }
+.foot .foot-cols a { padding-block: 3px; margin-block: -3px; font-size: 15px; font-weight: 550; color: #c8c8d0; text-decoration: none; }   /* 29 px to tap, the same rows */
 @media (hover: hover) and (pointer: fine) { .foot .foot-cols a:hover { color: #f4f4f6; } }
 .foot .foot-c { grid-column: 1 / -1; margin: 0; padding: 24px 0 0; border-top: 1px solid rgba(255, 255, 255, 0.07); font-size: 13px; color: #8c8c96; }
 .foot-c span { display: block; max-width: 70ch; }
@@ -136,6 +141,9 @@ html.native body.site .bar { height: auto; min-height: calc(56px + env(safe-area
   .foot-in { grid-template-columns: minmax(0, 1fr); }
   .foot-brand, .foot-cols { grid-column: 1; }
 }
+/* The narrowest phones (320 px): the wordmark ran into Start free and pushed Log in off the screen; the mark alone
+   stands for it there (the link keeps its name for a screen reader). */
+@media (max-width: 359px) { .bar .bar-brand .bar-word { display: none; } }
 /* Phone width: the brand and two buttons; the chapters stay on the homepage itself. */
 @media (max-width: 759px) {
   .bar { height: 56px; }
@@ -150,7 +158,7 @@ html.native body.site .bar { height: auto; min-height: calc(56px + env(safe-area
   .bar .bar-link[data-bar="login"] { padding: 0 14px; }
   .bar .bar-pill + .bar-link[data-bar="login"] { margin-left: -6px; }   /* 10 px apart */
   .foot-cols div { gap: 0; }
-  .foot .foot-cols a { min-height: 44px; display: flex; align-items: center; }
+  .foot .foot-cols a { min-height: 44px; display: flex; align-items: center; padding-block: 0; margin-block: 0; }   /* 44 px already: no overlapping padding */
   .foot .fc-h { margin-bottom: 0; min-height: 32px; display: flex; align-items: center; }
   .foot-in { row-gap: 36px; }
   .foot-cols { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 28px; }

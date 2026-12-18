@@ -574,13 +574,20 @@
     if (native() || !window.DB || !DB.listPublishedPrograms) return [];
     try { return (await DB.listPublishedPrograms({})).filter(function (p) { return p.coachId === coachId; }); } catch (e) { return []; }
   }
+  // The demo's programs are Sam's own published listings in the coach demo (app.js), title and length as sold there.
+  function demoPrograms() {
+    try {
+      var mk = _buildCoachDemoData().store.marketplacePrograms || [];
+      return mk.filter(function (p) { return p.status === 'published'; }).map(function (p) { return { id: p.id, title: p.title, weekCount: p.weekCount }; });
+    } catch (e) { return []; }
+  }
   async function boot() {
     var root = document.getElementById('cpRoot');
     if (q('preview') === '1') { root.innerHTML = ''; robots('noindex'); window.__cpgReady = true; return; }   // the editor fills it
     if (q('demo') === '1') {
       var demo = C.demoPage({ empty: q('empty') === '1', closed: q('closed') === '1', brand: q('brand') === '1', hostile: q('hostile') === '1' });
       render(demo, { mode: demo.page.applications_open ? 'apply' : 'invite', demo: true,
-        programs: q('empty') === '1' ? [] : [{ id: 'demo-p1', title: 'First meet in 12 weeks', weekCount: 12 }, { id: 'demo-p2', title: 'Bench specialisation', weekCount: 8 }] });
+        programs: q('empty') === '1' ? [] : demoPrograms() });
       window.__cpgReady = true;
       return;
     }

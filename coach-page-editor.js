@@ -55,8 +55,8 @@
       row: { handle: d.page.handle, published: true, headline: d.page.headline, services: d.page.services, link_url: '', show_results: true, show_counts: true, applications_open: true },
       lifters: [
         { athlete_id: 'demo-a1', display_name: 'Arjun M.', show_results: true, coach_hides_results: false, testimonial: null },
-        { athlete_id: 'demo-a2', display_name: 'Priya S.', show_results: true, coach_hides_results: false, testimonial: d.testimonials[0].text, coach_shows_testimonial: true },
-        { athlete_id: 'demo-a3', display_name: 'Tom R.', show_results: true, coach_hides_results: false, testimonial: d.testimonials[1].text, coach_shows_testimonial: true },
+        { athlete_id: 'demo-a2', display_name: 'Sarah K.', show_results: true, coach_hides_results: false, testimonial: d.testimonials[0].text, coach_shows_testimonial: true },
+        { athlete_id: 'demo-a3', display_name: 'Tom B.', show_results: true, coach_hides_results: false, testimonial: d.testimonials[1].text, coach_shows_testimonial: true },
         { athlete_id: 'demo-a4', display_name: 'Nina P.', show_results: true, coach_hides_results: true, testimonial: 'Sam rewrote my week twice when work went mad. Never made me feel bad about it.', coach_shows_testimonial: false }
       ]
     };

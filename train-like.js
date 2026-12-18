@@ -47,12 +47,13 @@
     return weeks;
   }
   TL.demoListings = function () {
+    const weeks = demoWeeks();   // the length shown is the program's own, never typed twice
     return [{
       id: 'demo-tl-mkt-1', coachId: 'demo-admin', seller: 'platform', featuredLifterId: TL.DEMO_LIFTER.id,
-      title: 'Train like Mara: 4-week strength block',
+      title: 'Train like Mara: ' + weeks.length + '-week strength block',
       description: 'Three days a week. Squat, bench and deadlift with one accessory each day, written in reps and RPE the way Mara trains. Week 4 is lighter so you finish fresh.\n\nThis listing is a demo: nothing is sold here.',
-      tier: 'short', category: 'strength', priceCents: 4900, weekCount: 4, status: 'published', soldCount: 0,
-      lsCheckoutUrl: null, demo: true, programPayload: { weeks: demoWeeks() }
+      tier: 'short', category: 'strength', priceCents: 4900, weekCount: weeks.length, status: 'published', soldCount: 0,
+      lsCheckoutUrl: null, demo: true, programPayload: { weeks }
     }];
   };
 

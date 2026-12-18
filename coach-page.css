@@ -48,7 +48,7 @@ body.site .cpg-svc p { margin: 8px 0 0; font-size: 16px; line-height: 1.5; color
 body.site .cpg-svc .cpg-price { margin-top: 12px; font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
 
 /* Meet results: one row each, the total on the right, the lifts in their colours. */
-body.site .cpg-res { max-width: 880px; margin: 24px 0 0; padding: 0; list-style: none; }
+body.site .cpg-res { max-width: var(--col); margin: 24px 0 0; padding: 0; list-style: none; }
 body.site .cpg-r { padding: 20px 0 22px; border-top: 1px solid var(--hair); }
 body.site .cpg-r:last-child { border-bottom: 1px solid var(--hair); }
 body.site .cpg-r-top { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
@@ -64,8 +64,9 @@ body.site .cpg-l.is-sq { --lc: #38c6ff; } body.site .cpg-l.is-be { --lc: #a98bff
 body.site .cpg-best { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; background: var(--fill-2); color: var(--text); font-size: 13px; font-weight: 700; }
 body.site.cpg-branded .cpg-best { box-shadow: inset 0 0 0 1.5px var(--cpg-brand, var(--text)); background: none; }
 
-/* What lifters say: the page's only cards. */
-body.site .cpg-words { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--cg); margin: 24px 0 0; padding: 0; list-style: none; }
+/* What lifters say: the page's only cards, one under another in the page's column (any count reads even: no
+   orphan card, no blank slot, no card taller than its words). */
+body.site .cpg-words { display: grid; grid-template-columns: minmax(0, 1fr); max-width: var(--col); gap: 16px; margin: 24px 0 0; padding: 0; list-style: none; }
 body.site .cpg-q { display: flex; flex-direction: column; justify-content: space-between; gap: 18px; padding: 24px; border-radius: 20px; background: var(--card); box-shadow: var(--card-sh); }
 body.site .cpg-q blockquote { margin: 0; padding: 0; border: 0; }
 body.site .cpg-q blockquote p { margin: 0; font-size: 17px; line-height: 1.55; color: var(--text); overflow-wrap: anywhere; }
@@ -102,7 +103,7 @@ body.site .cpg-bar { display: none; }
   body.site .cpg-made { padding-bottom: calc(var(--end) + 40px); }
 }
 @media (min-width: 761px) {
-  body.site .cpg-offer { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 1040px; }
+  body.site .cpg-offer { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: var(--col); }   /* every section ends at the same right edge */
 }
 @media (prefers-reduced-motion: reduce) { body.site .cpg-bar, body.site .cpg-bar.is-on { transition: none; } }
 /* Light: the lift colours as text-legible dots stay bright (dots, not text). */

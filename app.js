@@ -1283,10 +1283,13 @@ function _buildCoachDemoData() {
   // dashboard has real numbers (per-program breakdown, pending vs paid,
   // a "this month" figure, and a refund) instead of an empty state.
   const tsAgo = n => daysAgo(n) + 'T12:00:00Z';
+  // 18 Dec: each listing's length and name come from the program it sells (all three are three weeks), so what the
+  // card says can never drift from what a buyer gets. The descriptions say only what the weeks hold.
+  const listing = (o, prog) => Object.assign(o, { title: prog.weeks.length + '-Week ' + prog.name, weekCount: prog.weeks.length, programPayload: { weeks: prog.weeks } });
   const marketplacePrograms = [
-    { id: 'demo-mkt-1', coachId: DC, title: '8-Week Strength Block', description: 'A linear-to-RPE strength block for intermediate lifters chasing a bigger squat and pull. Wave loading, autoregulated top sets, built-in deloads.', tier: 'block', category: 'strength', priceCents: 2999, weekCount: 8, status: 'published', soldCount: 9, createdAt: tsAgo(120), programPayload: { weeks: programs[0].weeks }, reference1RMs: { squat: 215, bench: 140, deadlift: 260 } },
-    { id: 'demo-mkt-2', coachId: DC, title: 'Peaking Protocol', description: 'A 4-week meet peak. Taper volume, sharpen openers, and walk in primed. Includes attempt-selection guidance and a final-week template.', tier: 'short', category: 'peaking', priceCents: 3999, weekCount: 4, status: 'published', soldCount: 5, createdAt: tsAgo(90), programPayload: { weeks: programs[2].weeks }, reference1RMs: { squat: 215, bench: 140, deadlift: 260 } },
-    { id: 'demo-mkt-3', coachId: DC, title: 'Bench Specialization', description: 'Six weeks to a stronger press: paused work, larsen presses, and triceps overload. Built for lifters whose bench lags their squat and pull.', tier: 'short', category: 'bench', priceCents: 1999, weekCount: 6, status: 'pending_review', soldCount: 0, createdAt: tsAgo(6), programPayload: { weeks: programs[1].weeks }, reference1RMs: { bench: 140 } }
+    listing({ id: 'demo-mkt-1', coachId: DC, description: 'For intermediate lifters chasing a bigger squat and pull. Each lift has a top set by RPE, then back-off sets, with paused squats, close-grip bench and RDLs alongside.', tier: 'block', category: 'strength', priceCents: 2999, status: 'published', soldCount: 9, createdAt: tsAgo(120), reference1RMs: { squat: 215, bench: 140, deadlift: 260 } }, programs[0]),
+    listing({ id: 'demo-mkt-2', coachId: DC, description: 'The last weeks into a meet: two weeks of squat, bench and deadlift days at RPE 7.5 to 8, then meet week with openers only.', tier: 'short', category: 'peaking', priceCents: 3999, status: 'published', soldCount: 5, createdAt: tsAgo(90), reference1RMs: { squat: 215, bench: 140, deadlift: 260 } }, programs[2]),
+    listing({ id: 'demo-mkt-3', coachId: DC, description: 'Squat, bench and deadlift days, two working sets of each at RPE 7.5 and 8, for lifters building work before a heavier block.', tier: 'short', category: 'hypertrophy', priceCents: 1999, status: 'pending_review', soldCount: 0, createdAt: tsAgo(6), reference1RMs: { bench: 140 } }, programs[1])
   ];
   // Sale rows: payout = 80% of price (the platform fee is 20%). Mix of
   // statuses — older sales paid out, recent ones pending, one refunded.
@@ -8381,9 +8384,9 @@ const EXERCISE_LIBRARY = [
   {
     key: 'squat-competition', group: 'squat', lift: 'squat', variant: 'Competition', multiplier: 1.0,
     name: 'Competition Squat', pattern: 'Squat · knees + hips',
-    summary: 'Low-bar back squat to legal depth. The contested movement and the 1.0 baseline every squat variant is scored against.',
+    summary: 'Back squat to legal depth, high-bar or low-bar. The contested movement and the 1.0 baseline every squat variant is scored against.',
     setup: [
-      'Bar across the rear delts, not the neck. Pull the shoulder blades together to build the shelf.',
+      'Bar on the upper back, never the neck: on the traps for high-bar, lower across the rear delts for low-bar. Pull the shoulder blades together to build the shelf.',
       'Grip as narrow as the shoulders allow pain-free; elbows tucked down, wrists stacked over the bar.',
       'Feet just outside hip width, toes turned out 20–30°, weight centred over the mid-foot.'
     ],
@@ -12713,20 +12716,26 @@ function renderSiteBar(bar, user) {
 // An inside page (body.site; the homepage runs its own in home.js): while one of the page's crimson actions is on
 // screen, the bar's ink pill steps back (pages.css .bar.pill-back), one action per screen as on the homepage. Actions
 // drawn later (the shop's Buy program, the leaderboard's card, a coach's profile) are picked up as they arrive.
+// A page whose action is drawn by script (a coach's profile) starts with the pill back in its HTML and a
+// [data-pill-wait] placeholder in main: nothing changes until the placeholder is gone and each new action has had
+// its first look, so the pill never paints and then fades on load.
 function _barPillStepsBack(bar) {
   if (!bar || bar._pillBack || !('IntersectionObserver' in window)) return;
   const main = document.querySelector('main');
   if (!main) return;
   bar._pillBack = true;
-  const watched = new Set(), on = new Set();
-  const paint = () => bar.classList.toggle('pill-back', on.size > 0);
+  const watched = new Set(), on = new Set(), unseen = new Set();
+  const paint = () => {
+    if (unseen.size || main.querySelector('[data-pill-wait]')) return;
+    bar.classList.toggle('pill-back', on.size > 0);
+  };
   const io = new IntersectionObserver((entries) => {
-    entries.forEach((e) => { if (e.isIntersecting && e.target.isConnected) on.add(e.target); else on.delete(e.target); });
+    entries.forEach((e) => { unseen.delete(e.target); if (e.isIntersecting && e.target.isConnected) on.add(e.target); else on.delete(e.target); });
     paint();
   });
   const scan = () => {
-    watched.forEach((b) => { if (!b.isConnected) { io.unobserve(b); watched.delete(b); on.delete(b); } });
-    main.querySelectorAll('.btn-primary').forEach((b) => { if (!watched.has(b)) { watched.add(b); io.observe(b); } });
+    watched.forEach((b) => { if (!b.isConnected) { io.unobserve(b); watched.delete(b); on.delete(b); unseen.delete(b); } });
+    main.querySelectorAll('.btn-primary').forEach((b) => { if (!watched.has(b)) { watched.add(b); unseen.add(b); io.observe(b); } });
     paint();
   };
   scan();
