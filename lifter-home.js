@@ -686,8 +686,14 @@
     if (window._demoMode || !c || typeof DB === 'undefined' || typeof DB.listMessages !== 'function') return;
     if (msgCache && (msgCache.busy || Date.now() - msgCache.at < 3 * 60000)) return;
     msgCache = { at: Date.now(), busy: true, list: msgCache ? msgCache.list : null };
-    DB.listMessages(c.id, u.id).then(function (list) { msgCache = { at: Date.now(), busy: false, list: list || [] }; if (shown()) render(); })
-      .catch(function () { msgCache = { at: Date.now(), busy: false, list: msgCache ? msgCache.list : null }; });
+    // A failed read is said on the tile ("Couldn't load messages · Try again"), never "No messages yet".
+    DB.listMessages(c.id, u.id, { strict: true }).then(function (list) { msgCache = { at: Date.now(), busy: false, list: list || [] }; if (shown()) render(); })
+      .catch(function () { msgCache = { at: Date.now(), busy: false, failed: true, list: msgCache ? msgCache.list : null }; if (shown()) render(); });
+  }
+  // The tile's words while the thread is not in yet: null once it is (or in the demo).
+  function msgState() {
+    if (window._demoMode || (msgCache && msgCache.list)) return null;
+    return msgCache && msgCache.failed ? 'failed' : 'loading';
   }
   // The Coach tab's own send (app.js renderMessageThread doSend, which is not callable from outside its thread): the
   // demo keeps the message in the page's Store exactly as the thread does; a real account sends it with
@@ -728,7 +734,14 @@
       if (l.text) said.appendChild(el('p', { class: 'lh-note' }, l.text));
       if (l.voice) said.appendChild(el('div', { class: 'lh-voice' }, PowaVoice.player(l.voice.meta, { messageId: l.voice.id, compact: true })));
       said.appendChild(el('p', { class: 'lh-when' }, l.kind + (isIso(d10(l.at)) ? ', ' + dayText(d10(l.at)) : '')));
-    } else said.appendChild(el('p', { class: 'lh-quiet' }, 'No messages yet. Say hi to ' + first + '.'));
+    }
+    var ms = msgState();
+    if (ms === 'failed') {
+      var again = el('button', { class: 'lh-retry', type: 'button' }, 'Try again');
+      again.addEventListener('click', function () { if (msgCache) msgCache.at = 0; again.disabled = true; again.textContent = 'Trying…'; loadMessages(u, c); });
+      said.appendChild(el('p', { class: 'lh-quiet' }, 'Couldn\'t load messages · ', again));
+    } else if (ms === 'loading' && !l) said.appendChild(el('p', { class: 'lh-quiet' }, 'Loading messages…'));
+    else if (!l) said.appendChild(el('p', { class: 'lh-quiet' }, 'No messages yet. Say hi to ' + first + '.'));
     card.appendChild(said);
 
     var live = typeof msgThreadLive === 'function' ? msgThreadLive(c.id, u.id) : true;

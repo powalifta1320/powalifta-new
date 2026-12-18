@@ -2398,11 +2398,12 @@ const DB = {
   // One row per user (RLS: own row only). Backs the weekly-digest opt-out (#19)
   // and product-email/unsubscribe prefs (#36). Absence of a row = opted in, so
   // a read miss returns sensible defaults rather than erroring.
-  async getEmailPrefs(userId) {
+  // opts.strict: a failed read throws, so Settings never paints every switch on from the defaults.
+  async getEmailPrefs(userId, opts) {
     if (!userId) return mapDbEmailPrefs(null);
     const { data, error } = await sb.from('email_preferences')
       .select('*').in('user_id', [userId]).limit(1);
-    if (error) { console.warn('getEmailPrefs', error); return mapDbEmailPrefs(null); }
+    if (error) { console.warn('getEmailPrefs', error); if (opts && opts.strict) throw error; return mapDbEmailPrefs(null); }
     return mapDbEmailPrefs((data && data[0]) || null);
   },
   // Toggle the caller's own flags. UPSERT so the first toggle creates the row
@@ -4503,14 +4504,15 @@ const DB = {
 
   // ---- Coach ↔ athlete messaging --------------------------------------
   // Full thread between one coach and one athlete, oldest → newest.
-  async listMessages(coachId, athleteId) {
+  // opts.strict: a failed read throws instead of reading as an empty thread (the thread's "Couldn't load · Try again").
+  async listMessages(coachId, athleteId, opts) {
     if (!coachId || !athleteId) return [];
     const { data, error } = await sb.from('messages')
       .select('*')
       .eq('coach_id', coachId)
       .eq('athlete_id', athleteId)
       .order('created_at', { ascending: true });
-    if (error) { console.warn('listMessages', error); return []; }
+    if (error) { console.warn('listMessages', error); if (opts && opts.strict) throw error; return []; }
     return (data || []).map(mapDbMessage);
   },
 
@@ -4862,13 +4864,14 @@ const DB = {
     return data && data[0] ? mapDbFormCheck(data[0]) : null;
   },
 
-  async listFormChecksForAthlete(athleteId) {
+  // opts.strict: a failed read throws (the list says "Couldn't load", not "No form checks yet").
+  async listFormChecksForAthlete(athleteId, opts) {
     if (!athleteId) return [];
     const { data, error } = await sb.from('form_checks')
       .select('*')
       .eq('athlete_id', athleteId)
       .order('created_at', { ascending: false });
-    if (error) { console.warn('listFormChecksForAthlete', error); return []; }
+    if (error) { console.warn('listFormChecksForAthlete', error); if (opts && opts.strict) throw error; return []; }
     return (data || []).map(mapDbFormCheck);
   },
 

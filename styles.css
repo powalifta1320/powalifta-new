@@ -13822,3 +13822,9 @@ html[data-theme="light"] body .dr-ghost.dr-ghost { background: #fff; box-shadow:
 .dir-switch-txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .dir-switch-say { color: var(--text-2); font-size: 14px; line-height: 1.4; }
 .dir-switch { flex: none; }
+
+/* A read that failed (app.js uiLoadFailed): "Couldn't load … · Try again", quiet, never an empty state. */
+.ui-load-failed { padding: 18px 16px; border: 1px solid var(--line, rgba(255, 255, 255, 0.08)); border-radius: 14px; text-align: center; }
+.ui-load-failed-title { margin: 0; font-weight: 700; color: var(--text); }
+.ui-load-failed-text { margin: 4px 0 0; font-size: 14px; line-height: 1.4; color: var(--text-2, var(--text-3)); }
+.ui-load-failed-btn { margin-top: 12px; min-height: 40px; touch-action: manipulation; }

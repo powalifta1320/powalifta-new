@@ -12241,8 +12241,14 @@ async function renderAthleteFormChecks(host, coach) {
     let checks = [];
     if (window._demoMode) checks = demoAthleteFormChecks();
     else {
-      try { checks = await DB.listFormChecksForAthlete(user.id); }
-      catch (e) { console.warn(e); }
+      try { checks = await DB.listFormChecksForAthlete(user.id, { strict: true }); }
+      catch (e) {
+        // A failed read is never "No form checks yet": a lifter waiting on a reply would think the clip is gone.
+        console.warn(e);
+        listHost.innerHTML = '';
+        listHost.appendChild(uiLoadFailed('Couldn\'t load your form checks', 'Check your connection. Clips you sent are safe.', loadList));
+        return;
+      }
     }
     listHost.innerHTML = '';
     if (!checks.length) {

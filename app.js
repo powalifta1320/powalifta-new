@@ -6663,8 +6663,13 @@ async function renderEmailPrefs(container) {
 
   container.innerHTML = '<p class="dim text-sm mb-8">Email</p><p class="dim text-xs">Loading…</p>';
   let prefs;
-  try { prefs = await DB.getEmailPrefs(u.id); }
-  catch (e) { prefs = { weeklyDigest: true, productEmails: false }; }
+  try { prefs = await DB.getEmailPrefs(u.id, { strict: true }); }
+  catch (e) {
+    // Never switches painted from the defaults: say the read failed, and offer it again (as renderNotifPrefs does).
+    container.innerHTML = '<p class="dim text-sm mb-8">Email</p>';
+    container.appendChild(uiLoadFailed('Couldn\'t load your email choices', 'Check your connection, then try again.', () => renderEmailPrefs(container)));
+    return;
+  }
   if (RS) RS.setSchedule(prefs);
   container.innerHTML = paint(prefs, false);
   wireExample(); wireSchedule(false);
@@ -6728,9 +6733,11 @@ async function renderNotifPrefs(container) {
   }
 
   container.innerHTML = '<p class="dim text-sm mb-8">Push notifications</p><p class="dim text-xs">Loading…</p>';
-  let prefs;
-  try { prefs = await DB.getEmailPrefs(u.id); }
-  catch (e) { prefs = { pushMessages: true, pushFormChecks: true, pushProgram: true, pushAlerts: true }; }
+  // A failed read shows no switches at all (it used to paint every one on from the defaults): "Couldn't load your
+  // choices · Try again", and nothing can be flipped until they are in. The device row is this device's own, so it stays.
+  let prefs = null;
+  try { prefs = await DB.getEmailPrefs(u.id, { strict: true }); }
+  catch (e) { prefs = null; }
 
   let perm = supported ? PowaPush.permission() : 'unsupported';
   let on = false;
@@ -6753,8 +6760,9 @@ async function renderNotifPrefs(container) {
     container.innerHTML =
       '<p class="dim text-sm mb-8">Push notifications</p>' +
       deviceHtml() +
-      (coachLinked ? '<p class="dim text-xs mt-8 mb-8" style="line-height:1.5">Choose what gets pushed. Applies to every device where alerts are on.</p>' : '') +
-      catRows(prefs);
+      (prefs && coachLinked ? '<p class="dim text-xs mt-8 mb-8" style="line-height:1.5">Choose what gets pushed. Applies to every device where alerts are on.</p>' : '') +
+      (prefs || !coachLinked ? catRows(prefs || {}) : '');
+    if (!prefs && coachLinked) container.appendChild(uiLoadFailed('Couldn\'t load your notification choices', 'Check your connection, then try again.', () => renderNotifPrefs(container)));
 
     const dbtn = document.getElementById('npDeviceBtn');
     if (dbtn) dbtn.addEventListener('click', async () => {
@@ -7504,7 +7512,11 @@ async function renderMessageThread(container, opts) {
   }
 
   let lastItems = [];
+  // False while a real thread's first read has failed: then nothing repaints the list over "Couldn't load" (a live
+  // message, a send, a read receipt); reloadThread (Try again) brings them all in.
+  let threadLoaded = true, reloadThread = null;
   function paint(items, keepScroll) {
+    if (!threadLoaded) return;
     lastItems = items;
     const prevTop = list.scrollTop;
     list.innerHTML = '';
@@ -7639,22 +7651,35 @@ async function renderMessageThread(container, opts) {
     // Clear unread on open (in-memory only — nothing persists in demo).
     if (markRead) markNow();
   } else {
-    try {
-      const [msgs, nts, rx, pv] = await Promise.all([DB.listMessages(coachId, athleteId), loadNotes(),
-        (typeof DB.listMessageReactions === 'function' ? DB.listMessageReactions(coachId, athleteId).catch(() => []) : []),
-        (voice ? PowaVoice.pending(coachId, athleteId).catch(() => []) : [])]);
-      messages = msgs; notes = nts; pendingVoice = pv || [];
-      pendingVoice.forEach(p => PowaVoice.rememberLocal(p.id, p.blob));
-      if (pendingVoice.length && navigator.onLine) PowaVoice.flush();
-      (rx || []).forEach(putReaction);
-      paint(buildTimeline(messages, notes));
-      // Mark the ones addressed to me as read (fire and forget).
-      if (markRead) markNow();
-    } catch (e) {
-      console.warn('renderMessageThread load', e);
+    // A failed read says so, with Try again (never "No messages yet"), and nothing live repaints the list until a read
+    // has worked: a message heard while it was failing used to replace the whole history with that one message.
+    threadLoaded = false;
+    const loadThread = reloadThread = async () => {
       list.innerHTML = '';
-      list.appendChild(el('div', { class: 'msg-empty dim text-sm' }, 'Could not load messages. Try reloading.'));
-    }
+      list.appendChild(el('div', { class: 'msg-empty dim text-sm' }, 'Loading messages…'));
+      try {
+        const [msgs, nts, rx, pv] = await Promise.all([DB.listMessages(coachId, athleteId, { strict: true }), loadNotes(),
+          (typeof DB.listMessageReactions === 'function' ? DB.listMessageReactions(coachId, athleteId).catch(() => []) : []),
+          (voice ? PowaVoice.pending(coachId, athleteId).catch(() => []) : [])]);
+        // Anything heard or sent while this read was on its way stays (deduped by id).
+        const seen = new Set(msgs.map(m => m.id));
+        messages = msgs.concat(messages.filter(m => !seen.has(m.id)))
+          .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+        notes = nts; pendingVoice = pv || [];
+        pendingVoice.forEach(p => PowaVoice.rememberLocal(p.id, p.blob));
+        if (pendingVoice.length && navigator.onLine) PowaVoice.flush();
+        (rx || []).forEach(putReaction);
+        threadLoaded = true;
+        paint(buildTimeline(messages, notes));
+        // Mark the ones addressed to me as read (fire and forget).
+        if (markRead) markNow();
+      } catch (e) {
+        console.warn('renderMessageThread load', e);
+        list.innerHTML = '';
+        list.appendChild(uiLoadFailed('Couldn\'t load your messages', 'Check your connection. Nothing you sent is lost.', loadThread));
+      }
+    };
+    await loadThread();
 
     // Live updates — append messages the moment they land (real mode only).
     // Filtered server-side on athlete_id (one thread per athlete); we re-check
@@ -7663,7 +7688,7 @@ async function renderMessageThread(container, opts) {
       ? DB.subscribeMessages({ column: 'athlete_id', value: athleteId }, (m) => {
           if (!m || m.coachId !== coachId || m.athleteId !== athleteId) return;
           if (messages.some(x => x.id === m.id)) return;
-          messages.push(m);
+          messages.push(m);   // kept for when Try again works; paint leaves the failed state on screen till then
           paint(buildTimeline(messages, notes));
           if (m.senderId !== viewerId && markRead && live) DB.markThreadRead(coachId, athleteId, viewerId).catch(() => {});
         })
@@ -7740,6 +7765,7 @@ async function renderMessageThread(container, opts) {
       }
       if (msg) {
         messages.push(msg); paint(buildTimeline(messages, notes));
+        if (!threadLoaded && reloadThread) reloadThread();   // sent, so the line is back: read the thread again
         if (opts && typeof opts.onSent === 'function') { try { opts.onSent(msg); } catch (e) {} }
       }
       ta.value = '';
@@ -14731,6 +14757,26 @@ function uiStats(items) {
   });
   return s;
 }
+
+// A read that failed, said as one: "Couldn't load your messages" + why + Try again (never "nothing here", which a
+// lifter waiting on a reply reads as lost). onRetry may return a promise; the button reads "Trying…" until it settles.
+function uiLoadFailed(title, text, onRetry) {
+  const box = el('div', { class: 'ui-load-failed', role: 'status' });
+  box.appendChild(el('p', { class: 'ui-load-failed-title' }, title));
+  if (text) box.appendChild(el('p', { class: 'ui-load-failed-text' }, text));
+  if (onRetry) {
+    const b = el('button', { class: 'btn btn-ghost btn-sm ui-load-failed-btn', type: 'button' }, 'Try again');
+    b.addEventListener('click', async () => {
+      if (b.disabled) return;
+      b.disabled = true; b.textContent = 'Trying…';
+      try { await onRetry(); } catch (e) {}
+      if (b.isConnected) { b.disabled = false; b.textContent = 'Try again'; }
+    });
+    box.appendChild(b);
+  }
+  return box;
+}
+window.uiLoadFailed = uiLoadFailed;
 
 // opts: { icon (svg), title, text, primary: {label, onClick}, secondary: {label, onClick} }
 function uiEmpty(opts) {
