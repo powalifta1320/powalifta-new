@@ -4560,7 +4560,7 @@ function setupWrap(card) {
   wrap.appendChild(uiList([
     uiRow({ lead: _setupTile('sky', '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'), title: 'Write my own program', sub: 'Your weeks, days and sets', chevron: true, onClick: tab('program') }),
     uiRow({ lead: _setupTile('green', '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>'), title: 'Find a coach', sub: 'Get programmed by a real coach', chevron: true, onClick: tab('coach') }),
-    (inShell && !_appleShopOn()) ? null : uiRow({ lead: _setupTile('orange', '<path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/>'), title: 'Get a ready-made plan', sub: 'Programs from coaches on the marketplace', chevron: true, onClick: tab('marketplace') })
+    _noShopHere() ? null : uiRow({ lead: _setupTile('orange', '<path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/>'), title: 'Get a ready-made plan', sub: 'Programs from coaches on the marketplace', chevron: true, onClick: tab('marketplace') })
   ]));
   return wrap;
 }
@@ -8050,7 +8050,7 @@ function renderAthleteYou() {
         // 3.1.1). Browsing and buying stay web only for now (TLX-05). Shown in the app once you own something.
         (inShell && !(Store.get().myPurchases || []).length && !_appleShopOn()) ? null : { label: 'My programs', value: ownedCountValue(), onClick: go('library') },
         // In the app only when programs are sold there with Apple in-app purchase (apple-programs.js).
-        (inShell && !_appleShopOn()) ? null : { label: 'Browse programs', onClick: go('marketplace') }
+        _noShopHere() ? null : { label: 'Browse programs', onClick: go('marketplace') }
       ] },
       { title: 'Community', rows: [
         { label: 'Leaderboard', value: '…', id: 'youLbRow', onClick: async (row, v) => {
@@ -10483,6 +10483,19 @@ function _pendingCards() {
 // MY PROGRAMS — every program the lifter owns: a row each (the lifter's photo for a Train like program), the one
 // running now marked, a tap opens it (start it, or read why not while coached). No price anywhere.
 // =========================================================
+// P3-11: no marketplace here: the real iPhone app with no App Store-priced listing (Apple 3.1.1). A phone-width
+// ?demo=1 on the website (web-demo) is the website, where the marketplace shows.
+function _noShopHere() { return _inRealApp() && !_appleShopOn(); }
+// Where more programs come from: Browse programs (where the marketplace sells), the shelf (training alone),
+// Find a coach (training alone, in the app without a shop). Never a route to a hidden pane.
+function _moreProgramsList() {
+  const tab = (id) => () => document.getElementById('tab-' + id)?.click();
+  return uiList([
+    _noShopHere() ? null : uiRow({ title: 'Browse programs', sub: 'Written by coaches and lifters', chevron: true, onClick: tab('marketplace') }),
+    _isCoached() ? null : uiRow({ title: 'Pick a program', sub: 'Four free written programs, loads from your lifts', chevron: true, onClick: () => openSoloBlockSheet() }),
+    _isCoached() || !_noShopHere() ? null : uiRow({ title: 'Find a coach', sub: 'Get programmed by a real coach', chevron: true, onClick: tab('coach') })
+  ]);
+}
 async function renderLibrary() {
   const area = document.getElementById('libraryArea');
   if (!area) return;
@@ -10498,11 +10511,9 @@ async function renderLibrary() {
     const co = _isCoached() ? (Store.get().coaches || []).find(c => c.id === user.coachId) : null, cn = co && co.name;
     area.appendChild(uiList([uiRow({ title: running0.name || 'My program', sub: _isCoached() ? 'From ' + (cn || 'your coach') : 'Your program',
       end: 'Running', chevron: true, onClick: () => document.getElementById('tab-program')?.click() })]));
-    if (!(inShell && !_appleShopOn())) {
-      const b = el('button', { class: 'ui-text-btn lib-browse', type: 'button' }, 'Browse programs');
-      b.addEventListener('click', () => document.getElementById('tab-marketplace')?.click());
-      area.appendChild(b);
-    }
+    // P3-11: the way to more programs, as a row (a quiet text link was missed): the marketplace where it sells, and
+    // for a lifter training alone the shelf; in the iPhone app without a shop, the shelf and a coach.
+    area.appendChild(_moreProgramsList());
     if (inShell && _appleShopOn()) area.appendChild(_appleRestoreEl());
     return;
   }
@@ -10511,8 +10522,8 @@ async function renderLibrary() {
     area.appendChild(uiEmpty({
       icon: ICONS.bar,
       title: 'No programs yet',
-      text: (inShell && !_appleShopOn()) ? 'Programs you own show up here.' : 'Programs you buy land here. The program you run now stays until you start one.',
-      primary: (inShell && !_appleShopOn()) ? null : { label: 'Browse programs', onClick: () => document.getElementById('tab-marketplace')?.click() }
+      text: _noShopHere() ? 'Programs you own show up here.' : 'Programs you buy land here. The program you run now stays until you start one.',
+      primary: _noShopHere() ? null : { label: 'Browse programs', onClick: () => document.getElementById('tab-marketplace')?.click() }
     }));
     if (inShell && _appleShopOn()) area.appendChild(_appleRestoreEl());
     return;
@@ -10667,6 +10678,14 @@ function renderMarketplaceList() {
   if (_mpLifterFilter) progs = progs.filter(p => p.featuredLifterId === _mpLifterFilter);
   if (!cat && !search) { const row = _mpTrainLikeEl(all); if (row) { area.appendChild(row); area.appendChild(uiLabel(_mpLifterFilter ? 'Their programs' : 'All programs')); } }
 
+  // P3-11: the iPhone app with no program on sale here: where programs come from, never a black page.
+  if (_noShopHere()) {
+    area.appendChild(uiEmpty({ icon: ICONS.bar, title: 'Programs in the app',
+      text: _isCoached() ? 'Your coach writes your program. It shows on Train and Program.' : 'Start one of four written programs, with loads from your own lifts, or find a coach to write yours.',
+      primary: _isCoached() ? { label: 'Go to Train', onClick: () => document.getElementById('tab-today')?.click() } : { label: 'Pick a program', onClick: () => openSoloBlockSheet() },
+      secondary: _isCoached() ? null : { label: 'Find a coach', onClick: () => document.getElementById('tab-coach')?.click() } }));
+    return;
+  }
   if (!progs.length) {
     const e = el('div', { class: 'empty' });
     const ic = el('div', { class: 'empty-icon' }); ic.innerHTML = ICONS.bar;
