@@ -119,11 +119,11 @@
     var hostile = '<img src=x onerror="window.__pwned=1"><script>window.__pwned=1</script>';
     var page = {
       coach: { id: 'demo-coach', name: opts.hostile ? 'Sam ' + hostile : 'Sam Ellis', avatar_url: null, country_code: 'GB', instagram: 'sam.ellis.strength', tiktok: null,
-        bio: opts.hostile ? 'Bio ' + hostile : 'Raw powerlifting coach in Leeds. Strength blocks, meet prep and first meets, every block written for the lifter in front of me. I read every session you log and answer within a day.',
+        bio: opts.hostile ? 'Bio ' + hostile : 'Classic powerlifting coach in Leeds. Strength blocks, meet prep and first meets, every block written for the lifter in front of me. I read every session you log and answer within a day.',
         since: '2025-03-04T09:00:00Z',
         brand_name: opts.brand ? 'Ellis Barbell' : null, brand_color: opts.brand ? '#1f6feb' : null, brand_logo_url: null },
       page: { handle: 'sam.ellis', moved: false, published: true,
-        headline: opts.hostile ? hostile : 'Online coaching for raw lifters, first meet to national level',
+        headline: opts.hostile ? hostile : 'Online coaching for Classic lifters, first meet to national level',
         link_url: opts.hostile ? 'javascript:alert(1)' : null,
         applications_open: !opts.closed,
         services: opts.empty ? [] : cleanServices(opts.hostile ? [{ name: hostile, text: hostile, price: hostile }] : [
@@ -137,10 +137,10 @@
     if (!opts.empty) {
       var rows = [
         // The coach demo's own team and meets (app.js _buildCoachDemoData, the coach preview): the same lifters,
-        // classes and numbers wherever Sam's team shows.
-        { name: 'Arjun M.', meet: 'Spring Classic', date: ago(152), federation: 'USAPL', wc: '74', squat: 200, bench: 132.5, deadlift: 240, prior: 540, consent: true, status: 'done', from: ago(420) },
-        { name: 'Tom B.', meet: 'Ironworks Open', date: ago(210), federation: 'USAPL', wc: '105', squat: 225, bench: 160, deadlift: 280, prior: null, consent: true, status: 'done', from: ago(730) },
-        { name: 'Sarah K.', meet: 'Novice Cup', date: ago(250), federation: 'USPA', wc: '63', squat: 112.5, bench: 62.5, deadlift: 140, prior: null, consent: true, status: 'done', from: ago(340) },
+        // classes and numbers wherever Sam's team shows. They lift in British Powerlifting (IPF), Classic.
+        { name: 'Arjun M.', meet: 'Lakeside Classic', date: ago(152), federation: 'British Powerlifting', wc: '74', squat: 200, bench: 132.5, deadlift: 240, prior: 540, consent: true, status: 'done', from: ago(420) },
+        { name: 'Tom B.', meet: 'Ironworks Open', date: ago(210), federation: 'British Powerlifting', wc: '105', squat: 225, bench: 160, deadlift: 280, prior: null, consent: true, status: 'done', from: ago(730) },
+        { name: 'Sarah K.', meet: 'Novice Cup', date: ago(250), federation: 'British Powerlifting', wc: '63', squat: 112.5, bench: 62.5, deadlift: 140, prior: null, consent: true, status: 'done', from: ago(340) },
         // Never shown: no consent, hidden by the coach, planned, before the coaching started.
         { name: 'Kofi M.', meet: 'Hidden', date: ago(20), squat: 200, bench: 120, deadlift: 240, consent: false, status: 'done', from: ago(300) },
         { name: 'Nina P.', meet: 'Hidden', date: ago(40), squat: 120, bench: 60, deadlift: 150, consent: true, coachHides: true, status: 'done', from: ago(300) },

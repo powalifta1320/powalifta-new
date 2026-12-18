@@ -68,7 +68,7 @@
        billing.undo(key) (the last move on a to-do row, after a reload too)
    13 Nov (the logic steward, the pages' requests; each has a test in store.test.mjs):
      reasons: a message reason says what they ask ("Asks to move Friday to Saturday") while their words item is open;
-       context is the figure beside every reason, one place for needs(), lifters.get() and programs.list(): "Autumn Open
+       context is the figure beside every reason, one place for needs(), lifters.get() and programs.list(): "Riverside Open
        today", "0.3 kg over", "On weight", "Twice in 7 days", "12 days out", "Resting heart rate up 11", "Double shifts at
        work", "Work trip"; pain counts name their window ("2 reports in 7 days"); change is to the decimal
      roster.charts().training: done = the bars added up (sessions done since Monday, by the dating rule); noDay, live;
@@ -182,7 +182,7 @@
     if (D.coach && D.coach.name) NAMES[String(D.coach.name).split(' ')[0]] = 1;
     return NAMES;
   }
-  function soft1(s) { s = String(s || ''); var w = (/^[A-Za-z]+/.exec(s) || [''])[0]; return namesSet()[w] || /^[A-Z0-9]{2,}\b/.test(s) || /^[A-Z][a-z]*\s+[A-Z][a-z]/.test(s) ? s : lower1(s); }   /* a title-cased name keeps its capitals too (Deadlift Day, Autumn Open) */
+  function soft1(s) { s = String(s || ''); var w = (/^[A-Za-z]+/.exec(s) || [''])[0]; return namesSet()[w] || /^[A-Z0-9]{2,}\b/.test(s) || /^[A-Z][a-z]*\s+[A-Z][a-z]/.test(s) ? s : lower1(s); }   /* a title-cased name keeps its capitals too (Deadlift Day, Riverside Open) */
   /* a sentence's full stop, never doubled and never after a closing quote that ends one already */
   function endDot(s) { s = String(s || '').replace(/\s+$/, ''); return /[.!?]$|[.!?]”$|”$/.test(s) ? s : s + '.'; }
   function undoneSay(label) { return 'Undone: ' + endDot(soft1(String(label || '').replace(/\.$/, ''))); }
@@ -399,7 +399,7 @@
   function quietWords(l) { return l.ago >= 7 ? K.plural(l.ago, 'day') + ' since a session' : 'Nothing logged this week'; }
   /* FP F6.1 / FD3, one countdown: "today", "tomorrow", "in 12 days" up to 20, "7 weeks out" from 21 (PL.fmt.out's words) */
   function outText(days) { var d = Math.round(Number(days)); return d === 0 ? 'today' : d === 1 ? 'tomorrow' : d === -1 ? 'yesterday' : d < 0 ? Math.abs(d) + ' days ago' : d <= 20 ? 'in ' + d + ' days' : Math.floor(d / 7) + ' weeks out'; }
-  /* a meet and its countdown in one phrase: "Fall Nationals, 7 weeks out", "Spring Open in 12 days", "Autumn Open today" */
+  /* a meet and its countdown in one phrase: "Capital Classic, 7 weeks out", "Eastside Open in 12 days", "Riverside Open today" */
   /* where a block is when weeks went out ahead of this one: "Week 1 now, weeks 2 and 3 sent" (the Programs list's words) */
   function posWords(l) {
     var p = l && l.program; if (!p || !(p.weekIdx >= 0) || !p.weeks[p.weekIdx]) return null;
@@ -3409,7 +3409,7 @@
   var PSTATE_RANK = { 'to-write': 0, 'to-send': 1, 'not-started': 2, 'up-to-date': 3 };
   /* the context beside a lifter's reason: the meet they lift at today when the reason is something else */
   /* the context beside a lifter's reason, the one figure that goes with it, in the coach's words (one place, so every page
-     shows the same): a meet today when the reason is something else ("Autumn Open today"); else by the reason's kind:
+     shows the same): a meet today when the reason is something else ("Riverside Open today"); else by the reason's kind:
      meet day "0.3 kg over" or "On weight", pain "Twice in 7 days", weight "12 days out", harder than written "Resting heart
      rate up 11" while recovery is low, a busy week what they said ("Double shifts at work"), a message what they said beside
      their question ("Work trip") */
@@ -3697,7 +3697,7 @@
   };
 
   /* ---------------- meets (screens.md §10.5) ---------------- */
-  var FED_GL = { 'Powerlifting America': 1, IPF: 1 }, OUT_AT = [24, 20, 16, 12, 9, 6, 3], RED = ['depth', 'press', 'lockout', 'rack', 'down', 'start', 'other'];
+  var FED_GL = { 'British Powerlifting': 1, 'Powerlifting America': 1, IPF: 1 }, OUT_AT = [24, 20, 16, 12, 9, 6, 3], RED = ['depth', 'press', 'lockout', 'rack', 'down', 'start', 'other'];
   var RED_WORD = { depth: 'Depth', press: 'Press call', lockout: 'Lockout', rack: 'Rack', down: 'Down call', start: 'Start call', other: 'Other' };
   function weighInOf(fed) { return fed === 'USPA' ? '24h' : '2h'; }
   /* every meet a lifter has booked, the next one first (lifters.get(id).meet is that one, .meets all of them) */
@@ -7201,8 +7201,8 @@
     function ownJob(l, d) {
       var ph = phaseOf(l.meet.days), f = l.first, him = l.sex === 'M' ? 'his' : l.sex === 'F' ? 'her' : 'their', mid = meetId(l.meet);
       if (ph === 'day') return { label: 'Open meet day', go: { place: 'meets', hash: 'id=' + mid } };
-      /* FIX-LOGIC s6 (the growing walk, Hannah booked into the Spring Novice Open): far out with a block in hand, the next job is
-         her peak, never nothing (the prep's crimson fell back to today's Autumn Open): it opens Programs on her run-in */
+      /* FIX-LOGIC s6 (the growing walk, Hannah booked into the Novice Open): far out with a block in hand, the next job is
+         her peak, never nothing (the prep's crimson fell back to today's Riverside Open): it opens Programs on her run-in */
       if (ph === 'far') return !l.program ? { label: 'Start ' + f + '’s first block', go: { place: 'programs', hash: 'id=' + l.id + '&start=first' } } : !nextDrafts[l.id] && !runWritten(l) ? peakJob(l) : null;
       if (ph === 'build') {
         var pl = planOut(l);
@@ -7292,7 +7292,7 @@
       var r = iget3(id); if (r.error) return r; var it = C.get(id), l = it && it.ids.length === 1 ? K.L(it.ids[0]) : null;
       return sel('item3', id, function () {
         var d = clone(r.data);
-        /* P10: the label a lifter page shows under Needs you ("Meet: Autumn Open, today.", "Block: Peak ends with this meet.") */
+        /* P10: the label a lifter page shows under Needs you ("Meet: Riverside Open, today.", "Block: Peak ends with this meet.") */
         if (l && /^meet-today-/.test(it.id) && l.meet) d.label = 'Meet: ' + l.meet.name + ', today.';
         if (l && /^blockend-/.test(it.id) && l.program) d.label = 'Block: ' + l.program.name + (l.meet && l.meet.days === 0 ? ' ends with this meet.' : ' ends this week.');
         /* P36: a meet-day row with nothing to do says so in words, never as a button */

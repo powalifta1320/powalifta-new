@@ -98,7 +98,7 @@
     return { d: d, text: (d > 0 ? '+' : MINUS) + nf(Math.abs(d)), kind: y.kind, was: y.was, now: y.now };
   };
   /* a week head (programs.md §5.1, shared.md §8): its name with its kind ("Week 4, deload", "Strength 1", "Week after the
-     Autumn Open") and exactly one state word. o: { meet (iso), sentAt(c), seenAt(c), weekState(c) (the store's word, which
+     Riverside Open") and exactly one state word. o: { meet (iso), sentAt(c), seenAt(c), weekState(c) (the store's word, which
      wins: PL.programs.weeks) }. moved: the lines a proposal or a rule moved, for the head's title ("4 changed from week 4") */
   S.weekHead = function (b, c, o) {
     o = o || {}; var w = b.weeks[c]; if (!w) return null;

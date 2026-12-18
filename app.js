@@ -828,7 +828,7 @@ function _buildDemoData() {
     tiktok: 'demo.lifter',
     referralCode: 'DEMO42', referredByCode: null
   };
-  const coaches = [{ id: DC, name: 'Sam Ellis', email: 'coach@powalifta.com', bio: 'Raw powerlifting coach. Strength blocks, meet prep and first meets, every block written for the lifter in front of me. I read every session and answer within a day.', avatarUrl: null, countryCode: null, directoryListed: true, createdAt: Date.now() }];   // D30: listed (a bio, and the switch on)
+  const coaches = [{ id: DC, name: 'Sam Ellis', email: 'coach@powalifta.com', bio: 'Classic powerlifting coach in Leeds. Strength blocks, meet prep and first meets, every block written for the lifter in front of me. I read every session and answer within a day.', avatarUrl: null, countryCode: null, directoryListed: true, createdAt: Date.now() }];   // D30: listed (a bio, and the switch on)
 
   // --- 16 weeks of logged history: Mon=squat, Wed=bench, Fri=deadlift ---
   const workoutLogs = [];
@@ -988,17 +988,18 @@ function _buildDemoData() {
     { id: 'demo-amsg-4', coachId: DC, athleteId: DA, senderId: DC, body: 'Voice note · 0:19', meta: { type: 'voice', demo: true, dur: 18.6, mime: 'audio/mp4', peaks: DEMO_VOICE_PEAKS[0] }, createdAt: at(1, 7, 47), readAt: null }
   ];
 
-  // --- Competition history: three meets brought in from OpenPowerlifting (placing, DOTS and the
-  // attempts in the notes, as the import writes them), then the two logged here, so Progress shows a
-  // best total + a PR trend and Career shows a career. Best successful lift per discipline (kg). ---
-  const oplMeet = (id, name, ago, cls, bw, s, b, d, place, att) => ({ id, athleteId: DA, name, date: daysAgo(ago), federation: 'USAPL', weightClass: cls, bodyweight: bw, squat: s, bench: b, deadlift: d,
-    notes: place + ' · Raw · Open · DOTS ' + Math.round(dotsScore(s + b + d, bw, 'male') * 10) / 10 + '. ' + att + ' kg. From OpenPowerlifting', createdAt: daysAgo(ago - 2) + 'T18:00:00Z' });
+  // --- Competition history: three meets brought in from OpenPowerlifting (placing, IPF GL points and
+  // the attempts in the notes, as the import writes them), then the two logged here, so Progress shows a
+  // best total + a PR trend and Career shows a career. Best successful lift per discipline (kg).
+  // The demo is a UK lifter in an IPF affiliate (owner, 18 Dec): British Powerlifting, Classic, GL. ---
+  const oplMeet = (id, name, ago, cls, bw, s, b, d, place, att) => ({ id, athleteId: DA, name, date: daysAgo(ago), federation: 'British Powerlifting', weightClass: cls, bodyweight: bw, squat: s, bench: b, deadlift: d,
+    notes: place + ' · Classic · Open · GL ' + Math.round(ipfGlPoints(s + b + d, bw, 'male') * 10) / 10 + '. ' + att + ' kg. From OpenPowerlifting', createdAt: daysAgo(ago - 2) + 'T18:00:00Z' });
   const meets = [
     oplMeet('demo-meet-h1', 'Novice Open', 868, '93 kg', 88.6, 140, 87.5, 167.5, '4th place', 'Squat 130, 135, 140 · Bench 82.5, 87.5, x92.5 · Deadlift 155, 167.5, x177.5'),
     oplMeet('demo-meet-h2', 'Fall Classic', 700, '93 kg', 87.9, 150, 95, 182.5, '2nd place', 'Squat 140, 147.5, 150 · Bench 90, 95, x97.5 · Deadlift 170, 182.5, x190'),
     oplMeet('demo-meet-h3', 'Summer Open', 455, '83 kg', 82.7, 162.5, 102.5, 197.5, '3rd place', 'Squat 152.5, 160, 162.5 · Bench 97.5, 102.5, x105 · Deadlift 185, 197.5, x205'),
-    { id: 'demo-meet-1', athleteId: DA, name: 'Winter Open', date: daysAgo(217), federation: 'USAPL', weightClass: '83kg', bodyweight: 82.6, squat: 175, bench: 110, deadlift: 205, notes: '2nd place. Went 8/9, missed the third squat.', createdAt: daysAgo(217) + 'T18:00:00Z' },
-    { id: 'demo-meet-2', athleteId: DA, name: 'Spring Classic', date: daysAgo(96), federation: 'USAPL', weightClass: '83kg', bodyweight: 82.9, squat: 185, bench: 115, deadlift: 215, notes: '1st place. 9/9 day, a new total PR.', createdAt: daysAgo(96) + 'T18:00:00Z' }
+    { id: 'demo-meet-1', athleteId: DA, name: 'Winter Open', date: daysAgo(217), federation: 'British Powerlifting', division: 'Classic Open', weightClass: '83kg', bodyweight: 82.6, squat: 175, bench: 110, deadlift: 205, notes: '2nd place. Went 8/9, missed the third squat.', createdAt: daysAgo(217) + 'T18:00:00Z' },
+    { id: 'demo-meet-2', athleteId: DA, name: 'Spring Classic', date: daysAgo(96), federation: 'British Powerlifting', division: 'Classic Open', weightClass: '83kg', bodyweight: 82.9, squat: 185, bench: 115, deadlift: 215, notes: '1st place. 9/9 day, a new total PR.', createdAt: daysAgo(96) + 'T18:00:00Z' }
   ];
   // The blocks they ran here, each kept when the next began (stats from the sessions logged in it).
   const programBlocks = [['Strength Block · Wave 1', 59, 27], ['Volume Block', 92, 62], ['Spring Classic peak', 110, 97], ['Strength Block', 175, 126],
@@ -1025,10 +1026,10 @@ function _buildDemoData() {
   // The intake questionnaire: empty, so Coach shows it to fill in; ?demo=1&intake=1 has it sent.
   const intakes = /[?&]intake=1/.test(location.search) ? [{ athleteId: DA, coachId: SOLO ? null : DC, submittedAt: daysAgo(2) + 'T20:15:00Z', updatedAt: daysAgo(2) + 'T20:15:00Z', answers: {
     v: 1, best: { squat: { kg: 185, reps: 1, when: daysAgo(96) }, bench: { kg: 115, reps: 1, when: daysAgo(96) }, deadlift: { kg: 215, reps: 1, when: daysAgo(96) } },
-    bodyweightKg: 83.1, weightClass: '83', federation: 'USAPL', yearsLifting: '3-5', daysPerWeek: 3, days: ['Mon', 'Wed', 'Fri'], sessionMinutes: 90,
+    bodyweightKg: 83.1, weightClass: '83', federation: 'British Powerlifting', yearsLifting: '3-5', daysPerWeek: 3, days: ['Mon', 'Wed', 'Fri'], sessionMinutes: 90,
     equipment: ['Belt', 'Knee sleeves', 'Wrist wraps'], injuries: { parts: ['Lower back'], note: 'Tweaked it deadlifting last year, fine now. Warms up slowly.' },
-    goals: 'Total 570 at the next meet. Bench 130.', meet: { name: 'Winter Classic', date: daysAgo(-63), federation: 'USAPL' },
-    phone: '+1 555 0137', timezone: 'America/Chicago', instagram: 'demo.lifter', notes: '' } }] : [];
+    goals: 'Total 570 at the next meet. Bench 130.', meet: { name: 'Winter Classic', date: daysAgo(-63), federation: 'British Powerlifting' },
+    phone: '+44 7700 900137', timezone: 'Europe/London', instagram: 'demo.lifter', notes: '' } }] : [];
 
   const out = {
     user: user,
@@ -1062,7 +1063,7 @@ function _buildCoachDemoData() {
   const daysAgo = n => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
 
   const user = {
-    id: DC, name: 'Sam Ellis', email: 'demo-coach@powalifta.com', bio: 'Raw powerlifting coach. Strength blocks, meet prep and first meets, every block written for the lifter in front of me.',
+    id: DC, name: 'Sam Ellis', email: 'demo-coach@powalifta.com', bio: 'Classic powerlifting coach in Leeds. Strength blocks, meet prep and first meets, every block written for the lifter in front of me.',
     coachId: null, userType: 'coach', isAdmin: false,
     subscriptionTier: 'pro', subscriptionStatus: 'active', avatarUrl: null, countryCode: null,
     billingProvider: document.documentElement.classList.contains('native') ? 'apple' : 'ls',  // no TDZ-prone helper this early
@@ -1456,30 +1457,31 @@ function _buildCoachDemoData() {
       ]),
       // Sarah shares her food (its own switch): over her target, a day not logged.
       nutritionDaily: [0, 1, 2, 4, 5, 6].map(i => ({ athleteId: 'demo-a2', day: daysAgo(i), kcal: [2150, 2080, 1990, 0, 2240, 2010, 2120][i], proteinG: [118, 124, 131, 0, 112, 127, 121][i] })),
-      // Arjun's last two meets, as they come in from OpenPowerlifting: his real 1RMs.
+      // Arjun's last two meets, as they come in from OpenPowerlifting: his real 1RMs. Sam's lifters compete in
+      // British Powerlifting (an IPF affiliate): Classic, IPF GL points, 2-hour weigh-ins (owner, 18 Dec).
       meets: [
-        { id: 'demo-cmeet-1', athleteId: 'demo-a1', name: 'Lakeside Classic', date: daysAgo(152), federation: 'USAPL', weightClass: '74 kg', bodyweight: 73.6, squat: 200, bench: 132.5, deadlift: 240,
-          notes: '1st place · Raw · Open · DOTS 415.8. Squat 185, 195, 200 · Bench 125, 130, 132.5 · Deadlift 225, 240, x250 kg. From OpenPowerlifting', createdAt: daysAgo(150) + 'T18:00:00Z' },
-        { id: 'demo-cmeet-2', athleteId: 'demo-a1', name: 'Northgate Open', date: daysAgo(334), federation: 'USAPL', weightClass: '74 kg', bodyweight: 73.9, squat: 187.5, bench: 125, deadlift: 227.5,
-          notes: '2nd place · Raw · Open · DOTS 391.1. Squat 175, 182.5, 187.5 · Bench 117.5, 122.5, 125 · Deadlift 210, 227.5, x237.5 kg. From OpenPowerlifting', createdAt: daysAgo(330) + 'T18:00:00Z' },
+        { id: 'demo-cmeet-1', athleteId: 'demo-a1', name: 'Lakeside Classic', date: daysAgo(152), federation: 'British Powerlifting', weightClass: '74 kg', bodyweight: 73.6, squat: 200, bench: 132.5, deadlift: 240,
+          notes: '1st place · Classic · Open · GL ' + Math.round(ipfGlPoints(572.5, 73.6, 'male') * 10) / 10 + '. Squat 185, 195, 200 · Bench 125, 130, 132.5 · Deadlift 225, 240, x250 kg. From OpenPowerlifting', createdAt: daysAgo(150) + 'T18:00:00Z' },
+        { id: 'demo-cmeet-2', athleteId: 'demo-a1', name: 'Northgate Open', date: daysAgo(334), federation: 'British Powerlifting', weightClass: '74 kg', bodyweight: 73.9, squat: 187.5, bench: 125, deadlift: 227.5,
+          notes: '2nd place · Classic · Open · GL ' + Math.round(ipfGlPoints(540, 73.9, 'male') * 10) / 10 + '. Squat 175, 182.5, 187.5 · Bench 117.5, 122.5, 125 · Deadlift 210, 227.5, x237.5 kg. From OpenPowerlifting', createdAt: daysAgo(330) + 'T18:00:00Z' },
         // His first two, at 83 kg before the cut to 74 (his Career's class move).
-        { id: 'demo-cmeet-3', athleteId: 'demo-a1', name: 'Eastside Open', date: daysAgo(560), federation: 'USAPL', weightClass: '83 kg', bodyweight: 79.6, squat: 182.5, bench: 117.5, deadlift: 220,
-          notes: '4th place · Raw · Open · DOTS ' + Math.round(dotsScore(520, 79.6, 'male') * 10) / 10 + '. Squat 170, 177.5, 182.5 · Bench 110, 117.5, x122.5 · Deadlift 205, 220, x230 kg. From OpenPowerlifting', createdAt: daysAgo(330) + 'T18:01:00Z' },
-        { id: 'demo-cmeet-4', athleteId: 'demo-a1', name: 'Novice Classic', date: daysAgo(700), federation: 'USAPL', weightClass: '83 kg', bodyweight: 80.4, squat: 170, bench: 112.5, deadlift: 210,
-          notes: '6th place · Raw · Open · DOTS ' + Math.round(dotsScore(492.5, 80.4, 'male') * 10) / 10 + '. Squat 160, 170, x177.5 · Bench 105, 112.5, x117.5 · Deadlift 190, 200, 210 kg. From OpenPowerlifting', createdAt: daysAgo(330) + 'T18:02:00Z' },
+        { id: 'demo-cmeet-3', athleteId: 'demo-a1', name: 'Eastside Open', date: daysAgo(560), federation: 'British Powerlifting', weightClass: '83 kg', bodyweight: 79.6, squat: 182.5, bench: 117.5, deadlift: 220,
+          notes: '4th place · Classic · Open · GL ' + Math.round(ipfGlPoints(520, 79.6, 'male') * 10) / 10 + '. Squat 170, 177.5, 182.5 · Bench 110, 117.5, x122.5 · Deadlift 205, 220, x230 kg. From OpenPowerlifting', createdAt: daysAgo(330) + 'T18:01:00Z' },
+        { id: 'demo-cmeet-4', athleteId: 'demo-a1', name: 'Novice Classic', date: daysAgo(700), federation: 'British Powerlifting', weightClass: '83 kg', bodyweight: 80.4, squat: 170, bench: 112.5, deadlift: 210,
+          notes: '6th place · Classic · Open · GL ' + Math.round(ipfGlPoints(492.5, 80.4, 'male') * 10) / 10 + '. Squat 160, 170, x177.5 · Bench 105, 112.5, x117.5 · Deadlift 190, 200, 210 kg. From OpenPowerlifting', createdAt: daysAgo(330) + 'T18:02:00Z' },
         // Tom's and Sarah's last meets, logged by hand.
-        { id: 'demo-cmeet-5', athleteId: 'demo-a3', name: 'Ironworks Open', date: daysAgo(210), federation: 'USAPL', weightClass: '105 kg', bodyweight: 104.6, squat: 225, bench: 160, deadlift: 280,
+        { id: 'demo-cmeet-5', athleteId: 'demo-a3', name: 'Ironworks Open', date: daysAgo(210), federation: 'British Powerlifting', division: 'Classic Open', weightClass: '105 kg', bodyweight: 104.6, squat: 225, bench: 160, deadlift: 280,
           notes: '3rd place. Missed the last bench.', createdAt: daysAgo(209) + 'T18:00:00Z' },
-        { id: 'demo-cmeet-6', athleteId: 'demo-a2', name: 'Novice Cup', date: daysAgo(250), federation: 'USPA', weightClass: '63 kg', bodyweight: 63.6, squat: 112.5, bench: 62.5, deadlift: 140,
+        { id: 'demo-cmeet-6', athleteId: 'demo-a2', name: 'Novice Cup', date: daysAgo(250), federation: 'British Powerlifting', division: 'Classic Open', weightClass: '63 kg', bodyweight: 63.6, squat: 112.5, bench: 62.5, deadlift: 140,
           notes: '2nd place. First meet, 8 for 9.', createdAt: daysAgo(249) + 'T18:00:00Z' },
-        // Two PLANNED meets (brief M3): dates, never results; they never touch a best total or DOTS.
-        { id: 'demo-cmeet-p1', athleteId: 'demo-a1', name: 'Capital Classic', date: daysAgo(-53), status: 'planned', federation: 'Powerlifting America', division: 'Open', weightClass: '74 kg',
+        // Two PLANNED meets (brief M3): dates, never results; they never touch a best total or a score.
+        { id: 'demo-cmeet-p1', athleteId: 'demo-a1', name: 'Capital Classic', date: daysAgo(-53), status: 'planned', federation: 'British Powerlifting', division: 'Classic Open', weightClass: '74 kg',
           weighIn: '2h', weighInAt: daysAgo(-53) + 'T07:00:00', bodyweight: null, squat: null, bench: null, deadlift: null, notes: '', createdAt: daysAgo(20) + 'T12:00:00Z' },
         // Today's meet day (meetday.js DEMO_LIFTERS, same id): Tom's Meet Prep counts down to it.
-        { id: 'demo-md-meet-md-l3', athleteId: 'demo-a3', name: 'Riverside Open', date: daysAgo(0), status: 'planned', planned: true, federation: 'USAPL', division: 'Raw Open', weightClass: '105 kg',
+        { id: 'demo-md-meet-md-l3', athleteId: 'demo-a3', name: 'Riverside Open', date: daysAgo(0), status: 'planned', planned: true, federation: 'British Powerlifting', division: 'Classic Open', weightClass: '105 kg',
           weighIn: '2h', weighInAt: daysAgo(0) + 'T07:00:00', bodyweight: null, squat: null, bench: null, deadlift: null, notes: '', createdAt: daysAgo(40) + 'T12:00:00Z' },
-        { id: 'demo-cmeet-p2', athleteId: 'demo-a2', name: 'City Classic', date: daysAgo(-33), status: 'planned', federation: 'USPA', division: 'Open', weightClass: '63 kg',
-          weighIn: '24h', weighInAt: daysAgo(-34) + 'T17:00:00', bodyweight: null, squat: null, bench: null, deadlift: null, notes: '', createdAt: daysAgo(12) + 'T12:00:00Z' }
+        { id: 'demo-cmeet-p2', athleteId: 'demo-a2', name: 'City Classic', date: daysAgo(-33), status: 'planned', federation: 'British Powerlifting', division: 'Classic Open', weightClass: '63 kg',
+          weighIn: '2h', weighInAt: daysAgo(-33) + 'T07:00:00', bodyweight: null, squat: null, bench: null, deadlift: null, notes: '', createdAt: daysAgo(12) + 'T12:00:00Z' }
       ],
       messageReactions: [{ messageId: 'demo-msg-1b', userId: DC, reaction: 'fire' }, { messageId: 'demo-msg-6', userId: 'demo-a2', reaction: 'strong' }],
       // Pain flags: Sarah's low back twice this week (open, so the roster flags it); Arjun's hip
@@ -1511,17 +1513,17 @@ function _buildCoachDemoData() {
   // meet week), Sarah is due in 2 days, Arjun and Nina are paid up. Nina joined last week: she paid
   // her first month when she started, and her intake came in the day after.
   demoClientsSeed(demo.store, [
-    ['demo-a1', 'Meet prep', 220, 'monthly', 18, { startedAgo: 330, method: 'bank', period: true, late: 0, phone: '+1 555 0142', timezone: 'America/New_York',
+    ['demo-a1', 'Meet prep', 220, 'monthly', 18, { startedAgo: 330, method: 'bank', period: true, late: 0, phone: '+44 7700 900142', timezone: 'Europe/London',
       note: 'Bank transfer on the day, every month. Meet prep runs to the Capital Classic.' }],
-    ['demo-a2', 'Meet prep', 220, 'monthly', 2, { startedAgo: 160, method: 'paypal', timezone: 'America/Los_Angeles' }],
+    ['demo-a2', 'Meet prep', 220, 'monthly', 2, { startedAgo: 160, method: 'paypal', timezone: 'Europe/London' }],
     ['demo-a3', 'Meet prep', 220, 'monthly', -5, { startedAgo: 250, method: 'card', note: 'Pays by card. Usually late the week of a meet.' }],
-    ['demo-a4', 'Online coaching', 150, 'monthly', 'start', { startedAgo: 9, method: 'card', timezone: 'America/Denver' }]
+    ['demo-a4', 'Online coaching', 150, 'monthly', 'start', { startedAgo: 9, method: 'card', timezone: 'Europe/London' }]
   ], { coachId: DC, daysAgo });
   demo.store.intakes = [{ athleteId: 'demo-a4', coachId: DC, submittedAt: daysAgo(8) + 'T19:42:00Z', updatedAt: daysAgo(8) + 'T19:42:00Z', answers: {
     v: 1, best: { squat: { kg: 90, reps: 3, when: daysAgo(30) }, bench: { kg: 50, reps: 5, when: daysAgo(30) }, deadlift: { kg: 110, reps: 3, when: daysAgo(24) } },
-    bodyweightKg: 68.2, weightClass: '69', federation: 'USAPL', yearsLifting: '<1', daysPerWeek: 3, days: ['Mon', 'Wed', 'Fri'], sessionMinutes: 60,
+    bodyweightKg: 68.2, weightClass: '69', federation: 'British Powerlifting', yearsLifting: '<1', daysPerWeek: 3, days: ['Mon', 'Wed', 'Fri'], sessionMinutes: 60,
     equipment: ['Belt'], injuries: { parts: [], note: '' }, goals: 'Squat to depth with confidence, then a first meet next year.', meet: null,
-    phone: '+1 555 0177', timezone: 'America/Denver', instagram: '', notes: 'Coming from CrossFit. Never done a meet.' } }];
+    phone: '+44 7700 900177', timezone: 'Europe/London', instagram: '', notes: 'Coming from CrossFit. Never done a meet.' } }];
   // The coach's last four weeks of work for the capacity check (capacity.js): what a real coach's device
   // learns from the server's message tally (messages sent, weekly notes) plus form checks answered and
   // check-ins read. Four lifters here; the desk's twenty carry their own (deskSeedDemo).
@@ -12729,40 +12731,10 @@ function renderSiteBar(bar, user) {
     if (cta) { cta.textContent = 'Dashboard'; cta.setAttribute('href', '/' + dash); cta.removeAttribute('data-intent'); }
   }
   if (!document.documentElement.classList.contains('native')) siteProgramsReady();
-  if (document.body && document.body.classList.contains('site')) _barPillStepsBack(bar);
 }
-
-// An inside page (body.site; the homepage runs its own in home.js): while one of the page's crimson actions is on
-// screen, the bar's ink pill steps back (pages.css .bar.pill-back), one action per screen as on the homepage. Actions
-// drawn later (the shop's Buy program, the leaderboard's card, a coach's profile) are picked up as they arrive.
-// A page whose action is drawn by script (a coach's profile) starts with the pill back in its HTML and a
-// [data-pill-wait] placeholder in main: nothing changes until the placeholder is gone and each new action has had
-// its first look, so the pill never paints and then fades on load.
-function _barPillStepsBack(bar) {
-  if (!bar || bar._pillBack || !('IntersectionObserver' in window)) return;
-  const main = document.querySelector('main');
-  if (!main) return;
-  bar._pillBack = true;
-  const watched = new Set(), on = new Set(), unseen = new Set();
-  const paint = () => {
-    if (unseen.size || main.querySelector('[data-pill-wait]')) return;
-    bar.classList.toggle('pill-back', on.size > 0);
-  };
-  const io = new IntersectionObserver((entries) => {
-    entries.forEach((e) => { unseen.delete(e.target); if (e.isIntersecting && e.target.isConnected) on.add(e.target); else on.delete(e.target); });
-    paint();
-  });
-  const scan = () => {
-    watched.forEach((b) => { if (!b.isConnected) { io.unobserve(b); watched.delete(b); on.delete(b); unseen.delete(b); } });
-    main.querySelectorAll('.btn-primary').forEach((b) => { if (!watched.has(b)) { watched.add(b); unseen.add(b); io.observe(b); } });
-    paint();
-  };
-  scan();
-  try { new MutationObserver(scan).observe(main, { childList: true, subtree: true }); } catch (e) {}
-}
-// The inside pages draw their bar in HTML and load app.js at the end of the body: the step back starts now, not after
-// bootstrap's sign-in check and coach list (offline, supabase-js retries that list for about 14 s).
-try { if (document.body && document.body.classList.contains('site')) _barPillStepsBack(document.querySelector('header.bar')); } catch (e) {}
+// The inside pages' bar keeps its Start free in place while the page scrolls (the owner, 18 Dec, as on the homepage
+// since 15 Dec: it used to step back whenever a crimson action was on screen, so it kept going and coming back). It is
+// ink, never a second crimson, so it may sit beside the page's one crimson action.
 
 // The website links to the programs shop only once it has something in it: three published
 // programs. html.has-programs reveals every [data-needs-programs] link (site.css). The count is

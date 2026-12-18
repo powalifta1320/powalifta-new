@@ -154,9 +154,8 @@ body.site .quiet-back .arr { transform: scaleX(-1); }
 @media (hover: hover) and (pointer: fine) { body.site .quiet-back:hover .arr { transform: scaleX(-1) translateX(3px); } }
 /* An action row: the one crimson action, then a quiet link (the homepage's .cta). */
 body.site .s-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin-top: 56px; }
-/* While one of the page's crimson actions is on screen, the bar's ink pill steps back (app.js; as on the homepage). */
-body.site .bar .bar-pill { transition: opacity var(--t-state) var(--ease-out), transform var(--t-state) var(--ease-out), visibility 0s linear 0s, background-color var(--t-state) ease, color var(--t-state) ease; }
-body.site .bar.pill-back .bar-pill { opacity: 0; transform: translateY(-4px); visibility: hidden; pointer-events: none; transition: opacity var(--t-state) var(--ease-out), transform var(--t-state) var(--ease-out), visibility 0s linear var(--t-state); }
+/* The bar's ink pill stays put while the page scrolls (owner, 18 Dec; as on the homepage): it is ink, never a second crimson. */
+body.site .bar .bar-pill { transition: transform var(--t-state) var(--ease-out), background-color var(--t-state) ease, color var(--t-state) ease; }
 
 /* Chips (a filter) and fields */
 body.site :is(.mk-tier-btn, .mk-cat-btn, .exlib-chip) { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: var(--fill-2); color: var(--text-2);
@@ -583,10 +582,10 @@ body.site .nf-wrap { box-sizing: border-box; display: flex; flex-direction: colu
 body.site .nf-wrap h1 { font-size: clamp(40px, 1rem + 4vw, 74px); line-height: 0.99; letter-spacing: -0.036em; max-width: 11em; }
 body.site .nf-wrap p { margin-top: 24px; max-width: 34em; font-size: clamp(17px, 0.9rem + 0.32vw, 19px); line-height: 1.52; color: var(--text-2); }
 body.site .nf-wrap .s-actions { margin-top: 40px; }
-/* Its crimson action is always on screen (one screen, no app.js), so the bar's ink pill is stepped back from the start.
-   So is a one-card page's (Choose a new password, Unsubscribe; LOOK-37). Hidden as every inside page hides it, never
-   removed: the bar's links keep the place they have on every other page, so the bar doesn't jump between pages. */
-body.nf-page .bar .bar-pill, body.site:has(.reset-card, .unsub-card) .bar .bar-pill { visibility: hidden; pointer-events: none; }
+/* A one-card task page (Choose a new password, Unsubscribe; LOOK-37) has no use for Start free: its pill is hidden
+   from the start and stays hidden (never removed: the bar's links keep the place they have on every other page).
+   The 404 keeps its pill, steady, like every other inside page (owner, 18 Dec). */
+body.site:has(.reset-card, .unsub-card) .bar .bar-pill { visibility: hidden; pointer-events: none; }
 
 /* =====================================================================
    Phone width: the same pages, composed for the thumb (the homepage's phone values).

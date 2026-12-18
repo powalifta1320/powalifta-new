@@ -57,8 +57,8 @@ body.site .bar { position: sticky; }
 /* Under 880 px the chapters no longer fit beside the brand and the two buttons (they touched the brand and broke
    onto two lines): the bar is the phone's, brand and buttons. */
 @media (max-width: 879px) { .bar-toc { display: none; } }
-/* Lifters as the homepage has it (home.css): on a laptop; a tablet's bar keeps the five. */
-@media (max-width: 1099px) { .bar-toc .bar-link[href="/#lifters"] { display: none; } }
+/* Inside pages carry four links (Coach demo, Guides, Questions, Pricing; owner, 18 Dec); the homepage its own chapters
+   (home.css hides its Lifters under 1100 px). */
 .bar .bar-toc .bar-link[aria-current] { color: #f4f4f6; }
 .bar-mk { position: absolute; left: 0; bottom: -22px; width: 100px; height: 2px; border-radius: 1px; background: currentColor; pointer-events: none;
   transform-origin: 0 50%; transform: translateX(var(--x, 0px)) scaleX(var(--w, 0)); opacity: 0;

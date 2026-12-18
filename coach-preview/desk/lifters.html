@@ -930,7 +930,7 @@
       if ((l.group === 'watch' || l.group === 'need') && !l.handled) h += '<div class="nd-a">' + ndBtn(false, 'Other options', ' data-more="" aria-haspopup="menu"') + '</div>';
     }
     var others = its.filter(function (it) { return !it.done && (!mi || it.id !== mi.it.id); });
-    /* the other items in the store's short words: "Meet: Autumn Open, today." (P10) */
+    /* the other items in the store's short words: "Meet: Riverside Open, today." (P10) */
     if (others.length) h += '<div class="nd-o"><span class="nd-ok">Also</span>' + others.map(function (it) { var a = it.acts && it.acts[0], w = it.label ? esc(it.label) : '<b>' + esc(it.kicker || 'Also') + ':</b> ' + esc(it.title); return '<button type="button" data-act="' + esc(it.id) + '|' + esc(a ? a.id : '') + '" aria-label="' + esc((a ? a.label : 'Open') + ': ' + (it.label || it.title)) + '">' + w + '</button>'; }).join('') + '</div>';
     var done = doneRows(l, mi, todayRows);
     if (done) h += '<div class="nd-done"><h3>Done today</h3>' + done + '</div>';

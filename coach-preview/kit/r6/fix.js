@@ -20,8 +20,8 @@
      one write, one Undo; closes; one toast at the bottom left in the store's words (quoting what was sent).
    DESK.fix.close(), DESK.fix.isOpen(), DESK.fix.current()
    DESK.bookMeet(id, { meetId })  screens.md §5.5, function-polish F7.5: dialog[data-sheet=book]; PL.meets.book (guarded).
-                                  The intake's meet is preselected while the lifter has no booking ("Spring Novice Open,
-                                  Fri 9 Apr, USAPL (from her intake)"); the weigh-in follows the federation, its hint the
+                                  The intake's meet is preselected while the lifter has no booking ("Novice Open,
+                                  Fri 9 Apr, British Powerlifting (from her intake)"); the weigh-in follows the federation, its hint the
                                   choice's title; the main button "Add to Hannah's plan"
    DESK.movesHtml(moves, { skip })   function-polish PX1: one inline move style, .moves .mv (quiet text buttons); a move
                                   whose words are the crimson's (skip) is left out (P8)
@@ -657,12 +657,13 @@
   };
 
   /* ---------------- book a meet ---------------- */
-  var FEDS = ['USAPL', 'USPA', 'Powerlifting America', 'IPF'];
+  /* the demo coach is in the UK: his lifters lift in British Powerlifting (IPF); the others stay to pick */
+  var FEDS = ['British Powerlifting', 'IPF', 'USAPL', 'USPA', 'Powerlifting America'];
   var weighOf = function (m) { if (m && m.weighIn) return m.weighIn; return m && /USPA/i.test(m.fed || '') ? '24h' : '2h'; };
   DESK.bookMeet = function (id, o) {
     o = o || {};
     var all = (data(PL.lifters.list({})) || []).slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name)); });
-    var st = { id: id || null, meet: o.meetId || null, picked: !!o.meetId, other: { name: '', date: '', fed: 'USAPL' }, weigh: null, weighTouched: false, cls: null, entry: '' };
+    var st = { id: id || null, meet: o.meetId || null, picked: !!o.meetId, other: { name: '', date: '', fed: 'British Powerlifting' }, weigh: null, weighTouched: false, cls: null, entry: '' };
     var canBook = fn(PL.meets, 'book');
     var d = sheet('book', 'Book a meet', '<div class="fx-s" data-crop="book"></div>');
     var box = $('.fx-s', d);
@@ -701,7 +702,7 @@
         h += '<label class="fx-f"><span class="fx-fl">Class</span><select class="input" data-fx-f="cls">' + all2.map(function (x) { return '<option value="' + esc(x.cls) + '"' + (sameCls(x.cls, pick) ? ' selected' : '') + '>' + esc(x.cls + ' kg') + '</option>'; }).join('') + '</select></label>';
         if (cr.now != null && pick != null) h += '<p class="fx-note num" data-fx-cls-line>' + esc(clsLine(cr, pick)) + '</p>';
       }
-      var fed = (m && m.fed) || 'USAPL', hint2 = /USPA/i.test(fed) ? 'Some ' + fed + ' meets weigh in 2 hours before the session.' : 'Most ' + fed + ' local meets weigh in 2 hours before the session.', hint24 = /USPA/i.test(fed) ? 'Most ' + fed + ' meets weigh in the day before.' : 'Some meets weigh in the day before.';
+      var fed = (m && m.fed) || 'British Powerlifting', hint2 = /USPA/i.test(fed) ? 'Some ' + fed + ' meets weigh in 2 hours before the session.' : 'Most ' + fed + ' local meets weigh in 2 hours before the session.', hint24 = /USPA/i.test(fed) ? 'Most ' + fed + ' meets weigh in the day before.' : 'Some meets weigh in the day before.';
       h += '<div class="fx-f"><span class="fx-fl" id="fx-b-w">Weigh-in</span><div class="seg" role="group" aria-labelledby="fx-b-w" data-fx-f="weigh"><button type="button" data-value="2h" aria-pressed="' + (st.weigh === '2h') + '" title="' + esc(hint2) + '">2-hour</button><button type="button" data-value="24h" aria-pressed="' + (st.weigh === '24h') + '" title="' + esc(hint24) + '">24-hour</button></div></div>';
       h += '<label class="fx-f"><span class="fx-fl">Entries close</span><input class="input num" type="date" data-fx-f="entry" value="' + esc(st.entry) + '"></label>';
       h += '</div>';
@@ -721,7 +722,7 @@
         where = { name: st.other.name.trim(), date: st.other.date, fed: st.other.fed };
       } else {
         var pick = meetsFor().list.filter(function (x) { return x.id === st.meet; })[0];
-        where = pick && pick.typed ? { name: pick.name, date: pick.date, fed: pick.fed || 'USAPL' } : { meetId: st.meet };
+        where = pick && pick.typed ? { name: pick.name, date: pick.date, fed: pick.fed || 'British Powerlifting' } : { meetId: st.meet };
       }
       var clsSel = $('[data-fx-f=cls]', box), opts = { weighIn: st.weigh };
       if (clsSel && clsSel.value) opts.cls = clsVal(clsSel.value);
