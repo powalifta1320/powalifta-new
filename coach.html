@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- A phone browser at 700 px or less (signed-in coach and ?demo=1 alike) gets the iPhone app's layout too: html.native.web-app
      (+ web-demo for the demo's banner). web-app is still the web: billing, analytics consent and anything that means
-     "inside the iPhone app" check html.native WITHOUT web-app (or _isNativeShell()).
+     "inside the iPhone app" check html.native WITHOUT web-app (or _isNativeShell()). A page that already has html.native
+     here (the test harnesses standing in for the app) keeps it as the app: no web-app.
      Native shell detect — runs before app scripts so html.native + viewport-fit=cover are
      set on the first frame (env(safe-area-*) resolves immediately, no nav-under-island
      flash). native-bridge.js re-applies later (idempotent). No-op on the web. -->
-<script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}else if(window.matchMedia&&matchMedia('(max-width: 700px)').matches){document.documentElement.classList.add('native','web-app');if(/[?&]demo=1/.test(location.search))document.documentElement.classList.add('web-demo');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();</script>
+<script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}else if(window.matchMedia&&matchMedia('(max-width: 700px)').matches){var h=document.documentElement,pre=h.classList.contains('native');if(!pre)h.classList.add('native','web-app');if(/[?&]demo=1/.test(location.search))h.classList.add('native','web-demo');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();</script>
 <title>Coach Dashboard · POWALIFTA</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0b0b0c">
