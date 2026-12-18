@@ -1284,6 +1284,11 @@ body:has(.demo-banner) { padding-bottom: 96px; }
   .demo-banner-short { display: inline; min-width: 0; white-space: normal; line-height: 1.25; }
   body:has(.demo-banner) { padding-bottom: 76px; }
 }
+/* 19 Dec: on a phone the banner stays one line: "Nothing saves" steps aside (it wrapped to three lines beside Tour). */
+@media (max-width: 440px) {
+  .demo-banner-short { white-space: nowrap; }
+  .demo-banner-ns { display: none; }
+}
 
 /* ============================================ SCROLL PROGRESS */
 .scroll-progress {

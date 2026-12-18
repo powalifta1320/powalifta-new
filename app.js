@@ -1671,7 +1671,7 @@ function _injectDemoBanner(type) {
   bar.innerHTML =
     '<span class="demo-banner-dot"></span>' +
     '<span class="demo-banner-text">' + text + '</span>' +
-    '<span class="demo-banner-short"><strong>Live demo</strong> · Nothing saves</span>' +
+    '<span class="demo-banner-short"><strong>Live demo</strong><span class="demo-banner-ns"> · Nothing saves</span></span>' +
     '<a class="btn btn-primary btn-sm" href="index.html">Start yours free</a>' +
     '<button type="button" class="demo-banner-x" aria-label="Hide the demo bar"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
   bar.querySelector('.demo-banner-x').addEventListener('click', () => {
