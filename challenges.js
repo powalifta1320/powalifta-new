@@ -505,7 +505,9 @@ var Challenges = (function () {
       var st = challengeState(ch, t), rows = boardRows(ch, { live: myLive(ch) }), mineRow = rows.filter(function (r) { return r.mine; })[0];
       var n = (ch.memberIds || []).length;
       var line = st === 'upcoming' ? 'Starts ' + shortDate(ch.startsOn) + ' · ' + plural(n, 'lifter')
-        : mineRow && mineRow.rank ? (st === 'ended' ? 'You finished ' : 'You\'re ') + (rows.filter(function (r) { return r.rank === mineRow.rank; }).length > 1 ? 'tied ' : '') + ordinal(mineRow.rank) + ' of ' + n + ' · ' + challengeText(ch.metric, mineRow.value, unitNow())
+        // P3-18: say whose group it is ("3rd of 12" beside the club's "9 of 10 trained" read as one group).
+        : mineRow && mineRow.rank ? (st === 'ended' ? 'You finished ' : 'You\'re ') + (rows.filter(function (r) { return r.rank === mineRow.rank; }).length > 1 ? 'tied ' : '') + ordinal(mineRow.rank) + ' of ' +
+          (ch.teamName ? n + ' in ' + ch.teamName : (coach && coach.name ? String(coach.name).split(' ')[0] + '\'s ' : '') + plural(n, 'lifter')) + ' · ' + challengeText(ch.metric, mineRow.value, unitNow())
         // No value yet: say why in the metric's own terms (training today puts no one on a gain board
         // without a total from before it started).
         : ch.metric === 'gain' ? 'No total from before it started'

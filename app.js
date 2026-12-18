@@ -940,8 +940,9 @@ function _buildDemoData() {
     weeks.push({
       id: uid('wk'), number: wn, days: [
         mkDay('Squat Day', [
-          // A top set, then back-offs (RTS: 3 @ 8.5 ≈ 88% of the 207 e1RM, 5 @ 8 ≈ 81%).
-          ['squat', 'Competition', '', [[177.5 + bump, 3, 8.5], [162.5 + bump, 5, 8], [162.5 + bump, 5, 8]], 'Stay tight at the bottom. Drive up hard.', [{ cx: { Belt: 'on' } }, { tempo: '3-1-0', cx: { Belt: 'off' } }, { tempo: '3-1-0', cx: { Belt: 'off' } }]],
+          // A top set, then back-offs (RTS: 3 @ 8.5 ≈ 88% of the 207 e1RM). P3-09: the back-offs are beltless 3-1-0 tempo
+          // fives, so about 74% (152.5 in week 3), not 167.5 (92% of the top set: a powerlifter saw who wrote it).
+          ['squat', 'Competition', '', [[177.5 + bump, 3, 8.5], [147.5 + bump, 5, 8], [147.5 + bump, 5, 8]], 'Stay tight at the bottom. Drive up hard.', [{ cx: { Belt: 'on' } }, { tempo: '3-1-0', cx: { Belt: 'off' } }, { tempo: '3-1-0', cx: { Belt: 'off' } }]],
           ['squat', 'Paused', '', [[132.5 + bump, 4, 8, 137.5 + bump], [132.5 + bump, 4, 8, 137.5 + bump]], 'Go to the top of the range if the first one moves.', { pause: 2, pauseAt: 'bottom', cx: { Bar: 'SSB' } }],
           ['legs', '', 'Leg Press', [[120, 10, 8], [120, 10, 8]]]
         ], wkDone, dt, pinToday ? iso(new Date()) : null),
