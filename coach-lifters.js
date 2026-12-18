@@ -537,7 +537,18 @@
   // A lane opens Lifters: Need you on the Need you tab (the same lifters), Peaking on Meet soon (every meet in 8 weeks),
   // On plan on All at its group, Quiet on Quiet (everyone 7 days quiet, whatever else).
   var LANES = [{ key: 'need', title: 'Needs you', tab: 'need' }, { key: 'meet', title: 'Peaking', tab: 'meet' }, { key: 'plan', title: 'On plan', tab: null }, { key: 'quiet', title: 'Quiet', tab: 'quiet' }];
+  // A lifter waiting on the coach's answer (a busy week sent this week, busy-week.js) needs the coach, whatever else
+  // their flags say: they asked for something (owner, 18 Dec: "yes", Nina's busy week belongs in Needs you).
+  function asksCoach(r) {
+    if (!r || !r.athlete || !window.BusyWeek || !BusyWeek.jobInfo || typeof Store === 'undefined') return false;
+    var t = todayIso(), id = r.athlete.id;
+    return (Store.get().scheduleRequests || []).some(function (req) {
+      if (!req || req.athleteId !== id) return false;
+      try { return !!BusyWeek.jobInfo(req, t); } catch (e) { return false; }
+    });
+  }
   function clLaneKey(r) {
+    if (asksCoach(r)) return 'need';
     var g = baseKey(r);
     if (g === 'need') {
       var hard = (r.reasons || []).some(function (x) { return NEED.test(x.type) && !QUIETISH.test(x.type); });
