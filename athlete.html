@@ -393,6 +393,8 @@ let _selfBuilderActiveWeek = 0;
 let _setupDays = 4;
 let _setupMode = null;
 let _setupReps = 1;
+let _setupRepsBy = {};   // P3-15: reps in each lift's best recent set ({ squat: 5, bench: 3 }); _setupReps when unset
+let _setupRpe = 10;      // P3-15: how hard those sets were (10 = all-out, the safe reading)
 let _setupOpen = false;
 let _setupShelf = null;   // the shelf program picked (program-shelf.js id)
 let _setupNoMax = false;   // "I don't know them": missing maxes stay blank loads
@@ -1804,7 +1806,7 @@ function copyLastWeekRpe(exId, prevEx) {
 // top of the work (date pickers, pin, export, rest) lives behind ⋯.
 // ---------------------------------------------------------------------------
 function exTitleOf(ex) {
-  if (MAIN_LIFTS.includes(ex.lift)) return ex.variant + ' ' + LIFT_LABELS[ex.lift];
+  if (MAIN_LIFTS.includes(ex.lift)) return liftVariantTitle(ex.lift, ex.variant);
   if (ex.lift === 'cardio') return ex.exerciseName || 'Cardio';
   return ex.exerciseName || 'Exercise';
 }
@@ -4412,6 +4414,8 @@ function _maxFields(known, idp) {
   const ph = u === 'lbs' ? { squat: 310, bench: 225, deadlift: 400 } : { squat: 140, bench: 100, deadlift: 180 };
   const grid = el('div', { class: 'setup-lifts' });
   missing.forEach(lift => {
+    // P3-15: each lift its own rep count (a best squat of 5 and a best bench triple are both normal).
+    const item = el('div', { class: 'setup-lift-item' });
     const row = el('label', { class: 'setup-lift', for: idp + lift });
     row.appendChild(el('span', { class: 'setup-lift-name' }, LIFT_LABELS[lift]));
     // WIDE-B22: a text box with a decimal keypad, read by SoloBuilder.parseNum (a comma is a decimal point, as the
@@ -4421,11 +4425,15 @@ function _maxFields(known, idp) {
     inp.addEventListener('input', () => { _setupTyped[lift] = inp.value; });
     row.appendChild(inp);
     row.appendChild(el('span', { class: 'setup-unit' }, u));
-    grid.appendChild(row);
+    item.appendChild(row);
+    item.appendChild(_setupSeg('Reps in your best ' + LIFT_LABELS[lift].toLowerCase() + ' set', [[1, '1 rep'], [3, '3 reps'], [5, '5 reps']],
+      () => _setupRepsBy[lift] || _setupReps, v => { _setupRepsBy[lift] = v; }, 'setup-lift-reps'));
+    grid.appendChild(item);
   });
   node.appendChild(grid);
-  node.appendChild(el('div', { class: 'setup-days-label' }, 'Reps in those sets'));
-  node.appendChild(_setupSeg('Reps in those sets', [[1, '1 rep'], [3, '3 reps'], [5, '5 reps']], () => _setupReps, v => { _setupReps = v; }));
+  // P3-15: how hard those sets were, optional: the estimate reads them at that RPE (all-out unless told).
+  node.appendChild(el('div', { class: 'setup-days-label' }, 'How hard were they? (optional)'));
+  node.appendChild(_setupSeg('How hard were those sets', [[10, 'All-out'], [9, '1 rep left'], [8, '2 reps left']], () => _setupRpe, v => { _setupRpe = v; }));
   const dk = el('button', { type: 'button', class: 'ui-text-btn shelf-dunno', 'aria-pressed': _setupNoMax ? 'true' : 'false' }, 'I don\'t know them');
   const dkNote = el('p', { class: 'pm-note shelf-dunno-note' }, 'Fine. Those loads stay blank: start light and add weight each set until it feels like the RPE written.');
   dkNote.hidden = !_setupNoMax;
@@ -4446,7 +4454,8 @@ function _maxFields(known, idp) {
       const kg = displayToKg(v);
       if (kg < LIM[l][0] - 0.01) return { ok: false, lift: l, why: 'low' };
       if (kg > LIM[l][1]) return { ok: false, lift: l, why: 'high' };
-      e1rms[l] = typed[l] = Math.round(SoloStart.repMaxToE1rm(kg, _setupReps) * 2) / 2;
+      const reps = _setupRepsBy[l] || _setupReps;
+      e1rms[l] = typed[l] = Math.round((SoloStart.bestSetToE1rm ? SoloStart.bestSetToE1rm(kg, reps, _setupRpe) : SoloStart.repMaxToE1rm(kg, reps)) * 2) / 2;
     }
     return { ok: true, e1rms, typed, blank };
   } };
@@ -11259,7 +11268,7 @@ function _sbFillDayMeta(meta, day) {
 
 // One exercise: folded to its tile, name and chips; tap to open the block editor.
 function _sbTitle(ex) {
-  if (MAIN_LIFTS.includes(ex.lift)) return ex.variant + ' ' + LIFT_LABELS[ex.lift];
+  if (MAIN_LIFTS.includes(ex.lift)) return liftVariantTitle(ex.lift, ex.variant);
   if (ex.lift === 'cardio') return ex.exerciseName || 'Cardio';
   return ex.exerciseName;
 }
@@ -12076,7 +12085,7 @@ function renderFullProgram() {
       }
       exs.forEach(ex => {
         ensureExerciseShape(ex);
-        const name = MAIN_LIFTS.includes(ex.lift) ? (ex.variant + ' ' + LIFT_LABELS[ex.lift]) : (ex.exerciseName || LIFT_LABELS[ex.lift]);
+        const name = MAIN_LIFTS.includes(ex.lift) ? liftVariantTitle(ex.lift, ex.variant) : (ex.exerciseName || LIFT_LABELS[ex.lift]);
         const item = el('div', { class: 'fp-ex' });
         item.appendChild(el('div', { class: 'fp-ex-name' }, name));
         item.appendChild(el('div', { class: 'fp-ex-sets' }, _fpSetsLine(ex)));

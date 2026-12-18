@@ -12175,6 +12175,15 @@ group('the merge review\'s two-factor follow-ups (29 Oct)');
   }
 })();
 
+group('a variant as its title (app.js liftVariantTitle, P3-21)');
+test('Romanian Deadlift, not "RDL Deadlift"; Pin Press stands alone; the rest read "<Variant> <Lift>"', () => {
+  eq(liftVariantTitle('deadlift', 'RDL'), 'Romanian Deadlift');
+  eq(liftVariantTitle('bench', 'Pin Press'), 'Pin Press');
+  eq(liftVariantTitle('squat', 'Paused'), 'Paused Squat');
+  eq(liftVariantTitle('bench', ''), 'Competition Bench');
+  eq(wrapLiftName('deadlift', 'RDL'), 'Romanian Deadlift'); eq(wrapLiftName('squat', 'Competition'), 'Squat');
+});
+
 group('warm-ups a loader would load (app.js warmupRamp, P3-08)');
 (() => {
   const loads = (r) => r.map(s => s.load);

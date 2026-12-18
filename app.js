@@ -19553,7 +19553,16 @@ function wrapTonnageText(kg) {
   return { big: Math.round(kgToDisplay(kg)).toLocaleString(), unit: unitLabel() };
 }
 // "Deadlift" for the competition lift, "Paused Squat" for a variant (the app's exercise names).
-function wrapLiftName(lift, variant) { return !variant || variant === 'Competition' ? LIFT_LABELS[lift] : variant + ' ' + LIFT_LABELS[lift]; }
+function wrapLiftName(lift, variant) { return !variant || variant === 'Competition' ? LIFT_LABELS[lift] : liftVariantTitle(lift, variant); }
+// P3-21: a main lift's variant as its title. "RDL Deadlift" and "Pin Press Bench" read as typos: a variant that is
+// already a lift's name stands alone. Else "<Variant> <Lift>" ("Paused Squat", "Competition Bench").
+function liftVariantTitle(lift, variant) {
+  const v = String(variant || 'Competition');
+  if (/^rdl$/i.test(v)) return 'Romanian Deadlift';
+  if (/^pin press$/i.test(v)) return 'Pin Press';
+  return v + ' ' + (LIFT_LABELS[lift] || lift || '');
+}
+if (typeof window !== 'undefined') window.liftVariantTitle = liftVariantTitle;
 function _wrapOrdinal(n) { const t = n % 100, s = t >= 11 && t <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' })[n % 10] || 'th'; return n + s; }
 function _wrapList(items) { return items.length <= 1 ? items.join('') : items.slice(0, -1).join(', ') + ' and ' + items[items.length - 1]; }
 // The month's stories as data (athlete.html plays them): one big number and one line each, only
