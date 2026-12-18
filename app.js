@@ -1155,7 +1155,7 @@ function _buildCoachDemoData() {
     if (w1) did(paused, [{ actualRpe: 7 }, { actualRpe: 7 }, { actualRpe: 7.5 }]);
     return { id: uid('wk'), number: wi + 1, days: [
       { id: uid('day'), name: 'Squat Day', exercises: [
-        ex2('squat', 'Competition', top('squat', sq[0], sq[1], 180).concat(back(sqB[0], sqB[1], sqB[2], sqB[3], true, [null, null, { actualRpe: 7.5 }])), { note: 'Drive hard out of the hole.' }),
+        ex2('squat', 'Competition', top('squat', sq[0], sq[1], 177.5).concat(back(sqB[0], sqB[1], sqB[2], sqB[3], true, [null, null, { actualRpe: 7.5 }])), { note: 'Drive hard out of the hole.' }),
         ex2('squat', 'Paused', paused.map(s => Object.assign(s, { pause: 2, pauseAt: 'bottom' }))) ] },
       { id: uid('day'), name: 'Bench Day', exercises: [
         ex2('bench', 'Competition', top('bench', bp[0], bp[1], 115).concat(back(bpB[0], bpB[1], bpB[2], bpB[3], true, null, 'bench').map(s => Object.assign(s, { acc: 'bands', accTxt: 'light' })))),
@@ -1235,7 +1235,7 @@ function _buildCoachDemoData() {
   const goals = [{ id: 'demo-a2', athleteId: 'demo-a2', bodyweight: 63, bwDirection: 'cut', targetClass: 63, cutBy: daysAgo(-21), kcalTarget: 1900, proteinTarget: 130 },
     // Arjun's total for the Capital Classic (the planner's Aim for a total starts on it): within reach of
     // his 572.5 meet best, a long way off his maxes mid-block, so it opens on an honest chance.
-    { id: 'demo-a1', athleteId: 'demo-a1', squat: null, bench: null, deadlift: null, total: 570, bodyweight: null, bwDirection: 'maintain' }];
+    { id: 'demo-a1', athleteId: 'demo-a1', squat: null, bench: null, deadlift: null, total: 600, bodyweight: null, bwDirection: 'maintain' }];
   // Seeded conversations so the Messages inbox is alive: an active back-and-forth
   // (Arjun, ends on an unread question), a wrapped-up exchange (Sarah), a re-engaged
   // absentee (Tom, unread), and Nina with nothing yet (shows the empty state).
@@ -1342,7 +1342,7 @@ function _buildCoachDemoData() {
   const ciAs = [];
   // Arjun's block before this one, kept when this one started: the five weeks of his log above
   // (one squat triple went heavier than written), after a set of tested triples the week before.
-  [['squat', 195, 46], ['bench', 127.5, 48], ['deadlift', 240, 50]].forEach(([lift, wgt, off]) => workoutLogs.push({
+  [['squat', 180, 46], ['bench', 117.5, 48], ['deadlift', 220, 50]].forEach(([lift, wgt, off]) => workoutLogs.push({
     id: 'demo-clog-' + (seq++), athleteId: 'demo-a1', lift, variant: 'Competition', exerciseName: '', weight: wgt, reps: 3, rpe: 9,
     e1rm: calcE1RM(wgt, 3, 9), e1rmComp: calcCompE1RM(wgt, 3, 9, lift, 'Competition'), date: daysAgo(off), note: '' }));
   const pastWeeks = [5, 4, 3, 2, 1].map((w, wi) => ({ id: 'demo-pbw-' + w, number: wi + 1, days: [['squat', 'Squat Day'], ['bench', 'Bench Day'], ['deadlift', 'Deadlift Day']].map(([lift, name], di) => {
@@ -1360,7 +1360,7 @@ function _buildCoachDemoData() {
   // strength charts add up running bests, so the total never starts on one lift.
   const logIt = (aid, lift, w, reps, rpe, date) => workoutLogs.push({ id: 'demo-clog-' + (seq++), athleteId: aid, lift, variant: 'Competition', exerciseName: '', weight: w, reps, rpe,
     e1rm: calcE1RM(w, reps, rpe), e1rmComp: calcCompE1RM(w, reps, rpe, lift, 'Competition'), date, note: '' });
-  [['demo-a1', 88, [182.5, 120, 227.5]], ['demo-a2', 50, [137.5, 80, 172.5]], ['demo-a3', 50, [215, 150, 262.5]]]
+  [['demo-a1', 88, [175, 115, 217.5]], ['demo-a2', 50, [125, 72.5, 160]], ['demo-a3', 50, [205, 145, 250]]]
     .forEach(([aid, off, kg]) => MAIN_LIFTS.forEach((lift, i) => logIt(aid, lift, kg[i], 3, 9, daysAgo(off))));
   const DAYS3 = [['squat', 'Squat Day'], ['bench', 'Bench Day'], ['deadlift', 'Deadlift Day']];
   const keptBlock = (aid, id, name, weeks) => {
@@ -1393,7 +1393,7 @@ function _buildCoachDemoData() {
   // months ago, each kept, with its weeks, when the next began. Every number sits under the block
   // above, so his total, his PRs and this week read as before.
   {
-    const FROM = 900, TO = 86, PATH = { squat: [160, 204], bench: [105, 132], deadlift: [195, 252] }, MEETS = [700, 560, 334, 152], OFF = new Set([32, 33, 61, 84, 85]);
+    const FROM = 900, TO = 86, PATH = { squat: [160, 196], bench: [105, 127], deadlift: [195, 242] }, MEETS = [700, 560, 334, 152], OFF = new Set([32, 33, 61, 84, 85]);
     const nz = n => { const x = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return (x - Math.floor(x)) * 2 - 1; };
     const scheme = [[5, 8], [3, 8.5], [4, 8], [5, 7.5], [3, 8], [1, 9]];
     for (let wk = 0; FROM - wk * 7 >= TO; wk++) {

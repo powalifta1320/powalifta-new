@@ -1385,21 +1385,23 @@
   // The maxes % loads and the estimates come from, a lift dot beside each; a click opens them.
   function maxesEl(prog, aid) {
     var b = E('button', { type: 'button', class: 'dp-maxes' });
-    var said = [], est = false, cols = [];
+    var said = [], srcs = [], cols = [];
     MAIN.forEach(function (L) {
-      var v = typeof programMaxKg === 'function' ? programMaxKg(prog, aid, L) : 0;
+      // The working max (app.js workingMax), the same number the lifter page and the meet planner show.
+      var w = typeof workingMax === 'function' ? workingMax(aid, L, { prog: prog }) : { kg: programMaxKg(prog, aid, L), source: 'block', short: 'block max', label: 'from the block' };
+      var v = w.kg;
       if (!(v > 0)) return;
-      if (!(prog.maxes && Number(prog.maxes[L]) > 0)) est = true;
+      if (srcs.indexOf(w.short) < 0) srcs.push(w.short);
       var t = String(Math.round(typeof kgToDisplay === 'function' ? kgToDisplay(v) : v));
       var nm = (typeof LIFT_LABELS !== 'undefined' && LIFT_LABELS[L]) || L;
-      said.push(nm + ' ' + t);
-      // the spec's maxes: the lift's name in its colour over the number
-      cols.push(E('span', { class: 'dp-max lift-' + L }, E('span', { class: 'dp-max-l' }, E('span', { class: 'dp-max-full' }, nm), E('span', { class: 'dp-max-s', 'aria-hidden': 'true' }, nm.charAt(0))), E('b', { class: 'dp-max-v' }, t)));
+      said.push(nm + ' ' + t + ' (' + w.short + ')');
+      // the spec's maxes: the lift's name in its colour over the number; where it comes from on hover
+      cols.push(E('span', { class: 'dp-max lift-' + L, title: nm + ' ' + t + ' ' + unitTag() + ', ' + w.label }, E('span', { class: 'dp-max-l' }, E('span', { class: 'dp-max-full' }, nm), E('span', { class: 'dp-max-s', 'aria-hidden': 'true' }, nm.charAt(0))), E('b', { class: 'dp-max-v' }, t)));
     });
-    if (said.length) { b.appendChild(E('span', { class: 'dp-max-u' }, 'Maxes, ' + unitTag(), est ? E('span', { class: 'dp-max-est' }, 'from their e1RM') : null)); cols.forEach(function (c) { b.appendChild(c); }); }
+    if (said.length) { b.appendChild(E('span', { class: 'dp-max-u' }, 'Maxes, ' + unitTag(), E('span', { class: 'dp-max-est' }, srcs.join(' · ')))); cols.forEach(function (c) { b.appendChild(c); }); }
     else b.appendChild(E('span', { class: 'dp-max-none' }, 'Set maxes for % sets'));
     b.setAttribute('aria-label', said.length ? 'Maxes: ' + said.join(', ') + ' ' + unitTag() + '. Change them' : 'Set maxes for % sets');
-    tip(b, 'The maxes % loads and the estimates work from' + (est ? '. A lift with none set uses their best e1RM' : '') + '. Click to change them');
+    tip(b, 'The maxes % loads and the estimates work from: ' + said.join(', ') + '. Click to change them');
     hold(b);
     b.addEventListener('click', function () { if (commitOpen() && typeof openMaxesSheet === 'function') openMaxesSheet(prog.id, aid); });
     return b;

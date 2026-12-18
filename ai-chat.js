@@ -134,7 +134,10 @@
       var best = (typeof bestE1RM === 'function') ? bestE1RM(athleteId, lift) : 0;
       var recent = logs.filter(function (l) { return l.lift === lift; })
         .sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
-      snap.mains[lift] = { best: best ? round(best) : 0, lastSet: recent[0] || null, count: recent.length };
+      // The working max (app.js workingMax): the number every screen shows and % sets work from, with its source.
+      var wm = typeof workingMax === 'function' ? workingMax(athleteId, lift) : null;
+      snap.mains[lift] = { best: best ? round(best) : 0, max: wm && wm.kg > 0 ? round(wm.kg) : (best ? round(best) : 0), maxFrom: wm && wm.kg > 0 ? wm.label : (best ? 'estimated from training' : ''),
+        lastSet: recent[0] || null, count: recent.length };
     });
     if (logs.length) {
       snap.lastDate = logs.map(function (l) { return l.date; }).sort().slice(-1)[0];
@@ -168,7 +171,7 @@
     var out = { mains: {}, totalLogs: snap.totalLogs, lastDate: snap.lastDate, last7: snap.last7, total: snap.total, program: snap.program };
     Object.keys(snap.mains).forEach(function (lift) {
       var m = snap.mains[lift], ls = m.lastSet;
-      out.mains[lift] = { best: m.best, count: m.count,
+      out.mains[lift] = { best: m.best, max: m.max, maxFrom: m.maxFrom, count: m.count,
         lastSet: ls ? { lift: ls.lift, exercise: ls.exerciseName || '', weight: ls.weight, reps: ls.reps, rpe: ls.rpe, date: ls.date } : null };
     });
     var bws = (S().bodyweight || []).filter(function (b) { return b.athleteId === athleteId; });
@@ -237,7 +240,9 @@
     if (lift) {
       var info = snap.mains[lift];
       if (!info.best) return "No " + LABEL[lift] + " sets logged yet. Once you log a few I can show your e1RM and how it's trending.";
-      var out = "Your **" + LABEL[lift] + "** e1RM is [[" + fU(info.best) + "]] across " + info.count + " logged set" + (info.count === 1 ? '' : 's') + ".";
+      var out = (info.max && info.max !== info.best
+        ? "Your **" + LABEL[lift] + "** max is [[" + fU(info.max) + "]] (" + info.maxFrom + "): the one your % sets work from. Your e1RM is [[" + fU(info.best) + "]]"
+        : "Your **" + LABEL[lift] + "** e1RM is [[" + fU(info.best) + "]]") + " across " + info.count + " logged set" + (info.count === 1 ? '' : 's') + ".";
       if (info.lastSet) {
         var ls = info.lastSet;
         out += "\n\nLast entry: `" + fU(ls.weight) + " × " + ls.reps + " @ RPE " + (ls.rpe != null ? ls.rpe : '–') + "` on " + ls.date + ".";
@@ -258,8 +263,9 @@
     // e1rm catch-all
     if (/(e1rm|1rm|max|strong|pr)/.test(t)) {
       var mm = snap.mains;
-      return "Here's where your e1RMs sit:\n\n• Squat [[" + fU(mm.squat.best) + "]]\n• Bench [[" + fU(mm.bench.best) + "]]\n• Deadlift [[" + fU(mm.deadlift.best) +
-        "]]\n\nTotal [[" + fU(snap.total) + "]]. Ask me about any one lift for the detail.";
+      var mxl = function (L) { var x = mm[L]; return "[[" + fU(x.max || x.best) + "]]" + (x.maxFrom ? ", " + x.maxFrom : ''); };
+      return "Your maxes, the ones your % sets work from:\n\n• Squat " + mxl('squat') + "\n• Bench " + mxl('bench') + "\n• Deadlift " + mxl('deadlift') +
+        "\n\ne1RM total [[" + fU(snap.total) + "]]. Ask me about any one lift for the detail.";
     }
     return concierge(q, 'athlete');
   }
@@ -606,6 +612,11 @@
       out.push((se.planned ? se.done + ' of ' + se.planned + (se.planned === 1 ? ' session' : ' sessions') : se.done + (se.done === 1 ? ' session' : ' sessions')) + ' this week, last trained ' + raAgo(st.ago));
       var b = raBest(a.id);
       if (b.total > 0) out.push('e1RM total ' + raKg(b.total, u) + (r.total && r.total.delta != null && isFinite(r.total.delta) ? ', ' + raSigned(r.total.delta, u) + ' in 4 weeks' : ''));
+      // The maxes the coach's screens show and % sets work from (workingMax), each with its source.
+      if (typeof workingMax === 'function') {
+        var wl = ['squat', 'bench', 'deadlift'].map(function (L) { var w = workingMax(a.id, L); return w.kg > 0 ? { squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift' }[L] + ' ' + raKg(w.kg, u) + ' (' + w.short + ')' : null; }).filter(Boolean);
+        if (wl.length) out.push('Maxes: ' + wl.join(', '));
+      }
       if (st.program) out.push('On **' + st.program.name + '**' + (st.week ? (st.week.finished ? ', every set logged' : ', week ' + st.week.number + ' of ' + st.week.total) : ''));
     }
     var p = raPain(r);
@@ -834,7 +845,7 @@
   function pullE1RMs(snap) {
     var e = {};
     ['squat', 'bench', 'deadlift'].forEach(function (l) {
-      if (snap && snap.mains && snap.mains[l] && snap.mains[l].best) e[l] = snap.mains[l].best;
+      if (snap && snap.mains && snap.mains[l] && (snap.mains[l].max || snap.mains[l].best)) e[l] = snap.mains[l].max || snap.mains[l].best;
     });
     return Object.keys(e).length ? e : null;
   }
@@ -1026,6 +1037,12 @@
     ['squat', 'bench', 'deadlift'].forEach(function (L) { b[L] = typeof bestE1RM === 'function' ? bestE1RM(a.id, L) || 0 : 0; });
     var tot = b.squat + b.bench + b.deadlift;
     var lifts = tot > 0 ? 'e1RM ' + cpNum(tot) + ' (S' + cpNum(b.squat) + '/B' + cpNum(b.bench) + '/D' + cpNum(b.deadlift) + ')' : 'no e1RM yet';
+    // The working maxes (workingMax), the numbers the coach's screens show, with where each comes from.
+    if (typeof workingMax === 'function') {
+      // Only a max that isn't the e1RM above (a block max, a meet best) needs saying: the line stays short.
+      var wms = ['squat', 'bench', 'deadlift'].map(function (L) { var w = workingMax(a.id, L); return w.kg > 0 && w.source !== 'e1rm' ? L.charAt(0).toUpperCase() + cpNum(w.kg) + ' ' + w.short : null; }).filter(Boolean);
+      if (wms.length) lifts += '; max ' + wms.join('/');
+    }
     var d = row.total ? row.total.delta : null;
     if (tot > 0 && d != null && isFinite(d)) lifts += ', 4wk ' + (d >= 0 ? '+' : '-') + cpNum(Math.abs(d));
     bits.push(lifts);
