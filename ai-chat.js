@@ -52,7 +52,7 @@
   var LIVE = false;
   var liveDown = false;   // set once a live request fails → stop retrying
   var MODE = 'train';     // 'train' (the role above) | 'support' (help desk)
-  var SHELL = document.documentElement.classList.contains('native');
+  var SHELL = document.documentElement.classList.contains('native') && !document.documentElement.classList.contains('web-app');   // web-app: a phone browser in the app's layout, not the iPhone app
 
   // ---- tiny DOM helper (local; app.js's `el` may not be in scope) ------
   // A phone or tablet (no hovering pointer): don't raise the keyboard on its own.

@@ -2669,8 +2669,8 @@ var MeetDay = (function () {
     document.body.appendChild(wrap);
     return wrap;
   }
-  // Inside the iPhone app (html.native without web-demo: a phone browser's ?demo=1 borrows the app's layout, and its browser prints).
-  function inAppShell() { var c = document.documentElement.classList; return c.contains('native') && !c.contains('web-demo'); }
+  // Inside the iPhone app (html.native without web-demo / web-app: a phone browser's ?demo=1 borrows the app's layout, and its browser prints).
+  function inAppShell() { var c = document.documentElement.classList; return c.contains('native') && !c.contains('web-demo') && !c.contains('web-app'); }
   function printCards() {
     if (!B || inAppShell()) return;
     buildPrint(B.day, B.lifters, B.cells);

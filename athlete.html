@@ -6,8 +6,10 @@
 <script>/* A coach invite, club or referral code in the address never travels on as the next page's referrer, which Plausible reads (sweep 2026-10-28 #13). Before anything here can navigate. */(function(){try{if(/[?&](code|club|ref)=/.test(location.search)){var m=document.createElement('meta');m.name='referrer';m.content='strict-origin';document.head.appendChild(m);}}catch(e){}})();</script>
 <!-- Native shell detect — runs before app scripts so html.native + viewport-fit=cover are
      set on the first frame (env(safe-area-*) resolves immediately, no nav-under-island
-     flash). native-bridge.js re-applies later (idempotent). No-op on the web. -->
-<script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}else if(/[?&]demo=1/.test(location.search)&&window.matchMedia&&matchMedia('(max-width: 700px)').matches){document.documentElement.classList.add('native','web-demo');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();</script>
+     flash). native-bridge.js re-applies later (idempotent). On a phone browser (700 px or less) every lifter,
+     demo or signed in, gets the app's layout too: html.native.web-app (the demo adds web-demo). web-app is never
+     the iPhone app: purchase and Apple-only code asks _inRealApp(). -->
+<script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}else if(window.matchMedia&&matchMedia('(max-width: 700px)').matches){document.documentElement.classList.add('native','web-app');if(/[?&]demo=1/.test(location.search))document.documentElement.classList.add('web-demo');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();</script>
 <title>Athlete Dashboard · POWALIFTA</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0b0b0c">
@@ -7904,7 +7906,7 @@ function renderAthleteYou() {
   const streak = weekGoalStatusNow().streak;
   const club = window.PowaClubs && PowaClubs.cachedName ? PowaClubs.cachedName() : null;
   const selfCoached = !user.coachId;
-  const inShell = document.documentElement.classList.contains('native');
+  const inShell = _inRealApp();   // the iPhone app only: a phone browser (web-app) still buys on the web
   const go = (tab) => () => { const t = document.getElementById('tab-' + tab); if (t) t.click(); };
 
   renderYouHub(area, {
@@ -10291,7 +10293,7 @@ window.installClaimedProgram = startOwnedProgram;
 // After a purchase: "You own it", once per sale, on the web only (the app shows what you own in My programs, with
 // no purchase moment; Apple 3.1.1). Only a sale from the last 7 days greets (an old one is simply in My programs).
 async function renderGlobalClaimBanner() {
-  if (document.documentElement.classList.contains('native')) return;
+  if (_inRealApp()) return;
   const s = _ownedSales()[0];
   if (!s || (s.createdAt && Date.now() - Date.parse(s.createdAt) > 7 * 86400000)) return;
   const key = 'powa-owned-seen-' + s.id;
@@ -10347,7 +10349,7 @@ function _pendingCards() {
 async function renderLibrary() {
   const area = document.getElementById('libraryArea');
   if (!area) return;
-  const inShell = document.documentElement.classList.contains('native');
+  const inShell = _inRealApp();   // the iPhone app only: a phone browser (web-app) still buys on the web
   const owned = _ownedSales();
   const waiting = _pendingCards();
   if (!owned.length && waiting) { area.innerHTML = ''; area.appendChild(waiting); return; }
@@ -10401,8 +10403,9 @@ async function renderLibrary() {
 window.renderLibrary = renderLibrary;
 
 // ---- The iPhone app's shop (apple-programs.js): on only when a listing has an App Store product Apple priced ----
-// The real iPhone app: html.native without web-demo (a phone-width ?demo=1 on the website borrows the app's layout).
-function _inRealApp() { const c = document.documentElement.classList; return c.contains('native') && !c.contains('web-demo'); }
+// The real iPhone app: html.native without web-app (a phone browser borrows the app's layout: html.native.web-app,
+// demo or signed in; web-demo is the demo's extra mark).
+function _inRealApp() { const c = document.documentElement.classList; return c.contains('native') && !c.contains('web-app') && !c.contains('web-demo'); }
 function _appleShopOn() { return !!(window.ApplePrograms && ApplePrograms.on && _inRealApp()); }
 // Apple asks every app that sells one-off purchases for a way to restore them: a quiet line under the list.
 function _appleRestoreEl() {
@@ -10426,7 +10429,7 @@ window._appleShopChanged = _appleShopChanged;
 // Adds a small numeric badge to the Library tab so unclaimed purchases are visible
 function updateLibraryBadge() {
   const tab = document.getElementById('tab-library');
-  if (!tab || document.documentElement.classList.contains('native')) return;
+  if (!tab || _inRealApp()) return;
   const n = _ownedSales().length;
   if (!n || tab.querySelector('.lib-badge')) return;
   const badge = document.createElement('span');
@@ -10517,7 +10520,7 @@ function renderMarketplaceList() {
   const cat = document.getElementById('mpCategory')?.value || '';
   const purchased = new Set(_ownedSales().map(p => p.marketplaceProgramId));
 
-  const inShell = document.documentElement.classList.contains('native');
+  const inShell = _inRealApp();   // the iPhone app only: a phone browser (web-app) still buys on the web
   const inApp = _inRealApp();
   let all = (_marketplaceCache || []).filter(p => p.status === 'published');
   // The iPhone app shows only the listings sold there with Apple in-app purchase, at the App Store's price.
@@ -10684,7 +10687,7 @@ function openMarketplaceDetail(programId) {
     actions.appendChild(buyBtn);
   } else if (!p.lsCheckoutUrl) {
     actions.appendChild(el('div', { class: 'dim' }, 'Not on sale right now. Check back soon.'));
-  } else if (!document.documentElement.classList.contains('native')) {
+  } else if (!_inRealApp()) {
     // Apple 3.1.1: the native shell renders no price and no checkout path at all.
     // (The Marketplace tab is hidden there too — this is defence in depth.)
     // Buy shows only for a checkout the admin checked live at this price, as on marketplace.html (app.js
@@ -10709,7 +10712,7 @@ function buyMarketplaceProgram(p) {
   // Apple 3.1.1: never open an external checkout from inside the iOS app. Every
   // entry point is already hidden on native, so arriving here means an unexpected
   // path (deep link, stale DOM) — refuse rather than navigate to Lemon Squeezy.
-  if (document.documentElement.classList.contains('native')) return;
+  if (_inRealApp()) return;
   if (!p.lsCheckoutUrl) { toast('Checkout not configured'); return; }
   // Never a checkout that wasn't checked (PAY-08; the button only shows when it was).
   if (!p._checkout || !p._checkout.ok) { toast('This program can\'t be bought at the moment.'); return; }

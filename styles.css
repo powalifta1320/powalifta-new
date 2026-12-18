@@ -7040,8 +7040,8 @@ html.native .pricing-copy { display: none !important; }
    carry an App Store product with Apple in-app purchase: apple-programs.js sets
    html.apple-shop once the App Store has priced at least one, and only then the
    pane can show (with Apple's prices only; no web price or checkout). */
-html.native:not(.apple-shop) #tab-marketplace,
-html.native:not(.apple-shop) #pane-marketplace { display: none !important; }
+html.native:not(.apple-shop):not(.web-app) #tab-marketplace,
+html.native:not(.apple-shop):not(.web-app) #pane-marketplace { display: none !important; }
 .mp-apple-restore { display: flex; justify-content: center; margin: 20px 0 8px; }
 .mp-apple-fine { flex-basis: 100%; margin: 6px 0 0; text-align: center; }
 
