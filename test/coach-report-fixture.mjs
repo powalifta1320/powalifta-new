@@ -105,10 +105,10 @@ export function world() {
   S({ id: 'a-mei', name: 'Mei Tanaka', base: [125, 72.5, 160], trend: [2.5, 0, 2.5], total: 6, cur: 3, last: 3, prev: 3 });
   S({ id: 'a-callum', name: 'Callum Ward', base: [195, 135, 240], trend: [5, 2.5, 5], finished: true, total: 3, cur: 3, last: 3, prev: 3 });
   S({ id: 'a-hannah', name: 'Hannah Berg', noProgram: true });
-  S({ id: 'a-dev', name: 'Dev Patel', base: [170, 115, 215], trend: [2.5, 0, 5], pr: ['deadlift'], perWeek: 4, last: 4, prev: 3 });
+  S({ id: 'a-dev', name: 'Hitesh Patel', base: [170, 115, 215], trend: [2.5, 0, 5], pr: ['deadlift'], perWeek: 4, last: 4, prev: 3 });
   S({ id: 'a-sofia', name: 'Sofia Alvarez', base: [140, 82.5, 180], trend: [5, 2.5, 2.5], pr: ['bench'], perWeek: 4, last: 4, prev: 3 });
-  S({ id: 'a-ryan', name: 'Ryan O’Neill', base: [200, 140, 235], trend: [2.5, 2.5, 2.5], perWeek: 4, last: 3, prev: 3 });
-  S({ id: 'a-amara', name: 'Amara Okafor', base: [130, 80, 170], trend: [2.5, 0, 2.5], perWeek: 4, last: 4, prev: 2 });
+  S({ id: 'a-ryan', name: 'Tushar Rao', base: [200, 140, 235], trend: [2.5, 2.5, 2.5], perWeek: 4, last: 3, prev: 3 });
+  S({ id: 'a-amara', name: 'Anshul Kapoor', base: [130, 80, 170], trend: [2.5, 0, 2.5], perWeek: 4, last: 4, prev: 2 });
   S({ id: 'a-tomas', name: 'Tomas Novak', base: [175, 120, 220], trend: [0, 2.5, 0], perWeek: 4, last: 1, prev: 3 });
   S({ id: 'a-grace', name: 'Grace Liu', base: [110, 62.5, 140], trend: [0, 0, 0], history: 3, last: 3, prev: 3 });
   // Pain (who and how often, never where), meets with the class and the latest weigh-in, their words, checks.

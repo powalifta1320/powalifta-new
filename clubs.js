@@ -364,7 +364,7 @@
       ['Nina Petrova', 'female', 71.8, 150, 87.5, 185, 5, 11800, 24, 2, 4.6],
       ['Marcus Hale', 'male', 92.7, 230, 187.5, 270, 2, 9100, 10, 0, 0.4],
       ['Priya Shah', 'female', 56.9, 120, 67.5, 150, 3, 6400, 16, 2, 9.8],
-      ['Jonah Reyes', 'male', 74.3, 190, 125, 225, 4, 12300, 20, 1, 2.2],
+      ['Anshul Kapoor', 'male', 74.3, 190, 125, 225, 4, 12300, 20, 1, 2.2],
       ['Ella Nowak', 'female', 83.5, 165, 95, 195, 0, 0, 0, 0, 6.5],
       ['Kofi Mensah', 'male', 119.2, 275, 185, 300, 2, 13100, 9, 0, 0.6]
     ];
@@ -401,7 +401,7 @@
     window._demoClubPosts = [
       P(3, 'Nina Petrova', 38, { kind: 'pr', lift: 'deadlift', exercise: 'Competition Deadlift', weightKg: 175, reps: 2, rpe: 9, e1rmKg: 190.4, caption: 'Finally. Hips stayed down the whole way.' }),
       P(1, 'Arjun Mehta', 140, { kind: 'set', lift: 'bench', exercise: 'Pause Bench', weightKg: 122.5, reps: 3, rpe: 8, e1rmKg: 150.2, caption: 'Long pause, still moving.' }),
-      P(6, 'Jonah Reyes', 300, { kind: 'session', exercise: 'Squat day', setsCount: 17, tonnageKg: 9400, caption: 'Volume Thursday done. Legs gone.' }),
+      P(6, 'Anshul Kapoor', 300, { kind: 'session', exercise: 'Squat day', setsCount: 17, tonnageKg: 9400, caption: 'Volume Thursday done. Legs gone.' }),
       P(0, 'Sarah Kim', 1500, { kind: 'set', lift: 'squat', exercise: 'Competition Squat', weightKg: 130, reps: 4, rpe: 8.5, e1rmKg: 150.6, caption: '' }),
       P(8, 'Kofi Mensah', 2900, { kind: 'pr', lift: 'squat', exercise: 'Competition Squat', weightKg: 260, reps: 1, rpe: 9.5, e1rmKg: 268.7, caption: 'Comp is in 5 weeks.' })
     ];

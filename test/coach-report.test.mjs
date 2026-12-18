@@ -457,7 +457,7 @@ t('meets: the next 8 weeks, each lifter\'s latest weigh-in (2 weeks) against the
     ['Autumn Open', 5, [['Priya Shah', '62.4 kg for the 63 kg, 0.6 under', false], ['Tom Boyle', '92.1 kg for the 93 kg, 0.9 under', false]]],
     ['State Championships', 12, [['Elena Rossi', '58.4 kg for the 57 kg, 1.4 over', true]]],
     ['Autumn Classic', 33, [['Sofia Alvarez', '75.1 kg for the 76 kg, 0.9 under', false]]],
-    ['Nationals Qualifier', 47, [['Amara Okafor', '84 kg class, no weigh-in in 2 weeks', false]]]]);
+    ['Nationals Qualifier', 47, [['Anshul Kapoor', '84 kg class, no weigh-in in 2 weeks', false]]]]);
   eq([CR.classLimit('57'), CR.classLimit('57 kg'), CR.classLimit('57,5'), CR.classLimit('120+'), CR.classLimit(''), CR.classLimit('-57')], [57, 57, 57.5, null, null, null]);
   eq(CR.meetLifterText({ cls: '57 kg', limit: 57, bw: 58.4, over: 1.4 }, 'lbs').text, '128.7 lbs for the 57 kg, 3.1 over', 'in the coach\'s unit');
   eq(CR.meetLifterText({ cls: '120+', limit: null, bw: 125, over: null }, 'kg').text, '', 'no ceiling: nothing to say');
@@ -501,8 +501,8 @@ t('money: overdue and due in the next 7 days; applications waiting; seats from t
 // ---------------------------------------------------------------- 8. every lifter
 t('every lifter: one line each, in the triage order, their word on the right', () => {
   eq(sam.everyone.map(x => x.name + ':' + x.flag.word), ['Priya Shah:Pain', 'Sarah Kim:Pain', 'Elena Rossi:Meet in 12 days', 'Tom Boyle:Meet in 5 days', 'Jonah Reed:Behind', 'Nina Petrova:Behind', 'Tomas Novak:Behind',
-    'Dev Patel:PR', 'Leo Grant:PR', 'Sofia Alvarez:PR', 'Amara Okafor:On plan', 'Arjun Mehta:On plan', 'Grace Liu:On plan', 'Ines Duarte:On plan', 'Kofi Mensah:On plan', 'Marcus Doyle:On plan', 'Mei Tanaka:On plan',
-    'Ryan O’Neill:On plan', 'Callum Ward:Block done', 'Hannah Berg:No block']);
+    'Hitesh Patel:PR', 'Leo Grant:PR', 'Sofia Alvarez:PR', 'Anshul Kapoor:On plan', 'Arjun Mehta:On plan', 'Grace Liu:On plan', 'Ines Duarte:On plan', 'Kofi Mensah:On plan', 'Marcus Doyle:On plan', 'Mei Tanaka:On plan',
+    'Tushar Rao:On plan', 'Callum Ward:Block done', 'Hannah Berg:No block']);
   const x = sam.everyone[0];
   eq(CR.everyText(x, 'kg'), '3 of 3 sessions · +5 kg in 4 weeks');
   eq(CR.everyText(sam.everyone.find(y => y.name === 'Hannah Berg'), 'kg'), 'no sessions');

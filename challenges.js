@@ -756,7 +756,7 @@ var Challenges = (function () {
   function seedLifterDemo(store, h) {
     var days = h.daysAgo, me0 = h.athleteId, coachId = h.coachId;
     var from = days(16), to = days(-11);
-    var others = [['demo-a10', 'Dev Patel', 9], ['demo-a5', 'Leo Grant', 8], ['demo-a1', 'Arjun Mehta', 6], ['demo-a12', 'Sofia Alvarez', 6], ['demo-a6', 'Priya Shah', 5],
+    var others = [['demo-a10', 'Hitesh Patel', 9], ['demo-a5', 'Leo Grant', 8], ['demo-a1', 'Arjun Mehta', 6], ['demo-a12', 'Sofia Alvarez', 6], ['demo-a6', 'Priya Shah', 5],
       ['demo-a7', 'Marcus Doyle', 5], ['demo-a8', 'Elena Rossi', 4], ['demo-a2', 'Sarah Kim', 3], ['demo-a9', 'Mei Tanaka', 3], ['demo-a3', 'Tom Boyle', 2], ['demo-a4', 'Nina Petrova', 1]];
     var run = { id: 'demo-ch-run', coachId: coachId, name: challengeName('sessions', from, to), metric: 'sessions',
       memberIds: [me0].concat(others.map(function (o) { return o[0]; })), startsOn: from, endsOn: to, prize: 'Coffee on me', createdAt: from + 'T08:00:00Z', endedAt: null };

@@ -5520,7 +5520,7 @@ test('team: pushing twice with no master change writes nothing; an unlinked prog
 test('team demo: six lifters, two own edits, one with no maxes, one master edit to publish', () => {
   const daysAgo = (n) => _addDaysISO('2026-10-22', -n);
   const ids = ['demo-d1', 'demo-d5', 'demo-d9', 'demo-d10', 'demo-d11', 'demo-d12'];
-  const names = { 'demo-d1': 'Leo Grant', 'demo-d5': 'Jonah Reed', 'demo-d9': 'Kofi Mensah', 'demo-d10': 'Hannah Berg', 'demo-d11': 'Dev Patel', 'demo-d12': 'Sofia Alvarez' };
+  const names = { 'demo-d1': 'Leo Grant', 'demo-d5': 'Jonah Reed', 'demo-d9': 'Kofi Mensah', 'demo-d10': 'Hannah Berg', 'demo-d11': 'Hitesh Patel', 'demo-d12': 'Sofia Alvarez' };
   const st = Object.assign(defaultStore(), { athletes: ids.map(id => ({ id, name: names[id], coachId: 'dc' })), programs: [],
     workoutLogs: ids.filter(id => id !== 'demo-d10').flatMap(id => MAIN_LIFTS.map((L, i) => ({ athleteId: id, lift: L, e1rmComp: [180, 120, 220][i] }))) });
   seedTeamDemo(st, { coachId: 'dc', daysAgo });
@@ -5530,9 +5530,9 @@ test('team demo: six lifters, two own edits, one with no maxes, one master edit 
     Store.set(st);
     const t = st.teams[0], plan = teamPushPlan(t, teamMembersFor(t));
     eq(plan.rows.filter(r => r.action === 'update').length, 5); eq(plan.rows.filter(r => r.action === 'create').length, 1);
-    eq(plan.keepOwn.map(k => k.name).join(','), 'Kofi Mensah,Dev Patel');
+    eq(plan.keepOwn.map(k => k.name).join(','), 'Kofi Mensah,Hitesh Patel');
     eq(plan.noMax.map(k => k.name).join(','), 'Hannah Berg');
-    eq(teamPushSummary(plan), 'Publish to 6 lifters · 2 keep their own edits (Kofi, Dev) · 1 has no squat, bench or deadlift max · 1 has accessories with no weight set (Hannah)');
+    eq(teamPushSummary(plan), 'Publish to 6 lifters · 2 keep their own edits (Kofi, Hitesh) · 1 has no squat, bench or deadlift max · 1 has accessories with no weight set (Hannah)');
     const leo = plan.rows.find(r => r.athleteId === 'demo-d1');
     eq(leo.changedWeeks.join(','), '4', 'only week 4 changed');
     eq(leo.weeks[0].days[0].exercises[0].sets.every(x => x.completed), true, 'week 1 stays logged');
@@ -7138,7 +7138,7 @@ const clDesk = () => [
   clRow({ athlete: { id: 'h', name: 'Hannah Berg' }, reasons: [{ type: 'noprogram', group: 8, text: 'No program' }], status: { ago: null, program: null } }),
   clRow({ athlete: { id: 'e', name: 'Elena Rossi' }, reasons: [{ type: 'meet', group: 2, text: 'Meet in 12d' }], status: { ago: 1, program: { name: 'B' } }, meet: { days: 12, meet: { name: 'State Championships', date: '2026-11-14' } }, bw: { over: 1.4, cls: 57 } }),
   clRow({ athlete: { id: 's', name: 'Sofia Alvarez' }, status: { ago: 1, program: { name: 'B' } }, meet: { days: 34, meet: { name: 'Autumn Classic', date: '2026-12-06', attemptPlan: { v: 1, squat: [150, 157.5, 162.5] } } }, bw: { over: -0.9, cls: 76 } }),
-  clRow({ athlete: { id: 'r', name: 'Ryan O’Neill' }, status: { ago: 0, program: { name: 'B' } } })
+  clRow({ athlete: { id: 'r', name: 'Tushar Rao' }, status: { ago: 0, program: { name: 'B' } } })
 ];
 test('Lifters’ tabs: each count from the same rows, Need you is exactly the Need you lane', () => {
   const rows = clDesk(), C = CL.clTabCounts(rows);
@@ -7884,7 +7884,7 @@ group('Ask AI: the coach prompt');
   if (!P) return;
   const SECRET = { note: 'zebra-note-77', log: 'otter-log-71', msg: 'walrus-msg-73', ci: 'ibis-checkin-79', ans: 'heron-answer-83', pain: 'lynx-pain-89', fc: 'yak-video-97', coach: 'kiwi-private-61' };
   const NAMES = ['Arjun Mehta', 'Sarah Kim', 'Tom Boyle', 'Nina Petrova', 'Leo Grant', 'Priya Shah', 'Marcus Doyle', 'Elena Rossi', 'Jonah Reed', 'Mei Tanaka',
-    'Callum Ward', 'Ines Duarte', 'Kofi Mensah', 'Hannah Berg', 'Dev Patel', 'Sofia Alvarez', 'Ryan O\'Neill', 'Amara Okafor', 'Tomas Novak', 'Grace Liu',
+    'Callum Ward', 'Ines Duarte', 'Kofi Mensah', 'Hannah Berg', 'Hitesh Patel', 'Sofia Alvarez', 'Tushar Rao', 'Anshul Kapoor', 'Tomas Novak', 'Grace Liu',
     'Mateo Fernandez-Garcia', 'Aisha Rahman', 'Lukas Becker', 'Chloe Martin', 'Oskar Lindqvist'];
   const today = todayISO(), dA = n => _addDaysISO(today, -n);
   // n lifters like the demo's: six weeks of the three lifts, a 4-week block, and a mix of what a
@@ -9175,7 +9175,7 @@ test('publishing ticks the week to write off, for a lifter with nothing flagged 
     { number: 1, days: [{ name: 'Squat', exercises: [{ lift: 'squat', variant: 'Competition', sets: [PGS(180, 3, 8, true, 6.5)] }] }] },
     { number: 2, days: [{ name: 'Squat', exercises: [{ lift: 'squat', variant: 'Competition', sets: [PGS(180, 3, 8, false)] }] }] }
   ] };
-  const r = { athlete: { id: 'tw-a', name: 'Ryan O\'Neill' }, reasons: [], wins: [], status: { program: prog } };
+  const r = { athlete: { id: 'tw-a', name: 'Tushar Rao' }, reasons: [], wins: [], status: { program: prog } };
   const saved = Store.get();
   try {
     Store.set(defaultStore());
