@@ -141,14 +141,16 @@ var MeetDay = (function () {
   function attemptWarnings(o) {
     o = o || {};
     var plan = o.plan || {}, out = [], NAMES = ['Opener', 'Second', 'Third'];
-    var w = function (k) { return kgText(k); };
+    var w = function (k) { return kgText(k); }, mw = function (k) { return String(Math.round(num(k))); };
+    var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    var day = function (d) { var p = iso(d).split('-'); return p.length === 3 ? MON[Number(p[1]) - 1] + ' ' + Number(p[2]) : iso(d); };
     LIFTS.forEach(function (l) {
       var a = plan[l], max = num(o.max && o.max[l]);
       if (!Array.isArray(a)) return;
       if (max > 0 && num(a[0]) > 0 && num(a[0]) < max * WARN_OPENER - 1e-9)
-        out.push({ kind: 'light', lift: l, n: 1, text: LIFT_NAME[l] + ' opener ' + w(a[0]) + ' is ' + Math.round(num(a[0]) / max * 100) + '% of the ' + w(max) + ' max: light for an opener (88% or more is usual)' });
+        out.push({ kind: 'light', lift: l, n: 1, text: LIFT_NAME[l] + ' opener ' + w(a[0]) + ' is ' + Math.round(num(a[0]) / max * 100) + '% of the ' + mw(max) + ' max: light for an opener (88% or more is usual)' });
       if (max > 0 && num(a[2]) > max * WARN_THIRD + 1e-9)
-        out.push({ kind: 'heavy', lift: l, n: 3, text: LIFT_NAME[l] + ' third ' + w(a[2]) + ' is ' + Math.round(num(a[2]) / max * 100) + '% of the ' + w(max) + ' max: past 103%' });
+        out.push({ kind: 'heavy', lift: l, n: 3, text: LIFT_NAME[l] + ' third ' + w(a[2]) + ' is ' + Math.round(num(a[2]) / max * 100) + '% of the ' + mw(max) + ' max: past 103%' });
       var sets = (o.lifted && o.lifted[l]) || [], hit = null;
       [2, 1, 0].forEach(function (i) {
         var k = num(a[i]);
@@ -162,7 +164,7 @@ var MeetDay = (function () {
         if (by) hit = { i: i, by: by };
       });
       if (hit) out.push({ kind: 'lifted', lift: l, n: hit.i + 1, by: hit.by,
-        text: LIFT_NAME[l] + ' ' + NAMES[hit.i].toLowerCase() + ' ' + w(a[hit.i]) + (num(a[hit.i]) === hit.by.kg ? ' is a weight' : ' is under ' + w(hit.by.kg) + ',') + ' lifted for ' + hit.by.reps + ' in training' + (hit.by.date ? ' (' + iso(hit.by.date) + ')' : '') });
+        text: LIFT_NAME[l] + ' ' + NAMES[hit.i].toLowerCase() + ' ' + w(a[hit.i]) + (num(a[hit.i]) === hit.by.kg ? ' is a weight' : ' is under ' + w(hit.by.kg) + ',') + ' lifted for ' + hit.by.reps + ' in training' + (hit.by.date ? ' (' + day(hit.by.date) + ')' : '') });
     });
     var lm = o.lastMeet;
     if (lm && num(lm.total) > 0 && LIFTS.every(function (l) { return Array.isArray(plan[l]) && plan[l].some(function (k) { return num(k) > 0; }); })) {
@@ -1444,7 +1446,7 @@ var MeetDay = (function () {
           wl.appendChild(E('li', {}, x.text));
           if (x.lift && x.n) {
             var inp = grid.querySelector('input[aria-label^="' + LIFT_NAME[x.lift] + ' ' + ord(x.n) + ' "]');
-            if (inp) { inp.classList.add('is-warn'); inp.title = x.text; }
+            if (inp) { inp.classList.add('is-warn'); if (inp.parentNode) inp.parentNode.classList.add('is-warn'); inp.title = x.text; }
           }
         });
         main.appendChild(wl);

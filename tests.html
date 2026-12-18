@@ -6282,7 +6282,7 @@ test('attempt warnings: an attempt at a weight already lifted for more reps (P3 
   const lifted = { squat: [{ kg: 177.5, reps: 5, date: '2026-12-15' }, { kg: 185, reps: 2, date: '2026-12-10' }] };
   const w = MP.attemptWarnings({ plan: { squat: [177.5, 190, 200] }, lifted });
   eq(w.length, 1); eq(w[0].kind, 'lifted'); eq(w[0].n, 1);
-  assert(/opener 177\.5 is a weight lifted for 5 in training \(2026-12-15\)/.test(w[0].text), w[0].text);
+  assert(/opener 177\.5 is a weight lifted for 5 in training \(Dec 15\)/.test(w[0].text), w[0].text);
   const w2 = MP.attemptWarnings({ plan: { squat: [182.5, 190, 200] }, lifted });
   eq(w2.length, 1); assert(/opener 182\.5 is under 185, lifted for 2/.test(w2[0].text), 'under a double: ' + w2[0].text);
   eq(MP.attemptWarnings({ plan: { squat: [185, 190, 200] }, lifted }).length, 0, 'opening on a weight done for a double is fine');
