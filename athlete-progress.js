@@ -35,6 +35,20 @@
     var sex = getSexPref(), bw = latestBodyweight(user.id), u = unitLabel();
     var singles = null; try { singles = bestSinglesTotal(user.id); } catch (e) {}
     var est = 0; try { est = progCurrentAt(logs, todayISO()).total; } catch (e) {}
+    // One max per lift, with where it comes from (app.js workingMax: the block's, else the e1RM of the last 8 weeks, else
+    // the meet best): the number the program loads from, the same one the coach sees.
+    if (typeof workingMax === 'function') {
+      var me = user.id;
+      var wm = ['squat', 'bench', 'deadlift'].map(function (l) { return { l: l, w: workingMax(me, l) }; }).filter(function (x) { return x.w && x.w.kg > 0; });
+      if (wm.length) {
+        wrap.appendChild(uiLabel('Working maxes'));
+        var mt = el('table', { class: 'at-tbl ap-tbl' });
+        mt.innerHTML = '<tbody>' + wm.map(function (x) {
+          return '<tr><th scope="row" class="lift-' + x.l + '"><span class="at-lift">' + esc(LIFT_LABELS[x.l]) + '</span><small>' + esc(x.w.label || '') + (x.w.date ? ' · ' + esc(shortDate(x.w.date)) : '') + (x.w.meet ? ' · ' + esc(x.w.meet) : '') + '</small></th><td class="r"><b>' + disp(x.w.kg) + '</b><small>' + esc(u) + '</small></td></tr>';
+        }).join('') + '</tbody>';
+        wrap.appendChild(mt);
+      }
+    }
     // Score and class
     wrap.appendChild(uiLabel('Score and class'));
     var t = el('table', { class: 'at-tbl ap-tbl' });
