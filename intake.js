@@ -126,7 +126,7 @@
             var b = a.best[L[0]] || (a.best[L[0]] = { kg: null, reps: 1, when: '' });
             var row = el('div', { class: 'ik-lift' });
             row.appendChild(el('span', { class: 'ik-ln' }, el('i', { class: 'ik-dot l-' + L[0], 'aria-hidden': 'true' }), L[1]));
-            var w = input({ type: 'text', inputmode: 'decimal', placeholder: (lb() ? { squat: '315', bench: '225', deadlift: '405' } : { squat: '140', bench: '100', deadlift: '180' })[L[0]] || '', 'aria-label': L[1] + ' weight in ' + unitTag() }, fromKg(b.kg), function (v) { b.kg = toKg(v); save(); });
+            var w = input({ type: 'text', inputmode: 'decimal', placeholder: 'e.g. ' + ((lb() ? { squat: '315', bench: '225', deadlift: '405' } : { squat: '140', bench: '100', deadlift: '180' })[L[0]] || ''), 'aria-label': L[1] + ' weight in ' + unitTag() }, fromKg(b.kg), function (v) { b.kg = toKg(v); save(); });
             var r = input({ type: 'text', inputmode: 'numeric', placeholder: '1', 'aria-label': L[1] + ' reps', maxlength: '2' }, b.reps && b.kg ? b.reps : '', function (v) { b.reps = Math.max(1, parseInt(v, 10) || 1); save(); });
             row.appendChild(el('span', { class: 'ik-pair' }, w, el('span', { class: 'ik-u' }, unitTag()), el('span', { class: 'ik-x' }, '×'), r, el('span', { class: 'ik-u' }, 'reps')));
             body.appendChild(row);
@@ -136,7 +136,7 @@
         function () {
           body.appendChild(el('h4', { class: 'ik-st' }, STEPS[1]));
           body.appendChild(label('Bodyweight'));
-          body.appendChild(el('div', { class: 'ik-one' }, input({ type: 'text', inputmode: 'decimal', placeholder: lb() ? '182' : '82.5', 'aria-label': 'Bodyweight in ' + unitTag() }, fromKg(a.bodyweightKg), function (v) { a.bodyweightKg = toKg(v); save(); }), el('span', { class: 'ik-u' }, unitTag())));
+          body.appendChild(el('div', { class: 'ik-one' }, input({ type: 'text', inputmode: 'decimal', placeholder: lb() ? 'e.g. 182' : 'e.g. 82.5', 'aria-label': 'Bodyweight in ' + unitTag() }, fromKg(a.bodyweightKg), function (v) { a.bodyweightKg = toKg(v); save(); }), el('span', { class: 'ik-u' }, unitTag())));
           var sex = (u.sex === 'female' || u.sex === 'male') ? u.sex : null;
           var classes = typeof IPF_CLASSES !== 'undefined' ? (sex ? IPF_CLASSES[sex] : IPF_CLASSES.male) : [59, 66, 74, 83, 93, 105, 120];
           var cl = classes.map(function (c) { return [c + '', c + ' kg']; }).concat([[classes[classes.length - 1] + '+', classes[classes.length - 1] + '+ kg'], ['unsure', 'Not sure']]);
@@ -233,7 +233,7 @@
         }).catch(function () { btn.removeAttribute('aria-busy'); toast('Couldn\'t send it. Check your connection and try again.'); });
       };
       go(step);
-    }, { cls: 'ik-wrap' });
+    }, { cls: 'ik-wrap', onClose: typeof opts.onClose === 'function' ? opts.onClose : null });
   }
 
   // ---------- the entry points ----------
@@ -257,14 +257,20 @@
     return { label: 'Your intake', value: i && i.submittedAt ? 'Sent ' + ago(i.submittedAt) : 'To do', onClick: function () { open(); } };
   }
   // A brand-new coached lifter (nothing logged, nothing sent) sees it once after joining; the demo never pops it.
-  function maybeAutoOpen() {
+  // → true when it opens (then onClose(), if given, runs once it closes: athlete.html's first open goes on to the tour);
+  // false when it doesn't (onClose is not called).
+  function maybeAutoOpen(onClose) {
     var u = me();
-    if (!u || !u.coachId || sent() || window._demoMode) return;
-    if (ls('seen')) return;
+    if (!u || !u.coachId || sent() || window._demoMode) return false;
+    if (ls('seen')) return false;
     var logs = (Store.get().workoutLogs || []).filter(function (l) { return l.athleteId === u.id; });
-    if (logs.length > 3) return;
+    if (logs.length > 3) return false;
     ls('seen', String(Date.now()));
-    setTimeout(function () { if (!document.querySelector('.ui-sheet-veil')) open(); }, 900);
+    setTimeout(function () {
+      if (!document.querySelector('.ui-sheet-veil')) open({ onClose: onClose });
+      else if (typeof onClose === 'function') onClose();
+    }, 900);
+    return true;
   }
 
   window.IntakeUI = { open: open, row: row, youRow: youRow, maybeAutoOpen: maybeAutoOpen, _tidy: tidy, _blank: blank };

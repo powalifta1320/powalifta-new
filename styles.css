@@ -1280,7 +1280,8 @@ body:has(.demo-banner) { padding-bottom: 96px; }
 @media (max-width: 600px) {
   .demo-banner { bottom: calc(10px + env(safe-area-inset-bottom)); gap: 10px; padding: 6px 8px 6px 14px; width: max-content; max-width: calc(100vw - 24px); }
   .demo-banner-text { display: none; }
-  .demo-banner-short { display: inline; }
+  /* Without the Tour button (fresh=1) the line ran 20 px past a 390 px screen and cut the ×: it may take two lines. */
+  .demo-banner-short { display: inline; min-width: 0; white-space: normal; line-height: 1.25; }
   body:has(.demo-banner) { padding-bottom: 76px; }
 }
 
@@ -3733,6 +3734,9 @@ footer .footer-base {
   margin-left: auto;
   background: var(--red); box-shadow: 0 0 8px var(--red-glow);
 }
+
+/* The same dot on the app's bottom bar (phone browser and iPhone app): at the icon's top-right corner. */
+html.native .bottom-tab > .tab-dot { position: absolute; top: 6px; left: calc(50% + 7px); margin: 0; pointer-events: none; box-shadow: 0 0 0 2px var(--bg, #0b0b0c); }
 
 /* "Make weight" readout under the DOTS hero (athlete score card) */
 .wc-line {
@@ -7043,9 +7047,9 @@ html.native .pricing-copy { display: none !important; }
    html.apple-shop once the App Store has priced at least one, and only then the
    pane can show (with Apple's prices only; no web price or checkout). */
 /* P3-11: only the tab hides; the pane, if anything routes there, shows where programs come from in the app (never a
-   black page), its shop header and search hidden. A phone-width ?demo=1 (web-demo) is the website: the shop shows. */
-html.native:not(.apple-shop):not(.web-demo) #tab-marketplace { display: none !important; }
-html.native:not(.apple-shop):not(.web-demo) #pane-marketplace > :not(#marketplaceArea):not(.pane-back) { display: none !important; }
+   black page), its shop header and search hidden. A phone-width ?demo=1 (web-demo) and a phone browser (web-app) are the website: the shop shows. */
+html.native:not(.apple-shop):not(.web-demo):not(.web-app) #tab-marketplace { display: none !important; }
+html.native:not(.apple-shop):not(.web-demo):not(.web-app) #pane-marketplace > :not(#marketplaceArea):not(.pane-back) { display: none !important; }
 .mp-apple-restore { display: flex; justify-content: center; margin: 20px 0 8px; }
 .mp-apple-fine { flex-basis: 100%; margin: 6px 0 0; text-align: center; }
 
@@ -13131,6 +13135,8 @@ button.sa-btn {
 .ui-sheet .ik-in { display: block; width: 100%; height: 48px; margin: 0; padding: 0 14px; border: 0; border-radius: 12px; background: var(--fill-2); box-shadow: none; color: var(--text); font: 500 16px/1.3 var(--font-body, inherit); font-variant-numeric: tabular-nums; outline: none; transition: background-color 150ms ease-out, box-shadow 150ms ease-out; }
 .ui-sheet .ik-in:focus { background: var(--fill-3); box-shadow: 0 0 0 2px color-mix(in srgb, var(--text) 45%, transparent); }
 .ui-sheet .ik-in::placeholder { color: var(--text-3); opacity: 0.8; }
+/* The intake's number fields: their examples ("e.g. 140") read as hints, never as values already filled in. */
+.ui-sheet .ik-pair .ik-in::placeholder, .ui-sheet .ik-one .ik-in::placeholder { font-size: 14px; font-weight: 400; opacity: 0.55; }
 .ui-sheet textarea.ik-ta { height: auto; min-height: 88px; padding: 12px 14px; line-height: 1.45; resize: none; margin-top: 8px; }
 .ik-lift { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
 .ik-lift:first-of-type { border-top: 0; }
@@ -13824,6 +13830,11 @@ html[data-theme="light"] body .dr-ghost.dr-ghost { background: #fff; box-shadow:
 .dir-switch-say { color: var(--text-2); font-size: 14px; line-height: 1.4; }
 .dir-switch { flex: none; }
 
+/* A read that failed (app.js uiLoadFailed): "Couldn't load … · Try again", quiet, never an empty state. */
+.ui-load-failed { padding: 18px 16px; border: 1px solid var(--line, rgba(255, 255, 255, 0.08)); border-radius: 14px; text-align: center; }
+.ui-load-failed-title { margin: 0; font-weight: 700; color: var(--text); }
+.ui-load-failed-text { margin: 4px 0 0; font-size: 14px; line-height: 1.4; color: var(--text-2, var(--text-3)); }
+.ui-load-failed-btn { margin-top: 12px; min-height: 40px; touch-action: manipulation; }
 /* P3-15: each lift's rep count sits under its weight, small (the weight is the field; the reps qualify it). */
 .setup-lift-item { display: grid; gap: 4px; }
 .setup-lifts:has(> .setup-lift-item) { gap: 16px; }

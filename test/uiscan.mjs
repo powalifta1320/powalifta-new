@@ -78,6 +78,21 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'a-settings-web-1024' + suf, page: SO, mode: 'web', w: 1024, h: 700, theme, eval: tab('settings') },
   { name: 'a-settings-web-pinned' + suf, page: A, mode: 'web', w: 1280, h: 720, theme, eval: "LifterSide.pin(true); " + tab('settings') },
   { name: 'a-you-web' + suf, page: A, mode: 'web', w: 1440, h: 775, theme, eval: tab('you') });
+// DAY ONE (phase 2, 18 Dec): athlete.html?demo=1&fresh=1, a lifter who just joined Sam by his invite (no program,
+// nothing logged, the intake to fill, in no club), and &solo=1&fresh=1 on their own: every place on a phone and the
+// laptop's Home, dark and light. No first-run screen may be an empty black page.
+const AF = 'athlete.html?demo=1&fresh=1', SF = 'athlete.html?demo=1&solo=1&fresh=1';
+for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
+  for (const t of ['today', 'progress', 'club', 'coach', 'you', 'program', 'bodyweight']) screens.push({ name: 'a-fresh-' + t + suf, page: AF, theme, eval: t === 'today' ? null : tab(t) });
+  for (const t of ['today', 'program', 'progress', 'coach']) screens.push({ name: 'a-fresh-solo-' + t + suf, page: SF, theme, eval: t === 'today' ? null : tab(t) });
+  screens.push(
+    { name: 'a-fresh-intake' + suf, page: AF, theme, eval: "IntakeUI.open(); true" },
+    { name: 'a-fresh-web-m' + suf, page: AF, mode: 'web', w: 390, h: 844, theme },
+    { name: 'a-fresh-home-web' + suf, page: AF, mode: 'web', w: 1440, h: 775, theme },
+    { name: 'a-fresh-home-web-1100' + suf, page: AF, mode: 'web', w: 1100, h: 700, theme },
+    { name: 'a-fresh-program-web' + suf, page: AF, mode: 'web', w: 1440, h: 775, theme, eval: tab('program') },
+    { name: 'a-fresh-solo-home-web' + suf, page: SF, mode: 'web', w: 1440, h: 775, theme });
+}
 // The demo's guided tour as a first visitor meets it (it opens about a second after load).
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'a-demo-tour' + suf, page: 'athlete.html?demo=1', theme, tour: true, eval: "new Promise(r => setTimeout(() => r(true), 1600))" },

@@ -28,6 +28,8 @@ html.native #pane-home { display: none !important; }
   #homeArea .lh-title { margin: 0; font-family: var(--font-body); font-size: 20px; font-weight: 750; line-height: 1.3; letter-spacing: -0.01em; color: var(--text); overflow-wrap: anywhere; }
   #homeArea .lh-k { display: block; font-size: 13px; font-weight: 600; line-height: 1.35; color: var(--text-2); }
   #homeArea .lh-quiet { margin: 8px 0 0; font-size: 15px; line-height: 1.45; color: var(--text-2); }
+  #homeArea .lh-retry { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--text); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  #homeArea .lh-retry:disabled { color: var(--text-3); text-decoration: none; cursor: default; }
   #homeArea .lh-foot { margin-top: auto; padding-top: 6px; }
   #homeArea .lh-btn { flex: none; min-height: 40px; padding: 0 16px; font-size: 14px; font-weight: 650; white-space: nowrap; }
   #homeArea .lh-btn-sm { min-height: 36px; padding: 0 14px; }

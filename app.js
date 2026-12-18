@@ -844,6 +844,17 @@ function _buildDemoData() {
     referralCode: 'DEMO42', referredByCode: null
   };
   const coaches = [{ id: DC, name: 'Sam Ellis', email: 'coach@powalifta.com', bio: 'Classic powerlifting coach in Leeds. Strength blocks, meet prep and first meets, every block written for the lifter in front of me. I read every session and answer within a day.', avatarUrl: null, countryCode: null, directoryListed: true, createdAt: Date.now() }];   // D30: listed (a bio, and the switch on)
+  // ?demo=1&fresh=1: day one of a lifter who just joined Sam by his invite (coach.html has the same for a new coach):
+  // no program yet, nothing logged, no messages, the intake still to fill, in nobody's club. &solo=1&fresh=1 is the
+  // same lifter on their own (no coach). What a real account has on its first open, and nothing else.
+  if (/[?&]fresh=1/.test(location.search)) {
+    Object.assign(user, { name: 'Jordan Reid', instagram: null, tiktok: null });
+    const ciQsFresh = SOLO ? [] : CHECKIN_STARTERS.map((q, i) => Object.assign({ id: 'demo-ciq-' + i, coachId: DC, athleteIds: null, position: i, active: true, createdAt: daysAgo(30) + 'T12:00:00Z' }, q, { choices: q.choices || null }));
+    return { user, store: { checkinQuestions: ciQsFresh, checkinAnswers: [], intakes: [], clientBilling: [], clientPayments: [], scheduleRequests: [],
+      coaches: SOLO ? [] : coaches, athletes: [], invites: [], programs: [], programTemplates: [], programBlocks: [],
+      workoutLogs: [], bodyweight: [], restDays: [], meets: [], sessionNotes: [], goals: [], checkins: [], messages: [], healthDaily: [], nutritionDaily: [],
+      messageReactions: [], marketplacePrograms: [], mySales: [], myPurchases: [], painReports: [], coachBrand: null } };
+  }
 
   // --- 16 weeks of logged history: Mon=squat, Wed=bench, Fri=deadlift ---
   const workoutLogs = [];
@@ -6712,8 +6723,13 @@ async function renderEmailPrefs(container) {
 
   container.innerHTML = '<p class="dim text-sm mb-8">Email</p><p class="dim text-xs">Loading…</p>';
   let prefs;
-  try { prefs = await DB.getEmailPrefs(u.id); }
-  catch (e) { prefs = { weeklyDigest: true, productEmails: false }; }
+  try { prefs = await DB.getEmailPrefs(u.id, { strict: true }); }
+  catch (e) {
+    // Never switches painted from the defaults: say the read failed, and offer it again (as renderNotifPrefs does).
+    container.innerHTML = '<p class="dim text-sm mb-8">Email</p>';
+    container.appendChild(uiLoadFailed('Couldn\'t load your email choices', 'Check your connection, then try again.', () => renderEmailPrefs(container)));
+    return;
+  }
   if (RS) RS.setSchedule(prefs);
   container.innerHTML = paint(prefs, false);
   wireExample(); wireSchedule(false);
@@ -6777,9 +6793,11 @@ async function renderNotifPrefs(container) {
   }
 
   container.innerHTML = '<p class="dim text-sm mb-8">Push notifications</p><p class="dim text-xs">Loading…</p>';
-  let prefs;
-  try { prefs = await DB.getEmailPrefs(u.id); }
-  catch (e) { prefs = { pushMessages: true, pushFormChecks: true, pushProgram: true, pushAlerts: true }; }
+  // A failed read shows no switches at all (it used to paint every one on from the defaults): "Couldn't load your
+  // choices · Try again", and nothing can be flipped until they are in. The device row is this device's own, so it stays.
+  let prefs = null;
+  try { prefs = await DB.getEmailPrefs(u.id, { strict: true }); }
+  catch (e) { prefs = null; }
 
   let perm = supported ? PowaPush.permission() : 'unsupported';
   let on = false;
@@ -6802,8 +6820,9 @@ async function renderNotifPrefs(container) {
     container.innerHTML =
       '<p class="dim text-sm mb-8">Push notifications</p>' +
       deviceHtml() +
-      (coachLinked ? '<p class="dim text-xs mt-8 mb-8" style="line-height:1.5">Choose what gets pushed. Applies to every device where alerts are on.</p>' : '') +
-      catRows(prefs);
+      (prefs && coachLinked ? '<p class="dim text-xs mt-8 mb-8" style="line-height:1.5">Choose what gets pushed. Applies to every device where alerts are on.</p>' : '') +
+      (prefs || !coachLinked ? catRows(prefs || {}) : '');
+    if (!prefs && coachLinked) container.appendChild(uiLoadFailed('Couldn\'t load your notification choices', 'Check your connection, then try again.', () => renderNotifPrefs(container)));
 
     const dbtn = document.getElementById('npDeviceBtn');
     if (dbtn) dbtn.addEventListener('click', async () => {
@@ -7556,7 +7575,11 @@ async function renderMessageThread(container, opts) {
   }
 
   let lastItems = [];
+  // False while a real thread's first read has failed: then nothing repaints the list over "Couldn't load" (a live
+  // message, a send, a read receipt); reloadThread (Try again) brings them all in.
+  let threadLoaded = true, reloadThread = null;
   function paint(items, keepScroll) {
+    if (!threadLoaded) return;
     lastItems = items;
     const prevTop = list.scrollTop;
     list.innerHTML = '';
@@ -7691,11 +7714,13 @@ async function renderMessageThread(container, opts) {
     // Clear unread on open (in-memory only — nothing persists in demo).
     if (markRead) markNow();
   } else {
-    // A failed read (or one still out after 15 s) says so with Try again: never an empty thread that reads
-    // as "nobody wrote", never "Loading messages…" for good. Until a read lands, a message heard live
-    // reads the thread again instead of painting a thread of one.
-    let loaded = false, loading = null;
-    const loadThread = () => {
+    // A failed read (or one still out after 15 s) says so with Try again: never an empty thread that reads as "nobody
+    // wrote", never "Loading messages…" for good. Until a read lands nothing repaints over it (paint checks
+    // threadLoaded): a message heard live reads the thread again instead of painting a thread of one, and anything
+    // heard or sent meanwhile joins the thread when the read lands (deduped by id).
+    threadLoaded = false;
+    let loading = null;
+    const loadThread = reloadThread = () => {
       if (loading) return loading;
       const tok = loading = (async () => {
         let timer;
@@ -7705,8 +7730,11 @@ async function renderMessageThread(container, opts) {
             (voice ? PowaVoice.pending(coachId, athleteId).catch(() => []) : [])]);
           const late = new Promise((_, no) => { timer = setTimeout(() => no(new Error('messages read timed out')), 15000); });
           const [msgs, nts, rx, pv] = await Promise.race([read, late]);
-          messages = msgs; notes = nts; pendingVoice = pv || [];
-          loaded = true;
+          const seen = new Set(msgs.map(m => m.id));
+          messages = msgs.concat(messages.filter(m => !seen.has(m.id)))
+            .sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+          notes = nts; pendingVoice = pv || [];
+          threadLoaded = true;
           pendingVoice.forEach(p => PowaVoice.rememberLocal(p.id, p.blob));
           if (pendingVoice.length && navigator.onLine) PowaVoice.flush();
           (rx || []).forEach(putReaction);
@@ -7715,15 +7743,13 @@ async function renderMessageThread(container, opts) {
           if (markRead) markNow();
         } catch (e) {
           console.warn('renderMessageThread load', e);
-          if (loaded) return;
+          if (threadLoaded) return;
           list.innerHTML = '';
-          const box = el('div', { class: 'msg-empty msg-load-failed dim text-sm', role: 'status' }, "Couldn't load messages. ");
-          box.appendChild(el('button', { type: 'button', class: 'msg-retry', onclick: () => {
+          list.appendChild(uiLoadFailed('Couldn\'t load your messages', 'Check your connection. Nothing you sent is lost.', () => {
             list.innerHTML = '';
             list.appendChild(el('div', { class: 'msg-loading dim text-sm' }, 'Loading messages…'));
-            loadThread();
-          } }, 'Try again'));
-          list.appendChild(box);
+            return loadThread();
+          }));
         } finally { clearTimeout(timer); if (loading === tok) loading = null; }
       })();
       return tok;
@@ -7736,7 +7762,7 @@ async function renderMessageThread(container, opts) {
     const insertCleanup = (typeof DB.subscribeMessages === 'function')
       ? DB.subscribeMessages({ column: 'athlete_id', value: athleteId }, (m) => {
           if (!m || m.coachId !== coachId || m.athleteId !== athleteId) return;
-          if (!loaded) { loadThread(); return; }
+          if (!threadLoaded) { if (!messages.some(x => x.id === m.id)) messages.push(m); loadThread(); return; }
           if (messages.some(x => x.id === m.id)) return;
           messages.push(m);
           paint(buildTimeline(messages, notes));
@@ -7815,6 +7841,7 @@ async function renderMessageThread(container, opts) {
       }
       if (msg) {
         messages.push(msg); paint(buildTimeline(messages, notes));
+        if (!threadLoaded && reloadThread) reloadThread();   // sent, so the line is back: read the thread again
         if (opts && typeof opts.onSent === 'function') { try { opts.onSent(msg); } catch (e) {} }
       }
       ta.value = '';
@@ -14980,6 +15007,26 @@ function uiStats(items) {
   return s;
 }
 
+// A read that failed, said as one: "Couldn't load your messages" + why + Try again (never "nothing here", which a
+// lifter waiting on a reply reads as lost). onRetry may return a promise; the button reads "Trying…" until it settles.
+function uiLoadFailed(title, text, onRetry) {
+  const box = el('div', { class: 'ui-load-failed', role: 'status' });
+  box.appendChild(el('p', { class: 'ui-load-failed-title' }, title));
+  if (text) box.appendChild(el('p', { class: 'ui-load-failed-text' }, text));
+  if (onRetry) {
+    const b = el('button', { class: 'btn btn-ghost btn-sm ui-load-failed-btn', type: 'button' }, 'Try again');
+    b.addEventListener('click', async () => {
+      if (b.disabled) return;
+      b.disabled = true; b.textContent = 'Trying…';
+      try { await onRetry(); } catch (e) {}
+      if (b.isConnected) { b.disabled = false; b.textContent = 'Try again'; }
+    });
+    box.appendChild(b);
+  }
+  return box;
+}
+window.uiLoadFailed = uiLoadFailed;
+
 // opts: { icon (svg), title, text, primary: {label, onClick}, secondary: {label, onClick} }
 function uiEmpty(opts) {
   const e = el('div', { class: 'ui-empty' });
@@ -16976,12 +17023,17 @@ function buildCutSection(athleteId, opts) {
     rows.push(uiRow({ lead: el('span', { class: 'ui-dot cut-dot ' + ({ good: 'ok', amber: 'warn', off: 'bad' }[cut.tone] || 'ok') }), title: txt.title, sub: txt.sub,
       subTone: cut.tone === 'off' ? 'alert' : null, chevron: !!opts.onEdit, onClick: opts.onEdit || null }));
   }
+  // Food comes from Apple Health, which only the iPhone app reads: the lifter's own card on the website says where it
+  // comes from rather than "nothing" (html.native without web-app / web-demo is the real app).
+  const hc = document.documentElement.classList;
+  const noFood = opts.mine && !(hc.contains('native') && !hc.contains('web-app') && !hc.contains('web-demo'))
+    ? 'Food comes from Apple Health in the iPhone app' : 'Nothing in Apple Health this week';
   const foodRow = (label, avg, target, unit) => {
     if (!(target > 0) && avg == null) return;
     const logged = food ? food.logged : 0;
     const title = avg != null ? label + ' · ' + avg.toLocaleString() + (unit ? ' ' + unit : '') + ' a day' : label + ' · not logged';
     const sub = [target > 0 ? 'Target ' + Number(target).toLocaleString() + (unit ? ' ' + unit : '') : '',
-      avg != null ? logged + ' of 7 days logged' : 'Nothing in Apple Health this week'].filter(Boolean).join(' · ');
+      avg != null ? logged + ' of 7 days logged' : noFood].filter(Boolean).join(' · ');
     rows.push(uiRow({ title, sub, chevron: !!opts.onEdit, onClick: opts.onEdit || null }));
   };
   foodRow('Calories', food ? food.kcalAvg : null, Number(g.kcalTarget) || 0, 'kcal');

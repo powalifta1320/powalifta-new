@@ -6,12 +6,15 @@
 <script>/* A coach invite, club or referral code in the address never travels on as the next page's referrer, which Plausible reads (sweep 2026-10-28 #13). Before anything here can navigate. */(function(){try{if(/[?&](code|club|ref)=/.test(location.search)){var m=document.createElement('meta');m.name='referrer';m.content='strict-origin';document.head.appendChild(m);}}catch(e){}})();</script>
 <!-- Native shell detect — runs before app scripts so html.native + viewport-fit=cover are
      set on the first frame (env(safe-area-*) resolves immediately, no nav-under-island
-     flash). native-bridge.js re-applies later (idempotent). No-op on the web. -->
-<script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}else if(/[?&]demo=1/.test(location.search)&&window.matchMedia&&matchMedia('(max-width: 700px)').matches){document.documentElement.classList.add('native','web-demo');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();</script>
+     flash). native-bridge.js re-applies later (idempotent). On a phone browser (700 px or less) every lifter,
+     demo or signed in, gets the app's layout too: html.native.web-app (the demo adds web-demo). web-app is never
+     the iPhone app: purchase and Apple-only code asks _inRealApp(). As coach.html: a page that already has
+     html.native here (a test harness standing in for the app) keeps it as the app, with no web-app. -->
+<script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}else if(window.matchMedia&&matchMedia('(max-width: 700px)').matches){var h=document.documentElement,pre=h.classList.contains('native');if(!pre)h.classList.add('native','web-app');if(/[?&]demo=1/.test(location.search))h.classList.add('native','web-demo');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();</script>
 <title>Athlete Dashboard · POWALIFTA</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0b0b0c">
-<script>(function(){try{var k='powa-theme';var s=localStorage.getItem(k);var t=(s==='light'||s==='dark')?s:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.setAttribute('data-theme',t);if(t==='light'){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#ffffff');}}catch(e){}})();</script>
+<script>(function(){try{var k='powa-theme';var s=localStorage.getItem(k);var t=(s==='light'||s==='dark')?s:document.documentElement.classList.contains('native')?'dark':(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.setAttribute('data-theme',t);if(t==='light'){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#ffffff');}}catch(e){}})();</script>
 <link rel="icon" href="/favicon.ico" sizes="32x32">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -429,11 +432,14 @@ const _readyLoad = {};   // readiness: today's lighter loads per set (see smartF
 let _coachThreadHost = null;
 let _coachMsgCleanup = null;
 function setCoachTabDot(on) {
-  const tab = document.getElementById('tab-coach');
-  if (!tab) return;
-  let dot = tab.querySelector('.tab-dot');
-  if (on) { if (!dot) tab.appendChild(el('span', { class: 'tab-dot', 'aria-label': 'New message' })); }
-  else if (dot) dot.remove();
+  // The sidebar's tab (laptop, the website's tab strip) and the bottom bar's button (the app's layout: phone browser and
+  // iPhone app), which is a separate button the dot never reached before.
+  [document.getElementById('tab-coach'), document.querySelector('#bottomTabs .bottom-tab[data-src="coach"]')].forEach(tab => {
+    if (!tab) return;
+    const dot = tab.querySelector('.tab-dot');
+    if (on) { if (!dot) tab.appendChild(el('span', { class: 'tab-dot', 'aria-label': 'New message from your coach' })); }
+    else if (dot) dot.remove();
+  });
 }
 function subscribeCoachMessages() {
   if (window._demoMode || !user || !user.coachId || _coachMsgCleanup || typeof DB.subscribeMessages !== 'function') return;
@@ -444,6 +450,29 @@ function subscribeCoachMessages() {
     // When the Coach tab IS active its mounted thread appends + marks read itself.
   });
 }
+// The Coach tab's dot for what the coach wrote while the app was closed (the live channel above only hears what
+// arrives while the page is open): counted from messages.read_at at boot and whenever the page comes back. The demo
+// counts its own Store the same way. A failed read changes nothing (the dot stays as it was).
+async function countCoachUnread() {
+  if (!user || !user.coachId) return;
+  const coachTab = document.getElementById('tab-coach');
+  if (coachTab && coachTab.classList.contains('active')) return;   // the open thread marks them read itself
+  let list;
+  if (window._demoMode) list = Store.get().messages || [];
+  else {
+    if (typeof DB === 'undefined' || typeof DB.listUnreadForUser !== 'function') return;
+    try { list = await DB.listUnreadForUser(user.id); } catch (e) { return; }
+  }
+  const n = (list || []).filter(m => m && m.coachId === user.coachId && m.athleteId === user.id && m.senderId && m.senderId !== user.id && !m.readAt).length;
+  const tab = document.getElementById('tab-coach');
+  if (n && !(tab && tab.classList.contains('active'))) setCoachTabDot(true);
+}
+let _unreadSeenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || Date.now() - _unreadSeenAt < 60000) return;
+  _unreadSeenAt = Date.now();
+  countCoachUnread();
+});
 
 // REV-S01 (review 10 Dec): when a coach's program took the lifter's slot, their own program went to their past blocks
 // (theirs only). On the next open they are told, once: "Your coach Nina sent you a program. Your own program 'Base' is
@@ -785,8 +814,8 @@ bootstrap('athlete', () => {
   initModalA11y();
   wireNotifToggle();
   subscribeCoachMessages();
-  tellMovedPrograms();
-  tellInvitePrograms();
+  countCoachUnread();
+  // tellMovedPrograms / tellInvitePrograms: with the tour and the intake below (DAY ONE), so a first open shows one at a time.
 
   // When the user switches the program day dropdown:
   //   1) If the day is explicitly pinned to a date → jump to that date.
@@ -920,19 +949,8 @@ bootstrap('athlete', () => {
   // LIFTER-29: the tour lives on this device only; an account that has already logged sets has been shown around
   // (on another phone, or before the browser was cleared), so it doesn't get the first-run tour again.
   if (!isTourDone('athlete') && !window._demoMode && (Store.get().workoutLogs || []).some(l => l.athleteId === user.id)) markTourDone('athlete');
-  if (!isTourDone('athlete') && !window._demoMode) {
-    setTimeout(maybeStartAthleteTour, 700);
-    // LIFTER-30: a new coached lifter's intake opens once the tour is over, not on a later visit.
-    if (window.IntakeUI) window.addEventListener('powa-tour-end', function once(e) {
-      if (e.detail !== 'athlete') return;
-      window.removeEventListener('powa-tour-end', once);
-      setTimeout(() => { try { IntakeUI.maybeAutoOpen(); } catch (x) {} }, 400);
-    });
-  }
-  // A brand-new coached lifter: the intake once, so the coach can write the first block (intake.js).
-  else if (window.IntakeUI) IntakeUI.maybeAutoOpen();
   // MORNING CHECK (daily-check.js): once a day on a phone, the weigh-in then how you feel, through the same saves as Train.
-  if (window.PowaDaily) PowaDaily.start({
+  const _dailyHooks = {
     saveWeighIn: (kg) => saveBodyweightEntry(todayISO(), kg),
     answerReadiness: (k) => {
       setReadiness(todayISO(), k);
@@ -943,7 +961,30 @@ bootstrap('athlete', () => {
         else toast('Today starts 5% lighter. The next set still follows how you feel');
       }
     }
-  });
+  };
+  const startDaily = () => { if (window.PowaDaily) PowaDaily.start(_dailyHooks); };
+  // The program toasts: a coach's program that took this lifter's slot, or one written before they joined.
+  const tellPrograms = () => { tellMovedPrograms(); tellInvitePrograms(); };
+  // DAY ONE (phase 2): a first open shows one thing at a time, in this order: the intake (what the coach needs to write
+  // the first block), then the tour, then the program toasts and the morning check. They used to land together: the
+  // tour, the intake over it, two toasts and the morning weigh-in in the first few seconds.
+  if (!isTourDone('athlete') && !window._demoMode) {
+    let toured = false;
+    const tour = () => { if (toured) return; toured = true; setTimeout(maybeStartAthleteTour, 500); };
+    window.addEventListener('powa-tour-end', function once(e) {
+      if (e.detail !== 'athlete') return;
+      window.removeEventListener('powa-tour-end', once);
+      setTimeout(() => { tellPrograms(); startDaily(); }, 600);
+    });
+    // A new coached lifter's intake first (intake.js: once, never in the demo); the tour when it closes, or now.
+    const intakeFirst = window.IntakeUI ? IntakeUI.maybeAutoOpen(tour) : false;
+    if (!intakeFirst) tour();
+  } else {
+    // A brand-new coached lifter: the intake once, so the coach can write the first block (intake.js).
+    if (window.IntakeUI) IntakeUI.maybeAutoOpen();
+    tellPrograms();
+    startDaily();
+  }
 });
 
 // =========================================================
@@ -2696,13 +2737,15 @@ function coachVoiceRow() {
 // Heart data only from a Watch (via Apple Health); the demo plays a lifter who has one. No data, no
 // UI. Food comes from Apple Health too; the targets live on goals (or this device until the
 // migration runs).
+// The demo plays that lifter only where a real one could be: in the iPhone app (_inRealApp). On the website (laptop or
+// phone browser) a real lifter never has heart or food data, so the web demo shows none either.
 function myReadiness() {
-  if (window._demoMode) { const rows = (Store.get().healthDaily || []).filter(r => r.athleteId === user.id); return rows.length ? readinessFrom(rows) : null; }
+  if (window._demoMode) { if (!_inRealApp()) return null; const rows = (Store.get().healthDaily || []).filter(r => r.athleteId === user.id); return rows.length ? readinessFrom(rows) : null; }
   return window.PowaHealthJS ? PowaHealthJS.cachedReadiness() : null;
 }
 window.myReadiness = myReadiness;
 function myFoodRows() {
-  if (window._demoMode) return (Store.get().nutritionDaily || []).filter(r => r.athleteId === user.id);
+  if (window._demoMode) return _inRealApp() ? (Store.get().nutritionDaily || []).filter(r => r.athleteId === user.id) : [];
   const f = window.PowaHealthJS ? PowaHealthJS.cachedNutrition() : null;
   return f && f.days ? f.days : [];
 }
@@ -5534,6 +5577,7 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
         exerciseName: e.exerciseName || '', weight: sset.weight, reps: sset.reps, rpe: rated ? actualRpe : 0,
         e1rm, e1rmComp, date: sessionDate, note: sset.note || ''
       };
+      e1rmOfLog(newLogObj);   // the estimate a reload gives it (db.js mapDbLog: to 0.1 kg), so the total never ticks by 1 kg on reload
       // Not rated yet: the NOW card asks how hard it was, right after (cardio has no RPE to ask for).
       _askRpe = rated || e.lift === 'cardio' ? null : { exId: exerciseId, si: setIndex, weekId: cur.week.id, dayId: day.id, logId: newLogId };
       s.workoutLogs.push(newLogObj);
@@ -8028,7 +8072,7 @@ function renderAthleteYou() {
   const streak = weekGoalStatusNow().streak;
   const club = window.PowaClubs && PowaClubs.cachedName ? PowaClubs.cachedName() : null;
   const selfCoached = !user.coachId;
-  const inShell = document.documentElement.classList.contains('native');
+  const inShell = _inRealApp();   // the iPhone app only: a phone browser (web-app) still buys on the web
   const go = (tab) => () => { const t = document.getElementById('tab-' + tab); if (t) t.click(); };
 
   renderYouHub(area, {
@@ -10475,7 +10519,7 @@ window.installClaimedProgram = startOwnedProgram;
 // After a purchase: "You own it", once per sale, on the web only (the app shows what you own in My programs, with
 // no purchase moment; Apple 3.1.1). Only a sale from the last 7 days greets (an old one is simply in My programs).
 async function renderGlobalClaimBanner() {
-  if (document.documentElement.classList.contains('native')) return;
+  if (_inRealApp()) return;
   const s = _ownedSales()[0];
   if (!s || (s.createdAt && Date.now() - Date.parse(s.createdAt) > 7 * 86400000)) return;
   const key = 'powa-owned-seen-' + s.id;
@@ -10544,7 +10588,7 @@ function _moreProgramsList() {
 async function renderLibrary() {
   const area = document.getElementById('libraryArea');
   if (!area) return;
-  const inShell = document.documentElement.classList.contains('native');
+  const inShell = _inRealApp();   // the iPhone app only: a phone browser (web-app) still buys on the web
   const owned = _ownedSales();
   const waiting = _pendingCards();
   if (!owned.length && waiting) { area.innerHTML = ''; area.appendChild(waiting); return; }
@@ -10596,8 +10640,9 @@ async function renderLibrary() {
 window.renderLibrary = renderLibrary;
 
 // ---- The iPhone app's shop (apple-programs.js): on only when a listing has an App Store product Apple priced ----
-// The real iPhone app: html.native without web-demo (a phone-width ?demo=1 on the website borrows the app's layout).
-function _inRealApp() { const c = document.documentElement.classList; return c.contains('native') && !c.contains('web-demo'); }
+// The real iPhone app: html.native without web-app (a phone browser borrows the app's layout: html.native.web-app,
+// demo or signed in; web-demo is the demo's extra mark).
+function _inRealApp() { const c = document.documentElement.classList; return c.contains('native') && !c.contains('web-app') && !c.contains('web-demo'); }
 function _appleShopOn() { return !!(window.ApplePrograms && ApplePrograms.on && _inRealApp()); }
 // Apple asks every app that sells one-off purchases for a way to restore them: a quiet line under the list.
 function _appleRestoreEl() {
@@ -10621,7 +10666,7 @@ window._appleShopChanged = _appleShopChanged;
 // Adds a small numeric badge to the Library tab so unclaimed purchases are visible
 function updateLibraryBadge() {
   const tab = document.getElementById('tab-library');
-  if (!tab || document.documentElement.classList.contains('native')) return;
+  if (!tab || _inRealApp()) return;
   const n = _ownedSales().length;
   if (!n || tab.querySelector('.lib-badge')) return;
   const badge = document.createElement('span');
@@ -10712,7 +10757,7 @@ function renderMarketplaceList() {
   const cat = document.getElementById('mpCategory')?.value || '';
   const purchased = new Set(_ownedSales().map(p => p.marketplaceProgramId));
 
-  const inShell = document.documentElement.classList.contains('native');
+  const inShell = _inRealApp();   // the iPhone app only: a phone browser (web-app) still buys on the web
   const inApp = _inRealApp();
   let all = (_marketplaceCache || []).filter(p => p.status === 'published');
   // The iPhone app shows only the listings sold there with Apple in-app purchase, at the App Store's price.
@@ -10887,7 +10932,7 @@ function openMarketplaceDetail(programId) {
     actions.appendChild(buyBtn);
   } else if (!p.lsCheckoutUrl) {
     actions.appendChild(el('div', { class: 'dim' }, 'Not on sale right now. Check back soon.'));
-  } else if (!document.documentElement.classList.contains('native')) {
+  } else if (!_inRealApp()) {
     // Apple 3.1.1: the native shell renders no price and no checkout path at all.
     // (The Marketplace tab is hidden there too — this is defence in depth.)
     // Buy shows only for a checkout the admin checked live at this price, as on marketplace.html (app.js
@@ -10912,7 +10957,7 @@ function buyMarketplaceProgram(p) {
   // Apple 3.1.1: never open an external checkout from inside the iOS app. Every
   // entry point is already hidden on native, so arriving here means an unexpected
   // path (deep link, stale DOM) — refuse rather than navigate to Lemon Squeezy.
-  if (document.documentElement.classList.contains('native')) return;
+  if (_inRealApp()) return;
   if (!p.lsCheckoutUrl) { toast('Checkout not configured'); return; }
   // Never a checkout that wasn't checked (PAY-08; the button only shows when it was).
   if (!p._checkout || !p._checkout.ok) { toast('This program can\'t be bought at the moment.'); return; }
@@ -12035,7 +12080,14 @@ function renderFullProgram() {
   area.innerHTML = '';
   const prog = getProgram();
   if (!prog) {
-    area.appendChild(uiEmpty({ icon: ICONS.program, title: 'No program yet', text: 'Your coach is building it. It shows up here when it is ready.' }));
+    // Day one: a next step, as Train's "Your coach is on it" has (it was a dead end here).
+    const toTab = (t) => () => { const b = document.getElementById('tab-' + t); if (b) b.click(); };
+    area.appendChild(user.coachId ? uiEmpty({ icon: ICONS.program, title: 'No program yet',
+      text: 'Your coach is writing it. It shows up here when it is ready. Until then, log what you train: your coach sees it.',
+      primary: { label: 'Log a session', onClick: startLogSession },
+      secondary: { label: 'Message your coach', onClick: toTab('coach') } })
+      : uiEmpty({ icon: ICONS.program, title: 'No program yet', text: 'Pick one of ours, write your own, or just log what you train.',
+        primary: { label: 'Choose how to start', onClick: toTab('today') } }));
     return;
   }
   const weeks = prog.weeks || [];
@@ -12413,8 +12465,14 @@ async function renderAthleteFormChecks(host, coach) {
     let checks = [];
     if (window._demoMode) checks = demoAthleteFormChecks();
     else {
-      try { checks = await DB.listFormChecksForAthlete(user.id); }
-      catch (e) { console.warn(e); }
+      try { checks = await DB.listFormChecksForAthlete(user.id, { strict: true }); }
+      catch (e) {
+        // A failed read is never "No form checks yet": a lifter waiting on a reply would think the clip is gone.
+        console.warn(e);
+        listHost.innerHTML = '';
+        listHost.appendChild(uiLoadFailed('Couldn\'t load your form checks', 'Check your connection. Clips you sent are safe.', loadList));
+        return;
+      }
     }
     listHost.innerHTML = '';
     if (!checks.length) {

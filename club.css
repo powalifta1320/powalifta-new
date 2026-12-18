@@ -192,3 +192,13 @@ html body.powa-app #clubArea.club-flat .club-link { min-height: 44px; padding: 0
   html body.powa-app #challengeArea.club-flat .chl-card.chl-mine { grid-template-columns: 20px minmax(0, 1fr) 18px; }
   html body.powa-app #challengeArea.club-flat .chl-mine-ic { width: 20px; }
 }
+
+/* The Club tab while it loads (clubs.js renderClubTab) and the club list while it searches: their skeletons are bare
+   <i> blocks, which had no look of their own, so a slow first read showed an empty black pane (phase 2 #15). */
+.ui-skel.club-loading > i,
+.ui-skel.club-dir-skel > i { display: block; position: relative; overflow: hidden; border-radius: var(--u-r, 20px); background: var(--bg-1); border: 1px solid var(--edge, rgba(255, 255, 255, 0.07)); }
+.ui-skel.club-loading > i:first-child { background: linear-gradient(160deg, color-mix(in srgb, var(--acc, #ffbf3c) 14%, var(--bg-1)), var(--bg-1) 70%); border-color: color-mix(in srgb, var(--acc, #ffbf3c) 25%, transparent); }
+.ui-skel.club-dir-skel > i { height: 64px; }
+.ui-skel.club-loading > i::after,
+.ui-skel.club-dir-skel > i::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent); animation: skShimmer 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .ui-skel.club-loading > i::after, .ui-skel.club-dir-skel > i::after { animation: none; } }
