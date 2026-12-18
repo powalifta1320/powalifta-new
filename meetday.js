@@ -129,6 +129,48 @@ var MeetDay = (function () {
     }
     return { kg: kg, pct: kg.map(function (k) { return Math.round(k / base * 100); }), basis: basis, base: base, bounced: bounced };
   }
+  // Sanity checks on a plan (P3 review #2, #3), warnings only, never a block. o:
+  //   plan { squat: [o, s, t], … } (kg), max { squat: kg, … } (the working max), lastMeet { total, name, date } | null,
+  //   lifted { squat: [{ kg, reps, date }], … } (competition sets from training, the last 8 weeks).
+  // → [{ kind, lift, n, text }]:
+  //   'total'  the planned total (all three lifts' thirds) is under the last meet's total
+  //   'light'  an opener under 88% of the max      'heavy'  a third over 103% of the max
+  //   'lifted' an attempt at or under a weight lifted for 3+ reps (or under one lifted for 2): per lift, the
+  //            heaviest such attempt is named, "Opener 177.5 is a weight he did for 5"
+  var WARN_OPENER = 0.88, WARN_THIRD = 1.03;
+  function attemptWarnings(o) {
+    o = o || {};
+    var plan = o.plan || {}, out = [], NAMES = ['Opener', 'Second', 'Third'];
+    var w = function (k) { return kgText(k); };
+    LIFTS.forEach(function (l) {
+      var a = plan[l], max = num(o.max && o.max[l]);
+      if (!Array.isArray(a)) return;
+      if (max > 0 && num(a[0]) > 0 && num(a[0]) < max * WARN_OPENER - 1e-9)
+        out.push({ kind: 'light', lift: l, n: 1, text: LIFT_NAME[l] + ' opener ' + w(a[0]) + ' is ' + Math.round(num(a[0]) / max * 100) + '% of the ' + w(max) + ' max: light for an opener (88% or more is usual)' });
+      if (max > 0 && num(a[2]) > max * WARN_THIRD + 1e-9)
+        out.push({ kind: 'heavy', lift: l, n: 3, text: LIFT_NAME[l] + ' third ' + w(a[2]) + ' is ' + Math.round(num(a[2]) / max * 100) + '% of the ' + w(max) + ' max: past 103%' });
+      var sets = (o.lifted && o.lifted[l]) || [], hit = null;
+      [2, 1, 0].forEach(function (i) {
+        var k = num(a[i]);
+        if (hit || !(k > 0)) return;
+        var by = null;
+        sets.forEach(function (x) {
+          var r = num(x.reps), kg = num(x.kg);
+          if (!((r >= 3 && k <= kg + 1e-9) || (r === 2 && k < kg - 1e-9))) return;
+          if (!by || r > by.reps || (r === by.reps && kg > by.kg)) by = { kg: kg, reps: r, date: x.date };   // the most reps says it best
+        });
+        if (by) hit = { i: i, by: by };
+      });
+      if (hit) out.push({ kind: 'lifted', lift: l, n: hit.i + 1, by: hit.by,
+        text: LIFT_NAME[l] + ' ' + NAMES[hit.i].toLowerCase() + ' ' + w(a[hit.i]) + (num(a[hit.i]) === hit.by.kg ? ' is a weight' : ' is under ' + w(hit.by.kg) + ',') + ' lifted for ' + hit.by.reps + ' in training' + (hit.by.date ? ' (' + iso(hit.by.date) + ')' : '') });
+    });
+    var lm = o.lastMeet;
+    if (lm && num(lm.total) > 0 && LIFTS.every(function (l) { return Array.isArray(plan[l]) && plan[l].some(function (k) { return num(k) > 0; }); })) {
+      var tot = planTotals(plan, {}).total;
+      if (tot > 0 && tot < num(lm.total) - 1e-9) out.unshift({ kind: 'total', lift: null, n: null, text: 'Planned total ' + w(tot) + ' is under the last meet\'s ' + w(lm.total) + (lm.name ? ' (' + lm.name + ')' : '') });
+    }
+    return out;
+  }
   // The second and third as the minute offers them on the day (meetAttemptOptions):
   // after a good previous attempt, SAFE (the smallest jump), PLAN, SEND (a PR in reach).
   function planAlternatives(prevKg, plannedNext, best) {
@@ -215,7 +257,9 @@ var MeetDay = (function () {
   function oddsBase(e) {
     var max = num(e && e.max), ref = num(e && e.refKg);
     if (!(max > 0)) return { kg: 0, held: false };
-    var held = ref > 0 && rStep(max * 0.91) / ref > 0.95;
+    // A max the coach set on the block (workingMax 'block') is theirs: the plan stands on it, only the
+    // opener steps down under this month's heavy sets (attemptPlans' refByLift).
+    var held = e.source !== 'block' && ref > 0 && rStep(max * 0.91) / ref > 0.95;
     return { kg: held ? ref : max, held: held };
   }
   // Three plans by risk. Openers about 90 / 91 / 92% of the max, seconds 95 / 96 / 97.5%, thirds 98 /
@@ -271,9 +315,17 @@ var MeetDay = (function () {
     return null;
   }
   // What the plans stand on, in words: honest about a lift with no top sets in this block.
+  var WM_BASIS = { block: 'Based on the maxes set on the block', e1rm: 'Based on this block\'s top sets', meet: 'Based on meet bests: no training in the last 8 weeks',
+    older: 'Based on older maxes: no top sets in the last 8 weeks', intake: 'Based on the lifter\'s intake' };
   function basisText(ev) {
     var have = LIFTS.filter(function (l) { return ev && ev[l] && num(ev[l].max) > 0; });
     if (!have.length) return '';
+    // The working max (app.js workingMax) carries its own source: say it, lift by lift when they differ.
+    if (have.some(function (l) { return ev[l].wm; })) {
+      var srcs = []; have.forEach(function (l) { var x = ev[l].wm ? ev[l].wm.source : 'e1rm'; if (srcs.indexOf(x) < 0) srcs.push(x); });
+      if (srcs.length === 1 && WM_BASIS[srcs[0]]) return WM_BASIS[srcs[0]];
+      return 'Based on ' + have.map(function (l) { return LIFT_NAME[l].toLowerCase() + ' ' + (ev[l].wm ? ev[l].wm.short : 'e1RM'); }).join(', ');
+    }
     var fresh = have.filter(function (l) { return ev[l].source === 'heavy' || ev[l].source === 'recent'; });
     if (fresh.length === have.length) return 'Based on this block\'s top sets';
     if (!fresh.length) return 'Based on older maxes: no top sets in this block yet';
@@ -697,6 +749,14 @@ var MeetDay = (function () {
     for (var j = 0; j < order.length; j++) { var x = order[j]; if (x.lift === e.lift && x.flight === e.flight && isResult(x.status)) return true; }
     return false;
   }
+  // The first attempt still to go, once its flight has begun this lift: the venue's lifters after the last
+  // called attempt (its post) and before this one (its pre) still lift first (P3 review: the board put a lifter
+  // straight back on the platform with nine still to go in her flight, and the clock jumped back).
+  function gapAfterCalled(order, i) {
+    var e = order[i], p = i > 0 ? order[i - 1] : null;
+    if (!p || p.lift !== e.lift || p.flight !== e.flight) return num(e.pre);
+    return num(p.post) + num(e.pre);
+  }
   // A lifter's next attempt and how many attempts are still to go before it (the venue's other
   // lifters in the flight included, see liftingOrder).
   function outFor(order, lifterId) {
@@ -706,6 +766,7 @@ var MeetDay = (function () {
       if (isResult(e.status)) continue;
       if (prev) out += num(prev.post) + num(e.pre);
       else if (!segmentStarted(order, i)) out += num(e.pre);
+      else out += gapAfterCalled(order, i);
       if (e.lifterId === lifterId) return { out: out, index: i, entry: e };
       out++; prev = e;
     }
@@ -724,6 +785,7 @@ var MeetDay = (function () {
       var st = starts[e.flight];
       if (e.lift === 'squat' && st && (!prev || prev.flight !== e.flight || prev.lift !== e.lift)) t = Math.max(t, st);
       if (prev || !segmentStarted(order, i)) t += num(e.pre) * sec;
+      else t += gapAfterCalled(order, i) * sec;
       var at = t; t += sec; prev = e;
       return at;
     });
@@ -955,7 +1017,7 @@ var MeetDay = (function () {
     localWins: localWins, reconcileCell: reconcileCell, queue: queue, outgoing: outgoing, serverApply: serverApply, afterFlush: afterFlush, mergeIncoming: mergeIncoming,
     markDirty: markDirty, lifterPatch: lifterPatch, mergeLifter: mergeLifter, guestCells: guestCells, uuid: uuid,
     finishResults: finishResults, groupMeets: groupMeets, calendarMeet: calendarMeet, calendarKey: calendarKey,
-    ODDS_K: ODDS_K, PLANS: PLANS, attemptOdds: attemptOdds, oddsBase: oddsBase, attemptPlans: attemptPlans, planMatch: planMatch, basisText: basisText,
+    ODDS_K: ODDS_K, PLANS: PLANS, attemptOdds: attemptOdds, oddsBase: oddsBase, attemptPlans: attemptPlans, planMatch: planMatch, basisText: basisText, attemptWarnings: attemptWarnings, demoClock: function (o, d) { return demoClock(o, d); },
     loadNum: loadNum, loadText: loadText, inputKg: inputKg,
     totalChance: totalChance, totalChanceLive: totalChanceLive, planForTotal: planForTotal, targetKg: targetKg, targetShown: targetShown,
     chancePct: chancePct, chanceNowText: chanceNowText
@@ -985,6 +1047,12 @@ var MeetDay = (function () {
     return d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
   }
   function athlete(id) { return (S().athletes || []).find(function (a) { return a.id === id; }) || (me() && me().id === id ? me() : null); }
+  // The latest weigh-in in the lifter's log: { kg, date } | null.
+  function lastWeighIn(id) {
+    var w = null;
+    (S().bodyweight || []).forEach(function (b) { if (b.athleteId === id && num(b.weight) > 0 && (!w || String(b.date) > w.date)) w = { kg: num(b.weight), date: String(b.date).slice(0, 10) }; });
+    return w;
+  }
   function latestBw(id) { return typeof root.latestBodyweight === 'function' ? root.latestBodyweight(id) : null; }
   // The sex a total is scored as: the plan's (the coach set it), the profile's, else what the lifter's
   // class says (IPF classes never overlap between the sexes), else the lifter's own preference.
@@ -1009,8 +1077,33 @@ var MeetDay = (function () {
     var logs = (s.workoutLogs || []).filter(function (l) { return l.athleteId === athleteId; });
     var meets = (s.meets || []).filter(function (m) { return m.athleteId === athleteId; });
     var out = {};
-    LIFTS.forEach(function (l) { out[l] = projectedMax(logs, meets, l, t); });
+    LIFTS.forEach(function (l) {
+      var e = projectedMax(logs, meets, l, t);
+      // The one max every screen shows (app.js workingMax: the block's, else recent training, else a meet).
+      // The heavy sets stay the bouncer's reference for the opener (refKg).
+      var w = typeof root.workingMax === 'function' ? root.workingMax(athleteId, l) : null;
+      if (w && w.kg > 0) { e.max = w.kg; e.source = w.source; e.wm = w; }
+      out[l] = e;
+    });
     return out;
+  }
+  // What the plan's warnings read (attemptWarnings): the competition sets of 2+ reps from the last 8 weeks
+  // and the last meet done with all three lifts.
+  function warnInputs(athleteId) {
+    var s = S(), t = today(), since = addDays(t, -56), lifted = {}, last = null;
+    LIFTS.forEach(function (l) { lifted[l] = []; });
+    (s.workoutLogs || []).forEach(function (x) {
+      if (x.athleteId !== athleteId || !lifted[x.lift] || String(x.variant || 'Competition') !== 'Competition') return;
+      var d = iso(x.date);
+      if (d < since || d > t || num(x.reps) < 2 || !(num(x.weight) > 0)) return;
+      lifted[x.lift].push({ kg: num(x.weight), reps: num(x.reps), date: d });
+    });
+    (s.meets || []).forEach(function (m) {
+      if (m.athleteId !== athleteId || planned(m) || iso(m.date) > t) return;
+      var tot = num(m.total) || (num(m.squat) && num(m.bench) && num(m.deadlift) ? num(m.squat) + num(m.bench) + num(m.deadlift) : 0);
+      if (tot > 0 && (!last || iso(m.date) > iso(last.date))) last = { total: r1(tot), name: m.name || 'last meet', date: iso(m.date) };
+    });
+    return { lifted: lifted, lastMeet: last };
   }
   // The max each lift's plans and odds stand on (oddsBase over that evidence), and the heavy sets the
   // bouncer reads. → { ev, kg: { squat: … }, ref: { … }, held: { … } }
@@ -1042,7 +1135,7 @@ var MeetDay = (function () {
       var a = p[l];
       if (!a || !a[0]) return;
       var att = [0, 1, 2].map(function (i) { return num(a[i]) || rStep(num(a[0]) + i * STEP); });
-      out.lifts[l] = { e1: typeof root.bestE1RM === 'function' ? root.bestE1RM(athleteId, l) : 0, attempts: att };
+      out.lifts[l] = { e1: oddsMax(athleteId, l) || (typeof root.bestE1RM === 'function' ? root.bestE1RM(athleteId, l) : 0), attempts: att };
       out.total += Math.max.apply(null, att);
     });
     return out;
@@ -1304,7 +1397,8 @@ var MeetDay = (function () {
         var row = E('div', { class: 'md-pl-row', role: 'row' });
         var lab = E('div', { class: 'md-pl-lift', role: 'rowheader' }, E('span', { class: 'md-pl-liftname' }, liftDot(l), LIFT_NAME[l]));
         var facts = [];
-        if (e.max) facts.push((e.source === 'heavy' ? 'Max ' + mx(e.max) + ' from heavy sets' : e.source === 'recent' ? 'e1RM ' + mx(e.max) + ', no heavy sets lately' : e.source === 'meet' ? 'Meet best ' + mx(e.max) : 'Best e1RM ' + mx(e.max) + ', none lately'));
+        if (e.max) facts.push(e.wm ? 'Max ' + mx(e.max) + ', ' + e.wm.label + (e.wm.source === 'meet' && e.wm.meet ? ' (' + e.wm.meet + ')' : '')
+          : (e.source === 'heavy' ? 'Max ' + mx(e.max) + ' from heavy sets' : e.source === 'recent' ? 'e1RM ' + mx(e.max) + ', no heavy sets lately' : e.source === 'meet' ? 'Meet best ' + mx(e.max) : 'Best e1RM ' + mx(e.max) + ', none lately'));
         if (e.single) facts.push('single ' + loadNum(e.single.kg, unit) + ', ' + daysBetween(e.single.date, today()) + ' d ago');
         lab.appendChild(E('span', { class: 'md-pl-facts' }, facts.join(' · ') || 'No sets logged yet'));
         if (ob.held[l]) lab.appendChild(E('span', { class: 'md-pl-bounce' }, 'Held to this month\'s heavy sets: ' + mx(base) + ', not ' + mx(e.max)));
@@ -1340,6 +1434,21 @@ var MeetDay = (function () {
         grid.appendChild(row);
       });
       main.appendChild(grid);
+      // Sanity checks (attemptWarnings): said under the attempts, never a block; the cell they name is marked.
+      var wi = warnInputs(m.athleteId), maxBy = {};
+      LIFTS.forEach(function (l) { maxBy[l] = num(ev[l] && ev[l].max); });
+      var warns = attemptWarnings({ plan: d, max: maxBy, lastMeet: wi.lastMeet, lifted: wi.lifted });
+      if (warns.length) {
+        var wl = E('ul', { class: 'md-pl-warn', role: 'status', 'aria-label': 'Check these attempts' });
+        warns.forEach(function (x) {
+          wl.appendChild(E('li', {}, x.text));
+          if (x.lift && x.n) {
+            var inp = grid.querySelector('input[aria-label^="' + LIFT_NAME[x.lift] + ' ' + ord(x.n) + ' "]');
+            if (inp) { inp.classList.add('is-warn'); inp.title = x.text; }
+          }
+        });
+        main.appendChild(wl);
+      }
       // One line of totals: every number once.
       var sum = E('div', { class: 'md-pl-sum' });
       sum.appendChild(E('div', { class: 'md-sum-cell' }, E('span', {}, 'Total'), E('b', {}, tot.total ? String(loadNum(tot.total, unit, 0)) : '–'), E('small', {}, unitWord(unit))));
@@ -1519,20 +1628,25 @@ var MeetDay = (function () {
     { id: 'md-l3', athleteId: 'demo-a3', name: 'Tom Boyle', sex: 'male', flight: 'B', lot: 3, bodyweight: 103.8, base: [215, 145, 262.5] },
     { id: 'md-l4', athleteId: 'demo-d7', name: 'Callum Ward', sex: 'male', flight: 'B', lot: 4, bodyweight: 92.4, base: [195, 135, 240] }
   ];
-  var DEMO_V = 5;   // a day seeded by an older demo (other lifters, the old plans, USAPL before 18 Dec) is seeded again
+  var DEMO_V = 6;   // a day seeded by an older demo (other lifters, the old plans, USAPL before 18 Dec) is seeded again
   function demoSeed() {
     var srv = lsGet(DEMO_SRV);
     if (srv && srv.day && srv.day.date === today() && srv.v === DEMO_V) return srv;
-    var t = today(), start = Date.now() + 25 * 60000;
-    start = Math.ceil(start / 300000) * 300000;   // on a five-minute mark, like a real schedule
+    // A fixed morning, like a real schedule (P3 review: it started 25 minutes from whenever the demo opened):
+    // weigh-ins from 8:00, flight A on the platform at 10:00, flight B after A's squats at 10:45.
+    var t = today(), start = new Date(t + 'T10:00:00').getTime();
     var day = { id: DEMO_ID, name: 'Riverside Open', date: t, federation: 'British Powerlifting', division: 'Classic Open', status: 'setup', sec: 60,
       breakSec: BREAK_SEC,
       // The venue's flights are bigger than the coach's team: ten in A and twelve in B, two of each ours.
       flights: { A: { start: new Date(start).toISOString(), size: 10 }, B: { start: new Date(start + 45 * 60000).toISOString(), size: 12 } } };
     var lifters = DEMO_LIFTERS.map(function (d) {
       var a = athlete(d.athleteId);
-      return { id: d.id, athleteId: d.athleteId, name: d.name, sex: d.sex, flight: d.flight, lot: d.lot, bodyweight: d.bodyweight,
-        weightClass: typeof root.weightClassFor === 'function' ? root.weightClassFor(d.bodyweight, d.sex) : '', meetId: 'demo-md-meet-' + d.id,
+      // One bodyweight per lifter (P3 review #4): a lifter on the roster weighs what their latest weigh-in says, the
+      // number Overview and Messages show, with its date; the class is the one their meet entry says.
+      var wi = a ? lastWeighIn(d.athleteId) : null, bw = wi ? wi.kg : d.bodyweight;
+      var entry = (S().meets || []).find(function (m) { return m.id === 'demo-md-meet-' + d.id; });
+      return { id: d.id, athleteId: d.athleteId, name: d.name, sex: d.sex, flight: d.flight, lot: d.lot, bodyweight: bw, bwAt: wi ? wi.date : null,
+        weightClass: (entry && entry.weightClass) || (typeof root.weightClassFor === 'function' ? root.weightClassFor(bw, d.sex) : ''), meetId: 'demo-md-meet-' + d.id,
         rack: d.flight === 'A' ? { squat: '9', safety: '4', bench: '3', blocks: d.sex === 'female' ? 'yes' : '' } : { squat: '12', safety: '6', bench: '4', blocks: '' }, known: !!a };
     });
     var cells = {};
@@ -1611,6 +1725,20 @@ var MeetDay = (function () {
   // The order on the board and the clock it runs on (the venue's other lifters, the seconds an
   // attempt and the break between lifts are the coach's settings on the Lifters tab).
   function boardOrder() { return liftingOrder(B.lifters, B.cells, B.day && B.day.flights); }
+  // The board's clock. A real meet runs on the wall clock. The demo runs on its own morning (P3 review: its
+  // clock was the time of day the demo opened): 20 minutes before the first flight until anything is called,
+  // then the moment the last called attempt finished, on the meet's schedule, so it only ever moves forward.
+  function boardNow() { return B && B.mode === 'demo' ? demoClock(boardOrder(), B.day) : Date.now(); }
+  function demoClock(order, day) {
+    var st = flightStarts(day), first = Infinity;
+    Object.keys(st).forEach(function (k) { if (st[k] < first) first = st[k]; });
+    if (!isFinite(first)) return Date.now();
+    var t0 = first - 20 * 60000, last = -1;
+    order.forEach(function (e, i) { if (isResult(e.status)) last = i; });
+    if (last < 0) return t0;
+    var sched = etas(order.map(function (e) { return Object.assign({}, e, { status: 'planned' }); }), clockOpts(day, t0));
+    return sched[last] + ((day && day.sec) || SEC_PER_ATTEMPT) * 1000;
+  }
   function clockOpts(day, now) { return { now: now, starts: flightStarts(day), sec: (day && day.sec) || SEC_PER_ATTEMPT, breakSec: day && day.breakSec != null ? day.breakSec : BREAK_SEC }; }
   // Server lifters with this laptop's unsent fields kept (per field), plus lifters added here and not sent yet.
   function mergeLifters(serverLifters, b) {
@@ -1729,7 +1857,7 @@ var MeetDay = (function () {
         // remote: the marks and what changed on each lifter's phone.
         // A guest whose row has not gone up yet keeps its cells queued (the server would skip them).
         sent = outgoing(b.outbox, b.cells).filter(function (c) { return !(b.dirtyLifters[c.lifterId] && b.dirtyLifters[c.lifterId]._new); });
-        var live = liveFor(b.lifters, b.cells, b.day, Date.now()), liveRows = [];
+        var live = liveFor(b.lifters, b.cells, b.day, b.mode === 'demo' ? demoClock(liftingOrder(b.lifters, b.cells, b.day && b.day.flights), b.day) : Date.now()), liveRows = [];
         Object.keys(live).forEach(function (id) {
           if (b.dirtyLifters[id] && b.dirtyLifters[id]._new) return;   // not on the server yet
           var v = Object.assign({}, live[id]); if (v.eta) v.eta = Math.round(v.eta / 60000) * 60000;   // a minute is precise enough
@@ -2059,7 +2187,7 @@ var MeetDay = (function () {
   }
   // The order of the round on the platform (or the flight's first round), with each lifter's time.
   function roundOrder(flight, cur) {
-    var order = boardOrder(), now = Date.now(), t = etas(order, clockOpts(B.day, now));
+    var order = boardOrder(), now = boardNow(), t = etas(order, clockOpts(B.day, now));
     var lift = cur && cur.flight === flight ? cur.lift : null, n = cur && cur.flight === flight ? cur.n : null;
     if (!lift) { var f0 = order.find(function (e) { return e.flight === flight && !isResult(e.status); }); if (!f0) return null; lift = f0.lift; n = f0.n; }
     var byId = {}; B.lifters.forEach(function (l) { byId[l.id] = l; });
@@ -2073,7 +2201,7 @@ var MeetDay = (function () {
         E('span', { class: 'md-att is-' + st }, E('i', { class: 'md-att-m', 'aria-hidden': 'true' })),
         E('b', {}, (byId[e.lifterId] || {}).name || ''),
         E('span', { class: 'md-ro-kg' }, e.kg ? kgText(e.kg) + ' kg' : ''),
-        E('span', { class: 'md-ro-at' }, isCur ? 'On the platform' : isResult(e.status) ? ST_WORD[st] : t[i] ? clock(t[i]) : '')));
+        E('span', { class: 'md-ro-at' }, isCur && !(t[i] > now + 60000) ? 'On the platform' : isResult(e.status) ? ST_WORD[st] : t[i] ? clock(t[i]) : '')));
     });
     if (!ol.children.length) return null;
     box.appendChild(ol);
@@ -2084,6 +2212,13 @@ var MeetDay = (function () {
       box.appendChild(E('p', { class: 'md-ro-next' }, 'Flight ' + f + ' · ' + nf + (nf === 1 ? ' lifter' : ' lifters') + (st ? ' · starts ' + clock(st) : '')));
     });
     return box;
+  }
+  // A lifter's rack for a lift, in words ("Rack 9 · safeties 4"; bench "Rack 3 · blocks"), '' when not set.
+  function rackText(r, lift) {
+    r = r || {};
+    if (lift === 'squat') return [r.squat ? 'Rack ' + r.squat : '', r.safety ? 'safeties ' + r.safety : ''].filter(Boolean).join(' · ');
+    if (lift === 'bench') return [r.bench ? 'Rack ' + r.bench : '', r.blocks ? (r.blocks === 'yes' ? 'blocks' : 'blocks ' + r.blocks) : ''].filter(Boolean).join(' · ');
+    return '';
   }
   // Competition loading: a 20 kg bar and 2.5 kg collars; plates per side, change plates down to 0.25.
   function platesPerSide(kg) {
@@ -2104,7 +2239,7 @@ var MeetDay = (function () {
   function paintSide() {
     if (!BS || !B || !BS.side || B.view !== 'board') return;
     var side = BS.side; side.innerHTML = '';
-    var now = Date.now(), order = boardOrder(), pos = position(order), cur = pos < 0 ? null : order[pos];
+    var now = boardNow(), order = boardOrder(), pos = position(order), cur = pos < 0 ? null : order[pos];
     var t = etas(order, clockOpts(B.day, now));
     var byId = {}; B.lifters.forEach(function (l) { byId[l.id] = l; });
     if (B.day.status === 'done') { paintFixSide(side, byId); return; }
@@ -2113,8 +2248,13 @@ var MeetDay = (function () {
     if (cur) {
       var l = byId[cur.lifterId] || {}, c = B.cells[cur.key];
       var startsLater = t[pos] != null && t[pos] > now + 60000;
-      up.appendChild(E('div', { class: 'md-card-k' }, startsLater ? 'First up · ' + clock(t[pos]) : 'On the platform'));
+      // The venue's lifters still to go first (outFor): never "on the platform" while the flight has others to lift.
+      var ahead = (outFor(order, cur.lifterId) || {}).out || 0;
+      up.appendChild(E('div', { class: 'md-card-k' }, startsLater || ahead ? (segmentStarted(order, pos) ? 'Up next · ' : 'First up · ') + clock(t[pos]) + (ahead ? ' · ' + ahead + ' out' : '') : 'On the platform'));
       up.appendChild(E('div', { class: 'md-up-who' }, E('b', {}, l.name || ''), E('span', {}, LIFT_NAME[cur.lift] + ' · ' + ord(cur.n) + ' attempt')));
+      // Rack heights, when the Lifters tab has them: what the loaders set before the lifter walks out.
+      var rk = rackText(l.rack, cur.lift);
+      if (rk) up.appendChild(E('div', { class: 'md-up-rack' }, rk));
       up.appendChild(E('div', { class: 'md-up-kg md-' + cur.lift }, E('b', {}, kgText(c.kg)), E('small', {}, 'kg'), c.status === 'planned' ? E('em', {}, 'not declared') : null));
       up.appendChild(E('div', { class: 'md-plates', html: platesHtml(c.kg) }));
       var calls = E('div', { class: 'md-calls' });
@@ -2460,12 +2600,14 @@ var MeetDay = (function () {
       var paintCls = function () {
         var o = overClass(l.bodyweight, l.weightClass);
         var info = l.bodyweight && typeof root.weightClassInfo === 'function' ? root.weightClassInfo(num(l.bodyweight), l.sex) : null;
-        clsInfo.textContent = !l.bodyweight ? 'No weigh-in yet' : o ? o.text : info ? info.cls : '';
+        var lw = !l.bodyweight && l.athleteId ? lastWeighIn(l.athleteId) : null;
+        clsInfo.textContent = !l.bodyweight ? (lw ? 'Last weighed ' + kgText(lw.kg) + ' kg, ' + dayText(lw.date) : 'No weigh-in yet')
+          : (o ? o.text : info ? info.cls : '') + (l.bwAt ? ' · weighed ' + (l.bwAt === today() ? 'today' : dayText(l.bwAt)) : '');
         clsInfo.className = 'md-cls-line' + (o && o.over ? ' is-over' : '');
       };
       bw.addEventListener('change', function () {
         var v = parseFloat(String(bw.value).replace(',', '.'));
-        var patch = { bodyweight: v >= 20 && v <= 300 ? Math.round(v * 100) / 100 : null };
+        var patch = { bodyweight: v >= 20 && v <= 300 ? Math.round(v * 100) / 100 : null, bwAt: null };
         if (patch.bodyweight && !l.weightClass && typeof root.weightClassFor === 'function') patch.weightClass = root.weightClassFor(patch.bodyweight, l.sex) || '';
         upd(patch); paintCls();
       });
@@ -2835,12 +2977,14 @@ var MeetDay = (function () {
   // A board from a planned meet: its lifters (flights of up to ten, lots in name order), the planned
   // attempts (the coach's plan, else the projected one), the first flight at the meet's start.
   function startMeetDay(g) {
-    var s = S();
+    var s = S(), s0Today = today();
     var lifters = g.rows.map(function (r, i) {
       var m = (s.meets || []).find(function (x) { return x.id === r.meetId; }) || {};
       var sex = sexOf(r.athleteId, planOf(m), m);
+      // One bodyweight: a weigh-in logged today is the board's (the same number Overview shows); else blank until typed.
+      var wi = lastWeighIn(r.athleteId), bwToday = wi && wi.date === s0Today ? wi.kg : null;
       return { id: 'tmp-' + i, athleteId: r.athleteId, meetId: r.meetId, name: r.name, sex: sex, flight: String.fromCharCode(65 + Math.floor(i / 10)), lot: i + 1,
-        bodyweight: null, weightClass: m.weightClass || '', rack: {} };
+        bodyweight: bwToday, bwAt: bwToday ? wi.date : null, weightClass: m.weightClass || '', rack: {} };
     });
     var cells = {};
     lifters.forEach(function (l) {

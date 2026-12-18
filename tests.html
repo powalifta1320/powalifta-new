@@ -6062,12 +6062,34 @@ test('board: the venue-s other lifters in the flight count in attempts out and e
   const now = Date.parse('2026-10-24T08:30:00Z'), A = Date.parse('2026-10-24T09:00:00Z');
   const t = MP.etas(o, { now, starts: { A: A }, sec: 60, breakSec: 600 });
   eq(t[0], A + 2 * 60000, 'two others before our first lifter'); eq(t[1], A + 5 * 60000); eq(t[3], A + 12 * 60000 + 2 * 60000, 'round two starts after all twelve');
-  // Once the round is under way, the others before the attempt on the platform are done.
+  // Once the round is under way, the venue's lifters between the last called attempt and the next of ours still
+  // lift first (P3 review: the board put our next lifter straight on the platform with others still to go).
   cells[MP.attemptKey('L3', 'squat', 1)] = Object.assign({}, cells[MP.attemptKey('L3', 'squat', 1)], { status: 'good' });
   const o2 = MP.liftingOrder(ls, cells, fl);
-  eq(MP.outFor(o2, 'L1').out, 0, 'on the platform'); eq(MP.outFor(o2, 'L2').out, 3, 'Ana, then two others');
+  eq(MP.outFor(o2, 'L1').out, 2, 'the two others between L3 and Ana'); eq(MP.outFor(o2, 'L2').out, 5, 'two others, Ana, then two others');
   const t2 = MP.etas(o2, { now: A + 3 * 60000, starts: { A: A }, sec: 90 });
-  eq(t2[2], A + 3 * 60000 + 3 * 90000, 'the coach-s seconds an attempt');
+  eq(t2[1], A + 3 * 60000 + 2 * 90000, 'the others first: the clock never goes back');
+  eq(t2[2], A + 3 * 60000 + 5 * 90000, 'the coach-s seconds an attempt');
+  // The last of ours in round one called: the others after her (post) and before our first in round two (pre).
+  ['L1', 'L2'].forEach(id => { cells[MP.attemptKey(id, 'squat', 1)] = Object.assign({}, cells[MP.attemptKey(id, 'squat', 1)], { status: 'good' }); });
+  const o3 = MP.liftingOrder(ls, cells, fl), first2 = o3.find(e => e.n === 2 && e.lift === 'squat');
+  eq(MP.outFor(o3, first2.lifterId).out, 3 + first2.pre, 'three after the round, then the others before ours in round two');
+});
+test('board: the demo clock runs on the meet-s own morning and only moves forward', () => {
+  const ls = _mdLifters().filter(l => l.flight === 'A'), cells = {};
+  Object.keys(_mdCells()).forEach(k => { const c = _mdCells()[k]; if (ls.some(l => l.id === c.lifterId)) cells[k] = c; });
+  const A = new Date('2026-10-24T10:00:00').getTime(), day = { sec: 60, breakSec: 600, flights: { A: { start: new Date(A).toISOString(), size: 12 } } };
+  let o = MP.liftingOrder(ls, cells, day.flights);
+  eq(MP.demoClock(o, day), A - 20 * 60000, 'twenty minutes before the first flight until anything is called');
+  let last = MP.demoClock(o, day), firstUp = MP.etas(o, { now: last, starts: { A }, sec: 60 })[0];
+  for (let i = 0; i < 6; i++) {
+    const pos = o.findIndex(e => e.status !== 'good');
+    cells[o[pos].key] = Object.assign({}, cells[o[pos].key], { status: 'good' });
+    o = MP.liftingOrder(ls, cells, day.flights);
+    const now = MP.demoClock(o, day), t = MP.etas(o, { now, starts: { A }, sec: 60 }), next = t.find(x => x != null);
+    assert(now > last, 'the clock moves forward: ' + i); assert(next >= firstUp, 'first up never goes back: ' + i);
+    last = now; firstUp = next;
+  }
 });
 test('lifter rows: dirty per field; a patch carries only those; a pull keeps them over the server-s row', () => {
   let d = MP.markDirty(null, { bodyweight: 82.4 });
@@ -6207,6 +6229,35 @@ test('the basis says what the plans stand on, honest about old maxes', () => {
   eq(MP.basisText({ squat: { max: 200, source: 'meet' }, bench: { max: 0 }, deadlift: { max: 0 } }), 'Based on older maxes: no top sets in this block yet');
   eq(MP.basisText({ squat: { max: 200, source: 'heavy' }, bench: { max: 120, source: 'e1rm' }, deadlift: { max: 0 } }), 'Based on this block\'s top sets, and older maxes where there are none');
   eq(MP.basisText({ squat: { max: 0 }, bench: { max: 0 }, deadlift: { max: 0 } }), '');
+});
+test('the basis names the working max\'s source', () => {
+  const wm = (src, short) => ({ source: src, short });
+  eq(MP.basisText({ squat: { max: 210, wm: wm('block', 'block max') }, bench: { max: 140, wm: wm('block', 'block max') }, deadlift: { max: 0 } }), 'Based on the maxes set on the block');
+  eq(MP.basisText({ squat: { max: 210, wm: wm('block', 'block max') }, bench: { max: 140, wm: wm('e1rm', 'e1RM') }, deadlift: { max: 0 } }), 'Based on squat block max, bench e1RM');
+});
+test('attempt warnings: total under the last meet, light opener, heavy third (P3 review #2)', () => {
+  const max = { squat: 210, bench: 140, deadlift: 255 };
+  const ok = MP.attemptWarnings({ plan: { squat: [190, 202.5, 210], bench: [125, 135, 140], deadlift: [230, 245, 255] }, max, lastMeet: { total: 572.5, name: 'Lakeside' } });
+  eq(ok.length, 0, 'a sensible plan says nothing');
+  const w = MP.attemptWarnings({ plan: { squat: [177.5, 187.5, 195], bench: [125, 130, 135], deadlift: [215, 225, 230] }, max, lastMeet: { total: 572.5, name: 'Lakeside' } });
+  eq(w[0].kind, 'total'); assert(/560 is under the last meet's 572\.5 \(Lakeside\)/.test(w[0].text), w[0].text);
+  const light = w.filter(x => x.kind === 'light').map(x => x.lift).join(',');
+  eq(light, 'squat,deadlift', 'openers under 88% of the max: 177.5 of 210 (85%) and 215 of 255 (84%); 125 of 140 is 89%');
+  const hi = MP.attemptWarnings({ plan: { squat: [190, 205, 217.5] }, max });
+  eq(hi.length, 1); eq(hi[0].kind, 'heavy'); eq(hi[0].n, 3); assert(/104% of the 210 max/.test(hi[0].text), hi[0].text);
+  eq(MP.attemptWarnings({ plan: { squat: [190, 205, 216] }, max }).length, 0, '216 is 102.9%: fine');
+  eq(MP.attemptWarnings({ plan: { squat: [190, 200, 210] }, max, lastMeet: { total: 700 } }).filter(x => x.kind === 'total').length, 0, 'no total warning until all three lifts are planned');
+});
+test('attempt warnings: an attempt at a weight already lifted for more reps (P3 review #3)', () => {
+  const lifted = { squat: [{ kg: 177.5, reps: 5, date: '2026-12-15' }, { kg: 185, reps: 2, date: '2026-12-10' }] };
+  const w = MP.attemptWarnings({ plan: { squat: [177.5, 190, 200] }, lifted });
+  eq(w.length, 1); eq(w[0].kind, 'lifted'); eq(w[0].n, 1);
+  assert(/opener 177\.5 is a weight lifted for 5 in training \(2026-12-15\)/.test(w[0].text), w[0].text);
+  const w2 = MP.attemptWarnings({ plan: { squat: [182.5, 190, 200] }, lifted });
+  eq(w2.length, 1); assert(/opener 182\.5 is under 185, lifted for 2/.test(w2[0].text), 'under a double: ' + w2[0].text);
+  eq(MP.attemptWarnings({ plan: { squat: [185, 190, 200] }, lifted }).length, 0, 'opening on a weight done for a double is fine');
+  const w3 = MP.attemptWarnings({ plan: { squat: [100, 105, 107.5] }, lifted: { squat: [{ kg: 110, reps: 5 }] } });
+  eq(w3.length, 1); eq(w3[0].n, 3, 'the heaviest attempt affected is the one named');
 });
 
 /* ===========================================================
