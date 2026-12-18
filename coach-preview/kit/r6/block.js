@@ -599,6 +599,9 @@
     o.maxFrom = {};
     LIFTS.forEach(function (L) {
       var t = todayE1(l, L), typed = p && p.maxes && p.maxes[L] ? p.maxes[L] : null;
+      /* the app hands its working max (app.js workingMax) with where it comes from: one estimated now is 'lifting', never typed */
+      var pf = p && p.maxFrom && p.maxFrom[L];
+      if (typed && pf && pf.kind && pf.kind !== 'typed' && pf.kind !== 'block') { o.maxes[L] = typed; o.maxFrom[L] = 'lifting'; o.today[L] = { kg: typed, why: pf.label || 'estimated from training' }; return; }
       if (typed) { o.today[L] = t; o.maxes[L] = typed; o.maxFrom[L] = 'typed'; return; }
       var w = l && (l.program || l.logs) ? working(liftSets(l, L), K.today) : null;
       if (w) { var kg = round(w.kg); o.maxes[L] = kg; o.maxFrom[L] = 'lifting'; o.today[L] = { kg: kg, why: 'the working e1RM, ' + nf(Math.round(w.kg * 10) / 10) + ': ' + x3(nf(w.set.w), w.set.r) + ' at RPE ' + nf(w.set.felt) + ' ' + K.when(w.on) }; return; }
@@ -705,7 +708,14 @@
     if (Array.isArray(json.weeks)) {
       var src = json.lifterId && K.L ? K.L(json.lifterId) : null;
       var b = build({ id: json.lifterId || (src && src.id) || null, program: clone(json), lifts: src ? src.lifts : null, logs: src ? src.logs : null, intake: src ? src.intake : null, week: src ? src.week : null });   /* the logs too: the working e1RM reads every rated set (§6.4) */
-      if (json.maxes) LIFTS.forEach(function (L) { if (json.maxes[L] != null) { b.maxes[L] = json.maxes[L]; b.maxFrom[L] = json.maxFrom && json.maxFrom[L] === 'lifting' && b.today[L] && b.today[L].kg === json.maxes[L] ? 'lifting' : 'typed'; } });
+      if (json.maxes) LIFTS.forEach(function (L) {
+        if (json.maxes[L] == null) return;
+        var f = json.maxFrom && json.maxFrom[L];
+        b.maxes[L] = json.maxes[L];
+        /* the app's working max, estimated now ({ kind: 'e1rm' | 'meet' | …, label }): 'lifting', never typed (build said so too) */
+        if (f && typeof f === 'object' && f.kind && f.kind !== 'typed' && f.kind !== 'block') { b.maxFrom[L] = 'lifting'; return; }
+        b.maxFrom[L] = f === 'lifting' && b.today[L] && b.today[L].kg === json.maxes[L] ? 'lifting' : 'typed';
+      });
       return b;
     }
     return null;

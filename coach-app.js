@@ -268,7 +268,9 @@
       var m = r.meet.meet || {}, nm = clip(String(m.name || '').trim() || 'Meet', 24), d = r.meet.days;
       var said = top && (top.type === 'meet' || top.type === 'meetday');   // the flag already says when
       var when = said ? '' : d <= 0 ? ' is today' : d === 1 ? ' is tomorrow' : ' in ' + plural(d, 'day');
-      var bw = r.bw && Number(r.bw.bw) > 0 ? num(kgShow(r.bw.bw)) + ' ' + unit() + ' in the ' + String(r.bw.cls).replace(/\s*kg$/i, '') + 's' : '';
+      // Over the class says over (P3 review: "74.8 kg in the 74s" for a lifter 0.8 over the 74s).
+      var clsN = String(r.bw && r.bw.cls).replace(/\s*kg$/i, ''), over = r.bw ? Number(r.bw.over) : 0;
+      var bw = r.bw && Number(r.bw.bw) > 0 ? num(kgShow(r.bw.bw)) + ' ' + unit() + (over > 0 ? ', ' + num(kgShow(over)) + ' over the ' + clsN + 's' : ' in the ' + clsN + 's') : '';
       return { tone: 'meet', text: nm + when + (bw ? ' \u00b7 ' + bw : '') };
     }
     if (top && top.tier <= NEED_TIER) return null;
