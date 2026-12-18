@@ -4893,7 +4893,7 @@
     ht.appendChild(sumEl);
     hd.appendChild(ht);
     var acts = E('div', { class: 'dk-ehead-acts' });
-    var imp = dkBtn('Import…', { cls: 'is-quiet po-imp', onClick: function () { if (typeof openSheetImport === 'function') openSheetImport(null); } });
+    var imp = dkBtn('Import…', { cls: 'is-quiet po-imp', title: 'Import a program: Google Sheets or Excel (paste the cells), a photo, a PDF or a file', onClick: function () { if (typeof openSheetImport === 'function') openSheetImport(null); } });
     tip(imp, 'Bring a program in: a photo, a screenshot, a spreadsheet or a Google Sheets link');
     acts.appendChild(imp);
     var nb = dkBtn('New program', { primary: true, cls: 'po-new', onClick: function () { newProgram(nb); } });

@@ -4192,6 +4192,36 @@ test('import: every part of a line, and a doubt is listed with the coach\'s word
     eq(t.unsure.length, 2);
   });
 });
+test('import: "85% of top" is a back-off from the top set, never 85% of the max (P3 review #12)', () => {
+  _sfUnit('kg', () => {
+    const prog = { maxes: { squat: 210 }, weeks: [] };
+    const a = gridReadCell('1x3 @8, 3x3 @ 85% of top', null, 'squat', prog);
+    eq(a.why, ''); eq(a.sets.length, 4); eq(a.sets[1].off, 15); eq(a.sets[1].pct, undefined, 'no % of the max'); eq(a.sets[1].weight, 0, 'after an RPE top set: worked out on the day');
+    eq(gridCellText({ sets: a.sets }), '1x3 @8, 3x3 -15%', 'round-trips as the back-off it is');
+    eq(gridReadCell(gridCellText({ sets: a.sets }), null, 'squat', prog).sets[1].off, 15);
+    const b = gridReadCell('1x3 180kg, 3x3 85% of the top set', null, 'squat', prog);
+    eq(b.sets[1].weight, 152.5, '85% of the 180 top set, on the plates'); eq(b.sets[1].off, 15);
+    eq(parsePrescription('3x2 90% of today\'s single', 'kg').fields.off, 10);
+    eq(parsePrescription('3x3 @ 85%', 'kg').pct, 85, 'a plain % is still a % of the max');
+    const r = parseProgramSheet('Exercise\tWeek 1\tWeek 2\nDay 1\nComp Deadlift\t1x3 @ 8, 3x3 @ 85% of top\t1x2 @ 8.5', { unit: 'kg' });
+    const dl = r.weeks[0].days[0].exercises[0];
+    eq(dl.sets.length, 4); eq(dl.sets[3].off, 15); eq(r.unsure.length, 0, 'nothing in doubt');
+  });
+});
+test('import: "Work sets" is a section of the exercise above, never an exercise (P3 review #12)', () => {
+  _sfUnit('kg', () => {
+    const r = parseProgramSheet('Week 1\nDay 1\nWork sets\nSquat 1x3 @8\nWork sets 3x3 @ 85% of top\nWork sets:\nBench 1x5 @7\nBack-offs 3x5 -10%', { unit: 'kg' });
+    const ex = r.weeks[0].days[0].exercises;
+    eq(r.weeks[0].days.length, 1, '"Work sets:" is not a day'); eq(ex.length, 2, 'squat and bench, nothing called Work sets');
+    eq(ex[0].lift, 'squat'); eq(ex[0].sets.length, 4); eq(ex[0].sets[1].off, 15);
+    eq(ex[1].lift, 'bench'); eq(ex[1].sets.length, 4); eq(ex[1].sets[3].off, 10);
+    eq(r.warnings.length, 0);
+    const t = parseProgramSheet('Exercise\tWeek 1\tWeek 2\nDay 1\nWork sets\t\t\nSquat\t1x3 @8\t1x2 @8.5\nWork sets\t3x3 -10%\t3x2 -10%', { unit: 'kg' });
+    const w1 = t.weeks[0].days[0].exercises, w2 = t.weeks[1].days[0].exercises;
+    eq(w1.length, 1); eq(w1[0].sets.length, 4); eq(w2.length, 1); eq(w2[0].sets.length, 4); eq(t.warnings.length, 0, 'a heading row with nothing in it is left out quietly');
+    assert(/no exercise above/.test(parseProgramSheet('Day 1\nWork sets 3x3 @7', { unit: 'kg' }).warnings.join()), 'with nothing above: said, left out');
+  });
+});
 test('set fields: a column value with its own colon keeps its column', () => {
   _sfUnit('kg', () => {
     [{ Stance: 'wide: toes out' }, { Cue: 'knees: out' }, { Bar: 'SSB', Cue: 'up: fast, down: slow' }].forEach(cx => {

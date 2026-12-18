@@ -11170,8 +11170,14 @@ function parseSetFields(str, opts) {
   // 1b. A back-off from the top set: "-10%", "−8%", "@-10%", "10% off", "10% lighter than the top set".
   //     Never a % of the max (that was 10% of it: a 20 kg squat, 19 Nov). A minus straight after a
   //     number is a range ("70-75%"), not this.
-  if ((m = s.match(/(^|[\s@(,])[-−–]\s*(\d{1,2}(?:\.\d+)?)\s*%/)) ||
-      (m = s.match(/(^|[\s(,])(\d{1,2}(?:\.\d+)?)\s*%\s*(?:off|drop|lighter|less|under|below)\b(?:\s+(?:than\s+|from\s+)?(?:the\s+)?top(?:\s*set)?)?/i))) {
+  // "3x3 @ 85% of top", "80% of the top set", "90% of today's single": the same back-off, written as what's left (P3 review
+  //     #12: it came in as 85% of the max, about 12 kg heavier on every back-off).
+  if ((m = s.match(/(^|[\s@(,])(\d{2}(?:\.\d+)?)\s*%\s*of\s+(?:the\s+|today'?s\s+|the\s+day'?s\s+|your\s+)?(?:top(?:\s*set)?|first\s+set|(?:heavy\s+|top\s+)?single|opener)\b/i))) {
+    const v = Number(m[2]);
+    if (v >= 50 && v < 100) { f.off = Math.round((100 - v) * 10) / 10; m.index += m[1].length; m[0] = m[0].slice(m[1].length); cut(m); }
+  }
+  if (f.off == null && ((m = s.match(/(^|[\s@(,])[-−–]\s*(\d{1,2}(?:\.\d+)?)\s*%/)) ||
+      (m = s.match(/(^|[\s(,])(\d{1,2}(?:\.\d+)?)\s*%\s*(?:off|drop|lighter|less|under|below)\b(?:\s+(?:than\s+|from\s+)?(?:the\s+)?top(?:\s*set)?)?/i)))) {
     const v = Number(m[2]);
     if (v > 0 && v <= 50) { f.off = v; m.index += m[1].length; m[0] = m[0].slice(m[1].length); cut(m); }
   }
@@ -18866,6 +18872,8 @@ function matchExercise(name) {
 // an import keeps the line's words for the lifter and lists it for the coach (parseProgramSheet).
 // Never a silent number: "3x3 -10%" was 10% of the max, "+2.5kg" a 2.5 kg load, "3x8-10" plain 3x8,
 // "140x5x3" 20 sets of 5 (19 Nov).
+// A sheet's section heading under an exercise ("Work sets", "Back-offs", "Top set"), never an exercise itself.
+var IMPORT_SECTION_RE = /^(?:work(?:ing)?\s*sets?|back[\s-]*offs?(?:\s*sets?)?|top\s*sets?|main\s*sets?|heavy\s*sets?)\s*:?$/i;
 function parsePrescription(str, unit, opts) {
   const sf = parseSetFields(str, { unit, cols: opts && opts.cols, anywhere: opts && opts.anywhere });
   let s = sf.rest;
@@ -19108,8 +19116,15 @@ function parseProgramSheet(text, opts) {
   };
   const addSets = (name, p, note, raw) => {
     if (!day) ensureDay(null);
-    const ex = matchExercise(name);
-    const key = ex.lift + '|' + ex.variant + '|' + ex.exerciseName;
+    // "Work sets 3x3 @ 85% of top", "Back-offs 3x5": a section of the exercise above it, never one of its own
+    // (P3 review #12: "Work sets" became an exercise).
+    if (IMPORT_SECTION_RE.test(String(name || '').trim())) {
+      const above = day.exercises[day.exercises.length - 1];
+      if (!above) { warnings.push(String(raw || name).trim() + ': no exercise above it, left out'); return; }
+      lastEx = above; name = null;
+    }
+    const ex = name == null ? null : matchExercise(name);
+    const key = ex ? ex.lift + '|' + ex.variant + '|' + ex.exerciseName : lastEx._key;
     let target = lastEx && lastEx._key === key ? lastEx : null;
     if (!target) {
       target = newExercise(ex.lift, ex.variant, ex.exerciseName);
@@ -19258,7 +19273,7 @@ function parseProgramSheet(text, opts) {
         // A heading row: "Day 1", "Monday", "Lower:", "Upper", "Heavy day" (the day for every week), or a stray
         // "Week 2" line. Any other name with its week cells empty is an exercise with nothing written yet: it is
         // not a day (REV-C03: "Leg press" with blank weeks took every exercise after it into a day of its name).
-        if (WEEK_CELL.test(name)) return;
+        if (WEEK_CELL.test(name) || IMPORT_SECTION_RE.test(name)) return;
         if (name && (DAY_LINE.test(name) || /:$/.test(name) || DAY_WORD.test(name))) { dayName = name.replace(/[:\s]+$/, ''); return; }
         if (name) warnings.push(name + ': nothing written in any week, left out');
         return;
@@ -19381,6 +19396,7 @@ function parseProgramSheet(text, opts) {
         });
         return;
       }
+      if (IMPORT_SECTION_RE.test(line)) return;
       if (DAY_RE.test(line) || (/:$/.test(line) && !/\d+\s*x\s*\d+/i.test(line))) { ensureDay(line.replace(/[:\s]+$/, '')); return; }
       warnings.push(raw.trim());
     });

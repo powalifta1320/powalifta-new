@@ -3827,9 +3827,9 @@ function openSheetImport(athleteId, opts) {
     // Program from a photo first (program-photo.js); pasting the text stays right under it.
     if (window.PhotoImport) {
       sheet.appendChild(PhotoImport.pickTile({ athleteId, closeImport: close, sheet }));
-      sheet.appendChild(el('div', { class: 'imp-or' }, 'Or paste the text'));
+      sheet.appendChild(el('div', { class: 'imp-or' }, 'Or paste from Google Sheets or Excel'));
     }
-    sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, _desk() ? 'Paste the block the way you write it ("Week 1", "Day 1", "Squat 3x5 @8"), or a table of weeks, days and sets.' : 'Copy the cells from Google Sheets or Excel and paste them here. Written programs work too: "Week 1", "Day 1", "Squat 3x5 @8".'));
+    sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, _desk() ? 'Copy the cells in Google Sheets or Excel and paste them here, weeks across or a table of weeks, days and sets. A written block works too ("Week 1", "Day 1", "Squat 3x5 @8").' : 'Copy the cells from Google Sheets or Excel and paste them here. Written programs work too: "Week 1", "Day 1", "Squat 3x5 @8".'));
     const ta = el('textarea', { class: 'imp-text', rows: '8', spellcheck: 'false', 'aria-label': 'Program to import',
       placeholder: 'Week\tDay\tExercise\tSets\tReps\tLoad\tRPE\n1\tDay 1\tSquat\t3\t5\t160\t7\n\nor\n\nWeek 1\nDay 1\nSquat 3x5 @7\nBench 4x6 @ 82.5kg' });
     sheet.appendChild(ta);
