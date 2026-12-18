@@ -1982,8 +1982,17 @@ function _siteTheme() {
     return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
   } catch { return null; }
 }
+// The iPhone app's signed-out welcome (index.html #nativeWelcome + native-onboard.js) wears the phone's own setting, as the
+// website does, and never stores it (the owner, 18 Dec: "noo we need light too"). Signed in, the app keeps powa-theme.
+function _welcomeTheme() {
+  try {
+    const h = document.documentElement;
+    if (!h.classList.contains('native') || h.classList.contains('has-session') || !document.getElementById('nativeWelcome')) return null;
+    return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  } catch { return null; }
+}
 function getTheme() {
-  const site = _siteTheme();
+  const site = _siteTheme() || _welcomeTheme();
   if (site) return site;
   try {
     if (document.documentElement.classList.contains('desk')) { const m = deskThemeMode(); if (m !== 'auto') return m; return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; }
@@ -2037,7 +2046,7 @@ function _deskAuto() {
 function applyTheme(theme, o) {
   const t = (theme === 'light') ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', t);
-  if (!_siteTheme() && !(o && o.keep)) { try { localStorage.setItem(_themeKey(), t); if (_themeKey() === DESK_THEME_KEY) localStorage.setItem(DESK_THEME_SET, '1'); } catch {} }
+  if (!_siteTheme() && !_welcomeTheme() && !(o && o.keep)) { try { localStorage.setItem(_themeKey(), t); if (_themeKey() === DESK_THEME_KEY) localStorage.setItem(DESK_THEME_SET, '1'); } catch {} }
   // Update theme-color meta so mobile chrome/safari status bar matches.
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', t === 'light' ? '#ffffff' : '#0b0b0c');
@@ -2053,7 +2062,7 @@ window.toggleTheme = toggleTheme;
 // the computer when it switches (sunset, a schedule).
 applyTheme(getTheme(), { keep: _deskAuto() });
 try {
-  if (window.matchMedia) window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (_deskAuto()) applyTheme(getTheme(), { keep: true }); });
+  if (window.matchMedia) window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (_deskAuto() || _welcomeTheme()) applyTheme(getTheme(), { keep: true }); });
 } catch {}
 
 // =========================================================
