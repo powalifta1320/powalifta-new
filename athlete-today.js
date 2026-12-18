@@ -593,7 +593,8 @@
     if (open) {
       var go = el('button', { type: 'button', class: 'btn btn-primary btn-lg at-go' }, done ? 'Log the rest' : 'Log the session');
       go.addEventListener('click', function () { openLogAfter(cur); });
-      acts.appendChild(go);
+      // Its own block straight in the column, so on a phone it can sit just above the tab bar while the table scrolls.
+      host.appendChild(el('div', { class: 'at-gowrap' }, go));
       var live = el('button', { type: 'button', class: 'at-live' }, 'Log live, set by set');
       live.addEventListener('click', function () { setLive(cur, date, true); renderToday(); window.scrollTo(0, 0); });
       acts.appendChild(live);
