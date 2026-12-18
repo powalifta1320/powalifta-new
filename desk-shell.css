@@ -757,3 +757,31 @@ html.desk body.powa-app .dk-set-main .cap-root .cl-btn.red.cap-invite { backgrou
 html.desk body.powa-app .dk-set-main .cap-root .cl-list.cap-list { border: 0; border-radius: 0; background: none; box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
 html.desk body.powa-app .dk-set-main .cap-root .cl-list.cap-list > * { padding-left: 0; padding-right: 0; }
 html.desk body.powa-app .dk-set-main .cap-root .cap-gh { padding: 0; }
+
+/* Club in Teams' panes (clubs.js deskSplit): the section gives the window to the two panes; its old title and the
+   challenge card above (#challengeArea) step aside: the list's title and its challenge rows say them */
+html.desk .dash-main > section[data-pane="club"].cb-split-on { max-width: none !important; height: 100vh; padding: 0 !important; overflow: hidden; }
+html.desk section[data-pane="club"].cb-split-on > :is(.dash-header, #challengeArea) { display: none; }
+html.desk .cb-lic.cb-lcrest { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%; box-sizing: border-box;
+  background: color-mix(in srgb, var(--cb-gold, #ffbf3c) 16%, transparent); color: var(--cb-gold, #ffbf3c); font: 700 13px/1 var(--font-body); letter-spacing: -0.01em; }
+html.desk[data-theme="light"] .cb-lic.cb-lcrest { --cb-gold: #8a5d00; }
+html.desk .cb-list .dk-pb-new { margin-top: 2px; }
+/* the right pane: plain rows on hairlines */
+html.desk body.powa-app .cb-main .club-feed { gap: 0; box-shadow: inset 0 1px 0 var(--line); }
+html.desk body.powa-app .cb-main .cp-card { margin: 0; padding: var(--sp-4) 0; border: 0; border-radius: 0; background: none; background-image: none; box-shadow: inset 0 -1px 0 var(--line); }
+html.desk body.powa-app .cb-main :is(.club-spot, .club-req) { margin: 0 0 var(--sp-4); }
+html.desk body.powa-app .cb-main :is(.cb-board, .cb-recs, .cb-buddy, .chl-desk) { padding: 0; border: 0; border-radius: 0; background: none; background-image: none; box-shadow: none; }
+html.desk body.powa-app .cb-main .cb-rows { box-shadow: inset 0 1px 0 var(--line); }
+html.desk body.powa-app .cb-main .cb-sec { margin-top: var(--sp-7); }
+html.desk body.powa-app .cb-main .cb-phead + .cb-sec { margin-top: 0; }
+html.desk body.powa-app .cb-main .cb-h { margin: 0 0 var(--sp-3); font: 700 20px/1.25 var(--font-body); font-stretch: 100%; letter-spacing: -0.01em; text-transform: none; color: var(--text); }
+html.desk .cb-main .cb-lead { max-width: 64ch; margin: 0 0 var(--sp-5); font-size: 15px; line-height: 1.45; color: var(--text-2); text-wrap: pretty; }
+html.desk .cb-main .cb-wk { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-2) var(--sp-4); min-height: 48px; font-size: 15px; color: var(--text-2); box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+html.desk .cb-main .cb-search { margin: 0 0 var(--sp-3); }
+html.desk body.powa-app .cb-main .ui-list.cb-dir { border: 0; border-radius: 0; background: none; background-image: none; box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+html.desk body.powa-app .cb-main .ui-list.cb-dir > .ui-row { padding-left: 0; padding-right: 0; }
+html.desk body.powa-app .cb-main :is(.cb-row-b, .chl-desk .chl-row) { padding-left: 0; padding-right: 0; }
+html.desk body.powa-app .cb-main .chl-desk .chl-rows { margin: 0; box-shadow: inset 0 1px 0 var(--line); }
+html.desk body.powa-app .cb-main .club-buddy { margin: 0; padding: var(--sp-3) 0; border: 0; border-radius: 0; background: none; background-image: none; box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+html.desk body.powa-app .cb-main .dk-seg.cb-seg { margin: 0 0 var(--sp-3); }
+html.desk body.powa-app .cb-main .cb-foot { padding: 0; }
