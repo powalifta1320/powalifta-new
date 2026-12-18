@@ -84,7 +84,8 @@ var PowaRetention = (function () {
   // ---------------------------------------------------------------- loading
   function load(force) {
     if (S.loading && !force) return S.loading;
-    if (demo()) { S.roster = demoState(); S.archives = S.archives || [demoArchive()]; S.loading = Promise.resolve(); return S.loading; }
+    if (demo()) { S.roster = demoState(); S.archives = S.archives || (typeof isFreshDemo === 'function' && isFreshDemo() ? [] : [demoArchive()]);   // a brand-new coach has archived nobody
+      S.loading = Promise.resolve(); return S.loading; }
     if (!window.sb) { S.notReady = true; return Promise.resolve(); }
     S.loading = Promise.all([api.state(), api.list()]).then(function (r) { S.roster = r[0] || null; S.archives = r[1] || []; S.notReady = false; })
       .catch(function (e) { if (notReadyErr(e)) S.notReady = true; else console.warn('retention load', e); });

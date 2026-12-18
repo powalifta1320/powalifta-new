@@ -394,6 +394,8 @@ let _selfBuilderActiveWeek = 0;
 let _setupDays = 4;
 let _setupMode = null;
 let _setupReps = 1;
+let _setupRepsBy = {};   // P3-15: reps in each lift's best recent set ({ squat: 5, bench: 3 }); _setupReps when unset
+let _setupRpe = 10;      // P3-15: how hard those sets were (10 = all-out, the safe reading)
 let _setupOpen = false;
 let _setupShelf = null;   // the shelf program picked (program-shelf.js id)
 let _setupNoMax = false;   // "I don't know them": missing maxes stay blank loads
@@ -409,6 +411,11 @@ const _feltRpe = {};
 // The set just logged without an RPE (20 Nov): the NOW card asks how hard it was, once, skippable.
 // { exId, si, weekId, dayId, logId } or null. Up here for the same reason (TDZ).
 let _askRpe = null;
+// P3-01: a new best during a session is a chip on the NOW card (never a full-screen moment that eats the next tap);
+// the celebration and its Share wait for Session done (buildSessionDone). Up here for the TDZ.
+// _sessMoments: [{ kind: 'pr'|'single'|'plates'|'bw', lift, log, n, m, before, date, dayId }]; _txChip: { text, key } or null.
+let _sessMoments = [];
+let _txChip = null;
 const _bouncerAsked = new Set();   // sets the bouncer has already asked about this visit
 const _pinnedThisSession = new Set();   // WALK2-N1: days the lifter put on a date other than today in this session (pinDayToDate)
 let _heroBarKg = null;   // the weight the Train card's bar showed last, so a change loads plates on (uiBarbell opts.from)
@@ -1693,26 +1700,24 @@ async function saveCheckin() {
 window.saveCheckin = saveCheckin;
 
 // =========================================================
-// WARMUP RAMP — given working weight, produce a sensible warmup ladder.
-// Standard powerlifting approach: build to working in ~5 sets.
-// Rounded to the nearest 2.5kg (common smallest plate).
+// WARMUP RAMP (P3-08): app.js warmupRamp, in the lifter's unit: 5 kg jumps (2.5 for a bench or a light top set),
+// whole-plate loads that stay on the bar, even steps, and a ~92% single before a heavy top set.
+// opts: { lift, reps, rpe } of the work set (a meet opener is a single).
 // =========================================================
-function buildWarmupHtml(workingWeight, workLabel) {
+// The work set a warm-up builds to: the heaviest set of the exercise, its reps and RPE.
+function warmOptsFor(ex, kg) {
+  const top = ((ex && ex.sets) || []).find(x => (Number(x.weight) || 0) === kg);
+  return { lift: ex && ex.lift, reps: top ? top.reps : null, rpe: top ? top.rpe : null };
+}
+function buildWarmupHtml(workingWeight, workLabel, opts) {
   const w = Number(workingWeight) || 0;
   if (w <= 0) return '';
-  // Round to lifter-friendly increments based on the displayed unit.
-  // kg gyms: 2.5kg increments. lb gyms: 5lb increments.
+  opts = opts || {};
   const isLbs = getUnit() === 'lbs';
-  const barKg = isLbs ? (gymBarDisplay() * KG_PER_LB) : gymBarDisplay(); // the gym's bar (You → Plates)
-  const stepKg = loadStepKg(isLbs ? 'lbs' : 'kg');                       // its smallest jump
-  const round = v => Math.max(barKg, Math.round(v / stepKg) * stepKg);
-  const sets = [
-    { label: 'Bar',  kg: barKg,             reps: 8 },
-    { label: '40%',  kg: round(w * 0.40),   reps: 5 },
-    { label: '60%',  kg: round(w * 0.60),   reps: 3 },
-    { label: '75%',  kg: round(w * 0.75),   reps: 2 },
-    { label: '85%',  kg: round(w * 0.85),   reps: 1 }
-  ].filter(s => s.kg < w);
+  const toU = (kg) => isLbs ? kg / KG_PER_LB : kg;
+  const toKg = (v) => isLbs ? v * KG_PER_LB : v;
+  const ramp = warmupRamp(Math.round(toU(w) * 100) / 100, { unit: isLbs ? 'lbs' : 'kg', bar: gymBarDisplay(), lift: opts.lift, reps: opts.reps, rpe: opts.rpe });
+  const sets = ramp.map(r => ({ label: r.label, kg: toKg(r.load), reps: r.reps }));
 
   if (!sets.length) return '<div class="faint text-sm">Working weight is light enough to start cold-ish. Bar × 8 should be plenty.</div>';
 
@@ -1802,7 +1807,7 @@ function copyLastWeekRpe(exId, prevEx) {
 // top of the work (date pickers, pin, export, rest) lives behind ⋯.
 // ---------------------------------------------------------------------------
 function exTitleOf(ex) {
-  if (MAIN_LIFTS.includes(ex.lift)) return ex.variant + ' ' + LIFT_LABELS[ex.lift];
+  if (MAIN_LIFTS.includes(ex.lift)) return liftVariantTitle(ex.lift, ex.variant);
   if (ex.lift === 'cardio') return ex.exerciseName || 'Cardio';
   return ex.exerciseName || 'Exercise';
 }
@@ -2015,7 +2020,13 @@ function rateLoggedSet(a, rpe) {
   const fresh = (getCurrentDay() || { day: { exercises: [] } }).day.exercises.find(e => e.id === a.exId);
   const nextSmart = fresh ? planSmartNext(fresh, a.si, r) : null;
   const moment = log && MAIN_LIFTS.includes(log.lift) ? e1rmMomentNow(user.id, log) : '';
-  if (moment === 'pr') showPRToast(log.lift, log.e1rmComp, log);
+  if (moment === 'pr') {
+    // P3-01: a chip and the toast, never the full-screen moment mid-session (Session done celebrates it).
+    const mo = queueSessionMoment(log), chip = momentChipText(mo);
+    const cd = getCurrentDay(), open = cd && cd.day.exercises.some(e => e.sets.some(setOpen));
+    _txChip = open ? { text: chip, key: a.exId + '_' + a.si } : null;
+    toast('RPE ' + r + ' · ' + momentToastText(mo));
+  }
   else if (moment === 'first' && Math.round(kgToDisplay(log.e1rmComp)) > 0) toast('RPE ' + r + ' · new estimated max ' + Math.round(kgToDisplay(log.e1rmComp)) + ' ' + unitLabel());
   else toast('RPE ' + r + (nextSmart ? ' · next set ' + (nextSmart.dir === 'down' ? 'lighter, ' : nextSmart.dir === 'up' ? 'heavier, ' : '') + formatWeight(nextSmart.kg) : ''));
   renderToday();
@@ -2160,6 +2171,10 @@ function buildTodayHero(cur) {
   hero.appendChild(load);
   const sfNow = isCardio ? null : setFieldsEl(setFieldBits(s), 'tx-sf');   // SET FIELDS hook: this set's tempo, pause, bands, columns
   if (sfNow) hero.appendChild(sfNow);
+  // P3-01: a new best from the set just logged, inline (no overlay, nothing to tap); Session done celebrates it.
+  if (_txChip && _txChip.text) hero.appendChild(el('div', { class: 'tx-moment-chip', role: 'status' },
+    el('span', { class: 'tmc-ic', 'aria-hidden': 'true', html: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>' }),
+    el('span', {}, _txChip.text)));
   if (smart) {
     // Down because the set before came in over what was written: the laptop's amber on the icon (a point or more
     // over solid, half a point an outline); a readiness discount is not an over.
@@ -2252,6 +2267,9 @@ function buildSessionDone(cur) {
       requestAnimationFrame(step);
     });
   }
+  // P3-01: the session's new bests, celebrated here (they were only a chip while sets were left).
+  const moBox = buildSessionMoment(cur, getSessionDate());
+  if (moBox) hero.appendChild(moBox);
   // WIDE-L02 (Peak-end, Goal-gradient): the summary is the ending. Where this session sits in the week and the block.
   const date = getSessionDate();
   const prog = getProgram();
@@ -2261,11 +2279,12 @@ function buildSessionDone(cur) {
     if (cur.day.log) {
       const mon = mondayOf(date), sun = _addDaysISO(mon, 6);
       const n = (prog ? prog.weeks : []).reduce((a, w) => a + (w.days || []).filter(d => d.log && d.scheduledDate >= mon && d.scheduledDate <= sun && (d.exercises || []).some(x => (x.sets || []).some(st => st.completed))).length, 0);
-      if (n) wkLine.push('Session ' + n + ' this week');
+      if (n) wkLine.push('Session ' + n + ' since Monday');   // P3-05: a calendar count says so
     } else {
+      // P3-05: the program's week, named by its number (Progress and Busy week say the same week the same way).
       const so = LD.sessionOf(cur.week), wo = LD.weekOf(prog ? prog.weeks : [], cur.week.id);
-      if (so) wkLine.push('Session ' + so.n + ' of ' + so.of + ' this week');
       if (wo) wkLine.push('Week ' + wo.n + ' of ' + wo.of);
+      if (so) wkLine.push('session ' + so.n + ' of ' + so.of);
     }
   }
   if (wkLine.length) hero.appendChild(el('div', { class: 'tx-done-week' }, wkLine.join(' · ')));
@@ -2991,9 +3010,9 @@ function weekGoalStatusNow() {
 }
 function weekGoalRow() {
   const st = weekGoalStatusNow();
-  const r = el('button', { class: 'today-note tn-row tn-goal' + (st.met ? ' is-met' : ''), type: 'button', 'aria-label': st.done + ' of ' + st.goal + ' sessions this week. Change your weekly goal' });
+  const r = el('button', { class: 'today-note tn-row tn-goal' + (st.met ? ' is-met' : ''), type: 'button', 'aria-label': st.done + ' of ' + st.goal + ' sessions since Monday. Change your weekly goal' });
   r.appendChild(uiRing(Math.min(1, st.done / st.goal), { size: 40, stroke: 4, cls: 'tn-goal-ring', label: st.met ? ICONS.check : String(st.done) }));
-  const title = st.met ? 'Week done' : st.done + ' of ' + st.goal + ' sessions this week';
+  const title = st.met ? 'Week done' : st.done + ' of ' + st.goal + ' sessions since Monday';   // P3-05: a calendar week says so
   const sub = st.met
     ? (st.streak > 1 ? st.streak + ' weeks in a row' : 'Goal hit. The streak starts here')
     : (st.streak ? st.streak + '-week streak · ' + st.left + ' to go' : st.left + ' to go. Rest days never break it');
@@ -4038,7 +4057,7 @@ function openExerciseDetail(exId) {
     if (working > 0) {
       const sec = el('div', { class: 'xd-sec' });
       sec.appendChild(uiLabel('Warm-up'));
-      sec.appendChild(el('div', { class: 'xd-warm', html: buildWarmupHtml(working) }));   // its rows are the surface (no card in a card)
+      sec.appendChild(el('div', { class: 'xd-warm', html: buildWarmupHtml(working, '', warmOptsFor(ex0, working)) }));   // its rows are the surface (no card in a card)
       body.appendChild(sec);
     }
     const cues = _exCues(ex0);
@@ -4128,7 +4147,7 @@ function openSetSheet(ex, si) {
     // one tap from the NOW card (they were 930 px down the exercise detail). Under Log set, so it never moves down.
     const info = el('div', { class: 'ss-info' });
     if (!set.completed && MAIN_LIFTS.includes(ex.lift) && !ex.sets.some(x => x.completed) && selKg > 0) {
-      const wu = buildWarmupHtml(selKg, '× ' + selReps);
+      const wu = buildWarmupHtml(selKg, '× ' + selReps, { lift: ex.lift, reps: selReps, rpe: set.rpe });
       if (wu) { info.appendChild(uiLabel('Warm-up')); info.appendChild(el('div', { class: 'ss-warmup', html: wu })); }
     }
     if (!set.completed && !isCardio && si === ex.sets.findIndex(x => !x.completed)) {
@@ -4396,6 +4415,8 @@ function _maxFields(known, idp) {
   const ph = u === 'lbs' ? { squat: 310, bench: 225, deadlift: 400 } : { squat: 140, bench: 100, deadlift: 180 };
   const grid = el('div', { class: 'setup-lifts' });
   missing.forEach(lift => {
+    // P3-15: each lift its own rep count (a best squat of 5 and a best bench triple are both normal).
+    const item = el('div', { class: 'setup-lift-item' });
     const row = el('label', { class: 'setup-lift', for: idp + lift });
     row.appendChild(el('span', { class: 'setup-lift-name' }, LIFT_LABELS[lift]));
     // WIDE-B22: a text box with a decimal keypad, read by SoloBuilder.parseNum (a comma is a decimal point, as the
@@ -4405,11 +4426,15 @@ function _maxFields(known, idp) {
     inp.addEventListener('input', () => { _setupTyped[lift] = inp.value; });
     row.appendChild(inp);
     row.appendChild(el('span', { class: 'setup-unit' }, u));
-    grid.appendChild(row);
+    item.appendChild(row);
+    item.appendChild(_setupSeg('Reps in your best ' + LIFT_LABELS[lift].toLowerCase() + ' set', [[1, '1 rep'], [3, '3 reps'], [5, '5 reps']],
+      () => _setupRepsBy[lift] || _setupReps, v => { _setupRepsBy[lift] = v; }, 'setup-lift-reps'));
+    grid.appendChild(item);
   });
   node.appendChild(grid);
-  node.appendChild(el('div', { class: 'setup-days-label' }, 'Reps in those sets'));
-  node.appendChild(_setupSeg('Reps in those sets', [[1, '1 rep'], [3, '3 reps'], [5, '5 reps']], () => _setupReps, v => { _setupReps = v; }));
+  // P3-15: how hard those sets were, optional: the estimate reads them at that RPE (all-out unless told).
+  node.appendChild(el('div', { class: 'setup-days-label' }, 'How hard were they? (optional)'));
+  node.appendChild(_setupSeg('How hard were those sets', [[10, 'All-out'], [9, '1 rep left'], [8, '2 reps left']], () => _setupRpe, v => { _setupRpe = v; }));
   const dk = el('button', { type: 'button', class: 'ui-text-btn shelf-dunno', 'aria-pressed': _setupNoMax ? 'true' : 'false' }, 'I don\'t know them');
   const dkNote = el('p', { class: 'pm-note shelf-dunno-note' }, 'Fine. Those loads stay blank: start light and add weight each set until it feels like the RPE written.');
   dkNote.hidden = !_setupNoMax;
@@ -4430,7 +4455,8 @@ function _maxFields(known, idp) {
       const kg = displayToKg(v);
       if (kg < LIM[l][0] - 0.01) return { ok: false, lift: l, why: 'low' };
       if (kg > LIM[l][1]) return { ok: false, lift: l, why: 'high' };
-      e1rms[l] = typed[l] = Math.round(SoloStart.repMaxToE1rm(kg, _setupReps) * 2) / 2;
+      const reps = _setupRepsBy[l] || _setupReps;
+      e1rms[l] = typed[l] = Math.round((SoloStart.bestSetToE1rm ? SoloStart.bestSetToE1rm(kg, reps, _setupRpe) : SoloStart.repMaxToE1rm(kg, reps)) * 2) / 2;
     }
     return { ok: true, e1rms, typed, blank };
   } };
@@ -4544,7 +4570,7 @@ function setupWrap(card) {
   wrap.appendChild(uiList([
     uiRow({ lead: _setupTile('sky', '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>'), title: 'Write my own program', sub: 'Your weeks, days and sets', chevron: true, onClick: tab('program') }),
     uiRow({ lead: _setupTile('green', '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/>'), title: 'Find a coach', sub: 'Get programmed by a real coach', chevron: true, onClick: tab('coach') }),
-    (inShell && !_appleShopOn()) ? null : uiRow({ lead: _setupTile('orange', '<path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/>'), title: 'Get a ready-made plan', sub: 'Programs from coaches on the marketplace', chevron: true, onClick: tab('marketplace') })
+    _noShopHere() ? null : uiRow({ lead: _setupTile('orange', '<path d="M3 9l1.5-5h15L21 9"/><path d="M4 9v11h16V9"/><path d="M9 20v-6h6v6"/>'), title: 'Get a ready-made plan', sub: 'Programs from coaches on the marketplace', chevron: true, onClick: tab('marketplace') })
   ]));
   return wrap;
 }
@@ -5549,16 +5575,28 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
     if ((isPR || singlePR) && newLogObj) pushCoachPR(user, newLogObj, { unit: getUnit() });
     // A PR attempt that lands is THE moment (over a plate milestone); a near-max single that beats
     // the best gets it too unless it also put new plates on the bar.
-    if (singlePR && (set.attempt || !plates)) {
-      showPRToast(ex.lift, newLogObj.weight, newLogObj, { single: true, before: prevSingle });
-    } else if (plates) {
-      showPlateMoment(ex.lift, plates, newLogObj, isPR);
-    } else if (bwm) {
-      showBwMoment(bwm, newLogObj, isPR);
-    } else if (isPR) {
-      showPRToast(ex.lift, newLogObj.e1rmComp, newLogObj);
+    // P3-01: never a full-screen moment mid-session (it ate the next set's taps): the moment is queued for Session
+    // done, the NOW card wears a chip and the toast says the same number.
+    const mKind = singlePR && (set.attempt || !plates) ? 'single' : plates ? 'plates' : bwm ? 'bw' : isPR ? 'pr' : '';
+    if (mKind) {
+      const mo = { kind: mKind, lift: ex.lift, log: newLogObj, n: plates, m: bwm, isPR,
+        before: mKind === 'single' ? prevSingle : e1rmBestBefore(user.id, newLogObj), date: sessionDate, dayId: day.id };
+      _sessMoments = _sessMoments.filter(x => !(x.lift === mo.lift && x.kind === mo.kind && x.date === mo.date));
+      _sessMoments.push(mo);
+      const chip = momentChipText(mo);
+      _txChip = sessionDoneNow ? null : { text: chip, key: exerciseId + '_' + setIndex };
+      const nextTxt = nextSmart ? ' · next set ' + (nextSmart.dir === 'down' ? 'lighter, ' : nextSmart.dir === 'up' ? 'heavier, ' : '') + formatWeight(nextSmart.kg) : '';
+      const tmsg = 'Logged · ' + momentToastText(mo) + nextTxt;
+      if (user.coachId) { const lg = newLogObj; toastAction(tmsg, 'Send to coach', () => sendLogToCoach(lg)); }
+      else toast(tmsg);
+      try {
+        if (window.PowaNative && PowaNative.isNative && PowaNative.isNative()) PowaNative.notify('SUCCESS');
+        else if (navigator.vibrate) navigator.vibrate([40, 60, 120]);
+      } catch (e) {}
     } else {
-      const e1Now = rated && Number(set.weight) > 0 ? calcE1RM(set.weight, set.reps, actualRpe) : 0;
+      _txChip = null;
+      // P3-06: one estimate, said one way (the competition-equivalent the PR chip and Progress use, whole kg).
+      const e1Now = rated && newLogObj && Number(newLogObj.weight) > 0 ? (Number(newLogObj.e1rmComp) || Number(newLogObj.e1rm) || 0) : 0;
       // WALK2-F6: no estimate text without a real one (an unloaded accessory said "Logged · e1RM 0 kg").
       const nextTxt = nextSmart ? 'next set ' + (nextSmart.dir === 'down' ? 'lighter, ' : nextSmart.dir === 'up' ? 'heavier, ' : '') + formatWeight(nextSmart.kg) : '';
       const firstTxt = moment === 'first' && Math.round(kgToDisplay(newLogObj.e1rmComp)) > 0 ? 'New estimated max ' + Math.round(kgToDisplay(newLogObj.e1rmComp)) + ' ' + unitLabel() : '';
@@ -5609,6 +5647,7 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
 
   } else {
     let logIdToDelete = null;
+    _txChip = null;
     const undoOpts = { undo: true, restoredWeight: false, restoredReps: false };
     Store.update(s => {
       const p = s.programs.find(p => p.athleteId === user.id);
@@ -5649,6 +5688,90 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
   renderToday();
   populateDaySelect();
   document.getElementById('daySelect').value = cur.week.id + '|' + cur.day.id;
+}
+
+// P3-01: the best estimate of this lift before today's session (earlier days), for the chip's "+2".
+function e1rmBestBefore(athleteId, log) {
+  return (Store.get().workoutLogs || [])
+    .filter(l => l.athleteId === athleteId && l.lift === log.lift && l.id !== log.id && String(l.date) < String(log.date) && Number(l.rpe) >= 1)
+    .reduce((m, l) => Math.max(m, Number(l.e1rmComp) || 0), 0);
+}
+// The words on the NOW card's chip and in the toast, one number one way (an estimate in whole units, a single exact).
+function momentChipText(mo) {
+  const L = LIFT_LABELS[mo.lift] || '';
+  if (mo.kind === 'plates') return 'Your first ' + plateWord(mo.n) + ' ' + L.toLowerCase();
+  if (mo.kind === 'bw') return 'Your first ' + mo.m.title.charAt(0).toLowerCase() + mo.m.title.slice(1);
+  if (mo.kind === 'single') return 'New 1RM · ' + L + ' ' + formatWeight(mo.log.weight);
+  const now = Math.round(kgToDisplay(mo.log.e1rmComp)), was = mo.before > 0 ? Math.round(kgToDisplay(mo.before)) : 0;
+  return 'New estimated max · ' + L + ' ' + now + ' ' + unitLabel() + (was && now > was ? ' (+' + (now - was) + ')' : '');
+}
+// The toast says the same number in fewer words ("Logged · new estimated max 209 kg").
+function momentToastText(mo) {
+  if (mo.kind === 'pr') return 'new estimated max ' + Math.round(kgToDisplay(mo.log.e1rmComp)) + ' ' + unitLabel();
+  if (mo.kind === 'single') return 'new 1RM ' + formatWeight(mo.log.weight);
+  const t = momentChipText(mo);
+  return t.charAt(0).toLowerCase() + t.slice(1);
+}
+// A rated-later set (rateLoggedSet) that made a moment: the same chip, the same queue.
+function queueSessionMoment(log) {
+  const cur = getCurrentDay();
+  const mo = { kind: 'pr', lift: log.lift, log, before: e1rmBestBefore(user.id, log), date: log.date, dayId: cur ? cur.day.id : '' };
+  _sessMoments = _sessMoments.filter(x => !(x.lift === mo.lift && x.kind === 'pr' && x.date === mo.date));
+  _sessMoments.push(mo);
+  return mo;
+}
+// Session done: the moments of this session, best first (a PR attempt, then plates, bodyweight, an estimate).
+function sessionMomentsFor(cur, date) {
+  const order = { single: 0, plates: 1, bw: 2, pr: 3 };
+  const logIds = new Set(cur.day.exercises.flatMap(e => e.sets.filter(s => s.completed).map(s => s.lastLogId)).filter(Boolean));
+  return _sessMoments.filter(m => m.date === date && logIds.has(m.log.id))
+    .sort((a, b) => order[a.kind] - order[b.kind]);
+}
+// The celebration, inside the Session done card (no overlay): the moment's number counts up once, Share beside it.
+function buildSessionMoment(cur, date) {
+  const ms = sessionMomentsFor(cur, date);
+  if (!ms.length) return null;
+  const mo = ms[0];
+  const box = el('div', { class: 'tx-done-moment' });
+  const isE1 = mo.kind === 'pr';
+  const tag = mo.kind === 'single' ? 'New 1RM' : mo.kind === 'plates' ? 'Plate milestone' : mo.kind === 'bw' ? 'Bodyweight milestone' : 'New estimated max';
+  box.appendChild(el('div', { class: 'tdm-tag' }, tag));
+  if (isE1 || mo.kind === 'single') {
+    const now = isE1 ? Math.round(kgToDisplay(mo.log.e1rmComp)) : kgToDisplay(mo.log.weight, 1);
+    const was = mo.before > 0 ? (isE1 ? Math.round(kgToDisplay(mo.before)) : kgToDisplay(mo.before, 1)) : 0;
+    const val = el('b', { class: 'tdm-val' }, String(now));
+    box.appendChild(el('div', { class: 'tdm-num' }, val, el('small', {}, unitLabel()),
+      was && now > was ? el('span', { class: 'tdm-delta' }, '+' + (Math.round((now - was) * 10) / 10) + ' ' + unitLabel()) : null));
+    box.appendChild(el('div', { class: 'tdm-sub' }, LIFT_LABELS[mo.lift] + ' · ' + formatWeight(mo.log.weight) + ' × ' + mo.log.reps + (mo.log.rpe ? ' @ RPE ' + mo.log.rpe : '')));
+    const reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const key = mo.log.id;
+    if (!reduce && was && now > was && window._txMomentCounted !== key) {
+      window._txMomentCounted = key;
+      val.textContent = String(was);
+      requestAnimationFrame((t0) => {
+        const step = (t) => {
+          const k = Math.min(1, (t - t0) / 800), e = 1 - Math.pow(1 - k, 3);
+          val.textContent = k < 1 ? String(isE1 ? Math.round(was + (now - was) * e) : Math.round((was + (now - was) * e) * 2) / 2) : String(now);
+          if (k < 1 && val.isConnected) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      });
+    }
+  } else {
+    box.appendChild(el('div', { class: 'tdm-title' }, momentChipText(mo)));
+    box.appendChild(el('div', { class: 'tdm-sub' }, formatWeight(mo.log.weight) + ' × ' + mo.log.reps + (mo.log.rpe ? ' @ RPE ' + mo.log.rpe : '')));
+  }
+  const more = ms.slice(1).map(momentChipText);
+  if (more.length) box.appendChild(el('div', { class: 'tdm-more' }, more.join(' · ')));
+  const share = el('button', { class: 'btn btn-ghost tdm-share', type: 'button' }, mo.kind === 'plates' || mo.kind === 'bw' ? 'Make it a card' : 'Share to Story');
+  share.addEventListener('click', () => {
+    if (mo.kind === 'plates') sharePlateCard(mo.lift, mo.n, mo.log);
+    else if (mo.kind === 'bw') shareBwCard(mo.m, mo.log);
+    else sharePRCard(mo.lift, { format: 'story' });
+  });
+  box.appendChild(share);
+  if (!window._txMomentRated) { window._txMomentRated = true; try { maybeAskForRating(mo.kind === 'plates' ? 'plates' : mo.kind === 'bw' ? 'bodyweight' : 'pr'); } catch (e) {} }
+  return box;
 }
 
 // ===== PR TOAST =====
@@ -5929,7 +6052,7 @@ function renderMeetPlan() {
     sum.innerHTML = '<span class="badge">' + LIFT_LABELS[lift] + '</span> <span class="mono">opener ' + kgToDisplay(opener) + ' ' + unitLabel() + '</span>';
     det.appendChild(sum);
     const body = el('div', { style: 'padding-top: 8px;' });
-    body.innerHTML = buildWarmupHtml(opener, 'opener');
+    body.innerHTML = buildWarmupHtml(opener, 'opener', { reps: 1, rpe: 8 });
     det.appendChild(body);
     warmWrap.appendChild(det);
   });
@@ -6099,7 +6222,7 @@ function openMeetSheet() {
         c.appendChild(att);
         const det = el('details', { class: 'ml-warm' });
         det.appendChild(el('summary', {}, 'Warm-up room'));
-        det.appendChild(el('div', { class: 'ml-warm-body', html: buildWarmupHtml(p.attempts[0], 'opener') }));
+        det.appendChild(el('div', { class: 'ml-warm-body', html: buildWarmupHtml(p.attempts[0], 'opener', { reps: 1, rpe: 8 }) }));
         c.appendChild(det);
         body.appendChild(c);
       });
@@ -7937,7 +8060,7 @@ function renderAthleteYou() {
         // 3.1.1). Browsing and buying stay web only for now (TLX-05). Shown in the app once you own something.
         (inShell && !(Store.get().myPurchases || []).length && !_appleShopOn()) ? null : { label: 'My programs', value: ownedCountValue(), onClick: go('library') },
         // In the app only when programs are sold there with Apple in-app purchase (apple-programs.js).
-        (inShell && !_appleShopOn()) ? null : { label: 'Browse programs', onClick: go('marketplace') }
+        _noShopHere() ? null : { label: 'Browse programs', onClick: go('marketplace') }
       ] },
       { title: 'Community', rows: [
         { label: 'Leaderboard', value: '…', id: 'youLbRow', onClick: async (row, v) => {
@@ -8278,6 +8401,7 @@ const RT_C = 2 * Math.PI * 24;
 const RT_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>';
 const RT_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
 let restLabel = 'Rest';
+let restWhyShort = '';   // P3-13: "HR up", when the rest was made longer for a reason
 let restHideT = null;
 function restPaint() {
   const numEl = document.getElementById('rtNum');
@@ -8296,12 +8420,26 @@ function restSetPausedUI(paused) {
   if (wrap) wrap.classList.toggle('paused', !!paused);
   if (ring) ring.setAttribute('aria-label', paused ? 'Resume rest' : 'Pause rest');
   if (glyph) glyph.innerHTML = paused ? RT_PLAY : RT_PAUSE;
-  if (lab) { const plus = lab.querySelector('.rt-plus'); lab.textContent = _restLabelText(paused); if (plus) lab.appendChild(plus); }
+  if (lab) {
+    const plus = lab.querySelector('.rt-plus');
+    lab.textContent = _restLabelText(paused);
+    if (plus) { plus.textContent = (lab.textContent ? ' · ' : '') + plus.textContent.replace(/^ · /, ''); lab.appendChild(plus); }
+  }
 }
 // The bar's small line. In the app the ring and the clock already say it is rest, so the line is the lift ("Squat ·
 // +60 s" fits a 375 pt phone; "Rest · Squat · +…" was cut). Paused says so.
+// P3-13: a suggested longer rest's reason in a few words, from restSuggestion's line.
+function restReasonShort(why) {
+  const w = String(why || '');
+  if (/resting HR/i.test(w)) return 'HR up';
+  if (/HRV/i.test(w)) return 'HRV low';
+  if (/sleep/i.test(w)) return 'slept less';
+  return w ? 'recovering' : '';
+}
 function _restLabelText(paused) {
   if (paused) return 'Paused · ' + restLabel;
+  // On the phone a suggested rest's reason takes the lift's place (the plus span carries it).
+  if (restWhyShort && document.documentElement.classList.contains('native')) return '';
   return document.documentElement.classList.contains('native') && restLabel !== 'Rest' ? restLabel : 'Rest · ' + restLabel;
 }
 function restTick() {
@@ -8529,6 +8667,7 @@ function startRestTimer(seconds, label, why) {
   restEndTime = Date.now() + restTotalMs;
   restPausedMs = null;
   restLabel = label || 'Rest';
+  restWhyShort = '';
   // Primed from the set-check gesture so the end-beep is allowed later, but one beat after it: making
   // the first AudioContext costs ~240 ms of main thread, which held the logged set's tick, the next set
   // and this dock off the screen on the first set of every visit. A timer under 1 s keeps the gesture
@@ -8569,8 +8708,17 @@ function startRestTimer(seconds, label, why) {
   // The rest suggestion's reason, on its own line under the dock (readinessFrom / restSuggestion).
   if (why) wrap.appendChild(el('div', { class: 'rt-why' }, why));
   // TRAIN v10: in the app the timer is a slim bar on the tab bar; a suggested longer rest says "+60 s" on its label.
+  // P3-13: and why, in a few words, as the laptop's line does ("Squat · +60 s" said +60 for what?). On the phone the
+  // reason takes the lift's place on the slim bar: "+60 s · HR up" (the lift is on the card above).
   const add = why && /\+(\d+)\s*s/.exec(why);
-  if (add) { const lab = wrap.querySelector('#rtLabel'); if (lab) lab.appendChild(el('span', { class: 'rt-plus', title: why }, ' · +' + add[1] + ' s')); }
+  restWhyShort = add ? restReasonShort(why) : '';
+  if (add) {
+    const lab = wrap.querySelector('#rtLabel');
+    if (lab) {
+      lab.textContent = _restLabelText(false);
+      lab.appendChild(el('span', { class: 'rt-plus', title: why }, (lab.textContent ? ' · ' : '') + '+' + add[1] + ' s' + (restWhyShort && document.documentElement.classList.contains('native') ? ' · ' + restWhyShort : '')));
+    }
+  }
 
   restPaint();
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -8647,16 +8795,26 @@ function openPlateSheet(kg) {
     const gymVal = el('span', {}, gymPlatesLabel());
     const gymRow = uiRow({ title: 'Your gym\'s plates', endNode: gymVal, chevron: true,
       onClick: () => openGymPlatesSheet(() => { gymVal.textContent = gymPlatesLabel(); syncSeg(); paint(); }) });
-    sheet.appendChild(uiList([gymRow]));
+    // P3-20: competition collars (2.5 kg each), for loading comp style in training (meet day always counts them).
+    let collarsOn = false;
+    try { collarsOn = localStorage.getItem('powa-plate-collars') === '1'; } catch (e) {}
+    const collarRow = el('div', { class: 'ui-row pm-collars' });
+    const collarMain = el('span', { class: 'ui-row-main' });
+    collarMain.appendChild(el('span', { class: 'ui-row-title' }, '2.5 kg collars'));
+    collarMain.appendChild(el('span', { class: 'ui-row-sub' }, 'Count them, as on the platform'));
+    collarRow.appendChild(collarMain);
+    collarRow.appendChild(uiSwitch(collarsOn, (on) => { collarsOn = !!on; try { localStorage.setItem('powa-plate-collars', collarsOn ? '1' : '0'); } catch (e) {} paint(); }, 'Count 2.5 kg collars'));
+    sheet.appendChild(uiList([gymRow, collarRow]));
     let first = true, shown = null;
     function paint() {
       const kgv = displayToKg(w);
-      vis.innerHTML = uiBarbell(kgv, first ? {} : { from: shown });
+      const co = collarsOn ? { collarKg: MEET_COLLAR_KG } : {};
+      vis.innerHTML = uiBarbell(kgv, Object.assign({}, co, first ? {} : { from: shown }));
       shown = kgv;
       vis.classList.toggle('settled', !first); first = false;
-      chips.innerHTML = '<span class="tx-plates-lbl">Per side</span>' + plateChipsHtml(kgv);
-      const r = plateLoadout(kgv);
-      note.textContent = r.error ? r.error : 'Collars not counted.';   // the bar is the switch just above
+      chips.innerHTML = '<span class="tx-plates-lbl">Per side</span>' + plateChipsHtml(kgv, co);
+      const r = plateLoadout(kgv, co);
+      note.textContent = r.error ? r.error : collarsOn ? 'With 2.5 kg collars.' : 'Collars not counted.';   // the bar is the switch just above
     }
     paint();
   }, { cls: 'plate-sheet' });
@@ -8816,6 +8974,7 @@ function lifterGoalList(lastPt) {
   const g = Store.get().goals.find(x => x.athleteId === user.id);
   const u = unitLabel();
   const rows = [];
+  let readyToTest = 0;
   if (g && window.LifterDaily) {
     [['squat', 'Squat'], ['bench', 'Bench'], ['deadlift', 'Deadlift'], ['total', 'Total']].forEach(([k, label]) => {
       const t = Number(g[k]);
@@ -8824,15 +8983,26 @@ function lifterGoalList(lastPt) {
       const lifted = k === 'total' ? ((bestSinglesTotal(user.id) || {}).kg || 0) : ((bestSingle(user.id, k) || {}).kg || 0);
       const gap = LifterDaily.goalGap(t, now);
       const done = lifted >= t;
-      // Past the goal on the estimate, not yet on the bar: "Ready to test" ("In reach" read as not there yet), its bar
-      // full in the screen's colour; lifted, the bar is green.
-      const endTxt = done ? 'Lifted' : gap.reached ? 'Ready to test' : Math.round(kgToDisplay(gap.toGo)) + ' ' + u + ' to go';
+      // P3-03: past the goal on the estimate, not yet on the bar. A coached lifter mid-peak was told "Ready to test"
+      // on every goal: theirs says "Passed on estimate" (the coach decides when to test). Training alone it is
+      // "Ready to test", and the list offers the Peak program (a test needs a taper, not a random Tuesday).
+      const vd = LifterDaily.goalVerdict ? LifterDaily.goalVerdict(t, now, lifted, !!user.coachId) : null;
+      const key = vd ? vd.key : done ? 'lifted' : gap.reached ? 'test' : 'togo';
+      if (key === 'test') readyToTest++;
+      const endTxt = key === 'lifted' ? 'Lifted' : key === 'passed' ? 'Passed on estimate' : key === 'test' ? 'Ready to test' : Math.round(kgToDisplay(gap.toGo)) + ' ' + u + ' to go';
       const row = uiRow({ title: label, sub: 'Goal ' + exactW(t) + ' ' + u + ' · est. now ' + (now > 0 ? Math.round(kgToDisplay(now)) + ' ' + u : 'none yet'), subTone: done ? 'ok' : null,
         endHtml: '<b>' + escHtml(endTxt) + '</b>', chevron: true, onClick: () => openGoalsModal() });
       row.classList.add('lg-row');
       row.querySelector('.ui-row-main').appendChild(el('span', { class: 'goal-bar' + (done ? ' done' : gap.reached ? ' reached' : '') }, el('i', { style: 'width:' + Math.round((done ? 1 : gap.pct) * 100) + '%' })));
       rows.push(row);
     });
+  }
+  // Solo and past a goal on the estimate: how to test it, one tap away (the shelf's Peak program ends on a test day).
+  if (readyToTest && !user.coachId && window.PowaShelf && PowaShelf.get && PowaShelf.get('peak')) {
+    rows.push(uiRow({ title: 'Test it at the end of a peak', sub: 'Peak for a meet or test: 6 weeks, ending on a test day',
+      chevron: true, onClick: () => openSoloBlockSheet('peak') }));
+  } else if (rows.length && user.coachId && rows.some(r => /Passed on estimate/.test(r.textContent))) {
+    rows.push(uiRow({ title: 'Your coach decides when you test', sub: 'Usually at the end of a peak, with a taper before it' }));
   }
   if (!rows.length) return uiList([uiRow({ title: 'No goals yet', sub: 'A target for each lift and your total', chevron: true, onClick: openGoalsModal })]);
   const list = uiList(rows);
@@ -9007,7 +9177,7 @@ function renderVolumeLandmarks(area) {
   const totalSets = buckets.reduce((n, b) => n + b.sets, 0);
   if (!totalSets) return; // nothing logged this week: skip the section entirely
 
-  area.appendChild(uiLabel('Sets this week'));
+  area.appendChild(uiLabel('Sets since Monday'));   // P3-05: a calendar week says so
   const card = el('div', { class: 'ui-card vol-card' });
   const grid = el('div', { class: 'vol-grid' });
   buckets.forEach(b => {
@@ -9265,7 +9435,7 @@ function renderProgOverview(area, logs) {
   const pct = el('button', { type: 'button', class: 'pg-pct', hidden: '' });   // stronger than X%: painted once the table is in
   pct.addEventListener('click', () => openStrongerSheet());
   const fourWk = (prevPt && prevPt.total > 0) ? Math.round(kgToDisplay(total - prevPt.total)) : null;
-  const moveHtml = fourWk == null ? '' : '<span class="pg-move ' + (fourWk > 0 ? 'ui-up' : 'ui-flat') + '">' + (fourWk > 0 ? '+' : fourWk < 0 ? '−' : '') + Math.abs(fourWk) + ' in 4 weeks</span>';
+  const moveHtml = fourWk == null ? '' : '<span class="pg-move ' + (fourWk > 0 ? 'ui-up' : 'ui-flat') + '">' + (fourWk > 0 ? '+' : fourWk < 0 ? '−' : '') + Math.abs(fourWk) + ' ' + unitLabel() + ' in 4 weeks</span>';   // P3-06: the laptop says this same number the same way
   if (singles) {
     const allMeet = ['squat', 'bench', 'deadlift'].every(l => singles.parts[l].source === 'meet');
     const meetNames = new Set(['squat', 'bench', 'deadlift'].map(l => singles.parts[l].meet).filter(Boolean));
@@ -9411,10 +9581,23 @@ function renderProgOverview(area, logs) {
   const wkLogs = logs.filter(l => l.date >= wk);
   const ton = kgToDisplay(wkLogs.reduce((a, l) => a + (Number(l.weight) || 0) * (Number(l.reps) || 0), 0));
   const wkSessions = new Set(wkLogs.map(l => l.date)).size;
-  const tonTxt = ton >= 10000 ? (Math.round(ton / 100) / 10).toLocaleString() + (getUnit() === 'lbs' ? 'k ' + u : ' t') : Math.round(ton).toLocaleString() + ' ' + u;
-  area.appendChild(el('div', { class: 'pg-week' },
-    el('span', {}, 'This week'),
-    el('b', {}, wkSessions + (wkSessions === 1 ? ' session' : ' sessions') + ' · ' + wkLogs.length + (wkLogs.length === 1 ? ' set' : ' sets') + ' · ' + tonTxt)));
+  const tonOf = (t) => t >= 10000 ? (Math.round(t / 100) / 10).toLocaleString() + (getUnit() === 'lbs' ? 'k ' + u : ' t') : Math.round(t).toLocaleString() + ' ' + u;
+  const tonTxt = tonOf(ton);
+  // P3-05: one meaning of "week". On a program it is the program's week, by its number, the same count Train's
+  // "Week 3 of 4 · session 1 of 3" and Busy week's "Week 3 · 2 sessions left" use (LifterDaily.weekCount). With
+  // no program (logging as you go) it is the calendar week, said as "Since Monday".
+  const curPW = (() => { const c = getCurrentDay(); const pr = getProgram(); return c && pr && !c.day.log && window.LifterDaily ? { c, pr } : null; })();
+  const pwc = curPW ? LifterDaily.weekCount(curPW.c.week) : null;
+  const pwo = curPW ? LifterDaily.weekOf(curPW.pr.weeks || [], curPW.c.week.id) : null;
+  if (pwc && pwo) {
+    area.appendChild(el('div', { class: 'pg-week' },
+      el('span', {}, 'Week ' + pwo.n + ' of ' + pwo.of),
+      el('b', {}, pwc.n + ' of ' + pwc.of + ' sessions · ' + pwc.sets + (pwc.sets === 1 ? ' set' : ' sets') + ' · ' + tonOf(kgToDisplay(pwc.kg)))));
+  } else {
+    area.appendChild(el('div', { class: 'pg-week' },
+      el('span', {}, 'Since Monday'),
+      el('b', {}, wkSessions + (wkSessions === 1 ? ' session' : ' sessions') + ' · ' + wkLogs.length + (wkLogs.length === 1 ? ' set' : ' sets') + ' · ' + tonTxt)));
+  }
 
   // The week looked back (training alone; a coached lifter's look-back is the check-in): last week's sessions, best
   // sets and what moved, while this week is young (item 8).
@@ -9460,7 +9643,7 @@ function renderProgOverview(area, logs) {
   tool('Plate math', 'What goes on the bar', () => openPlateSheet(0), 'plates');
   tool('Load finder', 'Weight for any reps and RPE', () => openLoadFinder(), 'load');
   tool('Weigh-in', lastBw ? formatWeight(lastBw.weight, 1) + ' · ' + _relDay(lastBw.date) : 'Log your bodyweight', () => openWeighInSheet(() => { try { renderProgress(); } catch (e) {} }), 'weigh');
-  tool('Share my week', wkSessions + (wkSessions === 1 ? ' session' : ' sessions') + ' this week', () => shareWeekCard(), 'share');
+  tool('Share my week', wkSessions + (wkSessions === 1 ? ' session' : ' sessions') + ' since Monday', () => shareWeekCard(), 'share');
   tool('Import history', 'From Strong, Hevy or a spreadsheet', () => (window.SwitchKit && SwitchKit.openMyImport ? SwitchKit.openMyImport() : openImportModal()), 'import');   // IMPORTS hook
   area.appendChild(tools);
 }
@@ -10345,6 +10528,19 @@ function _pendingCards() {
 // MY PROGRAMS — every program the lifter owns: a row each (the lifter's photo for a Train like program), the one
 // running now marked, a tap opens it (start it, or read why not while coached). No price anywhere.
 // =========================================================
+// P3-11: no marketplace here: the real iPhone app with no App Store-priced listing (Apple 3.1.1). A phone-width
+// ?demo=1 on the website (web-demo) is the website, where the marketplace shows.
+function _noShopHere() { return _inRealApp() && !_appleShopOn(); }
+// Where more programs come from: Browse programs (where the marketplace sells), the shelf (training alone),
+// Find a coach (training alone, in the app without a shop). Never a route to a hidden pane.
+function _moreProgramsList() {
+  const tab = (id) => () => document.getElementById('tab-' + id)?.click();
+  return uiList([
+    _noShopHere() ? null : uiRow({ title: 'Browse programs', sub: 'Written by coaches and lifters', chevron: true, onClick: tab('marketplace') }),
+    _isCoached() ? null : uiRow({ title: 'Pick a program', sub: 'Four free written programs, loads from your lifts', chevron: true, onClick: () => openSoloBlockSheet() }),
+    _isCoached() || !_noShopHere() ? null : uiRow({ title: 'Find a coach', sub: 'Get programmed by a real coach', chevron: true, onClick: tab('coach') })
+  ]);
+}
 async function renderLibrary() {
   const area = document.getElementById('libraryArea');
   if (!area) return;
@@ -10360,11 +10556,9 @@ async function renderLibrary() {
     const co = _isCoached() ? (Store.get().coaches || []).find(c => c.id === user.coachId) : null, cn = co && co.name;
     area.appendChild(uiList([uiRow({ title: running0.name || 'My program', sub: _isCoached() ? 'From ' + (cn || 'your coach') : 'Your program',
       end: 'Running', chevron: true, onClick: () => document.getElementById('tab-program')?.click() })]));
-    if (!(inShell && !_appleShopOn())) {
-      const b = el('button', { class: 'ui-text-btn lib-browse', type: 'button' }, 'Browse programs');
-      b.addEventListener('click', () => document.getElementById('tab-marketplace')?.click());
-      area.appendChild(b);
-    }
+    // P3-11: the way to more programs, as a row (a quiet text link was missed): the marketplace where it sells, and
+    // for a lifter training alone the shelf; in the iPhone app without a shop, the shelf and a coach.
+    area.appendChild(_moreProgramsList());
     if (inShell && _appleShopOn()) area.appendChild(_appleRestoreEl());
     return;
   }
@@ -10373,8 +10567,8 @@ async function renderLibrary() {
     area.appendChild(uiEmpty({
       icon: ICONS.bar,
       title: 'No programs yet',
-      text: (inShell && !_appleShopOn()) ? 'Programs you own show up here.' : 'Programs you buy land here. The program you run now stays until you start one.',
-      primary: (inShell && !_appleShopOn()) ? null : { label: 'Browse programs', onClick: () => document.getElementById('tab-marketplace')?.click() }
+      text: _noShopHere() ? 'Programs you own show up here.' : 'Programs you buy land here. The program you run now stays until you start one.',
+      primary: _noShopHere() ? null : { label: 'Browse programs', onClick: () => document.getElementById('tab-marketplace')?.click() }
     }));
     if (inShell && _appleShopOn()) area.appendChild(_appleRestoreEl());
     return;
@@ -10529,6 +10723,14 @@ function renderMarketplaceList() {
   if (_mpLifterFilter) progs = progs.filter(p => p.featuredLifterId === _mpLifterFilter);
   if (!cat && !search) { const row = _mpTrainLikeEl(all); if (row) { area.appendChild(row); area.appendChild(uiLabel(_mpLifterFilter ? 'Their programs' : 'All programs')); } }
 
+  // P3-11: the iPhone app with no program on sale here: where programs come from, never a black page.
+  if (_noShopHere()) {
+    area.appendChild(uiEmpty({ icon: ICONS.bar, title: 'Programs in the app',
+      text: _isCoached() ? 'Your coach writes your program. It shows on Train and Program.' : 'Start one of four written programs, with loads from your own lifts, or find a coach to write yours.',
+      primary: _isCoached() ? { label: 'Go to Train', onClick: () => document.getElementById('tab-today')?.click() } : { label: 'Pick a program', onClick: () => openSoloBlockSheet() },
+      secondary: _isCoached() ? null : { label: 'Find a coach', onClick: () => document.getElementById('tab-coach')?.click() } }));
+    return;
+  }
   if (!progs.length) {
     const e = el('div', { class: 'empty' });
     const ic = el('div', { class: 'empty-icon' }); ic.innerHTML = ICONS.bar;
@@ -11077,7 +11279,7 @@ function _sbFillDayMeta(meta, day) {
 
 // One exercise: folded to its tile, name and chips; tap to open the block editor.
 function _sbTitle(ex) {
-  if (MAIN_LIFTS.includes(ex.lift)) return ex.variant + ' ' + LIFT_LABELS[ex.lift];
+  if (MAIN_LIFTS.includes(ex.lift)) return liftVariantTitle(ex.lift, ex.variant);
   if (ex.lift === 'cardio') return ex.exerciseName || 'Cardio';
   return ex.exerciseName;
 }
@@ -11385,7 +11587,7 @@ function sbAddRestDay(wkId) {
 // THE NEXT BLOCK (solo lifters): the same shelf as the first run (program-shelf.js), in a sheet. Pick a program,
 // answer days a week and any max the app doesn't know, see it in full, start it; the old block is kept as a past
 // block and the toast has Undo (_replaceSoloProgram). Loads come from the lifter's recent maxes (trainingMaxE1RM).
-function openSoloBlockSheet() {
+function openSoloBlockSheet(startId) {
   if (user.coachId) { toast('Your coach writes your program.'); return; }
   if (!window.PowaShelf) { toast(NO_SENSIBLE_PROGRAM); return; }
   _setupNoMax = false;
@@ -11410,7 +11612,8 @@ function openSoloBlockSheet() {
       back.onclick = list;
       _shelfDetails(body, id, 'shelf-', (prog, r) => { close(); setTimeout(() => _shelfPreview(prog, r, { backLabel: 'Not now' }), 220); });
     };
-    list();
+    // P3-03: opened on one program (a goal's "Test it at the end of a peak"); ‹ Programs still lists them all.
+    if (startId && PowaShelf.get(startId)) pick(startId); else list();
   }, { cls: 'plate-sheet sb-build-sheet shelf-sheet' });
 }
 window.openSoloBlockSheet = openSoloBlockSheet;
@@ -11893,7 +12096,7 @@ function renderFullProgram() {
       }
       exs.forEach(ex => {
         ensureExerciseShape(ex);
-        const name = MAIN_LIFTS.includes(ex.lift) ? (ex.variant + ' ' + LIFT_LABELS[ex.lift]) : (ex.exerciseName || LIFT_LABELS[ex.lift]);
+        const name = MAIN_LIFTS.includes(ex.lift) ? liftVariantTitle(ex.lift, ex.variant) : (ex.exerciseName || LIFT_LABELS[ex.lift]);
         const item = el('div', { class: 'fp-ex' });
         item.appendChild(el('div', { class: 'fp-ex-name' }, name));
         item.appendChild(el('div', { class: 'fp-ex-sets' }, _fpSetsLine(ex)));

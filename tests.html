@@ -2609,6 +2609,22 @@ test('an RPE below 6 counts as 6; everyday top sets are unchanged', () => {
   eq(calcE1RM(100, 3, 0), 0, 'no RPE, no estimate');
   assert(calcE1RM(100, 5, 11) === calcE1RM(100, 5, 10), 'RPE above 10 reads as 10');
 });
+test('the same sets give the same estimated total in the demo and for real (the demo boot runs e1rmOfLog, as a real load)', () => {
+  // 18 Dec: three sets whose unrounded estimates summed to 593.45 (593) where a real load's 0.1 kg ones read 594.
+  const sets = () => [{ lift: 'squat', w: 187.5, r: 3, e: 8.5 }, { lift: 'bench', w: 120, r: 3, e: 8 }, { lift: 'deadlift', w: 227.5, r: 3, e: 8.5 }]
+    .map((x, i) => ({ id: 's' + i, athleteId: 'a', lift: x.lift, variant: 'Competition', weight: x.w, reps: x.r, rpe: x.e, e1rm: calcE1RM(x.w, x.r, x.e), e1rmComp: calcCompE1RM(x.w, x.r, x.e, x.lift, 'Competition') }));
+  const total = (logs) => ['squat', 'bench', 'deadlift'].reduce((t, L) => t + Math.max(...logs.filter(l => l.lift === L).map(l => l.e1rmComp)), 0);
+  const demo = sets(); demo.forEach(e1rmOfLog);
+  // A real load: the row as saved (e1rm_comp), read back through mapDbLog's e1rmOfLog.
+  const real = sets().map(l => e1rmOfLog({ id: l.id, athleteId: 'a', lift: l.lift, variant: l.variant, weight: l.weight, reps: l.reps, rpe: l.rpe, e1rm: l.e1rm, e1rmComp: l.e1rmComp }));
+  eq(Math.round(total(demo)), Math.round(total(real))); close(total(demo), total(real), 1e-9, 'to the gram');
+  demo.forEach(l => eq(Math.round(l.e1rmComp * 10) / 10, l.e1rmComp, 'each to 0.1 kg'));
+  // The whole coach demo: every set already to 0.1 kg once it has been through e1rmOfLog, and twice changes nothing.
+  const CD = _buildCoachDemoData();
+  const logs = CD.store.workoutLogs.map(l => Object.assign({}, l)); logs.forEach(e1rmOfLog);
+  const again = logs.map(l => e1rmOfLog(Object.assign({}, l)).e1rmComp);
+  eq(JSON.stringify(again), JSON.stringify(logs.map(l => l.e1rmComp)), 'idempotent');
+});
 test('e1rmOfLog: today\'s estimate from what was logged, the stored one kept, never raised', () => {
   const old = { lift: 'squat', variant: 'Competition', weight: 140, reps: 8, rpe: 5, e1rm: 233.2, e1rmComp: 233.2 };
   e1rmOfLog(old);
@@ -9490,16 +9506,34 @@ test('the quiet line: what each lifter got from you, only on a real account with
   const idle = capacitySignals({ today: T0, lifters: [{ id: 'a', hasProgram: false }], tally: { weeks: 4, messages: 0, notes: 0, formChecks: 0, checkins: 0 }, trained: true, logs: [] });
   eq(Capacity.measuredMinutes({ lifters: 1, trained: true, tally: { weeks: 4 }, signals: idle }), null, 'under a minute says nothing');
 });
-test('the demo coach: 15 h; the laptop\'s twenty need 13 h 20 min (room for 2), and the demo never shows the quiet line', () => {
-  eq(Capacity.DEMO_HOURS, 15);
-  const desk = capacityEstimate({ lifters: 20, hours: Capacity.DEMO_HOURS });
-  eq(Capacity.durText(desk.weekMinutes), '13 h 20 min'); eq(Capacity.lineText(desk), 'Room for 2 more lifters at 40 min each.');
+test('hours before the coach sets any: what the roster needs, 10 at least, the same for the demo and a real coach', () => {
+  eq(Capacity.DEMO_HOURS, undefined, 'no demo-only hours');
+  eq(Capacity.defaultHours(0), 10, 'nobody yet: 10 h');
+  eq(Capacity.defaultHours(4 * 40), 10, 'four lifters (2 h 40 min): 10 h');
+  eq(Capacity.defaultHours(20 * 40), 14, 'twenty lifters (13 h 20 min): 14 h');
+  eq(Capacity.defaultHours('x'), 10);
+  // A brand-new coach: room for 15 at the hours alone; a Free plan's 3 seats come first in both (rowValue).
+  eq(capacityEstimate({ lifters: 0, hours: Capacity.defaultHours(0) }).more, 15);
+  eq(capacityEstimate({ lifters: 0, hours: Capacity.defaultHours(0), seats: 3 }).seats.left, 3, 'Free: 3 seats left, fewer than the hours allow');
+  eq(capacityEstimate({ lifters: 4, hours: Capacity.defaultHours(160) }).more, 11, 'four lifters: room for 11');
+});
+test('the demo coach: the laptop\'s twenty need 13 h 20 min, and the demo never shows the quiet line', () => {
+  const desk = capacityEstimate({ lifters: 20, hours: Capacity.defaultHours(20 * 40) });
+  eq(Capacity.durText(desk.weekMinutes), '13 h 20 min'); eq(Capacity.lineText(desk), 'Room for 1 more lifter at 40 min.');
   const CD = _buildCoachDemoData();
   const lifters = CD.store.athletes.map(a => ({ id: a.id, hasProgram: CD.store.programs.some(p => p.athleteId === a.id) }));
   const sig = capacitySignals({ today: todayISO(), lifters, tally: CD.store.coachTally, trained: true, logs: CD.store.workoutLogs });
   eq(Capacity.measuredMinutes({ demo: true, lifters: lifters.length, trained: true, tally: CD.store.coachTally, signals: sig }), null);
-  const r = capacityEstimate({ lifters: lifters.length, hours: Capacity.DEMO_HOURS });
+  const r = capacityEstimate({ lifters: lifters.length, hours: Capacity.defaultHours(lifters.length * 40) });
   eq(r.minPerLifter, 40); assert(r.more > 0, 'the phone demo has room');
+});
+
+test('a new profile\'s referral code: six characters, none of 0 O 1 I L (as sql gen_referral_code)', () => {
+  let k = 0; const seq = [0, 0.999, 0.5, 0.1, 0.9, 0.3];
+  const c = genReferralCode(() => seq[k++ % seq.length]);
+  eq(c.length, 6); eq(c, '2ZH5WB');
+  for (let i = 0; i < 200; i++) { const x = genReferralCode(); eq(/^[23456789ABCDEFGHJKMNPQRSTUVWXYZ]{6}$/.test(x), true, x); }
+  eq(genReferralCode(() => 1), 'ZZZZZZ', 'a source that reaches 1 stays in the alphabet');
 });
 
 group('busy weeks (busy-week.js)');
@@ -12006,6 +12040,12 @@ group('messages: the coach inbox (waiting on you)');
     const h0 = msgInboxHead(msgInboxOrder(roster, {}, 'c1'), {}, NOW);
     eq(h0.title, 'No messages yet'); eq(/land here/.test(h0.sub), true);
   });
+  test('a failed or partial read: "Couldn\'t load messages", never "No messages yet" or "All answered"', () => {
+    const hf = msgInboxHead(msgInboxOrder(roster, {}, 'c1'), {}, NOW, true);
+    eq(hf.failed, true); eq(hf.title, "Couldn't load messages"); eq(hf.n, 0);
+    const hp = msgInboxHead(msgInboxOrder(roster, digest, 'c1'), digest, NOW, true);
+    eq(hp.title, "Couldn't load messages");
+  });
   test('ages in a coach\'s words', () => {
     eq(msgAgoWords(new Date(NOW - 30e3).toISOString(), NOW), '');
     eq(msgAgoWords(new Date(NOW - 60e3).toISOString(), NOW), '1 minute');
@@ -12175,6 +12215,56 @@ group('the merge review\'s two-factor follow-ups (29 Oct)');
   }
 })();
 
+group('a variant as its title (app.js liftVariantTitle, P3-21)');
+test('Romanian Deadlift, not "RDL Deadlift"; Pin Press stands alone; the rest read "<Variant> <Lift>"', () => {
+  eq(liftVariantTitle('deadlift', 'RDL'), 'Romanian Deadlift');
+  eq(liftVariantTitle('bench', 'Pin Press'), 'Pin Press');
+  eq(liftVariantTitle('squat', 'Paused'), 'Paused Squat');
+  eq(liftVariantTitle('bench', ''), 'Competition Bench');
+  eq(wrapLiftName('deadlift', 'RDL'), 'Romanian Deadlift'); eq(wrapLiftName('squat', 'Competition'), 'Squat');
+});
+
+group('warm-ups a loader would load (app.js warmupRamp, P3-08)');
+(() => {
+  const loads = (r) => r.map(s => s.load);
+  test('a 182.5 triple at RPE 8.5: 5 kg jumps, whole plates, a ~92% single, no big last jump', () => {
+    const r = warmupRamp(182.5, { unit: 'kg', bar: 20, lift: 'squat', reps: 3, rpe: 8.5 });
+    eq(loads(r).join(), '20,70,100,130,150,170');
+    assert(loads(r).every(k => k % 5 === 0), 'every load on 5 kg jumps: no 1.25s');
+    const last = r[r.length - 1];
+    eq(last.reps, 1, 'a single'); assert(last.load / 182.5 >= 0.9 && last.load / 182.5 <= 0.95, 'about 92%: ' + last.load);
+    assert(182.5 - last.load <= 15, 'the last jump is 12.5, not 27.5');
+    eq(r[0].label, 'Bar');
+  });
+  test('steps go up evenly, every load under the work set, and each is a real jump', () => {
+    [[182.5, 'squat'], [252, 'deadlift'], [162.5, 'squat'], [132.5, 'bench'], [80, 'squat']].forEach(([w, lift]) => {
+      const r = warmupRamp(w, { unit: 'kg', bar: 20, lift, reps: 3, rpe: 8.5 });
+      const k = loads(r);
+      for (let i = 1; i < k.length; i++) assert(k[i] > k[i - 1], w + ': rising ' + k.join());
+      assert(k.every(x => x < w), w + ': all under the work set');
+      const jumps = k.slice(1).map((x, i) => x - k[i]).slice(1);   // after the first jump off the bar
+      assert(Math.max(...jumps) <= 2.5 * Math.min(...jumps), w + ': even steps ' + k.join());
+    });
+  });
+  test('2.5 kg for a bench or a light lifter; 5 kg otherwise; pounds in 10s (5s light)', () => {
+    const b = warmupRamp(132.5, { unit: 'kg', bar: 20, lift: 'bench', reps: 3, rpe: 8 });
+    assert(loads(b).every(k => (k * 10) % 25 === 0), 'bench on 2.5s: ' + loads(b).join());
+    assert(loads(b).some(k => k % 5 !== 0), 'and uses them: ' + loads(b).join());
+    const lt = warmupRamp(80, { unit: 'kg', bar: 20, lift: 'squat', reps: 5, rpe: 8 });
+    assert(loads(lt).every(k => (k * 10) % 25 === 0), 'light on 2.5s');
+    const lb = warmupRamp(405, { unit: 'lbs', bar: 45, lift: 'squat', reps: 3, rpe: 8 });
+    assert(loads(lb).slice(1).every(k => k % 5 === 0 && (k === 135 || k === 225 || k === 315 || k % 10 === 0)), 'pounds: ' + loads(lb).join());
+    assert(loads(lb).includes(225), 'two plates a side, kept on: ' + loads(lb).join());
+  });
+  test('a whole-plate load within one jump is taken (its plates stay on); no single before a light set; a light top set needs few', () => {
+    const r = warmupRamp(150, { unit: 'kg', bar: 20, lift: 'squat', reps: 5, rpe: 7 });
+    assert(loads(r).includes(60) && loads(r).includes(100) && loads(r).includes(120), '20s, then 2×20 a side, then 2×25 a side: ' + loads(r).join());
+    eq(r.some(s => s.label === 'Single'), false, 'RPE 7 fives: no single');
+    eq(warmupRamp(45, { unit: 'kg', bar: 20 }).length <= 2, true);
+    eq(warmupRamp(20, { unit: 'kg', bar: 20 }).length, 0, 'the bar is the work set');
+  });
+})();
+
 group('swap an exercise (app.js swapApply)');
 (() => {
   const S = (id, weight, reps, rpe, extra) => Object.assign({ id, weight, reps, rpe, completed: false, actualRpe: null, completedAt: null }, extra || {});
@@ -12212,6 +12302,35 @@ group('swap an exercise (app.js swapApply)');
     eq(ex.swap.from, 'Competition'); eq(ex.swap.on, '2026-10-30');
     eq(swapLine(ex), 'Swapped for pin squat'); eq(exSwap(ex).undoable, true);
     eq(day.exercises[1].sets[0].weight, 120, 'the leg press is not touched');
+  });
+  test('P3-04: paused SSB squat -> tempo squat drops the pause and the bar, keeps reps, RPE, cues and the load at the same effort; undo puts them back', () => {
+    const day = dayOf([S('s1', 150, 3, 8, { pause: 2, pauseAt: 'at the bottom', cx: { Bar: 'SSB', Cue: 'big air' } }), S('s2', 140, 5, 8.5, { pause: 2, cx: { Bar: 'SSB' } })], 'Paused');
+    swapApply(day, 'e1', 'Tempo', { stepKg: 2.5, date: '2026-12-18' });
+    const ex = day.exercises[0];
+    eq(ex.variant, 'Tempo');
+    eq(ex.sets[0].pause, undefined, 'the pause was the paused squat\'s'); eq(ex.sets[0].pauseAt, undefined);
+    eq(JSON.stringify(ex.sets[0].cx), JSON.stringify({ Cue: 'big air' }), 'the bar goes, the coach\'s cue stays');
+    eq(ex.sets[1].cx, undefined, 'only the bar: no columns left');
+    eq(ex.sets.map(s => s.reps + '@' + s.rpe).join(), '3@8,5@8.5', 'the prescription stays');
+    eq(ex.sets[0].weight, swapLoadKg(150, 'squat', 'Paused', 'Tempo', 2.5), 'the load through swapLoadKg');
+    eq(setFieldBits(ex.sets[0]).some(b => /pause|SSB/i.test(JSON.stringify(b))), false, 'nothing on the card says pause or SSB');
+    // A second swap converts from the paused squat as written (the bar is never copied back by mistake).
+    swapApply(day, 'e1', 'Pin', { stepKg: 2.5 });
+    eq(ex.sets[0].pause, undefined); eq(ex.sets[0].cx && ex.sets[0].cx.Bar, undefined);
+    eq(swapUndo(day, 'e1'), true);
+    eq(ex.variant, 'Paused'); eq(ex.sets[0].pause, 2); eq(ex.sets[0].pauseAt, 'at the bottom');
+    eq(JSON.stringify(ex.sets[0].cx), JSON.stringify({ Bar: 'SSB', Cue: 'big air' }), 'undo: the bar back');
+    eq(ex.sets[0].weight, 150);
+    // The coach's copy reads it as written.
+    swapApply(day, 'e1', 'Tempo', { stepKg: 2.5 });
+    const w = exAsWritten(ex);
+    eq(w.sets[0].pause, 2); eq(w.sets[0].cx.Bar, 'SSB');
+  });
+  test('P3-04: what a variation keeps (swapSetFields)', () => {
+    eq(JSON.stringify(swapSetFields({ tempo: '3-1-0' }, 'Tempo', 'Pin')), '{}', 'leaving the tempo squat drops its tempo');
+    eq(JSON.stringify(swapSetFields({ tempo: '3-1-0' }, 'Competition', 'Pin')), JSON.stringify({ tempo: '3-1-0' }), 'a tempo the coach wrote on the competition squat stays');
+    eq(JSON.stringify(swapSetFields({ pause: 2 }, 'Paused', 'Paused')), JSON.stringify({ pause: 2 }));
+    eq(JSON.stringify(swapSetFields({ cx: { Grip: 'wide', Belt: 'on' } }, 'Competition', 'Pin')), JSON.stringify({ cx: { Belt: 'on' } }));
   });
   test('undo is the written lift back, every load exactly as it was; back to as written from the sheet is the same', () => {
     const day = dayOf([S('s1', 152.5, 3, 8), S('s2', 140, 5, 8, { weightHi: 145 }), S('s3', 120, 5, 7, { pct: 75, pctHi: 77.5 })]);
@@ -13754,6 +13873,27 @@ group('lifter daily (lifter-daily.js)');
   test('goals: one measure, kg to go', () => {
     eq(JSON.stringify(LD.goalGap(200, 185)), JSON.stringify({ pct: 0.925, toGo: 15, reached: false }));
     eq(LD.goalGap(200, 207).toGo, 0); eq(LD.goalGap(0, 100), null);
+  });
+  test('P3-05: one meaning of "week": the program week\'s sessions done, of its training days, left untouched, its sets and kg', () => {
+    const st = (w, r, done) => ({ weight: w, reps: r, completed: !!done });
+    const wk = { days: [
+      { name: 'Squat Day', exercises: [{ lift: 'squat', sets: [st(180, 3, 1), st(160, 5, 1)] }] },
+      { name: 'Bench Day', exercises: [{ lift: 'bench', sets: [st(100, 5, 1), st(100, 5, 0)] }] },
+      { name: 'Deadlift Day', exercises: [{ lift: 'deadlift', sets: [st(200, 3, 0)] }] },
+      { name: 'Rest', exercises: [{ lift: 'cardio', sets: [st(30, 5, 1)] }] }] };
+    const c = LD.weekCount(wk);
+    eq(c.of, 3, 'the rest day is not a session'); eq(c.n, 1, 'one finished'); eq(c.left, 1, 'bench started, deadlift untouched');
+    eq(c.sets, 3); eq(c.kg, 180 * 3 + 160 * 5 + 100 * 5);
+    eq(JSON.stringify(LD.sessionOf(wk)), JSON.stringify({ n: c.n, of: c.of, last: false }), 'Train counts the same week the same way');
+    eq(LD.weekCount({ days: [] }), null);
+  });
+  test('goals past on the estimate: a coached lifter reads "Passed on estimate", a solo lifter "Ready to test" (P3-03)', () => {
+    eq(LD.goalVerdict(200, 207, 185, true).key, 'passed', 'coached, mid-peak: never told to test');
+    eq(LD.goalVerdict(200, 207, 185, false).key, 'test', 'solo: ready to test');
+    eq(LD.goalVerdict(200, 199.9, 185, false).key, 'togo', 'one tenth short is not past it');
+    eq(LD.goalVerdict(200, 199.9, 185, false).toGo, 0.1);
+    eq(LD.goalVerdict(200, 207, 200, true).key, 'lifted', 'on the bar wins');
+    eq(LD.goalVerdict(0, 207, 200, true), null);
   });
   test('the week looked back: sessions, best sets, what moved', () => {
     const L = (d, lift, w, rpe, e) => ({ date: d, lift, weight: w, reps: 3, rpe, e1rmComp: e });
