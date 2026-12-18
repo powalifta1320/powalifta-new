@@ -23,7 +23,7 @@
   var html = document.documentElement;
   var q = location.search, path = location.pathname;
   var isDesk = /\/coach-preview\/desk\/[a-z-]+\.html$/.test(path) || /\/coach-preview\/desk\/?$/.test(path);
-  var isLifter = /\/athlete(\.html)?$/.test(path) && /[?&]demo=1\b/.test(q);
+  var isLifter = /\/athlete(\.html)?$/.test(path) && /[?&]demo=1\b/.test(q) && !/[?&]fresh=1\b/.test(q);   // fresh=1: the new lifter's own first open, no guided tour
   var isCoach = /\/coach(\.html)?$/.test(path) && /[?&]demo=1\b/.test(q) && !/[?&]fresh=1\b/.test(q);
   if (!isDesk && !isLifter && !isCoach) return;
 

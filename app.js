@@ -829,6 +829,17 @@ function _buildDemoData() {
     referralCode: 'DEMO42', referredByCode: null
   };
   const coaches = [{ id: DC, name: 'Sam Ellis', email: 'coach@powalifta.com', bio: 'Classic powerlifting coach in Leeds. Strength blocks, meet prep and first meets, every block written for the lifter in front of me. I read every session and answer within a day.', avatarUrl: null, countryCode: null, directoryListed: true, createdAt: Date.now() }];   // D30: listed (a bio, and the switch on)
+  // ?demo=1&fresh=1: day one of a lifter who just joined Sam by his invite (coach.html has the same for a new coach):
+  // no program yet, nothing logged, no messages, the intake still to fill, in nobody's club. &solo=1&fresh=1 is the
+  // same lifter on their own (no coach). What a real account has on its first open, and nothing else.
+  if (/[?&]fresh=1/.test(location.search)) {
+    Object.assign(user, { name: 'Jordan Reid', instagram: null, tiktok: null });
+    const ciQsFresh = SOLO ? [] : CHECKIN_STARTERS.map((q, i) => Object.assign({ id: 'demo-ciq-' + i, coachId: DC, athleteIds: null, position: i, active: true, createdAt: daysAgo(30) + 'T12:00:00Z' }, q, { choices: q.choices || null }));
+    return { user, store: { checkinQuestions: ciQsFresh, checkinAnswers: [], intakes: [], clientBilling: [], clientPayments: [], scheduleRequests: [],
+      coaches: SOLO ? [] : coaches, athletes: [], invites: [], programs: [], programTemplates: [], programBlocks: [],
+      workoutLogs: [], bodyweight: [], restDays: [], meets: [], sessionNotes: [], goals: [], checkins: [], messages: [], healthDaily: [], nutritionDaily: [],
+      messageReactions: [], marketplacePrograms: [], mySales: [], myPurchases: [], painReports: [], coachBrand: null } };
+  }
 
   // --- 16 weeks of logged history: Mon=squat, Wed=bench, Fri=deadlift ---
   const workoutLogs = [];
