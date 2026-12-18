@@ -3497,6 +3497,70 @@
     box.appendChild(bsSheet(prog, aid, env, Object.assign({ ro: true }, o || {})));
     return box;
   }
+  // A template's week, read-only, as Teams' week sheet (18 Dec; the owner likes Teams best): the day's band, then one row a
+  // line on the sheet's columns (Exercise · Sets · Reps · RPE or % · Load · Notes). Words, not inputs: a template changes
+  // through a lifter's block (How do I change it?). The page's head switches the week, as Teams' does.
+  function readWeek(prog, wi) {
+    var env = envFor(prog, null);
+    env.nowIdx = -1; env.starts = (prog.weeks || []).map(function () { return null; }); env.today = '';
+    var m = model(prog.weeks, wi, env), wn0 = m.week ? m.week.n : wi + 1;
+    var root = E('div', { class: 'dp is-team is-ro', 'data-wi': String(wi) });
+    var wk = E('div', { class: 'dp-week is-sheet is-ro' });
+    wk.appendChild(colsEl({ unit: env.unit }));
+    if (!m.week || m.week.empty) wk.appendChild(E('p', { class: 'dp-note-line' }, 'Nothing written for week ' + wn0 + '.'));
+    var cell = function (cls, col, text, cue) {
+      var c = E('div', { class: cls });
+      var s = E('span', { class: 'dp-cell dp-' + col + (text ? '' : ' is-empty') });
+      if (cue) s.appendChild(E('span', { class: 'dk-nil' }, cue + ' '));
+      s.appendChild(document.createTextNode(text || ''));
+      if (col === 'f' && text && String(text).length > 16) tip(c, String(text));
+      c.appendChild(s);
+      return c;
+    };
+    var days = E('div', { class: 'dp-days' });
+    m.days.forEach(function (d) {
+      var card = E('article', { class: 'dp-day' + (d.rest ? ' is-rest' : ''), 'aria-label': d.name || 'Day ' + (d.idx + 1) });
+      var h = E('header', { class: 'dp-day-head' });
+      var idw = E('div', { class: 'dp-day-id' });
+      idw.appendChild(E('h3', { class: 'dp-day-title' }, d.name || 'Day ' + (d.idx + 1)));
+      if (d.rest && !/^rest$/i.test(String(d.name || '').trim())) idw.appendChild(badgeEl({ status: 'rest' }));
+      h.appendChild(idw);
+      if (!d.rest && d.sum.sets) h.appendChild(sumEl(d.sum, null));
+      card.appendChild(h);
+      if (d.rest) { card.appendChild(E('p', { class: 'dp-rest' }, 'No training. Recovery is part of the plan.')); days.appendChild(card); return; }
+      d.exercises.forEach(function (x) {
+        var blk = E('div', { class: 'dp-ex lift-' + (x.main ? x.lift : 'acc'), role: 'group', 'aria-label': x.full || x.title });
+        var lines = x.lines.length ? x.lines : [null];
+        lines.forEach(function (ln, li) {
+          var row = E('div', { class: 'dp-line' + (li === lines.length - 1 ? ' is-last' : '') + (li === 0 ? ' is-first' : '') });
+          if (li === 0) {
+            var hd = E('div', { class: 'dp-ex-head' });
+            var nm = E('span', { class: 'dp-exn' }, x.name || x.title);
+            if (x.full && x.full !== x.title) tip(nm, x.full);
+            hd.appendChild(nm);
+            if (x.tag) hd.appendChild(E('span', { class: 'dp-vtag' }, x.tag));
+            row.appendChild(hd);
+          } else row.appendChild(E('div', { class: 'dp-c-role' }, roleWord(ln.role)));
+          row.appendChild(E('div', { class: 'dp-c-lift' }));
+          if (!ln) { ['n', 'r', 'eff', 'load', 'f'].forEach(function (k) { row.appendChild(cell('dp-c-' + k, k === 'eff' ? 'e' : k === 'load' ? 'l' : k, '')); }); blk.appendChild(row); return; }
+          row.appendChild(cell('dp-c-n', 'n', ln.sets, 'sets'));
+          row.appendChild(cell('dp-c-r', 'r', ln.reps, 'reps'));
+          row.appendChild(cell('dp-c-eff', 'e', effortView(ln, env).rest, 'effort'));
+          // a % is said in the RPE or % column; its load comes from each lifter's max when it's assigned
+          row.appendChild(cell('dp-c-load', 'l', ln.load.kind === 'pct' ? '' : loadView(ln.load, ln.g, env).rest, 'load'));
+          var notes = [fieldTags(ln.g).join(' · '), li === 0 ? x.note : ''].filter(Boolean).join(' · ');
+          row.appendChild(cell('dp-c-f', 'f', notes, 'notes'));
+          row.appendChild(E('div', { class: 'dp-c-act' }));
+          blk.appendChild(row);
+        });
+        card.appendChild(blk);
+      });
+      days.appendChild(card);
+    });
+    wk.appendChild(days);
+    root.appendChild(wk);
+    return root;
+  }
   function bsFit() {
     var sc = S.root && S.root.isConnected ? S.root.querySelector('.bs-scroll') : null, area = document.getElementById('programArea');
     if (!sc || !area) return;
@@ -5292,7 +5356,7 @@
     // the desk
     head: head, body: body, empty: empty, paintList: paintList, paintRows: paintRows, order: order, step: step, openLifter: openLifter,
     overview: overview, forLifter: forLifter, backToOverview: backToOverview, refocus: refocus,
-    readSheet: readSheet, fullScreen: fsToggle, fsApply: fsApply, leave: leave, enter: enter, entered: entered, toList: toList, go: go, hashQ: hashQ, switchEl: switchEl, findEl: findEl, findItems: findItems, curSec: curSec,
+    readSheet: readSheet, readWeek: readWeek, fullScreen: fsToggle, fsApply: fsApply, leave: leave, enter: enter, entered: entered, toList: toList, go: go, hashQ: hashQ, switchEl: switchEl, findEl: findEl, findItems: findItems, curSec: curSec,
     focusExercise: focusExercise, repaintHead: repaintHead, publishWeek: publishWeek, writeWeekFor: doWriteWeek, writeThem: writeThem, commitOpen: commitOpen, team: team, teamTools: teamTools, teamUndo: teamUndo,
     pickWeek: pickWeek, state: function () { return S; }, preview: togglePreview, printWeek: printWeek, jumpTo: jumpTo, closePop: closePop, openDay: openDay, envFor: envFor,
     // pure, for tests

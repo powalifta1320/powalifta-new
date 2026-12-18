@@ -5421,23 +5421,31 @@ function dkPaintTemplate() {
   }
   _dk.pbTpl = tpl.id;
   var weeks = (tpl.payload && tpl.payload.weeks) || [];
-  var head = el('div', { class: 'dk-pbhead dk-tplhead' });
-  var tid = el('div', { class: 'dk-pbid' });
-  tid.appendChild(el('h2', { class: 'dk-pbtitle' }, tpl.name || 'Template'));
+  // 18 Dec (the owner: Teams is the clearest screen): a template reads as Teams' page. The head (its name, one line of
+  // facts, the tools and the crimson Assign to… at the top right), Teams' week switcher under it, and one week as Teams'
+  // sheet, the whole width of the pane (no more one week and a "Weeks 2–3 ›" beside empty room).
+  if (!_dk.tplWk || _dk.tplWk.id !== tpl.id) _dk.tplWk = { id: tpl.id, wi: 0 };
+  var wi = _dk.tplWk.wi = Math.max(0, Math.min(Math.max(0, weeks.length - 1), _dk.tplWk.wi || 0));
   var sets = weeks.flatMap(function (w) { return w.days || []; }).flatMap(function (d) { return d.exercises || []; }).flatMap(function (e) { return e.sets || []; }).length;
-  var tmeta = el('div', { class: 'dk-pbmeta' });
-  tmeta.appendChild(el('span', {}, weeks.length + (weeks.length === 1 ? ' week' : ' weeks')));
-  tmeta.appendChild(el('span', {}, sets + ' sets'));
-  if (tpl.createdAt) tmeta.appendChild(el('span', {}, 'saved ' + fmtDateShort(isoLocal(new Date(tpl.createdAt)))));
-  // 16 Dec: a template reads here; how to change one, said where the coach looks for it (18 Dec: on the facts' line)
+  var head = el('div', { class: 'dp-head ds-thead dk-tplhead' });
+  var ha = el('div', { class: 'dp-head-a' });
+  var who = el('div', { class: 'dp-who' });
+  who.appendChild(el('h2', { class: 'dp-name' }, tpl.name || 'Template'));
+  var sub = el('p', { class: 'dp-sub dk-tplfacts' });
+  // the facts drop a part whole (saved Dec 18 first) rather than cut a word, beside the link
+  sub.appendChild(dkFitParts(el('span', { class: 'dk-tplfacts-t' }), [weeks.length + (weeks.length === 1 ? ' week' : ' weeks'), sets + ' sets', tpl.createdAt ? 'saved ' + fmtDateShort(isoLocal(new Date(tpl.createdAt))) : '']));
+  // 16 Dec: a template reads here; how to change one, said where the coach looks for it (on the facts' line)
   var how = el('button', { type: 'button', class: 'dk-link dk-tpl-how' }, 'How do I change it?');
   dkTip(how, 'Assign it to a lifter (or start a lifter from it), change that block, then ⋯ › Save as a template: it saves as a new version you can name the same');
   how.addEventListener('click', function () { toast('To change a template: assign it to a lifter, change their block, then ⋯ › Save as a template', 7000); });
-  tmeta.appendChild(how);
-  tid.appendChild(tmeta);
-  head.appendChild(tid);
-  if (!document.documentElement.classList.contains('native') && typeof openPublishModal === 'function') head.appendChild(dkBtn('Sell it', { cls: 'is-quiet', onClick: function () { openPublishModal(tpl); } }));
-  var del = el('button', { type: 'button', class: 'dk-icon-btn', 'aria-label': 'Delete template', html: ICONS.trash });
+  sub.appendChild(how);
+  who.appendChild(sub);
+  ha.appendChild(who);
+  var tools = el('div', { class: 'dp-tools' });
+  if (!document.documentElement.classList.contains('native') && typeof openPublishModal === 'function') {
+    tools.appendChild(dkBtn('Sell it', { cls: 'is-quiet dk-tpl-sell', title: 'List it on the marketplace for lifters training on their own', onClick: function () { openPublishModal(tpl); } }));
+  }
+  var del = el('button', { type: 'button', class: 'dp-tool', 'aria-label': 'Delete template', html: ICONS.trash });
   dkTip(del, 'Delete template');
   del.addEventListener('click', async function () {
     if (!confirm('Delete template "' + (tpl.name || 'Template') + '"?')) return;
@@ -5447,10 +5455,42 @@ function dkPaintTemplate() {
     loadProgram();
     toast('Template "' + String(tpl.name || 'Template').slice(0, 60) + '" deleted');   // WALK3-N6: said, not just gone
   });
-  head.appendChild(del);
-  head.appendChild(dkBtn('Assign to…', { primary: true, onClick: function () { openApplyTemplate(tpl); } }));
+  tools.appendChild(del);
+  var act = el('span', { class: 'dp-act' });
+  act.appendChild(dkBtn('Assign to…', { primary: true, cls: 'dp-cta', onClick: function () { openApplyTemplate(tpl); } }));
+  tools.appendChild(act);
+  ha.appendChild(tools);
+  head.appendChild(ha);
+  if (weeks.length) {
+    // Teams' week switcher (desk-season.js dsTeamHead): Week 1 · Week 2 · …, the block's shape under each, ← → along it
+    var row = el('div', { class: 'dp-head-b' });
+    var bar = el('div', { class: 'dp-weeks' + (weeks.length > 3 ? ' is-long' : '') });
+    var strip = el('div', { class: 'dp-wks', role: 'tablist', 'aria-label': 'Weeks of ' + (tpl.name || 'the template') });
+    bar.appendChild(strip);
+    var short = weeks.length > 6;
+    var phases = typeof teamWeekPhases === 'function' ? teamWeekPhases(weeks) : [], PH = { build: 'build', heavy: 'heavy', peak: 'peak (the heaviest)', deload: 'deload' };
+    var pick = function (i) { _dk.tplWk = { id: tpl.id, wi: i }; dkPaintTemplate(); var x = document.querySelector('#programArea .dk-tplhead .dp-wk.is-sel'); if (x) x.focus({ preventScroll: true }); };
+    weeks.forEach(function (w, i) {
+      var on = i === wi, ph = phases[i];
+      var b = el('button', { type: 'button', class: 'dp-wk' + (on ? ' is-sel' : '') + (ph ? ' ph-' + ph : ''), role: 'tab', 'aria-selected': String(on), tabindex: on ? '0' : '-1', 'data-wi': String(i) });
+      b.appendChild(el('span', { class: 'dp-wk-n' }, short ? 'W' : 'Week ', String(w.number || i + 1)));
+      b.setAttribute('aria-label', 'Week ' + (w.number || i + 1) + (ph ? ', ' + PH[ph] : ''));
+      if (ph) dkTip(b, PH[ph].charAt(0).toUpperCase() + PH[ph].slice(1));
+      b.addEventListener('click', function () { if (!on) pick(i); });
+      strip.appendChild(b);
+    });
+    strip.addEventListener('keydown', function (e) {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      var n = Math.max(0, Math.min(weeks.length - 1, wi + (e.key === 'ArrowRight' ? 1 : -1)));
+      if (n !== wi) pick(n);
+    });
+    row.appendChild(bar);
+    head.appendChild(row);
+  }
   area.appendChild(head);
-  area.appendChild(dkBlockView({ id: tpl.id, name: tpl.name, weeks: weeks }, null, { fill: true }));
+  if (window.DeskProgram && DeskProgram.readWeek && weeks.length) area.appendChild(DeskProgram.readWeek({ id: tpl.id, name: tpl.name, weeks: weeks }, wi));
+  else area.appendChild(dkBlockView({ id: tpl.id, name: tpl.name, weeks: weeks }, null, { fill: true }));
 }
 
 // =====================================================================
