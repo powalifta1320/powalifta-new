@@ -9490,15 +9490,25 @@ test('the quiet line: what each lifter got from you, only on a real account with
   const idle = capacitySignals({ today: T0, lifters: [{ id: 'a', hasProgram: false }], tally: { weeks: 4, messages: 0, notes: 0, formChecks: 0, checkins: 0 }, trained: true, logs: [] });
   eq(Capacity.measuredMinutes({ lifters: 1, trained: true, tally: { weeks: 4 }, signals: idle }), null, 'under a minute says nothing');
 });
-test('the demo coach: 15 h; the laptop\'s twenty need 13 h 20 min (room for 2), and the demo never shows the quiet line', () => {
-  eq(Capacity.DEMO_HOURS, 15);
-  const desk = capacityEstimate({ lifters: 20, hours: Capacity.DEMO_HOURS });
-  eq(Capacity.durText(desk.weekMinutes), '13 h 20 min'); eq(Capacity.lineText(desk), 'Room for 2 more lifters at 40 min each.');
+test('hours before the coach sets any: what the roster needs, 10 at least, the same for the demo and a real coach', () => {
+  eq(Capacity.DEMO_HOURS, undefined, 'no demo-only hours');
+  eq(Capacity.defaultHours(0), 10, 'nobody yet: 10 h');
+  eq(Capacity.defaultHours(4 * 40), 10, 'four lifters (2 h 40 min): 10 h');
+  eq(Capacity.defaultHours(20 * 40), 14, 'twenty lifters (13 h 20 min): 14 h');
+  eq(Capacity.defaultHours('x'), 10);
+  // A brand-new coach: room for 15 at the hours alone; a Free plan's 3 seats come first in both (rowValue).
+  eq(capacityEstimate({ lifters: 0, hours: Capacity.defaultHours(0) }).more, 15);
+  eq(capacityEstimate({ lifters: 0, hours: Capacity.defaultHours(0), seats: 3 }).seats.left, 3, 'Free: 3 seats left, fewer than the hours allow');
+  eq(capacityEstimate({ lifters: 4, hours: Capacity.defaultHours(160) }).more, 11, 'four lifters: room for 11');
+});
+test('the demo coach: the laptop\'s twenty need 13 h 20 min, and the demo never shows the quiet line', () => {
+  const desk = capacityEstimate({ lifters: 20, hours: Capacity.defaultHours(20 * 40) });
+  eq(Capacity.durText(desk.weekMinutes), '13 h 20 min'); eq(Capacity.lineText(desk), 'Room for 1 more lifter at 40 min.');
   const CD = _buildCoachDemoData();
   const lifters = CD.store.athletes.map(a => ({ id: a.id, hasProgram: CD.store.programs.some(p => p.athleteId === a.id) }));
   const sig = capacitySignals({ today: todayISO(), lifters, tally: CD.store.coachTally, trained: true, logs: CD.store.workoutLogs });
   eq(Capacity.measuredMinutes({ demo: true, lifters: lifters.length, trained: true, tally: CD.store.coachTally, signals: sig }), null);
-  const r = capacityEstimate({ lifters: lifters.length, hours: Capacity.DEMO_HOURS });
+  const r = capacityEstimate({ lifters: lifters.length, hours: Capacity.defaultHours(lifters.length * 40) });
   eq(r.minPerLifter, 40); assert(r.more > 0, 'the phone demo has room');
 });
 
