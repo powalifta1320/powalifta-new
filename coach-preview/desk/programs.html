@@ -377,7 +377,8 @@
   .hd-maxes .mx b, .hd-maxes .mx .quiet { color: var(--ink); font: 700 var(--fs-head)/1 var(--font); font-stretch: var(--num-stretch); font-variant-numeric: tabular-nums; letter-spacing: var(--ls-head); }
   .hd-maxes .mx .quiet { color: var(--ink-3); font-weight: 500; font-size: var(--fs-sub); font-stretch: 100%; }
   .hd-maxes .mx-use { align-self: center; }
-  @media (max-width: 1400px) { .hd-maxes .mx-cap { display: none; } }
+  .hd-maxes .mx-cap-s { display: none; }
+  @media (max-width: 1400px) { .hd-maxes .mx-cap { display: none; } .hd-maxes .mx-cap.mx-cap-s { display: block; max-width: 64px; white-space: normal; text-align: right; } }
   /* what the lifter said: the kind of case, their words, then the answers as buttons (the suggested one filled) */
   .hd-words { column-gap: var(--sp-3); min-height: 36px; padding: 2px 2px 2px var(--sp-3); background: var(--fill); }
   .hd-words .say { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
@@ -1754,13 +1755,16 @@
     var from = LIFTS.map(function (k) { return b.maxFrom ? b.maxFrom[k] : null; }), all = from.every(function (x) { return x === from[0]; }) ? from[0] : null;
     /* the training max (FD2): the number loads are worked out from; each value's title says where it comes from */
     var nums = cur.id && fn(PL.lifters, 'numbers') ? (PL.lifters.numbers(cur.id).data || {}).lifts || {} : {};
-    var src = { lifting: 'from the e1RM of the last sessions', intake: 'from the intake', typed: 'typed by you' };
+    var src = { lifting: 'estimated now from the last sessions', intake: 'from the intake', typed: 'the max this block was written from' };
     var btns = LIFTS.map(function (k) { var mx = b.maxes ? b.maxes[k] : null, tt = LIFT[k] + ' training max ' + (mx != null ? nf(mx) : 'not set') + (b.maxFrom && src[b.maxFrom[k]] ? ', ' + src[b.maxFrom[k]] : '') + (nums[k] && nums[k].shown != null ? '. e1RM ' + nf(nums[k].shown) : '') + '. Change it here.'; return '<button class="link mx" type="button" data-max="' + k + '" aria-haspopup="dialog" title="' + esc(tt) + '"><span class="mx-l" data-lift="' + k + '">' + LIFT[k] + '</span> ' + (mx != null ? '<b>' + nf(mx) + '</b>' : '<span class="quiet">Set it</span>') + '</button>'; }).join('');
     var offer = !o.noOffer ? rebaseOffer(b) : null;
     /* 22 Nov: the offer is short ("Use 190") beside its lift; how loads move each week (Rules) lives in the program's
        own menu, not on the lifter's line */
     var tail = offer ? '<button class="link mx-use" type="button" data-rebase="' + offer.lift + '" aria-label="' + esc('Use ' + nf(offer.kg) + ' for ' + offer.lift) + '" title="' + esc(LIFT[offer.lift] + ' e1RM is ' + nf(offer.kg) + ' to the plate; the training max reads ' + nf(b.maxes[offer.lift]) + '. Use ' + nf(offer.kg) + '.') + '">Use e1RM ' + nf(offer.kg) + '</button>' : '';
-    return '<div class="hd-maxes" data-crop="maxes" role="group" aria-label="Training max"><span class="mx-cap" aria-hidden="true">Training max, kg</span>' + btns + tail + '</div>';
+    /* the caption says where the numbers come from (P3 review #1): the maxes the block was written from, or estimated now */
+    var cap = all === 'typed' ? 'Maxes this block was written from' : all === 'lifting' ? 'Maxes estimated now' : 'Training max';
+    var capS = all === 'typed' ? 'Block maxes' : all === 'lifting' ? 'Estimated now' : 'Maxes';
+    return '<div class="hd-maxes" data-crop="maxes" role="group" aria-label="' + esc(cap) + '"><span class="mx-cap" aria-hidden="true">' + esc(cap) + ', kg</span><span class="mx-cap mx-cap-s" aria-hidden="true">' + esc(capS) + '</span>' + btns + tail + '</div>';
   }
   function ruleWords(b) {
     var rs = null; try { rs = BL.rulesFor(b); } catch (e) { rs = null; } if (!rs || !rs.add) return 'How loads move week to week.';

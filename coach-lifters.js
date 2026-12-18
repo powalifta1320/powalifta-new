@@ -666,7 +666,9 @@
       var bd = pts.length && typeof strengthBlockDelta === 'function' ? strengthBlockDelta(pts) : null;
       var lp = pts[pts.length - 1] || null;
       var e1 = lp ? lp.value : (typeof bestE1RM === 'function' ? bestE1RM(a.id, L) : 0);
-      return { lift: L, e1: e1, pts: pts, delta: bd ? bd.delta : null, top: lp && lp.top ? lp.top : null, pr: prLifts.indexOf(L) >= 0 };
+      // The working max (app.js workingMax): the number the block's % work from, said with where it comes from.
+      var wm = typeof workingMax === 'function' ? workingMax(a.id, L) : null;
+      return { lift: L, e1: e1, wm: wm && wm.kg > 0 ? wm : null, pts: pts, delta: bd ? bd.delta : null, top: lp && lp.top ? lp.top : null, pr: prLifts.indexOf(L) >= 0 };
     });
     var w = st.week, planned = w && w.sessionsPerWeek && st.program ? w.sessionsPerWeek : 0;
     var days = typeof trainingDays === 'function' ? trainingDays(a.id, 7) : [];
@@ -2540,18 +2542,22 @@
       var flagX = T.meetDate ? daysBetween(T.pts[0].week, T.meetDate) : null;
       if (flagX != null && flagX > xs[xs.length - 1]) { line.flag = { x: flagX }; if (T.proj) line.proj = { x: flagX, y: kgShow(T.proj.value), label: 'about ' + Math.round(kgShow(T.proj.value)) }; }
       var ctx = []; if (T.best) ctx.push('Best ever'); if (T.lastMeet) ctx.push('Last meet ' + kg0(T.lastMeet.total) + ' ' + unit());
-      html += '<div class="lf-hero"><div class="lf-hero-l"><p class="lf-k">Estimated max, total</p><p class="lf-hv">' + kg0(T.value) + '<span class="u">' + esc(unit()) + '</span></p>' +
+      html += '<div class="lf-hero"><div class="lf-hero-l"><p class="lf-k">e1RM total</p><p class="lf-hv">' + kg0(T.value) + '<span class="u">' + esc(unit()) + '</span></p>' +
         (dTxt ? '<p class="lf-hc' + (T.delta > 0.5 ? ' is-up' : T.delta < -0.5 ? ' is-down' : '') + '">' + esc(dTxt) + '</p>' : '') + (ctx.length ? '<p class="lf-hx">' + esc(ctx.join(' · ')) + '</p>' : '') + deskCareerBtn(a, { desk: true }) + '</div>' +
         '<div class="lf-hero-c"><p class="lf-cap">e1RM, the last 12 weeks' + (line.flag ? ' · ' + esc(clip(T.meetName, 22)) + ' ' + esc(dayMonth(T.meetDate)) : '') + '</p>' + viz('line', line, 104, 'lf-vz-hero') + '</div></div>';
     } else {
-      html += '<div class="lf-hero is-empty"><div class="lf-hero-l"><p class="lf-k">Estimated max, total</p><p class="lf-hv">–</p><p class="lf-hx">Shows once squat, bench and deadlift are all logged.</p>' + deskCareerBtn(a, { desk: true }) + '</div></div>';
+      html += '<div class="lf-hero is-empty"><div class="lf-hero-l"><p class="lf-k">e1RM total</p><p class="lf-hv">–</p><p class="lf-hx">Shows once squat, bench and deadlift are all logged.</p>' + deskCareerBtn(a, { desk: true }) + '</div></div>';
     }
     html += '<div class="lf-lifts">' + D.lifts.map(function (L) {
       var d = L.delta;
       var series = L.pts.length >= 2 ? viz('line', { xs: L.pts.map(function (p, i) { return i; }), ys: L.pts.map(function (p) { return kgShow(p.value); }), color: 'var(--lc)', area: true, small: true, pad: { l: 2, r: 5, t: 6, b: 3 } }, 34, 'lf-vz-lift') : '';
       var topTxt = L.top ? wt(L.top.weight) + ' × ' + (L.top.reps || '?') + (L.top.rpe != null && L.top.rpe !== '' ? ' @' + num(L.top.rpe) : '') + (L.top.date ? ', ' + whenText(L.top.date) : '') : '';
-      return '<div class="lf-lift ' + LIFT_CLS[L.lift] + '"><p class="k">' + LIFT[L.lift] + '</p><p class="v">' + (L.e1 ? kg0(L.e1) + '<span class="u">' + esc(unit()) + '</span>' : '–') + '</p>' +
-        (d != null ? '<p class="c' + (d > 0.5 ? ' is-up' : d < -0.5 ? ' is-down' : '') + '">' + esc(signed(d, unit())) + ' in 4 weeks</p>' : '<p class="c">No trend yet</p>') +
+      // The headline is the working max with its source ("block max", "e1RM", "meet best"); when it isn't the
+      // e1RM, the e1RM and its trend read under it, named, so the two numbers are never mistaken for each other.
+      var M = L.wm, isE = !M || M.source === 'e1rm', head = M ? M.kg : L.e1;
+      var trend = d != null ? esc(signed(d, unit())) + ' in 4 weeks' : 'No trend yet';
+      return '<div class="lf-lift ' + LIFT_CLS[L.lift] + '"><p class="k">' + LIFT[L.lift] + (M ? ' <span class="lf-src" title="' + esc(M.label) + '">' + esc(M.short) + '</span>' : '') + '</p><p class="v">' + (head ? kg0(head) + '<span class="u">' + esc(unit()) + '</span>' : '–') + '</p>' +
+        '<p class="c' + (d != null && d > 0.5 ? ' is-up' : d != null && d < -0.5 ? ' is-down' : '') + '">' + (!isE && L.e1 ? 'e1RM ' + kg0(L.e1) + ', ' : '') + trend + '</p>' +
         '<p class="s">' + (topTxt ? (L.pr ? '<b>PR</b> ' : 'Top set ') + esc(topTxt) : 'Not logged yet') + '</p>' + series + '</div>';
     }).join('') + '</div>';
     return '<div class="lf-sec lf-str" aria-label="Strength">' + html + '</div>';

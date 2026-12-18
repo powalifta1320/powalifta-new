@@ -158,7 +158,14 @@
       weeks.push({ n: wi + 1, published: true, days: days });
     });
     var maxes = { squat: null, bench: null, deadlift: null }, maxFrom = {};
-    ['squat', 'bench', 'deadlift'].forEach(function (k) { var v = o.maxes && num(o.maxes[k]); if (v) { maxes[k] = inUnit(v, o.lb); maxFrom[k] = { kind: 'typed', on: o.today || null }; } });
+    ['squat', 'bench', 'deadlift'].forEach(function (k) {
+      var v = o.maxes && num(o.maxes[k]);
+      if (v) { maxes[k] = inUnit(v, o.lb); maxFrom[k] = { kind: 'typed', on: o.today || null }; return; }
+      // No max typed for this block: the app's one working max (app.js workingMax: recent training, else a meet), named
+      // as estimated now, so the header and Progress never show two unnamed numbers (P3 review #1).
+      var w = o.wm && o.wm[k];
+      if (w && num(w.kg)) { maxes[k] = Math.round(inUnit(w.kg, o.lb)); maxFrom[k] = { kind: w.source || 'e1rm', on: o.today || null, label: w.label || 'estimated from training' }; }
+    });
     /* the weeks laid from today: the week under way starts today (the app gives sessions no dates; nothing is ever
        "missed" by a date made up here), each week before it 7 days earlier, each after it 7 days later */
     var starts = null; if (o.today && /^\d{4}-\d{2}-\d{2}$/.test(o.today)) { var t = new Date(o.today + 'T12:00:00Z'); t.setUTCDate(t.getUTCDate() - 7 * wi0); starts = t.toISOString().slice(0, 10); }
@@ -516,12 +523,16 @@
   function dataset() {
     var u = curUser(); if (!u || !hasApp()) return null;
     var p = myProgram(u), has = hasContent(p);
-    var te = has ? toEditor(p, { today: todayIso(), maxes: readMaxes(p.id), lb: isLb() }) : null;
+    var typedMx = has ? readMaxes(p.id) : {}, wm = {};
+    ['squat', 'bench', 'deadlift'].forEach(function (k) { try { wm[k] = typeof workingMax === 'function' ? workingMax(u.id, k, { prog: { maxes: typedMx } }) : null; } catch (e) { wm[k] = null; } });   // eslint-disable-line no-undef
+    var te = has ? toEditor(p, { today: todayIso(), maxes: typedMx, lb: isLb(), wm: wm }) : null;
     S.lb = isLb();
     S.prog = has ? p : null; S.last = fingerprint(p); S.map = te ? te.map : null; S.fp = fingerprint(p); S.base = null; S.loads0 = null;
     var nm = String(u.name || 'You').trim() || 'You', first = nm.split(/\s+/)[0];
     var lifts = {};
-    ['squat', 'bench', 'deadlift'].forEach(function (k) { var e1 = 0; try { e1 = typeof bestE1RM === 'function' ? bestE1RM(u.id, k) : 0; } catch (e) { e1 = 0; } lifts[k] = { e1: e1 ? Math.round(inUnit(e1, isLb()) * 10) / 10 : null, was: null, delta: null, series: [] }; });   // eslint-disable-line no-undef
+    // The e1RM the editor names beside a max is the app's working one when it is estimated from training (workingMax), so
+    // the header never shows two unnamed numbers for one lift.
+    ['squat', 'bench', 'deadlift'].forEach(function (k) { var e1 = 0; try { e1 = wm[k] && wm[k].source === 'e1rm' ? wm[k].kg : typeof bestE1RM === 'function' ? bestE1RM(u.id, k) : 0; } catch (e) { e1 = 0; } lifts[k] = { e1: e1 ? Math.round(inUnit(e1, isLb()) * 10) / 10 : null, was: null, delta: null, series: [] }; });   // eslint-disable-line no-undef
     var tpls = myTemplates(u).map(function (t) { return { name: t.name, block: t.payload.block, appId: t.id }; });
     S.given = {}; tpls.forEach(function (t) { S.given[t.appId] = 1; });
     S.kit2app = {};
