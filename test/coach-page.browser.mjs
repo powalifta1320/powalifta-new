@@ -236,10 +236,10 @@ for (const w of [393, 1440]) {
   await page.click('#cpePrevBtn');
   await page.waitForTimeout(2500);
   const fr = page.frameLocator('.cpe-prev iframe');
-  ok(`${w} editor: the preview draws the page`, /Online coaching for raw lifters/.test(await fr.locator('.cpg-line').innerText().catch(() => '')));
-  await page.fill('#cpeLine', 'Meet prep for raw lifters');
+  ok(`${w} editor: the preview draws the page`, /Online coaching for Classic lifters/.test(await fr.locator('.cpg-line').innerText().catch(() => '')));
+  await page.fill('#cpeLine', 'Meet prep for Classic lifters');
   await page.waitForTimeout(800);
-  ok(`${w} editor: the preview follows the typing`, (await fr.locator('.cpg-line').innerText().catch(() => '')) === 'Meet prep for raw lifters');
+  ok(`${w} editor: the preview follows the typing`, (await fr.locator('.cpg-line').innerText().catch(() => '')) === 'Meet prep for Classic lifters');
   ok(`${w} editor: Nina's hidden words aren't in the preview`, !/rewrote my week/.test(await fr.locator('body').innerText().catch(() => '')));
   await page.click('#cpeSave');
   await page.waitForTimeout(400);

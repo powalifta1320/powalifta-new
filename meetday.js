@@ -1519,13 +1519,13 @@ var MeetDay = (function () {
     { id: 'md-l3', athleteId: 'demo-a3', name: 'Tom Boyle', sex: 'male', flight: 'B', lot: 3, bodyweight: 103.8, base: [215, 145, 262.5] },
     { id: 'md-l4', athleteId: 'demo-d7', name: 'Callum Ward', sex: 'male', flight: 'B', lot: 4, bodyweight: 92.4, base: [195, 135, 240] }
   ];
-  var DEMO_V = 4;   // a day seeded by an older demo (other lifters, the old plans) is seeded again
+  var DEMO_V = 5;   // a day seeded by an older demo (other lifters, the old plans, USAPL before 18 Dec) is seeded again
   function demoSeed() {
     var srv = lsGet(DEMO_SRV);
     if (srv && srv.day && srv.day.date === today() && srv.v === DEMO_V) return srv;
     var t = today(), start = Date.now() + 25 * 60000;
     start = Math.ceil(start / 300000) * 300000;   // on a five-minute mark, like a real schedule
-    var day = { id: DEMO_ID, name: 'Riverside Open', date: t, federation: 'USAPL', division: 'Raw Open', status: 'setup', sec: 60,
+    var day = { id: DEMO_ID, name: 'Riverside Open', date: t, federation: 'British Powerlifting', division: 'Classic Open', status: 'setup', sec: 60,
       breakSec: BREAK_SEC,
       // The venue's flights are bigger than the coach's team: ten in A and twelve in B, two of each ours.
       flights: { A: { start: new Date(start).toISOString(), size: 10 }, B: { start: new Date(start + 45 * 60000).toISOString(), size: 12 } } };

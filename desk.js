@@ -3966,7 +3966,10 @@ function dkWsLifts(r) {
   if (!total) box.appendChild(cell('is-total', 'Total', null, '', 0, 'All three lifts first'));
   else {
     var bw = latestBodyweight(a.id), singles = bestSinglesTotal(a.id), tb = [];
-    if (bw) tb.push(dotsScore(singles ? singles.kg : total, bw, a.sex || 'male').toFixed(1) + ' DOTS');
+    // The score their federation uses (IPF GL for an IPF affiliate, else DOTS), from their latest meet's federation.
+    var fedMeet = meets.slice().sort(function (x, y) { return String(y.date).localeCompare(String(x.date)); }).find(function (m) { return m.federation; });
+    if (bw && fedMeet && typeof meetScore === 'function') { var sc = meetScore(singles ? singles.kg : total, bw, a.sex || 'male', { federation: fedMeet.federation, division: fedMeet.division }); if (sc.points > 0) tb.push(sc.points.toFixed(1) + ' ' + sc.label); }
+    else if (bw) tb.push(dotsScore(singles ? singles.kg : total, bw, a.sex || 'male').toFixed(1) + ' DOTS');
     if (singles) tb.push('1RM ' + exactW(singles.kg));
     var td = r.total && r.total.delta != null ? Math.round(kgToDisplay(r.total.delta)) : 0;
     box.appendChild(cell('is-total', 'Total', String(Math.round(kgToDisplay(total))), u, td, tb.join(' · '), r.total && r.total.values));
@@ -6447,7 +6450,7 @@ function deskSeedDemo(store, h) {
     // Priya and Callum lift today's meet day (meetday.js): their blocks end this week, dated to it.
     { n: 'Priya Shah', b: [115, 67.5, 147.5], last: 1, shape: 'flat', prog: ['Peak', 3, 2, 1], pain: 0, meetToday: 'md-l1', sex: 'female', bw: 62.4 },
     { n: 'Marcus Doyle', b: [210, 150, 250], last: 2, shape: 'flat', prog: ['Strength Block', 4, 1, 2], over: [1, 1.5] },
-    { n: 'Elena Rossi', b: [105, 60, 135], last: 1, shape: 'up', prog: ['Peak', 3, 1, 2], meet: ['State Championships', 12, '57 kg', 58.4] },
+    { n: 'Elena Rossi', b: [105, 60, 135], last: 1, shape: 'up', prog: ['Peak', 3, 1, 2], meet: ['Hillside Open', 12, '57 kg', 58.4] },
     { n: 'Jonah Reed', b: [160, 105, 200], last: 12, shape: 'flat', prog: ['Volume Block', 4, 1, 0] },
     { n: 'Mei Tanaka', b: [125, 72.5, 160], last: 2, shape: 'flat', prog: ['Hypertrophy Wave', 6, 3, 1], note: [2, 'Left knee felt tight on the last squat set. Nothing sharp. Keep going as written?'] },
     { n: 'Callum Ward', b: [195, 135, 240], last: 3, shape: 'up', prog: ['Meet Prep', 3, 2, 3], finished: true, meetToday: 'md-l4', sex: 'male', bw: 92.4 },
@@ -6531,7 +6534,7 @@ function deskSeedDemo(store, h) {
       if (p.meetToday) {
         dp.startsOn = _addDaysISO(_monISO(today), -7 * (total - 1)); dp.meetDate = today;
         // Today's meet, planned (meetday.js's board uses the same id and adds the attempts).
-        S.meets.push({ id: 'demo-md-meet-' + p.meetToday, athleteId: id, name: 'Riverside Open', date: today, status: 'planned', planned: true, federation: 'USAPL', division: 'Raw Open',
+        S.meets.push({ id: 'demo-md-meet-' + p.meetToday, athleteId: id, name: 'Riverside Open', date: today, status: 'planned', planned: true, federation: 'British Powerlifting', division: 'Classic Open',
           weightClass: weightClassFor(p.bw, p.sex) || '', weighIn: '2h', weighInAt: today + 'T07:00:00', bodyweight: null, squat: null, bench: null, deadlift: null, notes: '', createdAt: daysAgo(40) + 'T12:00:00Z' });
       }
       S.programs.push(dp);
@@ -6548,7 +6551,7 @@ function deskSeedDemo(store, h) {
       S.messages.push({ id: 'demo-dmsg-' + (pi + 1) + 'b', coachId: DC, athleteId: id, senderId: id, body: p.msg[1], createdAt: new Date(now - p.msg[0] * 3600000).toISOString(), readAt: null });
     }
     if (p.meet) {
-      S.meets.push({ id: 'demo-dmeet-' + (pi + 1), athleteId: id, name: p.meet[0], date: daysAgo(-p.meet[1]), federation: 'USAPL', weightClass: p.meet[2], bodyweight: null, squat: null, bench: null, deadlift: null, notes: 'Planned', createdAt: daysAgo(30) + 'T12:00:00Z', planned: true });
+      S.meets.push({ id: 'demo-dmeet-' + (pi + 1), athleteId: id, name: p.meet[0], date: daysAgo(-p.meet[1]), federation: 'British Powerlifting', division: 'Classic Open', weighIn: '2h', weightClass: p.meet[2], bodyweight: null, squat: null, bench: null, deadlift: null, notes: 'Planned', createdAt: daysAgo(30) + 'T12:00:00Z', planned: true });
       [10, 4, 1].forEach(function (dd, i) { S.bodyweight.push({ id: 'demo-dbw-' + id + '-' + dd, athleteId: id, date: daysAgo(dd), weight: Math.round((p.meet[3] + (2 - i) * 0.3) * 10) / 10, unit: 'kg' }); });
     }
     if (p.rhr) p.rhr.forEach(function (v, i) { (S.healthDaily || (S.healthDaily = [])).push({ athleteId: id, day: daysAgo(i), sleepMin: 420 - i * 5, rhr: v }); });
@@ -6565,13 +6568,13 @@ function deskSeedDemo(store, h) {
   if (typeof demoClientsSeed === 'function') demoClientsSeed(S, [
     ['demo-d1', 'Hybrid', 260, 'monthly', 9, { startedAgo: 240, method: 'card', note: 'In person on Saturdays, programming online the rest of the week.' }],
     ['demo-d2', 'Meet prep', 220, 'monthly', 24, { startedAgo: 200, method: 'paypal' }],
-    ['demo-d3', 'Online coaching', 150, 'monthly', 15, { startedAgo: 320, method: 'bank', period: true, timezone: 'America/Chicago' }],
+    ['demo-d3', 'Online coaching', 150, 'monthly', 15, { startedAgo: 320, method: 'bank', period: true, timezone: 'Europe/London' }],
     ['demo-d4', 'Meet prep', 220, 'monthly', 6, { startedAgo: 130, method: 'card' }],
     ['demo-d5', 'Online coaching', 150, 'monthly', null, { status: 'paused', pausedAgo: 25, startedAgo: 260, method: 'bank', note: 'Paused while he’s away with work. Restart when he’s back.' }],
     ['demo-d6', 'Online coaching', 150, 'monthly', 12, { startedAgo: 180, method: 'paypal' }],
     ['demo-d7', 'Meet prep', 220, 'monthly', 27, { startedAgo: 170, method: 'bank' }],
     ['demo-d8', 'Programming only', 90, '4-weekly', 19, { startedAgo: 150, method: 'card', note: 'Programming only: no check-ins or video review.' }],
-    ['demo-d9', 'Online coaching', 150, 'monthly', 22, { startedAgo: 300, method: 'bank', phone: '+1 555 0119' }],
+    ['demo-d9', 'Online coaching', 150, 'monthly', 22, { startedAgo: 300, method: 'bank', phone: '+44 7700 900119' }],
     ['demo-d11', 'Online coaching', 150, 'monthly', 10, { startedAgo: 210, method: 'card' }],
     ['demo-d12', 'Meet prep', 220, 'monthly', 16, { startedAgo: 140, method: 'paypal' }],
     ['demo-d13', 'Online coaching', 150, 'monthly', 25, { startedAgo: 280, method: 'cash' }],
@@ -6582,10 +6585,10 @@ function deskSeedDemo(store, h) {
   // Hannah joined six days ago and sent her intake two days ago; no block yet (the team's next push makes hers).
   (S.intakes || (S.intakes = [])).push({ athleteId: 'demo-d10', coachId: DC, submittedAt: daysAgo(2) + 'T21:08:00Z', updatedAt: daysAgo(2) + 'T21:08:00Z', answers: {
     v: 1, best: { squat: { kg: 85, reps: 3, when: daysAgo(40) }, bench: { kg: 47.5, reps: 5, when: daysAgo(40) }, deadlift: { kg: 110, reps: 2, when: daysAgo(33) } },
-    bodyweightKg: 61.8, weightClass: '63', federation: 'USAPL', yearsLifting: '1-2', daysPerWeek: 4, days: ['Mon', 'Tue', 'Thu', 'Sat'], sessionMinutes: 75,
+    bodyweightKg: 61.8, weightClass: '63', federation: 'British Powerlifting', yearsLifting: '1-2', daysPerWeek: 4, days: ['Mon', 'Tue', 'Thu', 'Sat'], sessionMinutes: 75,
     equipment: ['Belt', 'Knee sleeves', 'Wrist wraps'], injuries: { parts: ['Left knee'], note: 'Patellar tendon gets cranky if I squat more than twice a week.' },
-    goals: 'First meet in five months. Squat 100 kg and pull 130.', meet: { name: 'Novice Open', date: daysAgo(-150), federation: 'USAPL' },
-    phone: '+1 555 0198', timezone: 'America/Chicago', instagram: 'hannah.lifts', notes: 'Early shifts at the hospital, so I train after 4 pm.' } });
+    goals: 'First meet in five months. Squat 100 kg and pull 130.', meet: { name: 'Novice Open', date: daysAgo(-150), federation: 'British Powerlifting' },
+    phone: '+44 7700 900198', timezone: 'Europe/London', instagram: 'hannah.lifts', notes: 'Early shifts at the hospital, so I train after 4 pm.' } });
   // The coach's last four weeks of work for the capacity check (capacity.js), at the desk's scale of twenty.
   S.coachTally = { weeks: 4, messages: 272, notes: 72, formChecks: 40, checkins: 72 };
   // Sarah's three lifts move differently: bench stalls, the deadlift jumps.
