@@ -16728,12 +16728,17 @@ function buildCutSection(athleteId, opts) {
     rows.push(uiRow({ lead: el('span', { class: 'ui-dot cut-dot ' + ({ good: 'ok', amber: 'warn', off: 'bad' }[cut.tone] || 'ok') }), title: txt.title, sub: txt.sub,
       subTone: cut.tone === 'off' ? 'alert' : null, chevron: !!opts.onEdit, onClick: opts.onEdit || null }));
   }
+  // Food comes from Apple Health, which only the iPhone app reads: the lifter's own card on the website says where it
+  // comes from rather than "nothing" (html.native without web-app / web-demo is the real app).
+  const hc = document.documentElement.classList;
+  const noFood = opts.mine && !(hc.contains('native') && !hc.contains('web-app') && !hc.contains('web-demo'))
+    ? 'Food comes from Apple Health in the iPhone app' : 'Nothing in Apple Health this week';
   const foodRow = (label, avg, target, unit) => {
     if (!(target > 0) && avg == null) return;
     const logged = food ? food.logged : 0;
     const title = avg != null ? label + ' · ' + avg.toLocaleString() + (unit ? ' ' + unit : '') + ' a day' : label + ' · not logged';
     const sub = [target > 0 ? 'Target ' + Number(target).toLocaleString() + (unit ? ' ' + unit : '') : '',
-      avg != null ? logged + ' of 7 days logged' : 'Nothing in Apple Health this week'].filter(Boolean).join(' · ');
+      avg != null ? logged + ' of 7 days logged' : noFood].filter(Boolean).join(' · ');
     rows.push(uiRow({ title, sub, chevron: !!opts.onEdit, onClick: opts.onEdit || null }));
   };
   foodRow('Calories', food ? food.kcalAvg : null, Number(g.kcalTarget) || 0, 'kcal');

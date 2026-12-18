@@ -2705,13 +2705,15 @@ function coachVoiceRow() {
 // Heart data only from a Watch (via Apple Health); the demo plays a lifter who has one. No data, no
 // UI. Food comes from Apple Health too; the targets live on goals (or this device until the
 // migration runs).
+// The demo plays that lifter only where a real one could be: in the iPhone app (_inRealApp). On the website (laptop or
+// phone browser) a real lifter never has heart or food data, so the web demo shows none either.
 function myReadiness() {
-  if (window._demoMode) { const rows = (Store.get().healthDaily || []).filter(r => r.athleteId === user.id); return rows.length ? readinessFrom(rows) : null; }
+  if (window._demoMode) { if (!_inRealApp()) return null; const rows = (Store.get().healthDaily || []).filter(r => r.athleteId === user.id); return rows.length ? readinessFrom(rows) : null; }
   return window.PowaHealthJS ? PowaHealthJS.cachedReadiness() : null;
 }
 window.myReadiness = myReadiness;
 function myFoodRows() {
-  if (window._demoMode) return (Store.get().nutritionDaily || []).filter(r => r.athleteId === user.id);
+  if (window._demoMode) return _inRealApp() ? (Store.get().nutritionDaily || []).filter(r => r.athleteId === user.id) : [];
   const f = window.PowaHealthJS ? PowaHealthJS.cachedNutrition() : null;
   return f && f.days ? f.days : [];
 }
