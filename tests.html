@@ -12213,6 +12213,35 @@ group('swap an exercise (app.js swapApply)');
     eq(swapLine(ex), 'Swapped for pin squat'); eq(exSwap(ex).undoable, true);
     eq(day.exercises[1].sets[0].weight, 120, 'the leg press is not touched');
   });
+  test('P3-04: paused SSB squat -> tempo squat drops the pause and the bar, keeps reps, RPE, cues and the load at the same effort; undo puts them back', () => {
+    const day = dayOf([S('s1', 150, 3, 8, { pause: 2, pauseAt: 'at the bottom', cx: { Bar: 'SSB', Cue: 'big air' } }), S('s2', 140, 5, 8.5, { pause: 2, cx: { Bar: 'SSB' } })], 'Paused');
+    swapApply(day, 'e1', 'Tempo', { stepKg: 2.5, date: '2026-12-18' });
+    const ex = day.exercises[0];
+    eq(ex.variant, 'Tempo');
+    eq(ex.sets[0].pause, undefined, 'the pause was the paused squat\'s'); eq(ex.sets[0].pauseAt, undefined);
+    eq(JSON.stringify(ex.sets[0].cx), JSON.stringify({ Cue: 'big air' }), 'the bar goes, the coach\'s cue stays');
+    eq(ex.sets[1].cx, undefined, 'only the bar: no columns left');
+    eq(ex.sets.map(s => s.reps + '@' + s.rpe).join(), '3@8,5@8.5', 'the prescription stays');
+    eq(ex.sets[0].weight, swapLoadKg(150, 'squat', 'Paused', 'Tempo', 2.5), 'the load through swapLoadKg');
+    eq(setFieldBits(ex.sets[0]).some(b => /pause|SSB/i.test(JSON.stringify(b))), false, 'nothing on the card says pause or SSB');
+    // A second swap converts from the paused squat as written (the bar is never copied back by mistake).
+    swapApply(day, 'e1', 'Pin', { stepKg: 2.5 });
+    eq(ex.sets[0].pause, undefined); eq(ex.sets[0].cx && ex.sets[0].cx.Bar, undefined);
+    eq(swapUndo(day, 'e1'), true);
+    eq(ex.variant, 'Paused'); eq(ex.sets[0].pause, 2); eq(ex.sets[0].pauseAt, 'at the bottom');
+    eq(JSON.stringify(ex.sets[0].cx), JSON.stringify({ Bar: 'SSB', Cue: 'big air' }), 'undo: the bar back');
+    eq(ex.sets[0].weight, 150);
+    // The coach's copy reads it as written.
+    swapApply(day, 'e1', 'Tempo', { stepKg: 2.5 });
+    const w = exAsWritten(ex);
+    eq(w.sets[0].pause, 2); eq(w.sets[0].cx.Bar, 'SSB');
+  });
+  test('P3-04: what a variation keeps (swapSetFields)', () => {
+    eq(JSON.stringify(swapSetFields({ tempo: '3-1-0' }, 'Tempo', 'Pin')), '{}', 'leaving the tempo squat drops its tempo');
+    eq(JSON.stringify(swapSetFields({ tempo: '3-1-0' }, 'Competition', 'Pin')), JSON.stringify({ tempo: '3-1-0' }), 'a tempo the coach wrote on the competition squat stays');
+    eq(JSON.stringify(swapSetFields({ pause: 2 }, 'Paused', 'Paused')), JSON.stringify({ pause: 2 }));
+    eq(JSON.stringify(swapSetFields({ cx: { Grip: 'wide', Belt: 'on' } }, 'Competition', 'Pin')), JSON.stringify({ cx: { Belt: 'on' } }));
+  });
   test('undo is the written lift back, every load exactly as it was; back to as written from the sheet is the same', () => {
     const day = dayOf([S('s1', 152.5, 3, 8), S('s2', 140, 5, 8, { weightHi: 145 }), S('s3', 120, 5, 7, { pct: 75, pctHi: 77.5 })]);
     swapApply(day, 'e1', 'Pin', { stepKg: 2.5 });

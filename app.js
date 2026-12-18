@@ -8118,25 +8118,57 @@ function swapLoadKg(kg, lift, fromVariant, toVariant, stepKg) {
   const raw = k * multiplierFor(lift, fromVariant || 'Competition') / multiplierFor(lift, toVariant || 'Competition');
   return Math.round(Math.round(raw / step) * step * 1000) / 1000;
 }
-// A set's load fields, only the ones it has (what a swap keeps to put back).
+// P3-04: the set fields that belong to a variation, not to the coach's prescription: a paused squat's pause, a tempo
+// squat's tempo, and the bar or other gear in the coach's own columns ({ Bar: 'SSB' }). A record keeps them in f.sf.
+const _SWAP_SF = ['tempo', 'pause', 'pauseAt', 'cx'];
+const _SWAP_GEAR = /^(bar|grip|stance|pins?|box|box height|height|safety bar)$/i;
+// A set's load fields, only the ones it has (what a swap keeps to put back), and its variation fields in f.sf.
 function _swapPick(s) {
   const f = {};
   _SWAP_FIELDS.forEach(k => { if (s && s[k] != null && s[k] !== '') f[k] = s[k]; });
+  const sf = {};
+  _SWAP_SF.forEach(k => { if (s && s[k] != null && s[k] !== '') sf[k] = k === 'cx' && typeof s[k] === 'object' ? Object.assign({}, s[k]) : s[k]; });
+  f.sf = sf;
   return f;
 }
+// A record without sf (a swap saved before P3-04) leaves the set's variation fields as they are.
 function _swapSet(s, f) {
   _SWAP_FIELDS.forEach(k => { delete s[k]; });
-  Object.keys(f || {}).forEach(k => { s[k] = f[k]; });
+  Object.keys(f || {}).forEach(k => { if (k !== 'sf') s[k] = f[k]; });
+  if (f && f.sf && typeof f.sf === 'object') {
+    _SWAP_SF.forEach(k => { delete s[k]; });
+    Object.keys(f.sf).forEach(k => { s[k] = k === 'cx' ? Object.assign({}, f.sf[k]) : f.sf[k]; });
+  }
   if (!('weight' in s)) s.weight = 0;
   return s;
 }
+// A set's variation fields on fromV -> the ones that still fit toV: leaving the paused squat drops its pause, leaving
+// the tempo squat its tempo, and any change of variation drops the gear columns (Bar, Grip, Stance...). Everything
+// else the coach wrote (reps, RPE, a cue column) stays. Pure; unit-tested.
+function swapSetFields(sf, fromV, toV) {
+  sf = sf || {};
+  const from = String(fromV || 'Competition'), to = String(toV || 'Competition');
+  const out = {};
+  if (from === to) { Object.keys(sf).forEach(k => { out[k] = k === 'cx' ? Object.assign({}, sf[k]) : sf[k]; }); return out; }
+  if (sf.tempo && !(from === 'Tempo' && to !== 'Tempo')) out.tempo = sf.tempo;
+  if (!(from === 'Paused' && to !== 'Paused')) { if (sf.pause) out.pause = sf.pause; if (sf.pauseAt) out.pauseAt = sf.pauseAt; }
+  if (sf.cx && typeof sf.cx === 'object') {
+    const cx = {};
+    Object.keys(sf.cx).forEach(k => { if (!_SWAP_GEAR.test(String(k).trim())) cx[k] = sf.cx[k]; });
+    if (Object.keys(cx).length) out.cx = cx;
+  }
+  return out;
+}
+if (typeof window !== 'undefined') window.swapSetFields = swapSetFields;
 // Load fields on fromV → the same effort on toV. A % of the competition max means nothing on a variant,
-// so it goes (Undo brings it back); the same variant keeps everything as it was.
+// so it goes (Undo brings it back); the same variant keeps everything as it was. Reps and RPE are not load fields:
+// they stay, the coach's prescription.
 function _swapConv(f, lift, fromV, toV, stepKg) {
-  if (String(fromV || 'Competition') === String(toV || 'Competition')) return Object.assign({}, f);
+  if (String(fromV || 'Competition') === String(toV || 'Competition')) { const o = Object.assign({}, f); if (f.sf) o.sf = swapSetFields(f.sf, fromV, toV); return o; }
   const out = { weight: swapLoadKg(f.weight, lift, fromV, toV, stepKg) };
   if (Number(f.weightHi) > 0) out.weightHi = swapLoadKg(f.weightHi, lift, fromV, toV, stepKg);
   if ('plannedWeight' in f) out.plannedWeight = swapLoadKg(f.plannedWeight, lift, fromV, toV, stepKg);
+  if (f.sf) out.sf = swapSetFields(f.sf, fromV, toV);
   return out;
 }
 // The swap on an exercise, or null: { from (as written), to (now), src, on, recs, undoable }.
