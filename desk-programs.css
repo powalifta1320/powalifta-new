@@ -1157,3 +1157,10 @@ html.desk #programArea .dk-tplhead .dp-wk { position: relative; }
 html.desk #programArea .dk-tplhead .dp-wk.ph-build { --ph: color-mix(in srgb, var(--text) 26%, transparent); } html.desk #programArea .dk-tplhead .dp-wk.ph-heavy { --ph: color-mix(in srgb, var(--text) 52%, transparent); }
 html.desk #programArea .dk-tplhead .dp-wk.ph-peak { --ph: color-mix(in srgb, var(--text) 86%, transparent); } html.desk #programArea .dk-tplhead .dp-wk.ph-deload { --ph: color-mix(in srgb, var(--text) 12%, transparent); }
 html.desk #programArea .dk-tplhead .dp-wk[class*="ph-"]::after { content: ''; position: absolute; left: 12px; right: 12px; bottom: 3px; height: 3px; border-radius: 2px; background: var(--ph); }
+
+/* A % and an RPE more than 1 RPE apart on the app's chart (pctRpeMismatch, P3 review #15): the cell's text in amber with
+   a dotted underline; the tooltip says what the chart reads. */
+html.desk body.powa-app :is(#programArea, .bs-ro) .bs td.is-mismatch input.dp-cell,
+html.desk body.powa-app .dp-c-eff.is-mismatch input.dp-cell { color: var(--dk-warn); text-decoration: underline dotted; text-underline-offset: 3px; }
+html.desk[data-theme="light"] body.powa-app :is(#programArea, .bs-ro) .bs td.is-mismatch input.dp-cell,
+html.desk[data-theme="light"] body.powa-app .dp-c-eff.is-mismatch input.dp-cell { color: #8a4b00; }

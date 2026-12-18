@@ -21007,6 +21007,22 @@ function calendarClashes(rows) {
 // The share of a max that reps @RPE asks for, as a percent (86.7 for 3 @8): the e1RM formula backwards
 // (calcE1RM), floored like it. Not rpeLoadPct above, which is the same share as a fraction (0.867): a
 // second rpeLoadPct here once won for the whole page and made every RPE-only load 100× too heavy.
+// A % and an RPE in one cell that disagree (P3 review #15): by the chart below, the RPE that % of the max asks of those
+// reps, set against the RPE written (a range: its middle). More than 1 RPE apart: { implied, gap, pctFor, text };
+// else null. Pure: unit-tested.
+function pctRpeMismatch(reps, pct, rpe, rpeHi) {
+  const r = Number(reps), p = Number(pct);
+  const lo = Number(rpe), hi = Number(rpeHi), x = hi > lo ? (lo + hi) / 2 : lo;
+  if (!(r > 0) || !(p > 0) || p > 100 || rpe == null || rpe === '' || !(x >= 5 && x <= 10)) return null;
+  const implied = 10 - ((1 - p / 100) / 0.0333 - (r - 1));
+  const gap = x - implied;
+  if (Math.abs(gap) <= 1 + 1e-9) return null;
+  const at = Math.round(implied * 2) / 2, n = (v) => String(Math.round(v * 10) / 10), rpeW = (v) => 'RPE ' + n(v);
+  return { implied: at, gap: Math.round(gap * 2) / 2, pctFor: rpePctOfMax(r, x),
+    text: n(p) + '% for ' + r + (r === 1 ? ' rep' : ' reps') + (at < 5 ? ' is under RPE 5' : ' is about ' + rpeW(Math.min(10, at))) +
+      ' on the RPE chart, not ' + rpeW(x) + ' (' + rpeW(x) + ' is about ' + n(rpePctOfMax(r, x)) + '%)' };
+}
+if (typeof window !== 'undefined') window.pctRpeMismatch = pctRpeMismatch;
 function rpePctOfMax(reps, rpe) {
   const r = Number(reps), x = Number(rpe);
   if (!(r > 0) || !(x > 0) || x > 10) return 0;
@@ -21495,9 +21511,11 @@ function seedTeamDemo(store, h) {
     di === 0 ? { id: 'demo-tm-w' + wn + 'acc', lift: 'pull', variant: '', exerciseName: 'Barbell row', note: '', sets: [1, 2, 3].map(k => ({ id: 'demo-tm-w' + wn + 'acc' + k, weight: 0, reps: 10, rpe: 8, completed: false })) } : null
   ].filter(Boolean).concat(ACC[di].map((a, ai) => acc('demo-tm-w' + wn + 'x' + di + ai, a[0], a[1], a[2], a[3]))) });
   const master = [1, 2, 3, 4].map(wn => ({ id: 'demo-tm-w' + wn, number: wn, days: [
-    dayOf(wn, 0, 'squat', 'Squat Day', 72.5 + wn * 2.5, 5 - Math.min(2, wn - 1)),
-    dayOf(wn, 1, 'bench', 'Bench Day', 72.5 + wn * 2.5, 5 - Math.min(2, wn - 1)),
-    dayOf(wn, 2, 'deadlift', 'Deadlift Day', 70 + wn * 2.5, 4 - Math.min(2, wn - 1)),
+    // Every % sits where its reps at RPE 8 put it on the app's RPE chart (rpePctOfMax: 5 reps 80%, 3 reps 86.7%, 2 reps
+    // 90%), so no cell says two things (P3 review #15: 77.5% for 4 and 75% for 3, both at RPE 8, read as RPE 6).
+    dayOf(wn, 0, 'squat', 'Squat Day', [80, 82.5, 85, 87.5][wn - 1], 5 - Math.min(2, wn - 1)),
+    dayOf(wn, 1, 'bench', 'Bench Day', [80, 82.5, 85, 87.5][wn - 1], 5 - Math.min(2, wn - 1)),
+    dayOf(wn, 2, 'deadlift', 'Deadlift Day', [82.5, 85, 90, 90][wn - 1], 4 - Math.min(2, wn - 1)),
     { id: 'demo-tm-w' + wn + 'rest', name: 'Rest', exercises: [] }
   ] }));
   // Each lifter's working max from their own logs and meets (workingMaxOf: the Store isn't loaded yet), the

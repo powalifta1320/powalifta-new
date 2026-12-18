@@ -4901,8 +4901,16 @@ function dkPbKinds() {
 // Base sets moved on k weeks (the fill the grid had, now behind "Progress the block").
 function dkPbStep(base, kind, k, maxKg) {
   var stepKg = getUnit() === 'lbs' ? 5 * KG_PER_LB : 2.5;
+  var kind0 = kind;
   return base.map(function (b) {
     var n = Object.assign({}, b, { id: uid('set'), completed: false, actualRpe: null, completedAt: null });
+    kind = kind0;
+    // 'each': every set its own way (P3 review #14, Copy week forward): a % +2.5, else a load +1 step, else an RPE +0.5.
+    if (kind === 'each') {
+      if (n.pct != null) kind = 'pct';
+      else if (n.weight > 0) kind = 'kg1';
+      else if (n.rpe != null) kind = 'rpe';
+    }
     if ((kind === 'kg1' || kind === 'kg2') && n.pct == null && n.weight > 0) {
       var add = k * stepKg * (kind === 'kg2' ? 2 : 1);
       n.weight = Math.round((n.weight + add) * 100) / 100;
@@ -4920,7 +4928,7 @@ function dkPbStep(base, kind, k, maxKg) {
   });
 }
 function _dkPbFits(base, kind) {
-  if (kind === 'same') return true;
+  if (kind === 'same' || kind === 'each') return true;
   if (kind === 'pct') return base.some(function (x) { return x.pct != null; });
   if (kind === 'rpe') return base.some(function (x) { return x.rpe != null; });
   return base.some(function (x) { return x.pct == null && x.weight > 0; });

@@ -10779,6 +10779,30 @@ test('the effort changed on a written load moves the load by the RPE chart (P3 r
   const pe = DPg.planEffort(ln, '75% @7', ctx);
   eq(pe.patch.pct, 75); eq(pe.patch.weight, 157.5, 'a % typed with the effort: the % decides the kg'); eq(pe.moved, null);
 });
+group('% against RPE (P3 review #15)');
+test('a % and an RPE more than 1 RPE apart on the app-s own chart are flagged', () => {
+  const a = pctRpeMismatch(4, 77.5, 8);
+  assert(a && a.gap > 1, '77.5% for 4 at RPE 8 reads lighter than 8'); eq(a.pctFor, rpePctOfMax(4, 8));
+  assert(/77\.5% for 4 reps is about RPE 6 on the RPE chart, not RPE 8/.test(a.text), a.text);
+  assert(pctRpeMismatch(3, 75, 8), '75% for 3 at RPE 8 too');
+  eq(pctRpeMismatch(5, 80, 8), null, '5 reps at 80% is RPE 8 on the chart'); eq(pctRpeMismatch(3, 85, 8), null, 'within 1 RPE: fine');
+  eq(pctRpeMismatch(3, 87.5, 8), null); eq(pctRpeMismatch(1, 92.5, 8.5), null);
+  assert(pctRpeMismatch(1, 100, 7), 'a max single at RPE 7 is flagged the other way');
+  eq(pctRpeMismatch(5, 80, 7.5, 8.5), null, 'a range: its middle'); eq(pctRpeMismatch(5, 80, null), null, 'no RPE: nothing to compare');
+  assert(/under RPE 5/.test(pctRpeMismatch(4, 60, 8).text), 'a very light % says it plainly');
+});
+test('the demo team block says one thing per cell', () => {
+  const saved = JSON.parse(JSON.stringify(Store.get()));
+  try {
+    const st = { athletes: ['demo-d1', 'demo-d5', 'demo-d9', 'demo-d10', 'demo-d11', 'demo-d12'].map(id => ({ id })), programs: [], workoutLogs: [], meets: [], teams: [] };
+    seedTeamDemo(st, { coachId: 'c', daysAgo: (n) => _addDaysISO(todayISO(), -n) });
+    const team = (st.teams || [])[0];
+    assert(team, 'the demo team seeds');
+    let bad = 0;
+    team.weeks.forEach(w => w.days.forEach(d => d.exercises.forEach(e => e.sets.forEach(s => { if (s.pct != null && pctRpeMismatch(s.reps, s.pct, s.rpe)) bad++; }))));
+    eq(bad, 0, 'no % fights its RPE');
+  } finally { Store.set(saved); }
+});
 group('load sanity (P3 review #8)');
 test('a load past belief asks, with a guess at what was meant', () => {
   eq(loadSanity({ kg: 82.5, main: false, prevKg: 80 }), null, 'a normal row');

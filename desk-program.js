@@ -444,7 +444,7 @@
           // the title row: the lift's name in its ink and the variant as a tag ("Squat" · "Paused"); an accessory by its own name
           name: main ? (typeof LIFT_LABELS !== 'undefined' && LIFT_LABELS[ex.lift]) || ex.lift : titleOf(wx), tag: vr ? vr.split(' ').map(function (w, k) { return /^[A-Z]{2,}$/.test(w) || !k ? w : w.toLowerCase(); }).join(' ') : '',
           maxKg: main && !env.team && env.maxKg ? Number(env.maxKg(ex.lift)) || 0 : 0,
-          lift: ex.lift, main: main, accMode: env.team && !main && typeof teamAccMode === 'function' ? teamAccMode(ex) : null, note: ex.note || '', athleteNote: env.team ? '' : (ex.athleteNote || ''), lock: !env.team && (!!sw || anyDone), swapped: !!sw,
+          lift: ex.lift, variant: wx.variant || 'Competition', main: main, accMode: env.team && !main && typeof teamAccMode === 'function' ? teamAccMode(ex) : null, note: ex.note || '', athleteNote: env.team ? '' : (ex.athleteNote || ''), lock: !env.team && (!!sw || anyDone), swapped: !!sw,
           swap: sw ? (anyDone && typeof variantName === 'function' ? 'Lifted as ' + variantName(ex.lift, sw.to) : (typeof swapLine === 'function' ? swapLine(ex) : 'Swapped')) : '',
           extras: env.team ? 0 : L.extras, lines: [] };
         L.lines.forEach(function (ln, li) {
@@ -2158,6 +2158,14 @@
     return out;
   }
   // The RPE or % cell: the line's % (its load) and its effort, "75% @7", "@8", "2 RIR".
+  // A % and an RPE on one line more than 1 RPE apart on the app's chart (app.js pctRpeMismatch): the cell says so.
+  function mismatchOf(ln, x) {
+    var g = (ln && ln.g) || {};
+    if (!ln || !ln.load || ln.load.kind !== 'pct' || typeof pctRpeMismatch !== 'function') return null;
+    // A variant's % is of the competition max: a harder variant (paused, tempo) asks more of it (app.js multiplierFor).
+    var mult = x && isMain(x.lift) && typeof multiplierFor === 'function' ? Number(multiplierFor(x.lift, x.variant || 'Competition')) || 1 : 1;
+    return pctRpeMismatch(g.reps, num(g.pct) * mult, g.rpe, g.rpeHi);
+  }
   function effortView(ln, env) {
     var pct = ln.load.kind === 'pct' ? rangeText(num(ln.g.pct), ln.g.pctHi, n2) + '%' : '';
     var pEdit = ln.load.kind === 'pct' ? rangeText(num(ln.g.pct), ln.g.pctHi, n2, '-') + '%' : '';
@@ -2183,7 +2191,9 @@
     var ce = cellIn('e', ev.rest, Object.assign(base('e', 'RPE or %'), { edit: ev.edit, ph: ln.lock ? '' : 'RPE' }));
     if (topRpe(ln.g) != null) ce.classList.add('has-rc');
     ec.appendChild(ce);
-    if (!ln.lock) tip(ec, 'RPE like 8 or 7-8, reps in reserve like 2 RIR, or a % of the max like 75% (the load fills from the max). ⌥↑ ↓ move it a step');
+    var mm = mismatchOf(ln, x);
+    if (mm) { ec.classList.add('is-mismatch'); ce.setAttribute('aria-description', mm.text); tip(ec, mm.text + '. Change one of them, or keep both'); }
+    else if (!ln.lock) tip(ec, 'RPE like 8 or 7-8, reps in reserve like 2 RIR, or a % of the max like 75% (the load fills from the max). ⌥↑ ↓ move it a step');
     row.appendChild(ec);
     wire(ce, ln);
     // A team's accessory has no one weight for everyone: the coach sets each lifter's in "Each lifter's loads"
@@ -3222,7 +3232,8 @@
     put('r', cellIn('r', ln.reps, base('r', 'reps')));
     var ev = effortView(ln, env);
     var ce = cellIn('e', ev.rest, Object.assign(base('e', 'RPE or %'), { edit: ev.edit, ph: '' }));
-    put('e', ce);
+    var mmB = mismatchOf(ln, x), etd = put('e', ce, mmB ? ' is-mismatch' : '');
+    if (mmB) { ce.setAttribute('aria-description', mmB.text); tip(etd, mmB.text + '. Change one of them, or keep both'); }
     var lv = loadView(ln.load, ln.g, env);
     var cl = cellIn('l', lv.rest, Object.assign(base('l', 'load'), { edit: lv.edit, ph: lv.ph, cls: ln.load.kind === 'pct' ? ' is-pct' : lv.est ? ' is-est' : '' }));
     var ltd = put('l', cl, lv.warn ? ' is-warn' : '');
@@ -3427,9 +3438,17 @@
     };
     btn('Fill right', mac() ? '⌘R' : 'Ctrl R', 'Copies the picked cells into the weeks after', function () { bsFill('same'); });
     var pg = btn('Progress', '', 'A step heavier each week, or a deload', function (b) {
-      dkPopMenu(b, [{ label: 'A step a week, each cell its own way', hint: 'Load +2.5, % +2.5, RPE +0.5', run: function () { bsFill('each'); } }, '-'].concat(bgSteps().map(function (k) { return { label: k[1], run: function () { bsFill(k[0]); } }; })).concat(['-', { label: 'Deload the picked cells', hint: '60% of the sets, 10% lighter, 1.5 RPE easier', run: function () { bsDeload(); } }]));
+      // The whole week a step on into the next, in one go (P3 review #14), whether or not a cell is picked; the
+      // picked cells' own steps under it.
+      var pr0 = progOf(S.aid), fw = pr0 ? fwdWeek(pr0) : 0, picked = !!(S.bsLast && wkByKey(S.bsLast));
+      var whole = { label: 'Copy week ' + (pr0 ? wn(pr0, fw) : '') + ' forward, progressed', hint: 'Into week ' + (pr0 ? wn(pr0, fw) + 1 : '') + ': load +2.5, % +2.5, RPE +0.5', run: function () { copyWeekForward(S.aid, fw); } };
+      var items = [whole];
+      if (picked) items = items.concat(['-', { label: 'A step a week, each cell its own way', hint: 'Load +2.5, % +2.5, RPE +0.5', run: function () { bsFill('each'); } }, '-'].concat(bgSteps().map(function (k) { return { label: k[1], run: function () { bsFill(k[0]); } }; })).concat(['-', { label: 'Deload the picked cells', hint: '60% of the sets, 10% lighter, 1.5 RPE easier', run: function () { bsDeload(); } }]));
+      else items.push({ node: E('div', { class: 'dk-menu-title', role: 'presentation' }, 'Pick cells (Shift picks a range) to step only those, or to deload') });
+      dkPopMenu(b, items);
     });
     pg.classList.add('has-menu');
+    pg.classList.remove('needs-pick');
     pg._tipOn = 'A step heavier each week, or a deload';
     btn('Clear', '⌫', 'Clears the picked cells (lifted sets stay)', function () { var g = wkGrid(), R = wkRange(g) || bsOneRange(g); if (R) wkClear(g, R); });
     // undo and redo, as the Week has them (the same tools, in the same order and form, in both views)
@@ -3774,6 +3793,27 @@
     afterEdit({ scope: 'all' });
     if (S.view === 'progress') setTimeout(function () { bsShowWeek(at, true); }, 0);   // the week just added, in view, ready to change
     say('Week ' + wn(progOf(aid), at) + ' added' + (write ? ' from week ' + wn(progOf(aid), at - 1) : '') + '. ' + undoKey() + ' undoes it');
+  }
+  // The week "Copy forward" starts from: the picked cell's week, else the week on now.
+  function fwdWeek(prog) {
+    var c = S.bsLast && wkByKey(S.bsLast);
+    var w = c ? Number(c.getAttribute('data-wk')) : curWeek(prog);
+    return w >= 0 && w < prog.weeks.length ? w : 0;
+  }
+  // Week wi copied into the week after it, every exercise a step on its own way (desk.js dkPbStep 'each': a load
+  // +2.5, a % +2.5, an RPE +0.5), a week added when it is the last. Lifted sets in the next week stay.
+  function copyWeekForward(aid, wi) {
+    var prog = progOf(aid);
+    if (!prog || !commitOpen() || typeof dkPbProgress !== 'function') return;
+    if (!weekSets(prog.weeks[wi]).length) { say('Week ' + wn(prog, wi) + ' has nothing written to copy forward'); return; }
+    if (wi >= prog.weeks.length - 1) {
+      dkPbRemember(prog, 'Add a week');
+      Store.update(function (s) { var p = s.programs.find(function (x) { return x.id === prog.id; }); if (p) appendWeeks(p.weeks, 1); });
+      persistProgram(prog.id);
+    }
+    dkPbProgress(aid, wi, null, 'each', { weeks: [wi + 1] });
+    afterEdit({ scope: 'all' });
+    if (S.view === 'progress') setTimeout(function () { bsShowWeek(wi + 1, true); }, 0);
   }
   function copyLastWeek(aid, wi) {
     var prog = progOf(aid);
