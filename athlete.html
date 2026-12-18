@@ -806,8 +806,7 @@ bootstrap('athlete', () => {
   wireNotifToggle();
   subscribeCoachMessages();
   countCoachUnread();
-  tellMovedPrograms();
-  tellInvitePrograms();
+  // tellMovedPrograms / tellInvitePrograms: with the tour and the intake below (DAY ONE), so a first open shows one at a time.
 
   // When the user switches the program day dropdown:
   //   1) If the day is explicitly pinned to a date → jump to that date.
@@ -941,19 +940,8 @@ bootstrap('athlete', () => {
   // LIFTER-29: the tour lives on this device only; an account that has already logged sets has been shown around
   // (on another phone, or before the browser was cleared), so it doesn't get the first-run tour again.
   if (!isTourDone('athlete') && !window._demoMode && (Store.get().workoutLogs || []).some(l => l.athleteId === user.id)) markTourDone('athlete');
-  if (!isTourDone('athlete') && !window._demoMode) {
-    setTimeout(maybeStartAthleteTour, 700);
-    // LIFTER-30: a new coached lifter's intake opens once the tour is over, not on a later visit.
-    if (window.IntakeUI) window.addEventListener('powa-tour-end', function once(e) {
-      if (e.detail !== 'athlete') return;
-      window.removeEventListener('powa-tour-end', once);
-      setTimeout(() => { try { IntakeUI.maybeAutoOpen(); } catch (x) {} }, 400);
-    });
-  }
-  // A brand-new coached lifter: the intake once, so the coach can write the first block (intake.js).
-  else if (window.IntakeUI) IntakeUI.maybeAutoOpen();
   // MORNING CHECK (daily-check.js): once a day on a phone, the weigh-in then how you feel, through the same saves as Train.
-  if (window.PowaDaily) PowaDaily.start({
+  const _dailyHooks = {
     saveWeighIn: (kg) => saveBodyweightEntry(todayISO(), kg),
     answerReadiness: (k) => {
       setReadiness(todayISO(), k);
@@ -964,7 +952,30 @@ bootstrap('athlete', () => {
         else toast('Today starts 5% lighter. The next set still follows how you feel');
       }
     }
-  });
+  };
+  const startDaily = () => { if (window.PowaDaily) PowaDaily.start(_dailyHooks); };
+  // The program toasts: a coach's program that took this lifter's slot, or one written before they joined.
+  const tellPrograms = () => { tellMovedPrograms(); tellInvitePrograms(); };
+  // DAY ONE (phase 2): a first open shows one thing at a time, in this order: the intake (what the coach needs to write
+  // the first block), then the tour, then the program toasts and the morning check. They used to land together: the
+  // tour, the intake over it, two toasts and the morning weigh-in in the first few seconds.
+  if (!isTourDone('athlete') && !window._demoMode) {
+    let toured = false;
+    const tour = () => { if (toured) return; toured = true; setTimeout(maybeStartAthleteTour, 500); };
+    window.addEventListener('powa-tour-end', function once(e) {
+      if (e.detail !== 'athlete') return;
+      window.removeEventListener('powa-tour-end', once);
+      setTimeout(() => { tellPrograms(); startDaily(); }, 600);
+    });
+    // A new coached lifter's intake first (intake.js: once, never in the demo); the tour when it closes, or now.
+    const intakeFirst = window.IntakeUI ? IntakeUI.maybeAutoOpen(tour) : false;
+    if (!intakeFirst) tour();
+  } else {
+    // A brand-new coached lifter: the intake once, so the coach can write the first block (intake.js).
+    if (window.IntakeUI) IntakeUI.maybeAutoOpen();
+    tellPrograms();
+    startDaily();
+  }
 });
 
 // =========================================================
@@ -11863,7 +11874,14 @@ function renderFullProgram() {
   area.innerHTML = '';
   const prog = getProgram();
   if (!prog) {
-    area.appendChild(uiEmpty({ icon: ICONS.program, title: 'No program yet', text: 'Your coach is building it. It shows up here when it is ready.' }));
+    // Day one: a next step, as Train's "Your coach is on it" has (it was a dead end here).
+    const toTab = (t) => () => { const b = document.getElementById('tab-' + t); if (b) b.click(); };
+    area.appendChild(user.coachId ? uiEmpty({ icon: ICONS.program, title: 'No program yet',
+      text: 'Your coach is writing it. It shows up here when it is ready. Until then, log what you train: your coach sees it.',
+      primary: { label: 'Log a session', onClick: startLogSession },
+      secondary: { label: 'Message your coach', onClick: toTab('coach') } })
+      : uiEmpty({ icon: ICONS.program, title: 'No program yet', text: 'Pick one of ours, write your own, or just log what you train.',
+        primary: { label: 'Choose how to start', onClick: toTab('today') } }));
     return;
   }
   const weeks = prog.weeks || [];
