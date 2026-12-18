@@ -29,7 +29,7 @@
   // The first version (28 Oct) saved all five of its minutes, its defaults with them, and two defaults have
   // moved since (a week written 10 → 15, a check-in 2 → 3): a v1 setting still at its old default takes the new.
   var V1_DEFAULTS = { program: 10, checkin: 2 };
-  var DEMO_HOURS = 15, DEFAULT_HOURS = 10, MAX_TASK_MIN = 120, MAX_HOURS = 168, WEEKS = 4;
+  var DEFAULT_HOURS = 10, MAX_TASK_MIN = 120, MAX_HOURS = 168, WEEKS = 4;
   var ADDS = [5, 10, 20];
   // rate: the count per lifter a week (STANDARD, or what the coach did); min: its minutes. how: the task in the
   // coach's words (a task that comes round more or less than weekly says how often instead); unit: "one of each"
@@ -252,9 +252,14 @@
     return 'That fills your' + sp + have + '.';
   }
 
+  // The coach's hours before they set any: what the roster needs at the standard, 10 at least, so nobody reads
+  // "more than you set" before setting anything. The demo and a real account both use this (18 Dec: the demo
+  // used its own 15 and read "Room for 22" where a real new coach read 15).
+  function defaultHours(weekMinutes) { var m = Number(weekMinutes); return Math.max(DEFAULT_HOURS, isFinite(m) && m > 0 ? Math.ceil(m / 60) : 0); }
+
   var Capacity = { capacityEstimate: capacityEstimate, capacitySignals: capacitySignals, measuredMinutes: measuredMinutes, settingsOf: settingsOf,
     lineText: lineText, durText: durText, oftenText: oftenText, DEFAULT_MINUTES: DEFAULT_MINUTES, STANDARD: STANDARD, TYPICAL: STANDARD,
-    TASKS: TASKS, DEMO_HOURS: DEMO_HOURS, DEFAULT_HOURS: DEFAULT_HOURS, minutesOf: minutesOf };
+    TASKS: TASKS, DEFAULT_HOURS: DEFAULT_HOURS, defaultHours: defaultHours, minutesOf: minutesOf };
   window.Capacity = Capacity;
   window.capacityEstimate = capacityEstimate;
   window.capacitySignals = capacitySignals;
@@ -297,7 +302,8 @@
   };
   function ic(k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[k] || IC.chev) + '</svg>'; }
   function isDeskNow() { return typeof isDesk === 'function' && isDesk(); }
-  function inShell() { return typeof document !== 'undefined' && document.documentElement.classList.contains('native'); }
+  // The iPhone app only: a phone browser borrows the app's layout (html.native.web-app) but bills on the web.
+  function inShell() { if (typeof document === 'undefined') return false; var c = document.documentElement.classList; return c.contains('native') && !c.contains('web-app'); }
   function coachId() { try { if (typeof user !== 'undefined' && user && user.id) return user.id; } catch (e) {} return (window._user && window._user.id) || null; }
   function today() { return typeof todayISO === 'function' ? todayISO() : new Date().toISOString().slice(0, 10); }
   function trimNum(v) { return String(Math.round(v * 10) / 10); }
@@ -360,9 +366,9 @@
     var saved = readSettings(), minutes = saved.minutes;
     var seats = showPlan() && typeof getCurrentTierLimit === 'function' ? getCurrentTierLimit() : null;
     var base = capacityEstimate({ lifters: roster.length, minutes: minutes, hours: 0 });
-    // Hours not set yet: the demo's believable 15 (twenty lifters at 40 min is 13 h 20 min), or what the roster
-    // needs (10 at least), so nobody reads "more than you set" before they've set anything.
-    var hours = saved.hours != null ? saved.hours : (demo ? DEMO_HOURS : Math.max(DEFAULT_HOURS, Math.ceil(base.weekMinutes / 60)));
+    // Hours not set yet: what the roster needs (10 at least), the same in the demo as for a real coach. Seats
+    // (showPlan) follow the same rule in both too: a Free coach reads "Room for 3", demo or not.
+    var hours = saved.hours != null ? saved.hours : defaultHours(base.weekMinutes);
     var est = capacityEstimate({ lifters: roster.length, minutes: minutes, hours: hours, seats: seats });
     // The quiet line is a real account's own history: the demo never works it out.
     var gave = null;

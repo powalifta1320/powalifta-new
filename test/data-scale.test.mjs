@@ -506,6 +506,45 @@ await t('coach inbox: one read gives the digest and the unread when the coach ha
   const failed = await x.DB.coachInbox(C);
   eq(failed.threads, null); eq(count(failed.unread), count(unread));
 });
+await t('coach inbox: a lifter whose last message is older than the newest 500 still has a thread; a failed read says so', async () => {
+  const r = rng(13), C = uuid(r), busy = uuid(r), old = uuid(r), quiet = uuid(r), msgs = [];
+  // The quiet lifter wrote (and waits) long ago; the busy one sent 600 since. Nobody has written to `quiet`.
+  msgs.push({ id: uuid(r), coach_id: C, athlete_id: old, sender_id: old, body: 'hip is sore, skip squats?', created_at: '2026-01-02T08:00:00.000Z', read_at: null, meta: null });
+  for (let i = 0; i < 600; i++) msgs.push({ id: uuid(r), coach_id: C, athlete_id: busy, sender_id: i % 2 ? C : busy, body: 'b' + i, created_at: new Date(Date.UTC(2026, 5, 1) + i * 6e4).toISOString(), read_at: '2026-07-01T00:00:00Z', meta: null });
+  let x = loadDb({ messages: msgs });
+  const plain = await x.DB.listThreadsForCoach(C);
+  eq(plain.map(t => t.athleteId), [busy], 'without the roster: only the newest 500 (as before)');
+  x = loadDb({ messages: msgs });
+  const th = await x.DB.listThreadsForCoach(C, { athleteIds: [busy, old, quiet] });
+  eq(th.map(t => t.athleteId), [busy, old], 'the old thread is back, after the newer one');
+  const o = th.find(t => t.athleteId === old);
+  eq([o.lastSenderId, o.lastBody, o.unread], [old, 'hip is sore, skip squats?', 1], 'who wrote last, and it is unread');
+  ok(!th.readFailed, 'whole');
+  const inbox = await loadDb({ messages: msgs }).DB.coachInbox(C, { athleteIds: [busy, old, quiet] });
+  eq(inbox.threads.map(t => [t.athleteId, t.lastSenderId, t.unread]), th.map(t => [t.athleteId, t.lastSenderId, t.unread]), 'the badges read the same digest');
+  eq(inbox.unread.length, 1);
+  // Asked again soon after: the older answers are kept (none of the per-lifter reads again).
+  x = loadDb({ messages: msgs });
+  await x.DB.listThreadsForCoach(C, { athleteIds: [busy, old, quiet] });
+  const n1 = x.client.calls.length;
+  await x.DB.listThreadsForCoach(C, { athleteIds: [busy, old, quiet] });
+  eq(x.client.calls.length - n1, 2, 'a refresh: the newest 500 and the unread, no per-lifter reads');
+  // One lifter's read fails: the digest comes back marked partial (the screen says "Couldn't load messages").
+  x = loadDb({ messages: msgs }, { fail: (st) => (st.table === 'messages' && st.lim === 1 ? { message: 'down' } : null) });
+  const part = await x.DB.listThreadsForCoach(C, { athleteIds: [busy, old, quiet] });
+  ok(part.readFailed, 'partial is said');
+  eq(part.map(t => t.athleteId), [busy]);
+  const pin = await loadDb({ messages: msgs }, { fail: (st) => (st.table === 'messages' && st.lim === 1 ? { message: 'down' } : null) }).DB.coachInbox(C, { athleteIds: [old] });
+  eq(pin.threadsFailed, true);
+  // The whole read fails: no digest (null), never an empty one that reads "No messages yet".
+  x = loadDb({ messages: msgs }, { fail: (st) => (st.table === 'messages' && st.lim === 500 ? { message: 'down' } : null) });
+  eq(await x.DB.listThreadsForCoach(C, { athleteIds: [old] }), null);
+  // A thread's own read: strict throws, the default still hands back [].
+  x = loadDb({ messages: msgs }, { fail: (st) => (st.table === 'messages' ? { message: 'down' } : null) });
+  eq(await x.DB.listMessages(C, old), []);
+  let threw = false; try { await x.DB.listMessages(C, old, { strict: true }); } catch (e) { threw = !!e.readFailed; }
+  ok(threw, 'strict: the failure reaches the thread');
+});
 await t('hydrate (coach): every list past 1,000 rows comes back whole', async () => {
   const r = rng(11), C = uuid(r), roster = [], T = { profiles: [{ id: C, user_type: 'coach', name: 'C' }] };
   const today = isoDay(Date.now()), day = (n) => isoDay(Date.now() - n * 864e5);

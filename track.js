@@ -33,7 +33,7 @@
   function inDemo() { return !!W._demoMode || /[?&]demo=1\b/.test(location.search); }
   function off(opts) {
     if (typeof W.plausible !== 'function') return true;
-    if (D.documentElement.classList.contains('native')) return true;
+    if (D.documentElement.classList.contains('native') && !D.documentElement.classList.contains('web-app')) return true;
     if (!hostOk() || framed() || optedOut()) return true;
     if (inDemo() && !(opts && opts.demo)) return true;
     return false;

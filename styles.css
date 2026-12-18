@@ -5855,6 +5855,8 @@ body:has(.dash-main)::after {
   padding: 6px 2px; scroll-behavior: smooth;
 }
 .msg-loading, .msg-empty { text-align: center; padding: 28px 12px; }
+/* A thread that couldn't load: the words and Try again, a plain text button in the destination's accent. */
+.msg-retry { background: none; border: 0; padding: 6px 4px; margin: -6px 0; min-height: 44px; font: inherit; font-weight: 700; color: var(--acc, var(--text)); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .msg-daysep {
   text-align: center; font-size: 0.72rem; letter-spacing: 0.08em;
   text-transform: uppercase; color: var(--text-3);
@@ -11733,7 +11735,7 @@ body.powa-app .xd-cues .exlib-block { margin-bottom: 16px; }
 @media (prefers-reduced-motion: reduce) { .lmr-prog, .lm-prog i { transition: none; } }
 
 /* 15. Web-only bits (the marketplace and anything billed outside the App Store) never show in the shell. */
-html.native .web-only { display: none !important; }
+html.native:not(.web-app) .web-only { display: none !important; }   /* web-app: a phone browser in the app's layout still bills on the web */
 
 /* 16. Polish round (2026-10-20): the rail's first chip was snapping to the scrollport's edge
    (the rail is edge to edge), the chart breathes, weigh-ins are one tap on Train. */

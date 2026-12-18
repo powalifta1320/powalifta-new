@@ -75,7 +75,8 @@ html:not([data-theme="light"]):not(.desk):not(#_) body.powa-app .dash-shell::bef
 }
 /* in a phone's browser the status bar is a band of the page's near-black: the room rises out of it (not in the iPhone app) */
 html:not([data-theme="light"]):not(.desk):not(.native) body.powa-app,
-html.web-demo:not([data-theme="light"]):not(.desk) body.powa-app { --cg-veil: linear-gradient(180deg, #0b0b0c 0, rgb(11 11 12 / 0) 64px); }
+html.web-demo:not([data-theme="light"]):not(.desk) body.powa-app,
+html.web-app:not([data-theme="light"]):not(.desk) body.powa-app { --cg-veil: linear-gradient(180deg, #0b0b0c 0, rgb(11 11 12 / 0) 64px); }
 
 /* the whole-screen pages that cover the app (Meets and the meet-day board, the Monday review) stand in the same room */
 html:not([data-theme="light"]):not(.desk):not(#_) body.powa-app :is(.md-root, .wnd) {

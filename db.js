@@ -2276,6 +2276,9 @@ const DB = {
   // nothing (inviteDraftsReady() stays false); no errors are shown.
   // → { ready, drafts: [program], landed: [{ code, name, lifterName, athleteId, programId, kept, landedAt }] }
   inviteDraftsReady() { return _inviteDraftsReady; },
+  // The demo (?demo=1) reads no tables: it treats the migrations behind the features it shows as run, here, in the
+  // flags the real reads set, so its screens go through the same gates (app.js inviteDraftsOn) and the same words.
+  demoAssumeApplied() { _inviteDraftsReady = true; },
   async listInviteDrafts() {
     const { data, error } = await sb.from('invite_programs').select('*');
     if (error) {
@@ -4504,7 +4507,7 @@ const DB = {
 
   // ---- Coach ↔ athlete messaging --------------------------------------
   // Full thread between one coach and one athlete, oldest → newest.
-  // opts.strict: a failed read throws instead of reading as an empty thread (the thread's "Couldn't load · Try again").
+  // opts.strict: a failed read throws (the thread says "Couldn't load messages"), never [] ("No messages yet").
   async listMessages(coachId, athleteId, opts) {
     if (!coachId || !athleteId) return [];
     const { data, error } = await sb.from('messages')
@@ -4512,7 +4515,7 @@ const DB = {
       .eq('coach_id', coachId)
       .eq('athlete_id', athleteId)
       .order('created_at', { ascending: true });
-    if (error) { console.warn('listMessages', error); if (opts && opts.strict) throw error; return []; }
+    if (error) { console.warn('listMessages', error); if (opts && opts.strict) throw Object.assign(new Error('messages read failed'), { readFailed: true }); return []; }
     return (data || []).map(mapDbMessage);
   },
 
@@ -4748,13 +4751,50 @@ const DB = {
   // kept between reads and topped up from Realtime went stale whenever Realtime missed the coach's own
   // reply, and put "Message waiting" back on a lifter they had answered. → { threads (null when the
   // read failed: the desk keeps its own and reads them again shortly), unread }
-  async coachInbox(coachId) {
+  async coachInbox(coachId, opts) {
     if (!coachId) return { threads: [], unread: [] };
     const got = await this._coachThreadRows(coachId);
-    if (got.error) { console.warn('coachInbox', got.error); return { threads: null, unread: await this.listUnreadForUser(coachId) }; }
-    const threads = this._threadDigest(got.rows, coachId);
-    const unread = got.rows.length < 500 ? got.rows.filter(m => m.senderId != null && m.senderId !== coachId && !m.readAt).reverse() : await this.listUnreadForUser(coachId);
-    return { threads, unread };
+    if (got.error) { console.warn('coachInbox', got.error); return { threads: null, threadsFailed: true, unread: await this.listUnreadForUser(coachId) }; }
+    if (got.rows.length < 500) {
+      const threads = this._threadDigest(got.rows, coachId);
+      return { threads, unread: got.rows.filter(m => m.senderId != null && m.senderId !== coachId && !m.readAt).reverse() };
+    }
+    // Past 500: the lifters whose last message is older than the newest 500 (one small read each), and the
+    // unread read on their own, so every thread's count is whole.
+    const [older, unread] = await Promise.all([this._olderThreads(coachId, got.rows, opts && opts.athleteIds), this.listUnreadForUser(coachId)]);
+    const threads = this._threadDigest(got.rows, coachId, older.rows, unread);
+    if (older.failed) threads.readFailed = true;
+    return older.failed ? { threads, threadsFailed: true, unread } : { threads, unread };
+  },
+  // The last message of each lifter (opts.athleteIds) who has none among the newest 500: one read of one row
+  // each, six at a time. A lifter's older last message can only be overtaken by a newer one, which the 500
+  // would then hold, so each answer (none included) is kept for ten minutes. → { rows, failed }
+  async _olderThreads(coachId, rows, athleteIds) {
+    const out = { rows: [], failed: false };
+    if (!Array.isArray(athleteIds) || !athleteIds.length) return out;
+    const seen = {};
+    (rows || []).forEach(m => { seen[m.athleteId] = true; });
+    const memo = this._olderMemo || (this._olderMemo = {}), now = Date.now();
+    const todo = [];
+    athleteIds.forEach(id => {
+      if (!id || seen[id]) return;
+      const k = coachId + ':' + id, hit = memo[k];
+      if (hit && now - hit.at < 10 * 60e3) { if (hit.row) out.rows.push(hit.row); }
+      else todo.push(id);
+    });
+    for (let i = 0; i < todo.length; i += 6) {
+      await Promise.all(todo.slice(i, i + 6).map(async (id) => {
+        const { data, error } = await sb.from('messages').select('*')
+          .eq('coach_id', coachId).eq('athlete_id', id)
+          .order('created_at', { ascending: false }).limit(1);
+        if (error) { out.failed = true; console.warn('olderThreads', error); return; }
+        const row = data && data[0] ? mapDbMessage(data[0]) : null;
+        memo[coachId + ':' + id] = { at: Date.now(), row };
+        if (row) out.rows.push(row);
+      }));
+    }
+    out.rows.sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+    return out;
   },
 
   // Thread digest for a coach's Messages inbox: the most-recent message per
@@ -4762,13 +4802,23 @@ const DB = {
   // recent messages (newest first, capped) and reduces client-side — no extra
   // round-trip per thread. Returns [{ athleteId, lastBody, lastAt, lastSenderId,
   // unread }], newest thread first.
-  async listThreadsForCoach(coachId) {
+  // → the digest; null when the read failed (callers keep what they show and say so); a digest with
+  // readFailed set when some lifters' older threads couldn't be read (opts.athleteIds, past 500).
+  async listThreadsForCoach(coachId, opts) {
     if (!coachId) return [];
     const got = await this._coachThreadRows(coachId);
-    if (got.error) { console.warn('listThreadsForCoach', got.error); return []; }
-    return this._threadDigest(got.rows, coachId);
+    if (got.error) { console.warn('listThreadsForCoach', got.error); return null; }
+    if (got.rows.length < 500) return this._threadDigest(got.rows, coachId);
+    const [older, unread] = await Promise.all([this._olderThreads(coachId, got.rows, opts && opts.athleteIds),
+      this.listUnreadForUser(coachId).then(list => list, () => null)]);
+    const threads = this._threadDigest(got.rows, coachId, older.rows, unread && unread.length ? unread : null);
+    if (older.failed) threads.readFailed = true;
+    return threads;
   },
-  _threadDigest(messages, coachId) {
+  // older: each missing lifter's last message (_olderThreads, newest first, all older than `messages`); they
+  // add threads but not to the four-week tally, which counts only the newest rows. unread (past 500): every
+  // unread message, so a thread's count isn't only what the newest 500 hold.
+  _threadDigest(messages, coachId, older, unread) {
     const byAthlete = {};
     // The coach's own work in the last four weeks (capacity.js): messages sent and weekly notes, over the
     // weeks these rows cover (500 rows can reach back less than 28 days on a big roster).
@@ -4794,6 +4844,16 @@ const DB = {
     });
     const weeks = oldest == null ? 4 : Math.max(1, Math.min(4, (now - oldest) / (7 * 864e5)));
     this.threadTally = { weeks: Math.round(weeks * 100) / 100, messages: sent, notes: weekly, at: now };
+    (older || []).forEach(m => {
+      if (byAthlete[m.athleteId]) return;
+      byAthlete[m.athleteId] = { athleteId: m.athleteId, lastBody: m.body, lastAt: m.createdAt, lastSenderId: m.senderId, unread: m.senderId !== coachId && !m.readAt ? 1 : 0 };
+      if (m.senderId === coachId && m.meta && m.meta.weekly) byAthlete[m.athleteId].weeklyAt = m.createdAt;
+    });
+    if (Array.isArray(unread)) {
+      const n = {};
+      unread.forEach(m => { if (m.coachId === coachId || m.coachId == null) n[m.athleteId] = (n[m.athleteId] || 0) + 1; });
+      Object.keys(byAthlete).forEach(k => { byAthlete[k].unread = Math.max(byAthlete[k].unread, n[k] || 0); });
+    }
     return Object.values(byAthlete).sort((a, b) => String(b.lastAt).localeCompare(String(a.lastAt)));
   },
 

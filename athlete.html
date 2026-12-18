@@ -8,8 +8,9 @@
      set on the first frame (env(safe-area-*) resolves immediately, no nav-under-island
      flash). native-bridge.js re-applies later (idempotent). On a phone browser (700 px or less) every lifter,
      demo or signed in, gets the app's layout too: html.native.web-app (the demo adds web-demo). web-app is never
-     the iPhone app: purchase and Apple-only code asks _inRealApp(). -->
-<script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}else if(window.matchMedia&&matchMedia('(max-width: 700px)').matches){document.documentElement.classList.add('native','web-app');if(/[?&]demo=1/.test(location.search))document.documentElement.classList.add('web-demo');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();</script>
+     the iPhone app: purchase and Apple-only code asks _inRealApp(). As coach.html: a page that already has
+     html.native here (a test harness standing in for the app) keeps it as the app, with no web-app. -->
+<script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}else if(window.matchMedia&&matchMedia('(max-width: 700px)').matches){var h=document.documentElement,pre=h.classList.contains('native');if(!pre)h.classList.add('native','web-app');if(/[?&]demo=1/.test(location.search))h.classList.add('native','web-demo');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();</script>
 <title>Athlete Dashboard · POWALIFTA</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0b0b0c">
@@ -5549,6 +5550,7 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
         exerciseName: e.exerciseName || '', weight: sset.weight, reps: sset.reps, rpe: rated ? actualRpe : 0,
         e1rm, e1rmComp, date: sessionDate, note: sset.note || ''
       };
+      e1rmOfLog(newLogObj);   // the estimate a reload gives it (db.js mapDbLog: to 0.1 kg), so the total never ticks by 1 kg on reload
       // Not rated yet: the NOW card asks how hard it was, right after (cardio has no RPE to ask for).
       _askRpe = rated || e.lift === 'cardio' ? null : { exId: exerciseId, si: setIndex, weekId: cur.week.id, dayId: day.id, logId: newLogId };
       s.workoutLogs.push(newLogObj);

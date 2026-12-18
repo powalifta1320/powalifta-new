@@ -61,7 +61,7 @@ var ImportUI = (function () {
   // The iPhone app before in-app purchase is live (or its demo, which can't buy): tier-blind like the rest of
   // the app there (renderPlanPill, renderCoachYou, capacity.js, openUpgradeModal; Apple 3.1.1): no plan
   // name, no seat count, no See plans. Only the room left for lifters.
-  function tierBlind() { return document.documentElement.classList.contains('native') && (!window._iapReady || isDemo()); }
+  function tierBlind() { var c = document.documentElement.classList; return c.contains('native') && !c.contains('web-app') && (!window._iapReady || isDemo()); }
   function canSeePlans() { return typeof openUpgradeModal === 'function' && !tierBlind(); }
   function copyText(t) {
     if (window.ImportGuides && ImportGuides.copy) return ImportGuides.copy(t);

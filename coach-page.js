@@ -21,7 +21,7 @@
   var STORAGE_HOST = /^https:\/\/cxnotrikxvzncupswvio\.supabase\.co\/storage\/v1\/object\/public\//;
   var LOGO_RE = /^https:\/\/cxnotrikxvzncupswvio\.supabase\.co\/storage\/v1\/object\/public\/avatars\/[0-9a-f-]{36}\/brand[A-Za-z0-9._-]{0,60}(\?t=[0-9]{1,16})?$/;
 
-  function native() { return document.documentElement.classList.contains('native'); }
+  function native() { var c = document.documentElement.classList; return c.contains('native') && !c.contains('web-app'); }
   function first(name) { return String(name || 'the coach').trim().split(/\s+/)[0] || 'the coach'; }
   function q(name) { try { return new URLSearchParams(location.search).get(name); } catch (e) { return null; } }
   function quiet(href, label, back, cls) {
