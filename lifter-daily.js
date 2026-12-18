@@ -238,6 +238,17 @@
     return { pct: Math.max(0, Math.min(1, b / t)), toGo: Math.max(0, Math.round((t - b) * 10) / 10), reached: b >= t };
   }
 
+  // P3-03: what a goal row says. Lifted on the bar wins; past it on the estimate only, a coached lifter reads
+  // "Passed on estimate" (the coach decides when to test, often at the end of a peak), a solo lifter "Ready to test"
+  // (the row then offers the Peak program). -> { key: 'lifted'|'passed'|'test'|'togo', toGo } or null.
+  function goalVerdict(targetKg, estKg, liftedKg, coached) {
+    var g = goalGap(targetKg, estKg);
+    if (!g) return null;
+    if (num(liftedKg) >= num(targetKg)) return { key: 'lifted', toGo: 0 };
+    if (g.reached) return { key: coached ? 'passed' : 'test', toGo: 0 };
+    return { key: 'togo', toGo: g.toGo };
+  }
+
   // THE WEEK, LOOKED BACK (solo; coached lifters get the check-in). logs: the lifter's rows; mondayIso: the week.
   // -> { sessions, sets, best: [{ lift, weight, reps }], moved: [{ lift, delta }] } (moved = best e1RM against the
   // week before, rated sets only).
@@ -262,7 +273,7 @@
 
   var api = { carry: carry, lastSession: lastSession, weekOf: weekOf, sessionOf: sessionOf, setsDone: setsDone,
     sessionBests: sessionBests, unratedSets: unratedSets, weekVerdict: weekVerdict, nextWeekCalls: nextWeekCalls,
-    applyCalls: applyCalls, undoCalls: undoCalls, isLighterWeek: isLighterWeek, nearMeet: nearMeet, hintFrom: hintFrom, goalGap: goalGap, weekLookBack: weekLookBack };
+    applyCalls: applyCalls, undoCalls: undoCalls, isLighterWeek: isLighterWeek, nearMeet: nearMeet, hintFrom: hintFrom, goalGap: goalGap, goalVerdict: goalVerdict, weekLookBack: weekLookBack };
   root.LifterDaily = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -13755,6 +13755,14 @@ group('lifter daily (lifter-daily.js)');
     eq(JSON.stringify(LD.goalGap(200, 185)), JSON.stringify({ pct: 0.925, toGo: 15, reached: false }));
     eq(LD.goalGap(200, 207).toGo, 0); eq(LD.goalGap(0, 100), null);
   });
+  test('goals past on the estimate: a coached lifter reads "Passed on estimate", a solo lifter "Ready to test" (P3-03)', () => {
+    eq(LD.goalVerdict(200, 207, 185, true).key, 'passed', 'coached, mid-peak: never told to test');
+    eq(LD.goalVerdict(200, 207, 185, false).key, 'test', 'solo: ready to test');
+    eq(LD.goalVerdict(200, 199.9, 185, false).key, 'togo', 'one tenth short is not past it');
+    eq(LD.goalVerdict(200, 199.9, 185, false).toGo, 0.1);
+    eq(LD.goalVerdict(200, 207, 200, true).key, 'lifted', 'on the bar wins');
+    eq(LD.goalVerdict(0, 207, 200, true), null);
+  });
   test('the week looked back: sessions, best sets, what moved', () => {
     const L = (d, lift, w, rpe, e) => ({ date: d, lift, weight: w, reps: 3, rpe, e1rmComp: e });
     const r = LD.weekLookBack([L('2026-12-07', 'squat', 150, 8, 170), L('2026-12-09', 'squat', 155, 8, 175), L('2026-12-09', 'bench', 100, 0, 0), L('2026-12-01', 'squat', 145, 8, 168)], '2026-12-07', _addDaysISO);

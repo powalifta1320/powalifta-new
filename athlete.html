@@ -8930,6 +8930,7 @@ function lifterGoalList(lastPt) {
   const g = Store.get().goals.find(x => x.athleteId === user.id);
   const u = unitLabel();
   const rows = [];
+  let readyToTest = 0;
   if (g && window.LifterDaily) {
     [['squat', 'Squat'], ['bench', 'Bench'], ['deadlift', 'Deadlift'], ['total', 'Total']].forEach(([k, label]) => {
       const t = Number(g[k]);
@@ -8938,15 +8939,26 @@ function lifterGoalList(lastPt) {
       const lifted = k === 'total' ? ((bestSinglesTotal(user.id) || {}).kg || 0) : ((bestSingle(user.id, k) || {}).kg || 0);
       const gap = LifterDaily.goalGap(t, now);
       const done = lifted >= t;
-      // Past the goal on the estimate, not yet on the bar: "Ready to test" ("In reach" read as not there yet), its bar
-      // full in the screen's colour; lifted, the bar is green.
-      const endTxt = done ? 'Lifted' : gap.reached ? 'Ready to test' : Math.round(kgToDisplay(gap.toGo)) + ' ' + u + ' to go';
+      // P3-03: past the goal on the estimate, not yet on the bar. A coached lifter mid-peak was told "Ready to test"
+      // on every goal: theirs says "Passed on estimate" (the coach decides when to test). Training alone it is
+      // "Ready to test", and the list offers the Peak program (a test needs a taper, not a random Tuesday).
+      const vd = LifterDaily.goalVerdict ? LifterDaily.goalVerdict(t, now, lifted, !!user.coachId) : null;
+      const key = vd ? vd.key : done ? 'lifted' : gap.reached ? 'test' : 'togo';
+      if (key === 'test') readyToTest++;
+      const endTxt = key === 'lifted' ? 'Lifted' : key === 'passed' ? 'Passed on estimate' : key === 'test' ? 'Ready to test' : Math.round(kgToDisplay(gap.toGo)) + ' ' + u + ' to go';
       const row = uiRow({ title: label, sub: 'Goal ' + exactW(t) + ' ' + u + ' · est. now ' + (now > 0 ? Math.round(kgToDisplay(now)) + ' ' + u : 'none yet'), subTone: done ? 'ok' : null,
         endHtml: '<b>' + escHtml(endTxt) + '</b>', chevron: true, onClick: () => openGoalsModal() });
       row.classList.add('lg-row');
       row.querySelector('.ui-row-main').appendChild(el('span', { class: 'goal-bar' + (done ? ' done' : gap.reached ? ' reached' : '') }, el('i', { style: 'width:' + Math.round((done ? 1 : gap.pct) * 100) + '%' })));
       rows.push(row);
     });
+  }
+  // Solo and past a goal on the estimate: how to test it, one tap away (the shelf's Peak program ends on a test day).
+  if (readyToTest && !user.coachId && window.PowaShelf && PowaShelf.get && PowaShelf.get('peak')) {
+    rows.push(uiRow({ title: 'Test it at the end of a peak', sub: 'Peak for a meet or test: 6 weeks, ending on a test day',
+      chevron: true, onClick: () => openSoloBlockSheet('peak') }));
+  } else if (rows.length && user.coachId && rows.some(r => /Passed on estimate/.test(r.textContent))) {
+    rows.push(uiRow({ title: 'Your coach decides when you test', sub: 'Usually at the end of a peak, with a taper before it' }));
   }
   if (!rows.length) return uiList([uiRow({ title: 'No goals yet', sub: 'A target for each lift and your total', chevron: true, onClick: openGoalsModal })]);
   const list = uiList(rows);
@@ -11499,7 +11511,7 @@ function sbAddRestDay(wkId) {
 // THE NEXT BLOCK (solo lifters): the same shelf as the first run (program-shelf.js), in a sheet. Pick a program,
 // answer days a week and any max the app doesn't know, see it in full, start it; the old block is kept as a past
 // block and the toast has Undo (_replaceSoloProgram). Loads come from the lifter's recent maxes (trainingMaxE1RM).
-function openSoloBlockSheet() {
+function openSoloBlockSheet(startId) {
   if (user.coachId) { toast('Your coach writes your program.'); return; }
   if (!window.PowaShelf) { toast(NO_SENSIBLE_PROGRAM); return; }
   _setupNoMax = false;
@@ -11524,7 +11536,8 @@ function openSoloBlockSheet() {
       back.onclick = list;
       _shelfDetails(body, id, 'shelf-', (prog, r) => { close(); setTimeout(() => _shelfPreview(prog, r, { backLabel: 'Not now' }), 220); });
     };
-    list();
+    // P3-03: opened on one program (a goal's "Test it at the end of a peak"); ‹ Programs still lists them all.
+    if (startId && PowaShelf.get(startId)) pick(startId); else list();
   }, { cls: 'plate-sheet sb-build-sheet shelf-sheet' });
 }
 window.openSoloBlockSheet = openSoloBlockSheet;
