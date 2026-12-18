@@ -1284,7 +1284,7 @@ function _buildCoachDemoData() {
   const at = (n, hh, mm) => daysAgo(n) + 'T' + String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + ':00Z';
   const messages = [
     { id: 'demo-msg-1', coachId: DC, athleteId: 'demo-a1', senderId: DC, body: 'Squat day today: one top single at RPE 8.5, then two back-offs at 8. Don\'t chase a max, just move it clean.', createdAt: at(4, 9, 15), readAt: at(4, 18, 0) },
-    { id: 'demo-msg-1b', coachId: DC, athleteId: 'demo-a1', senderId: 'demo-a1', body: 'Competition Squat: 172.5 kg × 1 @ RPE 8 (e1RM 185 kg)', meta: { type: 'set', lift: 'squat', name: 'Competition Squat', weightKg: 172.5, reps: 1, rpe: 8, e1rmKg: 184.8, pr: true }, createdAt: at(4, 18, 38), readAt: at(4, 19, 0) },
+    { id: 'demo-msg-1b', coachId: DC, athleteId: 'demo-a1', senderId: 'demo-a1', body: 'Competition Squat: 185 kg × 2 @ RPE 8 (e1RM 205.5 kg)', meta: { type: 'set', lift: 'squat', name: 'Competition Squat', weightKg: 185, reps: 2, rpe: 8, e1rmKg: 205.5, pr: false }, createdAt: at(4, 18, 38), readAt: at(4, 19, 0) },
     { id: 'demo-msg-2', coachId: DC, athleteId: 'demo-a1', senderId: 'demo-a1', body: 'Hit 172.5 for the single, honestly felt like an opener.', createdAt: at(4, 18, 40), readAt: at(4, 19, 0) },
     { id: 'demo-msg-3', coachId: DC, athleteId: 'demo-a1', senderId: DC, body: 'Exactly what I wanted to see. Repeat it next week, and if it moves like that again we go to 175.', createdAt: at(4, 19, 2), readAt: at(4, 20, 0) },
     { id: 'demo-msg-4', coachId: DC, athleteId: 'demo-a1', senderId: 'demo-a1', body: 'Quick one: sleeves on for the heavy sets or save them for the meet?', createdAt: at(1, 7, 30), readAt: null },
