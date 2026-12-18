@@ -1093,8 +1093,8 @@ window.POWA_SUPPORT_KB = [
    "reset password",
    "two-factor"
   ],
-  "a": "Logged out: tap Log in, then \"Forgot password?\", enter your email and tap Send reset link; the link we email you expires after about an hour, so check spam if it has not arrived in a couple of minutes. Signed in: go to You → Security, type a new password (at least 8 characters) and tap Change password; the Enable 2FA button in the same sheet adds a login code from an authenticator app. Still locked out? Message us on WhatsApp at +968 71518133 (https://wa.me/96871518133) or email powalifta1320@gmail.com.",
-  "app": "Logged out: on the welcome screen tap \"I already have an account\", then \"Forgot password?\", enter your email and tap Send reset link; the link we email you expires after about an hour, so check spam if it has not arrived in a couple of minutes. Signed in: go to You → Security, type a new password (at least 8 characters) and tap Change password; the Enable 2FA button in the same sheet adds a login code from an authenticator app. Still locked out? Message us on WhatsApp at +968 71518133 (https://wa.me/96871518133) or email powalifta1320@gmail.com.",
+  "a": "Logged out: tap Log in, then \"Forgot password?\", enter your email and tap Send reset link; the link we email you expires after about an hour, so check spam if it has not arrived in a couple of minutes. Signed in: go to You → Security, type a new password (at least 8 characters) and tap Change password; the Enable 2FA button in the same sheet adds a login code from an authenticator app. Still locked out? Email support at powalifta1320@gmail.com.",
+  "app": "Logged out: on the welcome screen tap \"I already have an account\", then \"Forgot password?\", enter your email and tap Send reset link; the link we email you expires after about an hour, so check spam if it has not arrived in a couple of minutes. Signed in: go to You → Security, type a new password (at least 8 characters) and tap Change password; the Enable 2FA button in the same sheet adds a login code from an authenticator app. Still locked out? Email support at powalifta1320@gmail.com.",
   "esc": true
  },
  {
@@ -1125,7 +1125,7 @@ window.POWA_SUPPORT_KB = [
    "update my email",
    "wrong email on account"
   ],
-  "a": "You → Security shows your account email, but you can't change it yourself. Message us on WhatsApp at +968 71518133 (https://wa.me/96871518133) or email powalifta1320@gmail.com from that address, tell us the new email you want, and we will change it for you.",
+  "a": "You → Security shows your account email, but you can't change it yourself. Email support at powalifta1320@gmail.com from that address, tell us the new email you want, and we will change it for you.",
   "esc": true
  },
  {
@@ -1543,7 +1543,7 @@ window.POWA_SUPPORT_KB = [
    "talk to a human",
    "whatsapp"
   ],
-  "a": "Tap **WhatsApp** or **Email** under this chat: they go straight to the founder and carry your question with them. Or message +968 7151 8133 on WhatsApp, or email powalifta1320@gmail.com. Say which screen you were on and what happened (a screenshot helps); for billing, add your account email and the date and amount of the charge.",
+  "a": "Tap **Email** under this chat: it goes straight to support and carries your question with it. Or email support at powalifta1320@gmail.com. Say which screen you were on and what happened (a screenshot helps); for billing, add your account email and the date and amount of the charge.",
   "esc": true
  },
  {

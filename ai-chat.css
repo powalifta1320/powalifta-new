@@ -561,14 +561,6 @@ html.native .ai-launcher::after { display: none; }
   border: 1px solid var(--line, #26262b);
   transition: border-color 0.18s ease, transform 0.16s ease;
 }
-.ai-human-btn[data-human="wa"]::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #25d366;
-  box-shadow: 0 0 8px rgba(37, 211, 102, 0.6);
-}
 @media (hover: hover) { .ai-human-btn:hover { border-color: rgba(52, 217, 130, 0.55); } }
 .ai-human-btn:active { transform: scale(0.96); }
 .ai-human.is-lit { animation: ai-human-lit 1.3s ease-out; }
@@ -778,7 +770,6 @@ html:not(.desk) body.powa-app .ai-panel .ai-human::before { display: none; }
 html:not(.desk) body.powa-app .ai-panel .ai-human-txt { font-size: 15px; font-weight: 600; color: var(--text); }
 html:not(.desk) body.powa-app .ai-panel .ai-human-btn { min-height: 36px; padding: 0 14px; border: 0; background: var(--ask-inset-2); color: var(--text); font-size: 15px; font-weight: 600; }
 html:not(.desk) body.powa-app .ai-panel .ai-human-btn::after { content: ''; position: absolute; inset: -4px 0; }
-html:not(.desk) body.powa-app .ai-panel .ai-human-btn[data-human="wa"]::before { box-shadow: none; }
 html:not(.desk) body.powa-app .ai-panel .ai-human.is-lit { animation: none; }
 /* a coach's answer rows (a lifter's name, what's going on under it): the line 15 like the answer, the name 44 pt
    to the touch (the whole row opens the lifter) */
