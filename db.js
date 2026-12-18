@@ -2276,6 +2276,9 @@ const DB = {
   // nothing (inviteDraftsReady() stays false); no errors are shown.
   // → { ready, drafts: [program], landed: [{ code, name, lifterName, athleteId, programId, kept, landedAt }] }
   inviteDraftsReady() { return _inviteDraftsReady; },
+  // The demo (?demo=1) reads no tables: it treats the migrations behind the features it shows as run, here, in the
+  // flags the real reads set, so its screens go through the same gates (app.js inviteDraftsOn) and the same words.
+  demoAssumeApplied() { _inviteDraftsReady = true; },
   async listInviteDrafts() {
     const { data, error } = await sb.from('invite_programs').select('*');
     if (error) {

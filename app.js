@@ -809,6 +809,8 @@ window.showSignedOutNote = showSignedOutNote;
 // Activated by ?demo=1 on athlete.html. All persistence no-ops.
 // =========================================================
 window._demoMode = /[?&]demo=1/.test(location.search);
+// The demo's features stand where a real coach's do once every migration has run (db.js demoAssumeApplied).
+if (window._demoMode && typeof DB !== 'undefined' && DB && typeof DB.demoAssumeApplied === 'function') DB.demoAssumeApplied();
 
 function _buildDemoData() {
   const DA = 'demo-athlete', DC = 'demo-coach';
@@ -2875,8 +2877,9 @@ function lifterOrPendingOf(aid) { return (((typeof Store !== 'undefined' && Stor
 // What the builder's head says while they haven't joined: never "Saved · sees it" (nobody sees it yet).
 function inviteWaitText(name) { const f = String(name || '').trim().split(/\s+/)[0]; return 'Waiting for ' + (f || 'them') + ' to join · they get this when they do'; }
 function inviteLoadsText(name) { const f = String(name || '').trim().split(/\s+/)[0]; return 'Write loads as RPE or %: they fill in from ' + (f ? f + '’s' : 'their') + ' maxes once ' + (f || 'they') + ' enter' + (f ? 's' : '') + ' them.'; }
-// Whether this account can write for an invite: the demo, or db.js has read the drafts table (the migration ran).
-function inviteDraftsOn() { return !!(typeof window !== 'undefined' && window._demoMode) || !!(typeof DB !== 'undefined' && DB && typeof DB.inviteDraftsReady === 'function' && DB.inviteDraftsReady()); }
+// Whether this account can write for an invite: db.js has read the drafts table (the migration ran). The demo goes
+// through the same flag (db.js demoAssumeApplied), never round it.
+function inviteDraftsOn() { return !!(typeof DB !== 'undefined' && DB && typeof DB.inviteDraftsReady === 'function' && DB.inviteDraftsReady()); }
 // The coach's invites that can take a program now (live, unused), each with its draft: [{ inv, aid, name, prog }].
 function invitedLifters(coachId) {
   if (typeof Store === 'undefined') return [];
