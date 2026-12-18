@@ -6550,9 +6550,11 @@ function deskSeedDemo(store, h) {
         // Each lifter moves at their own rate (and bench slower), so no two trends read the same.
         // Kept believable (14 Dec): a trained lifter's total moves a few percent a block, not 15 to 17.
         var rate = [0.8, 0.7, 0.9, 0.5, 0.9, 0.9, 1.2][pi % 7] * [1, 0.6, 1.15][x[1]];
-        var top = base * 0.82 + (shape[Math.max(0, shape.length - (p.streak || weeks) + x[2])] || 0) * rate;
-        [[5, 7.5], [5, 8], [3, 8.5]].forEach(function (rr, si) {
-          var wgt = Math.round((top - si * 2.5) / 2.5) * 2.5;
+        var top = base * 0.87 + (shape[Math.max(0, shape.length - (p.streak || weeks) + x[2])] || 0) * rate;
+        // A top triple @8 at about 87% of the base, then two fives @7 at 88% of it (P3 review: the triple is the
+        // heaviest set, so the heavy sets, the e1RM and a meet's attempts agree).
+        [[3, 8, 1], [5, 7, 0.88], [5, 7, 0.88]].forEach(function (rr) {
+          var wgt = Math.round(top * rr[2] / 2.5) * 2.5;
           S.workoutLogs.push({ id: 'demo-dlog-' + (++seq), athleteId: id, lift: lift, variant: 'Competition', exerciseName: '', weight: wgt, reps: rr[0], rpe: rr[1],
             e1rm: calcE1RM(wgt, rr[0], rr[1]), e1rmComp: calcCompE1RM(wgt, rr[0], rr[1], lift, 'Competition'), date: x[0], note: '' });
         });

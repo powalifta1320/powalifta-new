@@ -1115,8 +1115,10 @@ function _buildCoachDemoData() {
         // each lifter at their own pace, and each lift at its own (18 Dec: three identical '+6.4 kg' read as fake): the
         // bench climbs slowest, the deadlift fastest
         const top = base + (5 - w) * (r.rise || 1.25) * [1, 0.6, 1.6][di];
-        [[5, 7.5], [5, 8], [3, 8.5]].forEach(([reps, rpe], si) => {
-          const wgt = Math.round((top - si * 2.5) / 2.5) * 2.5;
+        // A top triple @8, then two fives @7 at 88% of it (P3 review: a triple at 8.5 lighter than a five at 7.5
+        // made the heavy sets and the e1RM disagree, so a meet opener landed on a set-of-5 weight).
+        [[3, 8, 1], [5, 7, 0.88], [5, 7, 0.88]].forEach(([reps, rpe, f]) => {
+          const wgt = Math.round(top * f / 2.5) * 2.5;
           workoutLogs.push({
             id: 'demo-clog-' + (seq++), athleteId: r.id, lift, variant: 'Competition', exerciseName: '',
             weight: wgt, reps, rpe, e1rm: calcE1RM(wgt, reps, rpe),
@@ -1358,7 +1360,7 @@ function _buildCoachDemoData() {
   // strength charts add up running bests, so the total never starts on one lift.
   const logIt = (aid, lift, w, reps, rpe, date) => workoutLogs.push({ id: 'demo-clog-' + (seq++), athleteId: aid, lift, variant: 'Competition', exerciseName: '', weight: w, reps, rpe,
     e1rm: calcE1RM(w, reps, rpe), e1rmComp: calcCompE1RM(w, reps, rpe, lift, 'Competition'), date, note: '' });
-  [['demo-a1', 88, [182.5, 120, 227.5]], ['demo-a2', 50, [137.5, 80, 172.5]], ['demo-a3', 50, [230, 160, 287.5]]]
+  [['demo-a1', 88, [182.5, 120, 227.5]], ['demo-a2', 50, [137.5, 80, 172.5]], ['demo-a3', 50, [215, 150, 262.5]]]
     .forEach(([aid, off, kg]) => MAIN_LIFTS.forEach((lift, i) => logIt(aid, lift, kg[i], 3, 9, daysAgo(off))));
   const DAYS3 = [['squat', 'Squat Day'], ['bench', 'Bench Day'], ['deadlift', 'Deadlift Day']];
   const keptBlock = (aid, id, name, weeks) => {
@@ -11449,13 +11451,10 @@ function pctLoadKg(pct, maxKg, unit) {
 }
 // The max a program's % sets work from: the one the coach set for this block (program.maxes),
 // else the lifter's best estimated max.
+// The working max (workingMax: the block's, else recent training, else a meet, else older training,
+// else the intake), so the load a % gives is the number every screen shows.
 function programMaxKg(prog, athleteId, lift) {
-  const m = prog && prog.maxes && Number(prog.maxes[lift]);
-  if (m > 0) return m;
-  const best = typeof bestE1RM === 'function' ? bestE1RM(athleteId, lift) : 0;
-  if (best > 0) return best;
-  // A brand-new lifter with nothing logged: the best sets from their intake (intake.js) give the max.
-  return intakeMaxKg(athleteId, lift);
+  return workingMax(athleteId, lift, { prog: prog || null }).kg;
 }
 function intakeMaxKg(athleteId, lift) {
   if (!athleteId || !window.Clients || !Clients.intakeMaxes) return 0;
@@ -11473,7 +11472,7 @@ function applyPctLoads(weeks, athleteId, unit, maxes) {
     if (!['squat', 'bench', 'deadlift'].includes(ex.lift)) return;
     (ex.sets || []).forEach(s => {
       if (s.pct == null || s.pct === '' || s.completed) return;
-      if (!(ex.lift in maxOf)) maxOf[ex.lift] = (maxes && Number(maxes[ex.lift]) > 0) ? Number(maxes[ex.lift]) : ((typeof bestE1RM === 'function' ? bestE1RM(athleteId, ex.lift) : 0) || intakeMaxKg(athleteId, ex.lift));
+      if (!(ex.lift in maxOf)) maxOf[ex.lift] = (maxes && Number(maxes[ex.lift]) > 0) ? Number(maxes[ex.lift]) : workingMax(athleteId, ex.lift, { prog: null }).kg;
       const kg = pctLoadKg(s.pct, maxOf[ex.lift], unit);
       if (kg > 0) {
         s.weight = kg; out.filled++;
@@ -13434,6 +13433,68 @@ function trainingMaxE1RM(athleteId, lift, opts) {
   return recent > 0 ? recent : Math.round(all * 0.95 * 10) / 10;
 }
 if (typeof window !== 'undefined') window.trainingMaxE1RM = trainingMaxE1RM;
+
+// THE working max: one number per lifter per lift, the one every screen shows and every % works from
+// (the lifter page, the block's header and Maxes, the attempt planner, the assistant). In the order a
+// coach expects:
+//   1. 'block'  the max the coach set on the block (program.maxes)
+//   2. 'e1rm'   else the best e1RM of the last 8 weeks of training
+//   3. 'meet'   else the best meet lift (a done meet, never a planned one)
+//   4. 'older'  else an older e1RM less 5% (a max from last spring is not today's)
+//   5. 'intake' else the best sets from the lifter's intake
+// Pure core (unit-tested): workingMaxOf({ lift, blockKg, logs, meets, today, intakeKg, days })
+//   → { kg, source, label, short, date?, meet? } (kg 0 and source null when there is nothing).
+var WORKING_MAX_WORDS = {
+  block: { label: 'from the block', short: 'block max' },
+  e1rm: { label: 'estimated from training', short: 'e1RM' },
+  meet: { label: 'meet best', short: 'meet best' },
+  older: { label: 'estimated from older training', short: 'older e1RM' },
+  intake: { label: 'from the intake', short: 'intake' }
+};
+function workingMaxOf(o) {
+  o = o || {};
+  const lift = o.lift, today = o.today || todayISO(), since = _addDaysISO(today, -(o.days || 56));
+  const mk = (kg, source, extra) => Object.assign({ kg: Math.round(Number(kg) * 10) / 10, source }, WORKING_MAX_WORDS[source], extra || {});
+  if (Number(o.blockKg) > 0) return mk(o.blockKg, 'block');
+  let recent = 0, recentDate = null, all = 0;
+  (o.logs || []).forEach(l => {
+    if (!l || l.lift !== lift || String(l.date || '') > today) return;
+    const e = _logE1(l);
+    if (e > all) all = e;
+    if (String(l.date || '') >= since && e > recent) { recent = e; recentDate = l.date; }
+  });
+  if (recent > 0) return mk(recent, 'e1rm', { date: recentDate });
+  let meet = null;
+  (o.meets || []).forEach(m => {
+    if (!m || (typeof isPlannedMeet === 'function' ? isPlannedMeet(m) : m.status === 'planned')) return;
+    if (String(m.date || '') > today) return;
+    const kg = Number(m[lift]) || 0;
+    if (kg > 0 && (!meet || kg > meet.kg)) meet = { kg, date: m.date, meet: m.name || 'Meet' };
+  });
+  if (meet) return mk(meet.kg, 'meet', { date: meet.date, meet: meet.meet });
+  if (all > 0) return mk(all * 0.95, 'older');
+  if (Number(o.intakeKg) > 0) return mk(o.intakeKg, 'intake');
+  return { kg: 0, source: null, label: '', short: '' };
+}
+// The Store's version: the lifter's block (opts.prog, else their program), their sets and meets.
+function workingMax(athleteId, lift, opts) {
+  opts = opts || {};
+  const s = Store.get();
+  const prog = opts.prog !== undefined ? opts.prog : (s.programs || []).find(p => p.athleteId === athleteId) || null;
+  return workingMaxOf({
+    lift, today: opts.today, days: opts.days,
+    blockKg: prog && prog.maxes ? Number(prog.maxes[lift]) || 0 : 0,
+    logs: _logsOf(athleteId),
+    meets: (s.meets || []).filter(m => m.athleteId === athleteId),
+    intakeKg: intakeMaxKg(athleteId, lift)
+  });
+}
+// "210 kg, from the block" — a working max in words, in the viewer's unit.
+function workingMaxText(w, o) {
+  if (!w || !(w.kg > 0)) return '';
+  return Math.round(kgToDisplay(w.kg)) + ' ' + unitLabel() + ((o && o.short) ? ' ' + w.short : ', ' + w.label);
+}
+if (typeof window !== 'undefined') { window.workingMax = workingMax; window.workingMaxOf = workingMaxOf; window.workingMaxText = workingMaxText; }
 
 // The heaviest single actually lifted, competition lift only: a logged 1-rep set or a meet
 // result. { kg, date, source: 'training' | 'meet', meet } or null. The e1RM estimates; this is
@@ -20356,12 +20417,9 @@ function reuseTopSetText(t, srcName, unit) {
 function teamMemberMaxes(athleteId, prog) {
   const out = {};
   MAIN_LIFTS.forEach(L => {
-    const pm = prog && prog.maxes && Number(prog.maxes[L]);
-    if (pm > 0) { out[L] = { kg: pm, source: 'program' }; return; }
-    const e = typeof bestE1RM === 'function' ? bestE1RM(athleteId, L) : 0;
-    if (e > 0) { out[L] = { kg: Math.round(e * 10) / 10, source: 'e1rm' }; return; }
-    const one = typeof bestSingle === 'function' ? bestSingle(athleteId, L) : null;
-    out[L] = one && one.source === 'meet' ? { kg: one.kg, source: 'meet' } : { kg: 0, source: null };
+    const w = workingMax(athleteId, L, { prog: prog || null });
+    // The team's own word for a block max is 'program'; an older e1RM and an intake max read as e1RM.
+    out[L] = w.kg > 0 ? { kg: w.kg, source: w.source === 'block' ? 'program' : w.source === 'meet' ? 'meet' : 'e1rm' } : { kg: 0, source: null };
   });
   return out;
 }
@@ -21366,12 +21424,13 @@ function seedTeamDemo(store, h) {
     dayOf(wn, 2, 'deadlift', 'Deadlift Day', 70 + wn * 2.5, 4 - Math.min(2, wn - 1)),
     { id: 'demo-tm-w' + wn + 'rest', name: 'Rest', exercises: [] }
   ] }));
-  // Each lifter's best estimated max from their own logs (the Store isn't loaded yet).
+  // Each lifter's working max from their own logs and meets (workingMaxOf: the Store isn't loaded yet), the
+  // same number teamMemberMaxes gives once it is.
   const maxesOf = (aid) => {
-    const out = {};
+    const out = {}, logs = (store.workoutLogs || []).filter(l => l.athleteId === aid), meets = (store.meets || []).filter(m => m.athleteId === aid);
     MAIN_LIFTS.forEach(L => {
-      const best = (store.workoutLogs || []).filter(l => l.athleteId === aid && l.lift === L).reduce((m, l) => Math.max(m, Number(l.e1rmComp) || 0), 0);
-      out[L] = best > 0 ? { kg: Math.round(best * 10) / 10, source: 'e1rm' } : { kg: 0, source: null };
+      const w = workingMaxOf({ lift: L, logs, meets });
+      out[L] = w.kg > 0 ? { kg: w.kg, source: w.source === 'meet' ? 'meet' : 'e1rm' } : { kg: 0, source: null };
     });
     return out;
   };

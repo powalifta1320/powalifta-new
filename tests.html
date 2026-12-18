@@ -6919,6 +6919,53 @@ test('a new lifter with an intake and no logs: % loads come from the intake', ()
   } finally { Store.update(s => { s.intakes = before || []; }); }
 });
 
+group('working max (one max per lift, P3 review #1)');
+const _wmLog = (date, lift, weight, reps, rpe) => ({ date, lift, weight, reps, rpe, variant: 'Competition', e1rmComp: calcCompE1RM(weight, reps, rpe, lift, 'Competition') });
+test('the coach-set block max wins over training and meets', () => {
+  const w = workingMaxOf({ lift: 'squat', blockKg: 210, logs: [_wmLog('2026-12-10', 'squat', 180, 3, 8)], meets: [{ date: '2026-07-01', squat: 200 }], today: '2026-12-18' });
+  eq(w.kg, 210); eq(w.source, 'block'); eq(w.label, 'from the block');
+});
+test('no block max: the best e1RM of the last 8 weeks, with its date', () => {
+  const logs = [_wmLog('2026-12-10', 'squat', 180, 3, 8), _wmLog('2026-12-01', 'squat', 150, 5, 7), _wmLog('2026-06-01', 'squat', 200, 3, 9)];
+  const w = workingMaxOf({ lift: 'squat', logs, meets: [{ date: '2026-07-01', squat: 230 }], today: '2026-12-18' });
+  eq(w.source, 'e1rm'); eq(w.kg, Math.round(calcE1RM(180, 3, 8) * 10) / 10); eq(w.date, '2026-12-10'); eq(w.label, 'estimated from training');
+});
+test('nothing recent: the best meet lift; a planned meet never counts', () => {
+  const w = workingMaxOf({ lift: 'bench', logs: [_wmLog('2026-03-01', 'bench', 120, 3, 8)], today: '2026-12-18',
+    meets: [{ date: '2026-07-01', bench: 132.5, name: 'Lakeside' }, { date: '2027-01-01', status: 'planned', bench: 150 }] });
+  eq(w.kg, 132.5); eq(w.source, 'meet'); eq(w.meet, 'Lakeside'); eq(w.label, 'meet best');
+});
+test('nothing recent and no meet: an older e1RM less 5%; then the intake; else 0', () => {
+  const old = workingMaxOf({ lift: 'deadlift', logs: [_wmLog('2026-03-01', 'deadlift', 200, 1, 10)], today: '2026-12-18' });
+  eq(old.source, 'older'); eq(old.kg, 190);
+  eq(workingMaxOf({ lift: 'deadlift', intakeKg: 180 }).source, 'intake');
+  const none = workingMaxOf({ lift: 'deadlift' });
+  eq(none.kg, 0); eq(none.source, null);
+});
+test('other lifts and future sets never count', () => {
+  const w = workingMaxOf({ lift: 'squat', logs: [_wmLog('2026-12-10', 'bench', 150, 1, 10), _wmLog('2026-12-20', 'squat', 250, 1, 10)], today: '2026-12-18' });
+  eq(w.kg, 0);
+});
+test('the Store version reads the lifter\'s block, and programMaxKg / teamMemberMaxes give the same number', () => {
+  const saved = JSON.parse(JSON.stringify(Store.get()));
+  try {
+    Store.update(s => {
+      s.programs = [{ id: 'wm-p', athleteId: 'wm-a', maxes: { squat: 205 }, weeks: [] }];
+      s.workoutLogs = (s.workoutLogs || []).concat([Object.assign({ id: 'wm-l1', athleteId: 'wm-a' }, _wmLog(todayISO(), 'bench', 100, 5, 8))]);
+      s.meets = (s.meets || []).concat([{ id: 'wm-m', athleteId: 'wm-a', date: '2026-01-01', deadlift: 240 }]);
+    });
+    eq(workingMax('wm-a', 'squat').source, 'block');
+    eq(workingMax('wm-a', 'bench').source, 'e1rm');
+    eq(workingMax('wm-a', 'deadlift').kg, 240);
+    const prog = Store.get().programs[0];
+    ['squat', 'bench', 'deadlift'].forEach(L => {
+      eq(programMaxKg(prog, 'wm-a', L), workingMax('wm-a', L).kg, L + ': programMaxKg');
+      eq(teamMemberMaxes('wm-a', prog)[L].kg, workingMax('wm-a', L).kg, L + ': teamMemberMaxes');
+    });
+    eq(teamMemberMaxes('wm-a', prog).squat.source, 'program');
+  } finally { Store.set(saved); }
+});
+
 group('lifters (coach-lifters.js)');
 const CL = typeof CoachLifters !== 'undefined' ? CoachLifters : (window.CoachLifters || null);
 const clRow = (o) => {
