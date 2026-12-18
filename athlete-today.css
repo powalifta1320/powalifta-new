@@ -365,3 +365,5 @@ body.powa-app.at-v2 :is(.ac-week, .ac-guide) .ui-row { border-bottom: 1px solid 
 .ac-qa details[open] summary::after { content: '−'; }
 .ac-qa p { margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: var(--text-2); }
 .ac-glo { margin: 4px 0 0; padding-left: 0; }
+.at-att tbody th, .at-att tbody td { padding-top: 7px; padding-bottom: 7px; }
+.at-mrow { min-height: 40px; padding: 6px 0; }

@@ -201,8 +201,8 @@
       var cls = tc ? tc + ' kg' : weightClassFor(last.weight, sex);
       var limit = tc || parseFloat(cls);
       var gap = limit ? Math.round((Number(last.weight) - limit) * 10) / 10 : null;
-      var gapTxt = gap == null ? '' : gap > 0 ? disp(gap) + ' ' + unitLabel() + ' over' : disp(-gap) + ' ' + unitLabel() + ' under';
-      var r2 = meetRow('Bodyweight', disp(last.weight) + ' ' + unitLabel() + ' · class ' + cls + (gapTxt ? ' · ' + gapTxt : ''), spark(bws, limit && getUnit() === 'kg' ? limit : null));
+      var gapTxt = gap == null ? 'class ' + cls : gap > 0 ? disp(gap) + ' over ' + cls : gap === 0 ? 'on ' + cls : disp(-gap) + ' under ' + cls;
+      var r2 = meetRow('Bodyweight', disp(last.weight) + ' ' + unitLabel() + ' · ' + gapTxt, spark(bws, limit && getUnit() === 'kg' ? limit : null));
       if (gap != null && gap > 0) r2.classList.add('is-warn');
       rows.appendChild(r2);
     } else rows.appendChild(meetRow('Bodyweight', 'Log a weigh-in to see it against your class'));
