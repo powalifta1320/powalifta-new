@@ -8391,6 +8391,7 @@ const RT_C = 2 * Math.PI * 24;
 const RT_PAUSE = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>';
 const RT_PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>';
 let restLabel = 'Rest';
+let restWhyShort = '';   // P3-13: "HR up", when the rest was made longer for a reason
 let restHideT = null;
 function restPaint() {
   const numEl = document.getElementById('rtNum');
@@ -8409,12 +8410,26 @@ function restSetPausedUI(paused) {
   if (wrap) wrap.classList.toggle('paused', !!paused);
   if (ring) ring.setAttribute('aria-label', paused ? 'Resume rest' : 'Pause rest');
   if (glyph) glyph.innerHTML = paused ? RT_PLAY : RT_PAUSE;
-  if (lab) { const plus = lab.querySelector('.rt-plus'); lab.textContent = _restLabelText(paused); if (plus) lab.appendChild(plus); }
+  if (lab) {
+    const plus = lab.querySelector('.rt-plus');
+    lab.textContent = _restLabelText(paused);
+    if (plus) { plus.textContent = (lab.textContent ? ' · ' : '') + plus.textContent.replace(/^ · /, ''); lab.appendChild(plus); }
+  }
 }
 // The bar's small line. In the app the ring and the clock already say it is rest, so the line is the lift ("Squat ·
 // +60 s" fits a 375 pt phone; "Rest · Squat · +…" was cut). Paused says so.
+// P3-13: a suggested longer rest's reason in a few words, from restSuggestion's line.
+function restReasonShort(why) {
+  const w = String(why || '');
+  if (/resting HR/i.test(w)) return 'HR up';
+  if (/HRV/i.test(w)) return 'HRV low';
+  if (/sleep/i.test(w)) return 'slept less';
+  return w ? 'recovering' : '';
+}
 function _restLabelText(paused) {
   if (paused) return 'Paused · ' + restLabel;
+  // On the phone a suggested rest's reason takes the lift's place (the plus span carries it).
+  if (restWhyShort && document.documentElement.classList.contains('native')) return '';
   return document.documentElement.classList.contains('native') && restLabel !== 'Rest' ? restLabel : 'Rest · ' + restLabel;
 }
 function restTick() {
@@ -8642,6 +8657,7 @@ function startRestTimer(seconds, label, why) {
   restEndTime = Date.now() + restTotalMs;
   restPausedMs = null;
   restLabel = label || 'Rest';
+  restWhyShort = '';
   // Primed from the set-check gesture so the end-beep is allowed later, but one beat after it: making
   // the first AudioContext costs ~240 ms of main thread, which held the logged set's tick, the next set
   // and this dock off the screen on the first set of every visit. A timer under 1 s keeps the gesture
@@ -8682,8 +8698,17 @@ function startRestTimer(seconds, label, why) {
   // The rest suggestion's reason, on its own line under the dock (readinessFrom / restSuggestion).
   if (why) wrap.appendChild(el('div', { class: 'rt-why' }, why));
   // TRAIN v10: in the app the timer is a slim bar on the tab bar; a suggested longer rest says "+60 s" on its label.
+  // P3-13: and why, in a few words, as the laptop's line does ("Squat · +60 s" said +60 for what?). On the phone the
+  // reason takes the lift's place on the slim bar: "+60 s · HR up" (the lift is on the card above).
   const add = why && /\+(\d+)\s*s/.exec(why);
-  if (add) { const lab = wrap.querySelector('#rtLabel'); if (lab) lab.appendChild(el('span', { class: 'rt-plus', title: why }, ' · +' + add[1] + ' s')); }
+  restWhyShort = add ? restReasonShort(why) : '';
+  if (add) {
+    const lab = wrap.querySelector('#rtLabel');
+    if (lab) {
+      lab.textContent = _restLabelText(false);
+      lab.appendChild(el('span', { class: 'rt-plus', title: why }, (lab.textContent ? ' · ' : '') + '+' + add[1] + ' s' + (restWhyShort ? ' · ' + restWhyShort : '')));
+    }
+  }
 
   restPaint();
   const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
