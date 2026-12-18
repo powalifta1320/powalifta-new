@@ -12710,40 +12710,10 @@ function renderSiteBar(bar, user) {
     if (cta) { cta.textContent = 'Dashboard'; cta.setAttribute('href', '/' + dash); cta.removeAttribute('data-intent'); }
   }
   if (!document.documentElement.classList.contains('native')) siteProgramsReady();
-  if (document.body && document.body.classList.contains('site')) _barPillStepsBack(bar);
 }
-
-// An inside page (body.site; the homepage runs its own in home.js): while one of the page's crimson actions is on
-// screen, the bar's ink pill steps back (pages.css .bar.pill-back), one action per screen as on the homepage. Actions
-// drawn later (the shop's Buy program, the leaderboard's card, a coach's profile) are picked up as they arrive.
-// A page whose action is drawn by script (a coach's profile) starts with the pill back in its HTML and a
-// [data-pill-wait] placeholder in main: nothing changes until the placeholder is gone and each new action has had
-// its first look, so the pill never paints and then fades on load.
-function _barPillStepsBack(bar) {
-  if (!bar || bar._pillBack || !('IntersectionObserver' in window)) return;
-  const main = document.querySelector('main');
-  if (!main) return;
-  bar._pillBack = true;
-  const watched = new Set(), on = new Set(), unseen = new Set();
-  const paint = () => {
-    if (unseen.size || main.querySelector('[data-pill-wait]')) return;
-    bar.classList.toggle('pill-back', on.size > 0);
-  };
-  const io = new IntersectionObserver((entries) => {
-    entries.forEach((e) => { unseen.delete(e.target); if (e.isIntersecting && e.target.isConnected) on.add(e.target); else on.delete(e.target); });
-    paint();
-  });
-  const scan = () => {
-    watched.forEach((b) => { if (!b.isConnected) { io.unobserve(b); watched.delete(b); on.delete(b); unseen.delete(b); } });
-    main.querySelectorAll('.btn-primary').forEach((b) => { if (!watched.has(b)) { watched.add(b); unseen.add(b); io.observe(b); } });
-    paint();
-  };
-  scan();
-  try { new MutationObserver(scan).observe(main, { childList: true, subtree: true }); } catch (e) {}
-}
-// The inside pages draw their bar in HTML and load app.js at the end of the body: the step back starts now, not after
-// bootstrap's sign-in check and coach list (offline, supabase-js retries that list for about 14 s).
-try { if (document.body && document.body.classList.contains('site')) _barPillStepsBack(document.querySelector('header.bar')); } catch (e) {}
+// The inside pages' bar keeps its Start free in place while the page scrolls (the owner, 18 Dec, as on the homepage
+// since 15 Dec: it used to step back whenever a crimson action was on screen, so it kept going and coming back). It is
+// ink, never a second crimson, so it may sit beside the page's one crimson action.
 
 // The website links to the programs shop only once it has something in it: three published
 // programs. html.has-programs reveals every [data-needs-programs] link (site.css). The count is
