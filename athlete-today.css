@@ -351,3 +351,17 @@ body.powa-app.at-v2 .pg-tool > :first-child:not(.pg-tool-tx) { flex: none; width
 body.powa-app.at-v2 .pg-tool .pg-tool-tx { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 body.powa-app.at-v2 .pg-tool .pg-tool-tx b { font-size: 15px; }
 body.powa-app.at-v2 .pg-tool .pg-tool-tx small { font-size: 13px; color: var(--text-3); }
+
+/* ---- COACH / GUIDE (athlete-coach.js): plain rows on hairlines ---- */
+.ac-week, .ac-guide { margin: 8px 0 16px; }
+.ac-guide .ui-label:first-child, .ac-week .ui-label { margin-top: 8px; }
+body.powa-app.at-v2 :is(.ac-week, .ac-guide) .ui-list { background: none !important; box-shadow: none !important; border: 0; border-top: 1px solid var(--at-hair); border-radius: 0; padding: 0; }
+body.powa-app.at-v2 :is(.ac-week, .ac-guide) .ui-row { border-bottom: 1px solid var(--at-hair); border-radius: 0; padding-left: 0; padding-right: 0; background: none; }
+.ac-qa details { border-bottom: 1px solid var(--at-hair); }
+.ac-qa details:first-child { border-top: 1px solid var(--at-hair); }
+.ac-qa summary { display: flex; align-items: center; min-height: 48px; font-size: 15px; font-weight: 600; color: var(--text); cursor: pointer; list-style: none; }
+.ac-qa summary::-webkit-details-marker { display: none; }
+.ac-qa summary::after { content: '+'; margin-left: auto; font-size: 18px; color: var(--text-3); }
+.ac-qa details[open] summary::after { content: '−'; }
+.ac-qa p { margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: var(--text-2); }
+.ac-glo { margin: 4px 0 0; padding-left: 0; }
