@@ -2278,11 +2278,12 @@ function buildSessionDone(cur) {
     if (cur.day.log) {
       const mon = mondayOf(date), sun = _addDaysISO(mon, 6);
       const n = (prog ? prog.weeks : []).reduce((a, w) => a + (w.days || []).filter(d => d.log && d.scheduledDate >= mon && d.scheduledDate <= sun && (d.exercises || []).some(x => (x.sets || []).some(st => st.completed))).length, 0);
-      if (n) wkLine.push('Session ' + n + ' this week');
+      if (n) wkLine.push('Session ' + n + ' since Monday');   // P3-05: a calendar count says so
     } else {
+      // P3-05: the program's week, named by its number (Progress and Busy week say the same week the same way).
       const so = LD.sessionOf(cur.week), wo = LD.weekOf(prog ? prog.weeks : [], cur.week.id);
-      if (so) wkLine.push('Session ' + so.n + ' of ' + so.of + ' this week');
       if (wo) wkLine.push('Week ' + wo.n + ' of ' + wo.of);
+      if (so) wkLine.push('session ' + so.n + ' of ' + so.of);
     }
   }
   if (wkLine.length) hero.appendChild(el('div', { class: 'tx-done-week' }, wkLine.join(' · ')));
@@ -3008,9 +3009,9 @@ function weekGoalStatusNow() {
 }
 function weekGoalRow() {
   const st = weekGoalStatusNow();
-  const r = el('button', { class: 'today-note tn-row tn-goal' + (st.met ? ' is-met' : ''), type: 'button', 'aria-label': st.done + ' of ' + st.goal + ' sessions this week. Change your weekly goal' });
+  const r = el('button', { class: 'today-note tn-row tn-goal' + (st.met ? ' is-met' : ''), type: 'button', 'aria-label': st.done + ' of ' + st.goal + ' sessions since Monday. Change your weekly goal' });
   r.appendChild(uiRing(Math.min(1, st.done / st.goal), { size: 40, stroke: 4, cls: 'tn-goal-ring', label: st.met ? ICONS.check : String(st.done) }));
-  const title = st.met ? 'Week done' : st.done + ' of ' + st.goal + ' sessions this week';
+  const title = st.met ? 'Week done' : st.done + ' of ' + st.goal + ' sessions since Monday';   // P3-05: a calendar week says so
   const sub = st.met
     ? (st.streak > 1 ? st.streak + ' weeks in a row' : 'Goal hit. The streak starts here')
     : (st.streak ? st.streak + '-week streak · ' + st.left + ' to go' : st.left + ' to go. Rest days never break it');
@@ -9133,7 +9134,7 @@ function renderVolumeLandmarks(area) {
   const totalSets = buckets.reduce((n, b) => n + b.sets, 0);
   if (!totalSets) return; // nothing logged this week: skip the section entirely
 
-  area.appendChild(uiLabel('Sets this week'));
+  area.appendChild(uiLabel('Sets since Monday'));   // P3-05: a calendar week says so
   const card = el('div', { class: 'ui-card vol-card' });
   const grid = el('div', { class: 'vol-grid' });
   buckets.forEach(b => {
@@ -9537,10 +9538,23 @@ function renderProgOverview(area, logs) {
   const wkLogs = logs.filter(l => l.date >= wk);
   const ton = kgToDisplay(wkLogs.reduce((a, l) => a + (Number(l.weight) || 0) * (Number(l.reps) || 0), 0));
   const wkSessions = new Set(wkLogs.map(l => l.date)).size;
-  const tonTxt = ton >= 10000 ? (Math.round(ton / 100) / 10).toLocaleString() + (getUnit() === 'lbs' ? 'k ' + u : ' t') : Math.round(ton).toLocaleString() + ' ' + u;
-  area.appendChild(el('div', { class: 'pg-week' },
-    el('span', {}, 'This week'),
-    el('b', {}, wkSessions + (wkSessions === 1 ? ' session' : ' sessions') + ' · ' + wkLogs.length + (wkLogs.length === 1 ? ' set' : ' sets') + ' · ' + tonTxt)));
+  const tonOf = (t) => t >= 10000 ? (Math.round(t / 100) / 10).toLocaleString() + (getUnit() === 'lbs' ? 'k ' + u : ' t') : Math.round(t).toLocaleString() + ' ' + u;
+  const tonTxt = tonOf(ton);
+  // P3-05: one meaning of "week". On a program it is the program's week, by its number, the same count Train's
+  // "Week 3 of 4 · session 1 of 3" and Busy week's "Week 3 · 2 sessions left" use (LifterDaily.weekCount). With
+  // no program (logging as you go) it is the calendar week, said as "Since Monday".
+  const curPW = (() => { const c = getCurrentDay(); const pr = getProgram(); return c && pr && !c.day.log && window.LifterDaily ? { c, pr } : null; })();
+  const pwc = curPW ? LifterDaily.weekCount(curPW.c.week) : null;
+  const pwo = curPW ? LifterDaily.weekOf(curPW.pr.weeks || [], curPW.c.week.id) : null;
+  if (pwc && pwo) {
+    area.appendChild(el('div', { class: 'pg-week' },
+      el('span', {}, 'Week ' + pwo.n + ' of ' + pwo.of),
+      el('b', {}, pwc.n + ' of ' + pwc.of + ' sessions · ' + pwc.sets + (pwc.sets === 1 ? ' set' : ' sets') + ' · ' + tonOf(kgToDisplay(pwc.kg)))));
+  } else {
+    area.appendChild(el('div', { class: 'pg-week' },
+      el('span', {}, 'Since Monday'),
+      el('b', {}, wkSessions + (wkSessions === 1 ? ' session' : ' sessions') + ' · ' + wkLogs.length + (wkLogs.length === 1 ? ' set' : ' sets') + ' · ' + tonTxt)));
+  }
 
   // The week looked back (training alone; a coached lifter's look-back is the check-in): last week's sessions, best
   // sets and what moved, while this week is young (item 8).
@@ -9586,7 +9600,7 @@ function renderProgOverview(area, logs) {
   tool('Plate math', 'What goes on the bar', () => openPlateSheet(0), 'plates');
   tool('Load finder', 'Weight for any reps and RPE', () => openLoadFinder(), 'load');
   tool('Weigh-in', lastBw ? formatWeight(lastBw.weight, 1) + ' · ' + _relDay(lastBw.date) : 'Log your bodyweight', () => openWeighInSheet(() => { try { renderProgress(); } catch (e) {} }), 'weigh');
-  tool('Share my week', wkSessions + (wkSessions === 1 ? ' session' : ' sessions') + ' this week', () => shareWeekCard(), 'share');
+  tool('Share my week', wkSessions + (wkSessions === 1 ? ' session' : ' sessions') + ' since Monday', () => shareWeekCard(), 'share');
   tool('Import history', 'From Strong, Hevy or a spreadsheet', () => (window.SwitchKit && SwitchKit.openMyImport ? SwitchKit.openMyImport() : openImportModal()), 'import');   // IMPORTS hook
   area.appendChild(tools);
 }

@@ -55,6 +55,21 @@
     if (!days.length) return null;
     return { n: days.filter(dayDone).length, of: days.length, last: days.every(dayDone) };
   }
+  // P3-05: "this week" meant two weeks (Progress counted Mon–Sun, Train and Busy week the program's week). One meaning
+  // now: the PROGRAM's week, always labelled with its number ("Week 3 · 1 of 3 sessions"). A calendar count is only
+  // ever said as "since Monday". -> { n: sessions done, of: training days, left: untouched ones, sets, kg } or null.
+  function weekCount(week) {
+    var days = ((week && week.days) || []).filter(hasWork);
+    if (!days.length) return null;
+    var sets = 0, kg = 0, left = 0;
+    days.forEach(function (d) {
+      var all = []; (d.exercises || []).forEach(function (e) { (e.sets || []).forEach(function (s) { all.push({ s: s, cardio: e.lift === 'cardio' }); }); });
+      // Untouched, as Busy week counts it (busy-week.js sessionsLeft): nothing logged and something still to do.
+      if (!all.some(function (x) { return x.s && x.s.completed; }) && all.some(function (x) { return x.s && !x.s.completed && !x.s.skipped; })) left++;
+      all.forEach(function (x) { if (x.s && x.s.completed) { sets++; if (!x.cardio) kg += num(x.s.weight) * num(x.s.reps); } });
+    });
+    return { n: days.filter(dayDone).length, of: days.length, left: left, sets: sets, kg: Math.round(kg * 10) / 10 };
+  }
   // Sets of a session: logged (or skipped) of all.
   function setsDone(exercises) {
     var n = 0, of = 0;
@@ -271,7 +286,7 @@
     return { sessions: Object.keys(days).length, sets: inW.length, best: best, moved: moved };
   }
 
-  var api = { carry: carry, lastSession: lastSession, weekOf: weekOf, sessionOf: sessionOf, setsDone: setsDone,
+  var api = { carry: carry, lastSession: lastSession, weekOf: weekOf, sessionOf: sessionOf, weekCount: weekCount, setsDone: setsDone,
     sessionBests: sessionBests, unratedSets: unratedSets, weekVerdict: weekVerdict, nextWeekCalls: nextWeekCalls,
     applyCalls: applyCalls, undoCalls: undoCalls, isLighterWeek: isLighterWeek, nearMeet: nearMeet, hintFrom: hintFrom, goalGap: goalGap, goalVerdict: goalVerdict, weekLookBack: weekLookBack };
   root.LifterDaily = api;
