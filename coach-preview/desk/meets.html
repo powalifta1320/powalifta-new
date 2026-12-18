@@ -1840,7 +1840,7 @@
   }
   DESK.actions([
     { title: 'Book a meet…', run: function () { DESK.bookMeet(null); } },
-    { title: 'Open meet day', sub: 'Autumn Open', run: function () { var tm = todayMeet(); if (tm) go({ id: tm.id }); } },
+    { title: 'Open meet day', sub: 'Riverside Open', run: function () { var tm = todayMeet(); if (tm) go({ id: tm.id }); } },
     { title: 'Plan Elena’s cut…', run: function () { var id = 'demo-d4', lm = lifterMeet(id); if (lm) { go({ id: lm.id, lifter: id }); cutSheet(id); } } }
   ]);
 
@@ -1873,7 +1873,7 @@
 
   DESK.states({
     board: function () { var tm = todayMeet(); if (tm) go({ id: tm.id }); },
-    prep: function () { go({ id: 'state-championships', lifter: 'demo-d4' }); }
+    prep: function () { go({ id: 'hillside-open', lifter: 'demo-d4' }); }
   });
 })();
 </script>

@@ -4767,7 +4767,7 @@
     templates: function () { return go('tab=templates&tpl=tpl-strength-block'); },
     held: function () { st.view = 'week'; return go('id=demo-d6&week=5'); },
     compact: function () { st.view = 'week'; return go('id=demo-d6&week=5').then(function () { quietly(function () { cur.grid.density('compact'); }); return DESK.nextFrame(); }); },
-    runin: function () { return go('id=demo-a1&runin=fall-nationals'); },
+    runin: function () { return go('id=demo-a1&runin=capital-classic'); },
     'import-map': function () { st.view = 'week'; return go('id=demo-a3').then(function () { importSheet([{ name: 'week.csv', text: SAMPLE_A }, { name: 'week-b.csv', text: SAMPLE_B }]); return DESK.nextFrame(); }); },
     'team-week': function () { st.view = 'week'; return go('id=demo-d9&week=3'); },
     back: function () { ss.set('powa-r6-back', JSON.stringify({ from: 'lifters', back: { label: 'Marcus', href: 'lifters.html#id=demo-d3&tab=program' } })); st.view = 'week'; return go('id=demo-d3&week=3&from=lifters'); }

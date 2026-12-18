@@ -909,7 +909,7 @@
     var cells = LIFTS.map(function (k) { var e = e1Of(k); return e && e.v != null ? '<div><span class="k">' + cap(k) + '</span><span class="v" data-lift="' + k + '"' + (e.title ? ' title="' + esc(e.title) + '"' : '') + '>' + esc(n(e.v)) + '</span></div>' : ''; }).join('') +
       (tot != null ? '<div><span class="k">Total</span><span class="v">' + esc(n(tot)) + '</span></div>' : '');
     if (cells) body += '<div class="ig"><div class="ig-h"><h3>Numbers</h3><span><span data-term="e1rm">e1RM</span> in kg</span></div><div class="nums">' + cells + '</div></div>';
-    /* 3. the meet in one line: "Autumn Open today, attempts sent", and the way to it */
+    /* 3. the meet in one line: "Riverside Open today, attempts sent", and the way to it */
     var pl = lx.meet && fn(PL.meets, 'plan') ? dataOf(PL.meets.plan(id)) : null;
     if (lx.meet && lx.meet.days != null) {
       var sentW = pl && pl.attempts ? (pl.sent === 'yes' ? 'attempts sent' : pl.sent === 'stale' ? 'attempts changed since sent' : lx.meet.days <= 14 ? 'attempts not sent' : '') : '';
