@@ -214,10 +214,13 @@
       var coachPlan = !!(window.MeetDay && MeetDay.lifterPlan && MeetDay.lifterPlan(user.id));
       var t = el('table', { class: 'at-tbl at-att' });
       var h = '<thead><tr><th scope="col">' + (coachPlan ? 'Coach\'s attempts' : 'Attempts from your e1RM') + '</th><th scope="col">1st</th><th scope="col">2nd</th><th scope="col">3rd</th></tr></thead><tbody>';
-      var tot = 0;
+      var tot = 0, meId = user.id;
       lifts.forEach(function (l) {
         var a = plan.lifts[l].attempts; tot += Number(a[2]) || 0;
-        h += '<tr><th scope="row" class="lift-' + l + '"><span class="at-lift">' + esc(LIFT_LABELS[l]) + '</span></th>' + a.map(function (k, i) { return '<td' + (i === 2 ? ' class="b"' : '') + '>' + disp(k) + '</td>'; }).join('') + '</tr>';
+        // Each attempt as a % of the working max (app.js workingMax, the coach's number), so a light third shows.
+        var wmx = null; try { wmx = typeof workingMax === 'function' ? workingMax(meId, l) : null; } catch (e) {}
+        var pc = function (k) { return wmx && wmx.kg > 0 ? '<small>' + Math.round(Number(k) / wmx.kg * 100) + '%</small>' : ''; };
+        h += '<tr><th scope="row" class="lift-' + l + '"><span class="at-lift">' + esc(LIFT_LABELS[l]) + '</span>' + (wmx && wmx.kg > 0 ? '<small>max ' + disp(wmx.kg) + ', ' + esc(wmx.short || '') + '</small>' : '') + '</th>' + a.map(function (k, i) { return '<td' + (i === 2 ? ' class="b"' : '') + '>' + disp(k) + pc(k) + '</td>'; }).join('') + '</tr>';
       });
       if (lifts.length === 3) h += '<tr class="at-tot"><th scope="row">Total</th><td></td><td></td><td class="b">' + disp(tot) + '</td></tr>';
       t.innerHTML = h + '</tbody>';
