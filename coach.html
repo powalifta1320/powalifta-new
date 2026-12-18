@@ -3,10 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<!-- Native shell detect — runs before app scripts so html.native + viewport-fit=cover are
+<!-- A phone browser at 700 px or less (signed-in coach and ?demo=1 alike) gets the iPhone app's layout too: html.native.web-app
+     (+ web-demo for the demo's banner). web-app is still the web: billing, analytics consent and anything that means
+     "inside the iPhone app" check html.native WITHOUT web-app (or _isNativeShell()).
+     Native shell detect — runs before app scripts so html.native + viewport-fit=cover are
      set on the first frame (env(safe-area-*) resolves immediately, no nav-under-island
      flash). native-bridge.js re-applies later (idempotent). No-op on the web. -->
-<script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}else if(/[?&]demo=1/.test(location.search)&&window.matchMedia&&matchMedia('(max-width: 700px)').matches){document.documentElement.classList.add('native','web-demo');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();</script>
+<script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}else if(window.matchMedia&&matchMedia('(max-width: 700px)').matches){document.documentElement.classList.add('native','web-app');if(/[?&]demo=1/.test(location.search))document.documentElement.classList.add('web-demo');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');}}catch(e){}})();</script>
 <title>Coach Dashboard · POWALIFTA</title>
 <meta name="robots" content="noindex, nofollow">
 <meta name="theme-color" content="#0b0b0c">
@@ -724,7 +727,7 @@ function renderCoachYou() {
   if (_desk() && typeof deskRenderSettings === 'function') { deskRenderSettings(area); return; }
   const roster = getRosterOverview(user.id);
   const tier = getCurrentTier();
-  const inShell = document.documentElement.classList.contains('native');
+  const inShell = (document.documentElement.classList.contains('native') && !document.documentElement.classList.contains('web-app'));   // a phone browser (html.native.web-app) bills on the web
   const showPlan = !inShell || !!window._iapReady;
   const fresh = !roster.length;
   const club = window.PowaClubs && PowaClubs.cachedName ? PowaClubs.cachedName() : null;
@@ -887,7 +890,7 @@ function renderPlanPill() {
   // StoreKit IAP is confirmed live (window._iapReady) — displaying tiers is
   // 3.1.1-compliant exactly because they're purchasable in-app. Until/unless
   // IAP is available, stay tier-blind. native-bridge re-calls this on ready.
-  if (document.documentElement.classList.contains('native') && (!window._iapReady || window._demoMode)) { pill.innerHTML = ''; return; }   // the demo can't buy, so no Upgrade to tap
+  if ((document.documentElement.classList.contains('native') && !document.documentElement.classList.contains('web-app')) && (!window._iapReady || window._demoMode)) { pill.innerHTML = ''; return; }   // the demo can't buy, so no Upgrade to tap
   const tier = getCurrentTier();
   const limit = getCurrentTierLimit();
   const aCount = getAthleteCount(user.id);
@@ -1283,7 +1286,7 @@ function brandRow(tier, showPlan) {
 }
 function openBrandSheet() {
   const pro = (TIER_RANK[getCurrentTier()] || 0) >= TIER_RANK.pro;
-  const canUpgrade = !document.documentElement.classList.contains('native') || !!window._iapReady;
+  const canUpgrade = !(document.documentElement.classList.contains('native') && !document.documentElement.classList.contains('web-app')) || !!window._iapReady;
   const st = { name: user.brandName || '', color: user.brandColor || null, logoUrl: user.brandLogoUrl || null };
   uiSheet('Branding', (sheet, close) => {
     sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, pro ? 'Your team name, logo and colour on your lifters\' app.' : 'Your team name, logo and colour on your lifters\' app. Set it up now: they see it once you\'re on Pro.'));

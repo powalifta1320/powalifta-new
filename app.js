@@ -1066,7 +1066,7 @@ function _buildCoachDemoData() {
     id: DC, name: 'Sam Ellis', email: 'demo-coach@powalifta.com', bio: 'Classic powerlifting coach in Leeds. Strength blocks, meet prep and first meets, every block written for the lifter in front of me.',
     coachId: null, userType: 'coach', isAdmin: false,
     subscriptionTier: 'pro', subscriptionStatus: 'active', avatarUrl: null, countryCode: null,
-    billingProvider: document.documentElement.classList.contains('native') ? 'apple' : 'ls',  // no TDZ-prone helper this early
+    billingProvider: (document.documentElement.classList.contains('native') && !document.documentElement.classList.contains('web-app')) ? 'apple' : 'ls',  // no TDZ-prone helper this early
     subscriptionPeriodEnd: new Date(Date.now() + 19 * 864e5).toISOString(),
     referralCode: 'COACH7', referredByCode: null
   };
@@ -6819,7 +6819,7 @@ function _anchorDownload(blob, filename) {
   a.click();
   setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 0);
 }
-const _inAppShell = () => document.documentElement.classList.contains('native') || _isNativeShell();
+const _inAppShell = () => (document.documentElement.classList.contains('native') && !document.documentElement.classList.contains('web-app')) || _isNativeShell();
 // The iPhone app's WKWebView ignores <a download> on blob URLs, so nothing would
 // be saved there. Inside the app a generated file goes to the iOS share sheet
 // instead (Save to Files, AirDrop, Mail). Resolves 'shared' once the sheet is
@@ -18180,7 +18180,7 @@ function openAppIconSheet(onDone) {
 
 function youSettingsRows(role, rerender) {
   const u = getCurrentUser() || {};
-  const inShell = document.documentElement.classList.contains('native');
+  const inShell = (document.documentElement.classList.contains('native') && !document.documentElement.classList.contains('web-app'));   // a phone browser (web-app) bills on the web
   const showPlan = role === 'coach' && (!inShell || !!window._iapReady);
   const tier = getCurrentTier();
   return [

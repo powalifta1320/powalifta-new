@@ -297,7 +297,8 @@
   };
   function ic(k) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (IC[k] || IC.chev) + '</svg>'; }
   function isDeskNow() { return typeof isDesk === 'function' && isDesk(); }
-  function inShell() { return typeof document !== 'undefined' && document.documentElement.classList.contains('native'); }
+  // The iPhone app only: a phone browser borrows the app's layout (html.native.web-app) but bills on the web.
+  function inShell() { if (typeof document === 'undefined') return false; var c = document.documentElement.classList; return c.contains('native') && !c.contains('web-app'); }
   function coachId() { try { if (typeof user !== 'undefined' && user && user.id) return user.id; } catch (e) {} return (window._user && window._user.id) || null; }
   function today() { return typeof todayISO === 'function' ? todayISO() : new Date().toISOString().slice(0, 10); }
   function trimNum(v) { return String(Math.round(v * 10) / 10); }

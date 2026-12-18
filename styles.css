@@ -11729,7 +11729,7 @@ body.powa-app .xd-cues .exlib-block { margin-bottom: 16px; }
 @media (prefers-reduced-motion: reduce) { .lmr-prog, .lm-prog i { transition: none; } }
 
 /* 15. Web-only bits (the marketplace and anything billed outside the App Store) never show in the shell. */
-html.native .web-only { display: none !important; }
+html.native:not(.web-app) .web-only { display: none !important; }   /* web-app: a phone browser in the app's layout still bills on the web */
 
 /* 16. Polish round (2026-10-20): the rail's first chip was snapping to the scrollport's edge
    (the rail is edge to edge), the chart breathes, weigh-ins are one tap on Train. */
