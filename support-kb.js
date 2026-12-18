@@ -5,6 +5,18 @@
    the lifter to a human. Edit the answers here; the matcher lives in ai-chat.js. */
 window.POWA_SUPPORT_KB = [
  {
+  "id": "lifter-today-table",
+  "q": "How do I log my session on Today?",
+  "t": ["log my session", "log the session", "today", "log after", "log live", "set by set", "rack card", "plates per side", "where is train", "train tab"],
+  "a": "**Today** shows your whole session as one table: each exercise, sets × reps, the RPE or %, and your load with the plates per side under it (tap a load for the full plate math). Train first, then tap **Log the session**: everything is filled in as written, so you rate each top set, tap the back-offs (Easier, As written, Harder) and change only what was different (a missed rep, a set not done, the weight). **Something hurt?** goes to your coach with the log. If you'd rather log each set as you go, tap **Log live, set by set** for the set-by-set screen and Lift mode. **Rack card** shows the next lifts big enough to read from the floor. From 8 weeks before a meet, Today opens with the countdown, weigh-in time, bodyweight against your class, your attempts and the meet kit list."
+ },
+ {
+  "id": "lifter-program-table",
+  "q": "Where do I see my whole program?",
+  "t": ["whole program", "full program", "program tab", "my block", "written vs lifted", "missed sets", "past weeks"],
+  "a": "Open **Program**: your block week by week, what was written beside what you lifted. Amber marks a rep short, a set not done or a set a point over the written RPE. Tap a day to open it on Today. Training on your own, **Edit the program** opens the builder."
+ },
+ {
   "id": "coach-overview-band",
   "q": "How do I choose the charts at the top of my Overview?",
   "t": [

@@ -98,12 +98,25 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push(
   { name: 'a-daily-strip-open' + suf, page: A, theme, eval: DC_PREP + DC_NOBW + "PowaDaily.markDay({ s: 1 }); renderToday(); true" },
   { name: 'a-daily-strip-skipped' + suf, page: A, theme, eval: DC_PREP + DC_NOBW + "PowaDaily.markDay({ s: 1, w: 1 }); renderToday(); true" });
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
-  for (const t of ['today', 'progress', 'club', 'coach', 'you', 'bodyweight', 'library', 'career']) screens.push({ name: 'a-' + t + suf, page: A, theme, eval: t === 'today' ? null : tab(t) });
+  for (const t of ['today', 'program', 'progress', 'club', 'coach', 'you', 'bodyweight', 'library', 'career']) screens.push({ name: 'a-' + t + suf, page: A, theme, eval: t === 'today' ? null : tab(t) });
   // Progress › Tools as tiles (27 Nov), and the top bar docked as glass over a scrolled Progress and Train (the scan's
   // sweep ends back at the top, so these scroll again after it: s.at).
   screens.push({ name: 'a-tools' + suf, page: A, theme, eval: tab('progress'), at: '.pg-tools' },
     { name: 'a-progress-docked' + suf, page: A, theme, eval: tab('progress'), at: 380 },
-    { name: 'a-today-docked' + suf, page: A, theme, at: 300 });
+    { name: 'a-today-docked' + suf, page: A, theme, at: 300  },
+    // TODAY v2 (athlete-today.js, 18 Dec): the table, Log live (the set-by-set screen), Log the session, the rack card,
+    // the meet from 8 weeks out (23 days here) and its kit; Program's block table; a solo lifter's Guide; Club from You.
+    { name: 'a-today-table' + suf, page: A, theme, at: '.at-sess' },
+    { name: 'a-today-live' + suf, page: A, theme, eval: "document.querySelector('.at-live').click(); true" },
+    { name: 'a-today-log' + suf, page: A, theme, eval: "AthleteToday.openLogAfter(); setTimeout(() => document.querySelector('.at-log-more').click(), 500); true" },
+    { name: 'a-today-rack' + suf, page: A, theme, eval: "AthleteToday.openRack(); true" },
+    { name: 'a-today-meet' + suf, page: A, theme, eval: "Store.update(s => { s.meets.push({ id: 'uiscan-meet3', athleteId: user.id, name: 'Capital Classic', date: _addDaysISO(todayISO(), 23), weighInAt: _addDaysISO(todayISO(), 23) + 'T08:30:00', weightClass: '83 kg', status: 'planned', federation: 'British Powerlifting' }); }); renderToday(); true" },
+    { name: 'a-today-kit' + suf, page: A, theme, eval: "AthleteToday.openKit(todayISO()); true" },
+    { name: 'a-today-solo' + suf, page: SO, theme },
+    { name: 'a-program-week2' + suf, page: A, theme, eval: tab('program') + ";setTimeout(() => document.querySelectorAll('.ab-wk')[1].click(), 300)" },
+    { name: 'a-program-solo' + suf, page: SO, theme, eval: tab('program') },
+    { name: 'a-guide-solo' + suf, page: SO, theme, eval: tab('coach') },
+    { name: 'a-club-from-you' + suf, page: A, theme, eval: tab('you') + ";setTimeout(() => document.querySelector('.ac-club').click(), 300)" });
   // You › Career with every fold open (the years' blocks, every PR), and the coach's read-only sheet.
   screens.push({ name: 'a-career-open' + suf, page: A, theme, eval: tab('career') + ";document.querySelectorAll('.cv-more').forEach(b => b.click())" },
     { name: 'sh-career' + suf, page: C, theme, eval: "Career.openSheet('demo-a1')" });
