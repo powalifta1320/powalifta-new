@@ -481,6 +481,7 @@
     }
     // The phone's way off the roster: last, quiet, with its own ask (openRemove).
     if (o.phone && !isDeskNow() && window.PowaRetention && PowaRetention.ready()) html += '<button type="button" class="cs-remove cs-archive" data-cs="archive" data-aid="' + esc(aid) + '">Archive (keep their record)</button>';
+    if (o.phone && !isDeskNow() && window.PowaStaff && PowaStaff.handoversReady()) html += '<button type="button" class="cs-remove cs-archive" data-cs="handover" data-aid="' + esc(aid) + '">Hand to another coach (beta)</button>';   // coach-staff.js
     if (o.phone && !isDeskNow()) html += '<button type="button" class="cs-remove" data-cs="remove" data-aid="' + esc(aid) + '">Remove from roster</button>';
     return html + '</div>';
   }
@@ -887,6 +888,7 @@
     else if (k === 'invite') { if (typeof openInviteModal === 'function') openInviteModal(); }
     else if (k === 'remove') openRemove(aid);
     else if (k === 'archive') { if (window.PowaRetention) PowaRetention.archive(aid, athleteOf(aid).name); }
+    else if (k === 'handover') { if (window.PowaStaff) PowaStaff.startHandover(aid, athleteOf(aid).name); }
     else if (k === 'filter') { view.filter = b.getAttribute('data-f') || 'all'; var area = document.getElementById('clientsArea'); if (area) render(area); }
   });
 

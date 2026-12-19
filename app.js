@@ -7443,7 +7443,7 @@ async function renderMessageThread(container, opts) {
   // The link can also end while the thread is open: the server refuses the next write, and the thread
   // closes then (closeThread) instead of showing the refusal.
   let live = (opts && typeof opts.live === 'boolean') ? opts.live : msgThreadLive(coachId, athleteId);
-  const closedText = () => msgClosedText(viewerId === coachId, otherName);
+  const closedText = () => (opts && opts.closedText) || msgClosedText(viewerId === coachId, otherName);   // opts.closedText: a view-only assistant (coach-staff.js)
   // markRead: false (the desk's side pane) waits until the viewer touches the thread before it
   // marks anything read, so stepping through a queue never sends "Seen". opts.onRead runs then.
   let markRead = !opts || opts.markRead !== false;
@@ -7519,8 +7519,12 @@ async function renderMessageThread(container, opts) {
   // Merge chat messages + session notes into one chronological timeline.
   function buildTimeline(messages, notes) {
     const items = [];
+    // Assistant coaches (beta, coach-staff.js): a message from a coach who is neither the viewer, nor the lifter, nor
+    // (for the lifter) the head coach carries its writer's name; on the coach side the team's words sit together.
+    const coachSide = viewerId !== athleteId;
     (messages || []).forEach(m => items.push({
-      kind: 'msg', id: m.id, ts: m.createdAt || '', mine: m.senderId === viewerId, body: m.body, meta: m.meta || null, readAt: m.readAt || null
+      kind: 'msg', id: m.id, ts: m.createdAt || '', mine: coachSide ? m.senderId !== athleteId : m.senderId === viewerId, body: m.body, meta: m.meta || null, readAt: m.readAt || null,
+      from: m.senderId && m.senderId !== viewerId && m.senderId !== athleteId && !(m.senderId === coachId && !coachSide) && window.PowaStaff ? PowaStaff.nameOf(m.senderId, m.senderId === coachId) : ''
     }));
     (pendingVoice || []).forEach(p => { if (!(messages || []).some(m => m.id === p.id)) items.push({
       kind: 'msg', id: p.id, ts: p.createdAt || '', mine: true, body: '', pending: true, readAt: null,
@@ -7617,6 +7621,7 @@ async function renderMessageThread(container, opts) {
       const isCard = it.meta && (it.meta.type === 'set' || it.meta.type === 'session');
       const isVoice = !!(it.meta && it.meta.type === 'voice' && window.PowaVoice && PowaVoice.cleanMeta(it.meta));
       const bubble = el('div', { class: 'msg-bubble' + (isCard ? ' is-card' : '') + (isVoice ? ' is-voice' : '') + (it.pending ? ' is-pending' : '') });
+      if (it.from) bubble.appendChild(el('div', { class: 'msg-from' }, it.from));
       if (isCard) bubble.appendChild(setCard(it.meta));
       else if (isVoice) bubble.appendChild(PowaVoice.player(it.meta, { messageId: it.id }));
       else bubble.appendChild(el('div', { class: 'msg-body' }, it.body));

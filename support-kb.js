@@ -2466,4 +2466,69 @@ window.POWA_SUPPORT_KB.push({
   "t": ["instagram bio", "link in bio", "public page", "my page", "coach page", "my link", "handle", "short link", "powalifta.com/@", "apply for coaching", "testimonials", "my services", "qr code"],
   "a": "Open **You › My public page** (on a laptop: **Settings › Profile › Public page**). Pick your address, like powalifta.com/@yourname, write a short line and up to 4 services (a price is your own words: lifters pay you directly, not through POWALIFTA), then switch on **Published** and press **Publish my page**. **Copy link** and paste it in Instagram: Edit profile, then Links, then Add external link. The page has your name, photo and bio, what you offer, and one button: **Apply for coaching**. Applications reach you on Lifters under New lifters; Send an invite emails them your link, they sign up already linked to you, answer your intake, and find the program you wrote waiting. Meet results and lifters' words show only when a lifter chooses it in their own app (You › Your coach's page); you pick which to show and never write them. Your page works by its link whether or not you're listed in Find a coach. You can change your address: the old one keeps opening your page for 30 days.",
   "app": "Open **You › My public page**. Pick your address, like powalifta.com/@yourname, write a short line and what you offer, switch on **Published** and press **Publish my page**. **Copy link** and paste it in Instagram: Edit profile, then Links, then Add external link. Lifters apply from the page; you answer on Lifters under New lifters. Meet results and lifters' words show only when a lifter chooses it in their own app."
-});
+},
+ {
+  "id": "coach-assistant-coaches",
+  "q": "Can another coach help me with my lifters (an assistant coach)?",
+  "t": [
+   "assistant coach",
+   "assistant",
+   "second coach",
+   "another coach help",
+   "co-coach",
+   "staff",
+   "add a coach",
+   "helper coach",
+   "view only",
+   "team coach",
+   "helping"
+  ],
+  "a": "Yes, in beta. Open **You › Assistant coaches** (on a laptop: **Settings › Assistant coaches**) and press **Add an assistant**. Type the other coach's email or the @handle on their coach page, pick **Assistant** (sees everything, edits programs, messages, replies to form checks) or **View only** (sees, changes nothing), and choose all your lifters or some. They accept under **Lifters › Helping** on their own account. An assistant never sees your Clients ledger or private notes, can't change your plan, invite or remove lifters, or add other staff, and doesn't take a seat on your plan; your lifters aren't charged anything. Messages they write show their name. Tap them in the list to change their role or lifters, or remove them: their access ends at once."
+ },
+ {
+  "id": "coach-helping-other-team",
+  "q": "I was invited to help another coach. Where do I see their lifters?",
+  "t": [
+   "invited to help",
+   "helping",
+   "help another coach",
+   "other coach's lifters",
+   "assistant invite",
+   "accept invite coach",
+   "their team"
+  ],
+  "a": "Open **Lifters**: under **Helping** (beta) you'll see the invitation; press **Accept**. Each team you help is listed with whose team it is and its lifters. Open a lifter to see their week of the program, recent sessions, form checks and the head coach's thread. As an **Assistant** you can edit the sets of a week that aren't lifted yet, reply to form checks and write in the thread (the lifter sees your name). **View only** can read, not change. **Leave this team** ends it."
+ },
+ {
+  "id": "coach-handover",
+  "q": "How do I hand a lifter over to another coach?",
+  "t": [
+   "hand over",
+   "handover",
+   "hand-over",
+   "transfer lifter",
+   "transfer athlete",
+   "move lifter to another coach",
+   "another coach takes",
+   "pass a lifter",
+   "give my lifter"
+  ],
+  "a": "In beta. On a laptop, open the lifter's menu (⋯) on **Lifters** and choose **Hand to another coach**; on the iPhone, open the lifter, tap **Client** and use **Hand to another coach** at the bottom. Type the new coach's email or @handle and an optional note. The new coach accepts (they need a free seat on their plan) and the lifter confirms, in either order; then the lifter moves. Their whole history goes with them: logged sets, weigh-ins, goals, past blocks and the program they're on. Your private notes, your Clients ledger and your message thread stay with you, and the new coach never sees them. Anyone of the three can cancel until it's done. Waiting hand-overs show on **Lifters** and under **You › Hand-overs** (laptop: **Settings › Hand-overs**)."
+ },
+ {
+  "id": "lifter-handover-confirm",
+  "q": "My coach wants to move me to another coach. What happens?",
+  "t": [
+   "move me to another coach",
+   "new coach",
+   "hand over",
+   "handover",
+   "transfer",
+   "my coach is handing me",
+   "confirm new coach",
+   "who coaches me",
+   "my coaches",
+   "assistant coach"
+  ],
+  "a": "Open **Coach**. A card asks **Move to (new coach)?**: open it to see the steps and press **Yes, move me** or **No, stay**. Nothing changes until you and the new coach have both said yes. Your training history comes with you: every set, weigh-in, goal, past block and the program you're on. Your old coach's private notes and payment records stay with them, and your old messages stay readable. **Your coaches** on the same screen lists your head coach and any assistant coaches who help them; an assistant's messages show their name."
+ });

@@ -3042,6 +3042,7 @@ function dkWsHead(r, opts) {
     ];
     if (window.SwitchKit) items.push({ label: 'Import their history', run: function () { SwitchKit.openHistoryImport(a.id); } });   // SWITCH KIT hook
     if (window.PowaRetention && PowaRetention.ready()) items.push('-', { label: 'Archive (keep their record)', run: function () { PowaRetention.archive(a.id, a.name); } });   // retention.js
+    if (window.PowaStaff && PowaStaff.handoversReady()) items.push({ label: 'Hand to another coach (beta)', run: function () { PowaStaff.startHandover(a.id, a.name); } });   // coach-staff.js
     items.push('-', { label: 'Remove from roster', danger: true, run: function () { removeAthleteFromRoster(a.id, a.name); } });
     dkPopMenu(more, items, { alignRight: true });
   });
@@ -6000,16 +6001,18 @@ var DK_SET_IC = {
   notify: _dkSvgI('<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>'),
   security: _dkSvgI('<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
   data: _dkSvgI('<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>'),
-  week: _dkSvgI('<path d="M4.5 17a8 8 0 1 1 15 0"/><path d="M12 13l3.5-3.5"/><circle cx="12" cy="13" r="1.2"/>')
+  week: _dkSvgI('<path d="M4.5 17a8 8 0 1 1 15 0"/><path d="M12 13l3.5-3.5"/><circle cx="12" cy="13" r="1.2"/>'),
+  staff: _dkSvgI('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16 14.2a5 5 0 0 1 5.5 4.8"/>'),
+  handovers: _dkSvgI('<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>')
 };
 // Each card's tile wears a destination hue, quietly: the plan and the coach's own things violet, what the lifters say
 // green, how the program moves cyan, alerts and selling gold, the machinery a neutral steel; Branding the coach's colour.
 var DK_SET_HUE = { profile: 'violet', plan: 'violet', checkins: 'green', rules: 'cyan', week: 'violet', athletes: 'green', brand: 'violet', market: 'gold',
-  notify: 'gold', security: 'steel', prefs: 'cyan', data: 'steel', keys: 'steel', help: 'green' };
+  notify: 'gold', security: 'steel', prefs: 'cyan', data: 'steel', keys: 'steel', help: 'green', staff: 'violet', handovers: 'steel' };
 function dkSettingsSections() {
   var native = document.documentElement.classList.contains('native');
   return [['profile', 'Profile'], ['plan', 'Plan & seats'], ['checkins', 'Check-ins'], window.ProgressionUI ? ['rules', 'Progression rules'] : null, ['brand', 'Branding'], native ? null : ['market', 'Marketplace'],
-    ['athletes', 'Invite lifters'], ['prefs', 'Preferences'], ['keys', 'Keyboard'], ['help', 'Help & account']].filter(Boolean);
+    ['athletes', 'Invite lifters']].concat(window.PowaStaff ? PowaStaff.deskSections() : [], [['prefs', 'Preferences'], ['keys', 'Keyboard'], ['help', 'Help & account']]).filter(Boolean);   // BETA: Assistant coaches, Hand-overs (coach-staff.js)
 }
 // Open a section (or the overview, key null) by its address: the rail's Settings, a card, Back and ‹ Settings all come here.
 function dkSetOpen(key) { deskGo('settings', { sec: key || null }); }
@@ -6038,7 +6041,8 @@ function deskRenderSettings(area) {
   var main = el('div', { class: 'dk-tsplit-main dk-set-main', role: 'region', 'aria-label': (secs.find(function (s) { return s[0] === cur; }) || [cur, cur])[1] });
   var panel = el('div', { class: 'dk-set-panel' });
   panel.appendChild(dkSetHead(cur, redraw));
-  ({ profile: dkSetProfile, plan: dkSetPlan, checkins: dkSetCheckins, rules: dkSetRules, brand: dkSetBrand, market: dkSetMarket, athletes: dkSetAthletes, prefs: dkSetPrefs, keys: dkSetKeys, help: dkSetHelp })[cur](panel, redraw);
+  ({ profile: dkSetProfile, plan: dkSetPlan, checkins: dkSetCheckins, rules: dkSetRules, brand: dkSetBrand, market: dkSetMarket, athletes: dkSetAthletes, prefs: dkSetPrefs, keys: dkSetKeys, help: dkSetHelp,
+     staff: function (p, r) { PowaStaff.deskStaff(p, r); }, handovers: function (p) { PowaStaff.deskHandovers(p); } })[cur](panel, redraw);
   dkSetLiftAction(panel);
   main.appendChild(panel);
   area.appendChild(main);
@@ -6057,7 +6061,8 @@ function dkSetHead(key, redraw) {
   var facts = {
     profile: ['Coach', u.email || ''].filter(Boolean).join(' · '),
     plan: [(TIER_LABELS[t] || t) + ' plan', seats.unlimited ? seats.text : seats.text + (seats.free ? ' · ' + seats.free + ' free' : ' · every seat taken'), end && t !== 'free' ? 'renews ' + end.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''].filter(Boolean).join(' · '),
-    checkins: L.checkins, rules: L.rules, brand: L.brand, market: L.market, athletes: L.athletes, prefs: L.prefs, keys: L.keys, help: L.help
+    checkins: L.checkins, rules: L.rules, brand: L.brand, market: L.market, athletes: L.athletes, prefs: L.prefs, keys: L.keys, help: L.help,
+    staff: window.PowaStaff ? 'Beta · ' + PowaStaff.deskLine('staff') : '', handovers: window.PowaStaff ? 'Beta · ' + PowaStaff.deskLine('handovers') : ''
   }[key] || '';
   var head = el('div', { class: 'dp-head ds-thead dk-set-head' });
   var a = el('div', { class: 'dp-head-a' });
@@ -6129,6 +6134,9 @@ function dkSetList(list, cur, redraw) {
     window.ProgressionUI ? row('rules', 'Progression rules', L.rules) : null,
     window.CapacityUI ? row('week', CapacityUI.LABEL || 'Your coaching week', L.week, function () { _dk.setFocus = '.cap-root'; dkSetOpen('plan'); }) : null,
     row('athletes', 'Invite lifters', L.athletes),
+    // BETA (coach-staff.js): once rows 114 / 115 are in
+    window.PowaStaff && PowaStaff.ready() ? row('staff', 'Assistant coaches', PowaStaff.deskLine('staff')) : null,
+    window.PowaStaff && PowaStaff.handoversReady() ? row('handovers', 'Hand-overs', PowaStaff.deskLine('handovers')) : null,
     row('brand', 'Branding', L.brand),
     native ? null : row('market', 'Marketplace', L.market)
   ]);

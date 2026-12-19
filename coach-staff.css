@@ -1,0 +1,112 @@
+/* coach-staff.css — BETA assistant coaches and hand-overs (coach-staff.js). Scoped to .cst-* (and .msg-from, the
+   writer's name on a team message). Rows like Teams and Settings: a name, one grey line, a chevron. One crimson per
+   sheet (.btn-primary); everything else graphite. */
+.cst-beta { display: inline-flex; align-items: center; margin-left: 8px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--line-2, var(--line));
+  color: var(--text-2); font: 600 11px/1.2 var(--font-body); letter-spacing: 0.02em; vertical-align: middle; white-space: nowrap; }
+.cst-slot { display: flex; flex-direction: column; gap: 6px; margin: 18px 0 8px; }
+.cst-slot:empty, .cst-lifter-slot:empty { display: none; }
+.cst-sec-h, .cst-lsec { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 2px; margin: 10px 0 2px; }
+.cst-sec-t { font-size: 20px; font-weight: 700; color: var(--text); }
+.cst-sec-s { flex-basis: 100%; color: var(--text-3); font-size: 13px; margin-top: 2px; }
+.cst-list { display: flex; flex-direction: column; }
+.cst-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 10px 2px; border: 0; border-bottom: 1px solid var(--line);
+  background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.cst-row.is-static { cursor: default; }
+.cst-row:active:not(.is-static) { opacity: 0.65; }
+@media (hover: hover) { .cst-row:not(.is-static):hover { background: color-mix(in srgb, var(--text) 4%, transparent); } }
+.cst-row:focus-visible { outline: 2px solid var(--text); outline-offset: -2px; border-radius: 8px; }
+.cst-av { flex: none; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; background: var(--bg-3, #222);
+  color: #fff; font: 700 13px/1 var(--font-body); }
+.cst-av img { width: 100%; height: 100%; object-fit: cover; }
+.cst-row-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+.cst-row-t { font-size: 15.5px; font-weight: 600; overflow-wrap: anywhere; }
+.cst-row-s { color: var(--text-3); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.cst-chev { flex: none; width: 8px; height: 8px; margin: 0 6px 0 2px; border: solid var(--text-3); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.cst-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--crimson, #dc2637); }
+.cst-team-box { margin-top: 6px; }
+.cst-team-head { display: flex; flex-direction: column; gap: 2px; padding: 8px 2px 4px; }
+.cst-team-n { font-size: 15px; font-weight: 700; color: var(--text); }
+.cst-team-s { color: var(--text-3); font-size: 13px; }
+.cst-invite-p { margin: 4px 2px 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.cst-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 2px; border: 0; background: none; color: var(--text-2); font: inherit; font-size: 14px;
+  text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.cst-empty { margin: 8px 2px; color: var(--text-3); font-size: 14px; line-height: 1.5; }
+.cst-acts { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+.cst-acts .btn { min-height: 44px; flex: 1 1 auto; }
+.cst-row-acts { margin-top: 10px; }
+.cst-sheet .ui-sheet-sub { line-height: 1.5; }
+.cst-sheet .ui-sheet-h { display: flex; align-items: center; flex-wrap: wrap; }
+.cst-h { margin: 18px 0 6px; font-size: 15px; font-weight: 700; color: var(--text); }
+.cst-msg { margin: 10px 0 0; min-height: 1px; color: var(--warn, #e0a33a); font-size: 14px; line-height: 1.45; }
+.cst-msg:empty { margin: 0; }
+.cst-fine, .cst-note { margin: 12px 0 0; color: var(--text-3); font-size: 13px; line-height: 1.5; }
+.cst-quote { margin: 10px 0 0; color: var(--text); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.cst-field { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.cst-field-l { color: var(--text-2); font-size: 13.5px; font-weight: 600; }
+.cst-sheet .cst-field input { min-height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--line-2, var(--line)); background: var(--bg-2, transparent);
+  color: var(--text); font: inherit; font-size: 16px; }
+.cst-roles { display: flex; flex-direction: column; gap: 8px; }
+.cst-role { display: flex; flex-direction: column; gap: 2px; width: 100%; min-height: 56px; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--line);
+  background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.cst-role.on { border-color: var(--text); box-shadow: inset 0 0 0 1px var(--text); }
+.cst-role-t { font-weight: 600; font-size: 15px; }
+.cst-role-s { color: var(--text-3); font-size: 13px; line-height: 1.35; }
+.cst-seg { margin-bottom: 4px; }
+.cst-picks { display: flex; flex-direction: column; max-height: 34vh; overflow: auto; }
+.cst-picks[hidden] { display: none; }
+.cst-pick { position: relative; display: flex; align-items: center; gap: 12px; min-height: 46px; padding: 6px 2px; border-bottom: 1px solid var(--line); color: var(--text); cursor: pointer; }
+.cst-pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.cst-box { flex: none; width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid var(--text-3); position: relative; }
+.cst-pick input:checked + .cst-box { background: var(--text); border-color: var(--text); }
+.cst-pick input:checked + .cst-box::after { content: ''; position: absolute; left: 7px; top: 3px; width: 5px; height: 10px; border: solid var(--bg, #0b0b0c); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.cst-pick input:focus-visible + .cst-box { outline: 2px solid var(--text); outline-offset: 2px; }
+.cst-pick-n { font-size: 15px; }
+.cst-steps { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; }
+.cst-step { position: relative; display: flex; align-items: baseline; gap: 10px; padding: 7px 0 7px 2px; color: var(--text-2); font-size: 14.5px; }
+.cst-step-m { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--text-3); transform: translateY(1px); }
+.cst-step.is-done { color: var(--text); }
+.cst-step.is-done .cst-step-m { background: var(--ok, #35c47a); border-color: var(--ok, #35c47a); }
+.cst-step-t { flex: 1 1 auto; }
+.cst-step-d { color: var(--text-3); font-size: 13px; font-family: var(--font-num); }
+.cst-lifter { max-height: 90vh; overflow: auto; }
+.cst-plist { display: flex; flex-direction: column; gap: 10px; }
+.cst-pday { padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); }
+.cst-pday-n { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+.cst-pex { display: flex; flex-wrap: wrap; gap: 0 10px; padding: 3px 0; font-size: 14px; }
+.cst-pex-n { color: var(--text); font-weight: 600; }
+.cst-pex-s { color: var(--text-2); font-family: var(--font-num); overflow-wrap: anywhere; }
+.cst-fc { padding: 12px; border-radius: 12px; border: 1px solid var(--line); margin-bottom: 10px; }
+.cst-fc-t { font-weight: 700; font-size: 14.5px; }
+.cst-fc-note { margin: 6px 0 0; color: var(--text-2); font-size: 14px; overflow-wrap: anywhere; }
+.cst-fc-reply { margin: 8px 0 0; color: var(--text); font-size: 14px; overflow-wrap: anywhere; }
+.cst-ta { display: block; width: 100%; margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-2, var(--line)); background: var(--bg-2, transparent);
+  color: var(--text); font: inherit; font-size: 16px; resize: vertical; box-sizing: border-box; }
+.cst-reply { margin-top: 8px; min-height: 44px; }
+.cst-thread { display: flex; flex-direction: column; border-radius: 12px; border: 1px solid var(--line); overflow: hidden; }
+.cst-thread > .msg-thread { height: auto; min-height: 0; max-height: none; }
+.cst-thread .msg-list { max-height: 46vh; min-height: 160px; overflow-y: auto; }
+.cst-lcard { margin: 14px 0 6px; padding: 14px; border-radius: 14px; border: 1px solid var(--line-2, var(--line)); background: var(--bg-1, transparent); }
+.cst-lcard-t { display: flex; align-items: center; flex-wrap: wrap; font-weight: 700; font-size: 16px; color: var(--text); }
+.cst-lcard-s { margin: 6px 0 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+.cst-coaches { margin-bottom: 6px; }
+.cst-lead { max-width: 64ch; }
+.cst-desk .cst-row { padding-left: 4px; padding-right: 4px; }
+/* The writer of a team message (an assistant coach, or the head seen by an assistant). */
+.msg-from { margin: 0 0 3px; font-size: 12px; font-weight: 700; opacity: 0.8; }
+@media (prefers-reduced-motion: no-preference) {
+  .cst-slot > *, .cst-lifter-slot > * { animation: cst-in 220ms cubic-bezier(.2, .7, .2, 1) both; }
+  @keyframes cst-in { from { opacity: 0.45; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+}
+/* An assistant's week: step between weeks, edit the sets not yet lifted. */
+.cst-prog-h { display: flex; align-items: baseline; gap: 8px; }
+.cst-wnav { display: flex; justify-content: space-between; margin: -4px 0 4px; }
+.cst-wnav .cst-link[hidden] { display: inline-flex; visibility: hidden; }
+.cst-esets { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; margin: 6px 0 4px; }
+.cst-eset { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cst-eset-n { flex: none; width: 18px; color: var(--text-3); font: 600 13px/1 var(--font-num); }
+.cst-eset-done { color: var(--text-3); font-size: 13.5px; }
+.cst-ef { display: inline-flex; align-items: center; gap: 4px; }
+.cst-sheet .cst-ef input { width: 64px; min-height: 40px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line-2, var(--line)); background: var(--bg-2, transparent);
+  color: var(--text); font: 600 16px/1 var(--font-num); text-align: right; }
+.cst-ef-u { color: var(--text-3); font-size: 12.5px; }
+.cst-ef-u, .cst-field-l { text-transform: none; letter-spacing: 0; }

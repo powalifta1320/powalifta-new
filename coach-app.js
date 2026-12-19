@@ -1451,6 +1451,7 @@
     wrap._X = X;
     paintRows(wrap);
     if (window.PowaRetention) PowaRetention.mount(wrap);   // Archived, and the over-plan line (retention.js)
+    if (window.PowaStaff) PowaStaff.mount(wrap);   // BETA: Helping (teams you assist) and waiting hand-overs (coach-staff.js)
     wireHub(wrap);
     try { if (/#lifter=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
     return true;
