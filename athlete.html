@@ -1867,7 +1867,7 @@ function renderTodayHeader(cur, date, titleOverride) {
   eb.textContent = wo ? when + ' · Week ' + wo.n + ' of ' + wo.of : when;
   eb.classList.toggle('is-past', !isToday);
   paintTrainSync();
-  tt.textContent = titleOverride || (cur && cur.day && cur.day.name) || 'Train';
+  tt.textContent = titleOverride || (cur && cur.day && cur.day.name) || 'Today';
   // WIDE-L23: the chevron rides with the last word (no wrap between them), so a two-line title never leaves it alone.
   {
     const words = tt.textContent, at = words.lastIndexOf(' ');
@@ -5125,7 +5125,7 @@ function renderToday() {
   if (_sBar) _sBar.style.display = !prog || _soloStart ? 'none' : '';
   if (!prog || _soloStart) {
     if (user.coachId) {
-      renderTodayHeader(null, date, 'Train');
+      renderTodayHeader(null, date, 'Today');
       _ciAlone();
       // WIDE-L03: the first week is not lost waiting: log what you train, the coach's program replaces nothing logged.
       area.appendChild(uiEmpty({
@@ -8102,7 +8102,7 @@ function renderAthleteYou() {
         { label: 'Rest and sets', value: restSettingsSummary(), onClick: (row, v) => openRestSettings(() => { v.textContent = restSettingsSummary(); }) },
         // My programs: what you own, in the app too (owning and using only: no price, no buy, no link to buy; Apple
         // 3.1.1). Browsing and buying stay web only for now (TLX-05). Shown in the app once you own something.
-        (inShell && !(Store.get().myPurchases || []).length && !_appleShopOn()) ? null : { label: 'My programs', value: ownedCountValue(), onClick: go('library') },
+        (inShell && !(Store.get().myPurchases || []).length && !_appleShopOn()) ? null : { label: 'My programs', value: ownedCountValue(), tint: 'iris', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2.5z"/><path d="M8 7h7"/></svg>', onClick: go('library') },
         // In the app only when programs are sold there with Apple in-app purchase (apple-programs.js).
         _noShopHere() ? null : { label: 'Browse programs', onClick: go('marketplace') }
       ] },
