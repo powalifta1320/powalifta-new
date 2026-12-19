@@ -445,6 +445,19 @@ body.site .lb-medal-1, body.site .lb-medal-2, body.site .lb-medal-3 { background
 body.site .lb-medal-1 .lb-rank { color: var(--gold); }
 body.site .lb-me { box-shadow: var(--card-sh), inset 0 0 0 1.5px var(--text); }
 body.site .lb-you { background: var(--text); color: var(--bg); }
+/* 19 Dec: the row's marks were 9 px (M / F, MEET, YOU), too small to read and in daylight pale pink and blue on white.
+   11 px, and daylight shades with contrast. The card's Start free a real 44 px button (it was the 36 px small one, the
+   only small crimson on the website). */
+body.site :is(.lb-sex, .lb-meet, .lb-you) { font-size: 11px; padding: 3px 6px; }
+body.site .lb-cta-card .btn { height: 44px; padding: 0 20px; font-size: 15px; }
+html[data-theme="light"] body.site .lb-sex-male { color: #1d64b0; background: rgba(29, 100, 176, 0.1); }
+html[data-theme="light"] body.site .lb-sex-female { color: #b0285f; background: rgba(176, 40, 95, 0.09); }
+html[data-theme="light"] body.site .lb-meet { color: #7a5600; background: rgba(138, 99, 0, 0.1); }
+@media (prefers-color-scheme: light) {
+  html:not(.native) body.site .lb-sex-male { color: #1d64b0; background: rgba(29, 100, 176, 0.1); }
+  html:not(.native) body.site .lb-sex-female { color: #b0285f; background: rgba(176, 40, 95, 0.09); }
+  html:not(.native) body.site .lb-meet { color: #7a5600; background: rgba(138, 99, 0, 0.1); }
+}
 body.site .lb-empty { padding: 32px 20px; border: 0; border-radius: 14px; background: var(--card); box-shadow: var(--card-sh); color: var(--text-2); font-size: 16px; text-align: left; }
 
 /* =====================================================================

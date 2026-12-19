@@ -797,6 +797,12 @@ html.m .hphone { animation: easeUp 1200ms var(--ease-enter) 320ms both; }
   .band-k em { flex-basis: 100%; }   /* two plans a row: Your branding on its own line in both, so their prices sit level */
   /* The plans' words beside the branded phone, as in Answers (alone under the words it sat at the left edge, with an
      empty half-screen beside it). */
+  /* The roster calculator: three columns crammed the slider to 90 px and broke "What you charge a lifter a month" and
+     its answer into a narrow column. The slider and the plan it lands on share a row; the fee and its share under them. */
+  .scale-cap.rc { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rc-fee { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--s3); }
+  .rc-fee .rc-k { grid-column: 1 / -1; }
+  .rc-fee .rc-share { margin-top: 6px; min-height: 0; }
   .plans-top { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s6); align-items: start; }
   .plans-top .plans-head { grid-column: 1; grid-row: 1; }
   .brand-ph { grid-column: 2; grid-row: 1; justify-self: end; margin-top: 0; --pw: min(240px, 28vw); }

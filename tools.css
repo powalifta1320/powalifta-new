@@ -22,15 +22,20 @@ body.site .tl-in fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 body.site .tl-in legend { padding: 0; }
 body.site .tl-in [hidden] { display: none !important; }
 
-/* The segmented choice: radios you can reach with the keyboard, drawn as one pill row, 44 px tall. */
-body.site .tl-seg { display: flex; flex-wrap: wrap; gap: 8px; }
+/* The segmented choice: radios you can reach with the keyboard, drawn as one track with a raised pill on the pick, 44 px
+   tall: the same control as the leaderboard's All / Men / Women and kg | lbs, the homepage calculator's and Sign up's
+   (19 Dec: here it was separate grey pills with a white blob on the pick, a third look for the same choice). */
+body.site .tl-seg { display: flex; gap: 0; padding: 3px; border-radius: 999px; background: var(--bg-2); }
 body.site .tl-seg label { position: relative; flex: 1 1 0; min-width: 0; margin: 0; cursor: pointer; }
 body.site .tl-seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-body.site .tl-seg span { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border-radius: 999px; background: var(--fill-2); color: var(--text-2); text-align: center;
-  font: 600 15px/1.2 var(--font-body); letter-spacing: -0.005em; transition: background-color var(--t-state) ease, color var(--t-state) ease; -webkit-tap-highlight-color: transparent; }
-body.site .tl-seg input:checked + span { background: var(--text); color: var(--bg); }
+body.site .tl-seg span { display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border-radius: 999px; background: transparent; color: var(--text-2); text-align: center;
+  font: 650 15px/1.2 var(--font-body); letter-spacing: -0.005em; transition: background-color var(--t-state) ease, color var(--t-state) ease; -webkit-tap-highlight-color: transparent; }
+body.site .tl-seg input:checked + span { background: var(--bg-3); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }
+html[data-theme="light"] body.site .tl-seg input:checked + span { background: #fff; box-shadow: 0 1px 2px rgba(15, 15, 25, 0.16); }
+@media (prefers-color-scheme: light) { html:not(.native) body.site .tl-seg input:checked + span { background: #fff; box-shadow: 0 1px 2px rgba(15, 15, 25, 0.16); } }
+@media (max-width: 400px) { body.site .tl-seg span { padding: 0 8px; } }   /* Conservative | Standard | Aggressive on a 360 px phone */
 body.site .tl-seg input:focus-visible + span { outline: 2px solid var(--text); outline-offset: 2px; }
-@media (hover: hover) and (pointer: fine) { body.site .tl-seg input:not(:checked):hover + span { background: var(--fill-3); color: var(--text); } }
+@media (hover: hover) and (pointer: fine) { body.site .tl-seg input:not(:checked):hover + span { color: var(--text); } }
 
 body.site .tl-check { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; font: 600 15px/1.3 var(--font-body); color: var(--text); cursor: pointer; }
 body.site .tl-check input { flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--text); cursor: pointer; }
@@ -96,8 +101,9 @@ body.site .tl-cta + .tl-more { margin-top: clamp(40px, 5vw, 64px); }
 /* The index: the guides' list, with a kicker */
 body.site .tl-index-h { margin: clamp(48px, 5vw, 72px) 0 0; font-size: 20px; letter-spacing: -0.01em; }
 body.site .tl-index-h:first-of-type { margin-top: 0; }
-body.site .guide-hub-card h3 { grid-column: 1; margin: 0; font-size: clamp(24px, 0.95rem + 0.85vw, 28px); line-height: 1.12; letter-spacing: -0.024em; text-transform: none; font-stretch: 100%; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; text-decoration-color: color-mix(in srgb, currentColor 30%, transparent); }
-@media (hover: hover) and (pointer: fine) { body.site .guide-hub-card:hover h3 { text-decoration-color: currentColor; } }
+body.site .guide-hub-card h3 { grid-column: 1; margin: 0; font-size: clamp(24px, 0.95rem + 0.85vw, 28px); line-height: 1.12; letter-spacing: -0.024em; text-transform: none; font-stretch: 100%; text-decoration: none; }
+/* As the guides' hub (pages.css): the row is the link, its Open / Read arrow says so, the title underlines under the pointer. */
+@media (hover: hover) and (pointer: fine) { body.site .guide-hub-card:hover h3 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; } }
 body.site .tl-in [data-mode="lifts"] { display: flex; flex-direction: column; gap: 16px; }
 body.site .tl-table :is(th, td) { background: none; text-transform: none; letter-spacing: 0; }
 body.site .tl-table tbody th { font-size: 15px; color: var(--text); }
