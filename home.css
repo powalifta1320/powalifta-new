@@ -795,7 +795,17 @@ html.m .hphone { animation: easeUp 1200ms var(--ease-enter) 320ms both; }
   .f { width: 30px; font-size: 10.5px; }
   .band-k { margin-top: 0; }
   .band-k em { flex-basis: 100%; }   /* two plans a row: Your branding on its own line in both, so their prices sit level */
-  .brand-ph { grid-column: 1; justify-self: start; margin-top: 8px; }
+  /* The plans' words beside the branded phone, as in Answers (alone under the words it sat at the left edge, with an
+     empty half-screen beside it). */
+  /* The roster calculator: three columns crammed the slider to 90 px and broke "What you charge a lifter a month" and
+     its answer into a narrow column. The slider and the plan it lands on share a row; the fee and its share under them. */
+  .scale-cap.rc { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .rc-fee { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--s3); }
+  .rc-fee .rc-k { grid-column: 1 / -1; }
+  .rc-fee .rc-share { margin-top: 6px; min-height: 0; }
+  .plans-top { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s6); align-items: start; }
+  .plans-top .plans-head { grid-column: 1; grid-row: 1; }
+  .brand-ph { grid-column: 2; grid-row: 1; justify-self: end; margin-top: 0; --pw: min(240px, 28vw); }
   .qs-cols { grid-template-columns: minmax(0, 1fr); }
   .qs:first-child .q:last-child { border-bottom: 0; }
 }
@@ -945,15 +955,33 @@ body.home .modal .btn-primary::after { display: none; }
 body.home .modal .btn-primary:disabled { background: rgba(255, 255, 255, 0.08); color: var(--text-3); box-shadow: none; filter: none; opacity: 1; cursor: default; }
 @media (prefers-color-scheme: light) { html:not(.native) body.home .modal .btn-primary:disabled { background: rgba(15, 15, 25, 0.06); } }
 body.home .modal a { color: var(--text); }   /* links in ink, as on every public page */
-
-/* The footer under the last call: the shared bar's footer, a little tighter here (and its three columns side by side on a
-   phone). */
-body.home .foot { padding: 48px 0 32px; }
-@media (max-width: 759px) {
-  body.home .foot-in { row-gap: 26px; }
-  body.home .foot-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 14px; row-gap: 22px; }
-  body.home .foot .foot-cols a { font-size: 14px; }
+/* 19 Dec, one look for the same things across the website: the windows' field labels in sentence case, as the coach
+   page's form and every inside page write them (the app's tracked capitals were the only caps on the site); a field
+   in focus takes the site's ink ring, not a red one that read as an error; and Weights in kg | lbs picks the way the
+   calculator's kg | lbs and the leaderboard's controls pick (a raised graphite pill), not a white blob beside tiles that
+   pick with a ring. */
+body.home .modal label:not(.age-check), body.home .modal .unit-pick-label { font-size: 14px; font-weight: 650; text-transform: none; letter-spacing: 0; color: var(--text-2); }
+body.home .modal :is(input[type=text], input[type=email], input[type=password], input[type=number], select, textarea):focus { border-color: var(--text); box-shadow: 0 0 0 1px var(--text); }
+/* and the windows' buttons and fields round as the website's do: the crimson action a pill like Continue with Apple
+   right above it (it was a 8 px box under two pills), the fields 12 px like the tiles and the coach page's fields. */
+body.home .modal .btn:not(.modal-close) { border-radius: 999px; }
+body.home .modal :is(input[type=text], input[type=email], input[type=password], input[type=number], select, textarea) { border-radius: 12px; }
+/* Close: round like the site's other small buttons, 44 px to a thumb (it was a 32 px square), and it stays at the top
+   corner while the long Sign up window scrolls under it (it used to scroll away with the title on a small phone). */
+body.home .modal .modal-close { position: sticky; top: 0; z-index: 3; float: right; width: 40px; height: 40px; margin: -10px -10px 0 12px; border: 0; border-radius: 50%; background: var(--bg-2); box-shadow: inset 0 0 0 1px var(--line); color: var(--text-2); }
+body.home .modal .modal-close::after { content: ''; position: absolute; inset: -2px; border-radius: 50%; }
+@media (hover: hover) { body.home .modal .modal-close:hover { color: var(--text); background: var(--bg-3); border-color: transparent; } }
+body.home .modal .modal-close:active { transform: scale(0.95); }
+body.home .modal .auth-seg-unit { background: #111113; border: 0; box-shadow: inset 0 0 0 1px var(--line); }
+body.home .modal .auth-seg-unit button { border: 0; color: var(--text-2); font-weight: 650; }
+body.home .modal .auth-seg-unit button.on { background: #2c2c31; color: var(--text); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.4); }
+@media (prefers-color-scheme: light) {
+  html:not(.native) body.home .modal .auth-seg-unit { background: rgba(118, 118, 128, 0.12); box-shadow: none; }
+  html:not(.native) body.home .modal .auth-seg-unit button.on { background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 1px rgba(0, 0, 0, 0.04); }
 }
+
+/* The footer under the last call is site.css's, exactly as on every other page (19 Dec: it was tighter here, with three
+   cramped columns of 14 px links on a phone where "Bring your history in" broke onto two lines; the inside pages had two). */
 
 /* #pricing and #marketplace-teaser keep their ids (the iPhone app hides them by id); the app's styles.css still dresses
    both for its old landing page: not here. */
