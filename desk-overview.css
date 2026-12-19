@@ -52,7 +52,10 @@ html.desk .ov .ov-tabs { flex: none; display: flex; gap: 4px; padding: 0; border
 html.desk .ov .ov-tabs .cl-tab { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 8px; border: 0; border-radius: 0; background: none; box-shadow: none;
   font: 500 var(--type-body, 15px)/1 var(--font-body); color: var(--text-3); cursor: pointer; }
 html.desk .ov .ov-tabs .cl-tab em { font-style: normal; font-size: var(--type-label, 13px); font-weight: 600; font-variant-numeric: tabular-nums; color: inherit; background: none; padding: 0; }
-html.desk .ov .ov-tabs .cl-tab.on { color: var(--text); background: none; border: 0; outline: 0; box-shadow: inset 0 -2px 0 currentColor; }
+/* One look for every tab, All and the kinds alike (owner, 19 Dec: All was underlined, the kinds boxed). The kind rule
+   in coach-ui.css (.cl-yl .cl-tab.on[data-tab]:not([data-tab=""])) out-ranks a plain .on, so this names it too. */
+html.desk .ov .ov-tabs .cl-tab.on, html.desk .ov .ov-tabs .cl-tab.on[data-tab], html.desk .ov .cl-yl .ov-tabs .cl-tab.on[data-tab]:not([data-tab=""]) { color: var(--text); background: none; border: 0; outline: 0; box-shadow: inset 0 -2px 0 currentColor; }
+html.desk .ov .ov-tabs .cl-tab.on[data-tab] em, html.desk .ov .cl-yl .ov-tabs .cl-tab.on[data-tab]:not([data-tab=""]) em { color: inherit; }
 @media (hover: hover) and (pointer: fine) { html.desk .ov .ov-tabs .cl-tab:not(.on):hover { color: var(--text-2); } }
 html.desk .ov .ov-tabs .cl-tab:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 2px; border-radius: 6px; }
 
