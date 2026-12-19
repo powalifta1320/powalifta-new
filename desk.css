@@ -3148,8 +3148,15 @@ html.desk :is(.dp-tab.on, .dp-wk.is-sel) { background: var(--dh-fill); box-shado
 html.desk .dp-tab.on .dp-tab-n { color: var(--dh-ink); }
 html.desk .dp-wk.is-now .dp-wk-m { color: var(--dh-ink); font-weight: var(--fw-3); }
 html.desk #messagesArea .dk-msg-row.is-sel { background: var(--dh-wash); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dh) 30%, transparent); }
-html.desk #messagesArea .dk-tab.on { background: var(--dh-fill); }
-html.desk #messagesArea .dk-tab.on .dk-tab-n { color: var(--dh-ink); }
+/* Messages' All / Needs reply / Unread pick the way every tab row on the desk picks: ink and a 2px rule, never a box. */
+html.desk #messagesArea .dk-msg-tabs { gap: 4px; margin-left: -8px; }
+html.desk #messagesArea .dk-msg-tabs .dk-tab { position: relative; height: 32px; padding: 0 8px; border-radius: 0; background: none; color: var(--text-2); }
+html.desk #messagesArea .dk-msg-tabs .dk-tab .dk-tab-n { color: var(--text-3); }
+html.desk #messagesArea .dk-msg-tabs .dk-tab.on { background: none; color: var(--text); font-weight: var(--fw-3); }
+html.desk #messagesArea .dk-msg-tabs .dk-tab.on .dk-tab-n { color: inherit; }
+html.desk #messagesArea .dk-msg-tabs .dk-tab.on::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; border-radius: 1px; background: currentColor; }
+html.desk #messagesArea .dk-msg-tabs .dk-tab:focus-visible { border-radius: 6px; }
+@media (hover: hover) and (pointer: fine) { html.desk #messagesArea .dk-msg-tabs .dk-tab:not(.on):hover { background: none; color: var(--text); } }
 html.desk .cb-desk .cb-seg .dk-seg-btn.on { background: var(--dh-fill); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dh) 40%, transparent); }
 
 /* 3. a main lift wears its colour where it's named: its name in Programs and Teams (accessories stay ink); Teams' load

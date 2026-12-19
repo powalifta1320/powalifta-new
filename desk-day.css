@@ -273,9 +273,16 @@ html.desk .dd-pr.is-open .dd-pr-s { font-weight: 600; color: var(--text); }
 
 /* Notes and history: the chips, a private note's box, one timeline */
 html.desk .dd-tlc { gap: 14px; }
-html.desk .dd-chips { margin: -6px -6px 0; }
-html.desk .dd-chips .cl-tab.on { background: var(--dh-fill, var(--dk-fill)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dh-light) 40%, transparent); }
-html.desk .dd-chips .cl-tab.on em { color: var(--dh-ink, var(--text-3)); }
+/* The chips pick the way every tab row on the desk picks (Overview's Needs you, a lifter's tabs, Programs, Clients):
+   the words in ink with a 2px rule under them, never a box. The first one's words sit on the section's left edge. */
+html.desk .cl-tabs.dd-chips { margin: -6px 0 0 -8px; gap: 4px; }
+html.desk .cl-tabs.dd-chips .cl-tab { position: relative; height: 32px; padding: 0 8px; border-radius: 0; background: none; box-shadow: none; color: var(--text-2); }
+html.desk .cl-tabs.dd-chips .cl-tab em { color: var(--text-3); }
+html.desk .cl-tabs.dd-chips .cl-tab.on { background: none; box-shadow: none; color: var(--text); font-weight: 600; }
+html.desk .cl-tabs.dd-chips .cl-tab.on em { color: inherit; }
+html.desk .cl-tabs.dd-chips .cl-tab.on::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; border-radius: 1px; background: currentColor; }
+html.desk .cl-tabs.dd-chips .cl-tab:focus-visible { border-radius: 6px; }
+@media (hover: hover) and (pointer: fine) { html.desk .cl-tabs.dd-chips .cl-tab:not(.on):hover { background: none; color: var(--text); } }
 html.desk .dd-add { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 48px; padding: 6px 6px 6px 14px; border-radius: var(--r-2, 10px); background: var(--dk-fill); box-shadow: inset 0 0 0 1px transparent;
   transition: box-shadow 150ms var(--cl-ease), background-color 150ms var(--cl-ease); }
 html.desk .dd-add:focus-within { background: var(--dk-card); box-shadow: inset 0 0 0 1px var(--line-2), 0 0 0 3px color-mix(in srgb, var(--text) 8%, transparent); }
