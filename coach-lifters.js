@@ -2077,7 +2077,7 @@
         return bandTile({ k: 'prs', title: 'PRs', win: month, go: 'data-golist="wins"', num: String(P.n), unit: P.n === 1 ? 'PR' : 'PRs', sub: 'By ' + plural(P.lifters, 'lifter') + ', one a lift a day',
           pic: bandBar(LIFTS.map(function (k) { return { k: k, n: P.by[k], word: k }; })),
           // a long first name gives way, never the lift (desk audit #11): "Latest: Aleksan…, squat 177.5 × 5"
-          foot: '<span class="ov-keep-f"><span class="ov-bt-lab">Latest:</span><button type="button" class="ov-nb" data-dd-open="' + esc(L.r.athlete.id) + '" title="' + esc(L.r.athlete.name) + '">' + esc(first(L.r.athlete.name)) + '</button><span class="ov-keep">, <span data-lift="' + L.lift + '">' + esc(LIFT[L.lift].toLowerCase()) + '</span> ' + esc(wt(L.weight) + (L.reps ? ' × ' + L.reps : '')) + '</span></span>',
+          foot: '<span class="ov-keep-f"><span class="ov-bt-lab">Latest:</span><button type="button" class="ov-nb' + (first(L.r.athlete.name).length <= 4 ? ' is-short' : '') + '" data-dd-open="' + esc(L.r.athlete.id) + '" title="' + esc(L.r.athlete.name) + '">' + esc(first(L.r.athlete.name)) + '</button><span class="ov-keep">, <span data-lift="' + L.lift + '">' + esc(LIFT[L.lift].toLowerCase()) + '</span> ' + esc(wt(L.weight) + (L.reps ? ' × ' + L.reps : '')) + '</span></span>',
           aria: P.n + ' PRs this month by ' + plural(P.lifters, 'lifter') + ': squat ' + P.by.squat + ', bench ' + P.by.bench + ', deadlift ' + P.by.deadlift + '. Latest: ' + L.r.athlete.name + ', ' + LIFT[L.lift] + ' ' + wt(L.weight) + ' ' + unit() + '. Show the wins on Lifters' });
       } },
     { id: 'stalled', group: 'Strength', title: 'Stalled', what: 'Whose total e1RM hasn’t risen in 4 weeks or more',

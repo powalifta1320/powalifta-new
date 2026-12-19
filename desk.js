@@ -187,7 +187,7 @@ function dkBlockText(st) { return deskBlockLabel(st.program, st.week); }
 // Text with its numbers in ink weight: "Pain · Low back · Deadlift · 6/10 · meet in 9d".
 function dkRich(text) {
   var span = el('span', { class: 'dk-rich' });
-  String(text || '').split(/((?:[+−-]?\d[\d.,]*(?:\/\d+)?(?:\s?(?:kg|lb|d|h|wk))?)|(?:@\d+(?:\.\d)?))/).forEach(function (p, i) {
+  String(text || '').split(/((?:[+−-]?\d[\d.,]*(?:\/\d+)?(?:\s?(?:kg|lb|d|h|wk)(?![a-z]))?)|(?:@\d+(?:\.\d)?))/).forEach(function (p, i) {
     if (!p) return;
     span.appendChild(i % 2 ? el('b', {}, p) : document.createTextNode(p));
   });
@@ -1884,7 +1884,9 @@ function deskRenderRoster(area) {
     : [['board', 'Board', DK_IC.board, 'Everyone live: this week, readiness, RPE, e1RM, the meet'], ['list', 'List', DK_IC.list, 'One lifter at a time, their week beside the list']];
   modes.concat(typeof dsPaintCalendar === 'function' ? [['calendar', 'Calendar', DS_IC.cal, 'The season: every block and meet, 16 weeks at a time']] : []).forEach(function (x) {
     var on = mode === x[0];
-    var b = el('button', { type: 'button', class: 'dk-seg-btn' + (on ? ' on' : ''), role: 'radio', 'aria-checked': String(on), 'data-rmode': x[0], html: x[2] });
+    // Words only beside Lifters' own List · Table · Calendar (coach-lifters.js draws its switch without icons): the same
+    // switch must not grow icons the moment Calendar is picked.
+    var b = el('button', { type: 'button', class: 'dk-seg-btn' + (on ? ' on' : ''), role: 'radio', 'aria-checked': String(on), 'data-rmode': x[0], html: lfOwn ? '' : x[2] });
     b.appendChild(el('span', {}, x[1]));
     dkTip(b, x[3], 'V');
     b.addEventListener('click', function () {
