@@ -1607,9 +1607,12 @@
     var lanes = lanesOf(open), sub = '';
     if (open.length) {
       var more = [['quiet', 'gone quiet'], ['meet', 'peaking'], ['plan', 'on plan']].filter(function (x) { return lanes[x[0]]; }).map(function (x) { return lanes[x[0]] + ' ' + x[1]; });
-      sub = lanes.need ? plural(lanes.need, 'lifter') + (more.length ? ' + ' + more.join(', ') : '') + ', most urgent first' : more.join(', ');
-    } else if (M.done) sub = M.done + ' done this week';
-    return '<div class="cl-sh ov-sh"><h2 id="ovNeedH">Needs you</h2>' + (sub ? '<span>' + esc(sub) + '</span>' : '') + (open.length || doneList.length ? tabs : '') + '</div>' +
+      sub = lanes.need ? plural(lanes.need, 'lifter') + (more.length ? ' + ' + more.join(', ') : '') : more.join(', ');
+      // ", most urgent first" is the part that steps aside on a narrower laptop (desk-overview.css), never the counts.
+      if (lanes.need) sub = esc(sub) + '<span class="ov-sh-tail">, most urgent first</span>';
+      else sub = esc(sub);
+    } else if (M.done) sub = esc(M.done + ' done this week');
+    return '<div class="cl-sh ov-sh"><h2 id="ovNeedH">Needs you</h2>' + (sub ? '<span>' + sub + '</span>' : '') + (open.length || doneList.length ? tabs : '') + '</div>' +
       (rows ? '<div class="ov-list" role="list" aria-labelledby="ovNeedH">' + rows + '</div>'
         : '<p class="ov-calm"><b>' + (tab ? 'Nothing of this kind.' : 'Nobody needs you right now.') + '</b> ' + (tab ? 'The rest are under All.' : 'Everyone is on plan. The week is below.') + '</p>') +
       (more > 0 ? '<button type="button" class="dk-btn ov-more" data-ylmore>Show all ' + list.length + '</button>' : '');
@@ -1816,8 +1819,14 @@
   function bandNames(list, max) {
     max = max || 2;
     var shown = list.slice(0, list.length === max + 1 ? max + 1 : max);
-    return shown.map(function (x) { var a = (x.r || x).athlete; return '<button type="button" class="ov-nb" data-dd-open="' + esc(a.id) + '" title="' + esc(a.name) + '">' + esc(first(a.name)) + '</button>'; }).join('<span class="ov-sep">, </span>') +
-      (list.length > shown.length ? '<span class="ov-plus"> +' + (list.length - shown.length) + ' more</span>' : '');
+    var nb = function (x) { var a = (x.r || x).athlete; return '<button type="button" class="ov-nb" data-dd-open="' + esc(a.id) + '" title="' + esc(a.name) + '">' + esc(first(a.name)) + '</button>'; };
+    var names = shown.map(nb).join('<span class="ov-sep">, </span>');
+    if (list.length <= shown.length) return names;
+    // With a "+n more" the count never gives way (a narrow tile read "Jonah, Tomas +4 m…"): a narrow tile shows one name
+    // and a bigger count instead (desk-overview.css, a container query on the tile's foot).
+    var long = '<span class="ov-nms">' + names + '</span><span class="ov-plus"> +' + (list.length - shown.length) + ' more</span>';
+    if (shown.length < 2) return long;
+    return '<span class="ov-nmv is-long">' + long + '</span><span class="ov-nmv is-short"><span class="ov-nms">' + nb(shown[0]) + '</span><span class="ov-plus"> +' + (list.length - 1) + ' more</span></span>';
   }
   // A tile. o: { k, title, win, go (attributes), num, unit, sub, pic, foot (HTML), act (HTML), aria, none: [head, sub] }
   function bandTile(o) {
