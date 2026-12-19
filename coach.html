@@ -512,8 +512,8 @@ function _coachReady() {
       const prev = document.querySelector('.sidebar-tab.active');
       if (btn.dataset.parent && prev && prev !== btn && !prev.dataset.parent) btn.dataset.parent = prev.dataset.tab;
       // The phone's push and pop (coach-ui.css): into a sub-screen the page comes from the right, back
-      // to its parent from the left; a tab switch keeps the quiet settle.
-      if (!_desk()) document.body.dataset.nav = !prev || prev === btn ? '' : (btn.dataset.parent && btn.dataset.parent === prev.dataset.tab) ? 'push' : (prev.dataset.parent && prev.dataset.parent === btn.dataset.tab) ? 'pop' : '';
+      // to its parent from the left; a tab switch settles in place ('tab': a fade and a 6 px rise, dash-fx.css).
+      if (!_desk()) document.body.dataset.nav = !prev || prev === btn ? '' : (btn.dataset.parent && btn.dataset.parent === prev.dataset.tab) ? 'push' : (prev.dataset.parent && prev.dataset.parent === btn.dataset.tab) ? 'pop' : 'tab';
 
       document.querySelectorAll('.sidebar-tab').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');

@@ -735,6 +735,10 @@ bootstrap('athlete', () => {
       // In the phone app each of the five keeps where you were in it (iOS tab bars do): leaving a tab
       // remembers its scroll, coming back restores it; tapping the tab you are on goes to its top.
       if (prev && prev !== btn && !prev.dataset.parent) _tabScroll[prev.dataset.tab] = window.scrollY;
+      // The phone's motion, as the coach app's (dash-fx.css): into a sub-screen the page comes from the right, back
+      // to its parent from the left, a tab switch settles in place. Reset first so a quick second switch restarts it.
+      document.body.dataset.nav = '';
+      if (prev && prev !== btn) { void document.body.offsetWidth; document.body.dataset.nav = (btn.dataset.parent && btn.dataset.parent === prev.dataset.tab) ? 'push' : (prev.dataset.parent && prev.dataset.parent === btn.dataset.tab) ? 'pop' : 'tab'; }
       _allTabs().forEach(b => {
         const on = b === btn;
         b.classList.toggle('active', on);
