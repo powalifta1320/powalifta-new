@@ -385,3 +385,11 @@ body.powa-app .at-tbl :is(th, td) { letter-spacing: 0 !important; text-transform
 html.native body.powa-app .at-gowrap { position: static; margin: 20px 0 0; padding: 0; background: none; }
 @media (max-width: 900px) { html:not(.native) body.powa-app .at-gowrap { position: static; margin: 20px 0 0; padding: 0; background: none; } }
 .at-gowrap .at-go { box-shadow: none; }
+/* 19 Dec: Program's week tabs pick the way every other tab row in the app does (Progress's Overview · Analysis, Club's
+   Feed · Board, the plate bar): a recessed track with the picked week raised, not an outlined box with a boxed week. */
+body.powa-app .ab-weeks { border: 0; border-radius: 11px; padding: 3px; gap: 2px; background: rgba(118, 118, 128, 0.2); }
+body.powa-app .ab-wk.on { background: #5a5a60; color: #fff; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.32), 0 1px 1px rgba(0, 0, 0, 0.2); }
+body.powa-app .ab-wk.on i { background: linear-gradient(90deg, rgba(255, 255, 255, 0.85) var(--p), rgba(255, 255, 255, 0.22) var(--p)); }
+html[data-theme="light"] body.powa-app .ab-weeks { background: rgba(118, 118, 128, 0.12); }
+html[data-theme="light"] body.powa-app .ab-wk.on { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 1px rgba(0, 0, 0, 0.04); }
+html[data-theme="light"] body.powa-app .ab-wk.on i { background: linear-gradient(90deg, var(--text-2) var(--p), var(--line-2) var(--p)); }
