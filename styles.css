@@ -1289,6 +1289,11 @@ body:has(.demo-banner) { padding-bottom: 96px; }
   .demo-banner-short { white-space: nowrap; }
   .demo-banner-ns { display: none; }
 }
+/* 19 Dec: at 360 px "Live demo" ran into Tour (the line was 10 px too long): a little less air between the parts. */
+@media (max-width: 380px) {
+  .demo-banner { gap: 8px; padding-left: 12px; }
+  .demo-banner .btn-sm { padding-left: 12px; padding-right: 12px; }
+}
 
 /* ============================================ SCROLL PROGRESS */
 .scroll-progress {
