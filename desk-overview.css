@@ -40,6 +40,7 @@ html.desk .ov .ov-aside { display: flex; flex-direction: column; gap: 32px; }
 html.desk .ov :is(.ov-sh, .ov-sh2) { display: flex; align-items: center; gap: 12px; min-height: 32px; margin: 0 0 12px; }
 html.desk .ov :is(.ov-sh, .ov-sh2) h2 { margin: 0; font-family: var(--font-body); font-size: var(--type-section, 20px); line-height: 24px; font-weight: 700; letter-spacing: -0.012em; color: var(--text); white-space: nowrap; }
 html.desk .ov :is(.ov-sh, .ov-sh2) > span:not(.cl-sh-end) { min-width: 0; font-size: var(--type-body, 15px); line-height: 20px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1400px) { html.desk .ov .ov-sh .ov-sh-tail { display: none; } }
 /* the one surface: a card (the app's material) */
 html.desk .ov :is(.ov-list, .ov-card) {
   margin: 0; border: 1px solid var(--dk-card-edge); border-radius: 20px; background-color: var(--dk-card); background-image: var(--dk-card-sheen); box-shadow: var(--dk-card-lit);
@@ -286,7 +287,18 @@ html.desk .ov .ov-keep-f { display: flex; align-items: baseline; min-width: 0; w
 html.desk .ov .ov-keep-f > .ov-bt-lab { flex: none; margin-right: 0.3em; }
 html.desk .ov .ov-keep-f > .ov-nb { display: block; flex: 0 1 auto; min-width: 2.5em; overflow: hidden; text-overflow: ellipsis; margin: 0; padding: 0; }
 html.desk .ov .ov-keep-f > .ov-keep { flex: none; white-space: pre; }
+/* A short first name (Leo) is narrower than the 2.5em floor: no gap before its comma. */
+html.desk .ov .ov-keep-f > .ov-nb.is-short { flex: none; min-width: 0; }
 html.desk .ov .ov-plus { color: var(--text-3); }
+/* "Behind: Jonah, Tomas +4 more": the count never truncates. A narrow tile shows one name and the bigger count. */
+html.desk .ov .ov-bt-f { container-type: inline-size; }
+html.desk .ov .ov-bt-w:has(> :is(.ov-nms, .ov-nmv)) { display: flex; align-items: baseline; }
+html.desk .ov .ov-bt-w:has(> :is(.ov-nms, .ov-nmv)) > .ov-bt-lab { flex: none; margin-right: 0.3em; }
+html.desk .ov .ov-nmv { display: flex; align-items: baseline; min-width: 0; }
+html.desk .ov .ov-nmv.is-short { display: none; }
+@container (max-width: 210px) { html.desk .ov .ov-nmv.is-long { display: none; } html.desk .ov .ov-nmv.is-short { display: flex; } }
+html.desk .ov :is(.ov-bt-w, .ov-nmv) > .ov-nms { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.desk .ov :is(.ov-bt-w, .ov-nmv) > .ov-plus { flex: none; white-space: pre; }
 html.desk .ov .ov-bt-lab { color: var(--text-3); }
 html.desk .ov .ov-bt-lab.k-pain { color: var(--ov-pain); }
 html.desk .ov .ov-bt-lab.k-low { color: var(--ov-warn); }

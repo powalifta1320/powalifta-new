@@ -597,8 +597,10 @@ html.desk #programArea .po > .pg-find + .po-g { margin-top: var(--sp-6, 24px); }
 html.desk #programArea .po-findrow { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-5); margin-top: var(--sp-3); }
 html.desk #programArea .po-findrow > .pg-find { flex: 0 1 420px; margin: 0; }
 html.desk #programArea .po-sort { display: flex; gap: var(--sp-4); flex: none; }
-html.desk #programArea .po-sort-b { height: 36px; padding: 0; border: 0; background: none; color: var(--text-3); font: 500 15px/36px var(--font-body); cursor: pointer; }
+html.desk #programArea .po-sort-b { position: relative; height: 36px; padding: 0; border: 0; background: none; color: var(--text-3); font: 500 15px/36px var(--font-body); cursor: pointer; }
+/* Picked the way every tab row on the desk is (the tabs above it, Clients, Overview): ink and a 2px rule under it. */
 html.desk #programArea .po-sort-b.on { color: var(--text); font-weight: 600; }
+html.desk #programArea .po-sort-b.on::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 1px; background: currentColor; }
 @media (hover: hover) and (pointer: fine) { html.desk #programArea .po-sort-b:not(.on):hover { color: var(--text); } }
 html.desk #programArea .po-sort-b:focus-visible { outline: 2px solid var(--dk-focus); outline-offset: 2px; border-radius: 4px; }
 html.desk #programArea .po > .po-findrow + .po-g { margin-top: var(--sp-6); }

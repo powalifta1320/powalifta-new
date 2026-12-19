@@ -498,7 +498,7 @@ html.desk[data-theme="light"].ctx-show .dk-ctx:not([hidden]) { background: #fff;
 html.desk.ctx-show:not(.ctx-card) .dk-ctx:not([hidden]) { top: 0; right: 0; bottom: 0; border-radius: 0; box-shadow: none; border-left: 1px solid var(--line); background: var(--dk-rail); }
 html.desk.ctx-show:not(.ctx-card) .dash-shell { margin-right: var(--ctx-w); }
 html.desk .dk-ctx.is-in { animation: dkCardIn 0.26s var(--dk-drawer); }
-@keyframes dkCardIn { from { opacity: 0; transform: translateX(16px); } }
+@keyframes dkCardIn { from { opacity: 0.45; transform: translateX(16px); } }   /* never from 0: a click during it lands */
 /* The card open on a laptop: the list folds to its rings, so the week keeps all four columns. */
 @media (min-width: 1200px) and (max-width: 1919px) {
   html.desk.ctx-show.ctx-card { --list-w: 76px; }
@@ -1025,7 +1025,7 @@ html.desk .md-screen .md-meet-season .dk-season-act { font-size: inherit; color:
   animation: dkPop 0.14s var(--dk-ease);
 }
 html.desk[data-theme="light"] .dk-menu { background: #fff; }
-@keyframes dkPop { from { opacity: 0; transform: scale(0.97); } }
+@keyframes dkPop { from { opacity: 0.45; transform: scale(0.97); } }   /* never from 0: a click during it lands */
 .dk-menu-item {
   display: flex; align-items: center; gap: var(--s-2); width: 100%; height: var(--ctl-h); padding: 0 var(--s-2); box-sizing: border-box;
   border: 0; border-radius: var(--r-1); background: none; cursor: pointer; text-align: left;
@@ -3054,11 +3054,24 @@ html.desk body.powa-app .ui-sheet textarea.imp-text { font-size: var(--fs-2); li
   html.desk :is(.dk-fold, .dk-link svg, .dk-bd-go, .dk-pn-act, .dk-bx-more, .dk-bx-full, .dk-bxd-more) { opacity: 1; }
   html.desk .md-screen .md-meets .md-meet-acts { opacity: 1; }
 }
-/* Motion on the desk (Emil Kowalski's rules): a coach moves between screens tens of times a day, often from
-   the keyboard, so a screen arrives with a 140 ms fade and no travel (the app's 8 px rise is for the phone). */
-html.desk .dash-main > [data-pane]:not(.hidden) { animation: dkPaneIn 140ms ease-out backwards; }
-@keyframes dkPaneIn { from { opacity: 0.6; } }
-@media (prefers-reduced-motion: reduce) { html.desk .dash-main > [data-pane]:not(.hidden) { animation: none; } }
+/* Motion on the desk (Emil Kowalski's rules; the owner, 19 Dec: "some motion when coaches switch pages").
+   A coach moves between places hundreds of times a day, so it stays small and quick: the new place (and a
+   lifter's page, and the place it goes back to) settles in over 180 ms from opacity .6 and 6 px lower, on the
+   desk's strong ease-out. Only the page moves, never the rail. It is a CSS animation on the pane that un-hides,
+   so a fast run of clicks never queues: each hidden pane drops its animation and the newest starts fresh.
+   Opacity never starts below .6, so a click during it lands. Nothing position: fixed lives in a pane, so the
+   brief transform never moves a menu or card. */
+html.desk .dash-main > [data-pane]:not(.hidden) { animation: dkPaneIn 180ms var(--dk-ease) backwards; }
+@keyframes dkPaneIn { from { opacity: 0.6; transform: translate3d(0, 6px, 0); } }
+/* The app's sheets and modals, opened on the desk, are centred dialogs: they rise 8 px and settle from .45 and
+   98% over 200 ms (the phone's slide up from the bottom edge read as a jump in the middle of a laptop screen). */
+html.desk body.powa-app .ui-sheet-veil:not(.leaving) > .ui-sheet, html.desk .dk-veil > .dk-modal, html.desk .modal-backdrop.open > .modal { animation: dkDlgIn 200ms var(--dk-ease) backwards; }
+html.desk .dk-veil { animation: dkVeilIn 160ms ease-out backwards; }
+@keyframes dkDlgIn { from { opacity: 0.45; transform: translate3d(0, 8px, 0) scale(0.98); } }
+@keyframes dkVeilIn { from { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) {
+  html.desk .dash-main > [data-pane]:not(.hidden), html.desk body.powa-app .ui-sheet-veil:not(.leaving) > .ui-sheet, html.desk .dk-veil > .dk-modal, html.desk .modal-backdrop.open > .modal, html.desk .dk-veil { animation: none; }
+}
 /* Loading: before the roster arrives the desk shows its own shape (the rail, Today's title, a card, four
    tiles) in quiet fills that breathe, instead of a black page; it goes the moment the rail is built. */
 .dk-skel { display: none; }
@@ -3148,8 +3161,15 @@ html.desk :is(.dp-tab.on, .dp-wk.is-sel) { background: var(--dh-fill); box-shado
 html.desk .dp-tab.on .dp-tab-n { color: var(--dh-ink); }
 html.desk .dp-wk.is-now .dp-wk-m { color: var(--dh-ink); font-weight: var(--fw-3); }
 html.desk #messagesArea .dk-msg-row.is-sel { background: var(--dh-wash); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dh) 30%, transparent); }
-html.desk #messagesArea .dk-tab.on { background: var(--dh-fill); }
-html.desk #messagesArea .dk-tab.on .dk-tab-n { color: var(--dh-ink); }
+/* Messages' All / Needs reply / Unread pick the way every tab row on the desk picks: ink and a 2px rule, never a box. */
+html.desk #messagesArea .dk-msg-tabs { gap: 4px; margin-left: -8px; }
+html.desk #messagesArea .dk-msg-tabs .dk-tab { position: relative; height: 32px; padding: 0 8px; border-radius: 0; background: none; color: var(--text-2); }
+html.desk #messagesArea .dk-msg-tabs .dk-tab .dk-tab-n { color: var(--text-3); }
+html.desk #messagesArea .dk-msg-tabs .dk-tab.on { background: none; color: var(--text); font-weight: var(--fw-3); }
+html.desk #messagesArea .dk-msg-tabs .dk-tab.on .dk-tab-n { color: inherit; }
+html.desk #messagesArea .dk-msg-tabs .dk-tab.on::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: 0; height: 2px; border-radius: 1px; background: currentColor; }
+html.desk #messagesArea .dk-msg-tabs .dk-tab:focus-visible { border-radius: 6px; }
+@media (hover: hover) and (pointer: fine) { html.desk #messagesArea .dk-msg-tabs .dk-tab:not(.on):hover { background: none; color: var(--text); } }
 html.desk .cb-desk .cb-seg .dk-seg-btn.on { background: var(--dh-fill); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dh) 40%, transparent); }
 
 /* 3. a main lift wears its colour where it's named: its name in Programs and Teams (accessories stay ink); Teams' load
