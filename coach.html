@@ -37,6 +37,7 @@
 <link rel="stylesheet" href="dash-fx.css">
 <link rel="stylesheet" href="ai-chat.css"><!-- AI assistant (ai-chat branch, localhost only) -->
 <link rel="stylesheet" href="retention.css"><!-- Archived lifters and the over-plan grace (retention.js) -->
+<link rel="stylesheet" href="coach-staff.css"><!-- BETA assistant coaches and hand-overs (coach-staff.js) -->
 <link rel="stylesheet" href="desk.css"><!-- the laptop coach desk: html.desk only -->
 <link rel="stylesheet" href="desk-shell.css"><!-- the desk's shell, as the website advertises it (coach-preview/desk): the sidebar that opens under the pointer, the page's window in its place's colour; html.desk only -->
 <link rel="stylesheet" href="coach-ui.css">
@@ -430,6 +431,7 @@
 <script src="clients.js"></script><!-- Clients + payments and the intake: the pure helpers (window.Clients) for the coach's clients page and a lifter's About -->
 <script src="retention.js"></script><!-- Archive a lifter (a read-only record, no seat), Archived on Lifters, invite back; 14 days of grace over the plan (PowaRetention) -->
 <script src="pay-links.js"></script><!-- Get paid (beta): the coach's own payment link, lifters' "I've paid" and the one-tap confirm (PayLinks; never inside the iPhone app) -->
+<script src="coach-staff.js"></script><!-- BETA: assistant coaches (Settings, Helping on Lifters) and hand a lifter to another coach (PowaStaff; rows 114, 115) -->
 <script src="clients-ui.js"></script><!-- Clients: the screens (ClientsUI): the Clients page, a lifter's Client + About blocks, mark paid, packages, reminders -->
 <script src="coach-widget.js"></script><!-- The coach's Home Screen widgets: Need you, Next meet, Clients, Team week (CoachWidget.build over the Store; CoachWidget.sync, native only) -->
 <script src="career.js"></script><!-- Career: a lifter's lifelong record (careerEvents), read-only from their page: a sheet on the phone, a panel on the desk -->
@@ -778,6 +780,8 @@ function renderCoachYou() {
         window.CoachYou && CoachYou.resultsRow && roster.length ? CoachYou.resultsRow() : null,
         { label: 'Templates', onClick: go('templates') },
         // D14: what a lifter keeps when they leave (row 110; not drawn before it, or while it is being read).
+        // BETA (coach-staff.js): Assistant coaches and Hand-overs, once their migrations are in (rows 114, 115).
+        ...(window.PowaStaff ? PowaStaff.youRows() : []),
         leaverReady() ? { id: 'youLeaver', label: 'When a lifter leaves', value: leaverSettingText(_leaver.keep), icon: svg('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l-5-5 5-5M5 12h11"/>'), tint: 'gray',
           onClick: (row, v) => openLeaverSheet((k) => { if (v) v.textContent = leaverSettingText(k); }) } : null,
         // D30: Show me in Find a coach (app.js openDirectorySheet; profiles.directory_listed, row 107).

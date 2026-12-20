@@ -529,7 +529,43 @@ with checks(n, migration, applied) as (values
                   and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'roster_over_since')
                   and exists (select 1 from pg_trigger where tgname = 'trg_powa_roster_on_plan')
              else false end),
-  (114, 'migration-pay-links-2026-12-19.sql  ("Get paid", beta: the coach''s own payment link and How to pay me, the lifter''s due card, I''ve paid and the coach''s one-tap confirm; after the clients file; then row 60 again)',
+  (114, 'migration-coach-staff-2026-12-19.sql  (BETA assistant coaches: coach_staff + coach_staff_lifters, written only through staff_* RPCs; additive <table>_staff_* read policies, an assistant''s message and program edit; never billing or private notes; then row 60 again)',
+        case when to_regclass('public.coach_staff') is not null and to_regclass('public.coach_staff_lifters') is not null
+             then to_regprocedure('public.powa_staff_head(uuid, boolean)') is not null
+                  and to_regprocedure('public.staff_invite(text, text, boolean, uuid[])') is not null
+                  and has_function_privilege('authenticated', 'public.staff_invite(text, text, boolean, uuid[])', 'execute')
+                  and not has_function_privilege('anon', 'public.staff_invite(text, text, boolean, uuid[])', 'execute')
+                  and to_regprocedure('public.staff_overview()') is not null
+                  and to_regprocedure('public.my_coaches()') is not null
+                  and to_regprocedure('public.staff_reply_form_check(uuid, text)') is not null
+                  and not has_function_privilege('authenticated', 'public.powa_find_coach(text)', 'execute')
+                  and not has_table_privilege('authenticated', 'public.coach_staff', 'insert')
+                  and not has_table_privilege('authenticated', 'public.coach_staff_lifters', 'insert')
+                  and exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'workout_logs' and policyname = 'workout_logs_staff_select')
+                  and exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'messages' and policyname = 'messages_staff_insert')
+                  and not exists (select 1 from pg_policies where schemaname = 'public' and tablename in ('client_billing', 'client_payments', 'coach_notes', 'intake') and policyname like '%staff%')
+                  and not has_table_privilege('authenticated', 'public.coach_staff', 'select')
+                  and exists (select 1 from pg_trigger where tgname = 'trg_powa_staff_on_coach_change')
+                  and (to_regclass('public.programs') is null or exists (select 1 from pg_trigger where tgname = 'programs_guard_staff'))
+                  and (to_regclass('public.messages') is null or exists (select 1 from pg_trigger where tgname = 'messages_guard_staff'))
+             else false end),
+  (115, 'migration-coach-handover-2026-12-19.sql  (BETA hand a lifter to another coach: coach_handovers, handover_start / accept (a free seat) / confirm (the lifter) / cancel / list; the program moves with the lifter, notes and the ledger stay; after row 114; then row 60 again)',
+        case when to_regclass('public.coach_handovers') is not null
+             then to_regprocedure('public.handover_start(uuid, text, text)') is not null
+                  and to_regprocedure('public.handover_accept(uuid)') is not null
+                  and to_regprocedure('public.handover_confirm(uuid)') is not null
+                  and to_regprocedure('public.handover_cancel(uuid)') is not null
+                  and to_regprocedure('public.handover_list()') is not null
+                  and has_function_privilege('authenticated', 'public.handover_accept(uuid)', 'execute')
+                  and not has_function_privilege('anon', 'public.handover_accept(uuid)', 'execute')
+                  and not has_function_privilege('authenticated', 'public.powa_handover_complete(uuid)', 'execute')
+                  and not has_table_privilege('authenticated', 'public.coach_handovers', 'insert')
+                  and not has_table_privilege('authenticated', 'public.coach_handovers', 'update')
+                  and exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'coach_handovers_one_waiting')
+                  and not has_table_privilege('authenticated', 'public.coach_handovers', 'select')
+                  and exists (select 1 from pg_trigger where tgname = 'trg_powa_handover_on_coach_change')
+             else false end),
+  (116, 'migration-pay-links-2026-12-19.sql  ("Get paid", beta: the coach''s own payment link and How to pay me, the lifter''s due card, I''ve paid and the coach''s one-tap confirm; after the clients file; then row 60 again)',
         case when to_regclass('public.coach_pay_links') is not null and to_regclass('public.client_payment_claims') is not null
              then exists (select 1 from pg_constraint where conname = 'coach_pay_links_url_https')
                   and exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'coach_pay_links' and policyname = 'coach_pay_links_select')

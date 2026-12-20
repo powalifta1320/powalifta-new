@@ -2836,6 +2836,7 @@
     ls.addEventListener('scroll', function () { ls.classList.toggle('is-up', ls.scrollTop > 2); }, { passive: true });
     paint(wrap.querySelector('.cl-side'));
     if (window.PowaRetention) PowaRetention.mount(wrap.querySelector('.cl-scroll'));   // Archived + over-plan (retention.js)
+    if (window.PowaStaff) PowaStaff.mount(wrap.querySelector('.cl-scroll'));   // BETA: Helping + hand-overs (coach-staff.js)
     paintPage(wrap, true);
     if (table) paintTable(wrap);
     paintPicks(wrap, { quiet: true });
@@ -2964,6 +2965,7 @@
     if (window.SwitchKit && SwitchKit.openHistoryImport) items.push({ label: 'Import their history', run: function () { SwitchKit.openHistoryImport(a.id); } });
     var rm = typeof openRemoveLifterSheet === 'function' ? openRemoveLifterSheet : typeof removeAthleteFromRoster === 'function' ? removeAthleteFromRoster : null;
     if (window.PowaRetention && PowaRetention.ready()) items.push('-', { label: 'Archive (keep their record)', run: function () { PowaRetention.archive(a.id, a.name); } });
+    if (window.PowaStaff && PowaStaff.handoversReady()) items.push({ label: 'Hand to another coach (beta)', run: function () { PowaStaff.startHandover(a.id, a.name); } });   // coach-staff.js
     if (rm) items.push('-', { label: 'Remove from roster', danger: true, run: function () { rm(a.id, a.name); } });
     dkPopMenu(anchor, items, { alignRight: true });
   }
@@ -3140,6 +3142,7 @@
     area.appendChild(wrap);
     paint(wrap);
     if (window.PowaRetention) { var rtH = wrap.querySelector('.cl-pcol'); if (rtH) PowaRetention.mount(rtH); }   // Archived + over-plan (retention.js)
+    if (window.PowaStaff) { var sfH = wrap.querySelector('.cl-pcol'); if (sfH) PowaStaff.mount(sfH); }   // BETA: Helping + hand-overs (coach-staff.js)
     // The tab's entrance (coach-ui.css, body.screen-enter): the cards and rows rise in reading order,
     // 40 ms apart, capped so the last ones don't wait.
     wrap.querySelectorAll('.cl-do > .cl-job, .cl-list > .cl-row, .cs-dueline, .cl-pweek .cl-tile').forEach(function (n, i) { n.style.setProperty('--i', String(Math.min(i, 9))); });

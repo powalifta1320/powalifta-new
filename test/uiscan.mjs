@@ -363,6 +363,32 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
     { name: 'w-rt-record' + suf, page: C, mode: 'web', theme, eval: L + RT_WAIT(1700) + ".then(() => { " + RT_CLEAN + "; return PowaRetention.load(); }).then(() => { PowaRetention.openRecord('demo-arch-1'); return " + RT_WAIT() + "; })" },
     { name: 'w-rt-lifters' + suf, page: C + '#roster', mode: 'web', theme, eval: L + RT_WAIT(1700) + ".then(() => { const s = document.querySelector('.cl-scroll .rt-slot'); if (s) s.scrollIntoView({ block: 'center' }); return true; })" });
 }
+// BETA assistant coaches and hand-overs (19 Dec, coach-staff.js): the head's team and Add, the assistant's Helping slot
+// and a helped lifter (with the week in edit), a hand-over (incoming, outgoing, start), the lifter's Coach screen with
+// Your coaches and the confirm card; the phone (app layout) and the laptop.
+for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
+  const L = theme === 'light' ? "applyTheme('light'); " : '';
+  const SF = (js, ms) => RT_WAIT(1700) + ".then(() => { " + RT_CLEAN + "; " + js + "; return " + RT_WAIT(ms || 700) + "; })";
+  const HELPED = "const t = PowaStaff._state.ov.as_staff[0]; PowaStaff.openLifter(t, t.lifters[0])";
+  screens.push(
+    { name: 'cst-you' + suf, page: C, theme, eval: SF(tab('you') + "; setTimeout(() => { const r = document.getElementById('youStaff'); if (r) r.scrollIntoView({ block: 'center' }); }, 500)", 1000) },
+    { name: 'cst-team' + suf, page: C, theme, eval: SF('PowaStaff.openTeam()') },
+    { name: 'cst-add' + suf, page: C, theme, eval: SF('PowaStaff.openAdd()') },
+    { name: 'cst-add-chosen' + suf, page: C, theme, eval: SF("PowaStaff.openAdd(); setTimeout(() => document.querySelectorAll('.cst-seg button')[1].click(), 450)", 900) },
+    { name: 'cst-lifters' + suf, page: C, theme, eval: SF(tab('athletes') + "; setTimeout(() => { const s = document.querySelector('.cst-slot'); if (s) s.scrollIntoView({ block: 'start' }); }, 700)", 1100) },
+    { name: 'cst-helped' + suf, page: C, theme, eval: SF(HELPED, 1000) },
+    { name: 'cst-helped-edit' + suf, page: C, theme, eval: SF(HELPED + "; setTimeout(() => document.querySelector('.cst-edit').click(), 800)", 1300) },
+    { name: 'cst-handover-in' + suf, page: C, theme, eval: SF('PowaStaff.openHandover(PowaStaff._state.ho[0])') },
+    { name: 'cst-handover-start' + suf, page: C, theme, eval: SF("const a = Store.get().athletes[1]; PowaStaff.startHandover(a.id, a.name)") },
+    { name: 'cst-lifter-coach' + suf, page: A + '&handover=1', theme, eval: SF(tab('coach') + "; setTimeout(() => { const s = document.querySelector('.cst-lifter-slot'); if (s) s.scrollIntoView({ block: 'start' }); }, 700)", 1100) },
+    { name: 'cst-lifter-confirm' + suf, page: A + '&handover=1', theme, eval: SF('PowaStaff.load().then(() => PowaStaff.openHandover(PowaStaff._state.ho[0]))') },
+    { name: 'w-cst-staff' + suf, page: C, mode: 'web', theme, eval: L + SF("deskGo('settings', { sec: 'staff' })") },
+    { name: 'w-cst-handovers' + suf, page: C, mode: 'web', theme, eval: L + SF("deskGo('settings', { sec: 'handovers' })") },
+    { name: 'w-cst-lifters' + suf, page: C + '#roster', mode: 'web', theme, eval: L + SF("const s = document.querySelector('.cl-scroll .cst-slot'); if (s) s.scrollIntoView({ block: 'start' })") },
+    { name: 'w-cst-helped' + suf, page: C, mode: 'web', theme, eval: L + SF(HELPED, 1000) },
+    { name: 'w-cst-add' + suf, page: C, mode: 'web', theme, eval: L + SF('PowaStaff.openAdd()') },
+    { name: 'w-cst-lifter-coach' + suf, page: A + '&handover=1', mode: 'web', theme, eval: L + SF(tab('coach'), 1100) });
+}
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push({ name: 'w-capacity' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + "deskGo('settings', { sec: 'plan' })" },
   { name: 'w-capacity-over' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + "CoachSettings.set('capacity', { v: 2, hours: 10 }); deskGo('settings', { sec: 'plan' })" });
 // The desk's Career panel (coach.html at laptop width), dark and light.

@@ -55,6 +55,7 @@
 <link rel="stylesheet" href="train-like.css"><!-- TRAIN LIKE: My programs rows, the owned sheet, lifter cards in the shop pane (train-like.js) -->
 <link rel="stylesheet" href="pay-links.css"><!-- Get paid (beta): pay-links.js, scoped to .pl-* -->
 <link rel="stylesheet" href="athlete-today.css"><!-- TODAY v2 (18 Dec): the session as one table, the meet, Program and Progress tables, the rack card, Log the session (athlete-today.js, athlete-block.js, athlete-progress.js) -->
+<link rel="stylesheet" href="coach-staff.css"><!-- BETA: Your coaches and a hand-over to confirm, on Coach (coach-staff.js) -->
 <link rel="stylesheet" href="refresh.css"><!-- THE MIX (Dec 2026): look 1 with round 2's best bits (sharper corners, crisper motion, a flat crimson, the place's hue on the window band, rail, tabs, chosen row and phone tab); last on purpose. Remove this line to roll back -->
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
 <script>/* Plausible counts a page by its path (utm_ tags kept): never its query or hash, which carry reset, sign-in and email tokens; an invite link counts as /j/ (sweep 2026-10-28 #13) */window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)};plausible('pageview',{u:location.origin+location.pathname.replace(/^\/j\/[^/]+/,'/j/')+(location.search.match(/[?&]utm_[a-z]+=[^&#]*/g)||[]).join('').replace(/^&/,'?')})</script><script defer data-domain="powalifta.com" src="https://plausible.io/js/script.manual.js"></script>
@@ -12706,6 +12707,7 @@ function closeModal(id) { document.getElementById(id).classList.remove('open'); 
 <script src="athlete-progress.js"></script><!-- PROGRESS v2: IPF GL, bodyweight vs class, the PR wall (wraps renderProgOverview) -->
 <script src="pay-links.js"></script><!-- Get paid (beta): the due card on Coach, Pay (the coach's own link) and I've paid; inside the iPhone app only "Payment due, see your coach" -->
 <script src="athlete-coach.js"></script><!-- COACH v2: the week with your coach above the thread; GUIDE for a solo lifter; Club under You (wraps renderCoach, renderAthleteYou) -->
+<script src="coach-staff.js"></script><!-- BETA: Your coaches (head + assistants) and a hand-over to confirm, on Coach (PowaStaff, wraps renderCoach) -->
 <script src="athlete-today.js"></script><!-- TODAY v2: wraps renderToday / _applyCoachShape (after the glue on purpose): Today as a table, Log the session, Log live, the meet, the rack card; Today · Program · Progress · Coach · You -->
 <script>/* the demo's guided tour (demo-tour.js): loaded only in the demo, never for an account */(function(){if(!/[?&]demo=1\b/.test(location.search))return;var s=document.createElement('script');s.src='demo-tour.js';s.defer=true;document.body.appendChild(s);})();</script>
 </body>

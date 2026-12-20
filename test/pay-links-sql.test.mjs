@@ -1,9 +1,9 @@
-// sql/migration-pay-links-2026-12-19.sql in PGlite (STATUS-check row 114; "Get paid", beta).
+// sql/migration-pay-links-2026-12-19.sql in PGlite (STATUS-check row 116; "Get paid", beta).
 // On the real clients file (client_billing / client_payments and their coach-only policies): the coach's link (https
 // only), the lifter's own due card (their row's fields only, never another lifter's, never the coach's note), "I've
 // paid" (idempotent, only when due), and the coach's one-tap confirm (the claim's coach only, never the lifter; the
 // payment written, next_due one period on, once). Plus powa_next_due against clients.js nextDueAfter, two-factor, the
-// file run twice, and row 114.
+// file run twice, and row 116.
 // Run: PGLITE=/path/to/@electric-sql/pglite/dist/index.js node test/pay-links-sql.test.mjs
 import { world, run, as, statusRow, counter, read, U } from './sql-world.mjs';
 const { ok, done } = counter('pay-links-sql');
@@ -17,12 +17,12 @@ const db = await world(`
   update public.profiles set coach_id = '${OTHER}' where id = '${DEV}';
 `);
 ok((await run(db, read('sql/migration-clients-2026-10-27.sql'))) === null, 'the clients file runs');
-ok(await statusRow(db, 114) === false, 'row 114 false before the file runs');
+ok(await statusRow(db, 116) === false, 'row 116 false before the file runs');
 const first = await run(db, SQL);
 ok(first === null, 'the file runs: ' + first);
 const again = await run(db, SQL);
 ok(again === null, 'the file runs a second time: ' + again);
-ok(await statusRow(db, 114) === true, 'row 114 true after');
+ok(await statusRow(db, 116) === true, 'row 116 true after');
 
 const day = (n) => (n >= 0 ? `current_date + ${n}` : `current_date - ${-n}`);
 await db.exec(`

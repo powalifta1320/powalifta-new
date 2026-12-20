@@ -1,5 +1,5 @@
 -- migration-pay-links-2026-12-19.sql — POWALIFTA. "Get paid" (BETA): the coach's own payment link, the lifter's
--- due card and "I've paid". STATUS-check.sql row 114.
+-- due card and "I've paid". STATUS-check.sql row 116.
 --
 -- POWALIFTA never touches the money. The coach saves their own link (a Stripe payment link, PayPal.me, Wise,
 -- Revolut: any https URL) and/or a short "How to pay me" text, for every lifter or for one. When a lifter's next

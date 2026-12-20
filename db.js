@@ -4806,14 +4806,17 @@ const DB = {
   async coachInbox(coachId, opts) {
     if (!coachId) return { threads: [], unread: [] };
     const got = await this._coachThreadRows(coachId);
-    if (got.error) { console.warn('coachInbox', got.error); return { threads: null, threadsFailed: true, unread: await this.listUnreadForUser(coachId) }; }
+    // Unread = what the lifter wrote: an assistant coach's message (beta, coach-staff.js) is the team's, not the lifter's.
+    const lifterOnly = (list) => (list || []).filter(m => m.senderId != null && m.senderId === m.athleteId);
+    if (got.error) { console.warn('coachInbox', got.error); return { threads: null, threadsFailed: true, unread: lifterOnly(await this.listUnreadForUser(coachId)) }; }
     if (got.rows.length < 500) {
       const threads = this._threadDigest(got.rows, coachId);
-      return { threads, unread: got.rows.filter(m => m.senderId != null && m.senderId !== coachId && !m.readAt).reverse() };
+      return { threads, unread: got.rows.filter(m => m.senderId != null && m.senderId !== coachId && m.senderId === m.athleteId && !m.readAt).reverse() };
     }
     // Past 500: the lifters whose last message is older than the newest 500 (one small read each), and the
     // unread read on their own, so every thread's count is whole.
-    const [older, unread] = await Promise.all([this._olderThreads(coachId, got.rows, opts && opts.athleteIds), this.listUnreadForUser(coachId)]);
+    const [older, unreadAll] = await Promise.all([this._olderThreads(coachId, got.rows, opts && opts.athleteIds), this.listUnreadForUser(coachId)]);
+    const unread = lifterOnly(unreadAll);
     const threads = this._threadDigest(got.rows, coachId, older.rows, unread);
     if (older.failed) threads.readFailed = true;
     return older.failed ? { threads, threadsFailed: true, unread } : { threads, unread };
@@ -4887,10 +4890,11 @@ const DB = {
       }
       let t = byAthlete[m.athleteId];
       if (!t) {
-        t = byAthlete[m.athleteId] = { athleteId: m.athleteId, lastBody: m.body, lastAt: m.createdAt, lastSenderId: m.senderId, unread: 0 };
+        // an assistant coach's message (beta) answers for the team: the thread reads as the coach's last word
+        t = byAthlete[m.athleteId] = { athleteId: m.athleteId, lastBody: m.body, lastAt: m.createdAt, lastSenderId: m.senderId && m.senderId !== m.athleteId ? coachId : m.senderId, unread: 0 };
       }
       // Rows arrive newest-first, so the first one seen per athlete is the last message.
-      if (m.senderId !== coachId && !m.readAt) t.unread += 1;
+      if (m.senderId !== coachId && m.senderId === m.athleteId && !m.readAt) t.unread += 1;
       // The coach's last week's note (weekly-note.js), so another device knows it went.
       if (!t.weeklyAt && m.senderId === coachId && m.meta && m.meta.weekly) t.weeklyAt = m.createdAt;
     });
@@ -5001,7 +5005,9 @@ const DB = {
   async formCheckSignedUrl(storagePath, expiresInSeconds) {
     if (!storagePath) return null;
     const { data, error } = await sb.storage.from('form-checks')
-      .createSignedUrl(storagePath, expiresInSeconds || 3600);
+      // At most an hour, whatever a caller asks (review of 19 Dec). This caps the app's own links only: Storage
+      // signs whatever expiry a direct API call asks for, and SQL can't change that.
+      .createSignedUrl(storagePath, Math.max(60, Math.min(3600, Math.round(Number(expiresInSeconds) || 3600))));
     if (error) { console.warn('formCheckSignedUrl', error); return null; }
     return data ? data.signedUrl : null;
   },
