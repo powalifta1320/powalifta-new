@@ -528,6 +528,21 @@ with checks(n, migration, applied) as (values
                   and to_regprocedure('public.admin_referral_refund_mark(uuid, integer, date, text, text)') is not null
                   and exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'profiles' and column_name = 'roster_over_since')
                   and exists (select 1 from pg_trigger where tgname = 'trg_powa_roster_on_plan')
+             else false end),
+  (114, 'migration-pay-links-2026-12-19.sql  ("Get paid", beta: the coach''s own payment link and How to pay me, the lifter''s due card, I''ve paid and the coach''s one-tap confirm; after the clients file; then row 60 again)',
+        case when to_regclass('public.coach_pay_links') is not null and to_regclass('public.client_payment_claims') is not null
+             then exists (select 1 from pg_constraint where conname = 'coach_pay_links_url_https')
+                  and exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'coach_pay_links' and policyname = 'coach_pay_links_select')
+                  and exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'client_payment_claims' and policyname = 'client_payment_claims_select')
+                  and not has_table_privilege('authenticated', 'public.coach_pay_links', 'insert')
+                  and not has_table_privilege('authenticated', 'public.client_payment_claims', 'insert')
+                  and not has_table_privilege('authenticated', 'public.client_payment_claims', 'update')
+                  and to_regprocedure('public.my_payment_due()') is not null
+                  and has_function_privilege('authenticated', 'public.my_payment_due()', 'execute')
+                  and not has_function_privilege('anon', 'public.my_payment_due()', 'execute')
+                  and to_regprocedure('public.lifter_claim_payment()') is not null
+                  and to_regprocedure('public.coach_confirm_payment_claim(uuid, text)') is not null
+                  and to_regprocedure('public.coach_save_pay_link(uuid, text, text)') is not null
              else false end)
 )
 select n, migration, applied from checks order by n;

@@ -78,7 +78,7 @@
       var r = oc.apply(this, arguments);
       try {
         var area = document.getElementById('coachArea');
-        if (area) { if (user.coachId) { if (area.querySelector('.coach-head')) coachWeek(area); } else guide(area); }
+        if (area) { if (user.coachId) { if (area.querySelector('.coach-head')) { coachWeek(area); if (window.PayLinks) PayLinks.lifterCard(area); } } else guide(area); }
       } catch (e) { console.error('athlete-coach', e); }
       return r;
     };

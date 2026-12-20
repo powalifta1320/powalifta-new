@@ -197,6 +197,8 @@ const appSrc = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf8') + '\n;\n' +
   (fs.existsSync(path.join(ROOT, 'intake.js')) ? fs.readFileSync(path.join(ROOT, 'intake.js'), 'utf8') : '') + '\n;\n' +
   // CLIENTS + INTAKE: the schedule, a client's status, the summary, money words, the intake lines (tests.html "clients (clients.js)")
   (fs.existsSync(path.join(ROOT, 'clients.js')) ? fs.readFileSync(path.join(ROOT, 'clients.js'), 'utf8') : '') + '\n;\n' +
+  // GET PAID (beta): the coach's link check and the lifter's card (tests.html "pay links")
+  (fs.existsSync(path.join(ROOT, 'pay-links.js')) ? fs.readFileSync(path.join(ROOT, 'pay-links.js'), 'utf8') : '') + '\n;\n' +
   // HOME: the fixes for a reason (tests.html "check-in nudge")
   (fs.existsSync(path.join(ROOT, 'coach-home.js')) ? fs.readFileSync(path.join(ROOT, 'coach-home.js'), 'utf8') : '') + '\n;\n' +
   // WEEKLY NOTE + SAVED REPLIES: the week's draft, who is due one, the replies' storage (tests.html "weekly note (weekly-note.js)")

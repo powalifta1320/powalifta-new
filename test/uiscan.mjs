@@ -189,6 +189,9 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
     { name: 'sh-client' + suf, page: C, theme, eval: tab('clients') + ";ClientsUI.openClient('demo-a3')" },
     { name: 'sh-client-paid' + suf, page: C, theme, eval: "ClientsUI.markPaid('demo-a3')" },
     { name: 'sh-client-package' + suf, page: C, theme, eval: "ClientsUI.editPackage('demo-a2')" },
+    // Get paid (beta, pay-links.js): the coach's link sheet, everyone's and one lifter's.
+    { name: 'sh-paylink' + suf, page: C, theme, eval: tab('clients') + ";setTimeout(() => PayLinks.openSettings(null), 400)" },
+    { name: 'sh-paylink-lifter' + suf, page: C, theme, eval: "PayLinks.openSettings('demo-a3')" },
     { name: 'sh-remove' + suf, page: C, theme, eval: "openRemoveLifterSheet('demo-a2', 'Sarah Kim')" },
     // Monday review on the phone (weekly-note.js openDeck, 30 Oct): the first card, its note (scrolled to the end), a card
     // once sent (gone back to), the end, and the deck opened with nobody due.
@@ -483,6 +486,7 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
     { name: 'sh-lead' + suf, page: C, theme, t44: '.cs-lead-sheet', eval: tab('athletes') + ";setTimeout(() => ClientsUI.openLead('demo-app-2'), 300)" },
     { name: 'c-home-newl' + suf, page: C, theme, t44: '.ca-newl', eval: tab('home') + ";setTimeout(() => document.querySelector('.ca-newl').scrollIntoView({ block: 'center' }), 300)" },
     { name: 'w-clients' + suf, page: C, mode: 'web', theme, eval: "deskGo('clients')" },
+    { name: 'w-paylink' + suf, page: C, mode: 'web', theme, eval: "deskGo('clients');setTimeout(() => PayLinks.openSettings(null), 400)" },
     { name: 'w-newlifters' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "deskGo('roster')" },
     { name: 'w-lead' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "deskGo('roster');setTimeout(() => ClientsUI.openLead('demo-app-2'), 300)" },
     { name: 'w-meets' + suf, page: C, mode: 'web', theme, eval: "deskGo('meets')" },

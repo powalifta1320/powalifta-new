@@ -358,7 +358,8 @@
       // What they pay, once: the next date is the card's, since when the header's, paused or ended the card's.
       sheet.appendChild(uiList([
         uiRow({ title: 'Package', end: b.package }),
-        uiRow({ title: 'Price', end: perText(b) })
+        uiRow({ title: 'Price', end: perText(b) }),
+        window.PayLinks ? PayLinks.clientRow(aid, close) : null
       ]));
     }
     var phone = (b && b.phone) || (ik && ik.answers && ik.answers.phone) || '';
@@ -428,7 +429,8 @@
             uiRow({ title: 'Price', end: C().priceText(b) }),
             uiRow({ title: b.nextDue && b.nextDue < today() ? 'Was due' : 'Next payment', end: b.nextDue ? dateShort(b.nextDue) : '–' }),
             b.startedOn ? uiRow({ title: 'Coaching since', end: monthYear(b.startedOn) }) : null,
-            b.status !== 'active' ? uiRow({ title: 'Status', end: b.status === 'paused' ? 'Paused' : 'Ended' }) : null
+            b.status !== 'active' ? uiRow({ title: 'Status', end: b.status === 'paused' ? 'Paused' : 'Ended' }) : null,
+            window.PayLinks ? PayLinks.clientRow(aid, close) : null
           ]));
         }
         var phone = (b && b.phone) || (ik && ik.answers && ik.answers.phone) || '';
@@ -466,6 +468,7 @@
       html += '<div class="cs-pays">' + (pays.length ? pays.slice(0, o.phone ? 2 : 3).map(function (p) {
         return '<span class="cs-pay"><b>' + esc(money(p.amountCents, p.currency)) + '</b> ' + esc(dateShort(p.paidOn)) + (p.method ? ' · ' + esc(METHOD[p.method] || '') : '') + '</span>';
       }).join('') : '<span class="cs-pay is-none">No payments recorded yet</span>') + '</div>';
+      if (window.PayLinks) html += PayLinks.sectionLineHtml(aid);   // "Says they paid" (Get paid, beta)
       html += '<div class="cs-acts"><button type="button" class="cl-btn" data-cs="paid" data-aid="' + esc(aid) + '">Mark paid</button>' +
         ((s.state === 'overdue' || s.state === 'due' || s.state === 'soon') ? '<button type="button" class="cl-quiet" data-cs="remind" data-aid="' + esc(aid) + '">Remind</button>' : '') +
         '<button type="button" class="cl-quiet cs-more" data-cs="open" data-aid="' + esc(aid) + '">Details' + ic('chev', 2.2) + '</button></div>';
@@ -780,6 +783,7 @@
     if (!filters || (view.filter !== 'all' && !counts[view.filter])) view.filter = 'all';
     var list = all.filter(function (r) { return inFilter(r, view.filter); });
     html += phoneHeroHtml(sm, month);
+    if (window.PayLinks) html += PayLinks.clientsBlockHtml({ phone: true, part: 'claims' });   // Get paid (beta): a lifter who says they paid comes before who owes you
     html += phoneOweHtml(all);
     // The list's title, or (past six clients) its filters in its place: the chips say Everyone and the count once.
     html += '<div class="ca-sec cs-every' + (filters ? ' has-filters' : '') + '">' + (filters ? '' : '<div class="ca-h"><h2>Everyone</h2><span class="ca-h-meta">' + all.length + '</span></div>');
@@ -789,6 +793,7 @@
       }).join('') + '</div></div>';
     }
     html += '<div class="cs-list is-phone">' + list.map(phoneRowHtml).join('') + '</div></div>';
+    if (window.PayLinks) html += PayLinks.clientsBlockHtml({ phone: true, part: 'setup' });   // How lifters pay you (beta, web only)
     html += '<p class="cs-foot">Only you see this. POWALIFTA doesn\u2019t take payments; it keeps your record and the dates.</p></div>';
     host.innerHTML = html;
     // A payment just recorded: the meter grows from where it was to where it is now.
@@ -824,11 +829,13 @@
       : '<header class="cl-thead"><div><h1 class="cl-h1x">Clients</h1><p class="cl-sub">' + esc(month) + ' · ' + subBits.join(' · ') + '</p></div>' +
         '<div class="cs-hacts"><button type="button" class="dk-btn is-quiet cs-csv" data-cs="csv">' + ic('down') + 'Download payments</button></div></header>';
     html += tilesHtml(sm, phone);
+    if (window.PayLinks) html += PayLinks.clientsBlockHtml({ phone: phone, part: 'claims' });   // Get paid (beta): who says they paid
     html += '<div class="cs-bar"><div class="cs-filters" role="tablist" aria-label="Show">' + FILTERS.filter(function (f) { return f[0] === 'all' || counts[f[0]]; }).map(function (f) {
       return '<button type="button" role="tab" class="' + (view.filter === f[0] ? 'on' : '') + '" aria-selected="' + (view.filter === f[0] ? 'true' : 'false') + '" data-cs="filter" data-f="' + f[0] + '">' + esc(f[1]) + ' <span>' + counts[f[0]] + '</span></button>';
     }).join('') + '</div></div>';
     html += '<div class="cs-list' + (phone ? ' is-phone' : '') + '">' + (phone ? '' : '<div class="cs-lh"><span>Lifter</span><span>Payment</span><span>Last paid</span><span></span></div>') +
       list.map(function (r) { return rowHtml(r, phone); }).join('') + '</div>';
+    if (window.PayLinks) html += PayLinks.clientsBlockHtml({ phone: phone, part: 'setup' });   // How lifters pay you (beta, web only)
     html += '<p class="cs-foot">Only you see this. POWALIFTA doesn’t take payments; it keeps your record and the dates.</p></div>';
     host.innerHTML = html;
   }
@@ -836,9 +843,10 @@
   // Today (laptop) and the phone's Lifters tab: one quiet line when money is overdue.
   function todayBit() {
     if (!C()) return '';
-    var sm = summary();
-    if (!sm.overdue.n) return '';
-    return ' · <button type="button" class="cs-due cs-zone" data-cs="clients" data-cs-today>' + plural(sm.overdue.n, 'payment') + ' overdue</button>';
+    var sm = summary(), pc = window.PayLinks ? PayLinks.claimCount() : 0;
+    var conf = pc ? ' · <button type="button" class="cs-due cs-zone" data-cs="clients">' + plural(pc, 'payment') + ' to confirm</button>' : '';
+    if (!sm.overdue.n) return conf;
+    return ' · <button type="button" class="cs-due cs-zone" data-cs="clients" data-cs-today>' + plural(sm.overdue.n, 'payment') + ' overdue</button>' + conf;
   }
   function dueLineHtml() {
     if (!C()) return '';

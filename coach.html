@@ -39,7 +39,8 @@
 <link rel="stylesheet" href="retention.css"><!-- Archived lifters and the over-plan grace (retention.js) -->
 <link rel="stylesheet" href="desk.css"><!-- the laptop coach desk: html.desk only -->
 <link rel="stylesheet" href="desk-shell.css"><!-- the desk's shell, as the website advertises it (coach-preview/desk): the sidebar that opens under the pointer, the page's window in its place's colour; html.desk only -->
-<link rel="stylesheet" href="coach-ui.css"><!-- the coach side's new screens (coach-home.js): Home on the desk and the phone -->
+<link rel="stylesheet" href="coach-ui.css">
+<link rel="stylesheet" href="pay-links.css"><!-- Get paid (beta): pay-links.js, scoped to .pl-* --><!-- the coach side's new screens (coach-home.js): Home on the desk and the phone -->
 <link rel="stylesheet" href="desk-day.css"><!-- the coach's day on the laptop (desk-day.js): Training today, This week, Wins, Check-ins; a lifter's week, meet plan, readiness, history; html.desk only -->
 <link rel="stylesheet" href="desk-overview.css"><!-- Overview, the laptop coach's first screen (coach-lifters.js renderToday, renderFirstRun); html.desk only -->
 <link rel="stylesheet" href="desk-lifters.css"><!-- Lifters and a lifter's page on the laptop, as the website's coach desk draws them (coach-lifters.js); html.desk only -->
@@ -427,6 +428,7 @@
 <script src="progression.js"></script><!-- Progression rules: how next week moves, in the coach's words (ProgressionUI; Settings on the desk, You › Progression rules on the phone) -->
 <script src="clients.js"></script><!-- Clients + payments and the intake: the pure helpers (window.Clients) for the coach's clients page and a lifter's About -->
 <script src="retention.js"></script><!-- Archive a lifter (a read-only record, no seat), Archived on Lifters, invite back; 14 days of grace over the plan (PowaRetention) -->
+<script src="pay-links.js"></script><!-- Get paid (beta): the coach's own payment link, lifters' "I've paid" and the one-tap confirm (PayLinks; never inside the iPhone app) -->
 <script src="clients-ui.js"></script><!-- Clients: the screens (ClientsUI): the Clients page, a lifter's Client + About blocks, mark paid, packages, reminders -->
 <script src="coach-widget.js"></script><!-- The coach's Home Screen widgets: Need you, Next meet, Clients, Team week (CoachWidget.build over the Store; CoachWidget.sync, native only) -->
 <script src="career.js"></script><!-- Career: a lifter's lifelong record (careerEvents), read-only from their page: a sheet on the phone, a panel on the desk -->
