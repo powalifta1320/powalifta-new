@@ -124,6 +124,86 @@ html.native body.site .bar { height: auto; min-height: calc(56px + env(safe-area
 .bar-skip { position: absolute; left: 12px; top: -60px; z-index: 100; padding: 10px 14px; border-radius: 10px; background: #f4f4f6; color: #0b0b0d; font: 650 15px/1.3 'Archivo', 'Archivo Fallback', system-ui, sans-serif; text-decoration: none; }
 .bar-skip:focus { top: 12px; }
 
+/* ---------- The menu (19 Dec; site-menu.js). Under 880 px the bar's four links (Coach demo, Guides, Questions, Pricing)
+   no longer fit, and Log in makes way for them: the bar is the brand, Start free (steady, as ever) and one button, which
+   opens a card under the bar with the four and Log in. The same markup on every page; never inside the iPhone app.
+   Motion: an occasional, pointer-opened panel, so it moves, briefly: 180 ms, opacity and a 6 px drop from the button's
+   corner, the bar's strong ease-out, and leaves a little quicker; a transition, so a second tap mid-way turns it round.
+   With reduced motion it simply appears. */
+.bar-menu, .bar-panel, .bar-scrim { display: none; }
+@media (max-width: 879px) {
+  html:not(.native) .bar-menu { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 44px; height: 44px; min-width: 44px; margin: 0 -12px 0 -16px; padding: 0;
+    border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation; -webkit-user-select: none; user-select: none;
+    transition: background-color 160ms var(--bar-out), transform 120ms var(--bar-out); }   /* 44 to tap; the lines sit on the bar's edge */
+  html:not(.native) .bar-menu:active { transform: scale(0.94); background-color: rgba(244, 244, 246, 0.1); }
+  html:not(.native) .bar-menu:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; border-radius: 999px; }
+  /* Two lines that cross into a close mark. */
+  .bar-menu-i { position: relative; display: block; width: 20px; height: 12px; }
+  .bar-menu-i i { position: absolute; left: 0; right: 0; height: 2px; border-radius: 1px; background: currentColor; transition: transform 180ms var(--bar-out); }
+  .bar-menu-i i:first-child { top: 1px; }
+  .bar-menu-i i:last-child { bottom: 1px; }
+  .bar-menu[aria-expanded="true"] .bar-menu-i i:first-child { transform: translateY(4px) rotate(45deg); }
+  .bar-menu[aria-expanded="true"] .bar-menu-i i:last-child { transform: translateY(-4px) rotate(-45deg); }
+  /* Log in lives in the menu here (the bar's own comes back at 880). */
+  html:not(.native) .bar .bar-r > .bar-link[data-bar="login"] { display: none; }
+
+  html:not(.native) .bar-panel { display: block; position: absolute; z-index: 2; top: calc(100% + 8px); right: max(8px, calc(var(--bar-fx) + var(--bar-gut) - 8px)); width: min(320px, calc(100vw - 16px));
+    max-height: calc(100dvh - 100% - 16px); overflow-y: auto; overscroll-behavior: contain; padding: 6px; border-radius: 16px;
+    background: #141417; color: #f4f4f6; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 18px 48px rgba(0, 0, 0, 0.55);
+    transform-origin: calc(100% - 22px) 0; opacity: 0; transform: translateY(-6px) scale(0.97); visibility: hidden; pointer-events: none;
+    transition: opacity 140ms var(--bar-out), transform 140ms var(--bar-out), visibility 0s linear 140ms; }
+  html:not(.native) .bar.menu-on .bar-panel { opacity: 1; transform: none; visibility: visible; pointer-events: auto;
+    transition: opacity 180ms var(--bar-out), transform 180ms var(--bar-out), visibility 0s linear 0s; }
+  .bar-panel nav { display: grid; gap: 2px; }
+  /* A phone: the card spans the screen, 8 px in on each side. */
+  @media (max-width: 479px) { html:not(.native) .bar-panel { left: 8px; right: 8px; width: auto; } }
+  .bar .bar-panel a { display: flex; align-items: center; min-height: 52px; padding: 0 14px; border-radius: 10px; color: #f4f4f6; font-size: 17px; font-weight: 650; line-height: 1.2; text-decoration: none;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: background-color 120ms var(--bar-out); }
+  .bar .bar-panel a:active { background-color: rgba(244, 244, 246, 0.08); }
+  .bar .bar-panel a:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; border-radius: 10px; }
+  .bar .bar-panel a[aria-current] { background-color: rgba(244, 244, 246, 0.06); }
+  .bar .bar-panel a[aria-current]::after { content: ''; width: 6px; height: 6px; margin-left: auto; border-radius: 50%; background: currentColor; }
+  /* Log in: the bar's outlined pill, full width at the foot of the card. */
+  .bar .bar-panel a.bar-panel-login { justify-content: center; min-height: 48px; margin: 8px 2px 2px; border-radius: 999px; font-size: 16px; box-shadow: inset 0 0 0 1.5px rgba(244, 244, 246, 0.42); }
+  .bar .bar-panel a.bar-panel-login:active { background-color: rgba(244, 244, 246, 0.12); }
+  .bar .bar-panel a.bar-panel-login:focus-visible { border-radius: 999px; }
+  .bar .bar-panel a[hidden] { display: none; }
+  /* The page under the card dims; a tap on it closes the menu and presses nothing beneath. The bar's own box anchors it
+     (its backdrop blur makes the bar the frame for anything fixed inside it), so it starts at the bar's lower edge. */
+  html:not(.native) .bar-scrim { display: block; position: absolute; z-index: 1; top: 100%; left: 0; right: 0; height: 0; background: rgba(0, 0, 0, 0.5);
+    opacity: 0; visibility: hidden; transition: opacity 140ms var(--bar-out), visibility 0s linear 140ms, height 0s linear 140ms; }   /* no height at rest: it would lengthen a short page */
+  html:not(.native) .bar.menu-on .bar-scrim { height: 100lvh; opacity: 1; visibility: visible; transition: opacity 180ms var(--bar-out), visibility 0s linear 0s, height 0s linear 0s; }
+  /* The page stays put under it (the gutter kept, so nothing beside a scrollbar moves). The body clips rather than hides:
+     a hidden body would become the scroller under a hidden root, and the inside pages' sticky bar would ride away with it. */
+  html.menu-open { overflow: hidden; scrollbar-gutter: stable; }
+  html.menu-open body { overflow: clip; }
+}
+@media (max-width: 879px) and (hover: hover) and (pointer: fine) {
+  html:not(.native) .bar-menu:hover { background-color: rgba(244, 244, 246, 0.08); }
+  .bar .bar-panel a:hover { background-color: rgba(244, 244, 246, 0.06); }
+  .bar .bar-panel a.bar-panel-login:hover { background-color: rgba(244, 244, 246, 0.08); box-shadow: inset 0 0 0 1.5px rgba(244, 244, 246, 0.7); }
+}
+@media (max-width: 879px) and (prefers-color-scheme: light) {
+  html:not(.native) .bar-menu:active { background-color: rgba(11, 11, 13, 0.08); }
+  html:not(.native) .bar-panel { background: #ffffff; color: #0b0b0d; box-shadow: 0 0 0 1px rgba(15, 15, 25, 0.08), 0 18px 48px rgba(15, 15, 25, 0.16); }
+  html:not(.native) .bar .bar-panel a { color: #0b0b0d; }
+  html:not(.native) .bar .bar-panel a:active { background-color: rgba(11, 11, 13, 0.06); }
+  html:not(.native) .bar .bar-panel a[aria-current] { background-color: rgba(11, 11, 13, 0.05); }
+  html:not(.native) .bar .bar-panel a.bar-panel-login { box-shadow: inset 0 0 0 1.5px rgba(11, 11, 13, 0.5); }
+  html:not(.native) .bar .bar-panel a.bar-panel-login:active { background-color: rgba(11, 11, 13, 0.08); }
+  html:not(.native) .bar-scrim { background: rgba(15, 15, 25, 0.24); }
+}
+@media (max-width: 879px) and (prefers-color-scheme: light) and (hover: hover) and (pointer: fine) {
+  html:not(.native) .bar-menu:hover { background-color: rgba(11, 11, 13, 0.05); }
+  html:not(.native) .bar .bar-panel a:hover { background-color: rgba(11, 11, 13, 0.04); }
+  html:not(.native) .bar .bar-panel a.bar-panel-login:hover { background-color: rgba(11, 11, 13, 0.05); box-shadow: inset 0 0 0 1.5px rgba(11, 11, 13, 0.78); }
+}
+@media (max-width: 879px) and (prefers-reduced-motion: reduce) {
+  html:not(.native) .bar-panel, html:not(.native) .bar.menu-on .bar-panel { transform: none; transition: none; }
+  html:not(.native) .bar-scrim, html:not(.native) .bar.menu-on .bar-scrim, .bar-menu-i i { transition: none; }
+}
+
 /* The footer: the brand and its line, three columns of links, the demo's names. */
 .foot { padding: 64px 0 40px; background: #050506; color: #f4f4f6; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
 .foot-in { width: min(100% - 2 * var(--bar-gut), 1312px); margin: 0 auto; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--bar-cg); row-gap: 40px; align-items: start; }
