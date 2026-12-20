@@ -1,0 +1,49 @@
+/* pay-links.css: Get paid (beta), pay-links.js. Every rule is scoped to a .pl-* class so the dashboards' own sheets
+   (desk*.css, coach-app.css, athlete*.css) stay as they are. One crimson per screen: the lifter's Pay (or I've paid
+   when there is no link); the coach's Confirm is the quiet .cl-btn. */
+
+.pl-beta { display: inline-flex; align-items: center; height: 18px; padding: 0 7px; margin-left: 8px; border-radius: 999px; font: 600 11px/1 var(--font-body, inherit); letter-spacing: 0.02em; color: var(--text-2); background: var(--fill-2, rgba(127, 127, 127, 0.14)); box-shadow: inset 0 0 0 1px var(--line-2, rgba(127, 127, 127, 0.22)); vertical-align: middle; text-transform: none; }
+.pl-quiet { appearance: none; border: 0; background: none; padding: 0 4px; min-height: 40px; font: 600 15px/1.2 var(--font-body, inherit); color: var(--text-2); cursor: pointer; border-radius: 10px; }
+.pl-quiet:focus-visible, .pl-set:focus-visible { outline: 2px solid var(--acc, currentColor); outline-offset: 2px; }
+@media (hover: hover) { .pl-quiet:hover { color: var(--text); } }
+
+/* ---------------------------------------------------------------- the lifter: Coach › Payment */
+.pl-due .ui-label .pl-beta { margin-left: 10px; }
+.pl-due .pl-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 12px 0 0; }
+.pl-due .pl-acts .btn { min-height: 44px; padding: 0 20px; border-radius: 999px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; }
+.pl-due .pl-how { margin: 12px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--fill-1, rgba(127, 127, 127, 0.08)); color: var(--text); font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pl-due .pl-how[hidden] { display: none; }
+.pl-due .pl-fine { margin: 10px 0 0; font-size: 13px; line-height: 1.4; color: var(--text-3); }
+.pl-due .ui-row-sub { overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- the coach: Clients */
+.pl-block { margin: 18px 0 6px; display: flex; flex-direction: column; gap: 12px; }
+.pl-block .pl-h { display: flex; align-items: center; gap: 0; margin: 0 0 4px; }
+.pl-block .pl-h h2 { margin: 0; font: 700 18px/1.2 var(--font-body, inherit); color: var(--text); letter-spacing: 0; text-transform: none; }
+.pl-block .pl-h-n { margin-left: auto; font: 600 14px/1 var(--font-num, inherit); color: var(--text-3); }
+.pl-claims { display: flex; flex-direction: column; }
+.pl-claim { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); min-width: 0; }
+.pl-claim:last-child { border-bottom: 1px solid var(--line); }
+.pl-claim .ui-av { flex: none; width: 36px; height: 36px; font-size: 13px; }
+.pl-claim-tx { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.pl-claim-tx b { font-weight: 650; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-claim-tx span { font-size: 14px; color: var(--text-2); line-height: 1.35; }
+.pl-claim-acts { display: flex; align-items: center; gap: 6px; flex: none; }
+.pl-set { appearance: none; display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 16px; border: 0; border-radius: 14px; background: var(--fill-1, rgba(127, 127, 127, 0.08)); box-shadow: inset 0 0 0 1px var(--line); color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.pl-set-tx { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+.pl-set-tx b { font-weight: 650; font-size: 15px; display: flex; align-items: center; flex-wrap: wrap; }
+.pl-set-tx > span { font-size: 13.5px; color: var(--text-2); line-height: 1.35; overflow-wrap: anywhere; }
+.pl-set-go { flex: none; font: 600 14px/1 var(--font-body, inherit); color: var(--text-2); }
+@media (hover: hover) { .pl-set:hover { background: var(--fill-2, rgba(127, 127, 127, 0.12)); } }
+/* The phone: a narrow row puts the two buttons under the words. */
+.pl-block.is-phone .pl-claim { flex-wrap: wrap; }
+.pl-block.is-phone .pl-claim-acts { width: 100%; justify-content: flex-end; padding-left: 48px; }
+.pl-block.is-phone .pl-confirm { height: 40px; }
+/* The lifter's Client tile: one line when they say they paid. */
+.pl-tline { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--fill-1, rgba(127, 127, 127, 0.08)); font-size: 14px; color: var(--text-2); line-height: 1.35; }
+.pl-tline > span { flex: 1 1 200px; min-width: 0; }
+.pl-tline b { color: var(--text); font-weight: 650; margin-right: 4px; }
+/* The settings sheet. */
+.pl-sheet textarea.pl-ta { min-height: 88px; resize: vertical; font: inherit; line-height: 1.4; }
+.pl-sheet .pl-rmrow { display: flex; justify-content: center; margin-top: 8px; }
+.pl-crow .ui-row-end { color: var(--text-3); font-size: 13px; }

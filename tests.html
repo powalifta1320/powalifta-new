@@ -104,6 +104,7 @@
 <script src="program-photo.js"></script>
 <script src="intake.js"></script>
 <script src="clients.js"></script>
+<script src="pay-links.js"></script><!-- GET PAID (beta): the pure half (tests "pay links") -->
 <script src="coach-home.js"></script>
 <script>window.POWA_AI = { enabled: false };   // the assistant's prompt builder only: no Ask AI panel on this page</script>
 <script src="ai-chat.js"></script>
@@ -7756,6 +7757,40 @@ test('band Meet readiness: estimated total against goal total for a meet in 12 w
   const R = DD.bandMeetReady(rows, { totalOf: r => now[r.athlete.id] || null, goalOf: r => goal[r.athlete.id] || null });
   eq(R.n, 2); eq(R.atGoal, 1); eq(R.list.map(x => x.r.athlete.id + x.pct).join(','), 'a98,b102', 'furthest first');
   eq(R.noGoal.map(r => r.athlete.id).join(''), 'd', 'past 12 weeks left out; no goal said apart');
+});
+
+group('pay links (pay-links.js, Get paid beta)');
+test('safeUrl: https only, no tricks (the table check, sql coach_pay_links_url_https)', () => {
+  const P = window.PayLinks; assert(P, 'PayLinks is loaded');
+  eq(P.safeUrl('https://pay.example.com/coach'), 'https://pay.example.com/coach');
+  eq(P.safeUrl('  https://paypal.me/someone/220 '), 'https://paypal.me/someone/220', 'trimmed');
+  eq(P.safeUrl('https://wise.com/pay/r/abc?x=1#y'), 'https://wise.com/pay/r/abc?x=1#y');
+  ['http://pay.example.com/x', 'javascript:alert(1)', 'JAVASCRIPT:alert(1)', 'data:text/html,hi', 'https://evil@pay.example.com/', 'https://pay.example.com/a b',
+   'https://pay.example.com/"onmouseover="x', "https://pay.example.com/'x", 'https://pay.example.com/<script>', 'https://', 'https://localhost/x', '//pay.example.com', '', null,
+   'https://' + 'a'.repeat(500) + '.com'].forEach(u => eq(P.safeUrl(u), null, String(u).slice(0, 40)));
+  eq(P.hostOf('https://www.pay.example.com/abc'), 'pay.example.com');
+  eq(P.hostOf('javascript:alert(1)'), '');
+});
+test('the lifter card: 3 days ahead, overdue, claimed, the iPhone app', () => {
+  const P = window.PayLinks, T = '2026-12-19';
+  const due = { coachName: 'Nina Park', package: 'Meet prep', amountCents: 22000, currency: 'USD', nextDue: '2026-12-21', url: 'https://pay.example.com/n', howTo: null, claimedAt: null };
+  const m = P.cardModel(due, { today: T });
+  eq(m.title, 'Nina \u00b7 Meet prep'); assert(/^\$220 due /.test(m.line), m.line); eq(m.state, 'due'); eq(m.url, 'https://pay.example.com/n');
+  eq(P.cardModel(Object.assign({}, due, { nextDue: '2026-12-22' }), { today: T }).state, 'due', '3 days ahead shows');
+  eq(P.cardModel(Object.assign({}, due, { nextDue: '2026-12-23' }), { today: T }), null, '4 days ahead: nothing');
+  assert(/was due/.test(P.cardModel(Object.assign({}, due, { nextDue: '2026-12-01' }), { today: T }).line), 'overdue says was due');
+  assert(/due today/.test(P.cardModel(Object.assign({}, due, { nextDue: T }), { today: T }).line));
+  eq(P.cardModel(Object.assign({}, due, { url: 'http://pay.example.com/n' }), { today: T }).url, null, 'a non-https link never becomes Pay');
+  eq(P.cardModel(Object.assign({}, due, { claimedAt: '2026-12-18T10:00:00Z' }), { today: T }).state, 'claimed');
+  eq(P.cardModel(Object.assign({}, due, { amountCents: 0 }), { today: T }), null, 'no amount, no card');
+  eq(P.cardModel(null, { today: T }), null);
+  const app = P.cardModel(due, { today: T, inApp: true });
+  eq(app.inApp, true); eq(app.line, 'See your coach'); assert(/^Payment due /.test(app.title), app.title);
+  eq(app.url, undefined, 'inside the iPhone app: no link'); eq(app.howTo, undefined, 'no how-to text'); assert(!/\$/.test(app.title + app.line), 'no amount');
+});
+test('linkFor: the lifter\u2019s own link over the usual one', () => {
+  const P = window.PayLinks, links = [{ athleteId: null, url: 'https://a.example.com/u' }, { athleteId: 'x', url: 'https://a.example.com/x' }];
+  eq(P.linkFor(links, 'x').url, 'https://a.example.com/x'); eq(P.linkFor(links, 'y').url, 'https://a.example.com/u'); eq(P.linkFor([], 'y'), null);
 });
 
 group('clients (clients.js)');

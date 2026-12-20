@@ -961,7 +961,7 @@ function dkPaintRail() {
   var meets = dkPlannedMeets();
   // Today drawn as jobs (coach-lifters.js): the rail counts the same open jobs as Today's header.
   var jobsN = _dkTodayIsJobs() ? CoachLifters.openCount() : null;
-  var counts = { today: jobsN != null ? jobsN : q ? q.queue.length : 0, roster: rows.length, messages: unread, meets: meets.length, clients: window.ClientsUI ? ClientsUI.overdueCount() : 0 };
+  var counts = { today: jobsN != null ? jobsN : q ? q.queue.length : 0, roster: rows.length, messages: unread, meets: meets.length, clients: (window.ClientsUI ? ClientsUI.overdueCount() : 0) + (window.PayLinks ? PayLinks.claimCount() : 0) };
   var tipFor = { today: function (n) { return n + (jobsN != null ? ' to do' : ' need you'); }, messages: function (n) { return n + ' unread'; }, roster: function (n) { return n + (n === 1 ? ' lifter' : ' lifters'); }, meets: function (n) { return n + (n === 1 ? ' meet' : ' meets'); }, clients: function (n) { return n + ' overdue'; } };
   rail.querySelectorAll('[data-count]').forEach(function (c) {
     var n = counts[c.dataset.count];

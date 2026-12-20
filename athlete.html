@@ -53,6 +53,7 @@
 <script>try{if(!document.documentElement.classList.contains('native')){var v=localStorage.getItem('powa-lifter-side');if(v==='open'||(v!=='fold'&&window.matchMedia&&matchMedia('(hover: none) and (min-width: 1100px)').matches))document.documentElement.classList.add('ls-pinned');}}catch(e){}</script>
 <link rel="stylesheet" href="lifter-side.css">
 <link rel="stylesheet" href="train-like.css"><!-- TRAIN LIKE: My programs rows, the owned sheet, lifter cards in the shop pane (train-like.js) -->
+<link rel="stylesheet" href="pay-links.css"><!-- Get paid (beta): pay-links.js, scoped to .pl-* -->
 <link rel="stylesheet" href="athlete-today.css"><!-- TODAY v2 (18 Dec): the session as one table, the meet, Program and Progress tables, the rack card, Log the session (athlete-today.js, athlete-block.js, athlete-progress.js) -->
 <link rel="stylesheet" href="refresh.css"><!-- THE MIX (Dec 2026): look 1 with round 2's best bits (sharper corners, crisper motion, a flat crimson, the place's hue on the window band, rail, tabs, chosen row and phone tab); last on purpose. Remove this line to roll back -->
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" integrity="sha384-ZZ1pncU3bQe8y31yfZdMFdSpttDoPmOZg2wguVK9almUodir1PghgT0eY7Mrty8H" crossorigin="anonymous"></script>
@@ -12703,6 +12704,7 @@ function closeModal(id) { document.getElementById(id).classList.remove('open'); 
 <script src="lifter-glass.js"></script>
 <script src="athlete-block.js"></script><!-- PROGRAM v2: the block week by week, written beside lifted (wraps renderProgramTab) -->
 <script src="athlete-progress.js"></script><!-- PROGRESS v2: IPF GL, bodyweight vs class, the PR wall (wraps renderProgOverview) -->
+<script src="pay-links.js"></script><!-- Get paid (beta): the due card on Coach, Pay (the coach's own link) and I've paid; inside the iPhone app only "Payment due, see your coach" -->
 <script src="athlete-coach.js"></script><!-- COACH v2: the week with your coach above the thread; GUIDE for a solo lifter; Club under You (wraps renderCoach, renderAthleteYou) -->
 <script src="athlete-today.js"></script><!-- TODAY v2: wraps renderToday / _applyCoachShape (after the glue on purpose): Today as a table, Log the session, Log live, the meet, the rack card; Today · Program · Progress · Coach · You -->
 <script>/* the demo's guided tour (demo-tour.js): loaded only in the demo, never for an account */(function(){if(!/[?&]demo=1\b/.test(location.search))return;var s=document.createElement('script');s.src='demo-tour.js';s.defer=true;document.body.appendChild(s);})();</script>

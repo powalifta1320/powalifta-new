@@ -3426,6 +3426,58 @@ const DB = {
     return hit ? { ok: true, local: true } : { ok: false, local: true, error: new Error('That payment isn\'t on this device') };
   },
 
+  // ---------- GET PAID, beta (migration-pay-links-2026-12-19.sql) ----------
+  // The coach's own payment link / "How to pay me" (for everyone, or one lifter), the lifter's due card, "I've paid"
+  // and the coach's confirm. POWALIFTA never touches the money. Until the file runs every answer says ready: false and
+  // pay-links.js hides the feature. Nothing here throws.
+  //   listPayLinks(coachId)            → { ready, links: [{ id, athleteId|null, url, howTo }] }
+  //   savePayLink(athleteId, url, how) → { ok, id } | { ok: false, notReady?, error }   (both empty: removed)
+  //   listPayClaims(coachId)           → { ready, claims: [{ id, athleteId, dueOn, amountCents, currency, claimedAt }] }
+  //   confirmPayClaim(id, method)      → { ok, payment, nextDue, dueDay } | { ok: false, error }
+  //   dismissPayClaim(id)              → { ok } | { ok: false, error }
+  //   myPaymentDue()                   → { ready, due: { coachName, package, amountCents, currency, nextDue, url, howTo, claimedAt } | null }
+  //   claimPayment()                   → { ok, claimedAt } | { ok: false, error }
+  async listPayLinks(coachId) {
+    if (!coachId) return { ready: false, links: [] };
+    const { data, error } = await sb.from('coach_pay_links').select('id, athlete_id, url, how_to').eq('coach_id', coachId);
+    if (error) { if (!_isNotReady(error)) console.warn('listPayLinks', error); return { ready: false, links: [] }; }
+    return { ready: true, links: (data || []).map(r => ({ id: r.id, athleteId: r.athlete_id || null, url: r.url || null, howTo: r.how_to || null })) };
+  },
+  async savePayLink(athleteId, url, howTo) {
+    const { data, error } = await sb.rpc('coach_save_pay_link', { p_athlete: athleteId || null, p_url: url || null, p_how: howTo || null });
+    if (error) return { ok: false, notReady: _isNotReady(error), error };
+    return { ok: true, id: data || null };
+  },
+  async listPayClaims(coachId) {
+    if (!coachId) return { ready: false, claims: [] };
+    const { data, error } = await sb.from('client_payment_claims').select('id, athlete_id, due_on, amount_cents, currency, claimed_at').eq('coach_id', coachId).order('claimed_at', { ascending: true }).limit(500);
+    if (error) { if (!_isNotReady(error)) console.warn('listPayClaims', error); return { ready: false, claims: [] }; }
+    return { ready: true, claims: (data || []).map(r => ({ id: r.id, athleteId: r.athlete_id, dueOn: r.due_on, amountCents: Number(r.amount_cents) || 0, currency: r.currency || 'USD', claimedAt: r.claimed_at })) };
+  },
+  async confirmPayClaim(id, method) {
+    const { data, error } = await sb.rpc('coach_confirm_payment_claim', { p_claim: id, p_method: method || null });
+    if (error) return { ok: false, error };
+    const r = Array.isArray(data) ? data[0] : data;
+    if (!r) return { ok: false, error: new Error('Nothing confirmed') };
+    return { ok: true, nextDue: r.next_due || null, dueDay: r.due_day == null ? null : Number(r.due_day),
+      payment: { id: r.payment_id, amountCents: Number(r.amount_cents) || 0, currency: r.currency || 'USD', paidOn: r.paid_on, method: method || null, period: null, note: 'Lifter said they paid', createdAt: new Date().toISOString() } };
+  },
+  async dismissPayClaim(id) {
+    const { error } = await sb.from('client_payment_claims').delete().eq('id', id);
+    return error ? { ok: false, error } : { ok: true };
+  },
+  async myPaymentDue() {
+    const { data, error } = await sb.rpc('my_payment_due');
+    if (error) { if (!_isNotReady(error)) console.warn('myPaymentDue', error); return { ready: false, due: null }; }
+    const r = Array.isArray(data) ? data[0] : data;
+    return { ready: true, due: r ? { coachName: r.coach_name || 'Your coach', package: r.package || 'Coaching', amountCents: Number(r.amount_cents) || 0,
+      currency: r.currency || 'USD', nextDue: r.next_due || null, url: r.pay_url || null, howTo: r.how_to || null, claimedAt: r.claimed_at || null } : null };
+  },
+  async claimPayment() {
+    const { data, error } = await sb.rpc('lifter_claim_payment');
+    return error ? { ok: false, error } : { ok: true, claimedAt: data || new Date().toISOString() };
+  },
+
   // ---------- INTAKE (migration-intake-2026-10-27.sql) ----------
   // The questionnaire a lifter fills in on joining a coach: one row per lifter, the answers one
   // object. The lifter reads and writes their own; their current coach reads it; nobody deletes.
