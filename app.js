@@ -12936,11 +12936,11 @@ function renderNav(target) {
 // a signed-in one gets their dashboard in their place, and the wordmark takes them there too. On the website (never
 // inside the app) the programs count is taken for the shop's links and the homepage's programs band.
 function renderSiteBar(bar, user) {
-  const login = bar.querySelector('[data-bar="login"]'), cta = bar.querySelector('[data-bar="cta"]'), brand = bar.querySelector('.bar-brand');
+  const cta = bar.querySelector('[data-bar="cta"]'), brand = bar.querySelector('.bar-brand');
   if (user) {
     const dash = user.userType === 'coach' ? 'coach.html' : 'athlete.html';
     if (brand) brand.setAttribute('href', '/' + (user.userType === 'admin' ? 'admin.html' : dash));
-    if (login) login.hidden = true;
+    bar.querySelectorAll('[data-bar="login"]').forEach(function (l) { l.hidden = true; });   // the bar's and its menu's (site-menu.js)
     if (cta) { cta.textContent = 'Dashboard'; cta.setAttribute('href', '/' + dash); cta.removeAttribute('data-intent'); }
   }
   if (!document.documentElement.classList.contains('native')) siteProgramsReady();

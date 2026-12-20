@@ -36,6 +36,7 @@
 <link rel="stylesheet" href="pages.css">
 <script>/* Plausible counts a page by its path (utm_ tags kept): never its query or hash, which carry reset, sign-in and email tokens; an invite link counts as /j/ (sweep 2026-10-28 #13) */window.plausible=window.plausible||function(){(window.plausible.q=window.plausible.q||[]).push(arguments)};plausible('pageview',{u:location.origin+location.pathname.replace(/^\/j\/[^/]+/,'/j/')+(location.search.match(/[?&]utm_[a-z]+=[^&#]*/g)||[]).join('').replace(/^&/,'?')})</script><script defer data-domain="powalifta.com" src="https://plausible.io/js/script.manual.js"></script>
 <script defer src="error-log.js"></script>
+<script defer src="/site-menu.js"></script>
 <script defer src="cookie-consent.js"></script>
 <script type="application/ld+json">
 {
@@ -58,7 +59,10 @@
     <div class="bar-toc web-only"><a class="bar-link" href="/coach.html?demo=1" data-track="Demo opened" data-track-props="role:coach">Coach demo</a><a class="bar-link" href="/guides.html">Guides</a><a class="bar-link" href="/faq.html">Questions</a><a class="bar-link" href="/#pricing">Pricing</a></div>
     <a class="bar-pill" href="/index.html#signup" data-bar="cta">Start free</a>
     <a class="bar-link" href="/index.html#login" data-bar="login">Log in</a>
+    <button class="bar-menu web-only" type="button" aria-expanded="false" aria-controls="siteMenu" aria-label="Menu"><span class="bar-menu-i" aria-hidden="true"><i></i><i></i></span></button>
   </nav>
+  <div class="bar-panel web-only" id="siteMenu"><nav aria-label="Menu"><a href="/coach.html?demo=1" data-track="Demo opened" data-track-props="role:coach">Coach demo</a><a href="/guides.html">Guides</a><a href="/faq.html">Questions</a><a href="/#pricing">Pricing</a><a class="bar-panel-login" href="/index.html#login" data-bar="login" data-intent>Log in</a></nav></div>
+  <div class="bar-scrim web-only" aria-hidden="true"></div>
 </header>
 
 <main id="main">

@@ -144,8 +144,8 @@ body.home .bar-skip:focus { outline: 2px solid var(--ring); outline-offset: 2px;
 
 /* ---------- The bar (site.css) on the homepage: with JavaScript, transparent over the top of the opening, then the app's
    dark glass over every chapter (home.js sets is-on). Without JavaScript it is always the dark glass. While a page
-   crimson action is on screen, its ink pill steps back and leaves the tab order. */
-html.js .bar:not(.is-on) { background-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+   crimson action is on screen, its ink pill steps back and leaves the tab order. The open menu (site.css) wears the glass. */
+html.js .bar:not(.is-on):not(.menu-on) { background-color: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 html.js .bar:not(.is-on) .bar-mk { opacity: 0; }
 /* Only Start free waits (data-intent): a signed-in visitor's Dashboard (renderSiteBar drops data-intent) holds the right edge from the top. */
 html.js .bar:not(.has-pill) .bar-pill[data-intent] { opacity: 0; transform: translateY(-4px); visibility: hidden; pointer-events: none; transition: opacity var(--t-state) var(--ease-out), transform var(--t-state) var(--ease-out), visibility 0s linear var(--t-state); }
