@@ -104,7 +104,8 @@
     var L = S.lifter;
     if (!L.ready) return null;
     var m = cardModel(L.due, { inApp: inRealApp() });
-    if (!m) return null;
+    // Inside the iPhone app the lifter sees nothing about paying (Apple 3.1.1, owner's build of 20 Dec: safest is silence).
+    if (!m || m.inApp) return null;
     var box = el('div', { class: 'ac-week pl-due' + (m.inApp ? ' is-app' : '') });
     var lab = uiLabel('Payment');
     lab.classList.add('ac-lab');
