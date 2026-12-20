@@ -12,7 +12,7 @@
      Assistant), and the head coach's thread (write, as an Assistant: the lifter sees the assistant's name).
      Invitations to accept sit at the top of the same slot.
    HAND-OVER: "Hand to another coach" in a lifter's menu (laptop) and at the foot of their page (phone). The receiving
-     coach accepts (a free seat needed) and the lifter confirms, in either order; then the lifter moves. Waiting
+     coach accepts (a free seat needed), then the lifter is asked and confirms; then the lifter moves. Waiting
      hand-overs show on Lifters (both coaches) and in Settings › Hand-overs; the lifter confirms on their Coach screen.
    LIFTER (athlete.html, Coach): "Your coaches" (head first, then assistants), and a waiting hand-over to confirm.
 
@@ -326,7 +326,7 @@ var PowaStaff = (function () {
         busy(go, true, 'Sending…'); msg.textContent = '';
         api.invite(v, role(), scope.all(), scope.ids()).then(function (id) {
           busy(go, false);
-          if (!id) { msg.textContent = 'No coach account with that email or handle. Check it, or ask them for the handle on their coach page.'; return; }
+          if (!id) { msg.textContent = 'No other coach account with that email or handle. Check it, or ask them for the handle on their coach page.'; return; }
           close(); say('Invite sent. They’ll see it under Lifters › Helping.');
           refresh().then(function () { if (after) after(); });
         }).catch(function (e) { busy(go, false); msg.textContent = errText(e); });
@@ -639,10 +639,10 @@ var PowaStaff = (function () {
   function hoStatus(h) {
     if (h.status === 'done') return 'Done ' + day(h.closed_at);
     if (h.status === 'cancelled') return 'Cancelled' + (h.cancelled_by === 'from' ? ' by ' + first(h.from_name) : h.cancelled_by === 'to' ? ' by ' + first(h.to_name) : h.cancelled_by === 'lifter' ? ' by ' + first(h.athlete_name) : '');
-    var need = [];
-    if (!h.coach_ok) need.push(h.me === 'to' ? 'you to accept' : first(h.to_name) + ' to accept');
-    if (!h.lifter_ok) need.push(h.me === 'lifter' ? 'you to confirm' : first(h.athlete_name) + ' to confirm');
-    return 'Waiting for ' + need.join(' and ');
+    // In order: the new coach accepts, then the lifter is asked (until then the lifter sees nothing of it).
+    var toName = h.to_name ? first(h.to_name) : (h.to_as || 'the new coach');
+    if (!h.coach_ok) return 'Waiting for ' + (h.me === 'to' ? 'you' : toName) + ' to accept' + (h.me === 'to' ? '' : ', then ' + first(h.athlete_name) + ' confirms');
+    return 'Waiting for ' + (h.me === 'lifter' ? 'you' : first(h.athlete_name)) + ' to confirm';
   }
   function hoTitle(h) {
     if (h.me === 'from') return first(h.athlete_name) + ' → ' + (h.to_name || h.to_as);
@@ -662,7 +662,7 @@ var PowaStaff = (function () {
   }
   function stepList(h) {
     var ol = mk('ol', 'cst-steps');
-    var F = h.me === 'from' ? 'You' : first(h.from_name), T = h.me === 'to' ? 'You' : first(h.to_name), A = h.me === 'lifter' ? 'You' : first(h.athlete_name);
+    var F = h.me === 'from' ? 'You' : first(h.from_name), T = h.me === 'to' ? 'You' : (h.to_name ? first(h.to_name) : (h.to_as || 'The new coach')), A = h.me === 'lifter' ? 'You' : first(h.athlete_name);
     [[true, F + ' sent the hand-over', day(h.created_at)],
      [h.coach_ok, T + (T === 'You' ? ' accept' : ' accepts') + ' (needs a free seat)', ''],
      [h.lifter_ok, A + (A === 'You' ? ' confirm' : ' confirms'), ''],
@@ -688,7 +688,7 @@ var PowaStaff = (function () {
     uiSheet(h.me === 'lifter' ? 'Move to ' + h.to_name + '?' : 'Hand-over', function (sheet, close) {
       sheet.classList.add('cst-sheet');
       var hd = sheet.querySelector('.ui-sheet-h'); if (hd) hd.appendChild(beta());
-      var lead = h.me === 'from' ? 'You’re handing ' + h.athlete_name + ' to ' + (h.to_name || h.to_as) + '.'
+      var lead = h.me === 'from' ? 'You’re handing ' + h.athlete_name + ' to ' + (h.to_name || h.to_as) + '.' + (h.to_name ? '' : ' Their name shows here once they accept.')
         : h.me === 'to' ? first(h.from_name) + ' wants to hand ' + h.athlete_name + ' to you.'
         : first(h.from_name) + ' wants to hand you to ' + h.to_name + ' as your new coach.';
       sheet.appendChild(mk('p', 'ui-sheet-sub', lead));
@@ -724,7 +724,7 @@ var PowaStaff = (function () {
       uiSheet('Hand ' + first(name) + ' to another coach', function (sheet, close) {
         sheet.classList.add('cst-sheet');
         var hd = sheet.querySelector('.ui-sheet-h'); if (hd) hd.appendChild(beta());
-        sheet.appendChild(mk('p', 'ui-sheet-sub', 'The other coach accepts (they need a free seat) and ' + first(name) + ' confirms. Then ' + first(name) + ' moves, with their whole training history and the program they’re on. Your private notes, Clients ledger and messages stay with you. Either side can cancel until then.'));
+        sheet.appendChild(mk('p', 'ui-sheet-sub', 'The other coach accepts (they need a free seat), then ' + first(name) + ' is asked and confirms. Then ' + first(name) + ' moves, with their whole training history and the program they’re on. Your private notes, Clients ledger and messages stay with you. Either side can cancel until then.'));
         var who = field(sheet, 'New coach', 'name@example.com or @handle');
         var note = field(sheet, 'A note for both (optional)', 'Why, and anything the new coach should know');
         note.maxLength = 280;
@@ -735,14 +735,14 @@ var PowaStaff = (function () {
           if (!v) { msg.textContent = 'Type the new coach’s email or handle.'; who.focus(); return; }
           var u = me() || {};
           if (demo()) {
-            (S.ho = S.ho || []).unshift({ id: 'demo-ho-' + Date.now(), status: 'pending', me: 'from', athlete_id: aid, athlete_name: name, from_id: u.id, from_name: u.name, to_name: v.replace(/^@/, ''), to_as: v, coach_ok: false, lifter_ok: false, note: note.value || null, created_at: new Date().toISOString() });
+            (S.ho = S.ho || []).unshift({ id: 'demo-ho-' + Date.now(), status: 'pending', me: 'from', athlete_id: aid, athlete_name: name, from_id: u.id, from_name: u.name, to_name: null, to_as: v, coach_ok: false, lifter_ok: false, note: note.value || null, created_at: new Date().toISOString() });
             close(); say('Demo: nothing is sent. Shown as waiting on Lifters.'); repaint(); return;
           }
           busy(go, true, 'Sending…'); msg.textContent = '';
           api.handoverStart(aid, v, note.value).then(function (id) {
             busy(go, false);
-            if (!id) { msg.textContent = 'No coach account with that email or handle.'; return; }
-            close(); say('Sent. ' + first(name) + ' and the new coach each say yes; you’ll see it on Lifters.'); refresh();
+            if (!id) { msg.textContent = 'No other coach account with that email or handle.'; return; }
+            close(); say('Sent. The new coach accepts, then ' + first(name) + ' confirms; you’ll see it on Lifters.'); refresh();
           }).catch(function (e) { busy(go, false); msg.textContent = errText(e); });
         });
         sheet.appendChild(mk('div', 'cst-acts')).appendChild(go);

@@ -4953,7 +4953,9 @@ const DB = {
   async formCheckSignedUrl(storagePath, expiresInSeconds) {
     if (!storagePath) return null;
     const { data, error } = await sb.storage.from('form-checks')
-      .createSignedUrl(storagePath, expiresInSeconds || 3600);
+      // At most an hour, whatever a caller asks (review of 19 Dec). This caps the app's own links only: Storage
+      // signs whatever expiry a direct API call asks for, and SQL can't change that.
+      .createSignedUrl(storagePath, Math.max(60, Math.min(3600, Math.round(Number(expiresInSeconds) || 3600))));
     if (error) { console.warn('formCheckSignedUrl', error); return null; }
     return data ? data.signedUrl : null;
   },

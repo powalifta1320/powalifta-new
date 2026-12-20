@@ -543,7 +543,11 @@ with checks(n, migration, applied) as (values
                   and not has_table_privilege('authenticated', 'public.coach_staff_lifters', 'insert')
                   and exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'workout_logs' and policyname = 'workout_logs_staff_select')
                   and exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'messages' and policyname = 'messages_staff_insert')
-                  and not exists (select 1 from pg_policies where schemaname = 'public' and tablename in ('client_billing', 'client_payments', 'coach_notes') and policyname like '%staff%')
+                  and not exists (select 1 from pg_policies where schemaname = 'public' and tablename in ('client_billing', 'client_payments', 'coach_notes', 'intake') and policyname like '%staff%')
+                  and not has_table_privilege('authenticated', 'public.coach_staff', 'select')
+                  and exists (select 1 from pg_trigger where tgname = 'trg_powa_staff_on_coach_change')
+                  and (to_regclass('public.programs') is null or exists (select 1 from pg_trigger where tgname = 'programs_guard_staff'))
+                  and (to_regclass('public.messages') is null or exists (select 1 from pg_trigger where tgname = 'messages_guard_staff'))
              else false end),
   (115, 'migration-coach-handover-2026-12-19.sql  (BETA hand a lifter to another coach: coach_handovers, handover_start / accept (a free seat) / confirm (the lifter) / cancel / list; the program moves with the lifter, notes and the ledger stay; after row 114; then row 60 again)',
         case when to_regclass('public.coach_handovers') is not null
@@ -558,6 +562,8 @@ with checks(n, migration, applied) as (values
                   and not has_table_privilege('authenticated', 'public.coach_handovers', 'insert')
                   and not has_table_privilege('authenticated', 'public.coach_handovers', 'update')
                   and exists (select 1 from pg_indexes where schemaname = 'public' and indexname = 'coach_handovers_one_waiting')
+                  and not has_table_privilege('authenticated', 'public.coach_handovers', 'select')
+                  and exists (select 1 from pg_trigger where tgname = 'trg_powa_handover_on_coach_change')
              else false end)
 )
 select n, migration, applied from checks order by n;

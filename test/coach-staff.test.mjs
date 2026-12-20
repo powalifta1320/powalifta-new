@@ -37,8 +37,10 @@ ok(w.n === 2 && w.of === 3, 'week 2 of 3 is current: ' + JSON.stringify({ n: w.n
 ok(P._weekOf(null) === null && P._weekOf({ weeks: [] }) === null, 'no program, no week');
 // a hand-over in words
 const h = { status: 'pending', from_name: 'Maya Okafor', to_name: 'Kai Moreno', athlete_name: 'Rhea Kapoor', coach_ok: false, lifter_ok: false };
-ok(P._hoStatus(Object.assign({ me: 'from' }, h)) === 'Waiting for Kai to accept and Rhea to confirm', 'the sender reads who it waits for');
-ok(P._hoStatus(Object.assign({ me: 'to' }, h, { lifter_ok: true })) === 'Waiting for you to accept', 'the receiver reads it is on them');
+ok(P._hoStatus(Object.assign({ me: 'from' }, h)) === 'Waiting for Kai to accept, then Rhea confirms', 'the sender reads who it waits for');
+ok(P._hoStatus(Object.assign({ me: 'from' }, h, { to_name: null, to_as: '@kai.moreno' })) === 'Waiting for @kai.moreno to accept, then Rhea confirms', 'before Kai accepts the sender reads what they typed');
+ok(P._hoStatus(Object.assign({ me: 'from' }, h, { coach_ok: true })) === 'Waiting for Rhea to confirm', 'then the lifter');
+ok(P._hoStatus(Object.assign({ me: 'to' }, h)) === 'Waiting for you to accept', 'the receiver reads it is on them');
 ok(P._hoStatus(Object.assign({ me: 'lifter' }, h, { coach_ok: true })) === 'Waiting for you to confirm', 'the lifter reads it is on them');
 ok(/^Cancelled by Rhea$/.test(P._hoStatus(Object.assign({}, h, { status: 'cancelled', cancelled_by: 'lifter', me: 'from' }))), 'who cancelled');
 

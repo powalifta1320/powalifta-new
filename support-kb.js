@@ -2513,7 +2513,7 @@ window.POWA_SUPPORT_KB.push({
    "pass a lifter",
    "give my lifter"
   ],
-  "a": "In beta. On a laptop, open the lifter's menu (⋯) on **Lifters** and choose **Hand to another coach**; on the iPhone, open the lifter, tap **Client** and use **Hand to another coach** at the bottom. Type the new coach's email or @handle and an optional note. The new coach accepts (they need a free seat on their plan) and the lifter confirms, in either order; then the lifter moves. Their whole history goes with them: logged sets, weigh-ins, goals, past blocks and the program they're on. Your private notes, your Clients ledger and your message thread stay with you, and the new coach never sees them. Anyone of the three can cancel until it's done. Waiting hand-overs show on **Lifters** and under **You › Hand-overs** (laptop: **Settings › Hand-overs**)."
+  "a": "In beta. On a laptop, open the lifter's menu (⋯) on **Lifters** and choose **Hand to another coach**; on the iPhone, open the lifter, tap **Client** and use **Hand to another coach** at the bottom. Type the new coach's email or @handle and an optional note. The new coach accepts (they need a free seat on their plan), then the lifter is asked and confirms; then the lifter moves. Their whole history goes with them: logged sets, weigh-ins, goals, past blocks and the program they're on. Your private notes, your Clients ledger and your message thread stay with you, and the new coach never sees them. Any of the three can cancel until it's done. A hand-over nobody finishes lapses after 21 days. Waiting hand-overs show on **Lifters** and under **You › Hand-overs** (laptop: **Settings › Hand-overs**)."
  },
  {
   "id": "lifter-handover-confirm",
@@ -2530,5 +2530,5 @@ window.POWA_SUPPORT_KB.push({
    "my coaches",
    "assistant coach"
   ],
-  "a": "Open **Coach**. A card asks **Move to (new coach)?**: open it to see the steps and press **Yes, move me** or **No, stay**. Nothing changes until you and the new coach have both said yes. Your training history comes with you: every set, weigh-in, goal, past block and the program you're on. Your old coach's private notes and payment records stay with them, and your old messages stay readable. **Your coaches** on the same screen lists your head coach and any assistant coaches who help them; an assistant's messages show their name."
+  "a": "Open **Coach**. A card asks **Move to (new coach)?**: open it to see the steps and press **Yes, move me** or **No, stay**. You're asked once the new coach has accepted, and nothing changes until you say yes. Your training history comes with you: every set, weigh-in, goal, past block and the program you're on. Your old coach's private notes and payment records stay with them, and your old messages stay readable. **Your coaches** on the same screen lists your head coach and any assistant coaches who help them; an assistant's messages show their name."
  });

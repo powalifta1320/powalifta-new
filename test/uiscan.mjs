@@ -379,12 +379,12 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
     { name: 'cst-handover-start' + suf, page: C, theme, eval: SF("const a = Store.get().athletes[1]; PowaStaff.startHandover(a.id, a.name)") },
     { name: 'cst-lifter-coach' + suf, page: A + '&handover=1', theme, eval: SF(tab('coach') + "; setTimeout(() => { const s = document.querySelector('.cst-lifter-slot'); if (s) s.scrollIntoView({ block: 'start' }); }, 700)", 1100) },
     { name: 'cst-lifter-confirm' + suf, page: A + '&handover=1', theme, eval: SF('PowaStaff.load().then(() => PowaStaff.openHandover(PowaStaff._state.ho[0]))') },
-    { name: 'w-sf-staff' + suf, page: C, mode: 'web', theme, eval: L + SF("deskGo('settings', { sec: 'staff' })") },
-    { name: 'w-sf-handovers' + suf, page: C, mode: 'web', theme, eval: L + SF("deskGo('settings', { sec: 'handovers' })") },
-    { name: 'w-sf-lifters' + suf, page: C + '#roster', mode: 'web', theme, eval: L + SF("const s = document.querySelector('.cl-scroll .cst-slot'); if (s) s.scrollIntoView({ block: 'start' })") },
-    { name: 'w-sf-helped' + suf, page: C, mode: 'web', theme, eval: L + SF(HELPED, 1000) },
-    { name: 'w-sf-add' + suf, page: C, mode: 'web', theme, eval: L + SF('PowaStaff.openAdd()') },
-    { name: 'w-sf-lifter-coach' + suf, page: A + '&handover=1', mode: 'web', theme, eval: L + SF(tab('coach'), 1100) });
+    { name: 'w-cst-staff' + suf, page: C, mode: 'web', theme, eval: L + SF("deskGo('settings', { sec: 'staff' })") },
+    { name: 'w-cst-handovers' + suf, page: C, mode: 'web', theme, eval: L + SF("deskGo('settings', { sec: 'handovers' })") },
+    { name: 'w-cst-lifters' + suf, page: C + '#roster', mode: 'web', theme, eval: L + SF("const s = document.querySelector('.cl-scroll .cst-slot'); if (s) s.scrollIntoView({ block: 'start' })") },
+    { name: 'w-cst-helped' + suf, page: C, mode: 'web', theme, eval: L + SF(HELPED, 1000) },
+    { name: 'w-cst-add' + suf, page: C, mode: 'web', theme, eval: L + SF('PowaStaff.openAdd()') },
+    { name: 'w-cst-lifter-coach' + suf, page: A + '&handover=1', mode: 'web', theme, eval: L + SF(tab('coach'), 1100) });
 }
 for (const [theme, suf] of [['dark', ''], ['light', '-l']]) screens.push({ name: 'w-capacity' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + "deskGo('settings', { sec: 'plan' })" },
   { name: 'w-capacity-over' + suf, page: C, mode: 'web', theme, eval: (theme === 'light' ? "applyTheme('light'); " : '') + "CoachSettings.set('capacity', { v: 2, hours: 10 }); deskGo('settings', { sec: 'plan' })" });

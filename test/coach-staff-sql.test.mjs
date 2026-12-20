@@ -102,7 +102,15 @@ const LIVE = `
   create policy logs_coach_read on public.workout_logs for select to authenticated using (athlete_id in (select id from public.profiles where coach_id = (select auth.uid())));
   -- messages (rls-perf row 55 + row 59)
   create table public.messages (id uuid primary key default gen_random_uuid(), coach_id uuid not null, athlete_id uuid not null, sender_id uuid not null,
-    body text not null check (length(btrim(body)) > 0), created_at timestamptz not null default now(), read_at timestamptz);
+    body text not null check (length(btrim(body)) > 0), created_at timestamptz not null default now(), read_at timestamptz, meta jsonb);
+  -- intake (row 48) and its live read policy
+  create table public.intake (athlete_id uuid primary key, coach_id uuid, answers jsonb not null default '{}'::jsonb);
+  alter table public.intake enable row level security;
+  create policy intake_select on public.intake for select to authenticated using (athlete_id = (select auth.uid()) or public.is_current_coach_of(athlete_id));
+  insert into public.intake values ('${TOM}', '${HEAD}', '{"phone":"+44 7700 900000","injuries":"left knee"}');
+  -- two-factor (row 60): on when the test sets test.mfa = 'no'
+  create function public.powa_mfa_ok() returns boolean language sql stable as $$ select coalesce(current_setting('test.mfa', true), '') <> 'no' $$;
+  -- migration-security-2026-10-22.sql: program_set_numbers_ok, read from the file below (NUMBERS_OK)
   alter table public.messages enable row level security;
   create policy msg_member_insert on public.messages for insert to authenticated with check (sender_id = (select auth.uid())
     and ((select auth.uid()) = coach_id or (select auth.uid()) = athlete_id) and exists (select 1 from public.profiles p where p.id = messages.athlete_id and p.coach_id = messages.coach_id));
@@ -168,7 +176,10 @@ const LIVE = `
   insert into storage.objects (bucket_id, name) values ('form-checks', '${SARAH}/clip.mp4');
 `;
 
-const db = await world(LIVE);
+// The real program_set_numbers_ok from its file (a set's numbers are numbers or short plain text).
+const SEC = read('sql/migration-security-2026-10-22.sql');
+const NUMBERS_OK = SEC.slice(SEC.indexOf('create or replace function public.program_set_numbers_ok'), SEC.indexOf('$$;', SEC.indexOf('create or replace function public.program_set_numbers_ok')) + 3);
+const db = await world(LIVE + NUMBERS_OK);
 ok(await statusRow(db, 114) === false, 'row 114 false before the staff file');
 ok(await statusRow(db, 115) === false, 'row 115 false before the hand-over file');
 ok(/Run migration-coach-staff/.test(String(await run(db, read('sql/migration-coach-handover-2026-12-19.sql')))), 'the hand-over file refuses to run before the staff file');
@@ -231,7 +242,8 @@ ok(await val(SARAH, `select sender_id from public.messages where body = 'Anshul 
 ok(await err(ANSHUL, `insert into public.messages (coach_id, athlete_id, sender_id, body) values ($1, $2, $3, 'as Nina')`, [HEAD, SARAH, HEAD]), 'assistant can\'t sign a message as the head');
 ok(await err(ANSHUL, `insert into public.messages (coach_id, athlete_id, sender_id, body) values ($1, $2, $3, 'own thread')`, [ANSHUL, SARAH, ANSHUL]), 'assistant can\'t open a thread of their own with Sarah');
 ok(await n(ANSHUL, `update public.messages set read_at = now() returning id`) === 0, 'assistant can\'t mark the head\'s messages read');
-ok(await n(ANSHUL, `update public.programs set name = 'Edited by Anshul' where athlete_id = $1 returning id`, [SARAH]) === 1, 'assistant edits Sarah\'s program');
+const EDITED = JSON.stringify([{ days: [{ name: 'Edited by Anshul', exercises: [{ lift: 'squat', sets: [{ weight: 150, reps: 3, rpe: 8 }] }] }] }]);
+ok(await n(ANSHUL, `update public.programs set weeks = $2::jsonb where athlete_id = $1 returning id`, [SARAH, EDITED]) === 1, 'assistant edits Sarah\'s program (its sets)');
 ok(await val(SARAH, `select coach_id from public.programs where athlete_id = $1`, [SARAH]) === HEAD, 'the program stays the head\'s');
 ok(await err(ANSHUL, `update public.programs set coach_id = $2 where athlete_id = $1`, [SARAH, ANSHUL]), 'assistant can\'t take the program over');
 ok(await n(ANSHUL, `delete from public.programs where athlete_id = $1 returning id`, [SARAH]) === 0, 'assistant can\'t delete a program');
@@ -242,7 +254,7 @@ ok(await val(SARAH, `select coach_reply from public.form_checks`) === 'Brace har
 ok(await err(ANSHUL, `update public.profiles set coach_id = null where id = $1`, [SARAH]) === null && await val(HEAD, `select count(*)::int from public.profiles where coach_id = $1`, [HEAD]) === 2, 'assistant can\'t remove a lifter (no row reached)');
 ok(await err(ANSHUL, `select public.staff_update($1, 'assistant', true, '{}')`, [row]), 'assistant can\'t change their own role or scope');
 const own = await val(ANSHUL, `select public.staff_invite('vera@example.com', 'assistant', true, '{}')`);
-ok(typeof own === 'string' && !own.startsWith('ERR') && await val(VIEWER, `select count(*)::int from public.coach_staff where head_id = $1`, [HEAD]) === 0, 'an assistant\'s own invite only ever makes them a head of their own team, never adds to Nina\'s');
+ok(typeof own === 'string' && !own.startsWith('ERR') && (await db.query(`select count(*)::int c from public.coach_staff where head_id = '${HEAD}' and staff_id = '${VIEWER}'`)).rows[0].c === 0, 'an assistant\'s own invite only ever makes them a head of their own team, never adds to Nina\'s');
 await as(db, ANSHUL, `select public.staff_remove($1)`, [own]);
 ok(await err(ANSHUL, `insert into public.invites (code, coach_id) values ('ABC123', $1)`, [HEAD]), 'assistant can\'t make an invite for the head');
 
@@ -282,43 +294,100 @@ ok(await n(ANSHUL, `update public.programs set name = 'late edit' where athlete_
 ok((await val(SARAH, `select public.my_coaches()`)).length === 1, 'Sarah\'s Coach screen drops Anshul');
 ok(await err(OTHER, `select public.staff_remove($1)`, [vrow2]), 'a stranger can\'t remove someone else\'s helper');
 
-// ------------------------------------------------------------ hand-over
-// re-add Anshul (to check the old team's helpers lose a lifter who moves)
+// ------------------------------------------------------------ the 19 Dec review's fixes (staff)
+// re-add Anshul (also to check the old team's helpers lose a lifter who moves)
 const row2 = await val(HEAD, `select public.staff_invite('anshul@example.com', 'assistant', true, '{}')`);
 await as(db, ANSHUL, `select public.staff_accept($1)`, [row2]);
+// M1: an assistant's program save follows the lifter's numbers rule
+const XSS = JSON.stringify([{ days: [{ exercises: [{ sets: [{ weight: 100, reps: '<img src=x onerror=alert(1)>', rpe: 8 }] }] }] }]);
+const FINE = JSON.stringify([{ days: [{ exercises: [{ sets: [{ weight: 102.5, reps: 'AMRAP', rpe: 8.5 }] }] }] }]);
+ok(/numbers or plain text/.test(await err(ANSHUL, `update public.programs set weeks = $2::jsonb where athlete_id = $1`, [TOM, XSS])), 'M1: an assistant can\'t write markup into a set');
+ok(await n(ANSHUL, `update public.programs set weeks = $2::jsonb where athlete_id = $1 returning id`, [TOM, FINE]) === 1, 'M1: numbers and short words still save');
+ok(await n(HEAD, `update public.programs set weeks = $2::jsonb where athlete_id = $1 returning id`, [TOM, FINE]) === 1, 'M1: the head coach is not held by the assistant guard');
+// L5: only the sets
+ok(/nothing else/.test(await err(ANSHUL, `update public.programs set athlete_id = $2 where athlete_id = $1`, [TOM, SARAH])), 'L5: an assistant can\'t move a program to another lifter');
+ok(/nothing else/.test(await err(ANSHUL, `update public.programs set name = 'Renamed' where athlete_id = $1`, [TOM])), 'L5: nor rename it (sets only)');
+ok(await val(HEAD, `select name from public.programs where athlete_id = $1`, [TOM]) === 'Tom block', 'L5: the program is as it was');
+// M2: intake stays between the lifter and their coach
+ok(await n(HEAD, `select * from public.intake where athlete_id = $1`, [TOM]) === 1, 'M2: the head reads Tom\'s intake');
+ok(await n(ANSHUL, `select * from public.intake where athlete_id = $1`, [TOM]) === 0, 'M2: an assistant never reads intake (phone, handles, injuries)');
+// L1: nothing of the staff tables through the API
+ok(/permission denied/.test(await err(HEAD, `select * from public.coach_staff`)), 'L1: the head can\'t select coach_staff (staff_id of an invite stays hidden)');
+ok(/permission denied/.test(await err(ANSHUL, `select * from public.coach_staff_lifters`)), 'L1: nor coach_staff_lifters');
+// L8: an assistant's message is stamped by the server and carries no card
+ok(!(await err(ANSHUL, `insert into public.messages (coach_id, athlete_id, sender_id, body, created_at, read_at, meta) values ($1, $2, $3, 'backdated', '2020-01-01', now(), '{"type":"set","pr":true}')`, [HEAD, TOM, ANSHUL])), 'L8: the insert goes through');
+const bd = (await db.query(`select created_at > now() - interval '1 minute' as fresh, read_at, meta from public.messages where body = 'backdated'`)).rows[0];
+ok(bd.fresh && bd.read_at === null && bd.meta === null, 'L8: created_at is now, read_at empty, meta dropped: ' + JSON.stringify(bd));
+ok(!(await err(TOM, `insert into public.messages (coach_id, athlete_id, sender_id, body, meta) values ($1, $2, $3, 'my set', '{"type":"set"}')`, [HEAD, TOM, TOM])) &&
+  (await db.query(`select meta from public.messages where body = 'my set'`)).rows[0].meta?.type === 'set', 'L8: the lifter\'s own set cards are untouched');
+// L4: a lifter who leaves drops out of the chosen lists
+const pick = await val(HEAD, `select public.staff_invite('otto@example.com', 'viewer', false, $1::uuid[])`, ['{' + TOM + ',' + SARAH + '}']);
+ok((await db.query(`select count(*)::int c from public.coach_staff_lifters where staff_row = '${pick}'`)).rows[0].c === 2, 'L4: Otto was chosen for Tom and Sarah');
+await db.exec(`insert into auth.users values ('000000e6-0000-4000-8000-000000000016', 'p6@example.com');
+  insert into public.profiles (id, name, user_type) values ('000000e6-0000-4000-8000-000000000016', 'Pat Six', 'athlete');
+  update public.profiles set coach_id = '${HEAD}' where id = '000000e6-0000-4000-8000-000000000016'`);
+await as(db, HEAD, `select public.staff_update($1, 'viewer', false, $2::uuid[])`, [pick, '{' + TOM + ',000000e6-0000-4000-8000-000000000016}']);
+await db.exec(`update public.profiles set coach_id = null where id = '000000e6-0000-4000-8000-000000000016'`);
+ok((await db.query(`select count(*)::int c from public.coach_staff_lifters where staff_row = '${pick}' and athlete_id = '000000e6-0000-4000-8000-000000000016'`)).rows[0].c === 0, 'L4: Pat left: their row in the chosen list is gone');
+await as(db, HEAD, `select public.staff_remove($1)`, [pick]);
+// L7: two-factor on every staff RPC
+await db.exec(`select set_config('test.mfa', 'no', false)`);
+for (const [q, args, who] of [[`select public.staff_remove($1)`, [row2], HEAD], [`select public.staff_overview()`, [], HEAD], [`select public.my_coaches()`, [], TOM], [`select public.handover_list()`, [], HEAD], [`select public.handover_cancel($1)`, ['00000000-0000-4000-8000-000000000000'], HEAD]])
+  ok(/aal2_required/.test(String(await err(who, q, args))), 'L7: ' + q.replace('select public.', '') + ' asks for the code when two-factor is on');
+await db.exec(`select set_config('test.mfa', '', false)`);
+ok(await n(ANSHUL, `select * from public.workout_logs where athlete_id = $1`, [TOM]) === 1, 'L7: Anshul still helps (the refused removal changed nothing)');
+
+// ------------------------------------------------------------ hand-over
 ok(/NOT_YOUR_LIFTER/.test(await err(OTHER, `select public.handover_start($1, 'anshul@example.com', null)`, [SARAH])), 'only the current coach starts a hand-over');
 ok(/NOT_YOUR_LIFTER/.test(await err(ANSHUL, `select public.handover_start($1, 'otto@example.com', null)`, [SARAH])), 'an assistant can\'t hand a lifter over');
-ok(await val(HEAD, `select public.handover_start($1, 'tom@example.com', null)`, [SARAH]) === null && await n(HEAD, `select * from public.coach_handovers`) === 0, 'a lifter\'s email is not a coach (null, nothing made)');
+ok(await val(HEAD, `select public.handover_start($1, 'tom@example.com', null)`, [SARAH]) === null && (await db.query(`select count(*)::int c from public.coach_handovers`)).rows[0].c === 0, 'a lifter\'s email is not a coach (null, nothing made)');
+// L2: a lookup that finds someone is counted
+const rl = async () => (await db.query(`select coalesce(sum(count), 0)::int c from public.edge_rate_limits where bucket = 'coach-lookup' and identity = '${HEAD}'`)).rows[0].c;
+const before = await rl();
 const hid = await val(HEAD, `select public.handover_start($1, '@otto.lifts', 'Moving cities')`, [SARAH]);
 ok(typeof hid === 'string' && !hid.startsWith('ERR'), 'the head hands Sarah to Otto by handle: ' + hid);
+ok(await rl() === before + 1, 'L2: the lookup that found Otto counted against the limit');
+const before2 = await rl();
 ok(/HANDOVER_WAITING/.test(await err(HEAD, `select public.handover_start($1, 'anshul@example.com', null)`, [SARAH])), 'one waiting hand-over per lifter');
-const lst = await val(SARAH, `select public.handover_list()`);
-ok(lst.length === 1 && lst[0].from_name === 'Nina Park' && lst[0].to_name === 'Otto Lind' && lst[0].me === 'lifter' && lst[0].to_as === null, 'Sarah sees Nina handing her to Otto');
+ok(await rl() === before2, 'L2: refused before any lookup (nothing learnt, nothing counted)');
+ok(await val(HEAD, `select public.handover_start($1, 'nina@example.com', null)`, [TOM]) === null && await rl() === before2 + 1, 'L2: your own email: null, and still counted');
+// L1: names only once the receiver accepts; the lifter isn't asked before that
+let lst = await val(HEAD, `select public.handover_list()`);
+ok(lst.length === 1 && lst[0].to_name === null && lst[0].to_id === null && lst[0].to_as === '@otto.lifts', 'L1: before Otto accepts, Nina sees what she typed, not his name');
+ok(JSON.stringify(await val(SARAH, `select public.handover_list()`)) === '[]', 'L1: Sarah sees nothing until Otto accepts');
 ok((await val(OTHER, `select public.handover_list()`))[0].me === 'to', 'Otto sees it as the receiver');
-ok(await n(TOM, `select * from public.coach_handovers`) === 0, 'Tom sees nothing of Sarah\'s hand-over');
-ok(await err(HEAD, `update public.coach_handovers set coach_ok_at = now(), lifter_ok_at = now()`), 'nobody writes coach_handovers directly');
-// nobody accepts or confirms someone else's
+ok(/permission denied/.test(await err(SARAH, `select * from public.coach_handovers`)), 'L1: nobody selects coach_handovers directly (to_as stays hidden)');
+ok(/permission denied/.test(await err(HEAD, `update public.coach_handovers set coach_ok_at = now(), lifter_ok_at = now()`)), 'nobody writes coach_handovers directly');
+// nobody accepts or confirms someone else's; the lifter can't confirm before the coach accepted
 ok(/isn't for you/.test(await err(ANSHUL, `select public.handover_accept($1)`, [hid])), 'Anshul can\'t accept a hand-over meant for Otto');
 ok(/isn't for you/.test(await err(HEAD, `select public.handover_accept($1)`, [hid])), 'the sending coach can\'t accept for Otto');
 ok(/isn't for you/.test(await err(SARAH, `select public.handover_accept($1)`, [hid])), 'Sarah can\'t accept as the coach');
+ok(/isn't for you/.test(await err(SARAH, `select public.handover_confirm($1)`, [hid])), 'Sarah can\'t confirm before Otto accepted');
+ok(/NOT_FOUND/.test(await err(SARAH, `select public.handover_cancel($1)`, [hid])), 'nor cancel what she hasn\'t been shown');
 ok(/isn't for you/.test(await err(TOM, `select public.handover_confirm($1)`, [hid])), 'Tom can\'t confirm Sarah\'s hand-over');
 ok(/isn't for you/.test(await err(OTHER, `select public.handover_confirm($1)`, [hid])), 'Otto can\'t confirm for Sarah');
 // seats: Otto on Free with 2 lifters + 1 invite = full
 await db.exec(`insert into public.invites (code, coach_id) values ('OTTO01', '${OTHER}')`);
 ok(/ATHLETE_LIMIT_REACHED/.test(await err(OTHER, `select public.handover_accept($1)`, [hid])), 'Otto\'s full plan: accept refused');
 await db.exec(`delete from public.invites where code = 'OTTO01'`);
-// the coach says yes first: nothing moves yet
-ok(await val(OTHER, `select public.handover_accept($1)`, [hid]) === 'pending', 'Otto accepts (a free seat): waits for Sarah');
+ok(await val(OTHER, `select public.handover_accept($1)`, [hid]) === 'pending', 'Otto accepts (a free seat): Sarah is asked');
 ok(await val(SARAH, `select coach_id from public.profiles where id = $1`, [SARAH]) === HEAD, 'one yes: Sarah is still Nina\'s');
-// the seat Otto promised is held: an invite he makes now can't take it from Sarah (the hand-over counts at the move)
+lst = await val(SARAH, `select public.handover_list()`);
+ok(lst.length === 1 && lst[0].to_name === 'Otto Lind' && lst[0].me === 'lifter' && lst[0].to_as === null, 'Sarah now sees Nina handing her to Otto (never the email Nina typed)');
+ok((await val(HEAD, `select public.handover_list()`))[0].to_name === 'Otto Lind', 'L1: and Nina sees Otto\'s name now he accepted');
+// the seat Otto promised is held at the move
 await db.exec(`insert into public.invites (code, coach_id) values ('OTTO02', '${OTHER}')`);
 ok(/ATHLETE_LIMIT_REACHED/.test(await err(SARAH, `select public.handover_confirm($1)`, [hid])), 'the plan filled meanwhile: the move is refused, nothing changes');
-ok(await val(SARAH, `select coach_id from public.profiles where id = $1`, [SARAH]) === HEAD && await val(SARAH, `select status from public.coach_handovers where id = $1`, [hid]) === 'pending', 'still Nina\'s, still waiting');
+ok(await val(HEAD, `select coach_id from public.profiles where id = $1`, [SARAH]) === HEAD && (await db.query(`select status from public.coach_handovers where id = '${hid}'`)).rows[0].status === 'pending', 'still Nina\'s, still waiting');
 await db.exec(`delete from public.invites where code = 'OTTO02'`);
+// L6: a receiver who is no longer a coach account can't take her
+await db.exec(`update public.profiles set user_type = 'athlete' where id = '${OTHER}'`);
+ok(/NOT_COACH/.test(await err(SARAH, `select public.handover_confirm($1)`, [hid])), 'L6: the new coach stopped being a coach: refused');
+await db.exec(`update public.profiles set user_type = 'coach' where id = '${OTHER}'`);
 // the lifter says yes: it moves
 ok(await val(SARAH, `select public.handover_confirm($1)`, [hid]) === 'done', 'Sarah confirms: done');
 ok(await val(SARAH, `select coach_id from public.profiles where id = $1`, [SARAH]) === OTHER, 'Sarah is Otto\'s now');
-ok(await val(OTHER, `select name from public.programs where athlete_id = $1`, [SARAH]) === 'Edited by Anshul', 'Otto sees the program she was given');
+ok(/Edited by Anshul/.test(JSON.stringify(await val(OTHER, `select weeks from public.programs where athlete_id = $1`, [SARAH]))), 'Otto sees the program she was given (with the assistant\'s edit)');
 ok(await val(OTHER, `select coach_id from public.programs where athlete_id = $1`, [SARAH]) === OTHER, 'the program is Otto\'s to edit');
 ok(await n(OTHER, `select * from public.workout_logs where athlete_id = $1`, [SARAH]) === 1, 'Otto sees her logged sets');
 ok(await n(OTHER, `select * from public.goals where athlete_id = $1`, [SARAH]) === 1, 'Otto sees her goals');
@@ -330,29 +399,34 @@ ok(await n(ANSHUL, `select * from public.workout_logs where athlete_id = $1`, [S
 ok(await n(HEAD, `select * from public.workout_logs where athlete_id = $1`, [SARAH]) === 0, 'Nina no longer reads Sarah');
 ok(/no longer waiting/.test(await err(OTHER, `select public.handover_cancel($1)`, [hid])), 'a finished hand-over can\'t be cancelled');
 
-// the lifter first, then the coach (and a hand-over with leaver_keeps_program off still keeps the program)
+// a hand-over with leaver_keeps_program off still keeps the program
 await db.exec(`update public.profiles set leaver_keeps_program = false where id = '${HEAD}'`);
 const h2 = await val(HEAD, `select public.handover_start($1, 'otto@example.com', null)`, [TOM]);
-ok(await val(TOM, `select public.handover_confirm($1)`, [h2]) === 'pending', 'Tom confirms first: waits for Otto');
-ok(await val(TOM, `select coach_id from public.profiles where id = $1`, [TOM]) === HEAD, 'one yes: Tom still Nina\'s');
-// Otto now has Lee, Lou, Sarah on Free = full
 ok(/ATHLETE_LIMIT_REACHED/.test(await err(OTHER, `select public.handover_accept($1)`, [h2])), 'Otto is full (3 of 3 on Free): refused');
 await db.exec(`update public.profiles set subscription_tier = 'basic' where id = '${OTHER}'`);
-ok(await val(OTHER, `select public.handover_accept($1)`, [h2]) === 'done', 'Otto upgrades and accepts: done');
+ok(await val(OTHER, `select public.handover_accept($1)`, [h2]) === 'pending', 'Otto upgrades and accepts');
+ok(await val(TOM, `select public.handover_confirm($1)`, [h2]) === 'done', 'Tom confirms: done');
 ok(await val(OTHER, `select name from public.programs where athlete_id = $1`, [TOM]) === 'Tom block', 'Tom\'s program moved with him though Nina\'s leaver choice is "remove it"');
 
 // cancel: each of the three, while it waits; then nobody can finish it
 for (const [who, label] of [[OTHER, 'the sending coach'], [LIFTER2, 'the lifter'], [VIEWER, 'the receiving coach']]) {
   const h = await val(OTHER, `select public.handover_start($1, 'vera@example.com', null)`, [LIFTER2]);
+  if (who === LIFTER2) await as(db, VIEWER, `select public.handover_accept($1)`, [h]);   // the lifter is asked once Vera accepted
   ok(!(await err(who, `select public.handover_cancel($1)`, [h])), label + ' cancels');
-  ok(/no longer waiting/.test(await err(VIEWER, `select public.handover_accept($1)`, [h])) && /no longer waiting/.test(await err(LIFTER2, `select public.handover_confirm($1)`, [h])), 'after ' + label + ' cancels nobody can finish it');
+  ok(/no longer waiting/.test(await err(VIEWER, `select public.handover_accept($1)`, [h])) && /no longer waiting|isn't for you/.test(await err(LIFTER2, `select public.handover_confirm($1)`, [h])), 'after ' + label + ' cancels nobody can finish it');
 }
 const h3 = await val(OTHER, `select public.handover_start($1, 'vera@example.com', null)`, [LIFTER2]);
 ok(/NOT_FOUND/.test(await err(HEAD, `select public.handover_cancel($1)`, [h3])), 'a coach outside it can\'t cancel');
-// the lifter left on their own meanwhile: the hand-over closes instead of moving them
-await db.exec(`update public.profiles set coach_id = null where id = '${LIFTER2}'`);
+// L3: the lifter leaves meanwhile: what waited is cancelled at once (and a new coach isn't blocked)
 await as(db, VIEWER, `select public.handover_accept($1)`, [h3]);
-ok(await val(LIFTER2, `select public.handover_confirm($1)`, [h3]) === 'cancelled' && await val(LIFTER2, `select coach_id from public.profiles where id = $1`, [LIFTER2]) === null, 'a lifter who already left is not moved');
+await db.exec(`update public.profiles set coach_id = null where id = '${LIFTER2}'`);
+ok((await db.query(`select status from public.coach_handovers where id = '${h3}'`)).rows[0].status === 'cancelled', 'L3: a change of coach cancels the waiting hand-over');
+ok(/no longer waiting/.test(await err(LIFTER2, `select public.handover_confirm($1)`, [h3])) && await val(LIFTER2, `select coach_id from public.profiles where id = $1`, [LIFTER2]) === null, 'a lifter who already left is not moved');
+// L3: 21 days and it lapses
+const h4 = await val(OTHER, `select public.handover_start($1, 'vera@example.com', null)`, [LIFTER3]);
+await db.exec(`update public.coach_handovers set created_at = now() - interval '22 days' where id = '${h4}'`);
+ok((await val(OTHER, `select public.handover_list()`)).find((x) => x.id === h4).status === 'cancelled', 'L3: a hand-over older than 21 days reads cancelled');
+ok(typeof (await val(OTHER, `select public.handover_start($1, 'vera@example.com', null)`, [LIFTER3])) === 'string', 'L3: and a new one can start');
 
 // anon gets nothing
 ok(/permission denied/.test(await err(null, `select public.handover_list()`)), 'anon can\'t call handover_list');

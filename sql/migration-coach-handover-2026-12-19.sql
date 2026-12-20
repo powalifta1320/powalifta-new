@@ -2,9 +2,11 @@
 -- Run AFTER migration-coach-staff-2026-12-19.sql (it uses powa_find_coach and powa_staff_mfa from there).
 --
 -- coach_handovers: one row per hand-over. The lifter's current coach starts it (to another coach by email or the
--- handle of a published coach page); the receiving coach accepts (only with a free seat on their plan) and the lifter
--- confirms, in either order. The second yes moves profiles.coach_id. Any of the three can cancel while it waits.
--- At most one waits per lifter.
+-- handle of a published coach page); the receiving coach accepts (only with a free seat on their plan), then the
+-- lifter is asked and confirms: that yes moves profiles.coach_id. Any of the three can cancel while it waits (the lifter
+-- from when they are asked). At most one waits per lifter; it lapses after 21 days, and any other change of coach
+-- cancels it. Until the receiving coach accepts, the sending coach sees only what they typed, never a name, and the
+-- lifter sees nothing.
 --
 -- What moves and what stays:
 --   - The lifter's own history stays with the lifter and so reaches the new coach: workout_logs, bodyweight, goals,
@@ -59,11 +61,41 @@ create index if not exists coach_handovers_to_idx on public.coach_handovers (to_
 create unique index if not exists coach_handovers_one_waiting on public.coach_handovers (athlete_id) where status = 'pending';
 
 alter table public.coach_handovers enable row level security;
-revoke insert, update, delete, truncate on public.coach_handovers from anon, authenticated;
-revoke all on public.coach_handovers from anon;
+-- Nothing through the API: handover_list decides what each of the three sees (review L1). RLS on, no policy, no grants.
+revoke all on public.coach_handovers from anon, authenticated;
 drop policy if exists coach_handovers_select on public.coach_handovers;
-create policy coach_handovers_select on public.coach_handovers for select to authenticated
-  using (from_coach = (select auth.uid()) or to_coach = (select auth.uid()) or athlete_id = (select auth.uid()));
+
+-- A hand-over waits 21 days at most, then it is cancelled (review L3); every RPC here tidies first.
+create or replace function public.powa_handover_expire()
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  update public.coach_handovers set status = 'cancelled', closed_at = now(), closed_by = null
+   where status = 'pending' and created_at < now() - interval '21 days'
+$$;
+revoke all on function public.powa_handover_expire() from public, anon, authenticated;
+
+-- Any other change of coach (the lifter leaves, joins someone else, is removed or archived) cancels what waited for
+-- them (review L3). The hand-over's own move marks itself done before it moves the lifter, so it is not touched.
+create or replace function public.powa_handover_on_coach_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if new.coach_id is distinct from old.coach_id then
+    update public.coach_handovers set status = 'cancelled', closed_at = now(), closed_by = null
+     where athlete_id = new.id and status = 'pending';
+  end if;
+  return null;
+end $$;
+revoke all on function public.powa_handover_on_coach_change() from public, anon, authenticated;
+drop trigger if exists trg_powa_handover_on_coach_change on public.profiles;
+create trigger trg_powa_handover_on_coach_change after update of coach_id on public.profiles
+  for each row execute function public.powa_handover_on_coach_change();
 
 -- Seats a coach has free right now (null = no limit). p_skip: a hand-over not to count as holding a seat.
 create or replace function public.powa_handover_room(p_coach uuid, p_skip uuid)
@@ -106,13 +138,19 @@ as $$
 declare
   h      record;
   v_room integer;
+  v_n    integer;
 begin
   select * into h from public.coach_handovers where id = p_id and status = 'pending' for update;
   if h.id is null then raise exception 'NOT_FOUND: That hand-over is no longer waiting.'; end if;
   if h.coach_ok_at is null or h.lifter_ok_at is null then return 'pending'; end if;
+  -- the lifter's row, locked: nobody else changes their coach while this runs (review L6)
+  perform 1 from public.profiles where id = h.athlete_id for update;
   if not exists (select 1 from public.profiles where id = h.athlete_id and coach_id = h.from_coach) then
     update public.coach_handovers set status = 'cancelled', closed_at = now(), closed_by = null where id = p_id;
     return 'cancelled';
+  end if;
+  if not exists (select 1 from public.profiles where id = h.to_coach and user_type in ('coach', 'admin')) then
+    raise exception 'NOT_COACH: The new coach''s account is no longer a coach account.';
   end if;
   perform pg_advisory_xact_lock(hashtext(h.to_coach::text));
   v_room := public.powa_handover_room(h.to_coach, p_id);
@@ -124,14 +162,17 @@ begin
   if to_regclass('public.programs') is not null then
     update public.programs set coach_id = h.to_coach, updated_at = now() where athlete_id = h.athlete_id and coach_id = h.from_coach;
   end if;
+  -- done first, so the change-of-coach trigger below doesn't cancel this very hand-over
+  update public.coach_handovers set status = 'done', closed_at = now(), closed_by = auth.uid() where id = p_id;
   perform set_config('powa.link_ok', '1', true);
   update public.profiles set coach_id = h.to_coach where id = h.athlete_id and coach_id = h.from_coach;
+  get diagnostics v_n = row_count;
   perform set_config('powa.link_ok', '', true);
+  if v_n <> 1 then raise exception 'NOT_MOVED: The lifter could not be moved. Nothing changed.'; end if;
   -- The old team's helpers let go of this lifter (access already followed the link; this tidies the chosen lists).
   if to_regclass('public.coach_staff_lifters') is not null then
     delete from public.coach_staff_lifters l using public.coach_staff s where l.staff_row = s.id and s.head_id = h.from_coach and l.athlete_id = h.athlete_id;
   end if;
-  update public.coach_handovers set status = 'done', closed_at = now(), closed_by = auth.uid() where id = p_id;
   return 'done';
 end $$;
 revoke all on function public.powa_handover_complete(uuid) from public, anon, authenticated;
@@ -153,14 +194,16 @@ begin
   if p_athlete is null or not exists (select 1 from public.profiles where id = p_athlete and coach_id = v_me) then
     raise exception 'NOT_YOUR_LIFTER: Only this lifter''s coach can hand them over.' using errcode = '42501';
   end if;
+  perform public.powa_handover_expire();
+  -- Every refusal before the lookup: an error after it would roll back the lookup's rate-limit count (review L2).
+  perform pg_advisory_xact_lock(hashtext('coach_handovers:' || v_me::text));
   select count(*) into v_n from public.coach_handovers where from_coach = v_me and created_at > now() - interval '1 day';
   if v_n >= 20 then raise exception 'RATE_LIMIT: That''s a lot of hand-overs today. Try again tomorrow.'; end if;
-  v_to := public.powa_find_coach(p_to);
-  if v_to is null or v_to = p_athlete then return null; end if;   -- nobody by that email or handle (the app says so)
-  if v_to = v_me then raise exception 'SELF: That is your own account.'; end if;
   if exists (select 1 from public.coach_handovers where athlete_id = p_athlete and status = 'pending') then
     raise exception 'HANDOVER_WAITING: A hand-over for this lifter is already waiting. Cancel it first.';
   end if;
+  v_to := public.powa_find_coach(p_to);
+  if v_to is null or v_to = p_athlete or v_to = v_me then return null; end if;   -- nobody else by that email or handle (the app says so)
   insert into public.coach_handovers (athlete_id, from_coach, to_coach, to_as, note)
   values (p_athlete, v_me, v_to, left(btrim(p_to), 120), nullif(left(btrim(coalesce(p_note, '')), 280), ''))
   returning id into v_id;
@@ -180,6 +223,7 @@ declare
 begin
   if v_me is null then raise exception 'Sign in first' using errcode = '42501'; end if;
   perform public.powa_staff_mfa();
+  perform public.powa_handover_expire();
   select * into h from public.coach_handovers where id = p_id for update;
   if h.id is null or h.to_coach is distinct from v_me then raise exception 'NOT_FOUND: That hand-over isn''t for you.' using errcode = '42501'; end if;
   if h.status <> 'pending' then raise exception 'NOT_FOUND: That hand-over is no longer waiting.'; end if;
@@ -209,8 +253,12 @@ declare
 begin
   if v_me is null then raise exception 'Sign in first' using errcode = '42501'; end if;
   perform public.powa_staff_mfa();
+  perform public.powa_handover_expire();
   select * into h from public.coach_handovers where id = p_id for update;
-  if h.id is null or h.athlete_id is distinct from v_me then raise exception 'NOT_FOUND: That hand-over isn''t for you.' using errcode = '42501'; end if;
+  -- the lifter is asked only once the new coach has accepted (until then they see nothing of it)
+  if h.id is null or h.athlete_id is distinct from v_me or (h.status = 'pending' and h.coach_ok_at is null) then
+    raise exception 'NOT_FOUND: That hand-over isn''t for you.' using errcode = '42501';
+  end if;
   if h.status <> 'pending' then raise exception 'NOT_FOUND: That hand-over is no longer waiting.'; end if;
   if h.lifter_ok_at is null then update public.coach_handovers set lifter_ok_at = now() where id = p_id; end if;
   return public.powa_handover_complete(p_id);
@@ -225,35 +273,47 @@ as $$
 declare v_me uuid := auth.uid();
 begin
   if v_me is null then raise exception 'Sign in first' using errcode = '42501'; end if;
+  perform public.powa_staff_mfa();
   update public.coach_handovers set status = 'cancelled', closed_at = now(), closed_by = v_me
-   where id = p_id and status = 'pending' and v_me in (from_coach, to_coach, athlete_id);
+   where id = p_id and status = 'pending' and (v_me in (from_coach, to_coach) or (v_me = athlete_id and coach_ok_at is not null));
   if not found then raise exception 'NOT_FOUND: That hand-over is no longer waiting.' using errcode = '42501'; end if;
 end $$;
 
 -- Every hand-over the caller is part of (waiting ones, and those closed in the last 30 days), names only.
+-- The receiving coach's name reaches the sending coach once they accepted (before: what was typed); the lifter sees a
+-- hand-over only from then on (review L1).
 create or replace function public.handover_list()
 returns jsonb
-language sql
-stable
+language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  v_me  uuid := auth.uid();
+  v_out jsonb;
+begin
+  if v_me is null then raise exception 'Sign in first' using errcode = '42501'; end if;
+  perform public.powa_staff_mfa();
+  perform public.powa_handover_expire();
   select coalesce(jsonb_agg(jsonb_build_object(
     'id', h.id, 'status', h.status, 'note', h.note, 'created_at', h.created_at, 'closed_at', h.closed_at,
     'coach_ok', h.coach_ok_at is not null, 'lifter_ok', h.lifter_ok_at is not null,
     'cancelled_by', case when h.status = 'cancelled' then case h.closed_by when h.from_coach then 'from' when h.to_coach then 'to' when h.athlete_id then 'lifter' else null end end,
-    'me', case (select auth.uid()) when h.from_coach then 'from' when h.to_coach then 'to' else 'lifter' end,
+    'me', case v_me when h.from_coach then 'from' when h.to_coach then 'to' else 'lifter' end,
     'athlete_id', h.athlete_id, 'athlete_name', a.name,
     'from_id', h.from_coach, 'from_name', f.name,
-    'to_id', h.to_coach, 'to_name', t.name, 'to_as', case when (select auth.uid()) = h.from_coach then h.to_as end
-  ) order by h.created_at desc), '[]'::jsonb)
+    'to_id', case when v_me = h.to_coach or h.coach_ok_at is not null then h.to_coach end,
+    'to_name', case when v_me = h.to_coach or h.coach_ok_at is not null then t.name end,
+    'to_as', case when v_me = h.from_coach then h.to_as end
+  ) order by h.created_at desc), '[]'::jsonb) into v_out
   from public.coach_handovers h
   join public.profiles a on a.id = h.athlete_id
   join public.profiles f on f.id = h.from_coach
   join public.profiles t on t.id = h.to_coach
-  where (select auth.uid()) in (h.from_coach, h.to_coach, h.athlete_id)
-    and (h.status = 'pending' or h.closed_at > now() - interval '30 days')
-$$;
+  where (v_me in (h.from_coach, h.to_coach) or (v_me = h.athlete_id and h.coach_ok_at is not null))
+    and (h.status = 'pending' or h.closed_at > now() - interval '30 days');
+  return v_out;
+end $$;
 
 do $$
 declare f text;

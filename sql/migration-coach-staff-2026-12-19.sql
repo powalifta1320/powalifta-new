@@ -15,8 +15,8 @@
 --     (the next query), because nothing is copied.
 --   - Read (both roles): workout_logs, bodyweight, goals, programs, program_blocks (not lifter_only), checkins,
 --     session_notes, form_checks (+ the clip in storage), messages in the head's thread, pain_reports,
---     checkin_answers, meets, intake.
---   - Never: client_billing, client_payments (the ledger), coach_notes (the head's private notes), health_daily /
+--     checkin_answers, meets. Not intake (a phone number, handles and injury history the lifter gave their coach).
+--   - Never: intake, client_billing, client_payments (the ledger), coach_notes (the head's private notes), health_daily /
 --     nutrition_daily (shared with "my coach" only), schedule_requests, invites, profiles rows (names come from the
 --     RPCs below, never emails), plans and subscriptions (profiles columns), coach_staff of the head (only the head).
 --   - Write (assistant only): a message in the head's thread signed as themselves (sender_id = the assistant);
@@ -66,19 +66,12 @@ create index if not exists coach_staff_lifters_athlete_idx on public.coach_staff
 
 alter table public.coach_staff enable row level security;
 alter table public.coach_staff_lifters enable row level security;
--- Every write goes through the RPCs below.
-revoke insert, update, delete, truncate on public.coach_staff from anon, authenticated;
-revoke insert, update, delete, truncate on public.coach_staff_lifters from anon, authenticated;
-revoke all on public.coach_staff from anon;
-revoke all on public.coach_staff_lifters from anon;
-
+-- Nothing through the API: every read and write goes through the RPCs below, which decide what each person sees
+-- (a helper's name only once they accepted; never an email). RLS on, no policy, no grants (review L1).
+revoke all on public.coach_staff from anon, authenticated;
+revoke all on public.coach_staff_lifters from anon, authenticated;
 drop policy if exists coach_staff_select on public.coach_staff;
-create policy coach_staff_select on public.coach_staff for select to authenticated
-  using (head_id = (select auth.uid()) or staff_id = (select auth.uid()));
 drop policy if exists coach_staff_lifters_select on public.coach_staff_lifters;
-create policy coach_staff_lifters_select on public.coach_staff_lifters for select to authenticated
-  using (exists (select 1 from public.coach_staff s where s.id = coach_staff_lifters.staff_row
-                   and (s.head_id = (select auth.uid()) or s.staff_id = (select auth.uid()))));
 
 -- ------------------------------------------------------------------ the one access rule
 -- The head (the lifter's current coach) when the caller may see this lifter as their helper; null otherwise.
@@ -205,13 +198,15 @@ begin
   end if;
   if p_role not in ('assistant', 'viewer') then raise exception 'BAD_ROLE: Pick Assistant or View only.'; end if;
   if not coalesce(p_all, false) and coalesce(cardinality(p_athletes), 0) = 0 then raise exception 'NO_LIFTERS: Pick at least one lifter, or all of them.'; end if;
+  -- Every refusal before the lookup: an error after it would roll back the lookup's rate-limit count (review L2).
+  perform pg_advisory_xact_lock(hashtext('coach_staff:' || v_me::text));
+  select count(*) into v_n from public.coach_staff where head_id = v_me;
+  if v_n >= 10 then raise exception 'STAFF_LIMIT: Up to 10 assistants for now (beta). Remove one, or change one with Save.'; end if;
   v_staff := public.powa_find_coach(p_who);
   if v_staff is null then return null; end if;   -- nobody by that email or handle (the app says so)
-  if v_staff = v_me then raise exception 'SELF: That is your own account.'; end if;
+  if v_staff = v_me then return null; end if;    -- your own account: no row, and no error to undo the count
   select id into v_row from public.coach_staff where head_id = v_me and staff_id = v_staff;
   if v_row is null then
-    select count(*) into v_n from public.coach_staff where head_id = v_me;
-    if v_n >= 10 then raise exception 'STAFF_LIMIT: Up to 10 assistants for now (beta).'; end if;
     insert into public.coach_staff (head_id, staff_id, role, all_lifters, invited_as)
     values (v_me, v_staff, p_role, coalesce(p_all, false), left(btrim(p_who), 120))
     returning id into v_row;
@@ -268,13 +263,14 @@ as $$
 declare v_me uuid := auth.uid();
 begin
   if v_me is null then raise exception 'Sign in first' using errcode = '42501'; end if;
+  perform public.powa_staff_mfa();
   delete from public.coach_staff where id = p_row and (head_id = v_me or staff_id = v_me);
   if not found then raise exception 'NOT_FOUND: Nothing to remove.' using errcode = '42501'; end if;
 end $$;
 
 -- Everything the screens need, in one read. Names only (never an email); the helper's name shows to the head once
 -- they have accepted (before that, what the head typed).
-create or replace function public.staff_overview()
+create or replace function public.powa_staff_overview_json()
 returns jsonb
 language sql
 stable
@@ -307,6 +303,19 @@ as $$
         and exists (select 1 from public.profiles me where me.id = s.staff_id and me.user_type in ('coach', 'admin'))), '[]'::jsonb)
   )
 $$;
+revoke all on function public.powa_staff_overview_json() from public, anon, authenticated;
+create or replace function public.staff_overview()
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  if auth.uid() is null then raise exception 'Sign in first' using errcode = '42501'; end if;
+  perform public.powa_staff_mfa();
+  return public.powa_staff_overview_json();
+end $$;
 
 -- A lifter's Coach screen: who coaches them (the head first, then helpers who can see them). Names and photos only.
 create or replace function public.my_coaches()
@@ -322,6 +331,7 @@ declare
   v_out  jsonb;
 begin
   if v_me is null then return '[]'::jsonb; end if;
+  perform public.powa_staff_mfa();
   select coach_id into v_head from public.profiles where id = v_me;
   if v_head is null then return '[]'::jsonb; end if;
   select jsonb_build_array(jsonb_build_object('id', h.id, 'name', h.name, 'avatar_url', h.avatar_url, 'role', 'head')) into v_out
@@ -366,7 +376,10 @@ do $$
 declare t text;
 begin
   -- read: a table whose rows belong to a lifter (athlete_id)
-  foreach t in array array['workout_logs', 'bodyweight', 'goals', 'programs', 'checkins', 'session_notes', 'meets', 'intake'] loop
+  -- intake is not here (review M2): its answers hold a phone number, social handles and injury history the lifter
+  -- gave their coach, not the coach's team. pain_reports are (training: what hurts and when), as the head sees them.
+  if to_regclass('public.intake') is not null then drop policy if exists intake_staff_select on public.intake; end if;
+  foreach t in array array['workout_logs', 'bodyweight', 'goals', 'programs', 'checkins', 'session_notes', 'meets'] loop
     if to_regclass('public.' || t) is not null then
       execute format('drop policy if exists %I on public.%I', t || '_staff_select', t);
       execute format('create policy %I on public.%I for select to authenticated using ((select public.powa_i_am_staff()) and public.powa_staff_head(athlete_id) is not null)', t || '_staff_select', t);
@@ -413,5 +426,86 @@ begin
     end loop;
   end if;
 end $$;
+
+-- ------------------------------------------------------------------ guards on what an assistant writes
+-- Programs (review M1, L5): a writer who is neither the lifter nor the program's coach (an assistant; an admin and the
+-- server are not held) changes the sets only (weeks; rev and updated_at move with any save), never athlete_id,
+-- coach_id, set_fields, the name, the maxes or the dates, and every set number must be a number or short plain text,
+-- the rule the lifter's own saves already follow (program_set_numbers_ok).
+create or replace function public.guard_program_staff()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if current_user not in ('anon', 'authenticated') then return new; end if;
+  if auth.uid() is null or auth.uid() = old.athlete_id or auth.uid() is not distinct from old.coach_id or public.is_admin() then return new; end if;
+  if (to_jsonb(new) - 'weeks' - 'rev' - 'updated_at') is distinct from (to_jsonb(old) - 'weeks' - 'rev' - 'updated_at') then
+    raise exception 'An assistant coach can change the sets of a program, nothing else.' using errcode = '42501';
+  end if;
+  if new.weeks is distinct from old.weeks then
+    if jsonb_typeof(new.weeks) is distinct from 'array' then raise exception 'weeks must be a list' using errcode = '22023'; end if;
+    if to_regprocedure('public.program_set_numbers_ok(jsonb)') is null then
+      raise exception 'Run migration-security-2026-10-22.sql first (program_set_numbers_ok).' using errcode = '42501';
+    end if;
+    if not public.program_set_numbers_ok(new.weeks) then
+      raise exception 'a set''s weight, reps and RPE must be numbers or plain text' using errcode = '22023';
+    end if;
+  end if;
+  return new;
+end $$;
+revoke all on function public.guard_program_staff() from public, anon, authenticated;
+do $$
+begin
+  if to_regclass('public.programs') is not null then
+    drop trigger if exists programs_guard_staff on public.programs;
+    create trigger programs_guard_staff before update on public.programs for each row execute function public.guard_program_staff();
+  end if;
+end $$;
+
+-- Messages (review L8): an assistant's message is stamped by the server (now, unread) and carries no card meta
+-- (no fake set, session, voice note or weekly note). Only rows whose writer is neither the lifter nor the thread's coach.
+create or replace function public.guard_message_staff()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if current_user not in ('anon', 'authenticated') then return new; end if;
+  if new.sender_id is distinct from new.athlete_id and new.sender_id is distinct from new.coach_id then
+    new.created_at := now();
+    new.read_at := null;
+    if to_jsonb(new) ? 'meta' then new := jsonb_populate_record(new, jsonb_build_object('meta', null)); end if;
+  end if;
+  return new;
+end $$;
+revoke all on function public.guard_message_staff() from public, anon, authenticated;
+do $$
+begin
+  if to_regclass('public.messages') is not null then
+    drop trigger if exists messages_guard_staff on public.messages;
+    create trigger messages_guard_staff before insert on public.messages for each row execute function public.guard_message_staff();
+  end if;
+end $$;
+
+-- A lifter who leaves or changes coach drops out of every helper's chosen list of the old team (review L4).
+-- (Access already followed the link: this only keeps the lists true.) The hand-over file adds its own part.
+create or replace function public.powa_staff_on_coach_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if old.coach_id is not null and new.coach_id is distinct from old.coach_id then
+    delete from public.coach_staff_lifters l using public.coach_staff s
+     where l.staff_row = s.id and l.athlete_id = new.id and s.head_id = old.coach_id;
+  end if;
+  return null;
+end $$;
+revoke all on function public.powa_staff_on_coach_change() from public, anon, authenticated;
+drop trigger if exists trg_powa_staff_on_coach_change on public.profiles;
+create trigger trg_powa_staff_on_coach_change after update of coach_id on public.profiles
+  for each row execute function public.powa_staff_on_coach_change();
 
 commit;
