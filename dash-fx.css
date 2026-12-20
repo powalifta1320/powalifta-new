@@ -35,6 +35,24 @@
 /* In the phone app the five tabs are visited all day: a tab switch is instant, as a native tab
    bar's is (23 Nov 2026). The laptop and the web keep the settle above. */
 html.native:not(.desk) [data-pane]:not(.hidden) { animation: none; }
+/* 19 Dec (the owner: "add some motions when coaches switch pages"): the phone moves again, shorter than the web's
+   settle so a coach switching all day never waits on it. body[data-nav] is set by each page's tab handler
+   (coach.html, athlete.html) just before the pane is shown, so each switch plays once on the pane that appears;
+   a quick second switch shows a different pane, which starts its own. Transform and opacity only, from opacity
+   .55 (never 0: iOS drops a tap on content fading in from invisible), backwards fill (no transform left on the
+   pane: it would capture the composer's position:fixed).
+     tab   a bar tab: the screen settles in place, 6 px rise, 180 ms.
+     push  into a sub-screen (a lifter, Club, Templates…): from the right, 28 px, 240 ms.
+     pop   back to its parent: from the left, 20 px, 240 ms.
+   The coach app's own push and pop (coach-app.css MOTION, its spring) out-rank these on coach.html. */
+@keyframes navTabIn { from { opacity: 0.55; transform: translate3d(0, 6px, 0); } to { opacity: 1; transform: none; } }
+@keyframes navPushIn { from { opacity: 0.55; transform: translate3d(28px, 0, 0); } to { opacity: 1; transform: none; } }
+@keyframes navPopIn { from { opacity: 0.55; transform: translate3d(-20px, 0, 0); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  html.native:not(.desk) body.powa-app[data-nav="tab"] [data-pane]:not(.hidden) { animation: navTabIn 180ms var(--ease-out-quint) backwards; }
+  html.native:not(.desk) body.powa-app[data-nav="push"] [data-pane]:not(.hidden) { animation: navPushIn 240ms var(--ease-out-quint) backwards; }
+  html.native:not(.desk) body.powa-app[data-nav="pop"] [data-pane]:not(.hidden) { animation: navPopIn 240ms var(--ease-out-quint) backwards; }
+}
 
 /* --- Modal entrance ------------------------------------------
  * styles.css already fades the backdrop and rises the box via

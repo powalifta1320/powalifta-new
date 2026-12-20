@@ -67,8 +67,11 @@
     var list = area.querySelector('.ui-list');
     if (!list) return;
     var name = ''; try { name = window.PowaClubs && PowaClubs.cachedName ? PowaClubs.cachedName() : ''; } catch (e) {}
-    var r = row({ title: 'Club', sub: name ? name + ' · the board and the feed' : 'Train with others: the board, the feed', chevron: true, onClick: function () { var t = document.getElementById('tab-club'); if (t) t.click(); } });
-    r.classList.add('ac-club');
+    // Drawn as one of You's own rows (the icon tile, title and line, chevron), so it lines up with Lifter card below it.
+    var r = el('button', { type: 'button', class: 'you-row ac-club' });
+    r.innerHTML = '<span class="yr-ic t-gold">' + (ICONS.club || '') + '</span><span class="yr-label yr-two"><span class="yr-t">Club</span><span class="yr-sub"></span></span><span class="yr-value"></span>' + (typeof _YOU_CHEV === 'string' ? _YOU_CHEV : '');
+    r.querySelector('.yr-sub').textContent = name ? name + ' · the board and the feed' : 'Train with others: the board, the feed';
+    r.addEventListener('click', function () { var t = document.getElementById('tab-club'); if (t) t.click(); });
     list.insertBefore(r, list.firstChild);
   }
   function boot() {
