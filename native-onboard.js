@@ -55,7 +55,7 @@
   // 1. WELCOME STORY
   // ---------------------------------------------------------------
   var CAPTIONS = [
-    ['Every set, one tap.', 'Your program says what\'s next. Log it with RPE and move on.'],
+    ['Your session, ready at the rack.', 'Every load, plate and RPE in one place. Log it when you\'re done.'],
     ['Watch your total climb.', 'e1RM, PRs and DOTS update from every set you log.'],
     ['Lift with your crew.', 'Train with a coach or a club. Free for athletes, always.']
   ];
