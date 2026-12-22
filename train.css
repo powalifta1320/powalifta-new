@@ -316,3 +316,9 @@ body:has(> .ui-sheet-veil:not(.leaving)) > .toast { visibility: hidden; }
   html:not(.native):not(#_) body.powa-app.rest-open .toast { bottom: calc(108px + env(safe-area-inset-bottom, 0px)); }
   html:not(.native):not(#_) body.powa-app.rest-open > .demo-banner { display: none; }
 }
+
+/* The light sweep (22 Dec): on white, the panel that asks how hard the last set was read as an error box in red: ink. */
+html[data-theme="light"]:not(.desk) body.powa-app[data-accent="fire"]:not(.is-branded) #todayArea .tx-hero .tx-rpe.is-ask::before {
+  background: rgba(15, 15, 25, 0.035); box-shadow: inset 0 0 0 1.5px rgba(15, 15, 25, 0.24);
+}
+html[data-theme="light"]:not(.desk) body.powa-app #todayArea .tx-check.on { color: #0c7340; }   /* the tick on a done set read 1.5:1 on its pale green */
