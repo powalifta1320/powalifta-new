@@ -1606,8 +1606,8 @@
     // numbers add up to what Lifters shows (desk audit #17: "15 lifters" here, "Need you 12" there).
     var lanes = lanesOf(open), sub = '';
     if (open.length) {
-      var more = [['quiet', 'gone quiet'], ['meet', 'peaking'], ['plan', 'on plan']].filter(function (x) { return lanes[x[0]]; }).map(function (x) { return lanes[x[0]] + ' ' + x[1]; });
-      sub = lanes.need ? plural(lanes.need, 'lifter') + (more.length ? ' + ' + more.join(', ') : '') : more.join(', ');
+      var others = [['quiet', 'gone quiet'], ['meet', 'peaking'], ['plan', 'on plan']].filter(function (x) { return lanes[x[0]]; }).map(function (x) { return lanes[x[0]] + ' ' + x[1]; });
+      sub = lanes.need ? plural(lanes.need, 'lifter') + (others.length ? ' + ' + others.join(', ') : '') : others.join(', ');
       // ", most urgent first" is the part that steps aside on a narrower laptop (desk-overview.css), never the counts.
       if (lanes.need) sub = esc(sub) + '<span class="ov-sh-tail">, most urgent first</span>';
       else sub = esc(sub);
