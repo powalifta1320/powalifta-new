@@ -276,7 +276,13 @@ body.powa-app .at-tbl th, body.powa-app .at-tbl td { background: none; text-tran
 body.powa-app .at-tbl tbody th { font-size: inherit; color: inherit; }
 body.powa-app .at-tbl tr:last-child td, body.powa-app .at-tbl tr:last-child th { border-bottom: 1px solid var(--at-hair); }
 @media (hover: hover) { body.powa-app .at-tbl tbody tr:hover td { background: none; } }
-.at-tools { flex-wrap: nowrap; }
+.at-tools { flex-wrap: wrap; }   /* "1/3 logged" goes under Warm-ups and Film when the row is full: on one line it pushed Load off the screen */
+/* the notes under a number stack inside their column ("@8.5" over "written", a long plate list), never widen the table */
+.at-sess :is(.at-eff small, .at-effv, .at-kg small) { display: block; width: max-content; margin-left: auto; white-space: normal; text-align: right; }
+.at-sess .at-eff small { max-width: 56px; }
+.at-sess .at-effv { max-width: 76px; }
+.at-sess .at-kg small { max-width: 84px; }
+@media (max-width: 380px) { .at-sess .at-effv { max-width: 62px; } .at-sess .at-kg small { max-width: 72px; } }
 .at-sf { font-size: 12.5px; }
 body.powa-app .at-tbl :is(th, td) * { letter-spacing: 0; }
 .at-tool-done { white-space: nowrap; }

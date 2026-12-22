@@ -48,6 +48,8 @@
     }
     return out.join(' ');
   }
+  // The effort in the table's narrow column: it may break between the % and the RPE, never inside "2 RIR".
+  function effHtml(t) { return esc(t).replace(/ RIR/g, '\u00a0RIR'); }
   // The load this set goes on the bar at (what the old Train card shows): logged → what was lifted; the smart next set
   // or a beat-up morning → its moved load; the written load; else the carry (same as last set / last time / suggested).
   function loadOf(ex, si) {
@@ -318,7 +320,7 @@
         setsTd.innerHTML = (g.st === 'done' ? '<span class="at-tick">' + IC.tick + '</span>' : '') + '<b>' + g.n + '</b> × ' + esc(g.reps);
         tr.appendChild(setsTd);
         var effTd = el('td', { class: 'r at-eff' });
-        effTd.innerHTML = g.st === 'done' && g.felt ? '<b>' + esc(g.felt) + '</b>' + (g.eff ? '<small>' + esc(g.eff) + ' written</small>' : '') : g.st === 'skip' ? '<span class="at-dim">skipped</span>' : esc(g.eff || '–');
+        effTd.innerHTML = g.st === 'done' && g.felt ? '<b>' + esc(g.felt) + '</b>' + (g.eff && g.eff !== g.felt ? '<small>' + effHtml(g.eff) + ' written</small>' : '') : g.st === 'skip' ? '<span class="at-dim">skipped</span>' : '<span class="at-effv">' + effHtml(g.eff || '–') + '</span>';
         tr.appendChild(effTd);
         var ld = el('td', { class: 'r at-load' });
         if (g.kg > 0) {
