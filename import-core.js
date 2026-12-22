@@ -1171,6 +1171,7 @@ var ImportCore = (function () {
     weeks.forEach(function (w) { (w.days || []).forEach(function (d) { if (dayNames.indexOf(d.name) < 0) dayNames.push(d.name); }); });
     var exName = function (ex) {
       var L = typeof LIFT_LABELS !== 'undefined' ? LIFT_LABELS : LIFT_NAME;
+      if (LIFT_NAME[ex.lift] && typeof wrapLiftName === 'function') return wrapLiftName(ex.lift, ex.variant);
       if (LIFT_NAME[ex.lift]) return (ex.variant && ex.variant !== 'Competition' ? ex.variant + ' ' : '') + (L[ex.lift] || LIFT_NAME[ex.lift]);
       return ex.exerciseName || L[ex.lift] || 'Exercise';
     };

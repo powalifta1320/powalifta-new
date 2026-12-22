@@ -111,7 +111,7 @@
       // Logged outside the program: the heaviest set they logged, how it felt (nothing was written for it).
       var ls = wl.filter(function (l) { return l.lift === L && Number(l.weight) > 0; })
         .sort(function (x, y) { return (isComp(y.variant) ? 1 : 0) - (isComp(x.variant) ? 1 : 0) || Number(y.weight) - Number(x.weight) || (Number(y.rpe) || 0) - (Number(x.rpe) || 0); })[0];
-      if (ls) tops.push({ lift: L, name: isComp(ls.variant) ? LIFT[L] : cap(String(ls.variant + ' ' + LIFT[L]).toLowerCase()), kg: Number(ls.weight), reps: Number(ls.reps) || 0,
+      if (ls) tops.push({ lift: L, name: isComp(ls.variant) ? LIFT[L] : exTitle({ lift: L, variant: ls.variant }), kg: Number(ls.weight), reps: Number(ls.reps) || 0,
         felt: ls.rpe != null && ls.rpe !== '' && isFinite(Number(ls.rpe)) ? Number(ls.rpe) : null, wrote: null, wroteLo: null, wroteHi: null, d: null, date: d10(ls.date), planned: false });
     });
     // PRs: a competition lift whose e1RM beat everything before it, the best of each lift this week.
@@ -233,7 +233,7 @@
     if (f.next.length) {
       var parts = f.next.slice(0, 2).map(function (c) {
         var nm = String(c.title || LIFT[c.lift] || 'the lift').toLowerCase();
-        if (c.variant && !(Number(c.toKg) > 0 && Number(c.toKg) !== Number(c.fromKg))) return nm + ' becomes ' + String(c.variant).toLowerCase() + ' ' + (LIFT[c.lift] || '').toLowerCase();
+        if (c.variant && !(Number(c.toKg) > 0 && Number(c.toKg) !== Number(c.fromKg))) return nm + ' becomes ' + exTitle({ lift: c.lift, variant: c.variant }).toLowerCase();
         return nm + (Number(c.toKg) > Number(c.fromKg) ? ' goes up to ' : ' comes down to ') + wTxt(c.toKg, U) + (Number(c.reps) > 0 ? ' × ' + Number(c.reps) : '');
       });
       var more = f.next.length - parts.length;

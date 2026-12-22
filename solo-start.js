@@ -163,6 +163,9 @@
   // The picker's list: the big three, their variations, then accessories by group and cardio.
   // lib: { variants: { squat: ['Competition', ...] }, accessories: { legs: [...] }, cardio: [...] }
   // → [{ group, lift, variant, name, title }]
+  // A variant that is already a lift's name stands alone (liftVariantTitle's rule). find keeps the short words too,
+  // so "rdl" and "bench" still find Romanian Deadlift and Pin Press.
+  function variantTitle(l, v) { return /^rdl$/i.test(v) ? 'Romanian Deadlift' : /^pin press$/i.test(v) ? 'Pin Press' : v + ' ' + LABEL[l]; }
   function exerciseChoices(lib) {
     lib = lib || {};
     var out = [];
@@ -170,7 +173,7 @@
     MAIN.forEach(function (l) { out.push({ group: 'Squat, bench, deadlift', lift: l, variant: 'Competition', name: '', title: LABEL[l] }); });
     MAIN.forEach(function (l) {
       (vs[l] || []).filter(function (v) { return v !== 'Competition'; }).forEach(function (v) {
-        out.push({ group: 'Variations', lift: l, variant: v, name: '', title: v + ' ' + LABEL[l] });
+        out.push({ group: 'Variations', lift: l, variant: v, name: '', title: variantTitle(l, v), find: v + ' ' + LABEL[l] });
       });
     });
     var acc = lib.accessories || {};
@@ -190,13 +193,13 @@
     var starts = function (hay) { return words.every(function (w) { return hay.some(function (h) { return h.indexOf(w) === 0; }); }); };
     var byName = [], byGroup = [];
     items.forEach(function (it) {
-      var title = _norm(it.title).split(' ');
+      var title = _norm(it.title + ' ' + (it.find || '')).split(' ');
       if (starts(title)) byName.push(it);
       else if (MAIN.indexOf(it.lift) < 0 && starts(title.concat(_norm(it.group).split(' ')))) byGroup.push(it);
     });
     var hits = byName.concat(byGroup);
     var typed = String(q).replace(/\s+/g, ' ').trim();
-    var exact = items.some(function (it) { return _norm(it.title) === _norm(typed); });
+    var exact = items.some(function (it) { return _norm(it.title) === _norm(typed) || (it.find && _norm(it.find) === _norm(typed)); });
     if (typed && !exact) hits.push({ group: 'Your own', lift: 'other', variant: '', name: typed.slice(0, 60), title: typed.slice(0, 60), custom: true });
     return hits;
   }

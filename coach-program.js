@@ -731,7 +731,7 @@
     ]);
   }
   function exTitle(ex) {
-    if (MAIN.indexOf(ex.lift) >= 0) return (ex.variant ? ex.variant + ' ' : '') + LIFT_NAME[ex.lift];
+    if (MAIN.indexOf(ex.lift) >= 0) return ex.variant ? liftVariantTitle(ex.lift, ex.variant) : LIFT_NAME[ex.lift];
     if (ex.lift === 'cardio') return ex.exerciseName || 'Cardio';
     return ex.exerciseName || 'Exercise';
   }

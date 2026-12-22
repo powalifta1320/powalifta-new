@@ -11437,7 +11437,7 @@ test('the add-exercise picker: this block first, then the lifts and the accessor
   eq(top('cg bench'), 'Close Grip Bench', 'cg means close grip');
   eq(top('ohp'), 'Overhead Press', 'ohp');
   eq(top('db row'), 'Dumbbell Row', 'db means dumbbell');
-  eq(top('rdl'), 'RDL Deadlift', 'rdl');
+  eq(top('rdl'), 'Romanian Deadlift', 'rdl');
   eq(top('lat'), 'Lat Pulldown');
   eq(DPg.pickerSearch(items, 'zercher').length, 0, 'not offered: the picker adds it as written');
   const once = DPg.pickerSearch(items, 'close grip').map((x) => x.title);
@@ -12461,6 +12461,20 @@ test('Romanian Deadlift, not "RDL Deadlift"; Pin Press stands alone; the rest re
   eq(liftVariantTitle('squat', 'Paused'), 'Paused Squat');
   eq(liftVariantTitle('bench', ''), 'Competition Bench');
   eq(wrapLiftName('deadlift', 'RDL'), 'Romanian Deadlift'); eq(wrapLiftName('squat', 'Competition'), 'Squat');
+});
+test('every variant in VARIANTS reads as one name: never "RDL Deadlift", never a word twice', () => {
+  Object.keys(VARIANTS).forEach(L => Object.keys(VARIANTS[L]).forEach(v => {
+    const short = _exShortTitle({ lift: L, variant: v, exerciseName: '', sets: [] });
+    [liftVariantTitle(L, v), short].forEach(t => {
+      const w = t.toLowerCase().split(' ');
+      eq(new Set(w).size, w.length, 'no word twice: ' + t);
+      assert(!/\brdl\b|pin press bench|undefined/i.test(t), t);
+    });
+    eq(CoachReport.exTitle({ l: L, v: v }), short, 'the Monday report names it as the app does');
+    const m = matchExercise(liftVariantTitle(L, v));
+    eq(m.lift + ':' + m.variant, L + ':' + v, 'the name reads back as the same lift');
+  }));
+  eq(_exShortTitle({ lift: 'deadlift', variant: 'RDL' }), 'Romanian Deadlift');
 });
 
 group('warm-ups a loader would load (app.js warmupRamp, P3-08)');

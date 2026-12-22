@@ -123,8 +123,9 @@
     if (m.status) return false;
     return !LIFTS.some(function (k) { return pos(m[k]) > 0; }) && String(m.date).slice(0, 10) > today;
   }
+  function sentence(t) { t = String(t || ''); return t.charAt(0) + t.slice(1).toLowerCase(); }
   function setName(l) {
-    if (LIFTS.indexOf(l.lift) >= 0) return isCompetition(l) ? LIFT_NAME[l.lift] : String(l.variant).trim() + ' ' + LIFT_NAME[l.lift].toLowerCase();
+    if (LIFTS.indexOf(l.lift) >= 0) return isCompetition(l) ? LIFT_NAME[l.lift] : sentence(liftVariantTitle(l.lift, String(l.variant).trim()));
     return String(l.exerciseName || '').trim();
   }
   function cmpStr(a, b) { return a < b ? -1 : a > b ? 1 : 0; }

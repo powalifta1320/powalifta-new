@@ -54,7 +54,7 @@ var ImportUI = (function () {
   function athleteById(id) { return ((Store.get().athletes) || []).find(function (a) { return a.id === id; }) || null; }
   function liftLabel(l) { return { squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift' }[l] || ''; }
   function setLabel(l) {
-    var nm = liftLabel(l.lift) ? ((l.variant && l.variant !== 'Competition' ? l.variant + ' ' : '') + liftLabel(l.lift).toLowerCase()) : (l.exerciseName || 'Exercise');
+    var nm = liftLabel(l.lift) ? wrapLiftName(l.lift, l.variant).toLowerCase() : (l.exerciseName || 'Exercise');
     return nm.charAt(0).toUpperCase() + nm.slice(1);
   }
   function errorOf(e) { return Object.assign(new Error(e), { user: true }); }

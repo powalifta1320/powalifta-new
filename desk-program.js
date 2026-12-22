@@ -2361,7 +2361,7 @@
       setTimeout(function () {
         var cur = ex.variant || 'Competition';
         dkPopMenu(anchor, variantsFor(ex.lift).map(function (v) {
-          return { label: (v === 'Competition' ? 'Competition ' : v + ' ') + (LIFT_LABELS[ex.lift] || ex.lift), check: v === cur, run: function () { if (v !== cur) run(Object.assign({ t: 'variant', variant: v, label: 'Variant of ' + X.title }, base), { scope: 'ex', ex: X.key }); } };
+          return { label: liftVariantTitle(ex.lift, v), check: v === cur, run: function () { if (v !== cur) run(Object.assign({ t: 'variant', variant: v, label: 'Variant of ' + X.title }, base), { scope: 'ex', ex: X.key }); } };
         }), { alignRight: true });
       }, 0);
     } });

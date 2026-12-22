@@ -164,7 +164,8 @@ var SheetPreviewCore = (function () {
         d.exercises.forEach(function (ex) {
           if (!ex.sets.some(function (s) { return !(Number(s.reps) > 0) && !(Number(s.weight) > 0) && s.pct == null && s.rpe == null; })) return;
           var name = ex.exerciseName || (ex.variant && ex.variant !== 'Competition' ? ex.variant + ' ' : '') + ex.lift;
-          var it = { kind: 'doubt', week: w.number, day: d.name, text: name, why: 'No sets or reps here, so it came in as one set with nothing to do. Write it as sets x reps, like 3x8.', from: 'empty-set', row: -1, col: -1 };
+          var shown = !ex.exerciseName && typeof wrapLiftName === 'function' ? wrapLiftName(ex.lift, ex.variant) : name;   // name keeps the short words, to find its row
+          var it = { kind: 'doubt', week: w.number, day: d.name, text: shown, why: 'No sets or reps here, so it came in as one set with nothing to do. Write it as sets x reps, like 3x8.', from: 'empty-set', row: -1, col: -1 };
           var nm = tokens(name).join(' ');
           lines.forEach(function (l, i) {
             if (it.row >= 0 || source.kind !== 'table') return;

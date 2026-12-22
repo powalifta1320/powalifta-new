@@ -3860,7 +3860,7 @@ function dkSxNext(r, prog, rev, row, nn, pend, inputs, paintCount, line) {
       var ex = dkProgOf(a.id).weeks[rev.nextIdx].days[row.next.di].exercises[row.next.ei];
       var curV = (ex && ex.variant) || 'Competition';
       var items = variantsFor(row.lift).filter(function (v) { return v !== curV; }).map(function (v) {
-        var label = (v === 'Competition' ? '' : v + ' ') + LIFT_LABELS[row.lift];
+        var label = wrapLiftName(row.lift, v);
         return { label: label, run: function () {
           pend.rows[row.key] = { kind: 'swap', variant: v, label: label, text: cur, sets: nsetsOf().map(function (s) { return Object.assign({}, s); }), row: row };
           paintRow(); took();
@@ -5975,7 +5975,7 @@ function dkLastSessions(aid, n) {
     var top = {};
     by[d].forEach(function (l) { var k = l.lift + '|' + (l.variant || '') + '|' + (l.exerciseName || ''); if (!top[k] || Number(l.weight) > Number(top[k].weight)) top[k] = l; });
     return { date: d, tops: Object.keys(top).map(function (k) { var l = top[k];
-      var name = MAIN_LIFTS.indexOf(l.lift) >= 0 ? ((l.variant && l.variant !== 'Competition' ? l.variant + ' ' : '') + LIFT_LABELS[l.lift]) : (l.exerciseName || 'Set');
+      var name = MAIN_LIFTS.indexOf(l.lift) >= 0 ? wrapLiftName(l.lift, l.variant) : (l.exerciseName || 'Set');
       return { lift: l.lift, text: name + ' ' + (Number(l.weight) > 0 ? _num(kgToDisplay(l.weight)) + '×' : '') + Number(l.reps) + (l.rpe ? ' @' + _num(l.rpe) : '') }; }).slice(0, 3),
       swap: prog && typeof sessionSwapLine === 'function' ? sessionSwapLine(prog, d) : '' };
   });

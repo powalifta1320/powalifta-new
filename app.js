@@ -15275,7 +15275,7 @@ function programLoggedSets(prog) {
 }
 function _exShortTitle(ex) {
   if (!ex) return '';
-  if (MAIN_LIFTS.includes(ex.lift)) return ((ex.variant && ex.variant !== 'Competition' ? ex.variant + ' ' : '') + LIFT_LABELS[ex.lift]).trim();
+  if (MAIN_LIFTS.includes(ex.lift)) return wrapLiftName(ex.lift, ex.variant);
   return ex.exerciseName || LIFT_LABELS[ex.lift] || 'Exercise';
 }
 // A logged set that went past what was written: RPE a full point over the top of the target.
@@ -19100,6 +19100,7 @@ function matchExercise(name) {
   if (/\bohp\b/.test(s)) return { lift: 'push', variant: '', exerciseName: n.replace(/\bohp\b/i, 'Overhead press') };
   s = s.replace(/\bbp\b/g, 'bench').replace(/^sumo$/, 'sumo deadlift').replace(/^(sq|squ|squa)$/, 'squat').replace(/^(ben|benc)$/, 'bench').replace(/^(dea|dead|deadl\w*)$/, 'deadlift');
   if (/^close grip$/.test(s)) s = 'close grip bench';
+  if (/^pin press$/.test(s)) s = 'pin press bench';   // the title liftVariantTitle gives it: a copied row reads back as the bench
   const variantOf = (lift) => Object.keys(VARIANTS[lift]).find(v => v !== 'Competition' && s.includes(v.toLowerCase())) || 'Competition';
   if (/\brdl\b|romanian/.test(s)) return { lift: 'deadlift', variant: 'RDL', exerciseName: '' };
   if (/front squat|hack squat|split squat|goblet|leg press|lunge|leg curl|leg extension|calf|hip thrust|glute|hamstring|\bquad/.test(s)) return { lift: 'legs', variant: '', exerciseName: n };
