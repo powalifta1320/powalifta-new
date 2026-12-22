@@ -2691,10 +2691,10 @@ function dkOnKey(e) {
       else if (_dk.view || _dk.search) { e.preventDefault(); _dk.search = ''; deskGo('roster', { view: null }); }
       else if (_dk.rsel && dkRMode() === 'board') { e.preventDefault(); dkRClose(); }
     }
-  } else if (_dk.screen === 'programs' && _dk.pbMode !== 'templates' && (low === 'j' || low === 'k') && dkWpOn()) {
+  } else if (_dk.screen === 'programs' && (low === 'j' || low === 'k') && dkWpOn()) {
     // The program editor: J / K the next or previous lifter in the list's order (to write first), as ‹ › do.
     e.preventDefault(); DeskProgram.step(low === 'j' ? 1 : -1);
-  } else if (_dk.screen === 'programs' && _dk.pbMode !== 'templates' && _dkVis('#programArea .dk-bxv:not(.is-ro)')) {
+  } else if (_dk.screen === 'programs' && _dkVis('#programArea .dk-bxv:not(.is-ro)')) {
     // The builder: ← → or 1–9 for the week, V for Sessions or Progression, E (or ↵) to write.
     if ((k === 'ArrowRight' || k === 'ArrowLeft') && !(e.target.closest && e.target.closest('.dk-tl, .dk-seg'))) { e.preventDefault(); dkBxStep(k === 'ArrowRight' ? 1 : -1); }
     else if (/^[1-9]$/.test(k)) { e.preventDefault(); var bx = _dkVis('#programArea .dk-bxv:not(.is-ro)'); if (bx) dkBxPick(bx, Number(k) - 1); }
@@ -3250,7 +3250,9 @@ function dkPendCount(aid) {
   return rev.nextIdx >= 0 && p.sig === prog.id + ':' + rev.nextIdx ? Object.keys(p.rows).length : 0;
 }
 function dkPendDrop(aid) { delete _dk.wsPend[aid]; dkSavePend(); }
-function dkProgOf(aid) { return (Store.get().programs || []).find(function (p) { return p.athleteId === aid; }) || null; }
+function dkProgOf(aid) { return (Store.get().programs || []).find(function (p) { return p.athleteId === aid; }) || (dkIsTpl(aid) && _dk.pbMode === 'templates' ? openTemplateProgram(tplIdOf(aid)) : null); }
+// A template open in the builder ('tpl:<id>', openTemplateProgram): no lifter, no dates, no heads-up.
+function dkIsTpl(aid) { return typeof isTplAid === 'function' && isTplAid(aid); }
 function dkDayState(prog, wi, di) {
   var d = prog.weeks[wi] && prog.weeks[wi].days[di];
   var sets = d ? (d.exercises || []).reduce(function (a, e) { return a.concat(e.sets || []); }, []) : [];
@@ -4462,8 +4464,8 @@ function deskBuilderFrame() {
     var list = el('aside', { class: 'dk-list dk-pb-list', id: 'dkPbList', 'aria-label': 'Programs' });
     sec.insertBefore(list, sec.firstChild);
   }
-  // 18 Dec: a template open keeps the list beside it at every width, as Teams does (desk-programs.css .dk-tpl-on)
-  sec.classList.toggle('dk-tpl-on', _dk.pbMode === 'templates');
+  // 22 Dec: a template is written in the same builder as a lifter's block, on the same width (its list is ‹ Programs)
+  if (_dk.pbMode !== 'templates') dkTplDone();
   dkPaintPbList();
   if (dkWpOn() && DeskProgram.overview && DeskProgram.overview(sec)) { _dk.pbInfo = null; dkSyncCtx(); return true; }   // the overview (desk-program.js)
   if (_dk.pbMode === 'templates') { _dk.pbInfo = null; dkPaintTemplate(); return true; }
@@ -4593,7 +4595,7 @@ function dkPbSnap(prog) {
   return s;
 }
 function dkPbChanges(prog) {
-  if (!prog) return [];
+  if (!prog || dkIsTpl(prog.athleteId)) return [];   // nobody is told about a template
   var snap = dkPbSnap(prog), cur = dkPbCells(prog), out = [];
   Object.keys(cur).forEach(function (k) { if (snap[k] !== cur[k]) out.push(k); });
   Object.keys(snap).forEach(function (k) { if (!(k in cur)) out.push(k); });
@@ -4688,6 +4690,7 @@ function dkBlankBlock(athleteId) {
 // Week starts: one rule for the whole desk (app.js programStartsOn, the calendar's): the block's
 // own start, else from its logs and the week the lifter is on, else back from its meet.
 function dkPbStarts(prog) {
+  if (dkIsTpl(prog.athleteId)) return (prog.weeks || []).map(function () { return null; });
   var start = programStartsOn(prog, todayISO());
   return (prog.weeks || []).map(function (w, i) { return start ? _addDaysISO(start, 7 * i) : null; });
 }
@@ -4731,6 +4734,7 @@ function dkPbNow(prog, starts) {
   if (!n) return { now: -1, sel: 0 };
   // D21 (invite programs): a block waiting on an invite has no "this week" until the lifter joins and it gets a date.
   if (typeof isInviteAid === 'function' && isInviteAid(prog.athleteId) && !starts[0]) return { now: -1, sel: 0 };
+  if (dkIsTpl(prog.athleteId)) return { now: -1, sel: 0 };
   var t = todayISO();
   if (starts[0]) {
     if (t < starts[0]) return { now: -1, sel: 0 };
@@ -5443,79 +5447,53 @@ function dkPaintTemplate() {
     return;
   }
   _dk.pbTpl = tpl.id;
-  var weeks = (tpl.payload && tpl.payload.weeks) || [];
-  // 18 Dec (the owner: Teams is the clearest screen): a template reads as Teams' page. The head (its name, one line of
-  // facts, the tools and the crimson Assign to… at the top right), Teams' week switcher under it, and one week as Teams'
-  // sheet, the whole width of the pane (no more one week and a "Weeks 2–3 ›" beside empty room).
-  if (!_dk.tplWk || _dk.tplWk.id !== tpl.id) _dk.tplWk = { id: tpl.id, wi: 0 };
-  var wi = _dk.tplWk.wi = Math.max(0, Math.min(Math.max(0, weeks.length - 1), _dk.tplWk.wi || 0));
-  var sets = weeks.flatMap(function (w) { return w.days || []; }).flatMap(function (d) { return d.exercises || []; }).flatMap(function (e) { return e.sets || []; }).length;
-  var head = el('div', { class: 'dp-head ds-thead dk-tplhead' });
-  var ha = el('div', { class: 'dp-head-a' });
-  var who = el('div', { class: 'dp-who' });
-  var tn = el('h2', { class: 'dp-name' }, tpl.name || 'Template');
-  if (String(tpl.name || '').length > 30) dkTip(tn, tpl.name);   // the head keeps one line: the whole name on hover
-  who.appendChild(tn);
-  var sub = el('p', { class: 'dp-sub dk-tplfacts' });
-  // the facts drop a part whole (saved Dec 18 first) rather than cut a word, beside the link
-  sub.appendChild(dkFitParts(el('span', { class: 'dk-tplfacts-t' }), [weeks.length + (weeks.length === 1 ? ' week' : ' weeks'), sets + ' sets', tpl.createdAt ? 'saved ' + fmtDateShort(isoLocal(new Date(tpl.createdAt))) : '']));
-  // 16 Dec: a template reads here; how to change one, said where the coach looks for it (on the facts' line)
-  var how = el('button', { type: 'button', class: 'dk-link dk-tpl-how' }, 'How do I change it?');
-  dkTip(how, 'Assign it to a lifter (or start a lifter from it), change that block, then ⋯ › Save as a template: it saves as a new version you can name the same');
-  how.addEventListener('click', function () { toast('To change a template: assign it to a lifter, change their block, then ⋯ › Save as a template', 7000); });
-  sub.appendChild(how);
-  who.appendChild(sub);
-  ha.appendChild(who);
-  var tools = el('div', { class: 'dp-tools' });
-  if (!document.documentElement.classList.contains('native') && typeof openPublishModal === 'function') {
-    tools.appendChild(dkBtn('Sell it', { cls: 'is-quiet dk-tpl-sell', title: 'List it on the marketplace for lifters training on their own', onClick: function () { openPublishModal(tpl); } }));
+  // 22 Dec: a template is written in place, in the builder a lifter's block has (it was read-only, with a line that said
+  // how to change it through a lifter). Its working copy is a program of its own (openTemplateProgram), picked in the
+  // same #progAthlete select every builder function reads; its head and its menu are desk-program.js's, for a template.
+  closeTemplatePrograms(tpl.id);
+  var prog = openTemplateProgram(tpl.id), aid = prog.athleteId, sel = document.getElementById('progAthlete');
+  if (sel) {
+    if (!dkIsTpl(sel.value)) _dk.tplPrev = sel.value;   // the lifter picked before: back when the template closes
+    [].slice.call(sel.options).forEach(function (o) { if (dkIsTpl(o.value)) o.remove(); });
+    sel.appendChild(el('option', { value: aid }, tpl.name || 'Template'));
+    sel.value = aid;
   }
-  var del = el('button', { type: 'button', class: 'dp-tool', 'aria-label': 'Delete template', html: ICONS.trash });
-  dkTip(del, 'Delete template');
-  del.addEventListener('click', async function () {
-    if (!confirm('Delete template "' + (tpl.name || 'Template') + '"?')) return;
-    Store.update(function (s) { s.programTemplates = s.programTemplates.filter(function (x) { return x.id !== tpl.id; }); });
-    if (!(await persistDeleteTemplate(tpl.id, tpl))) { loadProgram(); return; }   // still on the server: still here (REV-C09)
-    _dk.pbTpl = null;
-    loadProgram();
-    toast('Template "' + String(tpl.name || 'Template').slice(0, 60) + '" deleted');   // WALK3-N6: said, not just gone
-  });
-  tools.appendChild(del);
-  var act = el('span', { class: 'dp-act' });
-  act.appendChild(dkBtn('Assign to…', { primary: true, cls: 'dp-cta', onClick: function () { openApplyTemplate(tpl); } }));
-  tools.appendChild(act);
-  ha.appendChild(tools);
-  head.appendChild(ha);
-  if (weeks.length) {
-    // Teams' week switcher (desk-season.js dsTeamHead): Week 1 · Week 2 · …, the block's shape under each, ← → along it
-    var row = el('div', { class: 'dp-head-b' });
-    var bar = el('div', { class: 'dp-weeks' + (weeks.length > 3 ? ' is-long' : '') });
-    var strip = el('div', { class: 'dp-wks', role: 'tablist', 'aria-label': 'Weeks of ' + (tpl.name || 'the template') });
-    bar.appendChild(strip);
-    var short = weeks.length > 6;
-    var phases = typeof teamWeekPhases === 'function' ? teamWeekPhases(weeks) : [], PH = { build: 'build', heavy: 'heavy', peak: 'peak (the heaviest)', deload: 'deload' };
-    var pick = function (i) { _dk.tplWk = { id: tpl.id, wi: i }; dkPaintTemplate(); var x = document.querySelector('#programArea .dk-tplhead .dp-wk.is-sel'); if (x) x.focus({ preventScroll: true }); };
-    weeks.forEach(function (w, i) {
-      var on = i === wi, ph = phases[i];
-      var b = el('button', { type: 'button', class: 'dp-wk' + (on ? ' is-sel' : '') + (ph ? ' ph-' + ph : ''), role: 'tab', 'aria-selected': String(on), tabindex: on ? '0' : '-1', 'data-wi': String(i) });
-      b.appendChild(el('span', { class: 'dp-wk-n' }, short ? 'W' : 'Week ', String(w.number || i + 1)));
-      b.setAttribute('aria-label', 'Week ' + (w.number || i + 1) + (ph ? ', ' + PH[ph] : ''));
-      if (ph) dkTip(b, PH[ph].charAt(0).toUpperCase() + PH[ph].slice(1));
-      b.addEventListener('click', function () { if (!on) pick(i); });
-      strip.appendChild(b);
-    });
-    strip.addEventListener('keydown', function (e) {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      e.preventDefault();
-      var n = Math.max(0, Math.min(weeks.length - 1, wi + (e.key === 'ArrowRight' ? 1 : -1)));
-      if (n !== wi) pick(n);
-    });
-    row.appendChild(bar);
-    head.appendChild(row);
-  }
-  area.appendChild(head);
-  if (window.DeskProgram && DeskProgram.readWeek && weeks.length) area.appendChild(DeskProgram.readWeek({ id: tpl.id, name: tpl.name, weeks: weeks }, wi));
-  else area.appendChild(dkBlockView({ id: tpl.id, name: tpl.name, weeks: weeks }, null, { fill: true }));
+  if (!_dk.pbWk || _dk.pbWk.prog !== prog.id) { _dk.pbWk = { prog: prog.id, wi: 0 }; try { activeWeekIdx = 0; } catch (e) {} }
+  prog.weeks.forEach(function (w) { w.days.forEach(function (d) { d.exercises.forEach(function (ex) { ensureExerciseShape(ex); }); }); });
+  var view = deskPbView();
+  area.appendChild(deskBuilderHead(prog, aid, [], view));
+  area.appendChild(deskBuilderBody(prog, aid, view));
+  deskBuilderDone();
+}
+// Programs shows something else: the working copy goes (its edits are in the template), the lifter picked before is back.
+function dkTplDone() {
+  if (typeof closeTemplatePrograms === 'function') closeTemplatePrograms();
+  var sel = document.getElementById('progAthlete');
+  if (!sel) return;
+  var on = dkIsTpl(sel.value);
+  [].slice.call(sel.options).forEach(function (o) { if (dkIsTpl(o.value)) o.remove(); });
+  if (on && _dk.tplPrev && [].some.call(sel.options, function (o) { return o.value === _dk.tplPrev; })) sel.value = _dk.tplPrev;
+}
+async function dkTplDelete(id) {
+  var tpl = (Store.get().programTemplates || []).find(function (t) { return t.id === id; });
+  if (!tpl || !confirm('Delete template "' + (tpl.name || 'Template') + '"? Lifters who already have it keep theirs.')) return;
+  Store.update(function (s) { s.programTemplates = s.programTemplates.filter(function (x) { return x.id !== tpl.id; }); });
+  if (!(await persistDeleteTemplate(tpl.id, tpl))) { loadProgram(); return; }   // still on the server: still here (REV-C09)
+  _dk.pbTpl = null;
+  DeskProgram.toList();
+  toast('Template "' + String(tpl.name || 'Template').slice(0, 60) + '" deleted');   // WALK3-N6: said, not just gone
+}
+// A copy to change, the original kept: "3-Week Strength Block copy", open in the builder.
+async function dkTplCopy(id) {
+  var tpl = (Store.get().programTemplates || []).find(function (t) { return t.id === id; });
+  if (!tpl) return;
+  var t = { id: uid('tpl'), coachId: tpl.coachId, name: String(tpl.name || 'Template').slice(0, 74) + ' copy', createdAt: Date.now(), payload: JSON.parse(JSON.stringify(tpl.payload || {})) };
+  Store.update(function (s) { s.programTemplates.push(t); });
+  if (!(await persistAddTemplate(t))) return;   // it said why, and took it off again
+  _dk.pbTpl = t.id;
+  loadProgram();
+  DeskProgram.pushHash();
+  toast('Copied. This is "' + t.name + '"');
 }
 
 // =====================================================================

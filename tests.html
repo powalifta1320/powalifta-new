@@ -13355,6 +13355,25 @@ test('colorWord: a brand colour in a word', () => {
   eq(colorWord('#777777'), 'grey'); eq(colorWord('#050506'), 'black'); eq(colorWord('ffffff'), 'white');
   eq(colorWord(''), ''); eq(colorWord('red'), ''); eq(colorWord(null), '');
 });
+test('a template in the builder: opens as a program, saves back as a template (templateAsProgram, templatePayloadFrom)', () => {
+  const tpl = { id: 'abc', coachId: 'c1', name: 'Base', payload: { shelf: 'x', setFields: { cols: ['Bar'] }, reference1RMs: { squat: 200 }, weeks: [
+    { number: 1, deload: true, days: [{ name: 'Squat Day', exercises: [{ lift: 'squat', variant: 'Competition', exerciseName: '', note: 'cue', sets: [
+      { weight: 150, reps: 5, rpe: 7, tempo: '', pct: 75, cx: { Bar: 'SSB' }, test: true }, { weight: 0, reps: '3-5', rpe: 8, tempo: '3-1-0', rpeHi: 9 }] }] }, { name: 'Rest', exercises: [] }] }] } };
+  const before = JSON.stringify(tpl.payload), p = templateAsProgram(tpl);
+  eq(p.id, 'tpl:abc'); eq(p.athleteId, 'tpl:abc'); eq(tplIdOf(p.id), 'abc'); eq(p.maxes.squat, 200); eq(p.name, 'Base');
+  eq(!!(p.weeks[0].id && p.weeks[0].days[0].id && p.weeks[0].days[0].exercises[0].sets[0].id), true, 'ids for the builder');
+  eq(p.weeks[0].days[0].exercises[0].sets[0].completed, false);
+  eq(JSON.stringify(tpl.payload), before, 'the template itself is not touched');
+  const back = templatePayloadFrom(p, tpl.payload);
+  eq(JSON.stringify(back.weeks).includes('"id"'), false, 'no ids saved'); eq(JSON.stringify(back.weeks).includes('completed'), false);
+  const s0 = back.weeks[0].days[0].exercises[0].sets;
+  eq(s0[0].pct, 75); eq(s0[0].cx.Bar, 'SSB'); eq(s0[0].test, true); eq(s0[0].weight, 150); eq(s0[1].reps, '3-5'); eq(s0[1].rpeHi, 9); eq(s0[1].tempo, '3-1-0');
+  eq(back.weeks[0].deload, true); eq(back.shelf, 'x'); eq(back.setFields.cols[0], 'Bar'); eq(back.reference1RMs.squat, 200); eq(back.weeks[0].days[1].name, 'Rest');
+  p.weeks[0].draft = true; p.maxes = null;
+  const b2 = templatePayloadFrom(p, back);
+  eq('draft' in b2.weeks[0], false, 'a template has no drafts'); eq(b2.reference1RMs, null, 'maxes cleared');
+  eq(isTplAid('invite:AB12CD'), false); eq(isTplAid('tpl:'), false); eq(isTplAid('demo-a1'), false);
+});
 test('deskSettingsLines: each section\'s state in one line, its purpose when the state isn\'t known', () => {
   const L = deskSettingsLines({
     questions: [{ cadence: 'daily' }, { cadence: 'daily' }, { cadence: 'daily', active: false }, { cadence: 'weekly' }],

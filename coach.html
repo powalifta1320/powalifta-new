@@ -3977,7 +3977,7 @@ function openMaxesSheet(progId, athleteId) {
   const ath = (Store.get().athletes || []).find(a => a.id === athleteId) || {};
   const u = unitLabel();
   uiSheet('Maxes for % work', (sheet, close) => {
-    sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, 'The max ' + ((ath.name || 'their').split(' ')[0]) + '\'s % sets work from in this block, the one every screen shows. Leave one blank to use their estimated max from the last 8 weeks (else their meet best).'));
+    sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, isTplAid(athleteId) ? 'The maxes this template was written from. Its % sets work from them, and each lifter’s kilos are scaled from these to their own maxes.' : 'The max ' + ((ath.name || 'their').split(' ')[0]) + '\'s % sets work from in this block, the one every screen shows. Leave one blank to use their estimated max from the last 8 weeks (else their meet best).'));
     const inputs = {};
     const list = el('div', { class: 'mx-list' });
     MAIN_LIFTS.forEach(L => {

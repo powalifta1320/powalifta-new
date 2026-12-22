@@ -2935,6 +2935,90 @@ function getPendingInviteCount(coachId) {
 function inviteAidCode(aid) { const m = /^invite:([A-Z0-9]{4,12})$/.exec(String(aid || '')); return m ? m[1] : ''; }
 function isInviteAid(aid) { return !!inviteAidCode(aid); }
 function inviteAid(code) { return 'invite:' + String(code || '').trim().toUpperCase(); }
+// ===== A TEMPLATE IN THE BUILDER (22 Dec 2026: a template could not be edited in place) =====
+// The same idea as an invited lifter's block: while a template is open on the laptop, a working copy of it sits in the
+// Store as a program of its own ('tpl:<template id>', its lifter id and its program id), so every builder path (the Block
+// sheet, the Week, undo, Maxes, Set fields) works on it unchanged. persistProgram hands it to persistTemplateEdit, which
+// writes it back into the template and saves that row (DB.updateTemplate); it never reaches the programs table.
+// closeTemplatePrograms takes the copy out again when Programs shows anything else. Functions only (see above).
+function isTplAid(aid) { return /^tpl:./.test(String(aid || '')); }
+function tplAid(id) { return 'tpl:' + String(id || ''); }
+function tplIdOf(aid) { return isTplAid(aid) ? String(aid).slice(4) : ''; }
+// The template as a program: its weeks with the ids the builder needs, its reference maxes as the block's maxes. Pure.
+function templateAsProgram(tpl) {
+  const pl = (tpl && tpl.payload) || {}, aid = tplAid(tpl && tpl.id);
+  const weeks = JSON.parse(JSON.stringify(pl.weeks || [])).map((w, i) => Object.assign(w, { id: uid('wk'), number: Number(w.number) || i + 1,
+    days: (w.days || []).map(d => Object.assign(d, { id: uid('day'), exercises: (d.exercises || []).map(ex => Object.assign(ex, { id: uid('ex'), variant: ex.variant || '', exerciseName: ex.exerciseName || '', note: ex.note || '',
+      sets: (ex.sets || []).map(st => Object.assign(st, { id: uid('set'), completed: false, actualRpe: null, completedAt: null, note: '' })) })) })) }));
+  return { id: aid, athleteId: aid, coachId: tpl.coachId, name: tpl.name || 'Template', weeks,
+    maxes: pl.reference1RMs ? Object.assign({}, pl.reference1RMs) : null, setFields: pl.setFields || null };
+}
+// The payload a working copy saves as: what was in the old one stays (a starter's deload and test marks too), without the
+// builder's ids, a lifter's results or a draft mark. Pure; the round trip is tested.
+function templatePayloadFrom(prog, old) {
+  const drop = (o, keys) => { const c = Object.assign({}, o); keys.forEach(k => { delete c[k]; }); return c; };
+  const weeks = (prog.weeks || []).map((w, i) => Object.assign(drop(w, ['id', 'draft']), { number: Number(w.number) || i + 1,
+    days: (w.days || []).map(d => Object.assign(drop(d, ['id', 'date', 'pinnedDate']), { exercises: (d.exercises || []).map(ex => Object.assign(drop(ex, ['id', 'swap']), {
+      sets: (ex.sets || []).filter(st => !st.extra).map(st => Object.assign(drop(st, ['id', 'completed', 'completedAt', 'actualRpe', 'note', 'skipped', 'missed', 'plannedReps', 'extra']), { weight: planWeight(st) })) })) })) }));
+  const mx = {};
+  ['squat', 'bench', 'deadlift'].forEach(l => { const v = prog.maxes ? Number(prog.maxes[l]) : 0; if (v > 0) mx[l] = v; });
+  return Object.assign({}, old || {}, { weeks, setFields: prog.setFields || null, reference1RMs: Object.keys(mx).length ? mx : null });
+}
+// → the working copy (made from the template when it isn't in the Store yet), or null when there's no such template.
+function openTemplateProgram(id) {
+  const aid = tplAid(id), s = Store.get();
+  const have = (s.programs || []).find(p => p.athleteId === aid);
+  if (have) return have;
+  const t = (s.programTemplates || []).find(x => x.id === id);
+  if (!t) return null;
+  const p = templateAsProgram(t);
+  Store.update(st => { st.programs = (st.programs || []).filter(x => x.athleteId !== aid).concat([p]); });
+  return Store.get().programs.find(x => x.athleteId === aid);
+}
+// keep: a template id to leave open. The edits are in the template itself already, so nothing is lost here.
+function closeTemplatePrograms(keep) {
+  const k = keep ? tplAid(keep) : '';
+  if (!(Store.get().programs || []).some(p => isTplAid(p.athleteId) && p.athleteId !== k)) return;
+  Store.update(s => { s.programs = s.programs.filter(p => !isTplAid(p.athleteId) || p.athleteId === k); });
+}
+// An edit to the working copy: into the template at once, onto the server after the same typing pause a block has. A
+// save that didn't land says so in the head ("Not saved", Save again) and goes again when the connection is back.
+function persistTemplateEdit(programId) {
+  const id = tplIdOf(programId);
+  Store.update(s => {
+    const p = (s.programs || []).find(x => x.id === programId), t = (s.programTemplates || []).find(x => x.id === id);
+    if (!p || !t) return;
+    (p.weeks || []).forEach(w => { delete w.draft; });   // a template has no drafts: nobody is waiting on a Publish
+    t.name = String(p.name || '').trim() || t.name;
+    t.payload = templatePayloadFrom(p, t.payload);
+  });
+  if (window._demoMode) return;
+  const key = 'prog_' + programId;
+  clearTimeout(_persistTimers[key]);
+  _progSaveSay(programId, 'waiting');
+  const run = async () => {
+    delete _persistTimers[key];
+    if (_progSaving[programId]) { _progSaveAgain[programId] = true; return; }
+    const t = (Store.get().programTemplates || []).find(x => x.id === id);
+    if (!t) return;   // deleted since
+    _progSaving[programId] = 1;
+    _progSaveSay(programId, 'saving');
+    let why = '';
+    try { await DB.updateTemplate(id, { name: t.name, payload: t.payload }); }
+    catch (e) {
+      console.error('template save', e);
+      const off = (typeof navigator !== 'undefined' && navigator.onLine === false) || /fetch|network/i.test(String((e && e.message) || ''));
+      why = off ? 'No connection: your changes are on this screen only. They save when it’s back, or press Save again.' : 'The server didn’t take it. Your changes are on this screen only: press Save again.';
+    }
+    delete _progSaving[programId];
+    if (why) _progSaveWhy[programId] = why; else delete _progSaveWhy[programId];
+    if (_progSaveAgain[programId]) { delete _progSaveAgain[programId]; if (!_persistTimers[key]) run(); return; }
+    if (!_persistTimers[key]) _progSaveSay(programId, why ? 'refused' : 'saved');
+    if (why) window.addEventListener('online', () => { if (_progSaveState[programId] === 'refused') run(); }, { once: true });
+  };
+  _persistTimers[key] = setTimeout(run, 600);
+  _persistRuns[key] = run;
+}
 // The name to say: the coach's own for them, else the email's name part ("sam.lee@…" → "Sam"), else ''.
 function inviteLifterName(inv) {
   if (!inv) return '';
@@ -3905,7 +3989,7 @@ const _persistTimers = {};
 
 // window.deskOnPersist (desk.js): the desk's program editor hears every save, the demo's too, so a change
 // made outside its own undo (Maxes, Set fields, the add-exercise form, an import, a rename) can be undone.
-function persistProgram(programId) { if (typeof window.deskOnPersist === 'function') { try { window.deskOnPersist(programId); } catch (e) {} } if (window._demoMode) return;
+function persistProgram(programId) { if (typeof window.deskOnPersist === 'function') { try { window.deskOnPersist(programId); } catch (e) {} } if (isTplAid(programId)) { persistTemplateEdit(programId); return; } if (window._demoMode) return;
   if (!programId) return;
   // opts.delay: how long to wait for more edits (the solo builder waits longer: one save per pause, not per box).
   const delay = (arguments[1] && arguments[1].delay) || 350;
@@ -4051,6 +4135,7 @@ async function _programSaveFailed(prog, e) {
 // for when the connection is back, or refused with the reason (WALK2-F1: the coach paths said "Saved on this device"
 // without queueing it, or nothing at all). Resolves { ok, refused, tookSlot }.
 async function saveProgramNow(prog, opts) {
+  if (prog && isTplAid(prog.id)) { persistTemplateEdit(prog.id); return { ok: true }; }   // a template open in the builder
   if (window._demoMode || !prog || !prog.id) return { ok: true };
   _progSaveSay(prog.id, 'saving');
   try {
@@ -6973,7 +7058,7 @@ function buildExportPayload() {
   };
   if (u.userType === 'coach') {
     payload.roster = (s.athletes || []).filter(a => a.coachId === u.id).map(a => ({ id: a.id, name: a.name, email: a.email, countryCode: a.countryCode || null }));
-    payload.programs = (s.programs || []).filter(p => p.coachId === u.id).map(p => Object.assign({}, p, { weeks: weeksWithoutDrafts(p.weeks) }));   // an export carries no draft flag
+    payload.programs = (s.programs || []).filter(p => p.coachId === u.id && !isTplAid(p.athleteId)).map(p => Object.assign({}, p, { weeks: weeksWithoutDrafts(p.weeks) }));   // an export carries no draft flag
     payload.templates = (s.programTemplates || []).filter(t => t.coachId === u.id);
     payload.sessionNotes = (s.sessionNotes || []).filter(n => n.coachId === u.id);
   } else {

@@ -44,7 +44,7 @@
   // The editor's draft UI (the Draft mark, Publish week N, "Week 3 draft") waits on app.js DRAFTS_ON, as making one does;
   // the lifter's side hides a flagged week whatever the switch (app.js weekIsDraft).
   function isDraft(w) { return draftsOn() && typeof weekIsDraft === 'function' ? weekIsDraft(w) : false; }
-  function draftsOn() { return typeof DRAFTS_ON !== 'undefined' && !!DRAFTS_ON; }
+  function draftsOn() { return typeof DRAFTS_ON !== 'undefined' && !!DRAFTS_ON && !onTpl(); }   // a template has no drafts
   function isRest(day) { return !!day && !(day.exercises || []).length && REST_RX.test(day.name || ''); }
   function weekSets(w) { var out = []; ((w && w.days) || []).forEach(function (d) { (d.exercises || []).forEach(function (e) { (e.sets || []).forEach(function (s) { out.push(s); }); }); }); return out; }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
@@ -938,9 +938,12 @@
   function first(n) { return typeof _dkFirst === 'function' ? _dkFirst(n) : String(n || '').split(' ')[0]; }
   function tip(node, text, kbd) { if (typeof dkTip === 'function') dkTip(node, text, kbd); else if (text) node.title = text; return node; }
   function say(t, ms) { if (typeof toast === 'function') toast(t, ms); }
-  function progOf(aid) { return (Store.get().programs || []).find(function (p) { return p.athleteId === aid; }) || null; }
+  function progOf(aid) { return (Store.get().programs || []).find(function (p) { return p.athleteId === aid; }) || (isTpl(aid) && onTpl() ? openTemplateProgram(tplIdOf(aid)) : null); }
+  // A template open here (desk.js dkPaintTemplate, openTemplateProgram): 'tpl:<id>' stands where a lifter's id does.
+  function isTpl(aid) { return typeof isTplAid === 'function' && isTplAid(aid); }
+  function onTpl() { return typeof _dk !== 'undefined' && _dk.pbMode === 'templates' && _dk.screen === 'programs'; }
   // WIDE-C05: an invited lifter (aid 'invite:CODE', app.js pendingLifterOf) reads as a lifter here too.
-  function athleteOf(aid) { return (Store.get().athletes || []).find(function (a) { return a.id === aid; }) || (typeof pendingLifterOf === 'function' ? pendingLifterOf(aid) : null); }
+  function athleteOf(aid) { return (Store.get().athletes || []).find(function (a) { return a.id === aid; }) || (isTpl(aid) ? { id: aid, name: ((Store.get().programTemplates || []).find(function (t) { return t.id === tplIdOf(aid); }) || {}).name || 'Template', isTpl: true } : null) || (typeof pendingLifterOf === 'function' ? pendingLifterOf(aid) : null); }
   function invited(aid) { return typeof isInviteAid === 'function' && isInviteAid(aid); }
   function wn(prog, wi) { var w = prog && prog.weeks[wi]; return w ? Number(w.number) || wi + 1 : wi + 1; }
   function unitTag() { return typeof getUnit === 'function' && getUnit() === 'lbs' ? 'lbs' : 'kg'; }   // D29: the word on screen is "lbs"
@@ -992,7 +995,7 @@
   // Next week's suggestions still to take: the week about to be trained (deskWeekReview's nextIdx), less the ones put off
   // with Not now. → { wi, rows, last } | null
   function pendingSuggestions(prog) {
-    if (typeof deskWeekReview !== 'function') return null;
+    if (typeof deskWeekReview !== 'function' || isTpl(prog.athleteId)) return null;
     var rev = deskWeekReview(prog);
     if (rev.nextIdx < 0) return null;
     var skip = (S.sugSkip || {})[prog.id + ':' + rev.nextIdx] || {};
@@ -1122,13 +1125,18 @@
     fsApply();
     var ha = E('div', { class: 'dp-head-a' });
     var who = E('div', { class: 'dp-who' });
-    who.appendChild(E('h1', { class: 'dp-name' }, a.name || 'Lifter'));
+    var tplOn = isTpl(aid);
+    h.classList.toggle('is-tpl', tplOn);
+    // a template's name is its title, typed in place; a lifter's title is them, and the block's name leads the facts
+    who.appendChild(E('h1', { class: 'dp-name' }, tplOn ? blockChip(prog) : a.name || 'Lifter'));
     var facts = E('div', { class: 'dp-sub dp-facts is-one' });
-    facts.appendChild(blockChip(prog));
+    if (tplOn) facts.appendChild(stateEl(prog, wi, a));   // did it save leads the line; then the maxes, then its size
+    else facts.appendChild(blockChip(prog));
     facts.appendChild(maxesEl(prog, aid));
+    if (tplOn) facts.appendChild(E('span', { class: 'dp-fact' }, plural(prog.weeks.length, 'week') + ' · ' + plural(prog.weeks.reduce(function (n, W) { return n + weekSets(W).length; }, 0), 'set')));
     var mt = meetFact(prog, aid);
     if (mt) facts.appendChild(mt);
-    facts.appendChild(stateEl(prog, wi, a));
+    if (!tplOn) facts.appendChild(stateEl(prog, wi, a));
     var ik0 = (Store.get().intakes || []).find(function (i) { return i.athleteId === aid && i.answers; });
     if (ik0) {
       var ikb = E('button', { type: 'button', class: 'dp-fact dp-intake', 'aria-haspopup': 'dialog' }, 'Intake');
@@ -1139,11 +1147,7 @@
     }
     who.appendChild(facts);
     ha.appendChild(who);
-    var tools = actionsEl(prog, aid, wi, a);
-    tools.insertBefore(navEl(aid), tools.firstChild);   // ‹ Programs, the lifters up and down (J K): the press keeps the focus
-    var fs = toolBtn({ label: 'Full screen', icon: IC.full || svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'), iconOnly: true, cls: 'dp-fsbtn', kbd: 'F', tip: 'The sheet on the whole window' }, function () { fsToggle(true); });
-    var more = tools.querySelector('.dp-more');
-    tools.insertBefore(fs, more || null);
+    var tools = headTools(prog, aid, wi, a);
     ha.appendChild(tools);
     h.appendChild(ha);
     var going = goingLine(prog, aid, env);
@@ -1153,6 +1157,16 @@
     if (row && row.live) ha.classList.add('is-live');
     mountBar();
     watchHead(h);
+  }
+  // The head's right end: ‹ back and the lifters up and down, the actions, Full screen before the menu. One place, so the
+  // redraw after a save (powa:program-save) keeps them all (22 Dec: it dropped ‹ Programs and Full screen).
+  function headTools(prog, aid, wi, a) {
+    var tools = actionsEl(prog, aid, wi, a);
+    tools.insertBefore(navEl(aid), tools.firstChild);   // ‹ Programs, the lifters up and down (J K): the press keeps the focus
+    var fs = toolBtn({ label: 'Full screen', icon: IC.full || svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'), iconOnly: true, cls: 'dp-fsbtn', kbd: 'F', tip: 'The sheet on the whole window' }, function () { fsToggle(true); });
+    var more = tools.querySelector('.dp-more');
+    tools.insertBefore(fs, more || null);
+    return tools;
   }
   // The sheet's own tools (the Block's Fill right… or the Week's Copy…), drawn with the sheet, sit in the weeks' row.
   function mountBar() {
@@ -1168,7 +1182,7 @@
   // Full screen: no rail, no name row; one thin bar (the lifter, the weeks, Exit). Kept per coach.
   function fsKey() { var me = typeof _dkCoachMeId === 'function' ? _dkCoachMeId() : ''; return 'powa-pb-full:' + (me || 'me'); }
   function fsOn() { try { return localStorage.getItem(fsKey()) === '1'; } catch (e) { return false; } }
-  function fsApply() { var on = fsOn() && typeof _dk !== 'undefined' && _dk.screen === 'programs' && !S.over && _dk.pbMode !== 'templates'; document.documentElement.classList.toggle('pb-full', !!on); return on; }
+  function fsApply() { var on = fsOn() && typeof _dk !== 'undefined' && _dk.screen === 'programs' && !S.over; document.documentElement.classList.toggle('pb-full', !!on); return on; }
   function fsToggle(on) {
     if (on == null) on = !fsOn();
     try { if (on) localStorage.setItem(fsKey(), '1'); else localStorage.removeItem(fsKey()); } catch (e) {}
@@ -1261,7 +1275,8 @@
   }
   // The block's name as a chip, typed in place: Enter or leaving saves, Esc puts it back, ⌘Z undoes it.
   function blockChip(prog) {
-    var bn = E('input', { type: 'text', class: 'dp-bname', 'aria-label': 'Block name', spellcheck: 'false', maxlength: '80', placeholder: 'Name the block', 'data-k': 'head:bname' });
+    var tw = isTpl(prog.athleteId) ? 'template' : 'block';
+    var bn = E('input', { type: 'text', class: 'dp-bname', 'aria-label': tw === 'block' ? 'Block name' : 'Template name', spellcheck: 'false', maxlength: '80', placeholder: 'Name the ' + tw, 'data-k': 'head:bname' });
     bn.value = prog.name || '';
     var save = function () {
       var cur = progOf(S.aid);
@@ -1269,7 +1284,7 @@
       var v = bn.value.trim().slice(0, 80);
       if (!v) { bn.value = cur.name || ''; return true; }
       if (v === (cur.name || '')) return true;
-      dkPbRemember(cur, 'Rename the block');
+      dkPbRemember(cur, 'Rename the ' + tw);
       Store.update(function (s) { var x = s.programs.find(function (y) { return y.id === cur.id; }); if (x) x.name = v; });
       persistProgram(cur.id);
       var l = document.getElementById('dkPbList'); if (l && typeof dkPaintPbRows === 'function') dkPaintPbRows(l);
@@ -1282,12 +1297,13 @@
       else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); var cur = progOf(S.aid); bn.value = (cur && cur.name) || ''; bn.blur(); }
     });
     bn.addEventListener('blur', function () { if (bn.isConnected) save(); });
-    tip(bn, 'The block’s name. Click to rename it');
+    tip(bn, (tw === 'template' && String(prog.name || '').length > 24 ? prog.name + '. ' : 'The ' + tw + '’s name. ') + 'Click to rename it');
     return bn;
   }
   // How the block is going, in one plain line (15 Dec, third pass: "W1 lifted, W2 lifted… is not helping me understand"):
   // "Week 1 lifted: 6 of 7 sets as written, 1 harder · Week 2 not started". Nothing lifted yet: weekFact's words.
   function goingLine(prog, aid, env) {
+    if (isTpl(aid)) return '';
     var weeks = prog.weeks || [], lw = -1;
     weeks.forEach(function (W, i) { if (weekSets(W).some(isLogged)) lw = i; });
     if (lw < 0) return weekFact(prog, aid, env);
@@ -1336,6 +1352,16 @@
   // Preview (as the lifter sees it), the one crimson (the next job, or a quiet "Next: Callum" when nothing's due), ⋯.
   function actionsEl(prog, aid, wi, a) {
     var act = E('div', { class: 'dp-tools dp-hact' });
+    if (isTpl(aid)) {
+      // a template: its one crimson hands it to a lifter (their loads shown first); everything else is in its menu
+      var tplNow = function () { return (Store.get().programTemplates || []).find(function (t) { return t.id === tplIdOf(aid); }); };
+      var use = dkBtn('Use for a lifter', { primary: true, cls: 'dp-cta', onClick: function () { if (commitOpen() && tplNow()) openApplyTemplate(tplNow()); } });
+      hold(use);
+      tip(use, 'Pick who gets it. You see their loads, on their own maxes, before anything is sent');
+      act.appendChild(use);
+      act.appendChild(moreBtn(aid, 'More for this template'));
+      return act;
+    }
     var pv = toolBtn({ label: 'Preview', icon: IC.eye, tip: 'Week ' + wn(prog, wi) + ' as ' + first(a.name) + ' sees it in the app', cls: 'dp-pvbtn', menu: 'dialog' }, function () { togglePreview(); });
     pv.setAttribute('aria-pressed', String(!!S.pv));
     pv.removeAttribute('aria-expanded');
@@ -1384,17 +1410,37 @@
         : 'Adds week ' + c.label.replace(/\D+/g, '') + (draftsOn() ? ' as a draft' : '') + ', a copy of the last week');
       act.appendChild(b);
     }
-    var more = E('button', { type: 'button', class: 'dp-tool dp-more', 'aria-label': 'More for this block', 'aria-haspopup': 'menu', 'aria-expanded': 'false', html: IC.more });
+    act.appendChild(moreBtn(aid, 'More for this block'));
+    return act;
+  }
+  function moreBtn(aid, label) {
+    var more = E('button', { type: 'button', class: 'dp-tool dp-more', 'aria-label': label, 'aria-haspopup': 'menu', 'aria-expanded': 'false', html: IC.more });
     tip(more, 'More');
     hold(more);
     more.addEventListener('click', function (e) {
       e.stopPropagation();
       if (!commitOpen()) return;
       var live = more.isConnected ? more : (S.head && S.head.querySelector('.dp-hact .dp-more')) || more;
-      dkPopMenu(live, blockMenu(aid, S.wi), { alignRight: true });
+      dkPopMenu(live, isTpl(aid) ? tplMenu(aid, S.wi) : blockMenu(aid, S.wi), { alignRight: true });
     });
-    act.appendChild(more);
-    return act;
+    return more;
+  }
+  // The menu of a template: the week on show, then the template itself.
+  function tplMenu(aid, wi) {
+    var prog = progOf(aid), n = wn(prog, wi), id = tplIdOf(aid), items = [];
+    var title = function (t) { return { node: E('div', { class: 'dk-menu-title', role: 'presentation' }, t) }; };
+    items.push(title('Week ' + n));
+    items.push({ label: 'Add a training day', run: function () { dkPbRemember(progOf(aid), 'Add a day'); addDay(wi); } });
+    items.push({ label: 'Add a rest day', run: function () { dkPbRemember(progOf(aid), 'Add a rest day'); addRestDay(wi); } });
+    if (prog.weeks.length > 1) items.push({ label: 'Remove week ' + n, danger: true, run: function () { removeWeek(aid, wi); } });
+    items.push('-', title('The template'));
+    items.push({ label: 'Rename it', run: function () { var bn = S.head && S.head.querySelector('.dp-bname'); if (bn) { bn.focus(); bn.select(); } } });
+    items.push({ label: 'Make a copy', run: function () { dkTplCopy(id); } });
+    items.push({ label: 'Maxes it was written from…', run: function () { openMaxesSheet(prog.id, aid); } });
+    items.push({ label: 'Set fields…', run: function () { openSetFieldsSheet(prog.id, function () { loadProgram(); }); } });
+    if (!document.documentElement.classList.contains('native') && typeof openPublishModal === 'function') items.push({ label: 'Sell it…', run: function () { openPublishModal((Store.get().programTemplates || []).find(function (t) { return t.id === id; })); } });
+    items.push('-', { label: 'Delete the template', danger: true, run: function () { dkTplDelete(id); } });
+    return items;
   }
   // The next lifter with a week to write after this one, in the list's order. → { a, s } | null
   function nextDue(aid) {
@@ -1421,9 +1467,9 @@
       cols.push(E('span', { class: 'dp-max lift-' + L, title: nm + ' ' + t + ' ' + unitTag() + ', ' + w.label }, E('span', { class: 'dp-max-l' }, E('span', { class: 'dp-max-full' }, nm), E('span', { class: 'dp-max-s', 'aria-hidden': 'true' }, nm.charAt(0))), E('b', { class: 'dp-max-v' }, t)));
     });
     if (said.length) { b.appendChild(E('span', { class: 'dp-max-u' }, 'Maxes, ' + unitTag(), E('span', { class: 'dp-max-est' }, srcs.join(' · ')))); cols.forEach(function (c) { b.appendChild(c); }); }
-    else b.appendChild(E('span', { class: 'dp-max-none' }, 'Set maxes for % sets'));
+    else b.appendChild(E('span', { class: 'dp-max-none' }, isTpl(aid) ? 'Set its maxes' : 'Set maxes for % sets'));
     b.setAttribute('aria-label', said.length ? 'Maxes: ' + said.join(', ') + ' ' + unitTag() + '. Change them' : 'Set maxes for % sets');
-    tip(b, 'The maxes % loads and the estimates work from: ' + said.join(', ') + '. Click to change them');
+    tip(b, isTpl(aid) ? 'The maxes this was written from' + (said.length ? ': ' + said.join(', ') : '') + '. Each lifter’s kilos are scaled from these to their own' : 'The maxes % loads and the estimates work from: ' + said.join(', ') + '. Click to change them');
     hold(b);
     b.addEventListener('click', function () { if (commitOpen() && typeof openMaxesSheet === 'function') openMaxesSheet(prog.id, aid); });
     return b;
@@ -1438,14 +1484,14 @@
   }
   function stateEl(prog, wi, a) { return stateWords(stateEl0(prog, wi, a)); }
   function stateEl0(prog, wi, a) {
-    var draft = isDraft(prog.weeks[wi]);
+    var draft = isDraft(prog.weeks[wi]), tplOn = isTpl(prog.athleteId);
     var ss = typeof programSaveState === 'function' ? programSaveState(prog.id) : null;
     var st = ss ? ss.state : 'saved';
     var s;
     if (st === 'refused' || st === 'failed') {
       var refused = st === 'refused';
       s = E('span', { class: 'dp-state is-bad', role: 'status', 'data-prog': prog.id, 'data-wi': String(wi) }, E('i', { class: 'dp-sdot', 'aria-hidden': 'true' }),
-        E('span', {}, 'Not saved', E('span', { class: 'dp-state-x' }, refused ? ' · ' + first(a.name) + ' doesn\'t see it' : ' · it goes up when you\'re back online')));
+        E('span', {}, 'Not saved', E('span', { class: 'dp-state-x' }, tplOn ? ' · on this screen only' : refused ? ' · ' + first(a.name) + ' doesn\'t see it' : ' · it goes up when you\'re back online')));
       tip(s, refused ? (ss.why || 'The server turned this save down') : 'No connection: kept on this computer and sent when it\'s back');
       if (refused) {
         var again = E('button', { type: 'button', class: 'dk-btn is-quiet dp-state-again' }, 'Save again');
@@ -1456,6 +1502,11 @@
     }
     if (st === 'waiting' || st === 'saving') {
       s = E('span', { class: 'dp-state', role: 'status', 'data-prog': prog.id, 'data-wi': String(wi) }, E('i', { class: 'dp-sdot', 'aria-hidden': 'true' }), E('span', {}, 'Saving…'));
+      return s;
+    }
+    if (tplOn) {
+      s = E('span', { class: 'dp-state', role: 'status', 'data-prog': prog.id, 'data-wi': String(wi) }, E('i', { class: 'dp-sdot', 'aria-hidden': 'true' }), E('span', {}, 'Saved', E('span', { class: 'dp-state-x' }, ' · in your templates')));
+      tip(s, 'Saved as you type. Lifters who already have it keep the version they got');
       return s;
     }
     // WIDE-C05: written for an invited lifter: nobody sees it yet, and the head says so (never "Saved · sees it").
@@ -1485,7 +1536,7 @@
     if (S.head && S.head.isConnected && S.prog === id) {
       var hp = (Store.get().programs || []).find(function (p) { return p.id === id; });
       var ha = hp && athleteOf(hp.athleteId), old = S.head.querySelector('.dp-hact');
-      if (hp && ha && old) { try { old.replaceWith(actionsEl(hp, S.aid, curWeek(hp), ha)); } catch (e) {} }
+      if (hp && ha && old) { try { old.replaceWith(headTools(hp, S.aid, curWeek(hp), ha)); } catch (e) {} }
     }
   });
   // Week | Block: the week day by day, or each lift across the block (V).
@@ -1627,7 +1678,7 @@
   function remember(prog) { if (prog && typeof dkPbSnapLast === 'function') dkPbSnapLast(prog); }
   function noWeeks(aid) {
     var box = E('div', { class: 'dp-empty' });
-    box.appendChild(E('p', {}, 'This block has no weeks yet.'));
+    box.appendChild(E('p', {}, 'This ' + (isTpl(aid) ? 'template' : 'block') + ' has no weeks yet.'));
     box.appendChild(dkBtn('Add the first week', { icon: IC.plus, cls: 'dp-tool', onClick: function () { addWeek(aid, false); } }));
     return box;
   }
@@ -3567,70 +3618,6 @@
     box.appendChild(bsSheet(prog, aid, env, Object.assign({ ro: true }, o || {})));
     return box;
   }
-  // A template's week, read-only, as Teams' week sheet (18 Dec; the owner likes Teams best): the day's band, then one row a
-  // line on the sheet's columns (Exercise · Sets · Reps · RPE or % · Load · Notes). Words, not inputs: a template changes
-  // through a lifter's block (How do I change it?). The page's head switches the week, as Teams' does.
-  function readWeek(prog, wi) {
-    var env = envFor(prog, null);
-    env.nowIdx = -1; env.starts = (prog.weeks || []).map(function () { return null; }); env.today = '';
-    var m = model(prog.weeks, wi, env), wn0 = m.week ? m.week.n : wi + 1;
-    var root = E('div', { class: 'dp is-team is-ro', 'data-wi': String(wi) });
-    var wk = E('div', { class: 'dp-week is-sheet is-ro' });
-    wk.appendChild(colsEl({ unit: env.unit }));
-    if (!m.week || m.week.empty) wk.appendChild(E('p', { class: 'dp-note-line' }, 'Nothing written for week ' + wn0 + '.'));
-    var cell = function (cls, col, text, cue) {
-      var c = E('div', { class: cls });
-      var s = E('span', { class: 'dp-cell dp-' + col + (text ? '' : ' is-empty') });
-      if (cue) s.appendChild(E('span', { class: 'dk-nil' }, cue + ' '));
-      s.appendChild(document.createTextNode(text || ''));
-      if (col === 'f' && text && String(text).length > 16) tip(c, String(text));
-      c.appendChild(s);
-      return c;
-    };
-    var days = E('div', { class: 'dp-days' });
-    m.days.forEach(function (d) {
-      var card = E('article', { class: 'dp-day' + (d.rest ? ' is-rest' : ''), 'aria-label': d.name || 'Day ' + (d.idx + 1) });
-      var h = E('header', { class: 'dp-day-head' });
-      var idw = E('div', { class: 'dp-day-id' });
-      idw.appendChild(E('h3', { class: 'dp-day-title' }, d.name || 'Day ' + (d.idx + 1)));
-      if (d.rest && !/^rest$/i.test(String(d.name || '').trim())) idw.appendChild(badgeEl({ status: 'rest' }));
-      h.appendChild(idw);
-      if (!d.rest && d.sum.sets) h.appendChild(sumEl(d.sum, null));
-      card.appendChild(h);
-      if (d.rest) { card.appendChild(E('p', { class: 'dp-rest' }, 'No training. Recovery is part of the plan.')); days.appendChild(card); return; }
-      d.exercises.forEach(function (x) {
-        var blk = E('div', { class: 'dp-ex lift-' + (x.main ? x.lift : 'acc'), role: 'group', 'aria-label': x.full || x.title });
-        var lines = x.lines.length ? x.lines : [null];
-        lines.forEach(function (ln, li) {
-          var row = E('div', { class: 'dp-line' + (li === lines.length - 1 ? ' is-last' : '') + (li === 0 ? ' is-first' : '') });
-          if (li === 0) {
-            var hd = E('div', { class: 'dp-ex-head' });
-            var nm = E('span', { class: 'dp-exn' }, x.name || x.title);
-            if (x.full && x.full !== x.title) tip(nm, x.full);
-            hd.appendChild(nm);
-            if (x.tag) hd.appendChild(E('span', { class: 'dp-vtag' }, x.tag));
-            row.appendChild(hd);
-          } else row.appendChild(E('div', { class: 'dp-c-role' }, roleWord(ln.role)));
-          row.appendChild(E('div', { class: 'dp-c-lift' }));
-          if (!ln) { ['n', 'r', 'eff', 'load', 'f'].forEach(function (k) { row.appendChild(cell('dp-c-' + k, k === 'eff' ? 'e' : k === 'load' ? 'l' : k, '')); }); blk.appendChild(row); return; }
-          row.appendChild(cell('dp-c-n', 'n', ln.sets, 'sets'));
-          row.appendChild(cell('dp-c-r', 'r', ln.reps, 'reps'));
-          row.appendChild(cell('dp-c-eff', 'e', effortView(ln, env).rest, 'effort'));
-          // a % is said in the RPE or % column; its load comes from each lifter's max when it's assigned
-          row.appendChild(cell('dp-c-load', 'l', ln.load.kind === 'pct' ? '' : loadView(ln.load, ln.g, env).rest, 'load'));
-          var notes = [fieldTags(ln.g).join(' · '), li === 0 ? x.note : ''].filter(Boolean).join(' · ');
-          row.appendChild(cell('dp-c-f', 'f', notes, 'notes'));
-          row.appendChild(E('div', { class: 'dp-c-act' }));
-          blk.appendChild(row);
-        });
-        card.appendChild(blk);
-      });
-      days.appendChild(card);
-    });
-    wk.appendChild(days);
-    root.appendChild(wk);
-    return root;
-  }
   function bsFit() {
     var sc = S.root && S.root.isConnected ? S.root.querySelector('.bs-scroll') : null, area = document.getElementById('programArea');
     if (!sc || !area) return;
@@ -4391,6 +4378,11 @@
   }
   function step(dir) {
     if (!commitOpen()) return;
+    if (onTpl()) {   // J K on a template: the next one of yours
+      var meS = typeof _dkCoachMeId === 'function' ? _dkCoachMeId() : null, mine = (Store.get().programTemplates || []).filter(function (t) { return t.coachId === meS; }).map(function (t) { return t.id; });
+      if (mine.length > 1) go2tpl(mine[(mine.indexOf(_dk.pbTpl) + dir + mine.length) % mine.length]);
+      return;
+    }
     var ids = order(), cur = typeof dkPbAthleteId === 'function' ? dkPbAthleteId() : S.aid;
     if (!ids.length) return;
     var i = ids.indexOf(cur), j = i < 0 ? 0 : (i + dir + ids.length) % ids.length;
@@ -4532,6 +4524,7 @@
     hold(back, true);
     back.addEventListener('click', backToOverview);
     wrap.appendChild(back);
+    if (isTpl(aid)) { tip(back, 'Your templates and the starters'); back.setAttribute('aria-label', 'Back to Templates'); back.lastChild.textContent = 'Templates'; return wrap; }
     var nav = E('div', { class: 'dp-nav', role: 'group', 'aria-label': 'Lifters' });
     var ids = order(), at = ids.indexOf(aid);
     [['chevU', -1, 'Previous lifter', 'K'], ['chev', 1, 'Next lifter', 'J']].forEach(function (x, k) {
@@ -4623,6 +4616,7 @@
   function backToOverview() {
     if (!commitOpen()) return;
     closePop();
+    S.overTab = curSec();   // a template goes back to Templates, a lifter to Lifters
     S.over = true;
     _dk.pbMode = 'athletes';
     if (typeof loadProgram === 'function') loadProgram();
@@ -5295,7 +5289,7 @@
   }
   function pushHash() { if (onPrograms() && typeof dkSetHash === 'function') dkSetHash('programs', {}); }
   // desk.js deskGo: leaving Programs (its place kept), entering it (an address's place, else the one kept), entered (scroll)
-  function leave() { S.places[curSec()] = snap(); S.lastSec = curSec(); }
+  function leave() { S.places[curSec()] = snap(); S.lastSec = curSec(); if (typeof dkTplDone === 'function') dkTplDone(); }
   function enter(opts, prev) {
     opts = opts || {};
     if (opts.route) {
@@ -5455,7 +5449,7 @@
     // the desk
     head: head, body: body, empty: empty, paintList: paintList, paintRows: paintRows, order: order, step: step, openLifter: openLifter,
     overview: overview, forLifter: forLifter, backToOverview: backToOverview, refocus: refocus,
-    readSheet: readSheet, readWeek: readWeek, fullScreen: fsToggle, fsApply: fsApply, leave: leave, enter: enter, entered: entered, toList: toList, go: go, hashQ: hashQ, switchEl: switchEl, findEl: findEl, findItems: findItems, curSec: curSec,
+    readSheet: readSheet, pushHash: pushHash, fullScreen: fsToggle, fsApply: fsApply, leave: leave, enter: enter, entered: entered, toList: toList, go: go, hashQ: hashQ, switchEl: switchEl, findEl: findEl, findItems: findItems, curSec: curSec,
     focusExercise: focusExercise, repaintHead: repaintHead, publishWeek: publishWeek, writeWeekFor: doWriteWeek, writeThem: writeThem, commitOpen: commitOpen, team: team, teamTools: teamTools, teamUndo: teamUndo,
     pickWeek: pickWeek, state: function () { return S; }, preview: togglePreview, printWeek: printWeek, jumpTo: jumpTo, closePop: closePop, openDay: openDay, envFor: envFor,
     // pure, for tests

@@ -23,6 +23,12 @@ window.POWA_SUPPORT_KB = [
   "a": "Open **Program**: your block week by week, what was written beside what you lifted. Amber marks a rep short, a set not done or a set a point over the written RPE. Tap a day to open it on Today. Training on your own, **Edit the program** opens the builder."
  },
  {
+  "id": "coach-edit-template",
+  "q": "How do I change a template?",
+  "t": ["edit a template", "change a template", "rename a template", "template editor", "copy a template", "duplicate a template", "update my template"],
+  "a": "On a laptop: **Programs → Templates**, click the template. It opens in the same sheet you write a lifter's block in: click a cell and type, **+** adds a week, click its name to rename it. It saves as you type (the head says Saved). **Use for a lifter** hands it out, with their loads shown first; lifters who already have it keep the version they got. **⋯** has Make a copy, the maxes it was written from, and Delete.\n\nOn the phone a template can be assigned or deleted, not rewritten."
+ },
+ {
   "id": "coach-overview-band",
   "q": "How do I choose the charts at the top of my Overview?",
   "t": [
@@ -1910,7 +1916,7 @@ window.POWA_SUPPORT_KB = [
    "am i at capacity",
    "too many lifters"
   ],
-  "a": "Open **Your coaching week** (You › Your coaching week on the phone; on the laptop, its card in **Settings**, which opens Plan & seats at it). It starts from the time each lifter should get from you every week: 40 min to begin with (reviewing their training 10, writing next week 15, three messages 6, a form check every other week 3, their check-in 3 and a weekly note 3). The big number is the hours your roster needs at that, for example 13 h 20 min for 20 lifters, set against **your hours a week**: it says how many more lifters you have room for, or how far over your hours you are and how many lifters get the full time in them. **Taking on more** shows the week +5, +10 and +20 lifters would make. Tap **Where the time goes** to change how long each task takes you (0 leaves out anything you don't do), and **Save time** shows what gives you hours back. Once you've coached here for a few weeks, a quiet line says how much time each lifter actually got from you.",
+  "a": "Open **Your coaching week** (You › Your coaching week on the phone; on the laptop, **Settings → Your coaching week**). It starts from the time each lifter should get from you every week: 40 min to begin with (reviewing their training 10, writing next week 15, three messages 6, a form check every other week 3, their check-in 3 and a weekly note 3). The big number is the hours your roster needs at that, for example 13 h 20 min for 20 lifters, set against **your hours a week**: it says how many more lifters you have room for, or how far over your hours you are and how many lifters get the full time in them. **Taking on more** shows the week +5, +10 and +20 lifters would make. Tap **Where the time goes** to change how long each task takes you (0 leaves out anything you don't do), and **Save time** shows what gives you hours back. Once you've coached here for a few weeks, a quiet line says how much time each lifter actually got from you.",
   "app": "Open You › **Your coaching week**. It starts from the time each lifter should get from you every week: 40 min to begin with (reviewing their training 10, writing next week 15, three messages 6, a form check every other week 3, their check-in 3 and a weekly note 3). The big number is the hours your roster needs at that, set against **your hours a week**: room for more lifters, or how far over your hours you are and how many lifters get the full time in them. **Taking on more** shows the week +5, +10 and +20 lifters would make. Tap **Where the time goes** to change how long each task takes you (0 leaves out anything you don't do), and **Save time** shows what gives you hours back. Once you've coached here for a few weeks, a quiet line says how much time each lifter actually got from you."
  },
  {
