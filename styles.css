@@ -7133,7 +7133,7 @@ html.native .ref-rewards { display: none !important; }
 @media (max-width: 560px) {
   /* Stack into two rows: the numbers keep their own line, the verdict gets the
      full width beneath rather than being squeezed to an ellipsis. */
-  .goal-row { grid-template-columns: 58px 1fr auto 1fr auto; }
+  .goal-row { grid-template-columns: 82px 1fr auto 1fr auto; }   /* DEADLIFT, 13px caps, is 75px: at 58 it ran under the first box */
   .goal-verdict { grid-column: 1 / -1; text-align: right; }
 }
 
