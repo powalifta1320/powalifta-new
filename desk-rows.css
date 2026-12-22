@@ -207,8 +207,8 @@ html.desk body.powa-app #programArea .dp-phead.is-tpl .dp-hact:not(#_) { flex: n
 html.desk body.powa-app #programArea .dp-phead.is-tpl:has(.dp-state.is-bad) .dp-state-x { display: none; }   /* the whole reason is its tooltip */
 
 /* ---------- Programs' list: tick several lifters, then Copy this week forward or Send ---------- */
-html.desk #programArea .po-list.is-wide { grid-template-columns: 32px minmax(150px, 1.25fr) minmax(150px, 1.1fr) 84px 104px minmax(104px, .8fr) 180px; }
-@container dkpb (max-width: 940px) { html.desk #programArea .po-list.is-wide { grid-template-columns: 32px minmax(112px, 1.2fr) minmax(100px, .8fr) 66px 104px 80px 176px; column-gap: 12px; } }
+html.desk #programArea .po-list.is-wide { grid-template-columns: 32px minmax(150px, 1.25fr) minmax(150px, 1.1fr) 84px 116px minmax(104px, .8fr) 180px; }
+@container dkpb (max-width: 940px) { html.desk #programArea .po-list.is-wide { grid-template-columns: 32px minmax(112px, 1.2fr) minmax(100px, .8fr) 62px 114px 80px 176px; column-gap: 12px; } }
 html.desk #programArea .po-list.is-wide .po-row > .po-main { grid-column: 2 / 7; margin-left: 0; padding-left: 0; }
 html.desk #programArea .po-list.is-wide .po-cols > span:nth-child(3) { text-align: left; }
 html.desk #programArea .po-list.is-wide .po-cols > span:nth-child(4) { text-align: right; }
@@ -229,7 +229,7 @@ html.desk #programArea .po-batch-n { margin-right: auto; font: 600 16px/1.3 var(
 html.desk body.powa-app .ds-pick-row { font-size: 15px; min-height: 44px; }
 html.desk body.powa-app .ds-pick .ds-pick-note { font-size: 15px; white-space: normal; text-align: right; max-width: 60%; }
 /* a long name, block or waiting line shows whole: it wraps and its row grows (22 Dec: it was cut with "…") */
-html.desk #programArea .po-list.is-wide :is(.po-t, .po-bn, .po-bl) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+html.desk #programArea .po-list :is(.po-t, .po-bn, .po-bl), html.desk #programArea .po-list.is-wide .po-out { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 html.desk .dk-tsplit .dp-list .dp-lrow.dk-set-row2 .dp-lline { -webkit-line-clamp: 4; }
 /* first runs and the bio: the same button and the same 15 px as every row */
 html.desk body.powa-app .dk-set-main .prg-start { height: 36px; min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--r-field); background: none !important; box-shadow: inset 0 0 0 1px var(--line-2) !important; color: var(--text); font: 600 15px/1 var(--font-body); }
@@ -237,3 +237,11 @@ html.desk body.powa-app .dk-set-main .prg-et b { font-size: 16px; }
 html.desk body.powa-app .dk-set-main .prg-et p { font-size: 15px; line-height: 1.45; color: var(--text-2); max-width: 64ch; }
 html.desk .dk-set-main .dk-set-bio { font-size: 15px; line-height: 1.45; max-width: 64ch; }
 html.desk body.powa-app #programArea .dp-phead.is-tpl .dp-facts.is-one > .dp-maxes:not(#_) { margin: 0; padding: 0; }
+/* the pick dialogs' list: whole rows at rest (6, or 7 with the room), it scrolls inside, a hairline at its foot while there is more */
+html.desk body.powa-app .ds-pick .ds-pick-row { height: 44px; flex: none; scroll-snap-align: start; }
+html.desk body.powa-app .ds-pick .ds-pick-list { max-height: calc(44px * 6); scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--text-4) transparent; }
+@media (min-height: 760px) { html.desk body.powa-app .ds-pick .ds-pick-list { max-height: calc(44px * 8); } }
+html.desk .ds-pick .ds-pick-list.is-more { -webkit-mask-image: none; mask-image: none; box-shadow: inset 0 -1px 0 var(--line-2); }
+html.desk .ds-pick .ds-pick-list[hidden] { display: none; }
+html.desk .ds-pick .ds-pick-rest { margin: var(--sp-3) 0 0; font: 400 15px/1.45 var(--font-body); color: var(--text-2); text-wrap: pretty; }
+html.desk .ds-pick .ds-pv-sub { font-size: 15px; line-height: 1.45; }

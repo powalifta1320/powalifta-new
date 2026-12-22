@@ -864,15 +864,18 @@ function dsPickDialog(opts) {
     if (p.note) lab.appendChild(el('span', { class: 'ds-pick-note' }, p.note));
     list.appendChild(lab);
   });
-  if (!(opts.people || []).length) list.appendChild(el('p', { class: 'dk-quiet-p' }, opts.none || 'Nobody to add.'));
+  if (opts.rest) list.hidden = !(opts.people || []).length;
+  else if (!(opts.people || []).length) list.appendChild(el('p', { class: 'dk-quiet-p' }, opts.none || 'Nobody to add.'));
   box.appendChild(list);
+  if (opts.rest) box.appendChild(el('p', { class: 'ds-pick-rest' }, opts.rest));   // who was ticked and gets nothing, in one line
   // 18 Dec (audit 41): more names below the fold fade out at the list's foot (never a row cut in half), until the end
   var more = function () { list.classList.toggle('is-more', list.scrollTop + list.clientHeight < list.scrollHeight - 2); };
   list.addEventListener('scroll', more, { passive: true });
   var row = el('div', { class: 'dk-modal-actions' });
-  var cancel = dkBtn('Cancel', { cls: 'is-quiet ds-cancel', onClick: close });
+  var nobody = !!opts.closeOnly && !(opts.people || []).length;   // nothing to do: the words and Close
+  var cancel = dkBtn(nobody ? 'Close' : 'Cancel', { cls: 'is-quiet ds-cancel', onClick: close });
   var go = dkBtn(opts.go, { primary: true, onClick: function () { var ids = Object.keys(picked).filter(function (k) { return picked[k]; }); if (!ids.length && !opts.allowNone) return; close(); opts.run(ids); } });
-  row.appendChild(cancel); row.appendChild(go);
+  row.appendChild(cancel); if (!nobody) row.appendChild(go);
   box.appendChild(row);
   veil.appendChild(box);
   function paintGo() { var n = Object.keys(picked).filter(function (k) { return picked[k]; }).length; go.disabled = !n && !opts.allowNone; if (opts.goFor) { var gl = go.querySelector('.dk-btn-l'); if (gl) gl.textContent = opts.goFor(n); go.setAttribute('aria-label', opts.goFor(n)); } }
@@ -884,7 +887,7 @@ function dsPickDialog(opts) {
   paintGo();
   document.body.appendChild(veil);
   more();
-  var f = box.querySelector('input:not([disabled])');
+  var f = box.querySelector('input:not([disabled])') || (nobody ? cancel : null);
   if (f) f.focus();
   return box;
 }

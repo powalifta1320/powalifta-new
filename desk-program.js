@@ -4772,12 +4772,18 @@
       open: function () { if (typeof openInviteProgram === 'function') openInviteProgram(x.inv.code); }, run: function () { if (typeof openInviteProgram === 'function') openInviteProgram(x.inv.code); },
       find: [nm, x.inv.email, x.inv.code].join(' ') };
   }
+  // A template's exercises in two lines at most: whole names (a line breaks between them, never inside one), as many as
+  // fit, then "+2 more".
+  function tplNames(exn) {
+    var k = exn.length > 1 && (exn[0] + exn[1]).length <= 40 ? 2 : 1, left = exn.length - k;
+    return exn.slice(0, k).map(function (x) { return x.length <= 26 ? x.replace(/ /g, '\u00a0') : x; }).join(', ') + (left > 0 ? ' +' + left + '\u00a0more' : '');
+  }
   function tplRow(t, lifters) {
     var weeks = (t.payload && t.payload.weeks) || [], sets = 0, exn = [];
     weeks.forEach(function (W) { (W.days || []).forEach(function (d) { (d.exercises || []).forEach(function (e) { sets += (e.sets || []).length; var x = titleOf(e); if (exn.indexOf(x) < 0) exn.push(x); }); }); });
     var dpw = daysAWeek(weeks[0]);
     var open = function () { _dk.pbMode = 'templates'; _dk.pbTpl = t.id; S.over = false; if (typeof deskGo === 'function') deskGo('programs'); };
-    return { kind: 'tpl', id: t.id, name: t.name || 'Template', reason: { text: exn.slice(0, 2).join(', ') + (exn.length > 2 ? '\u00a0+' + (exn.length - 2) + '\u00a0more' : ''), tone: '' },   // cut at a whole exercise
+    return { kind: 'tpl', id: t.id, name: t.name || 'Template', reason: { text: tplNames(exn), tone: '' },
       block: plural(weeks.length, 'week'), blockLine: dpw ? plural(dpw, 'day') + ' a week' : '', out: { text: plural(sets, 'set') + ' written', tone: '', key: 0 },   // length on two lines: the description gets the width
       act: lifters ? 'Assign to…' : 'Open', quiet: true, open: open,
       run: function () { if (lifters && typeof openApplyTemplate === 'function') openApplyTemplate(t); else open(); },
@@ -5074,16 +5080,16 @@
     return wrap;
   }
   // The week they're in, copied into the one after it, for one lifter: what would happen. → { ok, wi, from, note } or
-  // { ok: false, note: why }. Never over a week with anything written in it, and never past a meet: the weeks after a
+  // { ok: false, rest: [one, many] } (why not). Never over a week with anything written in it, and never past a meet: the weeks after a
   // meet are a new block, not this one again.
   function forwardPlan(prog, aid) {
     var env = envFor(prog, aid), now = env.nowIdx, weeks = prog.weeks || [];
-    if (now < 0) return { ok: false, note: env.starts[0] && env.today < env.starts[0] ? 'Hasn’t started yet' : 'Block done: write the next one' };
-    if (!weekSets(weeks[now]).length) return { ok: false, note: 'Nothing written in week ' + wn(prog, now) };
+    if (now < 0) return { ok: false, rest: env.starts[0] && env.today < env.starts[0] ? ['hasn’t started yet', 'haven’t started yet'] : ['has finished the block', 'have finished their block'] };
+    if (!weekSets(weeks[now]).length) return { ok: false, rest: ['has nothing written this week', 'have nothing written this week'] };
     var to = now + 1, W = weeks[to];
-    if (W && weekSets(W).length) return { ok: false, note: 'Week ' + wn(prog, to) + ' is already written' };
+    if (W && weekSets(W).length) return { ok: false, rest: ['already has next week written', 'already have next week written'] };
     var meet = typeof dkPbMeet === 'function' ? dkPbMeet(prog, aid) : null, nextMon = isoAdd(monISO(env.today), 7);
-    if (meet && meet.date < nextMon) return { ok: false, note: 'Meet ' + fmtMd(meet.date) + ': the next block is yours to write' };
+    if (meet && meet.date < nextMon) return { ok: false, rest: ['has a meet first, so the next block is yours to write', 'have a meet first, so the next block is yours to write'] };
     return { ok: true, wi: to, from: now, note: 'Week ' + wn(prog, now) + ' into week ' + (W ? wn(prog, to) : wn(prog, weeks.length - 1) + 1) };
   }
   // The write itself, on the builder's own steps (appendWeeks, writeWeek: never over a logged set). → true
@@ -5101,14 +5107,26 @@
     var ns = ids.map(function (i) { return first((athleteOf(i) || {}).name); });
     return ns.length <= 3 ? ns.join(', ').replace(/, ([^,]*)$/, ' and $1') : ns.slice(0, 2).join(', ') + ' and ' + (ns.length - 2) + ' more';
   }
+  // The lifters who get it, for the dialog's list, and one line about the rest: "13 others already have next week
+  // written, 3 others have a meet first". Someone who could get it but for one thing to do is named, with the thing.
   function batchPeople(ids, plan) {
-    var ps = ids.map(function (i) { var a = athleteOf(i) || {}, pl = plan(progOf(i), i); return { id: i, name: a.name || 'Lifter', avatarUrl: a.avatarUrl, on: pl.ok, off: !pl.ok, note: pl.note }; });
-    return ps.sort(function (x, y) { return (x.off ? 1 : 0) - (y.off ? 1 : 0); });   // who gets it first, then who doesn't and why
+    var on = [], why = [], named = [];
+    ids.forEach(function (i) {
+      var a = athleteOf(i) || {}, pl = plan(progOf(i), i);
+      if (pl.ok) { on.push({ id: i, name: a.name || 'Lifter', avatarUrl: a.avatarUrl, on: true, note: pl.note }); return; }
+      if (pl.todo) { named.push(first(a.name) + ': ' + pl.todo); return; }
+      var w = why.find(function (x) { return x.k === pl.rest[1]; });
+      if (w) w.n++; else why.push({ k: pl.rest[1], one: pl.rest[0], n: 1 });
+    });
+    why.sort(function (x, y) { return y.n - x.n; });
+    var oth = on.length || named.length ? (function (n) { return n === 1 ? ' other ' : ' others '; }) : function () { return ' '; };
+    var line = why.map(function (w, k) { return w.n + (k ? ' ' : oth(w.n)) + (w.n === 1 ? w.one : w.k); }).join(', ');
+    return { on: on, rest: named.concat(line ? [line] : []).map(function (t) { return t + '.'; }).join(' ') };
   }
   function batchCopy(done) {
-    var ids = ticked(), people = batchPeople(ids, forwardPlan), can = people.filter(function (p) { return !p.off; }).length;
-    dsPickDialog({ title: 'Copy this week forward', people: people,
-      lead: can ? 'This week’s sets, reps, RPE and loads go into next week' + (draftsOn() ? ' as a draft: only you see it until you send it.' : '. They see it in the app straight away.') : 'Nobody you ticked has an empty next week to copy into.',
+    var P = batchPeople(ticked(), forwardPlan);
+    dsPickDialog({ title: 'Copy this week forward', people: P.on, rest: P.rest || ' ', closeOnly: true,
+      lead: P.on.length ? 'This week’s sets, reps, RPE and loads go into next week' + (draftsOn() ? ' as a draft: only you see it until you send it.' : '. They see it in the app straight away.') : 'Nobody you selected has an empty next week to copy into.',
       goFor: function (n) { return n ? 'Copy for ' + plural(n, 'lifter') : 'Copy forward'; }, go: 'Copy forward',
       run: function (picked) {
         var ok = picked.filter(forwardOne), progs = ok.map(function (i) { return progOf(i).id; });
@@ -5125,21 +5143,21 @@
   // whole day written, and a block the server doesn't have is never announced.
   function sendPlan(prog, aid) {
     var c = crimson(prog, aid, Math.max(0, writeWi(prog)), { sug: null });
-    if (c.off) return { ok: false, note: c.first ? 'Finish one day of week ' + wn(prog, 0) + ' first' : 'Not saved yet: open it and save again' };
+    if (c.off) return { ok: false, todo: c.first ? 'finish one day of week ' + wn(prog, 0) + ' first' : 'the block isn’t saved, open it and save again' };
     if (c.k === 'publish') return { ok: true, c: c, note: 'Week ' + wn(prog, c.wi) + ', now a draft' };
     if (c.k === 'send') return { ok: true, c: c, note: c.first ? 'Their first block' : plural(c.n, 'change') };
-    return { ok: false, note: 'Nothing new to send' };
+    return { ok: false, rest: ['has nothing new', 'have nothing new'] };
   }
   function batchSend(done) {
-    var ids = ticked(), people = batchPeople(ids, sendPlan), can = people.filter(function (p) { return !p.off; }).length;
-    dsPickDialog({ title: 'Send', people: people,
-      lead: can ? 'Each one gets their program in the app, with a heads-up. A heads-up can’t be taken back.' : 'Nobody you ticked has anything new to send.',
+    var P = batchPeople(ticked(), sendPlan);
+    dsPickDialog({ title: 'Send', people: P.on, rest: P.on.length || /:/.test(P.rest) ? P.rest || ' ' : ' ', closeOnly: true,
+      lead: P.on.length ? 'Each one gets their program in the app, with a heads-up. A heads-up can’t be taken back.' : 'Nobody you selected has anything new to send.',
       goFor: function (n) { return n ? 'Send to ' + plural(n, 'lifter') : 'Send'; }, go: 'Send',
       run: async function (picked) {
         var sent = [], not = [];
         for (var k = 0; k < picked.length; k++) {   // one at a time: each waits for its own save before its heads-up
-          var aid = picked[k], prog = progOf(aid), pl = prog ? sendPlan(prog, aid) : { ok: false, note: '' }, r = null;
-          if (!pl.ok) { not.push([aid, pl.note]); continue; }
+          var aid = picked[k], prog = progOf(aid), pl = prog ? sendPlan(prog, aid) : { ok: false }, r = null;
+          if (!pl.ok) { not.push([aid, pl.todo || (pl.rest ? 'nothing new to send' : '')]); continue; }
           try {
             if (pl.c.k === 'publish') { var o = { quiet: true }; publishWeek(aid, pl.c.wi, o); r = o.result ? await o.result : { sent: false, why: 'Already published' }; }
             else r = await dkPublish(aid, { quiet: true });
