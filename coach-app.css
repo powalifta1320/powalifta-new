@@ -2872,3 +2872,5 @@ html[data-theme="light"]:not(.desk) .ca-flag.tone-pain .ca-flag-ic, html[data-th
 html[data-theme="light"]:not(.desk) body.powa-app .mr-phone .mr-tic.t-meet { color: #8a6300; }
 html[data-theme="light"]:not(.desk) body.powa-app .msg-composer .msg-send.is-empty { color: var(--text-3) !important; }   /* a sheet's "white on every primary" is !important */
 html[data-theme="light"]:not(.desk) .wnd-day:not(.on) i { background: rgba(15, 15, 25, 0.13); }
+/* Your coaching week: its card was washed in the place's red, for no alert and no action */
+html[data-theme="light"]:not(.desk) .cap-root.is-phone .cap-hero { background: var(--bg-1); }
