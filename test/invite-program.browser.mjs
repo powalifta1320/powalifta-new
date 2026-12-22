@@ -95,12 +95,15 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: SHOTS + 
   await p.evaluate(() => { window._demoMode = true; deskGo('settings', { sec: 'athletes' }); });
   await p.waitForTimeout(500);
   const setTxt = await p.evaluate(() => (document.querySelector('.dk-set-acts') || {}).closest ? document.querySelector('.dk-set-acts').closest('.dk-set-row, li, div').parentNode.textContent : '');
-  ok('Settings › Invite athletes: Jordan · DEMO42, Program waiting, Open program', /Jordan · DEMO42/.test(setTxt) && /Program waiting · 3 weeks/.test(setTxt) && /Open program/.test(setTxt), setTxt.replace(/\s+/g, ' ').slice(0, 200));
+  // 22 Dec: one button a row (Copy link); the program and Revoke are in its menu
+  await p.locator('.dk-set-more').first().click();
+  const menuTxt = await p.locator('.dk-menu').innerText();
+  ok('Settings › Invite athletes: Jordan · DEMO42, Program waiting, Open program', /Jordan · DEMO42/.test(setTxt) && /Program waiting · 3 weeks/.test(setTxt) && /Open program/.test(menuTxt), setTxt.replace(/\s+/g, ' ').slice(0, 200));
   await shot(p, 'desk-settings-invites');
   // Revoke asks first and names the program
   let asked = '';
   p.once('dialog', async (d) => { asked = d.message(); await d.accept(); });
-  await p.locator('.dk-set-acts button', { hasText: 'Revoke' }).first().click();
+  await p.locator('.dk-menu [role="menuitem"]', { hasText: 'Revoke' }).first().click();
   await p.waitForTimeout(300);
   ok('Revoke asks first, and says the program goes with it', /program you wrote for Jordan is deleted with it/.test(asked), asked);
   ok('then the invite and its program are gone', await p.evaluate(() => !getProgramForAthlete('invite:DEMO42') && !Store.get().invites.some(i => i.code === 'DEMO42')));
@@ -116,7 +119,9 @@ const shot = async (p, name) => { if (SHOTS) await p.screenshot({ path: SHOTS + 
   ok('not ready: Programs has no Invited group', await p.locator('.po-g[data-group="invited"]').count() === 0);
   await p.evaluate(() => deskGo('settings', { sec: 'athletes' }));
   await p.waitForTimeout(400);
-  ok('not ready: Settings has no Write program', await p.locator('.dk-set-acts button', { hasText: /program/ }).count() === 0);
+  await p.locator('.dk-set-more').first().click();
+  ok('not ready: Settings has no Write program', await p.locator('.dk-menu [role="menuitem"]', { hasText: /program/ }).count() === 0 && await p.locator('.dk-menu [role="menuitem"]', { hasText: 'Revoke' }).count() === 1);
+  await p.keyboard.press('Escape');
   ok('not ready: openInviteProgram does nothing', await p.evaluate(() => { openInviteProgram('DEMO42'); return !document.querySelector('.ip-modal, .ip-sheet'); }));
   ok('not ready: no page errors', !p.errs.length, p.errs.join(' | '));
   await p.context().close();
