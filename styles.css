@@ -13924,5 +13924,5 @@ html[data-theme="light"]:not(.desk) body.powa-app .lc-mark .brand-mark { backgro
 /* 5. Tiles. A featured tile's outline and the warm-up's Work row were red for no action: a neutral edge. The meet sheet's
    attempts were grey on a tint (muddy on white): white keys on their lift's tint, the third in the lift's colour. */
 html[data-theme="light"]:not(.desk) body.powa-app:not(.is-branded) :is(.stat-tile, .upgrade-tier).featured { border-color: rgba(15, 15, 25, 0.24); }
-html[data-theme="light"]:not(.desk) body.powa-app .set-sheet .warmup-row.work { background: rgba(15, 15, 25, 0.06); border-color: rgba(15, 15, 25, 0.16); }
+html[data-theme="light"]:not(.desk) body.powa-app .ui-sheet:not(.xd-sheet) .warmup-row.work { background: rgba(15, 15, 25, 0.06); border-color: rgba(15, 15, 25, 0.16); }
 html[data-theme="light"]:not(.desk) body.powa-app .ml-a:not(.is-third) { background: rgba(255, 255, 255, 0.78); }
