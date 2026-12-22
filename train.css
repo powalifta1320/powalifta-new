@@ -321,3 +321,4 @@ body:has(> .ui-sheet-veil:not(.leaving)) > .toast { visibility: hidden; }
 html[data-theme="light"]:not(.desk) body.powa-app[data-accent="fire"]:not(.is-branded) #todayArea .tx-hero .tx-rpe.is-ask::before {
   background: rgba(15, 15, 25, 0.035); box-shadow: inset 0 0 0 1.5px rgba(15, 15, 25, 0.24);
 }
+html[data-theme="light"]:not(.desk) body.powa-app #todayArea .tx-check.on { color: #0c7340; }   /* the tick on a done set read 1.5:1 on its pale green */

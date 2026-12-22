@@ -13862,6 +13862,7 @@ html[data-theme="light"] body .dr-ghost.dr-ghost { background: #fff; box-shadow:
 html[data-theme="light"]:not(.desk) body.powa-app .sig-bell { background: rgba(15, 15, 25, 0.07); color: var(--text); }
 html[data-theme="light"]:not(.desk) body.powa-app .ui-empty-icon { background: rgba(15, 15, 25, 0.06); }
 html[data-theme="light"]:not(.desk) body.powa-app .modal .modal-close { background: rgba(15, 15, 25, 0.06); }
+html.native[data-theme="light"]:not(.desk) .modal::before { background: rgba(15, 15, 25, 0.18); }   /* its grab handle */
 html[data-theme="light"]:not(.desk) body.powa-app .ui-label .ui-count { background: rgba(15, 15, 25, 0.06); }
 html[data-theme="light"]:not(.desk) body.powa-app .cd-act:not(.is-in) { background: rgba(15, 15, 25, 0.06); }
 html[data-theme="light"]:not(.desk) body.powa-app .ui-list > .ui-row:not(:last-child)::after,
@@ -13905,7 +13906,6 @@ html[data-theme="light"]:not(.desk) body.powa-app[data-accent="fire"]:not(.is-br
 
 /* 4. Words and marks under 4.5:1 (marks under 3:1), measured against the painted pixels */
 html[data-theme="light"]:not(.desk) body.powa-app .stat-tile.featured .stat-label { color: var(--text-3); }
-html[data-theme="light"]:not(.desk) body.powa-app .tx-check.on { color: #0c7340; }
 html[data-theme="light"]:not(.desk) body.powa-app .set-sheet .btn-primary svg { color: inherit; }
 html[data-theme="light"]:not(.desk) .lf-big .tdh-presc i { color: var(--text-3); }
 html[data-theme="light"]:not(.desk) #refList [style*="--ok"] { color: #0c7340 !important; }
@@ -13918,4 +13918,11 @@ html[data-theme="light"]:not(.desk) body.powa-app .msg-row.mine .msg-bubble {
   background: color-mix(in srgb, #34e08c 22%, #ffffff); color: #0b2418; border-color: transparent; box-shadow: none;
 }
 html[data-theme="light"]:not(.desk) body.powa-app .msg-row.mine :is(.msg-time, .msg-meta) { color: rgba(11, 36, 24, 0.74); }
-html[data-theme="light"]:not(.desk) .lc-mark { background: rgba(255, 255, 255, 0.08); }
+/* the lifter card's room stays dark in both themes, so its mark does too (a white tile hid the bar's pale half) */
+html[data-theme="light"]:not(.desk) body.powa-app .lc-mark .brand-mark { background: rgba(255, 255, 255, 0.08); }
+
+/* 5. Tiles. A featured tile's outline and the warm-up's Work row were red for no action: a neutral edge. The meet sheet's
+   attempts were grey on a tint (muddy on white): white keys on their lift's tint, the third in the lift's colour. */
+html[data-theme="light"]:not(.desk) body.powa-app:not(.is-branded) :is(.stat-tile, .upgrade-tier).featured { border-color: rgba(15, 15, 25, 0.24); }
+html[data-theme="light"]:not(.desk) body.powa-app .set-sheet .warmup-row.work { background: rgba(15, 15, 25, 0.06); border-color: rgba(15, 15, 25, 0.16); }
+html[data-theme="light"]:not(.desk) body.powa-app .ml-a:not(.is-third) { background: rgba(255, 255, 255, 0.78); }
