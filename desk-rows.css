@@ -1,0 +1,69 @@
+/* desk-rows.css — THE LAPTOP'S ROWS (22 Dec 2026), html.desk only.
+   The owner (15 Dec) likes Lifters and Teams: information in rows, "not in those oval boxes". This file carries that row
+   to what was left: Settings, Club, the template's sheet and the Programs list's batch bar. The pattern, as they draw it:
+     a row is 64 px (60 at least), a hairline between rows, never a box round the list;
+     the name is 16/600, its one grey line 15/400 under it;
+     a value sits at the row's right (15/600, tabular), then the row's one control;
+     a row's button is 36 px, 10 px corners, a hairline edge, no fill (Programs' .po-act);
+     column heads are 13/500 grey over one hairline; section titles 20/700 with a grey count;
+     tabs are words with an underline in the place's colour; a state is a coloured word, never a chip. */
+
+/* ---------- the row's button, everywhere on these pages ---------- */
+html.desk body.powa-app :is(.dk-set-main .dk-set-row > .dk-btn, .dk-set-main .dk-set-acts > .dk-btn, .cb-main .cb-rowbtn, .cb-main .ui-row .btn) {
+  flex: none; height: 36px; min-height: 36px; min-width: 88px; padding: 0 14px; border: 0; border-radius: var(--r-field); background: none; box-shadow: inset 0 0 0 1px var(--line-2);
+  color: var(--text); font: 600 15px/1 var(--font-body); white-space: nowrap; box-sizing: border-box;
+}
+@media (hover: hover) and (pointer: fine) {
+  html.desk body.powa-app :is(.dk-set-main .dk-set-row > .dk-btn, .dk-set-main .dk-set-acts > .dk-btn, .cb-main .cb-rowbtn, .cb-main .ui-row .btn):hover { background: var(--dk-hover); }
+}
+
+/* ---------- Settings ---------- */
+html.desk .dk-set-main .dk-set-row { min-height: 64px; padding: 10px 0; gap: var(--sp-3); }
+html.desk .dk-set-main .dk-set-txt { gap: 3px; }
+html.desk .dk-set-main .dk-set-label { line-height: 1.3; overflow-wrap: anywhere; }
+html.desk .dk-set-main .dk-set-val { overflow-wrap: anywhere; text-wrap: pretty; }
+html.desk .dk-set-main .dk-set-end { flex: 0 1 auto; max-width: 60%; margin-left: auto; text-align: right; font: 600 15px/1.4 var(--font-body); font-variant-numeric: tabular-nums; color: var(--text); overflow-wrap: anywhere; }
+html.desk .dk-set-main .dk-set-acts { gap: var(--sp-2); }
+html.desk body.powa-app .dk-set-main .dk-set-more { width: 36px; height: 36px; }
+html.desk .dk-set-main .dk-set-row > .dk-seg { flex: none; }
+html.desk body.powa-app .dk-set-main .dk-set-group:last-child { margin-bottom: 0; }
+/* the list's line shows whole: a second line when it needs one, never "…" */
+html.desk .dk-tsplit .dp-list .dp-lrow:is(.dk-set-row2, .cb-lrow) .dp-lline { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+
+/* Assistant coaches and Hand-overs (coach-staff.js): their rows at the same size, flush with the page */
+html.desk body.powa-app .dk-set-main .cst-list { box-shadow: inset 0 1px 0 var(--line); }
+html.desk body.powa-app .dk-set-main .cst-row { min-height: 64px; padding: 10px 0; }
+html.desk .dk-set-main .cst-row-main { gap: 3px; }
+html.desk .dk-set-main .cst-row-t { font-size: 16px; line-height: 1.3; }
+html.desk .dk-set-main .cst-row-s { font-size: 15px; line-height: 1.4; color: var(--text-2); }
+/* waiting for you: the line says it in amber, no dot */
+html.desk .dk-set-main .cst-dot { display: none; }
+html.desk .dk-set-main .cst-row:has(.cst-dot) .cst-row-s { color: var(--dk-warn); font-weight: 500; }
+html.desk .dk-set-main :is(.cst-fine, .cst-empty) { margin: var(--sp-4) 0 0; font-size: 15px; line-height: 1.45; color: var(--text-3); max-width: 64ch; }
+
+/* Progression rules: Add a rule is the head's crimson (desk.js dkSetHead); what each rule moves in rows, the change as a word */
+html.desk .dk-set-main .prg-add { display: none; }
+html.desk .dk-set-main .prg-acts:not(:has(> :not(.prg-add))) { display: none; }
+html.desk body.powa-app .dk-set-main .prg-root.is-desk :is(.prg-note, .prg-more-n, .prg-full, .prg-saved) { font-size: 15px; line-height: 1.45; padding-left: 0; }
+html.desk body.powa-app .dk-set-main .prg-root.is-desk .prg-pvr { min-height: 48px; font-size: 15px; }
+html.desk body.powa-app .dk-set-main .prg-root.is-desk .prg-pvr + .prg-pvr { box-shadow: inset 0 1px 0 var(--line); }
+html.desk .dk-set-main .prg-pvd { font-size: 15px; }
+html.desk .dk-set-main .prg-pvd::before { content: none; }
+html.desk .dk-set-main .prg-pvd.t-up { color: var(--dk-ok); }
+html.desk .dk-set-main .prg-pvd.t-down { color: var(--dk-warn); }
+
+/* Your coaching week: the answer (the hours), then rows. The head names it, so its own title steps aside. */
+html.desk .dk-set-main .cap-root.is-desk { margin-top: 0; gap: var(--sp-7); }
+html.desk .dk-set-main .cap-root .cap-dh { display: none; }
+html.desk body.powa-app .dk-set-main .cap-root.is-desk .cap-hero { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-5); padding: var(--sp-5) 0 0; }
+html.desk body.powa-app .dk-set-main .cap-root .cap-hours { flex-direction: row; align-items: center; justify-content: space-between; min-height: 64px; border-top: 1px solid var(--line); }
+html.desk .dk-set-main .cap-root .cap-hl { font-size: 16px; color: var(--text); }
+html.desk .dk-set-main .cap-root.is-desk .cap-hours .ui-stepper { align-self: center; }
+html.desk .dk-set-main .cap-root .cap-hr-col { gap: 0; }
+html.desk .dk-set-main .cap-root [data-cp-invite] { display: none; }
+html.desk .dk-set-main .cap-root .cap-dgrid { grid-template-columns: minmax(0, 1fr); gap: var(--sp-7); }
+html.desk .dk-set-main .cap-root .cap-dcol { gap: var(--sp-7); }
+html.desk .dk-set-main .cap-root .cap-sic { display: none; }
+html.desk .dk-set-main .cap-root .cap-srow { grid-template-columns: minmax(0, 1fr) auto; min-height: 56px; }
+html.desk body.powa-app .dk-set-main .cap-root .cap-over::before { content: none; }
+html.desk .dk-set-main .cap-root .cap-over { color: var(--dk-warn); }

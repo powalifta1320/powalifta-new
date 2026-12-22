@@ -2827,7 +2827,6 @@ function dkSetAthletes(p, redraw) {
   var inv = (Store.get().invites || []).filter(function (i) { return i.coachId === u.id && inviteHoldsSeat(i); });
   p.appendChild(el('p', { class: 'dk-set-lead' }, 'One link per lifter. They get the app and land on your roster with every set they log. An unused link holds a seat.'));
   p.appendChild(dkSetGroup([
-    dkSetRow('Invite links', inv.length ? inv.length + ' waiting to be used' : 'None out', dkBtn('Invite', { cls: 'dk-btn-sm', icon: DK_IC.plus, onClick: function () { openInviteModal(); } })),
     dkSetRow('Bring a program in', 'From a photo, a screenshot, a PDF, a pasted block or a .csv file', dkBtn('Bring in', { cls: 'dk-btn-sm is-quiet', onClick: function () { openSheetImport(null); } })),
     dkSetRow('Export your roster', 'Every lifter, their block and last session, as a CSV file', dkBtn('Export CSV', { cls: 'dk-btn-sm is-quiet', onClick: function () { exportRosterCsv(); } })),
     dkSetLeaverRow(redraw)
@@ -2846,17 +2845,21 @@ function dkSetAthletes(p, redraw) {
     // WIDE-C05: write (or open) the program waiting for them; revoking takes it too, and says so first.
     var canWrite = typeof inviteDraftsOn === 'function' && inviteDraftsOn();
     var iprog = canWrite ? getProgramForAthlete(inviteAid(i.code)) : null, iname = canWrite ? inviteLifterName(inviteOf(i.code)) : '';
-    if (canWrite) acts.appendChild(dkBtn(iprog ? 'Open program' : 'Write program', { cls: 'dk-btn-sm is-quiet', onClick: function () { openInviteProgram(i.code); } }));
-    var rv = dkBtn('Revoke', { cls: 'dk-btn-sm is-quiet' });
-    rv.addEventListener('click', async function () {
+    var revoke = async function () {
       if (iprog && typeof revokeInvite === 'function') { revokeInvite(i, redraw); return; }   // its own confirm names the program
-      if (!rv.dataset.armed) { rv.dataset.armed = '1'; rv.querySelector('.dk-btn-l').textContent = 'Revoke?'; setTimeout(function () { if (rv.isConnected) { delete rv.dataset.armed; rv.querySelector('.dk-btn-l').textContent = 'Revoke'; } }, 2600); return; }
+      if (!confirm('Revoke this invite? The link stops working.')) return;
       Store.update(function (s) { s.invites = s.invites.filter(function (x) { return x.code !== i.code; }); });
       // REV-C09: a revoke the server didn't take puts the invite back (persistDeleteInvite) and says so.
       if (typeof persistDeleteInvite === 'function') { try { if (await persistDeleteInvite(i.code, i)) toast('Invite ' + i.code + ' revoked'); } catch (e) {} }
       if (redraw) redraw();
+    };
+    // one button a row (22 Dec): the link; the program and Revoke are in its ⋯ menu
+    var more = dkIconBtn(DK_IC.more, 'More for this invite', function () {
+      dkPopMenu(more, [canWrite ? { label: iprog ? 'Open program' : 'Write program', run: function () { openInviteProgram(i.code); } } : null, { label: 'Revoke', danger: true, run: revoke }].filter(Boolean), { alignRight: true });
     });
-    acts.appendChild(rv);
+    more.classList.add('dk-set-more');
+    more.setAttribute('aria-haspopup', 'menu');
+    acts.appendChild(more);
     var isub = i.email || 'Any lifter · ' + String(url).replace(/^https?:\/\//, '');
     return dkSetRow(iname ? iname + ' · ' + i.code : i.code, iprog ? invitedLine(iprog) + ' · ' + isub : isub, acts);
   })));
@@ -6013,7 +6016,7 @@ var DK_SET_HUE = { profile: 'violet', plan: 'violet', checkins: 'green', rules: 
   notify: 'gold', security: 'steel', prefs: 'cyan', data: 'steel', keys: 'steel', help: 'green', staff: 'violet', handovers: 'steel' };
 function dkSettingsSections() {
   var native = document.documentElement.classList.contains('native');
-  return [['profile', 'Profile'], ['plan', 'Plan & seats'], ['checkins', 'Check-ins'], window.ProgressionUI ? ['rules', 'Progression rules'] : null, ['brand', 'Branding'], native ? null : ['market', 'Marketplace'],
+  return [['profile', 'Profile'], ['plan', 'Plan & seats'], ['checkins', 'Check-ins'], window.ProgressionUI ? ['rules', 'Progression rules'] : null, window.CapacityUI ? ['week', CapacityUI.LABEL || 'Your coaching week'] : null, ['brand', 'Branding'], native ? null : ['market', 'Marketplace'],
     ['athletes', 'Invite lifters']].concat(window.PowaStaff ? PowaStaff.deskSections() : [], [['prefs', 'Preferences'], ['keys', 'Keyboard'], ['help', 'Help & account']]).filter(Boolean);   // BETA: Assistant coaches, Hand-overs (coach-staff.js)
 }
 // Open a section (or the overview, key null) by its address: the rail's Settings, a card, Back and ‹ Settings all come here.
@@ -6043,7 +6046,7 @@ function deskRenderSettings(area) {
   var main = el('div', { class: 'dk-tsplit-main dk-set-main', role: 'region', 'aria-label': (secs.find(function (s) { return s[0] === cur; }) || [cur, cur])[1] });
   var panel = el('div', { class: 'dk-set-panel' });
   panel.appendChild(dkSetHead(cur, redraw));
-  ({ profile: dkSetProfile, plan: dkSetPlan, checkins: dkSetCheckins, rules: dkSetRules, brand: dkSetBrand, market: dkSetMarket, athletes: dkSetAthletes, prefs: dkSetPrefs, keys: dkSetKeys, help: dkSetHelp,
+  ({ profile: dkSetProfile, plan: dkSetPlan, checkins: dkSetCheckins, rules: dkSetRules, week: dkSetWeek, brand: dkSetBrand, market: dkSetMarket, athletes: dkSetAthletes, prefs: dkSetPrefs, keys: dkSetKeys, help: dkSetHelp,
      staff: function (p, r) { PowaStaff.deskStaff(p, r); }, handovers: function (p) { PowaStaff.deskHandovers(p); } })[cur](panel, redraw);
   dkSetLiftAction(panel);
   main.appendChild(panel);
@@ -6063,7 +6066,7 @@ function dkSetHead(key, redraw) {
   var facts = {
     profile: ['Coach', u.email || ''].filter(Boolean).join(' · '),
     plan: [(TIER_LABELS[t] || t) + ' plan', seats.unlimited ? seats.text : seats.text + (seats.free ? ' · ' + seats.free + ' free' : ' · every seat taken'), end && t !== 'free' ? 'renews ' + end.toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : ''].filter(Boolean).join(' · '),
-    checkins: L.checkins, rules: L.rules, brand: L.brand, market: L.market, athletes: L.athletes, prefs: L.prefs, keys: L.keys, help: L.help,
+    checkins: L.checkins, rules: L.rules, week: L.week, brand: L.brand, market: L.market, athletes: L.athletes, prefs: L.prefs, keys: L.keys, help: L.help,
     staff: window.PowaStaff ? 'Beta · ' + PowaStaff.deskLine('staff') : '', handovers: window.PowaStaff ? 'Beta · ' + PowaStaff.deskLine('handovers') : ''
   }[key] || '';
   var head = el('div', { class: 'dp-head ds-thead dk-set-head' });
@@ -6077,6 +6080,12 @@ function dkSetHead(key, redraw) {
   var tools = el('div', { class: 'dp-tools' });
   // the sections whose main action isn't a button of their own below: Profile and Plan
   if (key === 'profile') tools.appendChild(dkBtn('Edit profile', { primary: true, onClick: function () { openProfileSheet(redraw); } }));
+  if (key === 'athletes') tools.appendChild(dkBtn('Invite a lifter', { primary: true, onClick: function () { openInviteModal(); } }));
+  // the rules draw themselves again on every change (progression.js): the head's button stands for theirs, which hides
+  if (key === 'rules') tools.appendChild(dkBtn('Add a rule', { primary: true, icon: ICONS.plus, onClick: function () {
+    var b = document.querySelector('.dk-set-main .prg-add');
+    if (b && !b.disabled) b.click(); else toast('Ten rules at most. Delete one to add another.');
+  } }));
   if (key === 'plan') tools.appendChild(dkBtn(t === 'free' ? 'See plans' : 'Change plan', { primary: true, onClick: function () { openPlanSheet(); } }));
   a.appendChild(tools);
   head.appendChild(a);
@@ -6091,8 +6100,10 @@ function dkSetLiftAction(panel) {
   var box = b.parentNode;
   b.classList.remove('is-ink');
   b.classList.add('is-primary');
+  // what sat beside it (All questions, List a template) comes along, quiet, before the crimson
+  [].slice.call(box.children).forEach(function (x) { if (x !== b) tools.appendChild(x); });
   tools.appendChild(b);
-  if (!box.children.length) box.remove();
+  box.remove();
 }
 // The list: the title and a search, you and your plan, then every section in two groups, each its state in one line.
 // Notifications, Security and Your data open their sheets (as the phone's You does); a section opens on the right.
@@ -6118,7 +6129,6 @@ function dkSetList(list, cur, redraw) {
     m.appendChild(el('span', { class: 'dp-lline' }, line));
     b.appendChild(m);
     b.setAttribute('aria-label', label + ': ' + line + (run ? ', opens a sheet' : ''));
-    if (line.length > 34) dkTip(b, line);
     b.addEventListener('click', run || function () { if (!on) dkSetOpen(key); });
     return b;
   };
@@ -6134,7 +6144,7 @@ function dkSetList(list, cur, redraw) {
   group('Your coaching', [
     row('checkins', 'Check-ins', L.checkins),
     window.ProgressionUI ? row('rules', 'Progression rules', L.rules) : null,
-    window.CapacityUI ? row('week', CapacityUI.LABEL || 'Your coaching week', L.week, function () { _dk.setFocus = '.cap-root'; dkSetOpen('plan'); }) : null,
+    window.CapacityUI ? row('week', CapacityUI.LABEL || 'Your coaching week', L.week) : null,
     row('athletes', 'Invite lifters', L.athletes),
     // BETA (coach-staff.js): once rows 114 / 115 are in
     window.PowaStaff && PowaStaff.ready() ? row('staff', 'Assistant coaches', PowaStaff.deskLine('staff')) : null,
@@ -6241,14 +6251,20 @@ function dkSeatsNow() {
   var u = _dkUser() || {};
   return planSeats(u.id ? getAthleteCount(u.id) : 0, u.id && typeof getPendingInviteCount === 'function' ? getPendingInviteCount(u.id) : 0, getCurrentTierLimit());
 }
-// One settings row: label + value on the left, the action on the right.
-function dkSetRow(label, value, action) {
+// One settings row, as Lifters' and Programs': the name and one grey line that explains it on the left; at the right its
+// value (val), then its one control. (18 Dec → 22 Dec: values moved from under the name to the row's right.)
+function dkSetRow(label, value, action, val) {
   var r = el('div', { class: 'dk-set-row' });
   var t = el('div', { class: 'dk-set-txt' });
   t.appendChild(el('span', { class: 'dk-set-label' }, label));
   if (value) t.appendChild(el('span', { class: 'dk-set-val' }, value));
   r.appendChild(t);
-  if (action) r.appendChild(action);
+  if (val) r.appendChild(el('span', { class: 'dk-set-end' }, val));
+  if (action) {
+    // a column of "Edit" and "Open": each says which row it belongs to
+    if (action.classList.contains('dk-btn')) action.setAttribute('aria-label', (action.textContent || '').trim() + ': ' + label);
+    r.appendChild(action);
+  }
   return r;
 }
 function dkSetGroup(rows) { var g = el('div', { class: 'dk-set-group' }); rows.filter(Boolean).forEach(function (r) { g.appendChild(r); }); return g; }
@@ -6265,8 +6281,8 @@ function dkSetProfile(p, redraw) {
   card.appendChild(who);
   p.appendChild(card);
   p.appendChild(dkSetGroup([
-    dkSetRow('Photo', u.avatarUrl ? 'Shown to your lifters' : 'None yet', dkBtn(u.avatarUrl ? 'Change' : 'Add a photo', { cls: 'dk-btn-sm is-quiet', onClick: function () { pickAvatar(redraw); } })),
-    dkSetRow('Instagram', u.instagram ? '@' + u.instagram : 'Not linked', dkBtn('Edit', { cls: 'dk-btn-sm is-quiet', onClick: function () { openProfileSheet(redraw); } })),
+    dkSetRow('Photo', 'Shown to your lifters', dkBtn(u.avatarUrl ? 'Change' : 'Add a photo', { cls: 'dk-btn-sm is-quiet', onClick: function () { pickAvatar(redraw); } })),
+    dkSetRow('Instagram', null, dkBtn(u.instagram ? 'Edit' : 'Add', { cls: 'dk-btn-sm is-quiet', onClick: function () { openProfileSheet(redraw); } }), u.instagram ? '@' + u.instagram : 'Not linked'),
     // The public page for an Instagram bio (coach-page-editor.js); the old profile link until it loads.
     window.CoachPage ? CoachPage.deskRow(dkSetRow, dkBtn) : dkSetRow('Public profile', 'What lifters see before they join', el('a', { class: 'dk-btn dk-btn-sm is-quiet', href: 'coach-profile.html?id=' + encodeURIComponent(u.id || ''), target: '_blank', rel: 'noopener' }, 'Open')),
     dkSetDirectoryRow()
@@ -6286,11 +6302,14 @@ function dkSetPlan(p) {
   var seats = dkSeatsNow();
   p.appendChild(dkSetGroup([
     // the plan, the seats taken and its renewal are the head's line, Change plan its crimson (dkSetHead); who holds the seats here
-    dkSetRow('Seats', seats.sub + (seats.invites ? ' (an unused invite holds a seat)' : ''), null),
-    dkSetRow('Pending invites', seats.invites ? seats.invites + (seats.invites === 1 ? ' link' : ' links') + ' waiting to be used' : 'None out', dkBtn('Invite', { cls: 'dk-btn-sm is-quiet', onClick: function () { dkSetOpen('athletes'); } })),
+    dkSetRow('Seats', 'Each lifter takes one, and so does an unused invite', null, seats.sub),
+    dkSetRow('Pending invites', 'Links you sent that nobody has used yet', dkBtn('Open', { cls: 'dk-btn-sm is-quiet', onClick: function () { dkSetOpen('athletes'); } }), seats.invites ? String(seats.invites) : 'None'),
     dkSetRow('Refer a coach', 'Rewards for coaches who join, reviewed before they’re granted', dkBtn('Get your link', { cls: 'dk-btn-sm is-quiet', onClick: function () { openReferralSheet(); } }))
   ]));
-  // Your coaching week (capacity.js): the hours the roster needs against yours, under the seats.
+}
+// Your coaching week (capacity.js): the hours the roster needs against yours. Its own section since 22 Dec: its row in
+// the list opened Plan & seats and lit that one instead.
+function dkSetWeek(p) {
   if (window.CapacityUI) { try { CapacityUI.renderDesk(p); } catch (e) { console.warn('capacity', e); } }
 }
 function dkSetCheckins(p, redraw) {
@@ -6301,8 +6320,8 @@ function dkSetCheckins(p, redraw) {
   var g = el('div', { class: 'dk-set-group' });
   qs.forEach(function (q) {
     var who = q.athleteIds && q.athleteIds.length ? q.athleteIds.length + (q.athleteIds.length === 1 ? ' lifter' : ' lifters') : 'Everyone';
-    g.appendChild(dkSetRow(q.prompt, [kind[q.kind] || q.kind, q.cadence === 'weekly' ? 'weekly' : 'daily', who, q.active === false ? 'off' : null].filter(Boolean).join(' · '),
-      dkBtn('Edit', { cls: 'dk-btn-sm is-quiet', onClick: function () { openCheckinQuestionEditor(q, redraw); } })));
+    g.appendChild(dkSetRow(q.prompt, [kind[q.kind] || q.kind, q.cadence === 'weekly' ? 'weekly' : 'daily', who].filter(Boolean).join(' · '),
+      dkBtn('Edit', { cls: 'dk-btn-sm is-quiet', onClick: function () { openCheckinQuestionEditor(q, redraw); } }), q.active === false ? 'Paused' : null));
   });
   if (!qs.length) g.appendChild(dkSetRow('No questions yet', 'Start from the usual four (sleep, soreness, pain, nutrition) or write your own.', null));
   p.appendChild(g);
@@ -6320,9 +6339,9 @@ function dkSetBrand(p) {
   var has = !!(u.brandName || u.brandLogoUrl || u.brandColor);
   var sw = u.brandColor ? el('span', { class: 'dk-swatch', style: 'background:' + (/^#[0-9a-f]{6}$/i.test(u.brandColor) ? u.brandColor : 'transparent') }) : null;
   p.appendChild(dkSetGroup([
-    dkSetRow('Team name', u.brandName || (has ? 'Not set' : 'Off'), null),
-    dkSetRow('Colour', u.brandColor ? u.brandColor : 'POWALIFTA red', sw),
-    dkSetRow('Logo', u.brandLogoUrl ? 'Uploaded' : 'None', null)
+    dkSetRow('Team name', null, null, u.brandName || (has ? 'Not set' : 'Off')),
+    dkSetRow('Colour', null, sw, u.brandColor ? u.brandColor : 'POWALIFTA red'),
+    dkSetRow('Logo', null, null, u.brandLogoUrl ? 'Uploaded' : 'None')
   ]));
   var acts = el('div', { class: 'dk-actions' });
   acts.appendChild(dkBtn(pro ? 'Edit branding' : 'See what Pro adds', { cls: 'is-ink', onClick: function () { openBrandSheet(); } }));
@@ -6336,8 +6355,8 @@ function dkSetMarket(p) {
   var earned = sales.reduce(function (a, x) { return a + (Number(x.coachPayoutCents) || 0); }, 0);
   p.appendChild(el('p', { class: 'dk-set-lead' }, 'Sell your templates to lifters training on their own. You keep 80%, paid out monthly.'));
   p.appendChild(dkSetGroup([
-    dkSetRow('Listings', mine.length ? mine.length + ' · ' + live + ' live' : 'None yet', null),
-    dkSetRow('Sales', sales.length ? sales.length + ' · $' + (earned / 100).toFixed(2) + ' earned' : 'None yet', null)
+    dkSetRow('Listings', null, null, mine.length ? mine.length + ' · ' + live + ' live' : 'None yet'),
+    dkSetRow('Sales', null, null, sales.length ? sales.length + ' · $' + (earned / 100).toFixed(2) + ' earned' : 'None yet')
   ]));
   var acts = el('div', { class: 'dk-actions' });
   acts.appendChild(dkBtn('Open your listings', { cls: 'is-ink', onClick: function () { var t = document.getElementById('tab-marketplace'); if (t) t.click(); } }));
@@ -6359,9 +6378,9 @@ function dkSetPrefs(p, redraw) {
   };
   p.appendChild(dkSetGroup([
     // Auto follows the computer's light or dark (the default); Light or Dark is kept as the coach's own pick.
-    dkSetRow('Theme', null, seg('Theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], typeof deskThemeMode === 'function' ? deskThemeMode() : (light ? 'light' : 'dark'), function (m) { if (typeof setDeskThemeMode === 'function') setDeskThemeMode(m); else toggleTheme(); redraw(); })),
-    dkSetRow('Weights', null, seg('Units', [['kg', 'kg'], ['lbs', 'lbs']], getUnit(), function () { toggleUnit(); })),
-    dkSetRow('Rows', null, seg('Row density', [['comfy', 'Comfortable'], ['compact', 'Compact']], compact ? 'compact' : 'comfy', function () { dkToggleDensity(); redraw(); }))
+    dkSetRow('Theme', 'Auto follows your computer', seg('Theme', [['auto', 'Auto'], ['light', 'Light'], ['dark', 'Dark']], typeof deskThemeMode === 'function' ? deskThemeMode() : (light ? 'light' : 'dark'), function (m) { if (typeof setDeskThemeMode === 'function') setDeskThemeMode(m); else toggleTheme(); redraw(); })),
+    dkSetRow('Weights', 'How weights are shown to you', seg('Units', [['kg', 'kg'], ['lbs', 'lbs']], getUnit(), function () { toggleUnit(); })),
+    dkSetRow('Rows', 'How tall the rows are in your lists', seg('Row density', [['comfy', 'Comfortable'], ['compact', 'Compact']], compact ? 'compact' : 'comfy', function () { dkToggleDensity(); redraw(); }))
   ]));
   // Notifications, Security and Your data are cards of their own on the overview: one way to each, not two.
 }
@@ -6393,24 +6412,23 @@ function dkSetKeys(p) {
   });
   p.appendChild(cols);
 }
+function dkSetDoc(label, line, href) {
+  return dkSetRow(label, line, dkBtn('Open', { cls: 'dk-btn-sm is-quiet', onClick: function () {
+    var a = document.createElement('a'); a.setAttribute('href', href);
+    if (typeof openDoc !== 'function' || openDoc(a)) window.open(href, '_blank', 'noopener');
+  } }));
+}
 function dkSetHelp(p) {
+  var u = _dkUser() || {};
   p.appendChild(dkSetGroup([
     dkSetRow('Ask AI', 'Questions about a lifter, a block, or the app', dkBtn('Ask', { cls: 'dk-btn-sm is-quiet', onClick: function () { openAIAssistant(); } })),
     dkSetRow('Help and support', 'How things work, and a person when you need one', dkBtn('Open', { cls: 'dk-btn-sm is-quiet', onClick: function () { openAIAssistant('support'); } })),
     // The Feedback box (feedback.js) on a problem, with the technical details switched on.
     window.PowaFeedback ? dkSetRow('Report a problem', 'Something broken or confusing? It goes to the founder with the screen it happened on', dkBtn('Report', { cls: 'dk-btn-sm is-quiet', onClick: function (e) { PowaFeedback.open({ kind: 'problem', from: e && e.currentTarget }); } })) : null,
-    // The phone has the same row under You › Help (WALK-04); each opens in a new page.
-    dkSetRow('Privacy and terms', 'How your data is handled, and the rules of the service', (function () {
-      var acts = el('span', { class: 'dk-set-acts' });
-      [['Privacy', 'privacy.html'], ['Terms', 'terms.html']].forEach(function (d) {
-        acts.appendChild(dkBtn(d[0], { cls: 'dk-btn-sm is-quiet', onClick: function () {
-          var a = document.createElement('a'); a.setAttribute('href', d[1]);
-          if (typeof openDoc !== 'function' || openDoc(a)) window.open(d[1], '_blank', 'noopener');
-        } }));
-      });
-      return acts;
-    })()),
-    dkSetRow('Log out', null, dkBtn('Log out', { cls: 'dk-btn-sm is-quiet', onClick: function () { logout(); } }))
+    // The phone has the same under You › Help (WALK-04); each opens in a new page.
+    dkSetDoc('Privacy', 'How your data is handled', 'privacy.html'),
+    dkSetDoc('Terms', 'The rules of the service', 'terms.html'),
+    dkSetRow('Log out', u.email ? 'You’re signed in as ' + u.email : null, dkBtn('Log out', { cls: 'dk-btn-sm is-quiet', onClick: function () { logout(); } }))
   ]));
 }
 

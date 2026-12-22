@@ -21550,18 +21550,18 @@ function deskSettingsLines(x) {
   const br = x.brand || {};
   const word = colorWord(br.color);
   const look = [word ? word.charAt(0).toUpperCase() + word.slice(1) : '', br.logo ? (word ? 'logo' : 'Logo') : ''].filter(Boolean).join(' + ');
-  const brand = (br.name || look) ? [String(br.name || '').trim(), look].filter(Boolean).join(' · ') : x.pro ? 'Off: your lifters see POWALIFTA' : 'Your name and colour, with Pro';
+  const brand = (br.name || look) ? [String(br.name || '').trim(), look].filter(Boolean).join(' · ') : x.pro ? 'Off: they see POWALIFTA' : 'Name and colour, with Pro';
   const inv = Math.max(0, Number(x.invites) || 0);
   const athletes = inv ? plural(inv, 'open invite') : 'No open invites';
   const rp = x.report;
   const at = rp ? (rp.at || (('0' + (Number(rp.hour) || 0)).slice(-2) + ':00')) : '';
-  const notify = rp ? 'Weekly report, ' + (rp.day === 'mon' ? 'Mondays' : 'Sundays') + ' at ' + at : 'Pushes and emails you get';
+  const notify = rp ? 'Report ' + (rp.day === 'mon' ? 'Mondays' : 'Sundays') + ' at ' + at : 'Pushes and emails you get';
   const security = x.mfa === true ? 'Two-factor on' : x.mfa === false ? 'Two-factor off' : 'Password and two-factor';
   const prefs = [x.theme === 'light' ? 'Light' : 'Dark', x.unit === 'lbs' || x.unit === 'lb' ? 'lbs' : 'kg', x.compact ? 'compact rows' : 'comfortable rows'].join(' · ');
   const ln = Math.max(0, Number(x.listings) || 0), lv = Math.max(0, Number(x.live) || 0), sales = Math.max(0, Number(x.sales) || 0);
   const market = ln ? plural(ln, 'listing') + ' · ' + lv + ' live' + (sales ? ' · ' + plural(sales, 'sale') : '') : 'Sell your templates';
   return { checkins, rules, brand, athletes, notify, security, prefs, market,
-    keys: 'Every shortcut, screen by screen', help: 'Ask AI, support, report a problem and log out', data: 'Download everything, or delete your account',
+    keys: 'Every shortcut', help: 'Support, privacy, log out', data: 'Download it, or delete it',
     week: x.week ? String(x.week) : 'The hours your roster needs' };
 }
 // The roster calendar: what a bar counts down to. The block's own meet, else the first planned meet
