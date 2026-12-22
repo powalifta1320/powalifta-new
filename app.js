@@ -2057,15 +2057,12 @@ function getTheme() {
   try {
     if (document.documentElement.classList.contains('desk')) { const m = deskThemeMode(); if (m !== 'auto') return m; return window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; }
   } catch {}
+  // The phone app and the dashboards off the desk (the owner, 22 Dec: "if phone is light, everything light, if phone
+  // is dark everything dark, easy option to switch modes tho"): the phone's own setting, until the lifter or coach
+  // picks Light or Dark in You › Settings › Appearance (themeMode below). The app used to be dark whatever the phone said.
   try {
-    const stored = localStorage.getItem(_themeKey());
-    if (stored === 'light' || stored === 'dark') return stored;
-  } catch {}
-  // Native shell is dark-first, ALWAYS: a light-mode POWALIFTA on a light-appearance
-  // phone reads as off-brand/generic. Ignore the OS pref there (the head snippet already
-  // set data-theme=dark) — the user can still switch explicitly via the Settings toggle.
-  try {
-    if (document.documentElement.classList.contains('native')) return 'dark';
+    const m = themeMode();
+    if (m !== 'auto') return m;
   } catch {}
   // The coach's laptop desk follows the computer's own setting (D45, 14 Dec) until the coach picks Light or Dark;
   // 'auto' stored is that choice made on purpose (Settings › Preferences).
@@ -2081,6 +2078,41 @@ function getTheme() {
   } catch {}
   return 'dark';
 }
+// Off the desk (the phone app, a phone browser, the lifter's laptop): 'auto' = the device's own setting, the default,
+// followed live; 'light' / 'dark' = picked in the app and kept. A stored powa-theme counts as a pick only with
+// powa-theme-set beside it: until 22 Dec every load stored the theme whether or not anyone chose it, so an old value
+// alone says nothing (and is dropped at boot, so the public pages' head scripts, which read powa-theme, follow the
+// phone too). Pure rule, unit-tested: phoneThemeFor(set, stored, osLight).
+const THEME_SET = 'powa-theme-set';
+function phoneThemeFor(set, stored, osLight) {
+  if (set === '1' && (stored === 'light' || stored === 'dark')) return stored;
+  return osLight ? 'light' : 'dark';
+}
+function themeMode() {
+  try {
+    if (document.documentElement.classList.contains('desk')) return deskThemeMode();
+    const v = localStorage.getItem(THEME_KEY);
+    if (localStorage.getItem(THEME_SET) === '1' && (v === 'light' || v === 'dark')) return v;
+  } catch {}
+  return 'auto';
+}
+function setThemeMode(mode) {
+  const m = mode === 'light' || mode === 'dark' ? mode : 'auto';
+  try { if (document.documentElement.classList.contains('desk')) return setDeskThemeMode(m); } catch {}
+  try {
+    if (m === 'auto') { localStorage.removeItem(THEME_KEY); localStorage.removeItem(THEME_SET); }
+    else { localStorage.setItem(THEME_KEY, m); localStorage.setItem(THEME_SET, '1'); }
+  } catch {}
+  applyTheme(m === 'auto' ? getTheme() : m, { keep: true });
+}
+function themeModeLabel() { const m = themeMode(); return m === 'light' ? 'Light' : m === 'dark' ? 'Dark' : 'Auto'; }
+// One tap moves on: Auto → Light → Dark → Auto (You › Settings › Appearance, and the old Settings sheet's button).
+function cycleThemeMode() { const m = themeMode(); setThemeMode(m === 'auto' ? 'light' : m === 'light' ? 'dark' : 'auto'); return themeModeLabel(); }
+function _phoneAuto() {
+  try { return !document.documentElement.classList.contains('desk') && themeMode() === 'auto'; } catch { return false; }
+}
+window.themeMode = themeMode; window.setThemeMode = setThemeMode; window.cycleThemeMode = cycleThemeMode; window.phoneThemeFor = phoneThemeFor;
+try { if (localStorage.getItem(THEME_SET) !== '1' && localStorage.getItem(THEME_KEY) !== null) localStorage.removeItem(THEME_KEY); } catch {}
 // The desk's theme mode: 'auto' (the computer's setting, the default), 'light' or 'dark' (the coach's pick, kept).
 // Before 14 Dec every desk load stored 'dark' whether or not the coach chose it, so a stored 'dark' counts as a choice
 // only with powa-desk-theme-set beside it (written whenever the coach picks); a stored 'light' was always a choice.
@@ -2106,7 +2138,7 @@ function _deskAuto() {
 function applyTheme(theme, o) {
   const t = (theme === 'light') ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', t);
-  if (!_siteTheme() && !_welcomeTheme() && !(o && o.keep)) { try { localStorage.setItem(_themeKey(), t); if (_themeKey() === DESK_THEME_KEY) localStorage.setItem(DESK_THEME_SET, '1'); } catch {} }
+  if (!_siteTheme() && !_welcomeTheme() && !(o && o.keep)) { try { localStorage.setItem(_themeKey(), t); localStorage.setItem(_themeKey() === DESK_THEME_KEY ? DESK_THEME_SET : THEME_SET, '1'); } catch {} }
   // Update theme-color meta so mobile chrome/safari status bar matches.
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', t === 'light' ? '#ffffff' : '#0b0b0c');
@@ -2120,9 +2152,9 @@ function toggleTheme() {
 window.toggleTheme = toggleTheme;
 // Apply ASAP, before paint, so we don't get a dark flash in light mode. The desk on Auto stores nothing and follows
 // the computer when it switches (sunset, a schedule).
-applyTheme(getTheme(), { keep: _deskAuto() });
+applyTheme(getTheme(), { keep: true });   // a load never stores: only a pick does (toggleTheme, setThemeMode)
 try {
-  if (window.matchMedia) window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (_deskAuto() || _welcomeTheme()) applyTheme(getTheme(), { keep: true }); });
+  if (window.matchMedia) window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => { if (_deskAuto() || _welcomeTheme() || _phoneAuto()) applyTheme(getTheme(), { keep: true }); });
 } catch {}
 
 // =========================================================
@@ -5903,7 +5935,7 @@ function ensureSettingsModal() {
       // ---- Quick prefs: theme + units. Instant-apply, no Save needed. Also the ONLY
       //      dark/light control inside the native shell (the nav toggle is hidden there). ----
       '<div class="set-quick">' +
-        '<button type="button" class="set-quick-btn" id="setThemeBtn" onclick="toggleTheme(); _syncSetQuick();"></button>' +
+        '<button type="button" class="set-quick-btn" id="setThemeBtn" onclick="cycleThemeMode(); _syncSetQuick();"></button>' +
         '<button type="button" class="set-quick-btn" id="setUnitBtn" onclick="toggleUnit()"></button>' +
       '</div>' +
 
@@ -6054,8 +6086,9 @@ function _syncSetQuick() {
   const tb = document.getElementById('setThemeBtn');
   if (tb) {
     const light = document.documentElement.getAttribute('data-theme') === 'light';
-    tb.innerHTML = (light ? '☀️' : '🌙') + ' <span>' + (light ? 'Light mode' : 'Dark mode') + '</span>';
-    tb.title = 'Switch to ' + (light ? 'dark' : 'light') + ' mode';
+    const mode = themeMode();
+    tb.innerHTML = (light ? '☀️' : '🌙') + ' <span>' + (mode === 'auto' ? 'Auto (' + (light ? 'light' : 'dark') + ')' : light ? 'Light mode' : 'Dark mode') + '</span>';
+    tb.title = mode === 'auto' ? 'Follows this device. Tap for Light' : mode === 'light' ? 'Tap for Dark' : 'Tap for Auto';
   }
   const ub = document.getElementById('setUnitBtn');
   if (ub) {
@@ -14599,6 +14632,7 @@ const YOU_ROW_META = {
   'Ask AI':              { tint: 'iris',   icon: () => _YI('<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>') },
   'Settings':            { tint: 'gray',   icon: () => _YI('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>') },
   'Units':               { tint: 'sky',    icon: () => ICONS.weight },
+  'Appearance':          { tint: 'iris',   icon: () => _YI('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/>') },
   'Plates':              { tint: 'teal',   icon: () => _YI('<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.8"/>') },
   'Help & support':      { tint: 'green',  icon: () => ICONS.chat },
   'Privacy and terms':   { tint: 'gray',   icon: () => _YI('<path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6z"/>') },
@@ -18494,6 +18528,8 @@ function youSettingsRows(role, rerender) {
     { label: 'Notifications', onClick: () => openNotificationsSheet() },
     { label: 'Security', onClick: () => openSecuritySheet() },
     { label: 'Units', value: getUnit() === 'lbs' ? 'lbs' : 'kg', onClick: () => toggleUnit() },
+    // Appearance (22 Dec): Auto follows the phone; one tap moves on to Light, then Dark, then back to Auto.
+    { label: 'Appearance', value: themeModeLabel(), onClick: (row, v) => { const l = cycleThemeMode(); if (v) v.textContent = l; try { hapticTick(); } catch (e) {} } },
     role === 'athlete' ? { label: 'Plates', value: gymPlatesLabel(), onClick: (row, v) => openGymPlatesSheet(() => { if (v) v.textContent = gymPlatesLabel(); }) } : null,
     // Apple Health (1.3, health.js): the iPhone app, for lifters.
     role === 'athlete' && window.PowaHealthJS && PowaHealthJS.couldOffer() && typeof openHealthSheet === 'function'

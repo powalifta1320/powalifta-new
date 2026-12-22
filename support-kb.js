@@ -5,6 +5,12 @@
    the lifter to a human. Edit the answers here; the matcher lives in ai-chat.js. */
 window.POWA_SUPPORT_KB = [
  {
+  "id": "appearance-light-dark",
+  "q": "How do I switch between light and dark mode?",
+  "t": ["light mode", "dark mode", "appearance", "theme", "too bright", "too dark", "change the colours", "night mode"],
+  "a": "The app follows your phone: light when the phone is light, dark when it is dark. To pick one yourself, open **You** → **Settings** → **Appearance** and tap it: Auto, then Light, then Dark. On a coach's laptop it is **Settings** → **Preferences** → **Theme**."
+ },
+ {
   "id": "lifter-today-table",
   "q": "How do I log my session on Today?",
   "t": ["log my session", "log the session", "today", "log after", "log live", "set by set", "rack card", "plates per side", "where is train", "train tab"],

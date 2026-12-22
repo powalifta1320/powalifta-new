@@ -14615,6 +14615,12 @@ group('bring your spreadsheet (sheet-preview-core.js, sheet-handoff.js)');
     eq(at(l.s, l.r.issues[0]), 'hello world 5');
     eq(C.summary(l.r, l.s), 'Read 1 week, 1 day, 3 sets. 1 line needs a look.');
   });
+  test('the theme off the desk: the device\'s own setting until someone picks; an old stored value alone is no pick', () => {
+    eq(phoneThemeFor(null, null, true), 'light'); eq(phoneThemeFor(null, null, false), 'dark');
+    eq(phoneThemeFor(null, 'dark', true), 'light', 'stored before 22 Dec by every load: not a choice');
+    eq(phoneThemeFor('1', 'dark', true), 'dark'); eq(phoneThemeFor('1', 'light', false), 'light');
+    eq(phoneThemeFor('1', 'sepia', false), 'dark', 'a bad value falls back to the device');
+  });
   test('the sample: 4 weeks, 4 days a week, two cells to look at in two different weeks', () => {
     const { s, r } = go(C.sampleText());
     eq(r.stats.weeks, 4); eq(r.stats.days, 16); eq(r.issues.length, 2);

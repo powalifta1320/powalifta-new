@@ -95,12 +95,42 @@ Terms of Use: https://www.powalifta.com/terms.html
 Privacy Policy: https://www.powalifta.com/privacy.html
 ```
 
-**What's New** — v1.6 (DRAFT, 9 Dec 2026; for the next build only, and only if NEXT-BUILD.md was followed: the
-Google line is true only when `WebAuthPlugin` is in the build and `powalifta://auth-callback` is on Supabase's
-Redirect URLs). Every line is a fix that is on the website since 8 Dec and not in 1.5 (audit NATIVE-05):
+**What's New** — v1.6 (22 Dec 2026, for build 1.6 (6), bundle `f9775e3`; checked against the build: `WebAuthPlugin`
+is registered, portrait only, Get paid shows nothing inside the app). The Google line also needs
+`powalifta://auth-callback` on Supabase's Redirect URLs (not checkable from the code: delete the line if it is not
+there). Screenshots for this build: `shots/store-1.6/upload/` (twelve, 1320 x 2868, taken on the iPhone 17 Pro Max
+simulator from this build, status bar 9:41).
 ```
-New in 1.6
+The lifter app is rebuilt around your session.
 
+LIFTERS
+- Today: the whole session as one table, with the plates per side and your coach's note on top. Log it in one go when you're done, or log live, set by set.
+- Program: the whole block week by week, what was written beside what you lifted.
+- Progress: one working max per lift, IPF GL points, your bodyweight against your class, and a PR wall.
+- Meet coming up? From 8 weeks out it leads Today: the countdown, your bodyweight against your class, and your attempts.
+- Swap an accessory for the day, and your coach sees the swap.
+- Warm-ups you can actually load.
+- Training alone? Pick a hand-written program from the shelf, then edit it in a rebuilt builder: drag to reorder, undo a delete, copy a week forward.
+- Club and your past blocks now live under You.
+
+COACHES
+- Open any session set by set, what was lifted beside what you wrote, and comment on it.
+- Get told when a lifter finishes their first session.
+- Write a program for a lifter you've invited. It's theirs when they join.
+- Meet planner: attempts from the working max, with warnings before you hand in a card.
+- Beta: add an assistant coach, or hand a lifter over to another coach.
+
+ALSO
+- Continue with Google.
+- Left the app open overnight? Today moves to the right day.
+- An invite code that doesn't work now tells you why, and keeps the code.
+- A note to your coach is kept if it fails to send.
+- The last set of a session no longer starts a rest timer.
+- A cleaner look and smoother page changes throughout.
+```
+
+**What's New — v1.6, the 9 Dec draft (HISTORY, superseded by the block above):**
+```
 - Continue with Google in the app
 - Left the app open overnight? Train moves to today, so the morning's sets land on the right day
 - Signing up with an invite code that doesn't work now tells you why and keeps the code, instead of dropping it
