@@ -20,7 +20,8 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: SH
 
 async function openPage(path, { lbs = false, w = 393, h = 852, mobile = true, native = true } = {}) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block' });
-  await ctx.route(/supabase\.co|127\.0\.0\.1:54321|plausible|sentry|googleapis|gstatic/, (r) => r.abort('blockedbyclient'));
+  // cdnjs and Google Fonts refused too: the page's load event waited on the real network, and the suite timed out when it was slow.
+  await ctx.route(/supabase\.co|127\.0\.0\.1:54321|plausible|sentry|googleapis|gstatic|cdnjs/, (r) => r.abort('blockedbyclient'));
   await ctx.addInitScript(([nat, lb]) => {
     if (nat) {
       const add = () => { if (!document.documentElement) return false; document.documentElement.classList.add('native', 'native-ios'); return true; };
@@ -47,10 +48,17 @@ const center = async (loc) => { const r = await loc.boundingBox(); return { x: r
 const toMiddle = (loc) => loc.evaluate((e) => e.scrollIntoView({ block: 'center' }));
 
 // ---------------------------------------------------------------- D37 drag to reorder
+// Since 40a6273 (18 Dec) the phone's Program opens on the block table; the builder is one tap away, "Edit the program".
+async function openBuilder(page) {
+  await page.evaluate(() => document.getElementById('tab-program').click());
+  await page.waitForTimeout(500);
+  await page.locator('.ab-edit', { hasText: 'Edit the program' }).click();
+  await page.waitForSelector('#sbMain .pb-day');
+  await page.waitForTimeout(300);
+}
 async function soloBuilder() {
   const o = await openPage('/athlete.html?demo=1&solo=1');
-  await o.page.evaluate(() => document.getElementById('tab-program').click());
-  await o.page.waitForTimeout(500);
+  await openBuilder(o.page);
   // Count the saves the builder asks for (sbPersist → persistProgram).
   await o.page.evaluate(() => { window._saves = 0; const f = window.persistProgram; window.persistProgram = function () { window._saves++; return f.apply(this, arguments); }; });
   return o;
@@ -160,8 +168,7 @@ const dayNames = (page) => page.evaluate(() => _sbView().weeks[_selfBuilderActiv
 {
   // A mouse (an iPad trackpad, a laptop): press the grip, move 4 px and it lifts; no hold.
   const { ctx, page, errs } = await openPage('/athlete.html?demo=1&solo=1', { mobile: false });
-  await page.evaluate(() => document.getElementById('tab-program').click());
-  await page.waitForTimeout(500);
+  await openBuilder(page);
   const di = await page.evaluate(() => _sbView().weeks[_selfBuilderActiveWeek].days.findIndex((d) => d.exercises.length >= 3));
   const dayEl = page.locator('#sbMain .pb-day').nth(di);
   await toMiddle(dayEl.locator('.pb-ex').nth(1));
@@ -191,8 +198,7 @@ const dayNames = (page) => page.evaluate(() => _sbView().weeks[_selfBuilderActiv
   // Reduced motion: siblings jump instead of sliding (no transition class).
   const { ctx, page } = await openPage('/athlete.html?demo=1&solo=1');
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.evaluate(() => document.getElementById('tab-program').click());
-  await page.waitForTimeout(500);
+  await openBuilder(page);
   const cdp = await ctx.newCDPSession(page);
   const di = await page.evaluate(() => _sbView().weeks[_selfBuilderActiveWeek].days.findIndex((d) => d.exercises.length >= 2));
   const dayEl = page.locator('#sbMain .pb-day').nth(di);
@@ -213,6 +219,9 @@ const dayNames = (page) => page.evaluate(() => _sbView().weeks[_selfBuilderActiv
   const { page, errs, ctx } = await openPage('/athlete.html?demo=1');
   const acc = await page.evaluate(() => { const c = getCurrentDay(); const e = c.day.exercises.find((x) => !MAIN_LIFTS.includes(x.lift) && x.lift !== 'cardio'); return e ? { id: e.id, name: e.exerciseName } : null; });
   ok('the coached demo has an accessory today', !!acc, acc && acc.name);
+  // The menu is on the set-by-set screen, one tap from Today's table since f1b906f (18 Dec).
+  await page.locator('[data-pane=today] .at-live', { hasText: 'Log live, set by set' }).tap();
+  await page.waitForTimeout(700);
   const card = page.locator('.tx-card, .ex-card, [data-ex-id]').filter({ hasText: acc.name }).first();
   const more = page.locator('button.tx-more[aria-label="More for ' + acc.name + '"]');
   await more.scrollIntoViewIfNeeded();
@@ -274,6 +283,9 @@ const dayNames = (page) => page.evaluate(() => _sbView().weeks[_selfBuilderActiv
   const s2 = await openPage('/athlete.html?demo=1&solo=1', { lbs: true });
   await s2.page.evaluate(() => document.getElementById('tab-program').click());
   await s2.page.waitForTimeout(600);
+  const t1 = await s2.page.evaluate(() => document.body.innerText);
+  ok('solo block table (pounds): no bare "lb"', !/\blb\b(?!s)/.test(t1));
+  await openBuilder(s2.page);
   const t2 = await s2.page.evaluate(() => document.body.innerText);
   ok('solo builder (pounds): no bare "lb"', !/\blb\b(?!s)/.test(t2), (t2.match(/[^\n]{0,20}\blb\b(?!s)[^\n]{0,10}/) || [''])[0]);
   await s2.ctx.close();

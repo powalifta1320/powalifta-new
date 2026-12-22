@@ -60,6 +60,12 @@ await t('wide and narrow: no sideways scroll, inputs 44 px, invitation below the
     if (f !== 'tools.html') { await type(p, f.includes('plates') ? 'target' : f.includes('attempts') ? 'sq' : f.includes('rpe') ? 'w' : 'tot', '200'); if (f.includes('rpe')) await type(p, 'reps', '3'); if (f.includes('dots')) await type(p, 'bw', '90'); }
     const m = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth, small: [...document.querySelectorAll('input:not([type=radio]):not([type=checkbox]), select, .tl-plate, .tl-seg input, .btn-primary')].filter((e) => e.getBoundingClientRect().height < 44 && e.offsetParent).length,
       cta: (() => { const c = document.querySelector('.tl-cta .btn-primary'), tl = document.querySelector('.tl'); return !tl || c.getBoundingClientRect().top > tl.getBoundingClientRect().bottom; })(), crimson: document.querySelectorAll('.btn-primary').length }));
+    // A segmented choice is drawn 40 px tall inside its track (e3c856d, 19 Dec); what a finger hits is the radio over it,
+    // so that is what is measured, and a tap 1 px inside the track's top or bottom edge must land on that radio.
+    const edge = await p.evaluate(() => [...document.querySelectorAll('.tl-seg input')].filter((e) => e.offsetParent).filter((e) => {
+      e.scrollIntoView({ block: 'center' }); const l = e.closest('label').getBoundingClientRect(), t = e.closest('.tl-seg').getBoundingClientRect(), x = l.left + l.width / 2;
+      return document.elementFromPoint(x, t.top + 1) !== e || document.elementFromPoint(x, t.bottom - 1) !== e; }).length);
+    assert.equal(edge, 0, f + ' ' + w + ' a tap at the edge of a choice misses it');
     assert.ok(m.sw <= m.iw, f + ' ' + w + ' overflow ' + m.sw + '>' + m.iw); assert.equal(m.small, 0, f + ' small targets'); assert.ok(m.cta, f + ' cta after tool'); assert.equal(m.crimson, 1);
   }
 });

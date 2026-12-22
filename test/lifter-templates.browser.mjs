@@ -11,7 +11,8 @@ chromium = await needChromium('lifter-templates');
 const BASE = (process.env.BASE || 'http://127.0.0.1:4320').replace(/\/$/, '');
 const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const ctx = await b.newContext({ viewport: { width: 1440, height: 775 }, serviceWorkers: 'block', colorScheme: 'dark' });
-await ctx.route(/supabase\.co|plausible\.io/, (r) => r.abort('blockedbyclient'));
+// cdnjs and Google Fonts refused too: the page's load event waited on the real network, and the suite timed out when it was slow.
+await ctx.route(/supabase\.co|plausible\.io|cdnjs\.cloudflare\.com|fonts\.g(oogleapis|static)\.com/, (r) => r.abort('blockedbyclient'));
 await ctx.addInitScript(() => { try { localStorage.setItem('powa-demo-tour-seen-solo', '1'); localStorage.setItem('powa-demo-tour-seen-lifter', '1'); } catch (e) { /* none */ } });
 const p = await ctx.newPage(); const errs = [];
 p.on('pageerror', (e) => errs.push(e.message.slice(0, 300)));

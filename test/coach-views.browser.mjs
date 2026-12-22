@@ -321,7 +321,7 @@ for (const [w, theme] of [[1440, 'dark'], [1280, 'light'], [1100, 'dark'], [1100
   await p.keyboard.press('g'); await p.waitForTimeout(150);
   await p.keyboard.press('g'); await p.waitForTimeout(150);
   const K = 'md-l1|squat|1';
-  // Priya's opener is whatever the demo plans (110 kg since her numbers were made believable); what is checked is the call.
+  // Priya's opener is whatever the demo plans (110 kg since 48c5f90 plans from the working max); what is checked is the call.
   const KG = await p.evaluate((k) => MeetDay._board().cells[k].kg, K);
   ok('board: G called the first squat good, at a real weight', KG > 0 && (await cell(K)) === 'good:' + KG, await cell(K));
   await p.evaluate((k) => document.querySelector('.md-att[data-key="' + k + '"]').click(), K); await p.waitForTimeout(200);
