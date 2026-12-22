@@ -175,7 +175,7 @@
     var words = expanded.split(' ').filter(Boolean);
     return (items || []).filter(function (it) {
       if (it.custom) return false;
-      var tw = _norm(it.title).split(' ');
+      var tw = _norm(it.title + ' ' + (it.find || '')).split(' ');
       return words.every(function (w) { return _wordHits(w, tw); });
     });
   }

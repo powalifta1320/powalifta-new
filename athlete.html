@@ -2474,7 +2474,7 @@ function nextWeekOffer(cur) {
   box.appendChild(el('div', { class: 'tx-done-nw-h' }, 'Next week, from this one'));
   ctx.calls.forEach(c => box.appendChild(el('div', { class: 'tx-done-nw-row' },
     el('span', { class: 'lift-dot lift-' + c.lift, 'aria-hidden': 'true' }),
-    el('span', { class: 'tx-done-nw-l' }, (c.variant && c.variant !== 'Competition' ? c.variant + ' ' : '') + LIFT_LABELS[c.lift]),
+    el('span', { class: 'tx-done-nw-l' }, wrapLiftName(c.lift, c.variant)),
     el('b', {}, c.dir === 'hold' ? 'stays ' + formatWeight(c.fromKg) : formatWeight(c.fromKg) + ' → ' + formatWeight(c.toKg)))));
   const go = el('button', { class: 'btn ui-btn-soft tx-done-quiet tx-done-nw-go', type: 'button' }, 'Review next week');
   go.addEventListener('click', () => openNextWeekSheet(cur));
@@ -4294,7 +4294,7 @@ function _logFromSet(ex, set) {
     e1rm: e1, e1rmComp: MAIN_LIFTS.includes(ex.lift) ? calcCompE1RM(set.weight, set.reps, set.actualRpe, ex.lift, ex.variant) : e1, date: set.completedAt || todayISO() };
 }
 function _logTitle(l) {
-  if (MAIN_LIFTS.includes(l.lift)) return ((l.variant || 'Competition') + ' ' + LIFT_LABELS[l.lift]).trim();
+  if (MAIN_LIFTS.includes(l.lift)) return liftVariantTitle(l.lift, l.variant);
   return l.exerciseName || LIFT_LABELS[l.lift] || 'Set';
 }
 
@@ -9921,7 +9921,7 @@ function renderProgHistory(area, logs) {
   // Coach notes / journal feed (under the sessions now: the sessions are what History is for).
   renderNotesJournal(area);
 }
-function _histName(l) { return MAIN_LIFTS.includes(l.lift) ? ((l.variant && l.variant !== 'Competition' ? l.variant + ' ' : '') + LIFT_LABELS[l.lift]) : (l.exerciseName || LIFT_LABELS[l.lift] || 'Exercise'); }
+function _histName(l) { return MAIN_LIFTS.includes(l.lift) ? wrapLiftName(l.lift, l.variant) : (l.exerciseName || LIFT_LABELS[l.lift] || 'Exercise'); }
 // One past session: its sets by exercise (tap one to fix or delete it), what hurt, the note.
 function openHistorySession(date) {
   uiSheet(new Date(date + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }), (sheet, close) => {
@@ -10337,7 +10337,7 @@ async function exportProgramAsImage(weekNumber) {
       } else {
         day.exercises.forEach(ex => {
           ensureExerciseShape(ex);
-          const title = MAIN_LIFTS.includes(ex.lift) ? ((ex.variant || '') + ' ' + (LIFT_LABELS[ex.lift] || '')).trim() : (ex.exerciseName || LIFT_LABELS[ex.lift] || 'Exercise');
+          const title = MAIN_LIFTS.includes(ex.lift) ? (ex.variant ? liftVariantTitle(ex.lift, ex.variant) : LIFT_LABELS[ex.lift]) : (ex.exerciseName || LIFT_LABELS[ex.lift] || 'Exercise');
           html += '<div style="margin-bottom: 10px; padding: 10px 12px; background: #1d1d22; border-radius: 8px;">';
           html +=   '<div style="font-weight: 700; font-size: 15px; color: #f4f4f6; margin-bottom: 6px;">' + escHtml(title) + '</div>';
           if (ex.note) {

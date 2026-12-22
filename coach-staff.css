@@ -60,7 +60,7 @@
 .cst-pick input:checked + .cst-box { background: var(--text); border-color: var(--text); }
 .cst-pick input:checked + .cst-box::after { content: ''; position: absolute; left: 7px; top: 3px; width: 5px; height: 10px; border: solid var(--bg, #0b0b0c); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .cst-pick input:focus-visible + .cst-box { outline: 2px solid var(--text); outline-offset: 2px; }
-.cst-pick-n { font-size: 15px; }
+.cst-pick-n { font-size: 15px; font-weight: 500; letter-spacing: 0; text-transform: none; }   /* inside a <label>, whose generic rule is tracked caps */
 .cst-steps { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; }
 .cst-step { position: relative; display: flex; align-items: baseline; gap: 10px; padding: 7px 0 7px 2px; color: var(--text-2); font-size: 14.5px; }
 .cst-step-m { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--text-3); transform: translateY(1px); }

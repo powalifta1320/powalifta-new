@@ -20,11 +20,11 @@ var SheetPreview = (function () {
   function unit() { return typeof getUnit === 'function' ? getUnit() : 'kg'; }
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
   function liftTitle(ex) {
-    if (MAIN_LIFTS.indexOf(ex.lift) >= 0) return (ex.variant && ex.variant !== 'Competition' ? ex.variant + ' ' : '') + LIFT_LABELS[ex.lift];
+    if (MAIN_LIFTS.indexOf(ex.lift) >= 0) return wrapLiftName(ex.lift, ex.variant);
     return ex.exerciseName || LIFT_LABELS[ex.lift] || 'Exercise';
   }
   // athlete.html exTitleOf: how Train names it.
-  function trainTitle(ex) { return MAIN_LIFTS.indexOf(ex.lift) >= 0 ? (ex.variant || 'Competition') + ' ' + LIFT_LABELS[ex.lift] : (ex.exerciseName || 'Exercise'); }
+  function trainTitle(ex) { return MAIN_LIFTS.indexOf(ex.lift) >= 0 ? liftVariantTitle(ex.lift, ex.variant) : (ex.exerciseName || 'Exercise'); }
   // Runs of identical sets, as the builder writes them: "1 × 3 · RPE 8, 3 × 5 · 75%".
   function runsText(ex) {
     var runs = [];

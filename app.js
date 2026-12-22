@@ -7467,8 +7467,7 @@ window.msgInboxHead = msgInboxHead;
 // context (replying to a note still happens in the Notes inbox), so they render
 // as distinct annotations, not chat bubbles. Pass weaveNotes:false to suppress.
 // Demo mode reads/writes the in-memory Store — no Supabase, nothing persists.
-async function renderMessageThread(container, opts) {
-  const { coachId, athleteId, viewerId, otherName } = opts || {};
+async function renderMessageThread(container, opts) {  const { coachId, athleteId, viewerId, otherName } = opts || {};
   const weaveNotes = !opts || opts.weaveNotes !== false;
   const demo = !!window._demoMode;
   // A thread whose coach-lifter link has ended is read-only (row 59): no composer, no reactions, nothing
@@ -7564,15 +7563,7 @@ async function renderMessageThread(container, opts) {
       meta: { type: 'voice', dur: p.dur, peaks: p.peaks, mime: p.mime }
     }); });
     unsent.forEach(u => items.push({ kind: 'msg', id: u.id, ts: u.ts, mine: true, body: u.body, meta: null, readAt: null, pending: true, unsent: true }));
-    (notes || []).forEach(n => {
-      if (n.note && n.note.trim()) items.push({
-        kind: 'note', label: 'Session note', ts: (n.date || '') + 'T00:00:01Z', body: n.note, meta: ''
-      });
-      if (n.coachComment && n.coachComment.trim()) items.push({
-        kind: 'note', label: '', ts: n.coachCommentAt || ((n.date || '') + 'T00:00:02Z'),   // a 1:1 thread: no label on the coach's own words
-        body: n.coachComment, meta: n.coachCommentAt ? _msgTime(n.coachCommentAt) : ''
-      });
-    });
+    threadNoteItems(notes, coachSide).forEach(it => items.push(it));
     items.sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
     return items;
   }
@@ -7642,7 +7633,7 @@ async function renderMessageThread(container, opts) {
         list.appendChild(el('div', { class: 'msg-daysep' }, label));
       }
       if (it.kind === 'note') {
-        const note = el('div', { class: 'msg-note' });
+        const note = el('div', { class: 'msg-note' + (it.mine ? ' mine' : '') });
         if (it.label) note.appendChild(el('div', { class: 'msg-note-lbl' }, it.label));
         note.appendChild(el('div', { class: 'msg-note-body' }, it.body));
         if (it.meta) note.appendChild(el('div', { class: 'msg-note-meta' }, it.meta));
@@ -7925,6 +7916,21 @@ async function renderMessageThread(container, opts) {
   };
 }
 window.renderMessageThread = renderMessageThread;
+// A session note's two voices as thread items: the note is the lifter's own words, the comment is the coach's.
+// mine: the viewer's side wrote it, so it sits on the right like their messages. Pure; unit-tested.
+function threadNoteItems(notes, coachSide) {
+  const items = [];
+  (notes || []).forEach(n => {
+    if (n.note && n.note.trim()) items.push({
+      kind: 'note', mine: !coachSide, label: 'Session note', ts: (n.date || '') + 'T00:00:01Z', body: n.note, meta: ''
+    });
+    if (n.coachComment && n.coachComment.trim()) items.push({
+      kind: 'note', mine: !!coachSide, label: '', ts: n.coachCommentAt || ((n.date || '') + 'T00:00:02Z'),   // a 1:1 thread: no label on the coach's own words
+      body: n.coachComment, meta: n.coachCommentAt ? _msgTime(n.coachCommentAt) : ''
+    });
+  });
+  return items;
+}
 
 async function saveSettings() {
   const u = getCurrentUser();
@@ -15275,8 +15281,22 @@ function programLoggedSets(prog) {
 }
 function _exShortTitle(ex) {
   if (!ex) return '';
-  if (MAIN_LIFTS.includes(ex.lift)) return ((ex.variant && ex.variant !== 'Competition' ? ex.variant + ' ' : '') + LIFT_LABELS[ex.lift]).trim();
+  if (MAIN_LIFTS.includes(ex.lift)) return wrapLiftName(ex.lift, ex.variant);
   return ex.exerciseName || LIFT_LABELS[ex.lift] || 'Exercise';
+}
+// A block's sets, counted over every week of it: { total, logged, asWritten }. asWritten: of the logged ones, no rep
+// short of what was written and not a point or more over the written RPE. Pure; unit-tested.
+function programSetTotals(prog) {
+  const out = { total: 0, logged: 0, asWritten: 0 };
+  ((prog && prog.weeks) || []).forEach(w => (w.days || []).forEach(d => (d.exercises || []).forEach(e => (e.sets || []).forEach(s => {
+    out.total++;
+    if (!s.completed) return;
+    out.logged++;
+    const reps = s.plannedReps != null && s.plannedReps !== '' ? s.plannedReps : s.reps;
+    const short = Number(s.reps) < Number(reps), hard = Number(s.rpe) > 0 && Number(s.actualRpe) >= Number(s.rpeHi || s.rpe) + 1;
+    if (!short && !hard) out.asWritten++;
+  }))));
+  return out;
 }
 // A logged set that went past what was written: RPE a full point over the top of the target.
 function setOvershoot(s) {
@@ -19100,6 +19120,7 @@ function matchExercise(name) {
   if (/\bohp\b/.test(s)) return { lift: 'push', variant: '', exerciseName: n.replace(/\bohp\b/i, 'Overhead press') };
   s = s.replace(/\bbp\b/g, 'bench').replace(/^sumo$/, 'sumo deadlift').replace(/^(sq|squ|squa)$/, 'squat').replace(/^(ben|benc)$/, 'bench').replace(/^(dea|dead|deadl\w*)$/, 'deadlift');
   if (/^close grip$/.test(s)) s = 'close grip bench';
+  if (/^pin press$/.test(s)) s = 'pin press bench';   // the title liftVariantTitle gives it: a copied row reads back as the bench
   const variantOf = (lift) => Object.keys(VARIANTS[lift]).find(v => v !== 'Competition' && s.includes(v.toLowerCase())) || 'Competition';
   if (/\brdl\b|romanian/.test(s)) return { lift: 'deadlift', variant: 'RDL', exerciseName: '' };
   if (/front squat|hack squat|split squat|goblet|leg press|lunge|leg curl|leg extension|calf|hip thrust|glute|hamstring|\bquad/.test(s)) return { lift: 'legs', variant: '', exerciseName: n };

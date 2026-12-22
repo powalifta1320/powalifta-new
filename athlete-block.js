@@ -61,17 +61,12 @@
     if (weekSel == null || !weeks.some(function (w) { return w.number === weekSel; })) weekSel = nowWk;
     if (sub) sub.textContent = (prog.name || 'Program') + ' · week ' + nowWk + ' of ' + weeks.length;
     var wrap = el('div', { class: 'ab' });
-    // The block in one line: sets logged against sets written so far (weeks up to now), and how many went as written.
-    var upTo = weeks.filter(function (w) { return w.number <= nowWk; });
-    var all = [], asW = 0, logged = 0;
-    upTo.forEach(function (w) { (w.days || []).forEach(function (d) { (d.exercises || []).forEach(function (e) { (e.sets || []).forEach(function (s) {
-      var dsx = dayStatus(d);
-      if (!dsx.done && w.number === nowWk) return;   // this week's days still to come don't count yet
-      all.push(s); if (s.completed) { logged++; if (!(Number(s.reps) < Number(writtenReps(s))) && !(Number(s.rpe) > 0 && Number(s.actualRpe) >= Number(s.rpeHi || s.rpe) + 1)) asW++; }
-    }); }); }); });
+    // The block in one line: sets logged of every set in the block (this week's and the weeks to come included, so it
+    // agrees with the table below), and how many of the logged ones went as written.
+    var T = programSetTotals(prog);
     var head = el('div', { class: 'ab-head' });
-    head.innerHTML = '<div class="ab-stat"><b>' + logged + '</b><span>of ' + all.length + ' sets logged</span></div>' +
-      '<div class="ab-stat"><b>' + (logged ? Math.round(asW / logged * 100) + '%' : '–') + '</b><span>as written</span></div>' +
+    head.innerHTML = '<div class="ab-stat"><b>' + T.logged + '</b><span>of ' + T.total + ' sets logged</span></div>' +
+      '<div class="ab-stat"><b>' + (T.logged ? Math.round(T.asWritten / T.logged * 100) + '%' : '–') + '</b><span>logged as written</span></div>' +
       '<div class="ab-stat"><b>' + nowWk + '<small>/' + weeks.length + '</small></b><span>week</span></div>';
     wrap.appendChild(head);
     if (!user.coachId) {

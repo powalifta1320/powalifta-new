@@ -335,7 +335,7 @@
 
   function logTitle(l) {
     const labels = typeof LIFT_LABELS !== 'undefined' ? LIFT_LABELS : {};
-    if (MAIN.includes(l.lift)) return ((l.variant || 'Competition') + ' ' + (labels[l.lift] || l.lift)).trim();
+    if (MAIN.includes(l.lift)) return liftVariantTitle(l.lift, l.variant);
     return l.exerciseName || labels[l.lift] || 'Lift';
   }
   const w1 = (kg) => { const v = kgToDisplay(kg, 1); return v == null ? '–' : String(v); };

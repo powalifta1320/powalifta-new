@@ -3567,7 +3567,7 @@ function buildPbExercise(prog, athleteId, wk, day, di, ex, ei) {
   const open = _pbOpen.has(ex.id);
   const row = el('div', { class: 'pb-ex' + (open ? ' is-open' : '') + (isMain ? ' lift-' + ex.lift : ' lift-acc') });
   let title = '', badge = '';
-  if (isMain) { title = ex.variant + ' ' + LIFT_LABELS[ex.lift]; }
+  if (isMain) { title = liftVariantTitle(ex.lift, ex.variant); }
   else if (ACCESSORY_LIFTS.includes(ex.lift)) { title = ex.exerciseName; badge = LIFT_LABELS[ex.lift]; }
   else if (ex.lift === 'cardio') { title = ex.exerciseName || 'Cardio'; badge = 'Cardio'; }
   else { title = ex.exerciseName; }
@@ -3919,7 +3919,7 @@ function openSheetImport(athleteId, opts) {
       if (d) {
         preview.appendChild(el('div', { class: 'imp-day' }, 'Week ' + parsed.weeks[0].number + ' · ' + d.name));
         preview.appendChild(uiList(d.exercises.slice(0, 6).map(ex => {
-          const title = MAIN_LIFTS.includes(ex.lift) ? ((ex.variant && ex.variant !== 'Competition' ? ex.variant + ' ' : '') + LIFT_LABELS[ex.lift]) : (ex.exerciseName || LIFT_LABELS[ex.lift] || 'Exercise');
+          const title = MAIN_LIFTS.includes(ex.lift) ? wrapLiftName(ex.lift, ex.variant) : (ex.exerciseName || LIFT_LABELS[ex.lift] || 'Exercise');
           // Runs of identical sets: "1 × 3 @ 8, 3 × 5 · 160 kg @ 7".
           const runs = [];
           ex.sets.forEach(x => {
@@ -4068,7 +4068,7 @@ function openNextBlockSheet(progId, athleteId) {
 let _pbView = (() => { try { return localStorage.getItem('powa-pb-view') || 'weeks'; } catch (e) { return 'weeks'; } })();
 function exTitle(ex) {
   if (!ex) return '';
-  if (MAIN_LIFTS.includes(ex.lift)) return ((ex.variant && ex.variant !== 'Competition' ? ex.variant + ' ' : 'Competition ') + LIFT_LABELS[ex.lift]).trim();
+  if (MAIN_LIFTS.includes(ex.lift)) return liftVariantTitle(ex.lift, ex.variant);
   return ex.exerciseName || LIFT_LABELS[ex.lift] || 'Exercise';
 }
 // The cell text and its parse live in app.js (gridCellText / gridParseCell), unit-tested there.
@@ -5502,7 +5502,9 @@ function templateLifterMaxes(athleteId) {
 function _tplExName(e) {
   if (e.exerciseName) return e.exerciseName;
   const base = (typeof LIFT_LABELS !== 'undefined' && LIFT_LABELS[e.lift]) || e.lift || 'Exercise';
-  return e.variant && e.variant !== 'Competition' ? e.variant + ' ' + String(base).toLowerCase() : base;
+  if (!e.variant || e.variant === 'Competition') return base;
+  const t = liftVariantTitle(e.lift, e.variant);
+  return t.charAt(0) + t.slice(1).toLowerCase();
 }
 // What the review shows for one lifter: the block as it will be sent, the loads that changed, the ones over
 // their max, and the program checker's problems (program-shelf.js checkProgram: warnings, the coach may override).

@@ -583,7 +583,7 @@ function renderOverview() {
   cache.logs.slice(0, 15).forEach(l => {
     const tr = el('tr');
     const aName = nameById(l.athleteId);
-    const label = l.lift === 'squat' || l.lift === 'bench' || l.lift === 'deadlift' ? l.variant + ' ' + l.lift : (l.exerciseName || l.lift);
+    const label = l.lift === 'squat' || l.lift === 'bench' || l.lift === 'deadlift' ? liftVariantTitle(l.lift, l.variant) : (l.exerciseName || l.lift);
     tr.innerHTML = '<td class="dim text-sm">' + fmtDate(l.date) + '</td>' +
                    '<td><strong>' + escHtml(aName) + '</strong></td>' +
                    '<td><span class="badge">' + escHtml(label) + '</span></td>' +
@@ -1715,7 +1715,7 @@ function previewPayload(p) {
             // Title
             let title = '';
             if (['squat', 'bench', 'deadlift'].includes(ex.lift)) {
-              title = (ex.variant || 'Competition') + ' ' + ({squat:'Squat',bench:'Bench',deadlift:'Deadlift'}[ex.lift]);
+              title = liftVariantTitle(ex.lift, ex.variant);
             } else if (ex.lift === 'cardio') {
               title = ex.exerciseName || 'Cardio';
             } else {

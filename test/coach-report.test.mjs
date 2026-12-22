@@ -375,7 +375,7 @@ vm.runInContext([
   "const MAIN_LIFTS = ['squat', 'bench', 'deadlift']; const LIFT_LABELS = { squat: 'Squat', bench: 'Bench', deadlift: 'Deadlift', push: 'Push', pull: 'Pull', legs: 'Legs', cardio: 'Cardio', other: 'Other' };",
   "function addDays(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }",
   "function todayIso() { return '2099-01-01'; }",
-  extractFn(APP, 'function programLoggedSets('), extractFn(APP, 'function _exShortTitle('),
+  extractFn(APP, 'function programLoggedSets('), extractFn(APP, 'function _exShortTitle('), extractFn(APP, 'function wrapLiftName('), extractFn(APP, 'function liftVariantTitle('),
   extractFn(LIFTERS, 'function clEffort('),
   HOME.slice(HOME.indexOf('var HALF = '), HOME.indexOf(';', HOME.indexOf('var HALF = ')) + 1),
   extractFn(HOME, 'function caEffortOf('), extractFn(HOME, 'function caEffortSplit('), extractFn(HOME, 'function caEffortBins('),

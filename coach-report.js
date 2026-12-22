@@ -233,6 +233,8 @@
   var OTHER_LABEL = { push: 'Push', pull: 'Pull', legs: 'Legs', cardio: 'Cardio', other: 'Other' };
   function exTitle(x) {
     var l = x && x.l, v = x && x.v;
+    if (l === 'deadlift' && /^rdl$/i.test(str(v))) return 'Romanian Deadlift';   // app.js liftVariantTitle: already a lift's name
+    if (l === 'bench' && /^pin press$/i.test(str(v))) return 'Pin Press';
     if (LIFTS.indexOf(l) >= 0) return ((v && v !== 'Competition' ? str(v) + ' ' : '') + LIFT[l]).trim();
     return str(x && x.n) || (Object.prototype.hasOwnProperty.call(OTHER_LABEL, l) ? OTHER_LABEL[l] : '') || 'Exercise';
   }

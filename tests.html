@@ -11437,7 +11437,7 @@ test('the add-exercise picker: this block first, then the lifts and the accessor
   eq(top('cg bench'), 'Close Grip Bench', 'cg means close grip');
   eq(top('ohp'), 'Overhead Press', 'ohp');
   eq(top('db row'), 'Dumbbell Row', 'db means dumbbell');
-  eq(top('rdl'), 'RDL Deadlift', 'rdl');
+  eq(top('rdl'), 'Romanian Deadlift', 'rdl');
   eq(top('lat'), 'Lat Pulldown');
   eq(DPg.pickerSearch(items, 'zercher').length, 0, 'not offered: the picker adds it as written');
   const once = DPg.pickerSearch(items, 'close grip').map((x) => x.title);
@@ -12454,6 +12454,27 @@ group('the merge review\'s two-factor follow-ups (29 Oct)');
   }
 })();
 
+group('the Program tab\'s count: every set of the block (programSetTotals)');
+test('weeks still to come count in the total; as written is of the logged ones only', () => {
+  const S = (o) => Object.assign({ reps: 5, rpe: 8 }, o), wk = (n, sets) => ({ number: n, days: [{ exercises: [{ lift: 'squat', sets }] }] });
+  const done = { completed: true, actualRpe: 8 };
+  const t = programSetTotals({ weeks: [
+    wk(1, [S(done), S(done), S({ completed: true, reps: 3, plannedReps: 5, actualRpe: 8 }), S({ completed: true, actualRpe: 9 })]),
+    wk(2, [S({ skipped: true }), S({ completed: true, rpe: 7, rpeHi: 8, actualRpe: 8.5 })]),
+    wk(3, [S({}), S({}), S({})])] });
+  eq(t.total, 9, 'the open week and the skipped set count'); eq(t.logged, 5); eq(t.asWritten, 3, 'a rep short and a point over are not');
+  eq(programSetTotals(null).total, 0);
+});
+
+group('the coach thread: whose words a session note holds (threadNoteItems)');
+test('the lifter\'s note is on the lifter\'s right, the coach\'s comment on the coach\'s', () => {
+  const notes = [{ date: '2026-12-15', note: 'Bench PR!', coachComment: 'Saw it.', coachCommentAt: '2026-12-16T10:00:00Z' }, { date: '2026-12-17', note: ' ', coachComment: null }];
+  const who = (coachSide) => threadNoteItems(notes, coachSide).map(i => i.body + (i.mine ? ' right' : ' left')).join(' | ');
+  eq(who(false), 'Bench PR! right | Saw it. left', 'the lifter reads it');
+  eq(who(true), 'Bench PR! left | Saw it. right', 'the coach reads it');
+  eq(threadNoteItems(null, false).length, 0);
+});
+
 group('a variant as its title (app.js liftVariantTitle, P3-21)');
 test('Romanian Deadlift, not "RDL Deadlift"; Pin Press stands alone; the rest read "<Variant> <Lift>"', () => {
   eq(liftVariantTitle('deadlift', 'RDL'), 'Romanian Deadlift');
@@ -12461,6 +12482,20 @@ test('Romanian Deadlift, not "RDL Deadlift"; Pin Press stands alone; the rest re
   eq(liftVariantTitle('squat', 'Paused'), 'Paused Squat');
   eq(liftVariantTitle('bench', ''), 'Competition Bench');
   eq(wrapLiftName('deadlift', 'RDL'), 'Romanian Deadlift'); eq(wrapLiftName('squat', 'Competition'), 'Squat');
+});
+test('every variant in VARIANTS reads as one name: never "RDL Deadlift", never a word twice', () => {
+  Object.keys(VARIANTS).forEach(L => Object.keys(VARIANTS[L]).forEach(v => {
+    const short = _exShortTitle({ lift: L, variant: v, exerciseName: '', sets: [] });
+    [liftVariantTitle(L, v), short].forEach(t => {
+      const w = t.toLowerCase().split(' ');
+      eq(new Set(w).size, w.length, 'no word twice: ' + t);
+      assert(!/\brdl\b|pin press bench|undefined/i.test(t), t);
+    });
+    eq(CoachReport.exTitle({ l: L, v: v }), short, 'the Monday report names it as the app does');
+    const m = matchExercise(liftVariantTitle(L, v));
+    eq(m.lift + ':' + m.variant, L + ':' + v, 'the name reads back as the same lift');
+  }));
+  eq(_exShortTitle({ lift: 'deadlift', variant: 'RDL' }), 'Romanian Deadlift');
 });
 
 group('warm-ups a loader would load (app.js warmupRamp, P3-08)');

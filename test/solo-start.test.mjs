@@ -147,7 +147,8 @@ test('filterChoices: word starts match ("pa sq"), a group name matches, an unkno
   assert.equal(own[own.length - 1].name, 'Zercher squat');
   assert.ok(!S.filterChoices(c, 'lat pulldown').some(x => x.custom), 'an exact name is not offered twice');
   assert.equal(S.filterChoices(c, '').length, c.length);
-  assert.deepEqual(S.filterChoices(c, 'dead').filter(x => !x.custom).map(x => x.title), ['Deadlift', 'RDL Deadlift'], 'the big three\'s group name finds nothing');
+  assert.deepEqual(S.filterChoices(c, 'dead').filter(x => !x.custom).map(x => x.title), ['Deadlift', 'Romanian Deadlift'], 'the big three\'s group name finds nothing');
+  assert.deepEqual(S.filterChoices(c, 'rdl').filter(x => !x.custom).map(x => x.title), ['Romanian Deadlift'], 'the short name still finds it');
   assert.deepEqual(S.filterChoices(c, 'row').filter(x => !x.custom).map(x => x.title), ['Barbell Row', 'Rowing'], 'list order among name matches');
   assert.deepEqual(S.filterChoices(c, 'pull').filter(x => !x.custom).map(x => x.title), ['Lat Pulldown', 'Barbell Row'], 'name matches first, then the group');
 });
