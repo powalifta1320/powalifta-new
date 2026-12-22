@@ -7467,8 +7467,7 @@ window.msgInboxHead = msgInboxHead;
 // context (replying to a note still happens in the Notes inbox), so they render
 // as distinct annotations, not chat bubbles. Pass weaveNotes:false to suppress.
 // Demo mode reads/writes the in-memory Store — no Supabase, nothing persists.
-async function renderMessageThread(container, opts) {
-  const { coachId, athleteId, viewerId, otherName } = opts || {};
+async function renderMessageThread(container, opts) {  const { coachId, athleteId, viewerId, otherName } = opts || {};
   const weaveNotes = !opts || opts.weaveNotes !== false;
   const demo = !!window._demoMode;
   // A thread whose coach-lifter link has ended is read-only (row 59): no composer, no reactions, nothing
@@ -7564,15 +7563,7 @@ async function renderMessageThread(container, opts) {
       meta: { type: 'voice', dur: p.dur, peaks: p.peaks, mime: p.mime }
     }); });
     unsent.forEach(u => items.push({ kind: 'msg', id: u.id, ts: u.ts, mine: true, body: u.body, meta: null, readAt: null, pending: true, unsent: true }));
-    (notes || []).forEach(n => {
-      if (n.note && n.note.trim()) items.push({
-        kind: 'note', label: 'Session note', ts: (n.date || '') + 'T00:00:01Z', body: n.note, meta: ''
-      });
-      if (n.coachComment && n.coachComment.trim()) items.push({
-        kind: 'note', label: '', ts: n.coachCommentAt || ((n.date || '') + 'T00:00:02Z'),   // a 1:1 thread: no label on the coach's own words
-        body: n.coachComment, meta: n.coachCommentAt ? _msgTime(n.coachCommentAt) : ''
-      });
-    });
+    threadNoteItems(notes, coachSide).forEach(it => items.push(it));
     items.sort((a, b) => String(a.ts).localeCompare(String(b.ts)));
     return items;
   }
@@ -7642,7 +7633,7 @@ async function renderMessageThread(container, opts) {
         list.appendChild(el('div', { class: 'msg-daysep' }, label));
       }
       if (it.kind === 'note') {
-        const note = el('div', { class: 'msg-note' });
+        const note = el('div', { class: 'msg-note' + (it.mine ? ' mine' : '') });
         if (it.label) note.appendChild(el('div', { class: 'msg-note-lbl' }, it.label));
         note.appendChild(el('div', { class: 'msg-note-body' }, it.body));
         if (it.meta) note.appendChild(el('div', { class: 'msg-note-meta' }, it.meta));
@@ -7925,6 +7916,21 @@ async function renderMessageThread(container, opts) {
   };
 }
 window.renderMessageThread = renderMessageThread;
+// A session note's two voices as thread items: the note is the lifter's own words, the comment is the coach's.
+// mine: the viewer's side wrote it, so it sits on the right like their messages. Pure; unit-tested.
+function threadNoteItems(notes, coachSide) {
+  const items = [];
+  (notes || []).forEach(n => {
+    if (n.note && n.note.trim()) items.push({
+      kind: 'note', mine: !coachSide, label: 'Session note', ts: (n.date || '') + 'T00:00:01Z', body: n.note, meta: ''
+    });
+    if (n.coachComment && n.coachComment.trim()) items.push({
+      kind: 'note', mine: !!coachSide, label: '', ts: n.coachCommentAt || ((n.date || '') + 'T00:00:02Z'),   // a 1:1 thread: no label on the coach's own words
+      body: n.coachComment, meta: n.coachCommentAt ? _msgTime(n.coachCommentAt) : ''
+    });
+  });
+  return items;
+}
 
 async function saveSettings() {
   const u = getCurrentUser();

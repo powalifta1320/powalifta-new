@@ -12454,6 +12454,15 @@ group('the merge review\'s two-factor follow-ups (29 Oct)');
   }
 })();
 
+group('the coach thread: whose words a session note holds (threadNoteItems)');
+test('the lifter\'s note is on the lifter\'s right, the coach\'s comment on the coach\'s', () => {
+  const notes = [{ date: '2026-12-15', note: 'Bench PR!', coachComment: 'Saw it.', coachCommentAt: '2026-12-16T10:00:00Z' }, { date: '2026-12-17', note: ' ', coachComment: null }];
+  const who = (coachSide) => threadNoteItems(notes, coachSide).map(i => i.body + (i.mine ? ' right' : ' left')).join(' | ');
+  eq(who(false), 'Bench PR! right | Saw it. left', 'the lifter reads it');
+  eq(who(true), 'Bench PR! left | Saw it. right', 'the coach reads it');
+  eq(threadNoteItems(null, false).length, 0);
+});
+
 group('a variant as its title (app.js liftVariantTitle, P3-21)');
 test('Romanian Deadlift, not "RDL Deadlift"; Pin Press stands alone; the rest read "<Variant> <Lift>"', () => {
   eq(liftVariantTitle('deadlift', 'RDL'), 'Romanian Deadlift');
