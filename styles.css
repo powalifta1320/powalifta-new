@@ -13850,3 +13850,72 @@ html[data-theme="light"] body .dr-ghost.dr-ghost { background: #fff; box-shadow:
 .setup-lifts:has(> .setup-lift-item) { gap: 16px; }
 .setup-lift-reps.ui-seg { min-height: 36px; }
 .setup-lift-reps.ui-seg button { min-height: 32px; font-size: 14px; }
+
+/* ============================================================
+   THE LIGHT SWEEP (22 Dec 2026): since the app follows the phone (5ba4749), a light phone sees the light theme on every
+   screen. What was made for dark and never re-inked is here, light only, and off the laptop desk (which has its own light).
+   Nothing in this section can reach the dark theme.
+   ============================================================ */
+
+/* 1. Films and hairlines that were white at 7 to 8%: they drew nothing on white (the bell's key beside Ask, the empty
+   screens' icon tile, a sheet's x, a list's row dividers, the count beside a title, Join). The same marks in ink. */
+html[data-theme="light"]:not(.desk) body.powa-app .sig-bell { background: rgba(15, 15, 25, 0.07); color: var(--text); }
+html[data-theme="light"]:not(.desk) body.powa-app .ui-empty-icon { background: rgba(15, 15, 25, 0.06); }
+html[data-theme="light"]:not(.desk) body.powa-app .modal .modal-close { background: rgba(15, 15, 25, 0.06); }
+html[data-theme="light"]:not(.desk) body.powa-app .ui-label .ui-count { background: rgba(15, 15, 25, 0.06); }
+html[data-theme="light"]:not(.desk) body.powa-app .cd-act:not(.is-in) { background: rgba(15, 15, 25, 0.06); }
+html[data-theme="light"]:not(.desk) body.powa-app .ui-list > .ui-row:not(:last-child)::after,
+html[data-theme="light"]:not(.desk) body.powa-app .yg-list .you-row:not(:last-child)::after,
+html[data-theme="light"]:not(.desk) body.powa-app .club-board .club-row:not(:last-child)::after,
+html[data-theme="light"]:not(.desk) body.powa-app .msg-inbox-row:not(:last-child)::after { background: rgba(15, 15, 25, 0.08); }
+/* a white 5 kg plate, and a made attempt's white mark: white with an ink edge, as the judges' white lights are */
+html[data-theme="light"]:not(.desk) .pl-chip::before { box-shadow: inset 0 0 0 1px rgba(15, 15, 25, 0.28); }
+html[data-theme="light"]:not(.desk) .mm-marks i.good { background: #0b0b0c; }
+
+/* 2. The page never reads through or below the bars that float at its foot. The words under the tab bar used to run on
+   crisp below it, and between it and the coach thread's message box; now the page fades into the paper behind them.
+   The coach's app had a fainter fade of its own (coach-ui.css 1504): the same one now. */
+html.native[data-theme="light"]:not(.desk) body.powa-app .dash-shell::after {
+  --foot: max(10px, calc(env(safe-area-inset-bottom, 0px) - 12px));
+  content: ''; display: block; position: fixed; left: 0; right: 0; top: auto; bottom: 0; z-index: 20; pointer-events: none;
+  height: calc(var(--foot) + 88px);
+  background: linear-gradient(to top, var(--bg) 0, var(--bg) calc(var(--foot) + 44px), color-mix(in srgb, var(--bg) 0%, transparent) 100%);
+}
+html.native[data-theme="light"]:not(.desk) body.powa-app:has(section[data-pane="coach"]:not(.hidden) .msg-composer) .dash-shell::after {
+  height: calc(var(--foot) + 154px);
+  background: linear-gradient(to top, var(--bg) 0, var(--bg) calc(var(--foot) + 104px), color-mix(in srgb, var(--bg) 0%, transparent) 100%);
+}
+html.native[data-theme="light"]:not(.desk) body.powa-app #coachArea .coach-thread .msg-composer { background: #fcfcfd; }
+/* the club's Feed | Board, stuck under the top bar: its own frosting was thin enough to read a post through */
+html.native[data-theme="light"]:not(.desk) body.powa-app .club-view-seg::before { background: rgba(247, 247, 249, 0.94); }
+
+/* 3. Red is the logo and the one action. On white, a whole outline in it and a pink corner read as an error box: a red
+   place's hero keeps its 2px top edge and takes a neutral hairline, and a hero about a lift is lit in the lift's colour. */
+html[data-theme="light"]:not(.desk):not(#_) body.powa-app .ui-hero:is(.lift-squat, .lift-bench, .lift-deadlift) {
+  background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--hero-c) 9%, transparent) 0%, transparent 55%), var(--bg-1);
+}
+html[data-theme="light"]:not(.desk):not(#_) body.powa-app[data-accent="fire"]:not(.is-branded) .ui-hero:not(.lift-squat, .lift-bench, .lift-deadlift) {
+  background: var(--bg-1);
+  box-shadow: inset 0 2px 0 var(--hero-c), inset 0 0 0 1px rgba(15, 15, 25, 0.09), 0 14px 30px -20px rgba(15, 15, 25, 0.28);
+}
+/* a field in hand on a red place: a neutral ring, as in the coach's app (a red one says something is wrong) */
+html[data-theme="light"]:not(.desk) body.powa-app[data-accent="fire"]:not(.is-branded) :is(input, select, textarea):focus:not(.rpe-input) {
+  border-color: var(--text-3); box-shadow: 0 0 0 3px rgba(15, 15, 25, 0.1);
+}
+
+/* 4. Words and marks under 4.5:1 (marks under 3:1), measured against the painted pixels */
+html[data-theme="light"]:not(.desk) body.powa-app .stat-tile.featured .stat-label { color: var(--text-3); }
+html[data-theme="light"]:not(.desk) body.powa-app .tx-check.on { color: #0c7340; }
+html[data-theme="light"]:not(.desk) body.powa-app .set-sheet .btn-primary svg { color: inherit; }
+html[data-theme="light"]:not(.desk) .lf-big .tdh-presc i { color: var(--text-3); }
+html[data-theme="light"]:not(.desk) #refList [style*="--ok"] { color: #0c7340 !important; }
+html[data-theme="light"]:not(.desk) .ui-sheet .ik-in::placeholder,
+html[data-theme="light"]:not(.desk) .ui-sheet .ik-pair .ik-in::placeholder,
+html[data-theme="light"]:not(.desk) .ui-sheet .ik-one .ik-in::placeholder { opacity: 0.92; }
+/* my words in a thread: a pale tint of the thread's green with ink on it, as in the coach's app (it was the bright
+   gradient the dark theme dropped on 22 Oct) */
+html[data-theme="light"]:not(.desk) body.powa-app .msg-row.mine .msg-bubble {
+  background: color-mix(in srgb, #34e08c 22%, #ffffff); color: #0b2418; border-color: transparent; box-shadow: none;
+}
+html[data-theme="light"]:not(.desk) body.powa-app .msg-row.mine :is(.msg-time, .msg-meta) { color: rgba(11, 36, 24, 0.74); }
+html[data-theme="light"]:not(.desk) .lc-mark { background: rgba(255, 255, 255, 0.08); }

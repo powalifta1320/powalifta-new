@@ -2865,3 +2865,10 @@ html:not(.desk) .ca-ses-words.is-bare { margin-top: 12px; padding: 0; background
   html:not(.desk) body.powa-app .plan-meter { flex-wrap: wrap; row-gap: 10px; }
   html:not(.desk) body.powa-app .plan-meter .pm-bar { order: 9; flex: 1 0 100%; }
 }
+
+/* ---- The light sweep (22 Dec): marks and words under 3:1 and 4.5:1 on white ---- */
+html[data-theme="light"]:not(.desk) .cp-pick-on { color: color-mix(in srgb, var(--acc) 62%, #16161a); }
+html[data-theme="light"]:not(.desk) .ca-flag.tone-pain .ca-flag-ic, html[data-theme="light"]:not(.desk) .ca-flag.tone-warn .ca-flag-ic { color: #c2500a; }
+html[data-theme="light"]:not(.desk) body.powa-app .mr-phone .mr-tic.t-meet { color: #8a6300; }
+html[data-theme="light"]:not(.desk) body.powa-app .msg-composer .msg-send.is-empty { color: var(--text-3); }
+html[data-theme="light"]:not(.desk) .wnd-days i:not(.on) { background: rgba(15, 15, 25, 0.13); }

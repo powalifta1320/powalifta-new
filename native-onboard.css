@@ -671,3 +671,7 @@ html.native[data-theme="light"] .ob-team.is-none { color: #9a4d00; background: n
   html.native[data-theme="light"] #nativeWelcome .vg-card { background: #fff; }
   html.native[data-theme="light"] #nativeWelcome .vg-chip { background: #fff; }
 }
+
+/* The light sweep (22 Dec): the hint in a field at 4.5:1 or more, and the streak's flame at 3:1. */
+html.native[data-theme="light"] .ob-sheet input.ob-input::placeholder { color: #6a6a74; }
+html.native[data-theme="light"] .vg-streak svg { color: #b86a00; }

@@ -53,3 +53,6 @@
 /* The dark glass app (lifter-glass.css) and the light theme read the same tokens; the field keeps its edge in light. */
 [data-theme="light"] .dc-sheet .dc-field,
 [data-theme="light"] .dc-sheet .dc-opt { background: var(--bg-1); }
+
+/* The light sweep (22 Dec): the last weigh-in as a hint read 2.2:1 on white. */
+html[data-theme="light"] .dc-sheet input.dc-input::placeholder { opacity: 0.8; }

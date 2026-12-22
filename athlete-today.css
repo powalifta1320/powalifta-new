@@ -393,3 +393,9 @@ body.powa-app .ab-wk.on i { background: linear-gradient(90deg, rgba(255, 255, 25
 html[data-theme="light"] body.powa-app .ab-weeks { background: rgba(118, 118, 128, 0.12); }
 html[data-theme="light"] body.powa-app .ab-wk.on { background: #fff; color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 1px 1px rgba(0, 0, 0, 0.04); }
 html[data-theme="light"] body.powa-app .ab-wk.on i { background: linear-gradient(90deg, var(--text-2) var(--p), var(--line-2) var(--p)); }
+
+/* The light sweep (22 Dec): a finished lift was dimmed to 78%, which took its small lines to 3.7:1 on paper: it steps back in grey, not in opacity. */
+html[data-theme="light"] .at-sess tr.st-done th .at-exname, html[data-theme="light"] .at-sess tr.st-done td { opacity: 1; }
+html[data-theme="light"] .at-sess tr.st-done td, html[data-theme="light"] .at-sess tr.st-done td .at-kg { color: var(--text-2); }
+html[data-theme="light"] .at-tick { color: #157a43; }
+html[data-theme="light"] .ab-wk em { color: #11693a; }

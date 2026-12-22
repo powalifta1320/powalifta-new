@@ -174,3 +174,6 @@ html.desk body.powa-app .ui-sheet.bd-sheet { width: min(600px, calc(100vw - 48px
 .bd-ptop + .bd-ptop { border-top: 1px solid var(--line); }
 .bd-page .bd-puse { margin-top: 20px; }
 @media (prefers-reduced-motion: reduce) { .bd-fp .bd-hit, .bd-pick, .bd-ck, .bd-list .bd-row { transition: none; } .bd-sheet .bd-pick:active, .bd-sheet .bd-open:active, .bd-pback:active { transform: none; } }
+
+/* The light sweep (22 Dec): a lift that went down read 2.8:1 on its grey chip. */
+html[data-theme="light"]:not(.desk) .bd-root { --bd-down: #8f5100; }

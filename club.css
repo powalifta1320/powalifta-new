@@ -202,3 +202,6 @@ html body.powa-app #clubArea.club-flat .club-link { min-height: 44px; padding: 0
 .ui-skel.club-loading > i::after,
 .ui-skel.club-dir-skel > i::after { content: ''; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.05), transparent); animation: skShimmer 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .ui-skel.club-loading > i::after, .ui-skel.club-dir-skel > i::after { animation: none; } }
+
+/* The light sweep (22 Dec): the crest is the club's gold on every screen (from Today it was gold letters on pink, 4.2:1). */
+html[data-theme="light"]:not(.desk) body.powa-app #clubArea.club-flat .club-crest { background: color-mix(in srgb, #8a5d00 12%, #fff); color: #6f4c00; }
