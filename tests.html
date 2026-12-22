@@ -14232,6 +14232,33 @@ group('the spreadsheets coaches have, pasted (parseProgramSheet, WIDE-C02)');
   });
 })();
 
+group('demo marketplace listings say what they sell');
+(() => {
+  const S = _buildCoachDemoData().store, L = S.marketplacePrograms;
+  const sets = (m) => m.programPayload.weeks.reduce((o, w) => o.concat(...w.days.map(d => [].concat(...d.exercises.map(e => e.sets)))), []);
+  test('each title, length and cycle size is the payload\'s own', () => {
+    assert(L.length === 3);
+    L.forEach(m => {
+      const n = m.programPayload.weeks.length;
+      eq(m.weekCount, n, m.id); eq(Number(/^(\d+)-Week /.exec(m.title)[1]), n, m.title);
+      eq(m.tier, n <= 4 ? 'short' : 'block', m.id + ': the publish form calls 3 to 4 weeks a short cycle');
+    });
+    eq(L[0].title, '3-Week Strength Block');
+  });
+  test('the weeks sold are the coach\'s, with nothing a lifter did in them', () => {
+    L.forEach(m => sets(m).forEach(x => assert(!x.completed && x.actualRpe == null && !x.completedAt && !x.extra && x.plannedReps == null, m.id)));
+    // Tom's second week: written 5 and 5; he did 3 on the second and added a set
+    eq(L[1].programPayload.weeks[1].days[0].exercises[0].sets.map(x => x.reps).join(), '5,5');
+  });
+  test('the descriptions hold for the payload', () => {
+    const names = (m) => [].concat(...m.programPayload.weeks[0].days.map(d => d.exercises.map(e => (e.variant || '') + ' ' + e.lift))).join('|');
+    assert(/Paused squat/.test(names(L[0])) && /Close Grip bench/.test(names(L[0])) && /RDL deadlift/.test(names(L[0])), names(L[0]));
+    L[2].programPayload.weeks.forEach(w => w.days.forEach(d => d.exercises.forEach(e => eq(e.sets.map(x => x.rpe).join(), '7.5,8'))));
+    L[1].programPayload.weeks[2].days.forEach(d => d.exercises.forEach(e => eq(e.sets.length, 1, 'openers only')));
+  });
+  test('editing the lifter\'s block leaves the listing alone', () => { assert(!S.programs.some(p => p.weeks === L[0].programPayload.weeks || p.weeks[0] === L[0].programPayload.weeks[0])); });
+})();
+
 group('the coach dates a day, a sheet pasted into the grid (desk-program.js, WIDE-C04, WIDE-C02)');
 (() => {
   const DP = window.DeskProgram;
