@@ -1,0 +1,247 @@
+/* desk-rows.css — THE LAPTOP'S ROWS (22 Dec 2026), html.desk only.
+   The owner (15 Dec) likes Lifters and Teams: information in rows, "not in those oval boxes". This file carries that row
+   to what was left: Settings, Club, the template's sheet and the Programs list's batch bar. The pattern, as they draw it:
+     a row is 64 px (60 at least), a hairline between rows, never a box round the list;
+     the name is 16/600, its one grey line 15/400 under it;
+     a value sits at the row's right (15/600, tabular), then the row's one control;
+     a row's button is 36 px, 10 px corners, a hairline edge, no fill (Programs' .po-act);
+     column heads are 13/500 grey over one hairline; section titles 20/700 with a grey count;
+     tabs are words with an underline in the place's colour; a state is a coloured word, never a chip. */
+
+/* ---------- the row's button, everywhere on these pages ---------- */
+html.desk body.powa-app :is(.dk-set-main .dk-set-row > .dk-btn, .dk-set-main .dk-set-acts > .dk-btn, .cb-main .cb-rowbtn, .cb-main .ui-row .btn) {
+  flex: none; height: 36px; min-height: 36px; min-width: 88px; padding: 0 14px; border: 0; border-radius: var(--r-field); background: none; box-shadow: inset 0 0 0 1px var(--line-2);
+  color: var(--text); font: 600 15px/1 var(--font-body); white-space: nowrap; box-sizing: border-box;
+}
+@media (hover: hover) and (pointer: fine) {
+  html.desk body.powa-app :is(.dk-set-main .dk-set-row > .dk-btn, .dk-set-main .dk-set-acts > .dk-btn, .cb-main .cb-rowbtn, .cb-main .ui-row .btn):hover { background: var(--dk-hover); }
+}
+
+/* ---------- Settings ---------- */
+html.desk .dk-set-main .dk-set-row { min-height: 64px; padding: 10px 0; gap: var(--sp-3); }
+html.desk .dk-set-main .dk-set-txt { gap: 3px; }
+html.desk .dk-set-main .dk-set-label { line-height: 1.3; overflow-wrap: anywhere; }
+html.desk .dk-set-main .dk-set-val { overflow-wrap: anywhere; text-wrap: pretty; }
+html.desk .dk-set-main .dk-set-end { flex: 0 1 auto; max-width: 60%; margin-left: auto; text-align: right; font: 600 15px/1.4 var(--font-body); font-variant-numeric: tabular-nums; color: var(--text); overflow-wrap: anywhere; }
+html.desk .dk-set-main .dk-set-acts { gap: var(--sp-2); }
+html.desk body.powa-app .dk-set-main .dk-set-more { width: 36px; height: 36px; }
+html.desk .dk-set-main .dk-set-row > .dk-seg { flex: none; }
+html.desk body.powa-app .dk-set-main .dk-set-group:last-child { margin-bottom: 0; }
+/* the list's line shows whole: a second line when it needs one, never "…" */
+html.desk .dk-tsplit .dp-list .dp-lrow:is(.dk-set-row2, .cb-lrow) .dp-lline { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+
+/* Assistant coaches and Hand-overs (coach-staff.js): their rows at the same size, flush with the page */
+html.desk body.powa-app .dk-set-main .cst-list { box-shadow: inset 0 1px 0 var(--line); }
+html.desk body.powa-app .dk-set-main .cst-row { min-height: 64px; padding: 10px 0; }
+html.desk .dk-set-main .cst-row-main { gap: 3px; }
+html.desk .dk-set-main .cst-row-t { font-size: 16px; line-height: 1.3; }
+html.desk .dk-set-main .cst-row-s { font-size: 15px; line-height: 1.4; color: var(--text-2); }
+/* waiting for you: the line says it in amber, no dot */
+html.desk .dk-set-main .cst-dot { display: none; }
+html.desk .dk-set-main .cst-row:has(.cst-dot) .cst-row-s { color: var(--dk-warn); font-weight: 500; }
+html.desk .dk-set-main :is(.cst-fine, .cst-empty) { margin: var(--sp-4) 0 0; font-size: 15px; line-height: 1.45; color: var(--text-3); max-width: 64ch; }
+
+/* Progression rules: Add a rule is the head's crimson (desk.js dkSetHead); what each rule moves in rows, the change as a word */
+html.desk .dk-set-main .prg-add { display: none; }
+html.desk .dk-set-main .prg-acts:not(:has(> :not(.prg-add))) { display: none; }
+html.desk body.powa-app .dk-set-main .prg-root.is-desk :is(.prg-note, .prg-more-n, .prg-full, .prg-saved) { font-size: 15px; line-height: 1.45; padding-left: 0; }
+html.desk body.powa-app .dk-set-main .prg-root.is-desk .prg-pvr { min-height: 48px; font-size: 15px; }
+html.desk body.powa-app .dk-set-main .prg-root.is-desk .prg-pvr + .prg-pvr { box-shadow: inset 0 1px 0 var(--line); }
+html.desk .dk-set-main .prg-pvd { font-size: 15px; }
+html.desk .dk-set-main .prg-pvd::before { content: none; }
+html.desk .dk-set-main .prg-pvd.t-up { color: var(--dk-ok); }
+html.desk .dk-set-main .prg-pvd.t-down { color: var(--dk-warn); }
+
+/* Your coaching week: the answer (the hours), then rows. The head names it, so its own title steps aside. */
+html.desk .dk-set-main .cap-root.is-desk { margin-top: 0; gap: var(--sp-7); }
+html.desk .dk-set-main .cap-root .cap-dh { display: none; }
+html.desk body.powa-app .dk-set-main .cap-root.is-desk .cap-hero { display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-5); padding: var(--sp-5) 0 0; }
+html.desk body.powa-app .dk-set-main .cap-root .cap-hours { flex-direction: row; align-items: center; justify-content: space-between; min-height: 64px; border-top: 1px solid var(--line); }
+html.desk .dk-set-main .cap-root .cap-hl { font-size: 16px; color: var(--text); }
+html.desk .dk-set-main .cap-root.is-desk .cap-hours .ui-stepper { align-self: center; }
+html.desk .dk-set-main .cap-root .cap-hr-col { gap: 0; }
+html.desk .dk-set-main .cap-root [data-cp-invite] { display: none; }
+html.desk .dk-set-main .cap-root .cap-dgrid { grid-template-columns: minmax(0, 1fr); gap: var(--sp-7); }
+html.desk .dk-set-main .cap-root .cap-dcol { gap: var(--sp-7); }
+html.desk .dk-set-main .cap-root .cap-sic { display: none; }
+html.desk .dk-set-main .cap-root .cap-srow { grid-template-columns: minmax(0, 1fr) auto; min-height: 56px; }
+html.desk body.powa-app .dk-set-main .cap-root .cap-over::before { content: none; }
+html.desk .dk-set-main .cap-root .cap-over { color: var(--dk-warn); }
+
+/* ---------- Club: the board and a challenge as tables ---------- */
+html.desk .cb-main { --cb-line: var(--pl-meets, #ffbf3c); }
+html.desk .cb-main .cb-tabs { margin: 0; }
+html.desk .cb-main .cb-tabs .pg-sw-b.on::after { background: var(--cb-line); }
+html.desk body.powa-app .cb-main .cb-t { width: 100%; margin: 0; border-collapse: collapse; table-layout: auto; }
+html.desk body.powa-app .cb-main .cb-t :is(th, td) { padding: 0 0 0 var(--sp-4); border: 0; background: none; text-align: right; vertical-align: middle; font: 500 15px/1.3 var(--font-body); letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; color: var(--text-2); white-space: nowrap; }
+html.desk body.powa-app .cb-main .cb-t :is(th, td).is-txt { text-align: left; }
+html.desk body.powa-app .cb-main .cb-t thead th { height: 40px; padding-bottom: 6px; vertical-align: bottom; font: 500 13px/1.2 var(--font-body); color: var(--text-3); }
+html.desk body.powa-app .cb-main .cb-t tbody tr { position: relative; height: 56px; box-shadow: inset 0 1px 0 var(--line); animation: none; }
+html.desk body.powa-app .cb-main .cb-t tbody tr:last-child { box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+html.desk .cb-main .cb-t .cb-row + .cb-row::before { content: none; }
+html.desk body.powa-app .cb-main .cb-t .cb-t-r { padding: 0 var(--sp-3) 0 0; text-align: left; }
+html.desk body.powa-app .cb-main .cb-t tbody .is-txt:nth-child(2) { width: 100%; padding-left: 0; white-space: normal; }
+html.desk body.powa-app .cb-main .cb-t thead .is-txt:nth-child(2) { padding-left: 48px; }
+html.desk body.powa-app .cb-main .cb-t tbody .cb-t-r { min-width: 18px; }
+html.desk body.powa-app .cb-main .cb-t .cb-row-b { display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: 56px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--text); text-align: left; cursor: pointer; }
+/* the whole row opens the lifter's card */
+html.desk .cb-main .cb-t .cb-row-b::after { content: ''; position: absolute; inset: 1px 0; border-radius: var(--r-row); }
+html.desk .cb-main .cb-t .cb-row-b:focus-visible { outline: none; }
+html.desk .cb-main .cb-t .cb-row-b:focus-visible::after { outline: 2px solid var(--dk-focus); outline-offset: -2px; }
+@media (hover: hover) and (pointer: fine) { html.desk body.powa-app .cb-main .cb-t tbody tr:hover { background: var(--dk-hover); } }
+html.desk .cb-main .cb-t .cb-av.ui-av { flex: none; width: 36px; height: 36px; font-size: 13px; }
+html.desk .cb-main .cb-t .cb-row-n { flex: 1 1 auto; min-width: 0; font: 600 16px/1.3 var(--font-body); white-space: normal; overflow-wrap: anywhere; }
+html.desk body.powa-app .cb-main .cb-t tbody .is-key { font: 700 16px/1.3 var(--font-body); color: var(--text); }
+html.desk body.powa-app .cb-main .cb-t tbody .is-up { color: var(--dk-ok); }
+html.desk body.powa-app .cb-main .cb-t tbody .is-nil { color: var(--text-3); font-weight: 400; }
+html.desk body.powa-app .cb-main .cb-t thead .lift-squat { color: #38c6ff; } html.desk body.powa-app .cb-main .cb-t thead .lift-bench { color: #a98bff; } html.desk body.powa-app .cb-main .cb-t thead .lift-deadlift { color: #ffbf3c; }
+html.desk[data-theme="light"] body.powa-app .cb-main .cb-t thead .lift-squat { color: #0a6e9a; } html.desk[data-theme="light"] body.powa-app .cb-main .cb-t thead .lift-bench { color: #5b3fd0; } html.desk[data-theme="light"] body.powa-app .cb-main .cb-t thead .lift-deadlift { color: #7a4f00; }
+/* places 1 to 3 in their metal, a number and no ring; you: the row's wash, no box */
+html.desk body.powa-app .cb-main .cb-t tr .cb-rank.cb-t-r:not(#_) { display: table-cell; width: auto; height: auto; border-radius: 0; box-shadow: none; font: 700 15px/1.3 var(--font-body); }
+html.desk body.powa-app .cb-main .cb-t .cb-rank { color: var(--text-3); }
+html.desk body.powa-app .cb-main :is(.cb-row, .chl-row).is-r1 :is(.cb-rank, .chl-rank):not(#_) { color: var(--cb-gold, #ffbf3c); }
+html.desk:not([data-theme="light"]) body.powa-app .cb-main :is(.cb-row, .chl-row).is-r2 :is(.cb-rank, .chl-rank):not(#_) { color: var(--cb-silver); }
+html.desk:not([data-theme="light"]) body.powa-app .cb-main :is(.cb-row, .chl-row).is-r3 :is(.cb-rank, .chl-rank):not(#_) { color: var(--cb-bronze); }
+html.desk[data-theme="light"] body.powa-app .cb-main :is(.cb-row, .chl-row):is(.is-r2, .is-r3) :is(.cb-rank, .chl-rank):not(#_) { color: var(--text); }
+html.desk body.powa-app .cb-main .cb-t .cb-row.is-me { background: var(--dh-wash, var(--dk-hover)); }
+/* the coach's challenge: the same rows under a head */
+html.desk body.powa-app .cb-main .chl-cols { display: flex; align-items: flex-end; justify-content: space-between; min-height: 32px; padding: 0 0 6px 76px; font: 500 13px/1.2 var(--font-body); color: var(--text-3); }
+html.desk body.powa-app .cb-main .chl-desk .chl-row { grid-template-columns: 16px 36px minmax(0, 1fr) auto; min-height: 56px; border-radius: 0; animation: none; }
+html.desk body.powa-app .cb-main .chl-desk .chl-row + .chl-row::before { left: 0; right: 0; display: block; }
+html.desk body.powa-app .cb-main .chl-desk .chl-rank { text-align: left; }
+html.desk body.powa-app .cb-main .chl-desk .chl-av.ui-av { width: 36px; height: 36px; }
+html.desk body.powa-app .cb-main .chl-desk .chl-name { font-size: 16px; white-space: normal; overflow-wrap: anywhere; }
+html.desk body.powa-app .cb-main .chl-desk .chl-val { font-size: 16px; font-weight: 700; }
+html.desk body.powa-app .cb-main .chl-desk .chl-rows { box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+html.desk .cb-main .chl-note { font-size: 15px; }
+
+/* ---------- Club: the feed, a post a row (everything under the name, as a list row's second line) ---------- */
+html.desk body.powa-app .cb-main .cp-card { position: relative; padding: var(--sp-4) 0; }
+html.desk body.powa-app .cb-main .cp-who { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-2); }
+html.desk body.powa-app .cb-main .cp-who b { font-size: 16px; font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+html.desk body.powa-app .cb-main .cp-who span { font-size: 15px; }
+html.desk body.powa-app .cb-main .cp-who b .cp-role { margin: 0 0 0 var(--sp-2); padding: 0; background: none; color: var(--text-3); font: 400 15px/1.3 var(--font-body); vertical-align: baseline; }
+html.desk body.powa-app .cb-main .cp-card > :not(.cp-head) { margin-left: 48px; }
+html.desk body.powa-app .cb-main .cp-lift { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--sp-3); margin-top: 2px; padding: 0; }
+html.desk body.powa-app .cb-main .cp-lift.has-bar { position: static; padding-right: 112px; }
+html.desk body.powa-app .cb-main .cp-bar { right: 0; top: 50%; }
+html.desk body.powa-app .cb-main .cp-card:has(.has-bar) > .cp-cap { padding-right: 112px; }
+html.desk body.powa-app .cb-main .cp-ex .lift-dot { display: none; }
+html.desk body.powa-app .cb-main .cp-ex-name { font-weight: 600; white-space: normal; }
+html.desk body.powa-app .cb-main .cp-pr { margin: 0; color: var(--cb-gold, #ffbf3c); font-size: 15px; font-weight: 700; }
+html.desk body.powa-app .cb-main .cp-pr::before { content: none; }
+html.desk body.powa-app .cb-main .cp-nums { margin: 0; }
+html.desk body.powa-app .cb-main .cp-nums b { font-size: 18px; }
+html.desk body.powa-app .cb-main .cp-nums small { font-size: 15px; }
+html.desk body.powa-app .cb-main .cp-rpe b { font-size: 15px; }
+html.desk body.powa-app .cb-main .cp-e1 { flex-basis: 100%; margin: 0; font-size: 15px; font-weight: 400; color: var(--text-3); }
+html.desk body.powa-app .cb-main .cp-cap { margin-top: 4px; }
+/* reactions: the emoji and its count as words in the row, no pills; yours is bold with the gold line under it */
+html.desk body.powa-app .cb-main .cp-reacts { gap: var(--sp-4); margin-top: var(--sp-2); }
+html.desk body.powa-app .cb-main :is(.react-chip, .react-add) { position: relative; height: 28px; min-height: 28px; min-width: 28px; padding: 0; border-radius: var(--r-ctl); background: none; box-shadow: none; font-size: 15px; color: var(--text-2); }
+html.desk body.powa-app .cb-main .react-chip.mine { background: none; box-shadow: inset 0 -2px 0 var(--cb-line); border-radius: 0; color: var(--text); font-weight: 700; }
+@media (hover: hover) and (pointer: fine) { html.desk body.powa-app .cb-main :is(.react-chip, .react-add):hover { background: none; color: var(--text); } }
+
+/* ---------- Club: its own page, and finding one ---------- */
+html.desk body.powa-app .cb-main .dk-set-group { margin: 0; border: 0; border-radius: 0; background: none; box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); overflow: visible; }
+html.desk .cb-main .dk-set-row { min-height: 64px; padding: 10px 0; gap: var(--sp-3); }
+html.desk .cb-main .dk-set-txt { gap: 3px; }
+html.desk .cb-main .dk-set-label { font-size: 16px; font-weight: 600; line-height: 1.3; }
+html.desk .cb-main .dk-set-val { font-size: 15px; line-height: 1.4; color: var(--text-2); }
+html.desk .cb-main .dk-set-end { flex: none; font: 600 15px/1.4 var(--font-body); color: var(--text); }
+html.desk body.powa-app .cb-main .club-records { box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+html.desk body.powa-app .cb-main .cb-recs .crec { min-height: 56px; padding: 0; }
+html.desk body.powa-app .cb-main .cb-recs .crec-lbl { font-size: 16px; font-weight: 600; }
+html.desk body.powa-app .cb-main .cb-recs .crec-lbl::before { content: none; }
+html.desk body.powa-app .cb-main .cb-recs .crec:is(.lift-squat, .lift-bench, .lift-deadlift) .crec-lbl { color: var(--lc-ink, var(--lc)); }
+html.desk[data-theme="light"] .cb-main .crec.lift-squat { --lc-ink: #0a6e9a; } html.desk[data-theme="light"] .cb-main .crec.lift-bench { --lc-ink: #5b3fd0; } html.desk[data-theme="light"] .cb-main .crec.lift-deadlift { --lc-ink: #7a4f00; }
+html.desk body.powa-app .cb-main .cb-recs .crec-who { font-size: 15px; color: var(--text-2); }
+html.desk body.powa-app .cb-main .cb-recs .crec-val, html.desk body.powa-app .cb-main .cb-recs .crec.lift-total .crec-val { min-width: 88px; font: 700 16px/1.3 var(--font-body); color: var(--text); }
+html.desk body.powa-app .cb-main .cb-recs .crec-val small { font-size: 13px; }
+html.desk .cb-main .cb-fine { margin: var(--sp-3) 0 0; font-size: 15px; line-height: 1.45; max-width: 64ch; }
+html.desk body.powa-app .cb-main .cb-search { max-width: 420px; }
+html.desk body.powa-app .cb-main .cb-dir .club-dir-row { min-height: 64px; padding: 10px 0; animation: none; }
+html.desk body.powa-app .cb-main .cb-dir .ui-row-title { font-size: 16px; font-weight: 600; white-space: normal; overflow-wrap: anywhere; }
+html.desk body.powa-app .cb-main .cb-dir .ui-row-sub { font-size: 15px; color: var(--text-2); }
+html.desk body.powa-app .cb-main .cb-dir .cd-crest { width: 36px; height: 36px; border-radius: 50%; font: 700 13px/1 var(--font-body); }
+html.desk body.powa-app .cb-main .cb-dir .club-priv { margin-left: var(--sp-2); padding: 0; background: none; box-shadow: none; font-size: 15px; font-weight: 400; color: var(--text-3); text-transform: none; letter-spacing: 0; }
+html.desk body.powa-app .cb-main .cb-dir .cd-act { height: 36px; min-height: 36px; min-width: 104px; padding: 0 14px; border-radius: var(--r-field); background: none; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text); font: 600 15px/1 var(--font-body); }
+html.desk body.powa-app .cb-main .cb-dir .cd-act:is(.is-wait, .is-in) { box-shadow: none; color: var(--text-2); font-weight: 500; }
+@media (hover: hover) and (pointer: fine) { html.desk body.powa-app .cb-main .cb-dir .cd-act:not(:disabled):hover { background: var(--dk-hover); } }
+html.desk body.powa-app .cb-main :is(.club-spot, .club-req-row) { min-height: 64px; margin: 0; padding: 10px 0; border: 0; border-radius: 0; background: none; background-image: none; box-shadow: inset 0 1px 0 var(--line); }
+html.desk body.powa-app .cb-main .cb-dir > .ui-row:not(:last-child)::after { left: 0; right: 0; }
+
+/* New challenge on the laptop: what counts as rows (the name, what it means beside it), who and when as fields; its red
+   button in view at 650 px tall */
+html.desk body.powa-app .ui-sheet:has(.chl-metrics) { width: min(520px, calc(100vw - 48px)); max-height: calc(100vh - 32px); }
+html.desk .chl-new .chl-label, html.desk .ui-sheet .chl-label { margin: var(--sp-4) 0 6px; }
+html.desk .ui-sheet .chl-label:first-of-type { margin-top: 0; }
+html.desk .ui-sheet .chl-metrics { grid-template-columns: minmax(0, 1fr); gap: 0; box-shadow: inset 0 1px 0 var(--line), inset 0 -1px 0 var(--line); }
+html.desk body.powa-app .ui-sheet .chl-metric { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--sp-4); min-height: 40px; padding: 0 12px; border-radius: 0; background: none; box-shadow: none; transform: none; }
+html.desk body.powa-app .ui-sheet .chl-metric + .chl-metric { box-shadow: inset 0 1px 0 var(--line); }
+html.desk body.powa-app .ui-sheet .chl-metric b { font-size: 15px; font-weight: 600; }
+html.desk body.powa-app .ui-sheet .chl-metric span { font-size: 15px; text-align: right; }
+html.desk body.powa-app .ui-sheet .chl-metric.on { background: var(--dk-fill-2); border-radius: var(--r-field); box-shadow: inset 0 0 0 1px var(--line-2); }
+html.desk body.powa-app .ui-sheet .chl-metric.on + .chl-metric { box-shadow: none; }
+html.desk body.powa-app .ui-sheet .chl-who .ui-chip { height: 36px; min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--r-field); background: none; box-shadow: inset 0 0 0 1px var(--line-2); color: var(--text-2); font-size: 15px; }
+html.desk body.powa-app .ui-sheet .chl-who .ui-chip:is(.on, [aria-checked="true"]) { background: var(--dk-fill-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--text-3); }
+html.desk body.powa-app .ui-sheet .chl-fields { margin-top: var(--sp-4); }
+html.desk body.powa-app .ui-sheet :is(.chl-fields, .chl-dates) .ui-field { min-height: 44px; }
+html.desk body.powa-app .ui-sheet .chl-sum { margin: var(--sp-3) 0; font-size: 15px; }
+html.desk body.powa-app .ui-sheet .chl-end { padding-left: 24px; padding-right: 24px; margin-left: -24px; margin-right: -24px; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); }
+html.desk body.powa-app .ui-sheet .chl-end > .chl-sum { flex: 1 1 auto; margin: 0; }
+html.desk body.powa-app .ui-sheet .chl-end > .chl-go { flex: none; width: auto; height: 40px; min-height: 40px; margin: 0; padding: 0 18px; border-radius: 999px; font-size: 15px; font-weight: 600; }
+/* a wide window: the board's columns spread out, so a number stays near its name's row */
+@media (min-width: 1280px) { html.desk body.powa-app .cb-main .cb-t :is(th, td):not(.cb-t-r):not(:nth-child(2)) { padding-left: 28px; } }
+@media (min-width: 1600px) { html.desk body.powa-app .cb-main .cb-t :is(th, td):not(.cb-t-r):not(:nth-child(2)) { padding-left: 64px; } }
+
+/* ---------- a template in the builder: its name is the title (typed in place), "Saved" stays a word ---------- */
+html.desk body.powa-app #programArea .dp-phead.is-tpl .dp-name { min-width: 0; flex: 0 1 auto; }
+html.desk body.powa-app #programArea .dp-phead.is-tpl .dp-name input.dp-bname { height: 28px !important; max-width: 30ch; flex: 0 1 auto; font: 700 19px/28px var(--font-body) !important; letter-spacing: -0.01em; color: var(--text) !important; text-overflow: ellipsis; }
+html.desk body.powa-app #programArea .dp-phead.is-tpl .dp-facts.is-one > .dp-state:not(#_) > span { display: inline; overflow: visible; }
+html.desk body.powa-app #programArea .dp-phead.is-tpl .dp-facts > .dp-state { flex: none; }
+/* a fact that doesn't fit drops whole, never a cut word */
+html.desk body.powa-app #programArea .dp-phead.is-tpl .dp-facts.is-one:not(#_) { display: flex; flex: 1 1 0; flex-wrap: wrap !important; height: 24px; min-width: 72px; overflow: hidden; }
+html.desk body.powa-app #programArea .dp-phead.is-tpl .dp-facts.is-one > *:not(#_) { flex: none; }
+html.desk body.powa-app #programArea .dp-phead.is-tpl .dp-hact:not(#_) { flex: none; }
+html.desk body.powa-app #programArea .dp-phead.is-tpl:has(.dp-state.is-bad) .dp-state-x { display: none; }   /* the whole reason is its tooltip */
+
+/* ---------- Programs' list: tick several lifters, then Copy this week forward or Send ---------- */
+html.desk #programArea .po-list.is-wide { grid-template-columns: 32px minmax(150px, 1.25fr) minmax(150px, 1.1fr) 84px 116px minmax(104px, .8fr) 180px; }
+@container dkpb (max-width: 940px) { html.desk #programArea .po-list.is-wide { grid-template-columns: 32px minmax(112px, 1.2fr) minmax(100px, .8fr) 62px 114px 80px 176px; column-gap: 12px; } }
+html.desk #programArea .po-list.is-wide .po-row > .po-main { grid-column: 2 / 7; margin-left: 0; padding-left: 0; }
+html.desk #programArea .po-list.is-wide .po-cols > span:nth-child(3) { text-align: left; }
+html.desk #programArea .po-list.is-wide .po-cols > span:nth-child(4) { text-align: right; }
+html.desk #programArea .po-list.is-wide .po-cols > span:first-child { padding-left: 0; }
+html.desk #programArea .po-list.is-wide .po-cols > span:nth-child(2) { padding-left: 48px; }
+html.desk #programArea .po-tick { position: relative; z-index: 1; display: grid; place-items: center; width: 20px; }
+html.desk body.powa-app #programArea .po-tick input.dk-cb { margin: 0; }
+html.desk #programArea .po-row.is-ticked { background: var(--pg-sel, var(--dk-hover)); }
+html.desk #programArea .po-row.is-ticked::before, html.desk #programArea .po-row.is-ticked + .po-row::before { opacity: 0; }
+html.desk #programArea .po-row.is-ticked + .po-row.is-ticked { border-top-left-radius: 0; border-top-right-radius: 0; }
+html.desk #programArea .po-row.is-ticked:has(+ .po-row.is-ticked) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+/* the batch's tools: the card's foot, docked, opaque: rows end at its hairline, nothing floats over them */
+html.desk #programArea .po:has(> .po-batch:not([hidden])) { padding-bottom: 0; }
+html.desk #programArea .po-batch { position: sticky; bottom: calc(-1 * var(--po-foot, 0px)); z-index: 4; display: flex; align-items: center; gap: var(--sp-2); min-height: 64px; margin: var(--sp-5) calc(-1 * var(--gut)) calc(-1 * var(--po-foot, 0px)); padding: 0 var(--gut); background: var(--dk-card-solid, #1b1b20); box-shadow: inset 0 1px 0 var(--line-2); }
+html.desk[data-theme="light"] #programArea .po-batch { background: #fff; }
+html.desk #programArea .po-batch[hidden] { display: none; }
+html.desk #programArea .po-batch-n { margin-right: auto; font: 600 16px/1.3 var(--font-body); font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
+html.desk body.powa-app .ds-pick-row { font-size: 15px; min-height: 44px; }
+html.desk body.powa-app .ds-pick .ds-pick-note { font-size: 15px; white-space: normal; text-align: right; max-width: 60%; }
+/* a long name, block or waiting line shows whole: it wraps and its row grows (22 Dec: it was cut with "…") */
+html.desk #programArea .po-list :is(.po-t, .po-bn, .po-bl), html.desk #programArea .po-list.is-wide .po-out { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+html.desk .dk-tsplit .dp-list .dp-lrow.dk-set-row2 .dp-lline { -webkit-line-clamp: 4; }
+/* first runs and the bio: the same button and the same 15 px as every row */
+html.desk body.powa-app .dk-set-main .prg-start { height: 36px; min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--r-field); background: none !important; box-shadow: inset 0 0 0 1px var(--line-2) !important; color: var(--text); font: 600 15px/1 var(--font-body); }
+html.desk body.powa-app .dk-set-main .prg-et b { font-size: 16px; }
+html.desk body.powa-app .dk-set-main .prg-et p { font-size: 15px; line-height: 1.45; color: var(--text-2); max-width: 64ch; }
+html.desk .dk-set-main .dk-set-bio { font-size: 15px; line-height: 1.45; max-width: 64ch; }
+html.desk body.powa-app #programArea .dp-phead.is-tpl .dp-facts.is-one > .dp-maxes:not(#_) { margin: 0; padding: 0; }
+/* the pick dialogs' list: whole rows at rest (6, or 7 with the room), it scrolls inside, a hairline at its foot while there is more */
+html.desk body.powa-app .ds-pick .ds-pick-row { height: 44px; flex: none; scroll-snap-align: start; }
+html.desk body.powa-app .ds-pick .ds-pick-list { max-height: calc(44px * 6); scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--text-4) transparent; }
+@media (min-height: 760px) { html.desk body.powa-app .ds-pick .ds-pick-list { max-height: calc(44px * 8); } }
+html.desk .ds-pick .ds-pick-list.is-more { -webkit-mask-image: none; mask-image: none; box-shadow: inset 0 -1px 0 var(--line-2); }
+html.desk .ds-pick .ds-pick-list[hidden] { display: none; }
+html.desk .ds-pick .ds-pick-rest { margin: var(--sp-3) 0 0; font: 400 15px/1.45 var(--font-body); color: var(--text-2); text-wrap: pretty; }
+html.desk .ds-pick .ds-pv-sub { font-size: 15px; line-height: 1.45; }

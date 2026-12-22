@@ -324,7 +324,7 @@ const STATES = [
   ['week-suggestions', async p => { await openLifter(p, 'demo-a1', 'sessions'); const c = await p.$('#programArea .dp-sugchip'); if (c) { await c.click(); await p.waitForTimeout(300); } }, { opener: '#programArea .dp-sugchip' }],
   ['week-picker', async p => { await openLifter(p, 'demo-a3', 'sessions'); const a = await p.$('#programArea .dp-week .dp-addex, #programArea .dp-week button:has-text("Add exercise")'); if (a) { await a.click(); await p.keyboard.type('pa'); await p.waitForTimeout(250); } }],
   // others
-  ['template-ro', async p => { await toPrograms(p); await p.click('#programArea .pg-sw-b:has-text("Templates")'); await p.click('#programArea .po-row >> nth=0 >> .po-card'); await p.waitForTimeout(500); }],
+  ['template-edit', async p => { await toPrograms(p); await p.click('#programArea .pg-sw-b:has-text("Templates")'); await p.click('#programArea .po-row >> nth=0 >> .po-card'); await p.waitForTimeout(500); }],
   ['side-list', async p => { await toPrograms(p); await p.evaluate(() => deskSetPbView('progress')); await p.click('#programArea .po-sort-b >> nth=1'); await p.click('#programArea .po-row:has-text("Amara") >> .po-act'); await p.waitForTimeout(700); }],
   ['full-screen', async p => { await openLifter(p, 'demo-a1'); await p.evaluate(() => DeskProgram.fullScreen()); await p.waitForTimeout(400); }],
 ];

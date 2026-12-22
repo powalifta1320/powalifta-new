@@ -292,14 +292,17 @@ var Challenges = (function () {
   }
 
   // ---------- one board row: place, face, name, value ----------
-  function rowEl(r, ch, i) {
+  function rowEl(r, ch, i, bare) {
     var li = E('li', { class: 'chl-row' + (r.mine ? ' is-me' : '') + (r.rank === 1 ? ' is-first' : '') + (r.rank && r.rank <= 3 ? ' is-r' + r.rank : ''), style: '--i:' + Math.min(i, 7) });
     li.appendChild(E('span', { class: 'chl-rank', 'aria-label': r.rank ? ordinal(r.rank) + ' place' : 'No place yet' }, r.rank ? String(r.rank) : ''));
     li.appendChild(avatar(r.name, r.avatarUrl));
     li.appendChild(E('span', { class: 'chl-name' }, r.mine ? 'You' : (r.name || 'Lifter')));
-    li.appendChild(E('span', { class: 'chl-val' }, challengeText(ch.metric, r.value, unitNow())));
+    li.appendChild(E('span', { class: 'chl-val' }, bare ? bareText(ch.metric, r.value) : challengeText(ch.metric, r.value, unitNow())));
     return li;
   }
+  // The laptop's board heads its column with the metric, so a value there is the number alone ("8", "+3.1%", "92%").
+  function bareText(metric, value) { return challengeText(metric, value, unitNow()).replace(/ (sessions?|PRs?|as written)$/, ''); }
+  var COL = { sessions: 'Sessions', prs: 'PRs', gain: 'Gain', asWritten: 'As written' };
   // opts.group: four or more sharing a place fold into one row ("+9 · Amara, Elena and 9 more · 7
   // sessions") that opens in place, so a team that all trains as written stays calm at 25 or 60;
   // so do four or more with no value yet (biggest gain before anyone has a total to measure from).
@@ -314,7 +317,7 @@ var Challenges = (function () {
       if (opts && opts.group && same.length >= 4) {
         same.filter(function (r) { return r.mine; }).forEach(function (r) { ol.appendChild(rowEl(r, ch, k++)); });
         ol.appendChild(tieEl(same.filter(function (r) { return !r.mine; }), ch, k++, same.some(function (r) { return r.mine; })));
-      } else same.forEach(function (r) { ol.appendChild(rowEl(r, ch, k++)); });
+      } else same.forEach(function (r) { ol.appendChild(rowEl(r, ch, k++, opts && opts.bare)); });
       i = j + 1;
     }
     return ol;
@@ -467,8 +470,11 @@ var Challenges = (function () {
     var st = challengeState(ch, today()), rows = boardRows(ch);
     var wrap = E('div', { class: 'chl chl-desk' });
     if (st === 'upcoming') wrap.appendChild(E('p', { class: 'chl-note' }, 'The board fills from ' + shortDate(ch.startsOn) + '.'));
-    if (rows.length) wrap.appendChild(rowsEl(rows, ch, 0, { group: true }));
-    else if (st !== 'upcoming') wrap.appendChild(E('p', { class: 'chl-note' }, 'Nobody on the board yet: it fills as they train.'));
+    // every lifter on a row of their own: the laptop has the room, and "+11 more" hid who they were
+    if (rows.length) {
+      wrap.appendChild(E('div', { class: 'chl-cols', 'aria-hidden': 'true' }, E('span', {}, 'Lifter'), E('span', {}, COL[ch.metric] || '')));
+      wrap.appendChild(rowsEl(rows, ch, 0, { bare: true }));
+    } else if (st !== 'upcoming') wrap.appendChild(E('p', { class: 'chl-note' }, 'Nobody on the board yet: it fills as they train.'));
     var none = rows.filter(function (r) { return r.rank == null; }).length;
     if (none && ch.metric === 'gain') wrap.appendChild(E('p', { class: 'chl-note' }, 'No value yet: no total in the 8 weeks before it started.'));
     if (none && ch.metric === 'asWritten') wrap.appendChild(E('p', { class: 'chl-note' }, 'No value yet: no block, or nothing planned so far.'));
@@ -576,9 +582,10 @@ var Challenges = (function () {
       prizeIn.addEventListener('input', function () { st.prize = prizeIn.value; });
       sheet.appendChild(E('div', { class: 'ui-list chl-fields' }, fieldRow('Name', nameIn), fieldRow('Prize', prizeIn)));
       var sum = E('p', { class: 'chl-sum', role: 'status' });
-      sheet.appendChild(sum);
       var go = E('button', { type: 'button', class: 'btn btn-primary btn-block chl-go' }, 'Start challenge');
-      sheet.appendChild(go);
+      // the laptop keeps the summary and the button in view at the sheet's foot (desk-programs.css .ui-sheet-acts)
+      if (document.documentElement.classList.contains('desk')) sheet.appendChild(E('div', { class: 'ui-sheet-acts chl-end' }, sum, go));
+      else { sheet.appendChild(sum); sheet.appendChild(go); }
       var win = function () {
         if (st.when === 'dates') return { from: st.from, to: st.to };
         var w = challengeWindow(st.when, t); return { from: w.from, to: w.to };

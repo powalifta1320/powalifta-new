@@ -13390,6 +13390,25 @@ test('colorWord: a brand colour in a word', () => {
   eq(colorWord('#777777'), 'grey'); eq(colorWord('#050506'), 'black'); eq(colorWord('ffffff'), 'white');
   eq(colorWord(''), ''); eq(colorWord('red'), ''); eq(colorWord(null), '');
 });
+test('a template in the builder: opens as a program, saves back as a template (templateAsProgram, templatePayloadFrom)', () => {
+  const tpl = { id: 'abc', coachId: 'c1', name: 'Base', payload: { shelf: 'x', setFields: { cols: ['Bar'] }, reference1RMs: { squat: 200 }, weeks: [
+    { number: 1, deload: true, days: [{ name: 'Squat Day', exercises: [{ lift: 'squat', variant: 'Competition', exerciseName: '', note: 'cue', sets: [
+      { weight: 150, reps: 5, rpe: 7, tempo: '', pct: 75, cx: { Bar: 'SSB' }, test: true }, { weight: 0, reps: '3-5', rpe: 8, tempo: '3-1-0', rpeHi: 9 }] }] }, { name: 'Rest', exercises: [] }] }] } };
+  const before = JSON.stringify(tpl.payload), p = templateAsProgram(tpl);
+  eq(p.id, 'tpl:abc'); eq(p.athleteId, 'tpl:abc'); eq(tplIdOf(p.id), 'abc'); eq(p.maxes.squat, 200); eq(p.name, 'Base');
+  eq(!!(p.weeks[0].id && p.weeks[0].days[0].id && p.weeks[0].days[0].exercises[0].sets[0].id), true, 'ids for the builder');
+  eq(p.weeks[0].days[0].exercises[0].sets[0].completed, false);
+  eq(JSON.stringify(tpl.payload), before, 'the template itself is not touched');
+  const back = templatePayloadFrom(p, tpl.payload);
+  eq(JSON.stringify(back.weeks).includes('"id"'), false, 'no ids saved'); eq(JSON.stringify(back.weeks).includes('completed'), false);
+  const s0 = back.weeks[0].days[0].exercises[0].sets;
+  eq(s0[0].pct, 75); eq(s0[0].cx.Bar, 'SSB'); eq(s0[0].test, true); eq(s0[0].weight, 150); eq(s0[1].reps, '3-5'); eq(s0[1].rpeHi, 9); eq(s0[1].tempo, '3-1-0');
+  eq(back.weeks[0].deload, true); eq(back.shelf, 'x'); eq(back.setFields.cols[0], 'Bar'); eq(back.reference1RMs.squat, 200); eq(back.weeks[0].days[1].name, 'Rest');
+  p.weeks[0].draft = true; p.maxes = null;
+  const b2 = templatePayloadFrom(p, back);
+  eq('draft' in b2.weeks[0], false, 'a template has no drafts'); eq(b2.reference1RMs, null, 'maxes cleared');
+  eq(isTplAid('invite:AB12CD'), false); eq(isTplAid('tpl:'), false); eq(isTplAid('demo-a1'), false);
+});
 test('deskSettingsLines: each section\'s state in one line, its purpose when the state isn\'t known', () => {
   const L = deskSettingsLines({
     questions: [{ cadence: 'daily' }, { cadence: 'daily' }, { cadence: 'daily', active: false }, { cadence: 'weekly' }],
@@ -13397,19 +13416,19 @@ test('deskSettingsLines: each section\'s state in one line, its purpose when the
     report: { day: 'sun', hour: 18 }, mfa: false, theme: 'dark', unit: 'kg', compact: false, listings: 2, live: 1, sales: 3 });
   eq(L.checkins, '3 questions · 2 daily, 1 weekly · 1 paused');
   eq(L.rules, '3 rules'); eq(L.brand, 'Iron Temple · Red + logo'); eq(L.athletes, '1 open invite');
-  eq(L.notify, 'Weekly report, Sundays at 18:00'); eq(L.security, 'Two-factor off'); eq(L.prefs, 'Dark · kg · comfortable rows');
+  eq(L.notify, 'Report Sundays at 18:00'); eq(L.security, 'Two-factor off'); eq(L.prefs, 'Dark · kg · comfortable rows');
   eq(L.market, '2 listings · 1 live · 3 sales');
   const E = deskSettingsLines({ questions: [], rules: 0, brand: {}, pro: false, invites: 0, report: null, mfa: null, theme: 'light', unit: 'lbs', compact: true });
-  eq(E.checkins, 'No questions yet'); eq(E.rules, 'No rules yet'); eq(E.brand, 'Your name and colour, with Pro'); eq(E.athletes, 'No open invites');
+  eq(E.checkins, 'No questions yet'); eq(E.rules, 'No rules yet'); eq(E.brand, 'Name and colour, with Pro'); eq(E.athletes, 'No open invites');
   eq(E.notify, 'Pushes and emails you get', 'no schedule known: what it is for'); eq(E.security, 'Password and two-factor', 'two-factor not read yet');
   eq(E.prefs, 'Light · lbs · compact rows'); eq(E.market, 'Sell your templates'); eq(E.week, 'The hours your roster needs');
-  eq(deskSettingsLines({ brand: {}, pro: true }).brand, 'Off: your lifters see POWALIFTA');
+  eq(deskSettingsLines({ brand: {}, pro: true }).brand, 'Off: they see POWALIFTA');
   eq(deskSettingsLines({ brand: { color: '#2ec5ff' } }).brand, 'Blue', 'a colour alone');
   eq(deskSettingsLines({ brand: { logo: 'x' } }).brand, 'Logo');
   eq(deskSettingsLines({ questions: [{ cadence: 'weekly' }] }).checkins, '1 question · weekly');
   eq(deskSettingsLines({ questions: [{ cadence: 'daily', active: false }] }).checkins, '1 question, all paused');
-  eq(deskSettingsLines({ report: { day: 'mon', hour: 7, at: '7 am' } }).notify, 'Weekly report, Mondays at 7 am', 'the device\'s own clock when it\'s given');
-  eq(deskSettingsLines({ report: { day: 'mon', hour: 7 } }).notify, 'Weekly report, Mondays at 07:00');
+  eq(deskSettingsLines({ report: { day: 'mon', hour: 7, at: '7 am' } }).notify, 'Report Mondays at 7 am', 'the device\'s own clock when it\'s given');
+  eq(deskSettingsLines({ report: { day: 'mon', hour: 7 } }).notify, 'Report Mondays at 07:00');
   eq(deskSettingsLines({ mfa: true }).security, 'Two-factor on');
   eq(deskSettingsLines({ week: 'Room for 2 more' }).week, 'Room for 2 more');
 });

@@ -3749,8 +3749,10 @@ const DB = {
     if (patch && typeof patch.name === 'string') row.name = patch.name;
     if (patch && patch.payload !== undefined) row.payload = patch.payload;
     if (!id || !Object.keys(row).length) return;
-    const { error } = await sb.from('program_templates').update(row).in('id', [id]);
+    // .select: a policy that says no, or a template deleted elsewhere, updates no row and reports no error
+    const { data, error } = await sb.from('program_templates').update(row).in('id', [id]).select('id');
     if (error) throw error;
+    if (!data || !data.length) throw new Error('That template isn’t there any more');
   },
 
   // ---------- WORKOUT LOGS ----------

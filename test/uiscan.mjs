@@ -604,7 +604,7 @@ for (const [theme, suf] of [['dark', ''], ['light', '-l']]) {
     { name: 'w-teams-push' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: TEAMS_AT("const b = document.querySelector('#deskTeams .dp-act .is-primary'); if (b) b.click();") },
     { name: 'w-teams-empty' + suf, page: F, mode: 'web', theme, deskTheme: true, eval: "deskGo('teams')" },
     { name: 'w-club-desk' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "deskGo('club')" },
-    { name: 'w-club-board-all' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "deskGo('club'); new Promise((r) => setTimeout(() => { const s = document.querySelectorAll('.cb-board .dk-seg-btn')[1]; if (s) s.click(); setTimeout(() => { const b = document.querySelector('.cb-board .cb-more'); if (b) b.click(); r(true); }, 200); }, 600))" },
+    { name: 'w-club-board-all' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "deskGo('club'); new Promise((r) => setTimeout(() => { const s = document.querySelectorAll('.cb-board .pg-sw-b')[1]; if (s) s.click(); setTimeout(() => { const b = document.querySelector('.cb-board .cb-more'); if (b) b.click(); r(true); }, 200); }, 600))" },
     { name: 'w-club-join' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "window._demoClubLeft = true; deskGo('club')" },
     { name: 'w-set-overview' + suf, page: C, mode: 'web', theme, deskTheme: true, eval: "deskGo('settings', { sec: null })" },
     { name: 'w-set-fresh' + suf, page: F, mode: 'web', theme, deskTheme: true, eval: "deskGo('settings', { sec: null })" });

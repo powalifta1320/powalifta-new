@@ -163,7 +163,7 @@
       if (isDesk()) {
         var on = document.querySelector('#deskRail .dk-item.on .dk-item-label');
         var base = on ? on.textContent.trim() : '';
-        var sec = document.querySelector('.dk-set-panel .dk-h1');
+        var sec = document.querySelector('.dk-set-head .dp-name');
         if (base === 'Settings' && sec && sec.textContent.trim()) return 'Settings › ' + sec.textContent.trim();
         if (base) return base;
       }
