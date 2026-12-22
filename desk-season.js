@@ -875,7 +875,7 @@ function dsPickDialog(opts) {
   row.appendChild(cancel); row.appendChild(go);
   box.appendChild(row);
   veil.appendChild(box);
-  function paintGo() { var n = Object.keys(picked).filter(function (k) { return picked[k]; }).length; go.disabled = !n && !opts.allowNone; }
+  function paintGo() { var n = Object.keys(picked).filter(function (k) { return picked[k]; }).length; go.disabled = !n && !opts.allowNone; if (opts.goFor) { var gl = go.querySelector('.dk-btn-l'); if (gl) gl.textContent = opts.goFor(n); go.setAttribute('aria-label', opts.goFor(n)); } }
   function onKey(e) { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } }
   function close() { document.removeEventListener('keydown', onKey, true); veil.remove(); }
   veil._close = close;

@@ -23,6 +23,12 @@ window.POWA_SUPPORT_KB = [
   "a": "Open **Program**: your block week by week, what was written beside what you lifted. Amber marks a rep short, a set not done or a set a point over the written RPE. Tap a day to open it on Today. Training on your own, **Edit the program** opens the builder."
  },
  {
+  "id": "coach-batch-programs",
+  "q": "Can I send or copy a week for several lifters at once?",
+  "t": ["send to several", "send to everyone", "batch", "bulk", "tick lifters", "copy this week forward", "copy a week for everyone", "several lifters at once"],
+  "a": "On a laptop, yes. In **Programs**, tick the lifters (or the box at the top of the list for all of them). Two buttons appear at the foot of the list:\n\n- **Copy this week forward** writes the week each one is in into their next week, as a draft. It never writes over a week that has anything in it, and skips anyone whose meet comes first. **Undo** is on the message after.\n- **Send** gives each one their draft or changes, with a heads-up.\n\nBoth show who gets it, and who doesn't and why, before anything happens."
+ },
+ {
   "id": "coach-edit-template",
   "q": "How do I change a template?",
   "t": ["edit a template", "change a template", "rename a template", "template editor", "copy a template", "duplicate a template", "update my template"],

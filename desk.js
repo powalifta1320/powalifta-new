@@ -4606,32 +4606,35 @@ function dkPbChanges(prog) {
 // the heads-up names it.
 function dkPublish(aid, opts) {
   var prog = dkProgOf(aid);
-  if (!prog) return;
+  if (!prog) return Promise.resolve({ sent: false, why: 'No block' });
+  var quiet = !!(opts && opts.quiet), result = Promise.resolve({ sent: true });   // quiet: Programs' batch Send says how it went, once
   _dk.pbSnap = _dk.pbSnap || {};
   // WALK3-X1: a block the server refused (or holds only on this device) gets no heads-up, and its changes stay counted.
   var ss = !window._demoMode && typeof programSaveState === 'function' ? programSaveState(prog.id) : null;
   if (ss && (ss.state === 'refused' || ss.state === 'failed')) {
     var why = typeof programUnsavedWhy === 'function' ? programUnsavedWhy(ss, false, _dkFirst(((Store.get().athletes || []).find(function (x) { return x.id === aid; }) || {}).name || '')) : '';
-    toast(why || 'Heads-up not sent: the block isn\'t saved.', 6000);
-    return;
+    if (!quiet) toast(why || 'Heads-up not sent: the block isn\'t saved.', 6000);
+    return Promise.resolve({ sent: false, why: why || 'Heads-up not sent: the block isn\'t saved.' });
   }
   var was = _dk.pbSnap[prog.id];
   _dk.pbSnap[prog.id] = dkPbCells(prog);
-  if (window._demoMode) { if (!(opts && opts.quietDemo)) toast('Heads-up sent in the demo. Nothing leaves this page.'); }
+  if (window._demoMode) { if (!quiet && !(opts && opts.quietDemo)) toast('Heads-up sent in the demo. Nothing leaves this page.'); }
   else {
     _dkLS(_dkPbKey(prog.id), JSON.stringify(_dk.pbSnap[prog.id]));
-    if (typeof notifyAthleteAssigned === 'function') Promise.resolve(notifyAthleteAssigned(aid, opts && opts.week ? { week: opts.week } : undefined)).then(function (r) {
-      if (!r || r.sent !== false) return;
+    if (typeof notifyAthleteAssigned === 'function') result = Promise.resolve(notifyAthleteAssigned(aid, (opts && opts.week) || quiet ? { week: opts.week, quiet: quiet } : undefined)).then(function (r) {
+      if (!r || r.sent !== false) return r || { sent: true };
       // Not sent (the save on its way was refused): the changes are still unsent, so Send stays.
       if (was === undefined) delete _dk.pbSnap[prog.id]; else _dk.pbSnap[prog.id] = was;
       _dkLS(_dkPbKey(prog.id), was === undefined ? null : JSON.stringify(was));
       dkPbMarkEdited();
       if (window.DeskProgram && DeskProgram.repaintHead) { try { DeskProgram.repaintHead(); } catch (e) {} }
-    }).catch(function () {});
+      return r;
+    }).catch(function () { return { sent: false, why: 'The heads-up didn’t go. Try again.' }; });
   }
   dkPbMarkEdited();
   var list = document.getElementById('dkPbList');
   if (list) dkPaintPbRows(list);
+  return result;
 }
 // The phone's program actions, named for the desk (no spreadsheets here).
 function _dkPbActLabel(l) {
@@ -5045,7 +5048,7 @@ function _dkPbEntry(prog, label) {
   return { id: prog.id, weeks: JSON.stringify(prog.weeks), name: prog.name, maxes: prog.maxes ? JSON.parse(JSON.stringify(prog.maxes)) : null,
     setFields: prog.setFields ? JSON.parse(JSON.stringify(prog.setFields)) : null, label: label || 'Edit', at: Date.now() };
 }
-function _dkPbRestore(prog, u) {
+function _dkPbRestore(prog, u, quiet) {
   Store.update(function (s) {
     var p = s.programs.find(function (x) { return x.id === prog.id; });
     if (!p) return;
@@ -5056,6 +5059,7 @@ function _dkPbRestore(prog, u) {
   });
   _dkPbCover(prog.id);
   persistProgram(prog.id);
+  if (quiet) return;   // Programs' list: several blocks at once, the list draws itself
   var n = dkProgOf(dkPbAthleteId()).weeks.length;
   if (_dk.pbWk && _dk.pbWk.prog === prog.id && _dk.pbWk.wi >= n) _dk.pbWk.wi = n - 1;
   loadProgram();
@@ -5073,6 +5077,15 @@ function dkPbRedo() {
   _dk.pbUndo.push(_dkPbEntry(prog, u.label));
   _dkPbRestore(prog, u);
   toast('Redone: ' + u.label);
+}
+// Undo the last change of one block that isn't open (Programs' batch Copy forward), by ⌘Z's own rules: what a lifter has
+// logged since is never undone. → true when it went back.
+function dkPbUndoOne(progId) {
+  var prog = (Store.get().programs || []).find(function (p) { return p.id === progId; }), stack = _dk.pbUndo || [], i = -1;
+  for (var j = stack.length - 1; j >= 0; j--) if (prog && stack[j].id === progId) { i = j; break; }
+  if (i < 0 || _dkPbLoggedSig(JSON.parse(stack[i].weeks)) !== _dkPbLoggedSig(prog.weeks)) return false;
+  _dkPbRestore(prog, stack.splice(i, 1)[0], true);
+  return true;
 }
 function dkPbUndo() {
   var prog = dkProgOf(dkPbAthleteId());

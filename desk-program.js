@@ -3899,7 +3899,7 @@
   // Publish week wi (and every draft before it): saved, and the heads-up the desk's Notify always sent (dkPublish →
   // notifyAthleteAssigned), naming the first week they can now see ("Week 3 from Sam"). The demo only says so. The
   // week's tile turns Live for a moment. The phone's ⋯ and Today's job call this too. → how many weeks it published
-  function publishWeek(aid, wi) {
+  function publishWeek(aid, wi, o) {   // o.quiet: Programs' batch Send (o.result: dkPublish's promise)
     var prog = progOf(aid);
     if (!prog) return 0;
     var n = 0, firstWk = null;
@@ -3914,6 +3914,7 @@
     if (!n) { if (isDeskNow()) dropUndo(prog.id); say('Week ' + wn(prog, wi) + ' is already published'); return 0; }
     persistProgram(prog.id);
     var a = athleteOf(aid) || { name: '' };
+    if (o && o.quiet && typeof dkPublish === 'function') { o.result = dkPublish(aid, { quiet: true, week: firstWk }); return n; }
     if (isDeskNow() && typeof dkPublish === 'function') dkPublish(aid, { quietDemo: true, week: firstWk });
     else if (!window._demoMode && typeof notifyAthleteAssigned === 'function') { try { notifyAthleteAssigned(aid, firstWk ? { week: firstWk } : undefined); } catch (e) {} }
     say(window._demoMode ? 'Week ' + wn(prog, wi) + ' published in the demo. Nothing leaves this page.' : 'Week ' + wn(prog, wi) + ' published. ' + first(a.name) + ' gets a heads-up.');
@@ -4869,6 +4870,17 @@
   // one action at the end. The columns are the list's (subgrid), so every row's parts line up.
   function rowEl(r) {
     var row = E('div', { class: 'po-row' + (r.kind !== 'lifter' && r.kind !== 'invite' ? ' is-prog' : ''), role: 'listitem' });
+    if (r.kind === 'lifter' || r.kind === 'invite') {
+      var tk = E('span', { class: 'po-tick' });
+      if (r.kind === 'lifter' && progOf(r.id)) {
+        var cb = E('input', { type: 'checkbox', class: 'dk-cb', 'aria-label': 'Tick ' + r.name });
+        cb.checked = !!(S.ticks && S.ticks[r.id]);
+        row.classList.toggle('is-ticked', cb.checked);
+        cb.addEventListener('change', function () { S.ticks = S.ticks || {}; if (cb.checked) S.ticks[r.id] = true; else delete S.ticks[r.id]; row.classList.toggle('is-ticked', cb.checked); if (S.tickPaint) S.tickPaint(); });
+        tk.appendChild(cb);
+      }
+      row.appendChild(tk);
+    }
     var b = E('button', { type: 'button', class: 'po-card po-main' });
     var c1 = E('span', { class: 'po-c po-who' });
     c1.appendChild(r.a && typeof dkAv === 'function' ? dkAv(r.a, 'is-sm') : progMark(r.kind));
@@ -4953,6 +4965,25 @@
       fr.appendChild(so);
     }
     root.appendChild(fr);
+    // ticks: the batch's tools are the card's foot while anyone is ticked (docked, the rows scroll above it); nothing moves
+    var bar = E('div', { class: 'po-batch', role: 'toolbar', 'aria-label': 'For the selected lifters', hidden: '' });
+    S.tickPaint = function () {
+      var ids = ticked(), on = tab === 'lifters' && ids.length > 0;
+      bar.hidden = !on;
+      if (on && bar.isConnected) bar.style.setProperty('--po-foot', getComputedStyle(area).paddingBottom);   // it docks on the card's edge, over the page's foot room
+      bar.innerHTML = '';
+      root.querySelectorAll('.po-tick-all').forEach(function (b) { if (b._sync) b._sync(); });
+      if (!on) return;
+      bar.appendChild(E('span', { class: 'po-batch-n', role: 'status' }, ids.length + ' selected'));
+      [['Copy this week forward', batchCopy], ['Send', batchSend]].forEach(function (x) {
+        var b = dkBtn(x[0], { cls: 'is-quiet po-act', onClick: function () { x[1](function () { S.ticks = {}; repaint(); }); } });
+        bar.appendChild(b);
+      });
+      var clr0 = E('button', { type: 'button', class: 'dk-btn is-quiet po-act is-open' }, 'Clear');
+      clr0.setAttribute('aria-label', 'Clear the selection');
+      clr0.addEventListener('click', function () { S.ticks = {}; repaint(); });
+      bar.appendChild(clr0);
+    };
     var shownN = 0;
     var hit = function (r) { return !q || (r.find || '').toLowerCase().indexOf(q) >= 0 || (r.name || '').toLowerCase().indexOf(q) >= 0; };
     var group = function (id, name, list, o) {
@@ -4964,7 +4995,7 @@
       if (shown.length) {
         var g = E('div', { class: 'po-list', role: 'list' });
         if (o.wide) g.classList.add('is-wide');
-        if (o.cols) { var ch = E('div', { class: 'po-cols', 'aria-hidden': 'true' }); o.cols.forEach(function (c) { ch.appendChild(E('span', {}, c)); }); ch.appendChild(E('span', {})); g.appendChild(ch); }
+        if (o.cols) { var ch = E('div', { class: 'po-cols' }); if (o.wide) ch.appendChild(tickAll(shown)); o.cols.forEach(function (c) { ch.appendChild(E('span', {}, c)); }); ch.appendChild(E('span', {})); g.appendChild(ch); }
         shown.forEach(function (r) { g.appendChild(rowEl(r)); shownN++; });
         sec.appendChild(g);
       } else if (o.empty) sec.appendChild(E('p', { class: 'po-empty' }, o.empty));
@@ -5002,12 +5033,14 @@
     }
     // ↑ ↓ move down the rows, Enter opens one (the row's own button)
     root.addEventListener('keydown', function (e) {
-      if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !e.target.matches || !e.target.matches('.po-card, .po-act')) return;
+      if ((e.key !== 'ArrowDown' && e.key !== 'ArrowUp') || !e.target.matches || !e.target.matches('.po-card, .po-row > .po-act')) return;
       var all = [].slice.call(root.querySelectorAll('.po-card')), cur = e.target.closest('.po-row'), i = all.indexOf(cur && cur.querySelector('.po-card'));
       var t = all[i + (e.key === 'ArrowDown' ? 1 : -1)];
       if (t) { e.preventDefault(); t.focus(); t.scrollIntoView({ block: 'nearest' }); }
     });
+    root.appendChild(bar);
     area.appendChild(root);
+    S.tickPaint();
     function repaint(keepSearch) {
       var a = document.getElementById('programArea');
       if (!a) return;
@@ -5016,6 +5049,109 @@
       overPaint(a);
       a.scrollTop = top;
     }
+  }
+  /* ---------- several lifters at once (22 Dec): tick rows, then Copy this week forward or Send. Both run the single
+     action's own code for each lifter, after a dialog that names who gets it and who doesn't, and why. ---------- */
+  function ticked() {
+    var T = S.ticks || {};
+    return (Store.get().athletes || []).filter(function (a) { return T[a.id] && progOf(a.id); }).map(function (a) { return a.id; });
+  }
+  function tickAll(list) {
+    var wrap = E('span', { class: 'po-tick' }), ids = list.filter(function (r) { return r.kind === 'lifter' && progOf(r.id); }).map(function (r) { return r.id; });
+    if (!ids.length) return wrap;
+    var cb = E('input', { type: 'checkbox', class: 'dk-cb po-tick-all', 'aria-label': 'Tick everyone in this list' });
+    cb._sync = function () { var n = ids.filter(function (i) { return S.ticks && S.ticks[i]; }).length; cb.checked = n === ids.length; cb.indeterminate = n > 0 && n < ids.length; };
+    cb._sync();
+    cb.addEventListener('change', function () {
+      S.ticks = S.ticks || {};
+      var on = cb.checked;
+      ids.forEach(function (i) { if (on) S.ticks[i] = true; else delete S.ticks[i]; });
+      var sec = wrap.closest('.po-list');
+      if (sec) sec.querySelectorAll('.po-row .dk-cb').forEach(function (x) { x.checked = on; x.closest('.po-row').classList.toggle('is-ticked', on); });
+      if (S.tickPaint) S.tickPaint();
+    });
+    wrap.appendChild(cb);
+    return wrap;
+  }
+  // The week they're in, copied into the one after it, for one lifter: what would happen. → { ok, wi, from, note } or
+  // { ok: false, note: why }. Never over a week with anything written in it, and never past a meet: the weeks after a
+  // meet are a new block, not this one again.
+  function forwardPlan(prog, aid) {
+    var env = envFor(prog, aid), now = env.nowIdx, weeks = prog.weeks || [];
+    if (now < 0) return { ok: false, note: env.starts[0] && env.today < env.starts[0] ? 'Hasn’t started yet' : 'Block done: write the next one' };
+    if (!weekSets(weeks[now]).length) return { ok: false, note: 'Nothing written in week ' + wn(prog, now) };
+    var to = now + 1, W = weeks[to];
+    if (W && weekSets(W).length) return { ok: false, note: 'Week ' + wn(prog, to) + ' is already written' };
+    var meet = typeof dkPbMeet === 'function' ? dkPbMeet(prog, aid) : null, nextMon = isoAdd(monISO(env.today), 7);
+    if (meet && meet.date < nextMon) return { ok: false, note: 'Meet ' + fmtMd(meet.date) + ': the next block is yours to write' };
+    return { ok: true, wi: to, from: now, note: 'Week ' + wn(prog, now) + ' into week ' + (W ? wn(prog, to) : wn(prog, weeks.length - 1) + 1) };
+  }
+  // The write itself, on the builder's own steps (appendWeeks, writeWeek: never over a logged set). → true
+  function forwardOne(aid) {
+    var prog = progOf(aid), pl = prog ? forwardPlan(prog, aid) : { ok: false };
+    if (!pl.ok) return false;
+    dkPbRemember(prog, 'Copy week ' + wn(prog, pl.from) + ' forward');
+    var res = null;
+    Store.update(function (s) { var p = s.programs.find(function (x) { return x.id === prog.id; }); if (!p) return; if (pl.wi >= p.weeks.length) appendWeeks(p.weeks, 1); res = writeWeek(p.weeks, pl.wi); });
+    if (!res || !res.ok) { if (typeof dkPbUndoOne === 'function') dkPbUndoOne(prog.id); return false; }
+    persistProgram(prog.id);
+    return true;
+  }
+  function batchNames(ids) {
+    var ns = ids.map(function (i) { return first((athleteOf(i) || {}).name); });
+    return ns.length <= 3 ? ns.join(', ').replace(/, ([^,]*)$/, ' and $1') : ns.slice(0, 2).join(', ') + ' and ' + (ns.length - 2) + ' more';
+  }
+  function batchPeople(ids, plan) {
+    var ps = ids.map(function (i) { var a = athleteOf(i) || {}, pl = plan(progOf(i), i); return { id: i, name: a.name || 'Lifter', avatarUrl: a.avatarUrl, on: pl.ok, off: !pl.ok, note: pl.note }; });
+    return ps.sort(function (x, y) { return (x.off ? 1 : 0) - (y.off ? 1 : 0); });   // who gets it first, then who doesn't and why
+  }
+  function batchCopy(done) {
+    var ids = ticked(), people = batchPeople(ids, forwardPlan), can = people.filter(function (p) { return !p.off; }).length;
+    dsPickDialog({ title: 'Copy this week forward', people: people,
+      lead: can ? 'This week’s sets, reps, RPE and loads go into next week' + (draftsOn() ? ' as a draft: only you see it until you send it.' : '. They see it in the app straight away.') : 'Nobody you ticked has an empty next week to copy into.',
+      goFor: function (n) { return n ? 'Copy for ' + plural(n, 'lifter') : 'Copy forward'; }, go: 'Copy forward',
+      run: function (picked) {
+        var ok = picked.filter(forwardOne), progs = ok.map(function (i) { return progOf(i).id; });
+        done();
+        if (!ok.length) { say('Nothing copied: those weeks changed while the dialog was open'); return; }
+        toastAction('This week copied forward for ' + batchNames(ok), 'Undo', function () {
+          var back = progs.filter(function (id) { return dkPbUndoOne(id); }).length;
+          done();
+          say(back === progs.length ? 'Undone: next week is empty again for ' + batchNames(ok) : back + ' of ' + progs.length + ' undone: the others have changed since');
+        }, 9000);
+      } });
+  }
+  // What Send would do for one lifter: the row's own action (crimson), with the checks it runs: a first block waits for a
+  // whole day written, and a block the server doesn't have is never announced.
+  function sendPlan(prog, aid) {
+    var c = crimson(prog, aid, Math.max(0, writeWi(prog)), { sug: null });
+    if (c.off) return { ok: false, note: c.first ? 'Finish one day of week ' + wn(prog, 0) + ' first' : 'Not saved yet: open it and save again' };
+    if (c.k === 'publish') return { ok: true, c: c, note: 'Week ' + wn(prog, c.wi) + ', now a draft' };
+    if (c.k === 'send') return { ok: true, c: c, note: c.first ? 'Their first block' : plural(c.n, 'change') };
+    return { ok: false, note: 'Nothing new to send' };
+  }
+  function batchSend(done) {
+    var ids = ticked(), people = batchPeople(ids, sendPlan), can = people.filter(function (p) { return !p.off; }).length;
+    dsPickDialog({ title: 'Send', people: people,
+      lead: can ? 'Each one gets their program in the app, with a heads-up. A heads-up can’t be taken back.' : 'Nobody you ticked has anything new to send.',
+      goFor: function (n) { return n ? 'Send to ' + plural(n, 'lifter') : 'Send'; }, go: 'Send',
+      run: async function (picked) {
+        var sent = [], not = [];
+        for (var k = 0; k < picked.length; k++) {   // one at a time: each waits for its own save before its heads-up
+          var aid = picked[k], prog = progOf(aid), pl = prog ? sendPlan(prog, aid) : { ok: false, note: '' }, r = null;
+          if (!pl.ok) { not.push([aid, pl.note]); continue; }
+          try {
+            if (pl.c.k === 'publish') { var o = { quiet: true }; publishWeek(aid, pl.c.wi, o); r = o.result ? await o.result : { sent: false, why: 'Already published' }; }
+            else r = await dkPublish(aid, { quiet: true });
+          } catch (e) { r = { sent: false, why: 'Something went wrong' }; }
+          if (r && r.sent === false) not.push([aid, r.why]); else sent.push(aid);
+        }
+        done();
+        // what didn't go stays ticked, so it can be tried again
+        if (not.length) { not.forEach(function (x) { S.ticks[x[0]] = true; }); if (typeof loadProgram === 'function' && S.over) loadProgram(); }
+        var demo = window._demoMode ? ' in the demo. Nothing leaves this page.' : '.';
+        say(!not.length ? 'Sent to ' + batchNames(sent) + demo : (sent.length ? 'Sent to ' + batchNames(sent) + '. ' : '') + 'Not sent to ' + batchNames(not.map(function (x) { return x[0]; })) + (not[0][1] ? ': ' + String(not[0][1]).replace(/^Heads-up not sent[.:]\s*/, '') : ''), not.length ? 9000 : 5000);
+      } });
   }
   // New program: a lifter's first block (those with none), or a program of your own brought in; with one choice, that one.
   function newProgram(anchor) {

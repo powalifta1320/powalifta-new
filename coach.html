@@ -2514,6 +2514,8 @@ function openAthleteProgram(athleteId) {
 }
 
 async function notifyAthleteAssigned(aidArg, opts) {
+  // opts.quiet: several at once (Programs' batch Send): the caller says how it went, once, from what this returns
+  const tell = opts && opts.quiet ? () => {} : toast;
   // WIDE-C05: nobody to tell yet. An invited lifter gets the program when they join, and is told then.
   { const a0 = (typeof aidArg === 'string' && aidArg) || (document.getElementById('progAthlete') || {}).value;
     if (isInviteAid(a0)) { toast(inviteWaitText((pendingLifterOf(a0) || {}).name) + '.'); return { sent: false, why: 'invite' }; } }
@@ -2530,7 +2532,7 @@ async function notifyAthleteAssigned(aidArg, opts) {
   // its way (the typing pause) is waited for first. → { sent: false, why } so the caller can keep its Send.
   if (prog && typeof programSavedForNotify === 'function') {
     const g = await programSavedForNotify(prog.id, String(athlete.name || '').trim().split(/\s+/)[0]);
-    if (!g.ok) { toast(g.why, 6000); return { sent: false, why: g.why }; }
+    if (!g.ok) { tell(g.why, 6000); return { sent: false, why: g.why }; }
   }
   const programName = (prog && prog.name) || 'a new program';
   const coachName = user.name || 'Your coach';
@@ -2549,7 +2551,7 @@ async function notifyAthleteAssigned(aidArg, opts) {
     }).catch(() => {});
   }
 
-  if (!athlete.email) { toast('Push sent · no email on file for a backup'); return; }
+  if (!athlete.email) { tell('Push sent · no email on file for a backup'); return { sent: true }; }
 
   const btn = document.getElementById('notifyAthleteBtn');
   const orig = btn ? btn.textContent : '';
@@ -2581,10 +2583,12 @@ async function notifyAthleteAssigned(aidArg, opts) {
       const txt = await res.text();
       throw new Error('Email service: ' + res.status + ' ' + txt.slice(0, 200));
     }
-    toast('Notified ' + (athlete.name.split(' ')[0]) + '. They\'ll get an email');
+    tell('Notified ' + (athlete.name.split(' ')[0]) + '. They\'ll get an email');
+    return { sent: true };
   } catch (e) {
     console.error('notifyAthleteAssigned failed', e);
-    toast('Could not notify lifter. Try again');
+    tell('Could not notify lifter. Try again');
+    return { sent: true, email: false };   // the push went; the email didn't
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = orig; }
   }
