@@ -842,12 +842,14 @@ for (const s of run) {
   const ctx = await browser.newContext(app
     ? Object.assign({ viewport: { width: s.w || 393, height: s.h || 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
         userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148' },
-        // The app's signed-out welcome and its sheets (index.html) follow the phone's setting (18 Dec): the phone is set to the theme scanned.
-        /^index\.html/.test(s.page) ? { colorScheme: s.theme || 'dark' } : {})
+        // The app follows the phone's setting (22 Dec, the dashboards too): the phone is set to the theme scanned. A stored
+        // powa-theme alone is dropped at boot, so without this every "dark" app screen was scanned in light.
+        { colorScheme: s.theme || 'dark' })
     : Object.assign({ viewport: { width: s.w || 1440, height: s.h || 900 }, deviceScaleFactor: 1, isMobile: (s.w || 1440) < 600, hasTouch: (s.w || 1440) < 600 },
       // The website (the homepage and every public page) follows the visitor's setting, not the stored theme: its screens
-      // set the colour scheme they scan (3 Nov). The dashboards keep the browser's default, as before.
-      /^(athlete|coach)\.html/.test(s.page) ? {} : { colorScheme: s.theme || 'dark' }));
+      // set the colour scheme they scan (3 Nov). The dashboards on a laptop follow the computer's too (the desk's Auto, 14 Dec;
+      // the lifter's laptop, 22 Dec), so they get the same.
+      { colorScheme: s.theme || 'dark' }));
   await ctx.route(LIVE_URL, (route) => { liveRefused++; return route.abort('blockedbyclient'); });
   await ctx.routeWebSocket(LIVE_URL, (ws) => { liveRefused++; ws.close(); });
   await ctx.addInitScript(([theme, native, deskTheme, tour]) => {
