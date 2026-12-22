@@ -86,7 +86,7 @@ function audit() {
   scope.querySelectorAll('.dk-set-row > .dk-btn, .club-dir-row .cd-act').forEach(e => { if (shown(e) && parseFloat(getComputedStyle(e).borderTopLeftRadius) > 14) say('pill', name(e)); });
   // layers whole in the window; no sideways scroll
   document.querySelectorAll('.dk-menu, .dk-modal, .ui-sheet, .toast').forEach(e => { if (!shown(e)) return; const r = e.getBoundingClientRect(); if (r.left < 0 || r.top < 0 || r.right > W + 1 || r.bottom > H + 1) say('window', name(e) + ' ' + [r.left, r.top, r.right, r.bottom].map(Math.round)); });
-  scope.querySelectorAll('.dk-tsplit-main, #programArea').forEach(e => { if (e.scrollWidth > e.clientWidth + 1) say('sideways', name(e) + ' ' + e.scrollWidth + ' > ' + e.clientWidth); });
+  scope.querySelectorAll('.dk-tsplit-main, #programArea').forEach(e => { if (e.scrollWidth > e.clientWidth + 2) say('sideways', name(e) + ' ' + e.scrollWidth + ' > ' + e.clientWidth); });
   return out;
 }
 

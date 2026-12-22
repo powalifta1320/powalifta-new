@@ -231,3 +231,9 @@ html.desk body.powa-app .ds-pick .ds-pick-note { font-size: 15px; white-space: n
 /* a long name, block or waiting line shows whole: it wraps and its row grows (22 Dec: it was cut with "…") */
 html.desk #programArea .po-list.is-wide :is(.po-t, .po-bn, .po-bl) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 html.desk .dk-tsplit .dp-list .dp-lrow.dk-set-row2 .dp-lline { -webkit-line-clamp: 4; }
+/* first runs and the bio: the same button and the same 15 px as every row */
+html.desk body.powa-app .dk-set-main .prg-start { height: 36px; min-height: 36px; padding: 0 14px; border: 0; border-radius: var(--r-field); background: none !important; box-shadow: inset 0 0 0 1px var(--line-2) !important; color: var(--text); font: 600 15px/1 var(--font-body); }
+html.desk body.powa-app .dk-set-main .prg-et b { font-size: 16px; }
+html.desk body.powa-app .dk-set-main .prg-et p { font-size: 15px; line-height: 1.45; color: var(--text-2); max-width: 64ch; }
+html.desk .dk-set-main .dk-set-bio { font-size: 15px; line-height: 1.45; max-width: 64ch; }
+html.desk body.powa-app #programArea .dp-phead.is-tpl .dp-facts.is-one > .dp-maxes:not(#_) { margin: 0; padding: 0; }
