@@ -63,7 +63,11 @@ for (const w of [393, 1440]) {
   const { ctx, page, errs } = await open('/coach-profile.html?demo=1', { w, h: w < 800 ? 852 : 900 });
   ok(`${w}: the demo draws`, await page.locator('h1.cpg-name').innerText() === 'Sam Ellis');
   for (const id of ['offer', 'results', 'words', 'programs', 'apply']) ok(`${w}: #${id} drawn`, await page.locator('#' + id).count() === 1);
-  ok(`${w}: four services, four results, three testimonials`, (await page.locator('.cpg-svc').count()) === 4 && (await page.locator('.cpg-r').count()) === 4 && (await page.locator('.cpg-q').count()) === 3);
+  ok(`${w}: four services, three testimonials`, (await page.locator('.cpg-svc').count()) === 4 && (await page.locator('.cpg-q').count()) === 3);
+  // Eight results in the demo's data, three to show: the coach demo's own lifters (5e412c2, 18 Dec). No consent, hidden by
+  // the coach, still planned, or from before the coaching: never on the page.
+  const names = await page.locator('.cpg-r .cpg-r-name').allInnerTexts();
+  ok(`${w}: the three results lifters agreed to, newest first, none of the five that must not show`, names.join('|') === 'Arjun M.|Tom B.|Sarah K.' && !/Hidden|Planned|Before Sam|Kofi|Nina/.test(await page.locator('#results').innerText()), names.join('|'));
   ok(`${w}: the count line`, /18 lifters coached here/.test(await page.locator('.cpg-facts').innerText()));
   ok(`${w}: the hero's action is Apply for coaching`, (await page.locator('.cpg-go').innerText()) === 'Apply for coaching');
   ok(`${w}: prices show on the website, with what they are`, await page.locator('.cpg-price').first().isVisible() && /pay Sam directly, not through POWALIFTA/.test(await page.locator('.cpg-note').innerText()));

@@ -24,10 +24,11 @@ body.site .tl-in [hidden] { display: none !important; }
 
 /* The segmented choice: radios you can reach with the keyboard, drawn as one track with a raised pill on the pick, 44 px
    tall: the same control as the leaderboard's All / Men / Women and kg | lbs, the homepage calculator's and Sign up's
-   (19 Dec: here it was separate grey pills with a white blob on the pick, a third look for the same choice). */
+   (19 Dec: here it was separate grey pills with a white blob on the pick, a third look for the same choice).
+   The pill is 40 px; the radio over it reaches the track's edges, so a thumb has 46 (as .lb-seg-btn does in pages.css). */
 body.site .tl-seg { display: flex; gap: 0; padding: 3px; border-radius: 999px; background: var(--bg-2); }
 body.site .tl-seg label { position: relative; flex: 1 1 0; min-width: 0; margin: 0; cursor: pointer; }
-body.site .tl-seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+body.site .tl-seg input { position: absolute; inset: -3px 0; width: 100%; height: calc(100% + 6px); margin: 0; opacity: 0; cursor: pointer; }
 body.site .tl-seg span { display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 14px; border-radius: 999px; background: transparent; color: var(--text-2); text-align: center;
   font: 650 15px/1.2 var(--font-body); letter-spacing: -0.005em; transition: background-color var(--t-state) ease, color var(--t-state) ease; -webkit-tap-highlight-color: transparent; }
 body.site .tl-seg input:checked + span { background: var(--bg-3); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35); }

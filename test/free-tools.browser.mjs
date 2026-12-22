@@ -58,7 +58,7 @@ await t('wide and narrow: no sideways scroll, inputs 44 px, invitation below the
   for (const f of ['tools.html', 'tools-dots.html', 'tools-rpe.html', 'tools-plates.html', 'tools-attempts.html']) for (const w of [1440, 393]) {
     const p = await open(f, w);
     if (f !== 'tools.html') { await type(p, f.includes('plates') ? 'target' : f.includes('attempts') ? 'sq' : f.includes('rpe') ? 'w' : 'tot', '200'); if (f.includes('rpe')) await type(p, 'reps', '3'); if (f.includes('dots')) await type(p, 'bw', '90'); }
-    const m = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth, small: [...document.querySelectorAll('input:not([type=radio]):not([type=checkbox]), select, .tl-plate, .tl-seg span, .btn-primary')].filter((e) => e.getBoundingClientRect().height < 44 && e.offsetParent).length,
+    const m = await p.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth, small: [...document.querySelectorAll('input:not([type=radio]):not([type=checkbox]), select, .tl-plate, .tl-seg input, .btn-primary')].filter((e) => e.getBoundingClientRect().height < 44 && e.offsetParent).length,
       cta: (() => { const c = document.querySelector('.tl-cta .btn-primary'), tl = document.querySelector('.tl'); return !tl || c.getBoundingClientRect().top > tl.getBoundingClientRect().bottom; })(), crimson: document.querySelectorAll('.btn-primary').length }));
     assert.ok(m.sw <= m.iw, f + ' ' + w + ' overflow ' + m.sw + '>' + m.iw); assert.equal(m.small, 0, f + ' small targets'); assert.ok(m.cta, f + ' cta after tool'); assert.equal(m.crimson, 1);
   }
