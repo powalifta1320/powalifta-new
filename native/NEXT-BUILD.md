@@ -37,6 +37,10 @@ pieces (NATIVE-01): its `inject-all.sh` lacks the `inject-web-auth.rb` line, `We
    without an error; `AppDelegate.swift` ends with the two push methods under "POWALIFTA push
    (native/scripts/inject-push.rb)"; `packageClassList` lists RestTimerPlugin, StoreKitPlugin and WebAuthPlugin.
    A Ruby injector sitting at 0 % CPU means iCloud evicted files: `brctl download native/ios/App/App.xcodeproj`.
+5b. **The real icon and launch image (missed on 1.6 (6), 20 Dec: it was uploaded with Capacitor's blue X).** A fresh
+   `cap add ios` starts with placeholders: `cp -Rf native/ios-overlay/App/App/Assets.xcassets/. native/ios/App/App/Assets.xcassets/`.
+   Check: `cmp native/ios-overlay/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png native/ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png`
+   prints nothing, and the built app's `AppIcon60x60@2x.png` is the red plate, not a blue X.
 6. **Portrait only (NATIVE-11):** Xcode → App target → General → Deployment Info → untick Landscape Left and
    Landscape Right (keep Portrait). Repeat after any `cap add ios`, which brings landscape back.
 7. **Version numbers:** App and PowaWidget targets → General: Version **1.6**, Build **5** (the Desktop project is

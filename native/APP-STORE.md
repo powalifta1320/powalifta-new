@@ -95,7 +95,7 @@ Terms of Use: https://www.powalifta.com/terms.html
 Privacy Policy: https://www.powalifta.com/privacy.html
 ```
 
-**What's New** — v1.6 (22 Dec 2026, for build 1.6 (6), bundle `f9775e3`; checked against the build: `WebAuthPlugin`
+**What's New** — v1.6 (22 Dec 2026, for build 1.6 (7), bundle `5ba4749`. Build 6, bundle `f9775e3`, was uploaded with Capacitor's placeholder icon and launch image and must not be submitted; 7 = 6 + the ios-overlay copied in + the light/dark change; checked against the build: `WebAuthPlugin`
 is registered, portrait only, Get paid shows nothing inside the app). The Google line also needs
 `powalifta://auth-callback` on Supabase's Redirect URLs (not checkable from the code: delete the line if it is not
 there). Screenshots for this build: `shots/store-1.6/upload/` (twelve, 1320 x 2868, taken on the iPhone 17 Pro Max
@@ -122,6 +122,7 @@ COACHES
 
 ALSO
 - Continue with Google.
+- Light or dark: the app now follows your phone. Pick one yourself in You > Settings > Appearance.
 - Left the app open overnight? Today moves to the right day.
 - An invite code that doesn't work now tells you why, and keeps the code.
 - A note to your coach is kept if it fails to send.
