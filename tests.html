@@ -12454,6 +12454,18 @@ group('the merge review\'s two-factor follow-ups (29 Oct)');
   }
 })();
 
+group('the Program tab\'s count: every set of the block (programSetTotals)');
+test('weeks still to come count in the total; as written is of the logged ones only', () => {
+  const S = (o) => Object.assign({ reps: 5, rpe: 8 }, o), wk = (n, sets) => ({ number: n, days: [{ exercises: [{ lift: 'squat', sets }] }] });
+  const done = { completed: true, actualRpe: 8 };
+  const t = programSetTotals({ weeks: [
+    wk(1, [S(done), S(done), S({ completed: true, reps: 3, plannedReps: 5, actualRpe: 8 }), S({ completed: true, actualRpe: 9 })]),
+    wk(2, [S({ skipped: true }), S({ completed: true, rpe: 7, rpeHi: 8, actualRpe: 8.5 })]),
+    wk(3, [S({}), S({}), S({})])] });
+  eq(t.total, 9, 'the open week and the skipped set count'); eq(t.logged, 5); eq(t.asWritten, 3, 'a rep short and a point over are not');
+  eq(programSetTotals(null).total, 0);
+});
+
 group('the coach thread: whose words a session note holds (threadNoteItems)');
 test('the lifter\'s note is on the lifter\'s right, the coach\'s comment on the coach\'s', () => {
   const notes = [{ date: '2026-12-15', note: 'Bench PR!', coachComment: 'Saw it.', coachCommentAt: '2026-12-16T10:00:00Z' }, { date: '2026-12-17', note: ' ', coachComment: null }];

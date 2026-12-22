@@ -15284,6 +15284,20 @@ function _exShortTitle(ex) {
   if (MAIN_LIFTS.includes(ex.lift)) return wrapLiftName(ex.lift, ex.variant);
   return ex.exerciseName || LIFT_LABELS[ex.lift] || 'Exercise';
 }
+// A block's sets, counted over every week of it: { total, logged, asWritten }. asWritten: of the logged ones, no rep
+// short of what was written and not a point or more over the written RPE. Pure; unit-tested.
+function programSetTotals(prog) {
+  const out = { total: 0, logged: 0, asWritten: 0 };
+  ((prog && prog.weeks) || []).forEach(w => (w.days || []).forEach(d => (d.exercises || []).forEach(e => (e.sets || []).forEach(s => {
+    out.total++;
+    if (!s.completed) return;
+    out.logged++;
+    const reps = s.plannedReps != null && s.plannedReps !== '' ? s.plannedReps : s.reps;
+    const short = Number(s.reps) < Number(reps), hard = Number(s.rpe) > 0 && Number(s.actualRpe) >= Number(s.rpeHi || s.rpe) + 1;
+    if (!short && !hard) out.asWritten++;
+  }))));
+  return out;
+}
 // A logged set that went past what was written: RPE a full point over the top of the target.
 function setOvershoot(s) {
   if (!s || !s.completed || s.attempt || s.actualRpe == null || s.rpe == null || s.rpe === '') return 0;
