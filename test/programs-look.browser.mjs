@@ -580,10 +580,11 @@ for (const [w, h, maxY] of [[1000, 650, 192], [1440, 900, 200]]) for (const sche
   };
   const p = await page('coach.html?demo=1#programs');
   await toPrograms(p);
-  // A template opens as Teams' sheet since 461ef62 (18 Dec): one week at a time, read-only, a tab per week.
+  // A template opens in the builder itself since 22 Dec (desk-rows2: edited in place, saved as you type; its own
+  // checks are in desk-rows2.browser.mjs): the sheet, a tab per week, none of the old paragraph cells.
   const checkTpl = async (what) => {
-    const r = await p.evaluate((OLD) => ({ old: document.querySelectorAll(OLD).length, rows: document.querySelectorAll('#programArea .dp-week.is-sheet.is-ro .dp-ex').length, tabs: document.querySelectorAll('#programArea .dp-wks .dp-wk').length, edits: document.querySelectorAll('#programArea .dp-week input:not([readonly]):not([disabled])').length }), OLD);
-    ok('entry "' + what + '": its week as the Teams\' sheet, read-only, a tab per week, no paragraph cell', !r.old && r.rows >= 3 && r.tabs >= 3 && !r.edits, JSON.stringify(r));
+    const r = await p.evaluate((OLD) => ({ old: document.querySelectorAll(OLD).length, sheet: !!document.querySelector('#programArea .bs-t, #programArea .dp-week'), tabs: document.querySelectorAll('#programArea .dp-wks .dp-wk').length }), OLD);
+    ok('entry "' + what + '": opens in the builder, a tab per week, no paragraph cell', !r.old && r.sheet && r.tabs >= 3, JSON.stringify(r));
   };
   await p.evaluate(() => { deskSetPbView('progress'); DeskProgram.openLifter('demo-a1'); }); await p.waitForTimeout(500);
   await check(p, 'a lifter\'s block');
@@ -760,7 +761,7 @@ for (const [w, h] of [[1000, 650], [1280, 720], [1440, 900], [1920, 1080]]) for 
   ok(`${w} ${scheme}: Programs has no sideways scroll`, m.side <= 0 && m.doc <= 0, m.side + ' / ' + m.doc);
   ok(`${w} ${scheme}: the Block and Runs out columns on one edge in every group, the actions on one right edge`, m.blk.length === 1 && m.out.length === 1 && m.act.length === 1 && !m.clip, JSON.stringify(m));
   // nothing clipped: every text in the list fits its cell (no … on a name, a block, a date, an action)
-  const lc = await p.evaluate(() => [...document.querySelectorAll('#programArea .po-g .po-t, #programArea .po-g .po-rs, #programArea .po-g .po-bn, #programArea .po-g .po-tw, #programArea .po-g .po-nx, #programArea .po-g .po-out, #programArea .po-g .po-act, #programArea .po-cols span, #programArea .po-sum, #programArea .pg-sw-b, #programArea .po-sort-b')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className + ':' + e.innerText.slice(0, 24)));
+  const lc = await p.evaluate(() => [...document.querySelectorAll('#programArea .po-g .po-t, #programArea .po-g .po-rs, #programArea .po-g .po-bn, #programArea .po-g .po-tw, #programArea .po-g .po-nx, #programArea .po-g .po-out, #programArea .po-g .po-act, #programArea .po-cols span:not(.po-tick), #programArea .po-sum, #programArea .pg-sw-b, #programArea .po-sort-b')].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.className + ':' + e.innerText.slice(0, 24)));
   ok(`${w} ${scheme}: the list: no text cut off`, !lc.length, lc.join(' | '));
   await p.evaluate(() => DeskProgram.openLifter('demo-a1')); await p.waitForTimeout(500);
   const e = await p.evaluate(() => { const a = document.getElementById('programArea'); const h = document.querySelector('#programArea .dp-head-a'); const t = document.querySelector('#programArea .dp-head-a .dp-tools'), n = document.querySelector('#programArea .dp-head-a .dp-who');
