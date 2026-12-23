@@ -27,9 +27,12 @@ const errs = [];
 async function page(o) {
   o = o || {};
   const ctx = await b.newContext({ viewport: { width: o.w || 1440, height: o.h || 900 }, serviceWorkers: 'block', colorScheme: o.theme || 'dark' });
-  await ctx.route(/supabase\.co|plausible\.io/, (r) => r.abort('blockedbyclient'));
+  // cdnjs and Google Fonts refused too: the page's load event waited on the real network, and the suite timed out when it was slow.
+  await ctx.route(/supabase\.co|plausible\.io|cdnjs\.cloudflare\.com|fonts\.g(oogleapis|static)\.com/, (r) => r.abort('blockedbyclient'));
   await ctx.addInitScript(([native, theme]) => {
     if (native) {
+      // The real app is Capacitor's: a phone-width ?demo=1 without it is the website since 7ace7ea / ec029a6 (18 Dec), shop and all.
+      window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', Plugins: {} };
       const add = () => { if (!document.documentElement) return false; document.documentElement.classList.add('native', 'native-ios'); return true; };
       if (!add()) { const mo = new MutationObserver(() => { if (add()) mo.disconnect(); }); mo.observe(document, { childList: true }); }
     }

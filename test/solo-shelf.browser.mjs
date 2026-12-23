@@ -19,7 +19,8 @@ const ok = (name, cond, extra) => { if (cond) pass++; else fail++; console.log((
 
 async function page(w, h, theme) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block', colorScheme: theme, deviceScaleFactor: 2 });
-  await ctx.route(/supabase\.co|plausible\.io/, (r) => r.abort('blockedbyclient'));
+  // cdnjs and Google Fonts refused too: the page's load event waited on the real network, and the suite timed out when it was slow.
+  await ctx.route(/supabase\.co|plausible\.io|cdnjs\.cloudflare\.com|fonts\.g(oogleapis|static)\.com/, (r) => r.abort('blockedbyclient'));
   await ctx.addInitScript((t) => { try { localStorage.setItem('powa-theme', t); localStorage.setItem('powa-demo-tour-seen-solo', '1'); localStorage.setItem('powa-demo-tour-seen-lifter', '1'); localStorage.setItem('powa-unit', 'kg'); } catch (e) { /* none */ } }, theme);
   const p = await ctx.newPage();
   p.errs = [];
@@ -237,7 +238,7 @@ for (const theme of ['dark', 'light']) {
 // ---------- 4. the laptop editor (programs.html?solo=1 in the Program tab): the same shelf, the same checker ----------
 {
   const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, serviceWorkers: 'block', colorScheme: 'dark' });
-  await ctx.route(/supabase\.co|plausible\.io/, (r) => r.abort('blockedbyclient'));
+  await ctx.route(/supabase\.co|plausible\.io|cdnjs\.cloudflare\.com|fonts\.g(oogleapis|static)\.com/, (r) => r.abort('blockedbyclient'));
   await ctx.addInitScript(() => { try { localStorage.setItem('powa-demo-tour-seen-solo', '1'); localStorage.setItem('powa-demo-tour-seen-lifter', '1'); localStorage.setItem('powa-unit', 'kg'); } catch (e) { /* none */ } });
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message.slice(0, 300)));
   await p.goto(BASE + '/athlete.html?demo=1&solo=1', { waitUntil: 'load' });

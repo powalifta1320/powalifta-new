@@ -212,6 +212,8 @@ const headShown = (p) => p.evaluate(() => { const s = document.querySelector('#p
     const nn = p.locator('.ui-sheet-veil button', { hasText: 'Not now' });
     if (await nn.count()) { await nn.first().click({ timeout: 2000 }).catch(() => {}); await p.waitForTimeout(500); } else break;
   }
+  // The set-by-set screen is one tap from Today's table since f1b906f (18 Dec).
+  await p.locator('[data-pane=today] .at-live', { hasText: 'Log live, set by set' }).tap(); await p.waitForTimeout(600);
   // The set the hero's Log set logs, and its box on the row.
   const tgt = await p.evaluate(() => {
     const presc = document.querySelector('.tx-hero .tdh-presc[data-set]');
