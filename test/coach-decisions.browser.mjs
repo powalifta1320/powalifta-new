@@ -110,8 +110,15 @@ if (run('d23')) {
   AID = 'demo-a2'; await openEditor(p, 'progress', BIG(), 'demo-a2');
   // ---- Block: type in place (15 Dec, third pass: the Block is the Week's cells across the weeks, one value a cell)
   const C = (r, wk, col) => `#programArea .bs-t tbody tr.bs-row >> nth=${r} >> input.dp-cell[data-wk="${wk}"][data-col="${col}"]`;
+  // A week past the sheet's edge is hidden whole since 7188095 (18 Dec): the coach brings it in with its tab in the strip,
+  // then picks the cell.
+  const pick = async (r, wk, col) => {
+    const out = await p.evaluate((w) => getComputedStyle(document.querySelector('#programArea .bs-t th.bs-wk[data-c="' + w + '"]')).visibility === 'hidden', wk);
+    if (out) { await p.click(`#programArea .dp-wk[data-wi="${wk}"]`); await p.waitForTimeout(450); }
+    await p.click(C(r, wk, col));
+  };
   const act = () => p.evaluate(() => { const a = document.activeElement; const tr = a && a.closest('tr.bs-row'); return a && tr ? { r: [...document.querySelectorAll('#programArea .bs-t tbody tr.bs-row')].indexOf(tr), wk: a.getAttribute('data-wk'), col: a.getAttribute('data-col'), v: a.value, bad: a.classList.contains('is-bad'), inv: a.getAttribute('aria-invalid') } : null; });
-  await p.click(C(0, 0, 'n'));
+  await pick(0, 0, 'n');
   await p.keyboard.type('3');
   ok('D23 Block: typing on a picked cell replaces its value (type to replace)', (await act()).v === '3');
   await p.keyboard.press('Enter'); await p.waitForTimeout(150);
@@ -133,51 +140,61 @@ if (run('d23')) {
   await shot(p, 'after-d23-block-why');
   await p.evaluate(() => document.activeElement.blur()); await p.waitForTimeout(150);
   ok('D23 Block: nothing lost on blur: the unread text is still there', await p.evaluate(() => [...document.querySelectorAll('#programArea .bs input.dp-cell.is-bad')].some(i => i.value === 'three')));
-  await p.click(C(0, 0, 'r')); await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
+  await pick(0, 0, 'r'); await p.keyboard.press('Escape'); await p.keyboard.press('Escape');
+
+  // ---- Block: → and Tab carry on into a week past the sheet's edge (stuck at the last one in view from 18 to 23 Dec)
+  const lastIn = await p.evaluate(() => [...document.querySelectorAll('#programArea .bs-t th.bs-wk')].filter(h => getComputedStyle(h).visibility !== 'hidden').map(h => +h.dataset.c).pop());
+  for (const key of ['ArrowRight', 'Tab']) {
+    await pick(2, lastIn, 'l'); await p.keyboard.press(key); await p.waitForTimeout(400);
+    const e = await p.evaluate(() => { const a = document.activeElement, td = a.closest('td'); return { wk: a.dataset.wk, col: a.dataset.col, seen: !!td && getComputedStyle(td).visibility !== 'hidden' && getComputedStyle(a).opacity !== '0' }; });
+    ok('D23 Block: ' + key + ' from the last week in view goes into the next, brought into view', e.wk === String(lastIn + 1) && e.col === 'n' && e.seen, JSON.stringify([lastIn, e]));
+    await pick(4, 0, 'n'); await p.waitForTimeout(400);
+  }
 
   // ---- Block: Shift range, ⌘C, paste a tab-separated range from a spreadsheet, ⌘D fill down, Delete, undo, redo
-  await p.click(C(0, 0, 'n'));
+  await pick(0, 0, 'n');
   await p.keyboard.press('Shift+ArrowRight'); await p.keyboard.press('Shift+ArrowDown');
   ok('D23 Block: Shift with the arrows picks a range (2 × 2)', await p.evaluate(() => document.querySelectorAll('#programArea .bs input.dp-cell.is-in').length === 4));
   await p.keyboard.press(MOD + '+c');
   const clip = await p.evaluate(() => navigator.clipboard.readText());
   ok('D23 Block: ⌘C copies the range as tab-separated text (2 rows × 2 cells)', clip.split('\n').length === 2 && clip.split('\n').every(l => l.split('\t').length === 2 && l.split('\t').every(Boolean)), JSON.stringify(clip));
   await p.evaluate(() => navigator.clipboard.writeText('5\t6\n4\t7\n'));
-  await p.click(C(2, 4, 'n'));
+  await pick(2, 4, 'n');
   await p.keyboard.press(MOD + '+v');
   await p.waitForTimeout(300);
   const pasted = [await cellText(p, 4, 0, 2), await cellText(p, 4, 0, 3)];
   ok('D23 Block: a tab-separated range pasted from Sheets/Excel fills the cells from the picked one', /^5x6 /.test(pasted[0]) && /^4x7 /.test(pasted[1]), pasted.join('|'));
   const undoN = await p.evaluate(() => (_dk.pbUndo || []).length);
-  await p.click(C(0, 6, 'l'));
-  await p.keyboard.type('150'); await p.keyboard.press('Enter'); await p.waitForTimeout(150); await p.keyboard.press('ArrowUp');
+  // 120, not 150: since f6501bc (18 Dec) a load past 1.6x a main lift's max asks first, and Sarah's bench max is 84.
+  await pick(0, 6, 'l');
+  await p.keyboard.type('120'); await p.keyboard.press('Enter'); await p.waitForTimeout(150); await p.keyboard.press('ArrowUp');
   const undoN2 = await p.evaluate(() => (_dk.pbUndo || []).length);
   await p.keyboard.press('Shift+ArrowDown'); await p.keyboard.press('Shift+ArrowDown'); await p.keyboard.press('Shift+ArrowDown');
   await p.keyboard.press(MOD + '+d');
   await p.waitForTimeout(400);
   const filled = [await cellText(p, 6, 0, 0), await cellText(p, 6, 0, 1), await cellText(p, 6, 0, 2), await cellText(p, 6, 0, 3)];
-  ok('D23 Block: ⌘D fills the range down from its top row', filled.every(x => /150kg/.test(x)), filled.join('|'));
+  ok('D23 Block: ⌘D fills the range down from its top row', filled.every(x => /120kg/.test(x)), filled.join('|'));
   ok('D23 Block: a fill is one undo', await p.evaluate(() => (_dk.pbUndo || []).length) === undoN2 + 1, undoN + ' / ' + undoN2);
   await p.keyboard.press('Delete');
   await p.waitForTimeout(400);
   const cleared = [await cellText(p, 6, 0, 1), await cellText(p, 6, 0, 3)];
-  ok('D23 Block: Delete clears the picked cells (sets and reps stay)', cleared.every(x => !/150kg/.test(x) && /^4x5/.test(x)), JSON.stringify(cleared));
+  ok('D23 Block: Delete clears the picked cells (sets and reps stay)', cleared.every(x => !/120kg/.test(x) && /^4x5/.test(x)), JSON.stringify(cleared));
   await p.keyboard.press(MOD + '+z');
   await p.waitForTimeout(300);
-  ok('D23 Block: ⌘Z brings the cleared cells back', /150kg/.test(await cellText(p, 6, 0, 1)));
+  ok('D23 Block: ⌘Z brings the cleared cells back', /120kg/.test(await cellText(p, 6, 0, 1)));
   await p.keyboard.press(MOD + '+z');
   await p.waitForTimeout(300);
-  ok('D23 Block: ⌘Z again undoes the fill (the row below has its own again)', !/150kg/.test(await cellText(p, 6, 0, 1)) && /150kg/.test(await cellText(p, 6, 0, 0)), (await cellText(p, 6, 0, 0)) + ' / ' + (await cellText(p, 6, 0, 1)));
+  ok('D23 Block: ⌘Z again undoes the fill (the row below has its own again)', !/120kg/.test(await cellText(p, 6, 0, 1)) && /120kg/.test(await cellText(p, 6, 0, 0)), (await cellText(p, 6, 0, 0)) + ' / ' + (await cellText(p, 6, 0, 1)));
   await p.keyboard.press(MOD + '+Shift+z');
   await p.waitForTimeout(300);
-  ok('D23 Block: ⇧⌘Z redoes it', /150kg/.test(await cellText(p, 6, 0, 1)));
+  ok('D23 Block: ⇧⌘Z redoes it', /120kg/.test(await cellText(p, 6, 0, 1)));
   // ⌘R fills right, Progress a step a week (15 Dec, third pass)
-  await p.click(C(1, 2, 'l')); await p.keyboard.type('120'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
-  await p.click(C(1, 2, 'l')); await p.keyboard.press(MOD + '+r'); await p.waitForTimeout(500);
+  await pick(1, 2, 'l'); await p.keyboard.type('120'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+  await pick(1, 2, 'l'); await p.keyboard.press(MOD + '+r'); await p.waitForTimeout(500);
   ok('D23 Block: ⌘R fills right into every week after', /120kg/.test(await cellText(p, 3, 0, 1)) && /120kg/.test(await cellText(p, 11, 0, 1)), (await cellText(p, 3, 0, 1)) + ' / ' + (await cellText(p, 11, 0, 1)));
   // 50 undo steps, on Sarah (Arjun is lifting live in the demo: his sets land while the coach types; see the report)
   await openEditor(p, 'progress', BIG(), 'demo-a2');
-  await p.click(C(4, 8, 'n'));
+  await pick(4, 8, 'n');
   const cellA2 = () => p.evaluate(() => { const ex = Store.get().programs.find(x => x.athleteId === 'demo-a2').weeks[8].days[0].exercises[4]; return gridCellText({ sets: ex.sets.filter(s => !s.extra) }); });
   const before50 = await cellA2();
   const u0 = await p.evaluate(() => (_dk.pbUndo || []).length);

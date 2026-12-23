@@ -3061,10 +3061,14 @@
       if (r.right > sr + 1) more.push(th);
     });
     bsMore(sc, more);
+    // The cells' inputs are only see-through: one that is visibility:hidden can't take the focus, so the arrow keys and Tab
+    // stopped at the last week in view (18 to 23 Dec). Focus reaches it, and bsBringGroup brings its week in.
     var st = sc._clip || (sc._clip = sc.appendChild(document.createElement('style')));
     var id = sc._cid || (sc._cid = 'bs' + Math.random().toString(36).slice(2, 8));
     sc.setAttribute('data-bs', id);
-    st.textContent = rules.length ? rules.map(function (r) { return '[data-bs="' + id + '"] ' + r; }).join(',') + '{visibility:hidden}' : '';
+    var sel = rules.map(function (r) { return '[data-bs="' + id + '"] ' + r; });
+    st.textContent = rules.length ? sel.join(',') + '{visibility:hidden}' +
+      sel.map(function (r) { return r + ' input.dp-cell'; }).join(',') + '{visibility:visible;opacity:0;pointer-events:none}' : '';
     sc.style.setProperty('--bs-frozen', Math.round(corner.getBoundingClientRect().width) + 'px');
     // rows under the heads
     t.querySelectorAll('tbody tr').forEach(function (tr) { var r = tr.getBoundingClientRect(); tr.style.visibility = sc.scrollTop > 0 && r.top < hb - 1 ? 'hidden' : ''; });
