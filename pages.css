@@ -751,6 +751,9 @@ body.site .s-co-lead { grid-column: 8 / span 5; }
 body.site .s-co-lead > p:first-child { font-size: clamp(17px, 0.9rem + 0.32vw, 19px); line-height: 1.52; color: var(--text-2); }
 body.site .s-co .s-actions { margin-top: 28px; }
 body.site .s-co p.s-co-fine { margin-top: 20px; font-size: 15px; line-height: 1.5; color: var(--text-3); }
+/* The demo is a different roster on a phone (4 lifters) and on a laptop (20, from 1000 px wide, as coach.html decides): the one thing to try names who is really there. */
+body.site .s-co-on-ph { display: none; }
+@media (max-width: 999px) { body.site .s-co-on-desk { display: none; } body.site .s-co-on-ph { display: inline; } }
 body.site .s-co-shot { min-width: 0; margin: 0; }
 body.site .s-co-shot img { display: block; width: 100%; height: auto; border-radius: 16px; box-shadow: var(--card-sh); background: var(--bg-1); }
 body.site .s-co-sec { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--cg); align-items: start; padding: clamp(80px, 9vw, 136px) 0 0; }   /* all four sides: styles.css pads every section */
