@@ -781,6 +781,39 @@ body.site .s-co-qs dd { font-size: 17px; line-height: 1.6; color: var(--text-2);
 body.site .s-co-end { padding: clamp(80px, 9vw, 136px) 0 0; }
 body.site .s-co-end h2 { font-size: clamp(31px, 1.15rem + 2.1vw, 48px); line-height: 1.04; letter-spacing: -0.032em; }
 body.site .s-co-end p { margin-top: 18px; font-size: clamp(17px, 0.9rem + 0.32vw, 19px); line-height: 1.52; color: var(--text-2); }
+/* Three plain facts under the first screen, on hairlines (each is said in full further down the page). */
+body.site .s-co-facts { list-style: none; margin: clamp(28px, 3vw, 44px) 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--cg); }
+body.site .s-co-facts li { padding: 18px 0 0; border-top: 1px solid var(--hair); }
+body.site .s-co-facts b { display: block; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; color: var(--text); }
+body.site .s-co-facts span { display: block; margin-top: 4px; font-size: 15px; line-height: 1.5; color: var(--text-3); }
+/* A screen sits on the page like a window: its ring, and one long soft shadow under it. */
+body.site .s-co-shot img { box-shadow: var(--card-sh), 0 30px 60px -32px rgba(0, 0, 0, 0.3); }
+/* Motion (23 Dec, the owner: "more motions, sleekness, professionalism"). The page arrives in order, each part of it
+   comes up once as it is reached, and the first screen leans back into place as it is scrolled to. Only transform and
+   opacity, so nothing is pushed around; html.co-m is set in the head, and never with reduced motion or without
+   IntersectionObserver, so the page is whole without any of it. */
+@keyframes co-rise { from { opacity: 0; transform: translateY(14px); } }
+@keyframes co-shot { from { opacity: 0; transform: translateY(30px) scale(0.985); } }
+@keyframes co-lean { from { transform: perspective(1800px) rotateX(7deg) scale(0.965); } to { transform: none; } }
+html.co-m body.site .s-co-head h1 { animation: co-rise 780ms var(--ease-out) both; }
+html.co-m body.site .s-co-lead > * { animation: co-rise 780ms var(--ease-out) both; animation-delay: 80ms; }
+html.co-m body.site .s-co-lead > .s-actions { animation-delay: 160ms; }
+html.co-m body.site .s-co-lead > .s-co-fine { animation-delay: 240ms; }
+html.co-m body.site .s-co-hero { animation: co-shot 900ms var(--ease-out) 220ms both; }
+html.co-m body.site .s-co [data-rv] { opacity: 0; transform: translateY(18px); transition: opacity 700ms var(--ease-out), transform 820ms var(--ease-out); transition-delay: calc(var(--i, 0) * 70ms); }
+html.co-m body.site .s-co [data-rv="shot"] { transform: translateY(34px) scale(0.985); transition-duration: 800ms, 950ms; }
+html.co-m body.site .s-co [data-rv].is-in { opacity: 1; transform: none; }
+@supports (animation-timeline: view()) {
+  @media (min-width: 760px) {
+    html.co-m body.site .s-co-hero picture { display: block; transform-origin: 50% 0; animation: co-lean linear both; animation-timeline: view(); animation-range: entry 0% cover 42%; }
+  }
+}
+/* The arrow of a link leans forward a little more here, and a button answers the pointer by rising a hair. */
+@media (hover: hover) and (pointer: fine) {
+  body.site .s-co .btn-primary { transition: transform 220ms var(--ease-out), filter var(--t-press) ease, box-shadow 220ms var(--ease-out); }
+  body.site .s-co .btn-primary:hover { transform: translateY(-1px); }
+  body.site .s-co .btn-primary:active { transform: scale(0.97); }
+}
 /* Under 1200 px the words go above a laptop's screen, which takes the full width, so its rows can still be read. */
 @media (max-width: 1199px) {
   body.site .s-co-t { grid-column: 1 / span 5; }
@@ -811,6 +844,9 @@ body.site .s-co-end p { margin-top: 18px; font-size: clamp(17px, 0.9rem + 0.32vw
   body.site .s-co-sec > :not(.s-co-t), body.site .s-co-wide > :not(.s-co-t) { margin-top: 24px; }
   body.site .s-co-shot img, body.site .s-co-phone img { border-radius: 20px; }
   body.site .s-co-two { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  body.site .s-co-facts { grid-template-columns: minmax(0, 1fr); margin-top: 24px; }
+  body.site .s-co-facts li { padding: 14px 0 14px; }
+  body.site .s-co-facts li:last-child { padding-bottom: 0; }
   body.site .s-co-qs > div { grid-template-columns: minmax(0, 1fr); padding: 16px 0 18px; }
   body.site :is(.s-co-plans, .s-co-qs) :is(dt, dd) { font-size: 16px; }
   body.site .s-co-plans dd b { font-size: 20px; }
