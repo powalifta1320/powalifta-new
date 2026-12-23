@@ -7,6 +7,7 @@ Built for the barbell. iPhone app on the App Store; Android in the browser (its 
 ## Product
 - [Home](https://www.powalifta.com/): what POWALIFTA does for a coach's week, with the real product, pricing and FAQ
 - [Coach demo](https://www.powalifta.com/coach-preview/desk/overview.html): the coach website on demo data, no sign-up
+- [For coaches](https://www.powalifta.com/for-coaches.html): what a powerlifting coach gets, with real screens, the price and straight answers
 - [Bring your history in](https://www.powalifta.com/switch.html): moving a coaching business, its lifters, history and programs, over
 - [Bring your spreadsheet](https://www.powalifta.com/bring-your-spreadsheet): paste a program from Google Sheets or Excel and see it as a POWALIFTA program, read in the browser, no account
 - [Your data](https://www.powalifta.com/data.html): who owns training data, export and deletion

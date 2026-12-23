@@ -1,7 +1,7 @@
 {
   "redirects": [
     { "source": "/c/:handle", "destination": "/@:handle", "permanent": false },
-    { "source": "/:page(marketplace|guides|guide-rpe|guide-e1rm|guide-dots|guide-peaking|exercises|leaderboard|switch|vs-google-sheets|data|about|faq|privacy|terms|athlete|coach|tools|tools-dots|tools-rpe|tools-plates|tools-attempts)", "destination": "/:page.html", "permanent": true }
+    { "source": "/:page(marketplace|guides|guide-rpe|guide-e1rm|guide-dots|guide-peaking|exercises|leaderboard|switch|vs-google-sheets|for-coaches|data|about|faq|privacy|terms|athlete|coach|tools|tools-dots|tools-rpe|tools-plates|tools-attempts)", "destination": "/:page.html", "permanent": true }
   ],
   "rewrites": [
     { "source": "/bring-your-spreadsheet", "destination": "/bring-your-spreadsheet.html" },

@@ -16,10 +16,10 @@ Added 14 Dec 2026. Goal: see where coaches drop off between a visit and a paid p
 | Step | Event name | Props | Where it fires | Status |
 |---|---|---|---|---|
 | 1. Visit | (pageview) | | every page, automatic | live |
-| 2. Demo opened | `Demo opened` | `role` coach / lifter / solo, `source` hero / faq / close / footer / lifters / solo / vs-google-sheets | a click on any demo link on the homepage and the Sheets page (`data-track` on the link) | built |
+| 2. Demo opened | `Demo opened` | `role` coach / lifter / solo, `source` hero / faq / close / footer / lifters / solo / vs-google-sheets / for-coaches | a click on any demo link on the homepage, the Sheets page and the coaches' page (`data-track` on the link) | built |
 | 3. A meaningful demo action | `Demo action` | `role`, `action` (e.g. `log-set`, `open-lifter`) | inside the demos | hand-over (below) |
 | Price check (side step) | `Pricing used` | `action` roster / fee | the homepage price calculator, the first touch of each part per visit (the fee typed is never sent) | built |
-| 4. Sign-up started | `Signup started` | `role` coach / lifter, `kind` solo / coached (lifters), `source` hero / bar / pricing / close / switch / vs-google-sheets / direct | the sign-up sheet opening on the homepage, once per role per visit | built |
+| 4. Sign-up started | `Signup started` | `role` coach / lifter, `kind` solo / coached (lifters), `source` hero / bar / pricing / close / switch / vs-google-sheets / for-coaches / direct | the sign-up sheet opening on the homepage, once per role per visit | built |
 | 5. Sign-up completed | `Signup completed` | `role`, `kind`, `method` email / apple / google | email: index.html `doSignup` once the account is created; Apple / Google: hand-over | email built; social hand-over |
 | 6. First program created | `Program created` | `role: coach` | the first program a coach saves | hand-over |
 | 7. First lifter invited | `Lifter invited` | `role: coach` | the first invite a coach creates | hand-over |

@@ -735,3 +735,79 @@ body.site .vs-fine { margin-top: 20px; font-size: 15px; color: var(--text-3); }
   body.site .vs-table td { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; padding: 4px 0; }
   body.site .vs-table td::before { content: attr(data-l); font-size: 14px; font-weight: 650; color: var(--text-3); }
 }
+
+/* =====================================================================
+   For coaches (for-coaches.html, 23 Dec 2026): the page an established coach lands on from a message. The homepage's frame
+   and type; the words in the left four columns, the real screen in the right eight at close to its own size, so it can be
+   read. Under 1000 px the words sit above the screen; on a phone the screen is the phone's own. No new colour.
+   ===================================================================== */
+body.site .s-co { padding-bottom: var(--end); }
+body.site .s-co-app { display: none; }                                  /* the iPhone app's wording, without the plan talk */
+html.native:not(.web-app) body.site .s-co-app { display: inline; }
+html.native:not(.web-app) body.site .s-co-shot { display: none; }       /* the app's bundle carries no site-img/ (copy-web.sh) */
+body.site .s-co-head { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--cg); align-items: start; padding: var(--head-top) 0 clamp(40px, 4.4vw, 64px); }
+body.site .s-co-head h1 { grid-column: 1 / span 6; }
+body.site .s-co-lead { grid-column: 8 / span 5; }
+body.site .s-co-lead > p:first-child { font-size: clamp(17px, 0.9rem + 0.32vw, 19px); line-height: 1.52; color: var(--text-2); }
+body.site .s-co .s-actions { margin-top: 28px; }
+body.site .s-co p.s-co-fine { margin-top: 20px; font-size: 15px; line-height: 1.5; color: var(--text-3); }
+body.site .s-co-shot { min-width: 0; margin: 0; }
+body.site .s-co-shot img { display: block; width: 100%; height: auto; border-radius: 16px; box-shadow: var(--card-sh); background: var(--bg-1); }
+body.site .s-co-sec { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--cg); align-items: start; padding: clamp(80px, 9vw, 136px) 0 0; }   /* all four sides: styles.css pads every section */
+body.site .s-co-t { grid-column: 1 / span 4; }
+body.site .s-co-sec > :not(.s-co-t) { grid-column: 5 / -1; }
+body.site .s-co h2 { font-size: clamp(28px, 1.1rem + 1.25vw, 36px); line-height: 1.08; letter-spacing: -0.028em; }
+body.site .s-co-t p { margin-top: 14px; max-width: 34em; font-size: 17px; line-height: 1.6; color: var(--text-2); }
+body.site .s-co-t h2 + p { margin-top: 18px; }
+body.site .s-co-t a.s-co-mail { color: var(--text); font-weight: 600; text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 3px; text-decoration-color: var(--line-2); padding-block: 14px; }
+body.site .s-co-t p:has(> .s-co-mail) { margin-top: 28px; }   /* the two links' 44 px never share a pixel */
+body.site .s-co-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--cg); }
+body.site .s-co-phone { width: 100%; max-width: 393px; }
+body.site .s-co-phone img { border-radius: 28px; }
+/* The price by roster size, and the straight answers: rows on hairlines, the numbers on one edge. */
+body.site .s-co dl { margin: 0; border-bottom: 1px solid var(--hair); }
+body.site .s-co dl > div { border-top: 1px solid var(--hair); }
+body.site .s-co-plans > div { display: flex; align-items: baseline; justify-content: space-between; gap: 24px; padding: 18px 0; }
+body.site .s-co-plans dt { font-size: 17px; font-weight: 650; color: var(--text); }
+body.site .s-co-plans dd { font-size: 17px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+body.site .s-co-plans dd b { font-size: 22px; font-weight: 800; letter-spacing: -0.015em; color: var(--text); }
+body.site .s-co-qs > div { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 5fr); column-gap: var(--cg); row-gap: 6px; padding: 20px 0 22px; }
+body.site .s-co-qs dt { font-size: 17px; font-weight: 650; line-height: 1.45; color: var(--text); }
+body.site .s-co-qs dd { font-size: 17px; line-height: 1.6; color: var(--text-2); text-wrap: pretty; }
+body.site .s-co-end { padding: clamp(80px, 9vw, 136px) 0 0; }
+body.site .s-co-end h2 { font-size: clamp(31px, 1.15rem + 2.1vw, 48px); line-height: 1.04; letter-spacing: -0.032em; }
+body.site .s-co-end p { margin-top: 18px; font-size: clamp(17px, 0.9rem + 0.32vw, 19px); line-height: 1.52; color: var(--text-2); }
+/* Under 1200 px the words go above a laptop's screen, which takes the full width, so its rows can still be read. */
+@media (max-width: 1199px) {
+  body.site .s-co-t { grid-column: 1 / span 5; }
+  body.site .s-co-sec > :not(.s-co-t) { grid-column: 6 / -1; }
+  body.site .s-co-wide > .s-co-t, body.site .s-co-wide > :not(.s-co-t) { grid-column: 1 / -1; }
+  body.site .s-co-wide > .s-co-t { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: var(--cg); }
+  body.site .s-co-wide > .s-co-t h2 { grid-row: 1 / span 6; }
+  body.site .s-co-wide > .s-co-t p { grid-column: 2; }
+  body.site .s-co-wide > .s-co-t h2 + p { margin-top: 2px; }
+  body.site .s-co-wide > :not(.s-co-t) { margin-top: 32px; }
+  body.site .s-co-qs > div { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 899px) {
+  body.site .s-co-head h1, body.site .s-co-lead { grid-column: 1 / -1; }
+  body.site .s-co-lead { margin-top: 22px; }
+  body.site .s-co-lead > p:first-child { max-width: 34em; }
+}
+@media (max-width: 759px) {
+  body.site .s-co-head { padding: 40px 0 36px; }
+  body.site .s-co-lead { margin-top: 18px; }
+  body.site .s-co .s-actions { margin-top: 24px; }
+  body.site :is(.s-co-sec, .s-co-end) { padding-top: 72px; }
+  body.site .s-co-t p { margin-top: 12px; font-size: 16px; }
+  body.site .s-co-t h2 + p { margin-top: 14px; }
+  body.site .s-co-sec > *, body.site .s-co-sec > .s-co-t, body.site .s-co-sec > :not(.s-co-t) { grid-column: 1 / -1; }
+  body.site .s-co-wide > .s-co-t { display: block; }
+  body.site .s-co-wide > .s-co-t h2 + p { margin-top: 14px; }
+  body.site .s-co-sec > :not(.s-co-t), body.site .s-co-wide > :not(.s-co-t) { margin-top: 24px; }
+  body.site .s-co-shot img, body.site .s-co-phone img { border-radius: 20px; }
+  body.site .s-co-two { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  body.site .s-co-qs > div { grid-template-columns: minmax(0, 1fr); padding: 16px 0 18px; }
+  body.site :is(.s-co-plans, .s-co-qs) :is(dt, dd) { font-size: 16px; }
+  body.site .s-co-plans dd b { font-size: 20px; }
+}

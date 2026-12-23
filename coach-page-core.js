@@ -22,7 +22,7 @@
   var HANDLE_RE = /^[a-z0-9_][a-z0-9._]{1,28}[a-z0-9_]$/;
   // The same list as coach_page_reserved() in the migration (the test checks they match).
   var RESERVED = [
-    '404', 'about', 'admin', 'athlete', 'bring-your-spreadsheet', 'coach-profile', 'coach', 'data', 'exercises', 'faq', 'guide-dots',
+    '404', 'about', 'admin', 'athlete', 'bring-your-spreadsheet', 'coach-profile', 'coach', 'data', 'exercises', 'faq', 'for-coaches', 'guide-dots',
     'guide-e1rm', 'guide-peaking', 'guide-rpe', 'guides', 'index', 'join', 'leaderboard', 'marketplace', 'open', 'privacy',
     'reset-password', 'sheet-preview-phone', 'switch', 'terms', 'tests', 'tools-attempts', 'tools-dots', 'tools-plates', 'tools-rpe',
     'tools', 'unsubscribe', 'vs-google-sheets', 'api', 'coach-preview', 'demo-media', 'docs', 'email', 'fonts', 'native', 'plates',

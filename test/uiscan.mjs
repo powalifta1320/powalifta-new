@@ -305,6 +305,8 @@ for (const [w, h, suf] of [[1440, 900, ''], [390, 844, '-m']]) for (const [theme
 // POWALIFTA vs Google Sheets (14 Dec): dark and light, laptop and phone; and the homepage with the roster calculator in use.
 screens.push({ name: 'w-vs-google-sheets', page: 'vs-google-sheets.html', mode: 'web' }, { name: 'w-vs-google-sheets-m', page: 'vs-google-sheets.html', mode: 'web', w: 390, h: 844 },
   { name: 'w-vs-google-sheets-l', page: 'vs-google-sheets.html', mode: 'web', theme: 'light' }, { name: 'w-vs-google-sheets-m-l', page: 'vs-google-sheets.html', mode: 'web', w: 390, h: 844, theme: 'light' });
+// For coaches (23 Dec): dark and light, laptop, the owner's 1000 px window and phone.
+for (const [w, h, suf] of [[1440, 900, ''], [1000, 650, '-t'], [390, 844, '-m']]) for (const [theme, t] of [['dark', ''], ['light', '-l']]) screens.push({ name: 'w-for-coaches' + suf + t, page: 'for-coaches.html', mode: 'web', w, h, theme });
 for (const [w, h, suf] of [[1440, 900, ''], [390, 844, '-m']]) screens.push({ name: 'w-index-pricing' + suf, page: 'index.html', mode: 'web', w, h, eval: "(() => { const n = document.getElementById('rcNum'), f = document.getElementById('rcFee'); n.value = '26'; n.dispatchEvent(new Event('input')); f.value = '120'; f.dispatchEvent(new Event('input')); document.getElementById('scale').scrollIntoView({ block: 'center' }); return true; })()" });
 // PROGRAM BUILDER on a laptop (lifter-program.js): the self-coached lifter's Program is the coach desk's editor in solo mode,
 // in a frame (coach-preview/desk/programs.html?solo=1). frame: true scans the editor's own page too. SOLO_FR waits for the
