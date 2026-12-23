@@ -113,5 +113,10 @@ const call = (body, o) => new Promise((resolve) => {
   r = await call({ id: ID }); assert.strictEqual(r.status, 502); assert.ok(calls.length <= 4, 'at most four hops: ' + calls.length);
   // every answer, good or bad, is never cached and never sniffed
   assert.strictEqual(r.headers['cache-control'], 'no-store'); assert.strictEqual(r.headers['x-content-type-options'], 'nosniff');
+  // the import screen's own copy of the rule (import-core.js sheetLinkRef) reads every link the function would
+  const vm = require('vm'), src = require('fs').readFileSync(require('path').join(__dirname, '../import-core.js'), 'utf8');
+  const pageRef = vm.runInNewContext('(' + src.slice(src.indexOf('function sheetLinkRef'), src.indexOf('// What went wrong with a link')) + ')');
+  for (const tail of ['', '/edit', '/edit?usp=sharing#gid=0', '/htmlview', '/export?format=csv&gid=0']) for (const pre of ['https://docs.google.com/spreadsheets/d/', 'docs.google.com/spreadsheets/u/2/d/', 'https://docs.google.com/a/example.org/spreadsheets/d/', 'https://evil.example/https://docs.google.com/spreadsheets/d/', 'https://docs.google.com/document/d/'])
+    assert.strictEqual(JSON.stringify(pageRef(pre + ID + tail)), JSON.stringify(handler._parseLink(pre + ID + tail)), pre + tail);
   console.log('sheet-api: all passed');
 })().catch((e) => { console.error('sheet-api: FAILED', e.message); process.exit(1); });

@@ -1318,12 +1318,21 @@ function _buildCoachDemoData() {
     ] });
     programs.push({ id: 'invite:DEMO42', athleteId: 'invite:DEMO42', coachId: DC, name: 'First block', weeks: [jw(1, 0), jw(2, 0.5), jw(3, 1)], maxes: null, inviteCode: 'DEMO42', pendingName: 'Jordan' });
   }
-  // A template is the block as written: a fresh copy, nothing logged in it.
-  const tplWeeks = JSON.parse(JSON.stringify(programs[0].weeks));
-  tplWeeks.forEach(w => w.days.forEach(d => d.exercises.forEach(e => e.sets.forEach(st => {
-    if (st.plannedWeight != null) st.weight = st.plannedWeight;
-    delete st.plannedWeight; st.completed = false; st.actualRpe = null; st.completedAt = null;
-  }))));
+  // A block as its coach wrote it: a fresh copy with nothing in it from the lifter who trains it (no ticks, no RPE
+  // felt, no set they added, the coach's reps and load back where the day changed them). Templates and listings.
+  const asWritten = (weeks) => JSON.parse(JSON.stringify(weeks)).map(w => {
+    w.days.forEach(d => { delete d.scheduledDate; d.exercises.forEach(e => {
+      e.sets = e.sets.filter(st => !st.extra);
+      e.sets.forEach(st => {
+        if (st.plannedWeight != null) st.weight = st.plannedWeight;
+        if (st.plannedReps != null) st.reps = st.plannedReps;
+        delete st.plannedWeight; delete st.plannedReps; delete st.skipped;
+        st.completed = false; st.actualRpe = null; st.completedAt = null;
+      });
+    }); });
+    return w;
+  });
+  const tplWeeks = asWritten(programs[0].weeks);
   // 17 Dec: named for what it is (three weeks), and inside the checker's per-session limits (bench 7, hinge 5): the
   // close-grip bench line (3 sets) and the RDL line (3 sets) come out of the template; every other line and number
   // stays as Arjun's block has it.
@@ -1341,10 +1350,11 @@ function _buildCoachDemoData() {
   // a "this month" figure, and a refund) instead of an empty state.
   const tsAgo = n => daysAgo(n) + 'T12:00:00Z';
   // 18 Dec: each listing's length and name come from the program it sells (all three are three weeks), so what the
-  // card says can never drift from what a buyer gets. The descriptions say only what the weeks hold.
-  const listing = (o, prog) => Object.assign(o, { title: prog.weeks.length + '-Week ' + prog.name, weekCount: prog.weeks.length, programPayload: { weeks: prog.weeks } });
+  // card says can never drift from what a buyer gets. The descriptions say only what the weeks hold. The weeks sold are
+  // the coach's (asWritten), never the lifter's ticked sets, and an edit to the lifter's block leaves the listing alone.
+  const listing = (o, prog) => Object.assign(o, { title: prog.weeks.length + '-Week ' + prog.name, weekCount: prog.weeks.length, programPayload: { weeks: asWritten(prog.weeks) } });
   const marketplacePrograms = [
-    listing({ id: 'demo-mkt-1', coachId: DC, description: 'For intermediate lifters chasing a bigger squat and pull. Each lift has a top set by RPE, then back-off sets, with paused squats, close-grip bench and RDLs alongside.', tier: 'block', category: 'strength', priceCents: 2999, status: 'published', soldCount: 9, createdAt: tsAgo(120), reference1RMs: { squat: 215, bench: 140, deadlift: 260 } }, programs[0]),
+    listing({ id: 'demo-mkt-1', coachId: DC, description: 'For intermediate lifters chasing a bigger squat and pull. Each lift has a top set by RPE, then back-off sets, with paused squats, close-grip bench and RDLs alongside.', tier: 'short', category: 'strength', priceCents: 2999, status: 'published', soldCount: 9, createdAt: tsAgo(120), reference1RMs: { squat: 215, bench: 140, deadlift: 260 } }, programs[0]),
     listing({ id: 'demo-mkt-2', coachId: DC, description: 'The last weeks into a meet: two weeks of squat, bench and deadlift days at RPE 7.5 to 8, then meet week with openers only.', tier: 'short', category: 'peaking', priceCents: 3999, status: 'published', soldCount: 5, createdAt: tsAgo(90), reference1RMs: { squat: 215, bench: 140, deadlift: 260 } }, programs[2]),
     listing({ id: 'demo-mkt-3', coachId: DC, description: 'Squat, bench and deadlift days, two working sets of each at RPE 7.5 and 8, for lifters building work before a heavier block.', tier: 'short', category: 'hypertrophy', priceCents: 1999, status: 'pending_review', soldCount: 0, createdAt: tsAgo(6), reference1RMs: { bench: 140 } }, programs[1])
   ];

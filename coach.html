@@ -3866,6 +3866,7 @@ function openSheetImport(athleteId, opts) {
     // Program from a photo first (program-photo.js); pasting the text stays right under it.
     if (window.PhotoImport) {
       sheet.appendChild(PhotoImport.pickTile({ athleteId, closeImport: close, sheet }));
+      if (window.SwitchKit && PhotoImport.linkOk()) sheet.appendChild(PhotoImport.linkTile({ athleteId, closeImport: close }));
       sheet.appendChild(el('div', { class: 'imp-or' }, 'Or paste from Google Sheets or Excel'));
     }
     sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, _desk() ? 'Copy the cells in Google Sheets or Excel and paste them here, weeks across or a table of weeks, days and sets. A written block works too ("Week 1", "Day 1", "Squat 3x5 @8").' : 'Copy the cells from Google Sheets or Excel and paste them here. Written programs work too: "Week 1", "Day 1", "Squat 3x5 @8".'));

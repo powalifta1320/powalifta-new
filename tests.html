@@ -14286,6 +14286,54 @@ group('the spreadsheets coaches have, pasted (parseProgramSheet, WIDE-C02)');
   });
 })();
 
+group('a Google Sheets link (import-core.js sheetLinkRef, sheetLinkWords)');
+(() => {
+  const ID = '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms', PUB = '2PACX-1vQabcdefghijklmnopqrstuvwxyz0123456789';
+  const R = (t) => JSON.stringify(ImportCore.sheetLinkRef(t));
+  test('every form a coach copies gives the id alone', () => {
+    ['https://docs.google.com/spreadsheets/d/' + ID + '/edit?usp=sharing#gid=0', '  docs.google.com/spreadsheets/d/' + ID + ' ', 'https://docs.google.com/spreadsheets/u/1/d/' + ID + '/edit', 'https://docs.google.com/a/example.org/spreadsheets/d/' + ID + '/edit', 'https://docs.google.com/spreadsheets/d/' + ID + '/htmlview'].forEach(l => eq(R(l), JSON.stringify({ id: ID }), l));
+    eq(R('https://docs.google.com/spreadsheets/d/e/' + PUB + '/pubhtml?gid=0'), JSON.stringify({ pub: PUB }));
+    eq(R('https://docs.google.com/spreadsheets/d/' + ID + '/edit?rtpof=true'), JSON.stringify({ id: ID, office: true }));
+  });
+  test('anything else is refused, a sheet\'s address inside another link included', () => {
+    ['', null, 'Squat 3x5', ID, 'https://example.com/?next=https://docs.google.com/spreadsheets/d/' + ID, 'https://docs.google.com.evil.example/spreadsheets/d/' + ID, 'https://docs.google.com/document/d/' + ID, 'https://docs.google.com/spreadsheets/d/short/edit', 'javascript:alert(1)//docs.google.com/spreadsheets/d/' + ID].forEach(l => eq(ImportCore.sheetLinkRef(l), null, String(l)));
+    eq(R('https://drive.google.com/file/d/' + ID + '/view'), JSON.stringify({ drive: true }));
+  });
+  test('each failure says what to do, and offers a retry only when one can help', () => {
+    assert(/Anyone with the link can view/.test(ImportCore.sheetLinkWords('private').text[0]));
+    ['private', 'missing', 'slow', 'empty', 'upstream', 'network', 'constructor'].forEach(c => assert(ImportCore.sheetLinkWords(c).retry, c));
+    ['notlink', 'link', 'drive', 'none', 'big', 'busy'].forEach(c => assert(!ImportCore.sheetLinkWords(c).retry, c));
+    assert(/Excel/.test(ImportCore.sheetLinkWords('missing', { id: ID, office: true }).title));
+  });
+})();
+
+group('demo marketplace listings say what they sell');
+(() => {
+  const S = _buildCoachDemoData().store, L = S.marketplacePrograms;
+  const sets = (m) => m.programPayload.weeks.reduce((o, w) => o.concat(...w.days.map(d => [].concat(...d.exercises.map(e => e.sets)))), []);
+  test('each title, length and cycle size is the payload\'s own', () => {
+    assert(L.length === 3);
+    L.forEach(m => {
+      const n = m.programPayload.weeks.length;
+      eq(m.weekCount, n, m.id); eq(Number(/^(\d+)-Week /.exec(m.title)[1]), n, m.title);
+      eq(m.tier, n <= 4 ? 'short' : 'block', m.id + ': the publish form calls 3 to 4 weeks a short cycle');
+    });
+    eq(L[0].title, '3-Week Strength Block');
+  });
+  test('the weeks sold are the coach\'s, with nothing a lifter did in them', () => {
+    L.forEach(m => sets(m).forEach(x => assert(!x.completed && x.actualRpe == null && !x.completedAt && !x.extra && x.plannedReps == null, m.id)));
+    // Tom's second week: written 5 and 5; he did 3 on the second and added a set
+    eq(L[1].programPayload.weeks[1].days[0].exercises[0].sets.map(x => x.reps).join(), '5,5');
+  });
+  test('the descriptions hold for the payload', () => {
+    const names = (m) => [].concat(...m.programPayload.weeks[0].days.map(d => d.exercises.map(e => (e.variant || '') + ' ' + e.lift))).join('|');
+    assert(/Paused squat/.test(names(L[0])) && /Close Grip bench/.test(names(L[0])) && /RDL deadlift/.test(names(L[0])), names(L[0]));
+    L[2].programPayload.weeks.forEach(w => w.days.forEach(d => d.exercises.forEach(e => eq(e.sets.map(x => x.rpe).join(), '7.5,8'))));
+    L[1].programPayload.weeks[2].days.forEach(d => d.exercises.forEach(e => eq(e.sets.length, 1, 'openers only')));
+  });
+  test('editing the lifter\'s block leaves the listing alone', () => { assert(!S.programs.some(p => p.weeks === L[0].programPayload.weeks || p.weeks[0] === L[0].programPayload.weeks[0])); });
+})();
+
 group('the coach dates a day, a sheet pasted into the grid (desk-program.js, WIDE-C04, WIDE-C02)');
 (() => {
   const DP = window.DeskProgram;

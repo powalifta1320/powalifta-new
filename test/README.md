@@ -33,6 +33,18 @@ unsubscribe and send-client-error (edge-aal checks only their two-factor gate); 
 clubs, the leaderboard and programs; export completeness; the marketplace purchase-to-delivery path; the server-side
 content filter. Things only a real iPhone can tell: docs/REAL-DEVICE-CHECKLIST.md.
 
+## The website bar's Start free on every page
+
+`BASE=http://127.0.0.1:<port> node test/bar-pill-pages.browser.mjs`: every page in sitemap.xml scrolled down and back at
+393, 1000 and 1440, sampled every 40 px. The pill may change once each way on the homepage and never on another page;
+Log in is the bar's rightmost outlined pill from 880 px up (in the menu below that). A page added to the sitemap is covered.
+
+## Bring a program in from a Google Sheets link
+
+`BASE=http://127.0.0.1:<port> node test/sheet-link.browser.mjs`: coach.html on the laptop, `/api/sheet` mocked (Google and
+the live site are never asked): one tab, several tabs, every failure and its words, Cancel, the 20 s limit, the demo, dark
+and light at 1000x650, 1280 and 1440. `node test/sheet-api.test.cjs` covers the function itself.
+
 ## Unit tests (no dependencies)
 
 Runs the whole `tests.html` assertion suite headlessly in Node — same pure

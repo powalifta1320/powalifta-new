@@ -2,6 +2,8 @@
    import-ui.js — the import intake's screens (2026-10-28)
    One sheet a coach brings their coaching in through: any file (paste, CSV, TSV, TXT, .xlsx, .ods,
    .zip, .json; PDFs and photos go to Program from a photo), then the step it needs:
+     a Google Sheets link      → read once through /api/sheet (laptop only; the sheet must be shared by link),
+                                 then as the workbook it is
      a workbook or a zip       → Which tab?
      a client list             → seats left on the plan, pick who to invite → invites (and emails)
      a lifter's history        → whose (a coach's import) → the columns it couldn't place, with a
@@ -19,6 +21,7 @@ var ImportUI = (function () {
   var SK = function () { return window.SwitchKit; };
   var MB = 1024 * 1024, MAX_TEXT = 8 * MB, MAX_BOOK = 30 * MB, MAX_ZIP = 40 * MB, MAX_JSON = 20 * MB;
   var BIG = 3000;          // rows: past this a plan runs a chunk at a time, with a progress line
+  var LINK_WAIT = 20000;   // ms for a Google Sheets link before the page gives up on it
   var PHOTO_MAX = 8;       // files read in a row by Program from a photo
 
   var IC_BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
@@ -405,7 +408,7 @@ var ImportUI = (function () {
   }
 
   // ================================================================= the intake
-  // opts: { mode: 'hub' | 'history' | 'roster' | 'program', athleteId, self, files, sample }
+  // opts: { mode: 'hub' | 'history' | 'roster' | 'program', athleteId, self, files, sheetLink, sample }
   function open(opts) {
     opts = opts || {};
     var u = me();
@@ -417,7 +420,7 @@ var ImportUI = (function () {
       athleteId: (!!opts.self || !coach) ? u.id : (opts.athleteId || null),
       fromProgram: opts.mode === 'program', file: null, res: null, table: null, a: null, fields: null,
       fileName: null, opts: { unit: unitNow(), dateOrder: null, noRpe: 0 }, ext: null, extKey: null, plan: null,
-      existing: null, existingBw: null, planning: 0
+      existing: null, existingBw: null, planning: 0, link: '', linkErr: '', linkSeq: 0
     };
     var ui = shell();
     var athlete = function () { return st.athleteId ? (st.self ? u : athleteById(st.athleteId)) : null; };
@@ -425,6 +428,8 @@ var ImportUI = (function () {
 
     // ---------------------------------------------------------------- 1. the intake
     var PDF_OK = function () { return !st.self && st.mode !== 'history' && st.mode !== 'roster' && !!window.PhotoImport; };
+    // The laptop only: /api/sheet answers this site's own pages, not the iPhone app's (api/sheet.js).
+    var LINK_OK = function () { return !st.self && !!window.PhotoImport && PhotoImport.linkOk(); };
     function intake(dir) {
       var t = st.self ? ['Import your training history', 'From Strong, Hevy, FitNotes or your own spreadsheet. You see every set before it\'s saved.']
         : st.mode === 'history' && st.athleteId ? ['Import ' + first() + '\'s history', 'A training log, an app\'s export or a past block. You see every set before it\'s saved, and the same file twice adds nothing.']
@@ -457,6 +462,17 @@ var ImportUI = (function () {
       pasteBtn.addEventListener('click', function () { paste.hidden = !paste.hidden; pasteBtn.hidden = !paste.hidden; if (!paste.hidden) { try { ta.focus(); } catch (e) { /* fine */ } } });
       var ps = el('div', { style: 'text-align:center;margin-top:6px' });
       ps.appendChild(pasteBtn);
+      if (LINK_OK()) {
+        var linkBtn = el('button', { type: 'button', class: 'im-quiet', style: 'margin-left:20px' }, 'Paste a Google Sheets link');
+        var link = PhotoImport.linkForm({ value: st.link, error: st.linkErr, onRead: readLink });
+        link.style.marginTop = '12px';
+        var showLink = function (on) { link.hidden = !on; linkBtn.hidden = on; };
+        linkBtn.addEventListener('click', function () { showLink(true); try { link.querySelector('input').focus(); } catch (e) { /* fine */ } });
+        showLink(!!(st.link || st.linkErr));
+        ps.appendChild(linkBtn);
+        inner.appendChild(link);
+        st.linkErr = '';
+      }
       inner.appendChild(ps);
       inner.appendChild(paste);
       // The demo: the whole flow on built-in files.
@@ -483,8 +499,8 @@ var ImportUI = (function () {
     }
 
     // ---------------------------------------------------------------- 2. reading
-    function reading(name, line) {
-      var inner = ui.step({ title: 'Reading your file', sub: '', back: null });
+    function reading(name, line, title) {
+      var inner = ui.step({ title: title || 'Reading your file', sub: '', back: null });
       var r = el('div', { class: 'im-reading', role: 'status', 'aria-live': 'polite' });
       r.appendChild(el('b', {}, name || 'Your file'));
       var bar = el('div', { class: 'im-bar', 'aria-hidden': 'true' }, el('i'));
@@ -498,8 +514,9 @@ var ImportUI = (function () {
       var box = el('div', { class: 'im-alert is-bad', role: 'alert' });
       (Array.isArray(msg) ? msg : [msg]).forEach(function (m) { box.appendChild(el('p', {}, m)); });
       inner.appendChild(box);
-      ui.setFoot((acts || []).concat([btn('Choose another file', (acts && acts.length) ? 'ui-btn-soft' : 'btn-primary', function () { intake('back'); })]));
+      ui.setFoot((acts || []).concat([btn(otherWord(), (acts && acts.length) ? 'ui-btn-soft' : 'btn-primary', function () { intake('back'); })]));
     }
+    function otherWord() { return st.file && st.file.link ? 'Use another link' : 'Choose another file'; }
     var isMedia = function (f) { return /^image\//.test(f.type || '') || f.type === 'application/pdf' || /\.(pdf|png|jpe?g|heic|heif|webp|gif)$/i.test(f.name || ''); };
     function readFiles(files) {
       files = (files || []).filter(Boolean);
@@ -537,6 +554,7 @@ var ImportUI = (function () {
         : 'That file is too big to open here. Save the tabs you need into a smaller copy.';
     };
     function readOne(f) {
+      st.link = '';
       var rd = reading(f.name);
       readBytes(f).then(function (u8) {
         var kind = IC().sniff(f.name, u8);
@@ -574,7 +592,41 @@ var ImportUI = (function () {
       if (size > MAX_TEXT) throw errorOf(TOO_BIG('text'));
       return Promise.resolve({ name: name, tables: IC().tablesFromText(IC().decodeBytes(u8).text, name) });
     }
+    // A Google Sheets link: the sheet is read once through the site's own function (api/sheet.js), which hands back
+    // the workbook, so from here it's the file import: the same tabs, the same reader, the same check. In the demo
+    // nothing is asked of Google: a built-in sheet comes in its place.
+    function linkFailed(code, ref) {
+      if (ui.isClosed()) return;
+      var w = IC().sheetLinkWords(code, ref);
+      st.file = { name: 'Google Sheet', kind: 'xlsx', link: true };
+      failed(w.text, w.retry ? [btn('Try again', 'btn-primary', function () { readLink(st.link); })] : [], w.title);
+    }
+    function readLink(text) {
+      st.link = String(text == null ? '' : text).trim(); st.linkErr = '';
+      var ref = IC().sheetLinkRef(st.link), demo = isDemo();
+      var bad = !st.link ? (demo ? '' : 'none') : !ref ? 'notlink' : ref.drive ? 'drive' : '';
+      if (bad) { st.linkErr = IC().sheetLinkWords(bad).text[0]; intake('back'); return; }
+      if (demo) return loadSample('sheet');
+      var n = ++st.linkSeq, over = false, ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      var mine = function () { return n === st.linkSeq && !over && !ui.isClosed(); };
+      var end = function (code) { if (!mine()) return; over = true; clearTimeout(timer); if (ctl) ctl.abort(); linkFailed(code, ref); };
+      var timer = setTimeout(function () { end('slow'); }, LINK_WAIT);   // the function itself gives Google 9 s
+      var rd = reading('Google Sheet', 'Asking Google for it. Nothing is saved until you say so.', 'Reading your sheet');
+      ui.setFoot([btn('Cancel', 'ui-btn-soft', function () { over = true; clearTimeout(timer); if (ctl) ctl.abort(); intake('back'); })]);
+      fetch('/api/sheet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(ref.pub ? { pub: ref.pub } : { id: ref.id }), signal: ctl ? ctl.signal : undefined }).then(function (r) {
+        if (r.status !== 200) return r.json().catch(function () { return null; }).then(function (j) { end(String((j && j.error) || 'http')); });
+        return r.arrayBuffer().then(function (buf) {
+          var u8 = new Uint8Array(buf);
+          if (!mine()) return;
+          if (u8[0] !== 0x50 || u8[1] !== 0x4B) return end('http');   // a page, not a workbook
+          over = true; clearTimeout(timer); ui.setFoot([]);
+          st.file = { name: 'Google Sheet', kind: 'xlsx', link: true };
+          return Promise.resolve().then(function () { return fromBytes('xlsx', u8, 'Google Sheet', rd); }).then(function (res) { if (res) gotTables(res); }).catch(readError);
+        });
+      }).catch(function () { end('network'); });
+    }
     function fromText(text, name) {
+      st.link = '';
       st.file = { name: name, kind: 'text' };
       gotTables({ name: name, tables: IC().tablesFromText(text, name) });
     }
@@ -587,6 +639,7 @@ var ImportUI = (function () {
       if (ui.isClosed()) return;
       st.res = res;
       var tables = (res.tables || []).filter(function (t) { return t.rows && t.rows.length; });
+      if (!tables.length && st.file && st.file.link) return linkFailed('empty');
       if (!tables.length) return failed('There\'s nothing in ' + (res.name || 'that file') + ' to read. If it\'s a spreadsheet, check the tab has data in it.');
       if (tables.length === 1) return openTable(tables[0]);
       pickTab(res, tables);
@@ -613,7 +666,7 @@ var ImportUI = (function () {
     }
     function pickTab(res, tables, dir) {
       var isZip = !res.book;
-      var inner = ui.step({ title: isZip ? 'Which file?' : 'Which tab?', sub: (res.name || 'This file') + ' has ' + tables.length + (isZip ? ' files' : ' tabs') + '. Pick the one to bring in.', back: function () { intake('back'); }, dir: dir });
+      var inner = ui.step({ title: isZip ? 'Which file?' : 'Which tab?', sub: (st.file && st.file.link && !st.file.sample ? 'This sheet' : res.name || 'This file') + ' has ' + tables.length + (isZip ? ' files' : ' tabs') + '. Pick the one to bring in.', back: function () { intake('back'); }, dir: dir });
       var rows = tables.map(function (t) {
         var a = IC().analyse(t, { remembered: rememberedMaps() });
         var k = kindWords(a, t);
@@ -621,6 +674,11 @@ var ImportUI = (function () {
           onClick: function () { openTable(t, function () { pickTab(res, tables, 'back'); }); } });
       });
       inner.appendChild(uiList(rows));
+      // A sheet's first tab is the default: one press reads it.
+      if (st.file && st.file.link) {
+        var lead = tables.filter(function (t) { return !t.hidden; })[0] || tables[0];
+        ui.setFoot([btn('Read \u201C' + (lead.name.length > 28 ? lead.name.slice(0, 27) + '\u2026' : lead.name) + '\u201D', 'btn-primary', function () { openTable(lead, function () { pickTab(res, tables, 'back'); }); })]);
+      }
       if (res.skipped && res.skipped.length) inner.appendChild(el('p', { class: 'im-note' }, 'Not read: ' + res.skipped.slice(0, 6).join(', ') + (res.skipped.length > 6 ? ' and ' + (res.skipped.length - 6) + ' more' : '') + '. Photos and PDFs come in through Bring a program in.'));
     }
     // A quick look read the tab's first rows: the whole tab is read once it's picked, whenever the quick look
@@ -675,7 +733,7 @@ var ImportUI = (function () {
       var go = found === 'roster' ? btn('Invite the people in it', 'btn-primary', function () { st.mode = 'roster'; rosterStep(); })
         : found === 'history' ? btn(st.athleteId ? 'Import it as ' + first() + '\'s history' : 'Import it as a lifter\'s history', 'btn-primary', function () { st.mode = 'history'; st.fromProgram = false; if (st.athleteId) historyStep(); else pickLifter(); })
         : btn('Check it as a program', 'btn-primary', function () { st.mode = 'program'; toProgram(); });
-      ui.setFoot([go, btn('Choose another file', 'ui-btn-soft', function () { intake('back'); })]);
+      ui.setFoot([go, btn(otherWord(), 'ui-btn-soft', function () { intake('back'); })]);
     }
     // Columns it couldn't place at all: what's in this file, then the columns.
     function unknownStep() {
@@ -1083,6 +1141,8 @@ var ImportUI = (function () {
     // ---------------------------------------------------------------- 8. a past block (a program file, for a lifter's history)
     function programRead(a) {
       var name = (st.file && st.file.name ? st.file.name.replace(/\.[a-z0-9]+$/i, '') : 'Imported program') + (st.table && st.res && st.res.tables && st.res.tables.length > 1 ? ' · ' + st.table.name : '');
+      // A sheet read by its link has no file name: its tab names the program (never "Sheet1").
+      if (st.file && st.file.link) name = st.table && st.table.name && !/^sheet\s*\d*$/i.test(st.table.name) ? st.table.name : 'Imported program';
       if (a.layout === 'grid') return IC().gridToRead(a, { unit: unitNow(), name: name });
       return IC().programToRead(a, { unit: unitNow(), name: name });
     }
@@ -1380,12 +1440,13 @@ var ImportUI = (function () {
     // ---------------------------------------------------------------- samples (the demo)
     function loadSample(id) {
       var S = IC().SAMPLES;
-      if (id === 'workbook') {
-        var rd = reading('Training 2026.xlsx');
+      if (id === 'workbook' || id === 'sheet') {
+        var asLink = id === 'sheet', nm = asLink ? 'Sample Google Sheet' : 'Training 2026.xlsx';
+        var rd = asLink ? reading(nm, null, 'Reading your sheet') : reading(nm);
         IC().loadXlsx().then(function () {
-          var bytes = IC().sampleWorkbookBytes();
-          st.file = { name: 'Training 2026.xlsx', kind: 'xlsx', sample: true };
-          return fromBytes('xlsx', bytes, 'Training 2026.xlsx', rd);
+          var bytes = IC().sampleWorkbookBytes({ programFirst: asLink });
+          st.file = { name: nm, kind: 'xlsx', sample: true, link: asLink };
+          return fromBytes('xlsx', bytes, nm, rd);
         }).then(function (res) { if (res) gotTables(res); }).catch(readError);
         return;
       }
@@ -1397,6 +1458,7 @@ var ImportUI = (function () {
 
     intake();
     if (opts.files && opts.files.length) readFiles([].slice.call(opts.files));
+    else if (opts.sheetLink != null) readLink(opts.sheetLink);
     else if (opts.sample) loadSample(opts.sample);
     return ui;
   }
