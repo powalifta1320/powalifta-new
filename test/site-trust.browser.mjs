@@ -221,6 +221,57 @@ for (const [label, vp] of [['1440', { width: 1440, height: 900 }], ['393', { wid
   if (OUT) await page.screenshot({ path: path.join(OUT, 'vs-google-sheets-' + label + '.png'), fullPage: true });
   await ctx.close();
 }
+// ---------------------------------------------------------------- 4. the coaches' page (for-coaches.html, 23 Dec)
+for (const [label, vp] of [['1440', { width: 1440, height: 900 }], ['1000', { width: 1000, height: 650 }], ['393', { width: 393, height: 852 }]]) {
+  const ctx = await ctxFor(vp);
+  const page = await ctx.newPage();
+  const errors = [], missing = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('response', (q) => { if (q.status() >= 400 && q.url().startsWith(BASE)) missing.push(q.url()); });
+  await page.addInitScript(() => { window.__cls = 0; new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true }); });
+  await page.goto(BASE + 'for-coaches.html', GO);
+  await page.waitForTimeout(1000);
+  await page.evaluate(async () => { for (let y = 0; y < document.documentElement.scrollHeight; y += 600) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } await new Promise((r) => setTimeout(r, 400)); });
+  const r = await page.evaluate(() => {
+    const vis = (e) => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0; };
+    const text = document.body.innerText, imgs = [...document.querySelectorAll('main img')];
+    return {
+      over: document.documentElement.scrollWidth - window.innerWidth, h1: document.querySelectorAll('h1').length, text,
+      asks: [...document.querySelectorAll('main .btn-primary')].filter(vis).map((e) => e.innerText.trim() + ' ' + e.getAttribute('href')),
+      demo: !!document.querySelector('main a[href="/coach.html?demo=1"]'), sheet: !!document.querySelector('main a[href="/bring-your-spreadsheet.html"]'),
+      prices: [...document.querySelectorAll('.s-co-plans > div')].map((d) => d.innerText.replace(/\s+/g, ' ').trim()).join(' | '),
+      imgs: imgs.map((i) => [i.currentSrc, i.naturalWidth > 0, !!i.alt, i.hasAttribute('width') && i.hasAttribute('height')]),
+      eager: imgs.filter((i) => i.loading !== 'lazy').length,
+      small: [...document.querySelectorAll('main a')].filter((a) => vis(a) && a.getBoundingClientRect().height < 44).map((a) => a.innerText),
+      cls: window.__cls, ld: [...document.querySelectorAll('script[type="application/ld+json"]')].every((s) => { try { JSON.parse(s.textContent); return true; } catch (e) { return false; } }),
+    };
+  });
+  const n = 'for-coaches ' + label;
+  ok(r.over <= 0, n + ': no sideways scroll (' + r.over + ')');
+  ok(r.h1 === 1 && !/[\u2014\u{1F300}-\u{1FAFF}]/u.test(r.text), n + ': one h1, no em dashes, no emoji');
+  ok(r.asks.length === 2 && r.asks.every((a) => a === 'Try it free with 3 lifters /index.html#signup-coach'), n + ': the one ask, top and bottom, opens coach sign-up (' + JSON.stringify(r.asks) + ')');
+  ok(r.demo && r.sheet, n + ': the demo and Bring your spreadsheet are linked');
+  ok(r.prices === 'Up to 3 lifters Free | 4 to 10 lifters $24.99 a month | 11 to 25 lifters $49.99 a month | 26 lifters or more $99.99 a month', n + ': the homepage\'s prices (' + r.prices + ')');
+  ok(/It is new/.test(r.text), n + ': says it is new');
+  ok(r.imgs.length === 9 && r.imgs.every((i) => /\/site-img\/coaches(-light)?\//.test(i[0]) && i[1] && i[2] && i[3]) && r.eager === 1, n + ': nine real screens, each loaded, described and sized, all but the first lazy');
+  ok(vp.width >= 760 || r.imgs.every((i) => /-ph-|today-/.test(i[0])), n + ': a phone gets the phone\'s screens');
+  ok(r.cls < 0.001, n + ': nothing moves as the pictures arrive (' + r.cls + ')');
+  ok(!r.small.length, n + ': every link in the page is 44 px to tap (' + r.small.join(', ') + ')');
+  ok(r.ld && !errors.length && !missing.length, n + ': JSON-LD parses, no page errors, nothing missing (' + errors.concat(missing).join(' | ') + ')');
+  await ctx.close();
+}
+{
+  // Inside the iPhone app: no price, no plan talk (Apple 3.1.1), and no pictures (its bundle has no site-img/).
+  const ctx = await ctxFor({ width: 393, height: 852 });
+  const page = await ctx.newPage();
+  await page.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' }; });
+  await page.goto(BASE + 'for-coaches.html', GO);
+  await page.waitForTimeout(600);
+  const t = await page.evaluate(() => ({ main: document.querySelector('main').innerText, imgs: [...document.querySelectorAll('main img')].filter((i) => i.offsetParent).length, ask: document.querySelector('main .btn-primary').innerText.trim() }));
+  ok(!/\$\d|3 lifters|roster size|\bplan\b|No card|time limit/i.test(t.main.replace(/Plan attempts/g, '')), 'for-coaches in the app: no price and no plan talk');
+  ok(t.imgs === 0 && t.ask === 'Start coaching', 'for-coaches in the app: no pictures, and the ask reads Start coaching (' + t.ask + ')');
+  await ctx.close();
+}
 // The homepage at both sizes, light, for the report.
 if (OUT) for (const [label, vp] of [['1440', { width: 1440, height: 900 }], ['393', { width: 393, height: 852 }]]) {
   const ctx = await ctxFor(vp);
