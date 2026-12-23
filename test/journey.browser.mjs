@@ -16,7 +16,7 @@ import { needChromium, notRun, exitFor } from './need.mjs';
 chromium = await needChromium('journey.browser');
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
-let BASE = process.env.BASE, server = null;
+let BASE = process.env.BASE ? process.env.BASE.replace(/\/?$/, '/') : '', server = null;
 if (!BASE) {
   const port = await new Promise((res) => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
   server = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
