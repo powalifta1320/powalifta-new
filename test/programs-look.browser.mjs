@@ -199,7 +199,10 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   ok('builder: ‹ Programs and the lifters up and down', head.back && head.nav === 2);
   ok('builder: Preview, and Block | Week', head.preview && head.seg.join('|') === 'Block|Week', head.seg.join('|'));
   ok('builder: the block\'s name to type in, the maxes (by name, or initials on a narrow head), the save state', !!head.bname && /S(quat)?\s*210/.test(head.maxes) && /B(ench)?\s*140/.test(head.maxes) && head.stateEl, head.bname + ' / ' + head.maxes.replace(/\s+/g, ' ') + ' / ' + head.state);
-  ok('builder: a tab a week, + a week, the weeks to the meet, the meet', head.wks === 3 && head.add && /W(eeks )?4–7/.test(head.gap) && head.meet, JSON.stringify([head.wks, head.add, head.gap, head.meet]));
+  // The demo's meet is 53 days from today, so its week in the block moves with the weekday (week 8 Monday to Wednesday, 9
+  // after): the weeks between are counted from the program's own dates.
+  const gapTo = await p.evaluate(() => { const pr = Store.get().programs.find(x => x.athleteId === 'demo-a1'); return Math.floor((Date.parse(pr.meetDate) - Date.parse(pr.startsOn)) / 6048e5); });
+  ok('builder: a tab a week, + a week, the weeks to the meet, the meet', head.wks === 3 && head.add && new RegExp('W(eeks )?4–' + gapTo + '$').test(head.gap.trim()) && head.meet, JSON.stringify([head.wks, head.add, head.gap, gapTo, head.meet]));
   ok('builder: the week\'s tools (Copy, Progress, Clear, Undo, Redo)', ['Copy last week', 'Progress the week', 'Clear', 'Undo', 'Redo'].every(t => head.tools.includes(t)), head.tools.join(','));
   ok('builder: Training day and Rest day under the week (critical fix #1)', head.rest.join('|') === 'Training day|Rest day', head.rest.join('|'));
   ok('builder: no ringed face in the head (the name is the title, as Teams)', !head.face);
