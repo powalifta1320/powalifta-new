@@ -250,7 +250,7 @@ for (const [label, vp] of [['1440', { width: 1440, height: 900 }], ['1000', { wi
   const n = 'for-coaches ' + label;
   ok(r.over <= 0, n + ': no sideways scroll (' + r.over + ')');
   ok(r.h1 === 1 && !/[\u2014\u{1F300}-\u{1FAFF}]/u.test(r.text), n + ': one h1, no em dashes, no emoji');
-  ok(r.asks.length === 2 && r.asks.every((a) => a === 'Try it free with 3 lifters /index.html#signup-coach'), n + ': the one ask, top and bottom, opens coach sign-up (' + JSON.stringify(r.asks) + ')');
+  ok(r.asks.length === 2 && r.asks[0] === 'Open the coach demo /coach.html?demo=1' && r.asks[1] === 'Try it free with 3 lifters /index.html#signup-coach', n + ': try it first: the demo on top, coach sign-up at the end (' + JSON.stringify(r.asks) + ')');
   ok(r.demo && r.sheet, n + ': the demo and Bring your spreadsheet are linked');
   ok(r.prices === 'Up to 3 lifters Free | 4 to 10 lifters $24.99 a month | 11 to 25 lifters $49.99 a month | 26 lifters or more $99.99 a month', n + ': the homepage\'s prices (' + r.prices + ')');
   ok(/It is new/.test(r.text), n + ': says it is new');
@@ -268,7 +268,7 @@ for (const [label, vp] of [['1440', { width: 1440, height: 900 }], ['1000', { wi
   await page.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios' }; });
   await page.goto(BASE + 'for-coaches.html', GO);
   await page.waitForTimeout(600);
-  const t = await page.evaluate(() => ({ main: document.querySelector('main').innerText, imgs: [...document.querySelectorAll('main img')].filter((i) => i.offsetParent).length, ask: document.querySelector('main .btn-primary').innerText.trim() }));
+  const t = await page.evaluate(() => ({ main: document.querySelector('main').innerText, imgs: [...document.querySelectorAll('main img')].filter((i) => i.offsetParent).length, ask: [...document.querySelectorAll('main .btn-primary')].filter((b) => b.offsetParent)[0].innerText.trim() }));
   ok(!/\$\d|3 lifters|roster size|\bplan\b|No card|time limit/i.test(t.main.replace(/Plan attempts/g, '')), 'for-coaches in the app: no price and no plan talk');
   ok(t.imgs === 0 && t.ask === 'Start coaching', 'for-coaches in the app: no pictures, and the ask reads Start coaching (' + t.ask + ')');
   await ctx.close();

@@ -744,6 +744,7 @@ body.site .vs-fine { margin-top: 20px; font-size: 15px; color: var(--text-3); }
 body.site .s-co { padding-bottom: var(--end); }
 body.site .s-co-app { display: none; }                                  /* the iPhone app's wording, without the plan talk */
 html.native:not(.web-app) body.site .s-co-app { display: inline; }
+html.native:not(.web-app) body.site a.btn.s-co-app { display: inline-flex; }   /* the app's hero keeps its own ask (the demo is the website's) */
 html.native:not(.web-app) body.site .s-co-shot { display: none; }       /* the app's bundle carries no site-img/ (copy-web.sh) */
 body.site .s-co-head { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--cg); align-items: start; padding: var(--head-top) 0 clamp(40px, 4.4vw, 64px); }
 body.site .s-co-head h1 { grid-column: 1 / span 6; }
