@@ -305,6 +305,39 @@
   }
 
   // ===================================================================== the review
+  // ===================================================================== a Google Sheets link
+  // The laptop's website only: /api/sheet answers this site's own pages, and refuses the iPhone app's (api/sheet.js).
+  function linkOk() { return isDeskNow() && !(typeof _isNativeShell === 'function' && _isNativeShell()); }
+  // The link box (coach-ui.css .imp-link), here and in the import intake (import-ui.js): o { value, error, onRead(text) }. Enter reads it too.
+  function linkForm(o) {
+    var f = el('form', { class: 'imp-link', novalidate: '' });
+    var row = el('div', { class: 'imp-link-row' });
+    var input = el('input', { type: 'text', inputmode: 'url', autocomplete: 'off', spellcheck: 'false', 'aria-label': 'Google Sheets link', placeholder: 'docs.google.com/spreadsheets/\u2026' });
+    input.value = o.value || '';
+    row.appendChild(input);
+    row.appendChild(el('button', { class: 'btn ui-btn-soft', type: 'submit' }, 'Read the sheet'));
+    f.appendChild(row);
+    if (o.error) { var er = el('p', { class: 'imp-link-err', role: 'alert' }, o.error); f.appendChild(er); input.setAttribute('aria-invalid', 'true'); }
+    f.appendChild(el('p', { class: 'imp-link-hint' }, window._demoMode ? 'In the demo it reads a built-in sample sheet. Nothing is sent to Google.' : 'Share it first: "Anyone with the link can view".'));
+    f.addEventListener('submit', function (e) { e.preventDefault(); o.onRead(input.value); });
+    return f;
+  }
+
+  // opts: { athleteId, closeImport } -> the "From a Google Sheets link" tile of openSheetImport. The intake reads the
+  // link (what's wrong with it is said there) and the program comes back into this file's check.
+  function linkTile(opts) {
+    var tile = el('div', { class: 'pp-pick is-link' });
+    tile.appendChild(el('span', { class: 'pp-pick-ic', html: IC_SHEET }));
+    var main = el('div', { class: 'pp-pick-main' });
+    main.appendChild(el('b', { class: 'pp-pick-t' }, 'From a Google Sheets link'));
+    main.appendChild(linkForm({ onRead: function (text) {
+      if (opts.closeImport) opts.closeImport();
+      SwitchKit.openIntake({ mode: 'program', athleteId: opts.athleteId, sheetLink: text });
+    } }));
+    tile.appendChild(main);
+    return tile;
+  }
+
   // A sheet of its own: closing it after a read asks first, so a long check is never lost to a stray
   // click or Escape (uiSheet closes on both).
   function overlay(cls) {
@@ -746,6 +779,6 @@
     unsure: [{ day: 2, exercise: 2, week: 3, why: 'The reps are smudged in the photo' }]
   };
 
-  window.PhotoImport = { pickTile: pickTile, openReview: openReview, draftFromRead: draftFromRead, draftToWeeks: draftToWeeks, draftIssues: draftIssues, cellRead: cellRead, SAMPLE: PP_SAMPLE_READ,
+  window.PhotoImport = { pickTile: pickTile, linkTile: linkTile, linkForm: linkForm, linkOk: linkOk, openReview: openReview, draftFromRead: draftFromRead, draftToWeeks: draftToWeeks, draftIssues: draftIssues, cellRead: cellRead, SAMPLE: PP_SAMPLE_READ,
     mergeReads: mergeReads, readWait: readWait };
 })();

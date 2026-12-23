@@ -1310,14 +1310,51 @@ var ImportCore = (function () {
       'Bench,4x6 72.5%,4x5 75%,4x4 80%,3x5 67.5%', 'Barbell Row,4x8 2RIR,4x8 2RIR,4x8 1RIR,3x8 3RIR', 'Day 2 · Deadlift,,,,', 'Deadlift,"1x3 @8, 2x3 75%","1x2 @8, 2x3 78%","1x1 @8.5, 2x2 82%",2x3 70% @6',
       'Paused Bench,4x5 @7,4x4 @7.5,4x3 @8,3x4 @6', 'Leg Curl,3x12,3x12,3x10,2x12'].join('\n') }
   };
-  // The demo's workbook, built with SheetJS so it goes through the real reader: three tabs.
-  function sampleWorkbookBytes() {
+  // ================================================================= a Google Sheets link
+  // A sheet's link as a coach copies it (the address bar's or Share's, with or without /u/1/, /a/<domain>/ or a #gid,
+  // or "Publish to the web") → { id } | { pub }, with office: true for an Excel file opened in Sheets; { drive: true }
+  // for a file in Drive; null for anything else. The same rule as api/sheet.js (a unit test holds the two together):
+  // only the id ever leaves the page.
+  function sheetLinkRef(text) {
+    var t = String(text == null ? '' : text).trim();
+    if (/^(?:https?:\/\/)?drive\.google\.com\/(?:file\/d\/|open\?)/i.test(t)) return { drive: true };
+    var m = /^(?:https?:\/\/)?docs\.google\.com\/(?:a\/[^\/\s]+\/)?spreadsheets\/(?:u\/\d+\/)?d\/(?:e\/(2PACX-[A-Za-z0-9_-]{20,140})|([A-Za-z0-9_-]{25,100}))(?![A-Za-z0-9_-])/i.exec(t);
+    if (!m) return null;
+    if (m[1]) return { pub: m[1] };
+    return /[?&]rtpof=true/.test(t) ? { id: m[2], office: true } : { id: m[2] };
+  }
+  // What went wrong with a link, in the coach's words → { title, text: [...], retry }. code: api/sheet.js's own
+  // ('private', 'missing', 'big', 'busy', 'slow', 'link', 'upstream'), or 'empty', 'drive', 'notlink', 'none' from the page;
+  // anything else is a read that never got an answer.
+  function sheetLinkWords(code, ref) {
+    var W = {
+      none: ['Paste the link first', ['Paste the sheet\'s link first. In Google Sheets: Share, then Copy link.'], false],
+      notlink: ['Not a Google Sheets link', ['That isn\'t a Google Sheets link. It starts with docs.google.com/spreadsheets. Copy it from the address bar, or from Share, then Copy link.'], false],
+      drive: ['Not a Google Sheets link', ['That\'s a link to a file in Google Drive. Open it in Google Sheets and copy that link, or download it and choose the file.'], false],
+      'private': ['That sheet is private', ['In Google Sheets, press Share and set General access to "Anyone with the link can view" (Viewer). Then press Try again.', 'You can make it private again once your program is in.'], true],
+      missing: ref && ref.office
+        ? ['That\'s an Excel file', ['It\'s an Excel file opened in Google Sheets, which can\'t be read by its link. In Sheets choose File, then Save as Google Sheets, and copy the new link. Or download it and choose the file.'], false]
+        : ['No sheet at that link', ['Google has no sheet there. It may have been deleted, or part of the link is missing. Copy it again from the sheet.'], true],
+      big: ['That sheet is too big', ['It\'s over 4 MB. Copy the tab with your program into a new sheet and use that link, or paste the cells.'], false],
+      busy: ['Too many sheets this hour', ['Wait an hour, or paste the cells instead.'], false],
+      slow: ['Google took too long', ['The sheet didn\'t arrive in time. Try again, or paste the cells instead.'], true],
+      empty: ['That sheet is empty', ['There\'s nothing in it to read. Check it\'s the sheet with your program in it, then try again.'], true],
+      upstream: ['Google didn\'t send the sheet', ['Try again. If it keeps happening, download it as .xlsx and choose the file.'], true]
+    };
+    W.link = W.notlink;
+    var w = Object.prototype.hasOwnProperty.call(W, code) ? W[code] : ['Couldn\'t reach the sheet', ['Check your connection and try again, or paste the cells instead.'], true];
+    return { title: w[0], text: w[1], retry: w[2] };
+  }
+
+  // The demo's workbook, built with SheetJS so it goes through the real reader: three tabs (opts.programFirst: the
+  // program's tab leads, as in the sheet the demo reads for a Google Sheets link).
+  function sampleWorkbookBytes(opts) {
     var X = G.XLSX;
     var tab = function (text) { return X.utils.aoa_to_sheet(SK().splitRows(text, ',').map(function (r) { return r.cells.map(function (c) { return /^-?\d+(\.\d+)?$/.test(c) ? Number(c) : c; }); })); };
     var wb = X.utils.book_new();
     var log = tab(SAMPLES.wide.text);
-    X.utils.book_append_sheet(wb, log, 'Training log');
-    X.utils.book_append_sheet(wb, tab(SAMPLES.grid.text), 'Block 3');
+    var order = [[log, 'Training log'], [tab(SAMPLES.grid.text), 'Block 3']];
+    (opts && opts.programFirst ? order.reverse() : order).forEach(function (t) { X.utils.book_append_sheet(wb, t[0], t[1]); });
     X.utils.book_append_sheet(wb, tab('Lift,Max (kg),Tested\nSquat,190,2026-09-12\nBench,125,2026-09-12\nDeadlift,225,2026-09-13'), 'Maxes');
     return new Uint8Array(X.write(wb, { type: 'array', bookType: 'xlsx' }));
   }
@@ -1337,6 +1374,8 @@ var ImportCore = (function () {
     planRoster: planRoster, seats: seats, pickWithin: pickWithin, seatText: seatText, wallText: wallText, describeColumn: describeColumn, EMAIL_RE: EMAIL_RE,
     // programs
     gridToRead: gridToRead, programToRead: programToRead, weeksToRead: weeksToRead, composeCell: composeCell,
+    // a Google Sheets link
+    sheetLinkRef: sheetLinkRef, sheetLinkWords: sheetLinkWords,
     // loading + samples
     loadXlsx: loadXlsx, loadUnzip: loadUnzip, SAMPLES: SAMPLES, sampleWorkbookBytes: sampleWorkbookBytes
   };

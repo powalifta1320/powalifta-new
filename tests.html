@@ -14232,6 +14232,27 @@ group('the spreadsheets coaches have, pasted (parseProgramSheet, WIDE-C02)');
   });
 })();
 
+group('a Google Sheets link (import-core.js sheetLinkRef, sheetLinkWords)');
+(() => {
+  const ID = '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms', PUB = '2PACX-1vQabcdefghijklmnopqrstuvwxyz0123456789';
+  const R = (t) => JSON.stringify(ImportCore.sheetLinkRef(t));
+  test('every form a coach copies gives the id alone', () => {
+    ['https://docs.google.com/spreadsheets/d/' + ID + '/edit?usp=sharing#gid=0', '  docs.google.com/spreadsheets/d/' + ID + ' ', 'https://docs.google.com/spreadsheets/u/1/d/' + ID + '/edit', 'https://docs.google.com/a/example.org/spreadsheets/d/' + ID + '/edit', 'https://docs.google.com/spreadsheets/d/' + ID + '/htmlview'].forEach(l => eq(R(l), JSON.stringify({ id: ID }), l));
+    eq(R('https://docs.google.com/spreadsheets/d/e/' + PUB + '/pubhtml?gid=0'), JSON.stringify({ pub: PUB }));
+    eq(R('https://docs.google.com/spreadsheets/d/' + ID + '/edit?rtpof=true'), JSON.stringify({ id: ID, office: true }));
+  });
+  test('anything else is refused, a sheet\'s address inside another link included', () => {
+    ['', null, 'Squat 3x5', ID, 'https://example.com/?next=https://docs.google.com/spreadsheets/d/' + ID, 'https://docs.google.com.evil.example/spreadsheets/d/' + ID, 'https://docs.google.com/document/d/' + ID, 'https://docs.google.com/spreadsheets/d/short/edit', 'javascript:alert(1)//docs.google.com/spreadsheets/d/' + ID].forEach(l => eq(ImportCore.sheetLinkRef(l), null, String(l)));
+    eq(R('https://drive.google.com/file/d/' + ID + '/view'), JSON.stringify({ drive: true }));
+  });
+  test('each failure says what to do, and offers a retry only when one can help', () => {
+    assert(/Anyone with the link can view/.test(ImportCore.sheetLinkWords('private').text[0]));
+    ['private', 'missing', 'slow', 'empty', 'upstream', 'network', 'constructor'].forEach(c => assert(ImportCore.sheetLinkWords(c).retry, c));
+    ['notlink', 'link', 'drive', 'none', 'big', 'busy'].forEach(c => assert(!ImportCore.sheetLinkWords(c).retry, c));
+    assert(/Excel/.test(ImportCore.sheetLinkWords('missing', { id: ID, office: true }).title));
+  });
+})();
+
 group('demo marketplace listings say what they sell');
 (() => {
   const S = _buildCoachDemoData().store, L = S.marketplacePrograms;

@@ -867,6 +867,22 @@ window.POWA_SUPPORT_KB = [
   "a": "Open **You** → **Career**. At the top: your e1RM total, when you started and how many meets, then your best meet total, years lifting and sessions. Under it, every year, newest first: your meets (total, placing, class, federation and the three lifts), a move up or down a weight class, your finished blocks with what they did to your e1RM total, and milestones (your first session, the 50th, 100th, 250th and 500th, your e1RM total past every 50 kg or 100 lbs). Each year's PRs sit in one card, a row per lift with how many and how far it went; **Show all** lists every one. A PR counts when it beats your best before it: a new e1RM (paused and tempo work count as their competition equivalent) or a heavier single, triple or five on the competition lift. Meets from before POWALIFTA come in from OpenPowerlifting (Progress → PRs → Meets). If you have a coach, they see the same record, read-only."
  },
  {
+  "id": "import-google-sheets-link",
+  "q": "How do I import a program from a Google Sheets link?",
+  "t": [
+   "google sheets link",
+   "import from google sheets",
+   "import google sheet",
+   "paste a sheets link",
+   "sheet is private",
+   "anyone with the link",
+   "share my google sheet",
+   "sheets url"
+  ],
+  "a": "On a laptop, as a coach: **Programs** → **Import…**, then paste the link under **From a Google Sheets link** and press **Read the sheet**. Share the sheet first: in Google Sheets press Share and set General access to \"Anyone with the link can view\". If it has several tabs, you pick one. You check every cell before anything is saved, then use it for a lifter or save it as a template. It's a copy: later changes in the sheet don't come through, and you can make the sheet private again once it's in. Too big (over 4 MB) or can't be shared? Paste the cells, or download it as .xlsx and choose the file.",
+  "app": "Reading a Google Sheets link works on a laptop at powalifta.com: Programs, then Import…. In the app, open Programs and tap Bring a program in, then paste the cells copied from your sheet, or choose the sheet saved as an .xlsx file."
+ },
+ {
   "id": "import-history",
   "q": "How do I import my old training history from a spreadsheet?",
   "t": [

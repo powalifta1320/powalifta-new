@@ -599,6 +599,21 @@ html.desk body.powa-app .pp-pick-t { font-size: var(--fs-4); }
 html.desk body.powa-app .pp-pick-s { font-size: var(--fs-2); }
 html.desk body.powa-app .pp-pick-acts .btn { margin: 0; }
 @media (max-width: 420px) { .pp-pick-thumb { display: none; } }
+/* A Google Sheets link (program-photo.js linkForm): the box and its button on one line, what's wrong under them.
+   The laptop only: in Bring a program in and in the import intake. */
+.pp-pick + .pp-pick.is-link { margin-top: 12px; }
+.imp-link { display: flex; flex-direction: column; gap: 8px; }
+.pp-pick .imp-link { margin-top: 8px; }
+.imp-link-row { display: flex; align-items: center; gap: 8px; }
+html.desk body.powa-app .ui-sheet .imp-link-row input { flex: 1; min-width: 0; width: auto; height: 40px; min-height: 0; margin: 0; padding: 0 12px; font-size: var(--fs-2); }
+html.desk body.powa-app .ui-sheet .imp-link-row .btn { flex: none; width: auto; height: 40px; min-height: 0; margin: 0; }
+html.desk body.powa-app .imp-link p { margin: 0; font-size: var(--fs-2); line-height: 1.4; color: var(--text-3); text-wrap: pretty; }
+html.desk body.powa-app .imp-link .imp-link-err { color: var(--text); }
+/* A short window (his is 650 px tall): both tiles, the paste box and the buttons all fit without a scroll. */
+@media (max-height: 760px) {
+  html.desk .imp-sheet .pp-pick.is-link .imp-link-hint { display: none; }
+  html.desk body.powa-app .ui-sheet.imp-sheet:has(.is-link) textarea.imp-text { min-height: 76px; height: 76px; }
+}
 
 /* the app's bare label / th styles (caps, tracking, a fill) stay out of the check */
 .pp-sheet label.pp-namerow { margin: 0; text-transform: none; letter-spacing: 0; font-weight: 400; }
