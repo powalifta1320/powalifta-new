@@ -20,7 +20,7 @@ const ok = (name, cond, extra) => { if (cond) pass++; else fail++; console.log((
 async function page(w, h, theme) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, serviceWorkers: 'block', colorScheme: theme, deviceScaleFactor: 2 });
   await ctx.route(/supabase\.co|plausible\.io/, (r) => r.abort('blockedbyclient'));
-  await ctx.addInitScript((t) => { try { localStorage.setItem('powa-theme', t); localStorage.setItem('powa-demo-tour-seen-solo', '1'); localStorage.setItem('powa-demo-tour-seen-lifter', '1'); localStorage.setItem('powa-unit', 'kg'); } catch (e) { /* none */ } }, theme);
+  await ctx.addInitScript((t) => { try { localStorage.setItem('powa-theme', t); localStorage.setItem('powa-daily-quiet', '1'); /* the morning check opens a few seconds in, over whatever is tapped */ localStorage.setItem('powa-demo-tour-seen-solo', '1'); localStorage.setItem('powa-demo-tour-seen-lifter', '1'); localStorage.setItem('powa-unit', 'kg'); } catch (e) { /* none */ } }, theme);
   const p = await ctx.newPage();
   p.errs = [];
   p.on('pageerror', (e) => p.errs.push(e.message.slice(0, 300)));

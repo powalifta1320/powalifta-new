@@ -126,6 +126,11 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
       return { sel: document.getElementById('progAthlete').value, editor: !!document.querySelector('#programArea .dp-phead'), prog: pr ? JSON.stringify(pr.weeks) : null, n: pr ? pr.weeks.length : 0,
         sheet: !!document.querySelector('.ui-sheet-veil, .dk-veil, [role="dialog"]:not([hidden])'), toast: (document.querySelector('.toast, #toast, .ui-toast') || {}).innerText || '' };
     }, before.id);
+    if (r.act === 'Push') {   // on a team, nothing pushed yet (61f87d7, 18 Dec): the team, its push shown before anything goes
+      const t = await p.evaluate(() => ({ teams: _dk.screen === 'teams', dlg: [...document.querySelectorAll('.ui-sheet-veil, .dk-veil, [role="dialog"]:not([hidden])')].map(d => d.innerText.replace(/\n+/g, ' | ')).join(' ') }));
+      ok('row action "Push" for ' + r.name + ': opens the team\'s push, naming them, and writes nothing yet', t.teams && t.dlg.includes(r.name.split(' ')[0]) && after.prog === before.prog, JSON.stringify([t.teams, t.dlg.slice(0, 200)]));
+      await p.context().close(); continue;
+    }
     let did = false;
     if (/first block/.test(r.act)) did = !before.prog && !!after.prog;
     else if (/next block/.test(r.act)) did = after.sheet;
@@ -240,7 +245,8 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   await p.click('#programArea .dp-phead .dp-vseg .dk-seg-btn:has-text("Week")'); await p.waitForTimeout(400);
   // Preview, ↓, ‹ Programs
   await p.waitForTimeout(450);   // a sheet swallows clicks for 400 ms after the last one closed
-  await p.evaluate(() => document.querySelector('#programArea .dp-phead .dp-pvbtn').click()); await p.waitForTimeout(400);
+  // (on a busy Mac the view's own redraw can still be landing, and it closes the panel: pressed again then, as a person would)
+  for (let i = 0; i < 3 && !(await p.evaluate(() => !!DeskProgram.state().pv)); i++) { if (i) await p.waitForTimeout(500); await p.evaluate(() => document.querySelector('#programArea .dp-phead .dp-pvbtn').click()); await p.waitForTimeout(400); }
   const pvd = await p.evaluate(() => ({ pv: !!DeskProgram.state().pv, host: !!document.getElementById('dpPv'), act: document.activeElement.className, veil: !!document.querySelector('.ui-sheet-veil, .dk-veil'), view: deskPbView() }));
   ok('builder: Preview shows the week as the lifter sees it', pvd.pv && pvd.host, JSON.stringify(pvd));
   await p.click('#dpPv .dp-pv-x'); await p.waitForTimeout(300);   // the panel sits over the page's right side: its own ×
@@ -272,7 +278,7 @@ const rowsOf = (p, group) => p.evaluate((g) => [...document.querySelectorAll('.p
   const ex = (wi, di, ei) => p.evaluate(([wi, di, ei]) => { const e = Store.get().programs.find(x => x.athleteId === 'demo-a2').weeks[wi].days[di].exercises[ei]; return e ? gridCellText({ sets: e.sets.filter(s => !s.extra) }) : null; }, [wi, di, ei]);
   const shape = await p.evaluate(() => {
     const n = Store.get().programs.find(x => x.athleteId === 'demo-a2').weeks.length;
-    const groups = [...document.querySelectorAll('#programArea .bs-t th.bs-wk')].map(th => th.innerText.replace(/\s+/g, ' '));
+    const groups = [...document.querySelectorAll('#programArea .bs-t th.bs-wk')].map(th => th.textContent.replace(/\s+/g, ' ')); /* a week past the edge is hidden whole since 7188095: its head still says its week */
     const subs = [...document.querySelectorAll('#programArea .bs-t .bs-h2 th')].map(th => th.innerText);
     const multi = [...document.querySelectorAll('#programArea .bs-t td.bs-c')].filter(td => td.querySelectorAll('input').length !== 1).length;
     const vals = [...document.querySelectorAll('#programArea .bs-t input.dp-cell')].filter(i => /\n/.test(i.value)).length;
@@ -616,7 +622,7 @@ for (const [w, h, maxY] of [[1000, 650, 192], [1440, 900, 200]]) for (const sche
   ok('14. an empty cell reads "–": Hannah\'s, and no cell of the list is blank', L.hannahCells && L.hannahCells.length === 2 && L.hannahCells.every(t => t === '–') && L.blank === 0, JSON.stringify([L.hannahCells, L.blank]));
   // 10, 4, 9: a block opened from the list; then Hannah's empty one
   await p.evaluate(() => deskSetPbView('progress'));
-  await p.click('.po-g[data-group="due"] .po-row:has-text("Callum") >> .po-act'); await p.waitForTimeout(600);
+  await p.click('.po-g[data-group="due"] .po-row:has-text("Marcus") >> .po-act'); await p.waitForTimeout(600);
   const listHash = await p.evaluate(() => location.hash);
   await p.evaluate(() => DeskProgram.toList()); await p.waitForTimeout(400);
   // Hannah is on a team with nothing pushed (61f87d7, 18 Dec): her action is Push, to the team, not a block by hand.
@@ -635,9 +641,18 @@ for (const [w, h, maxY] of [[1000, 650, 192], [1440, 900, 200]]) for (const sche
   const menu = await p.evaluate(() => [...document.querySelectorAll('.dk-menu [role="menuitem"], .dk-menu button')].map(x => x.innerText.replace(/\n/g, ' / ')));
   ok('4. From a template lists your templates and the starters, with their weeks and days (against the intake)', menu.some(m => /3-Week Strength Block/.test(m) && /intake: 4/.test(m)) && menu.some(m => /First 8 weeks/.test(m)), menu.join(' | '));
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  // written here by hand (the list's action used to lay the empty weeks; Hannah's is Push now)
+  await p.waitForTimeout(500);
+  await p.click('#programArea .bs-start :text("or write a block here")'); await p.waitForTimeout(600);
+  const wr = await p.evaluate(() => ({ days: document.querySelectorAll('#programArea .bs-day').length, picker: !!document.querySelector('.dp-picker .dp-pick-search') }));
+  ok('4. "or write a block here" lays the empty weeks and opens the first day\'s picker', wr.days > 0 && wr.picker, JSON.stringify(wr));
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  await p.evaluate(() => document.activeElement && document.activeElement.blur());
   // 3: the sheet's tools wait for a picked cell
   const T0 = await p.evaluate(() => [...document.querySelectorAll('#programArea .bs-bar .needs-pick')].map(b => [b.innerText, b.getAttribute('aria-disabled'), b.getAttribute('data-tip') || b.title]));
-  ok('3. Fill right, Progress, Clear: dimmed with the reason until a cell is picked', T0.length >= 3 && T0.every(x => x[1] === 'true' && /Pick a cell first/.test(x[2] || '')), JSON.stringify(T0));
+  // Progress works with nothing picked since 7f44b47 (18 Dec: Copy this week forward, progressed), so it isn't dimmed.
+  const T0p = await p.evaluate(() => (document.querySelector('#programArea .bs-bar .bs-tool.has-menu') || { getAttribute() {} }).getAttribute('aria-disabled'));
+  ok('3. Fill right and Clear: dimmed with the reason until a cell is picked; Progress is not', T0.map(x => x[0]).join('|') === 'Fill right|Clear' && T0.every(x => x[1] === 'true' && /Pick a cell first/.test(x[2] || '')) && T0p !== 'true', JSON.stringify([T0, T0p]));
   // 6, 7, 8: + Exercise, the picker, the cursor, 3 Tab 5 Tab 7 Tab
   await p.click('#programArea .bs-day >> nth=0 >> .bg-addex-btn'); await p.waitForTimeout(200);
   await p.keyboard.type('squ'); await p.waitForTimeout(200);

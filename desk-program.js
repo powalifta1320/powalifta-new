@@ -3166,7 +3166,8 @@
     // writing it by hand: the block (from the intake's days and weeks) comes into being with the first exercise box open
     var ty = E('button', { type: 'button', class: 'bs-start-type' }, 'or write a block here');
     ty.addEventListener('click', function () {
-      var go = function () { var b = S.root && S.root.querySelector('.bs-day:not(.is-rest) .bg-addex-btn'); if (b) b.click(); return !!b; };
+      // (S.root can still be the sheet of the lifter opened before, off the page: that one's button must not be pressed)
+      var go = function () { var b = S.root && S.root.isConnected && S.root.querySelector('.bs-day:not(.is-rest) .bg-addex-btn'); if (b) b.click(); return !!b; };
       if (prog || go()) { go(); return; }
       if (typeof dkBlankBlock === 'function') { dkBlankBlock(aid); setTimeout(go, 60); }
     });
@@ -3405,11 +3406,13 @@
     // 17 Dec: no words repeating the buttons: Fill right and Progress light up (once a block) and say it in their tooltips
     S.cued = S.cued || {};
     var cue = !!firstOnly && !S.cued[pr && pr.id];
-    bar.querySelectorAll('.needs-pick').forEach(function (b, i) {
-      if (i > 1) return;
+    // (by name, not by place: Progress left .needs-pick on 18 Dec and Clear lit up in its stead)
+    [bar.querySelector('.bs-tool.needs-pick'), bar.querySelector('.bs-tool.has-menu')].forEach(function (b, i) {
+      if (!b) return;
       b.classList.toggle('is-cue', cue);
       if (cue && !b._cueOn) { b._cueOn = true; b.addEventListener('click', function () { if (pr) S.cued[pr.id] = true; bar.querySelectorAll('.is-cue').forEach(function (x) { x.classList.remove('is-cue'); }); }); }
       if (cue) tip(b, i === 0 ? 'Fills this line across the weeks' : 'This line across the weeks, a step on each', i === 0 ? (mac() ? '⌘R' : 'Ctrl R') : '');
+      else if (i === 1) tip(b, b._tipOn, '');
     });
     if (st) { st.classList.remove('is-hint'); st.textContent = 'Pick a cell to write it'; }
     bar.querySelectorAll('.needs-pick').forEach(function (b) {
