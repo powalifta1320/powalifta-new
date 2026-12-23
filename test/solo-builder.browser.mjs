@@ -12,6 +12,14 @@ const b = await chromium.launch(process.env.CHROME_PATH ? { executablePath: proc
 let pass = 0, fail = 0;
 const ok = (name, cond, extra) => { if (cond) pass++; else fail++; console.log((cond ? 'ok   ' : 'FAIL ') + name + (extra != null && extra !== '' ? '  (' + extra + ')' : '')); };
 
+// Since 40a6273 (18 Dec) the phone's Program opens on the block table and "Edit the program" opens the builder; with
+// nothing written yet it is the builder straight away.
+async function openBuilder(page) {
+  await page.evaluate(() => document.getElementById('tab-program').click());
+  await page.waitForTimeout(500);
+  const ed = page.locator('.ab-edit', { hasText: 'Edit the program' });
+  if (await ed.count()) { await ed.first().tap(); await page.waitForTimeout(300); }
+}
 async function openPage({ noProgram = false, w = 393, h = 852 } = {}) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
   await ctx.route(/supabase\.co|127\.0\.0\.1:54321|plausible|sentry|googleapis|gstatic/, (r) => r.abort('blockedbyclient'));
@@ -33,8 +41,7 @@ async function openPage({ noProgram = false, w = 393, h = 852 } = {}) {
   await page.waitForSelector('#tab-program', { state: 'attached' });
   await page.waitForTimeout(1500);
   if (noProgram) await page.evaluate(() => { Store.update((s) => { s.programs = s.programs.filter((p) => p.athleteId !== user.id); }); window._sbDraft = null; populateDaySelect(); renderToday(); });
-  await page.evaluate(() => document.getElementById('tab-program').click());
-  await page.waitForTimeout(500);
+  await openBuilder(page);
   return { ctx, page, errs, dialogs };
 }
 const tapText = async (page, sel, text) => page.locator(sel, { hasText: text }).first().tap();
@@ -300,7 +307,7 @@ const tapRow = async (page, title) => page.locator('.aex-list .ui-row').filter({
   ok('Got it: gone, and stays gone after a redraw', await page.locator('#fullProgram .sb-tip').count() === 0);
   ok('the tip has no link (nothing leaves the app)', await page.evaluate(() => !document.querySelector('.sb-tip a')));
   await page.reload(); await page.waitForTimeout(1500);
-  await page.evaluate(() => document.getElementById('tab-program').click()); await page.waitForTimeout(300);
+  await openBuilder(page);
   ok('still gone after a reload', await page.locator('#fullProgram .sb-tip').count() === 0);
   await ctx.close();
 }

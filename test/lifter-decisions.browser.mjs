@@ -20,8 +20,7 @@ const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: SH
 
 async function openPage(path, { lbs = false, w = 393, h = 852, mobile = true, native = true } = {}) {
   const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block', colorScheme: 'dark' });
-  // cdnjs and Google Fonts refused too: the page's load event waited on the real network, and the suite timed out when it was slow.
-  await ctx.route(/supabase\.co|127\.0\.0\.1:54321|plausible|sentry|googleapis|gstatic|cdnjs/, (r) => r.abort('blockedbyclient'));
+  await ctx.route(/supabase\.co|127\.0\.0\.1:54321|plausible|sentry|googleapis|gstatic/, (r) => r.abort('blockedbyclient'));
   await ctx.addInitScript(([nat, lb]) => {
     if (nat) {
       const add = () => { if (!document.documentElement) return false; document.documentElement.classList.add('native', 'native-ios'); return true; };

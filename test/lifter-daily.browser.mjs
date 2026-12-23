@@ -22,10 +22,7 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/6
 
 export async function page(url, o = {}) {
   const ctx = await b.newContext({ viewport: { width: o.w || 393, height: o.h || 852 }, serviceWorkers: 'block', deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: UA, colorScheme: o.theme || 'dark' });
-  // cdnjs refused too: the page's load event waited on the real network, and the suite timed out when it was slow.
-  await ctx.route(/supabase\.co|plausible\.io|127\.0\.0\.1:54321|localhost:54321|cdnjs\.cloudflare\.com|fonts\.gstatic\.com/, (r) => r.abort('blockedbyclient'));
-  // Archivo from the repo's own file, so what is measured (L23) has the app's real type, whatever the network does.
-  await ctx.route(/fonts\.googleapis\.com/, (r) => r.fulfill({ contentType: 'text/css', body: "@font-face{font-family:Archivo;font-weight:100 900;font-stretch:62% 125%;src:url(" + BASE + "/fonts/archivo-tw.woff2) format('woff2')}" }));
+  await ctx.route(/supabase\.co|plausible\.io|127\.0\.0\.1:54321|localhost:54321/, (r) => r.abort('blockedbyclient'));
   await ctx.addInitScript(([theme, unit]) => {
     const add = () => { if (!document.documentElement) return false; document.documentElement.classList.add('native', 'native-ios'); return true; };
     if (!add()) { const mo = new MutationObserver(() => { if (add()) mo.disconnect(); }); mo.observe(document, { childList: true }); }
