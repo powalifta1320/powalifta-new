@@ -5492,6 +5492,9 @@ async function toggleSet(exerciseId, setIndex, checked, opts) {
           }
         }
       }
+      // Under a coach the blank the coach left goes on record as the plan BEFORE the lifter's load is written into the
+      // set below (23 Dec: a carried load was saved as "Written 100" and counted as a change for the coach to notify).
+      if (!selfCoached && !('plannedWeight' in set)) set.plannedWeight = Number(set.weight) || 0;
       const display = wIn ? (parseLoadInput(String(wIn.value || '')) || {}).lo || 0 : NaN;
       if (display > 0) set.weight = displayToKg(display);
       else if (Number(set.weight) > 0) set.weight = loadKg(Number(set.weight));   // no box (Lift mode): the load it showed

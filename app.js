@@ -3182,7 +3182,9 @@ function openUpgradeModal(reason) {
     let breakdown = aCount + ' lifter' + (aCount === 1 ? '' : 's');
     if (pCount > 0) breakdown += ' + ' + pCount + ' pending invite' + (pCount === 1 ? '' : 's');
     sub.textContent = 'Your ' + (TIER_LABELS[current] || 'Free') + ' plan supports up to ' +
-      getCurrentTierLimit() + ' lifters. You\'re at ' + breakdown + '.';
+      getCurrentTierLimit() + ' lifters. You\'re at ' + breakdown + '.' +
+      // 23 Dec: the way out that costs nothing was never said (two of a new coach's three seats were unused invites).
+      (pCount > 0 ? ' An unused invite holds a seat. To free a seat, revoke one in Settings, under Invite lifters.' : '');
   } else {
     title.textContent = 'Choose your plan';
     sub.textContent = 'Scale your coaching as your roster grows. Lifters always train free.';

@@ -414,7 +414,15 @@
     var noteText = '';
     var sendToCoach = !!user.coachId;
     uiSheet('Log the session', function (sheet, close) {
-      sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, 'Everything is filled in as written. Rate the top sets, then change only what was different.'));
+      // A main lift with no load written (a block in RPE or %, a lifter with no maxes yet) cannot be saved as written:
+      // there is no weight to save. Those sets open with an empty weight box and Save waits for them (23 Dec: the
+      // sheet said "saved 12 sets" and the six squat sets were never logged).
+      var needKg = function (x) { return x.on && isMain(x.ex) && !(x.kg > 0); };
+      var readKg = function (x) { if (!x.w) return; var p = parseLoadInput(String(x.w.value || '')); x.kg = p && p.lo > 0 ? displayToKg(p.lo) : 0; };
+      var anyNeed = keys.some(function (k) { return needKg(st[k]); });
+      sheet.appendChild(el('p', { class: 'ui-sheet-sub' }, anyNeed
+        ? 'Type the weight you used where none is written. The rest is filled in as written: rate the top sets, then change only what was different.'
+        : 'Everything is filled in as written. Rate the top sets, then change only what was different.'));
       var body = el('div', { class: 'at-log' });
       sheet.appendChild(body);
       cur.day.exercises.forEach(function (ex) {
@@ -460,7 +468,14 @@
           var row = el('div', { class: 'at-log-set' });
           row.appendChild(el('span', { class: 'at-log-sn' }, 'Set ' + (x.si + 1)));
           var w = el('input', { type: 'text', inputmode: 'decimal', 'data-dec': '1', autocomplete: 'off', class: 'at-in', value: x.kg > 0 ? disp(x.kg) : '', 'aria-label': 'Set ' + (x.si + 1) + ' weight' });
-          w.addEventListener('change', function () { var p = parseLoadInput(String(w.value || '')); x.kg = p && p.lo > 0 ? displayToKg(p.lo) : 0; });
+          x.w = w;
+          if (needKg(x)) { w.classList.add('is-need'); w.setAttribute('placeholder', unitLabel()); }
+          w.addEventListener('change', function () {
+            readKg(x);
+            w.classList.toggle('is-need', needKg(x));
+            // One weight typed fills the later sets of the lift that still have none.
+            if (x.kg > 0) mine.forEach(function (y) { if (y.si > x.si && y.w && !(y.kg > 0) && !String(y.w.value || '').trim()) { y.kg = x.kg; y.w.value = String(disp(x.kg)); y.w.classList.remove('is-need'); } });
+          });
           row.appendChild(w);
           row.appendChild(el('span', { class: 'at-dim' }, '×'));
           var minus = el('button', { type: 'button', class: 'at-step', 'aria-label': 'One rep fewer' }, '−');
@@ -470,11 +485,15 @@
           plus.addEventListener('click', function () { x.reps++; rv.textContent = String(x.reps); row.classList.toggle('is-changed', x.reps !== (Number(x.ex.sets[x.si].reps) || 0)); });
           row.appendChild(minus); row.appendChild(rv); row.appendChild(plus);
           var sk = el('button', { type: 'button', class: 'at-skip', 'aria-pressed': 'false' }, 'Not done');
-          sk.addEventListener('click', function () { x.on = !x.on; sk.setAttribute('aria-pressed', x.on ? 'false' : 'true'); row.classList.toggle('is-off', !x.on); });
+          sk.addEventListener('click', function () { x.on = !x.on; sk.setAttribute('aria-pressed', x.on ? 'false' : 'true'); row.classList.toggle('is-off', !x.on); w.classList.toggle('is-need', needKg(x)); });
           row.appendChild(sk);
           sets.appendChild(row);
         });
         more.addEventListener('click', function () { var open = sets.hasAttribute('hidden'); if (open) sets.removeAttribute('hidden'); else sets.setAttribute('hidden', ''); more.setAttribute('aria-expanded', open ? 'true' : 'false'); });
+        if (mine.some(needKg)) {
+          sets.removeAttribute('hidden'); more.setAttribute('aria-expanded', 'true');
+          blk.appendChild(el('p', { class: 'at-log-need' }, 'No weight is written for this lift. Type what you used.'));
+        }
         blk.appendChild(more);
         blk.appendChild(sets);
         body.appendChild(blk);
@@ -496,6 +515,18 @@
       }
       var save = el('button', { class: 'btn btn-primary btn-lg btn-block at-log-save', type: 'button' }, 'Save the session');
       save.addEventListener('click', function () {
+        keys.forEach(function (k) { readKg(st[k]); });
+        var miss = keys.map(function (k) { return st[k]; }).filter(needKg)[0];
+        if (miss) {
+          keys.forEach(function (k) { var y = st[k]; if (y.w) y.w.classList.toggle('is-need', needKg(y)); });
+          var box = miss.w && miss.w.closest('.at-log-sets'); if (box) box.removeAttribute('hidden');
+          try { miss.w.scrollIntoView({ block: 'center' }); miss.w.focus(); } catch (e) {}
+          // Said in the sheet: a toast is hidden while a sheet is open.
+          var why = sheet.querySelector('.at-log-why');
+          if (!why) { why = el('p', { class: 'at-log-need at-log-why', role: 'alert' }); save.parentNode.insertBefore(why, save); }
+          why.textContent = 'Type the weight for ' + exTitleOf(miss.ex) + ', or mark the set Not done.';
+          return;
+        }
         save.disabled = true; save.textContent = 'Saving…';
         commit(cur, st, noteText, sendToCoach).then(function () { close(); }, function () { close(); });
       });
@@ -514,7 +545,7 @@
     window.showBwMoment = function (m, log, isPR) { if (isPR && log) prs.push({ lift: log.lift, kg: log.e1rmComp }); };
     window.toast = function () {}; window.toastAction = function () {}; window.startRestTimer = function () {};
     window.getSmartLoadOn = function () { return false; };
-    var n = 0, skipped = 0;
+    var n = 0, skipped = 0, refused = 0;
     var m0 = 0; try { m0 = _sessMoments.length; } catch (e) {}   // the session's new bests (P3-01) land here, celebrated on Session done
     try {
       var list = Object.keys(st).map(function (k) { return st[k]; });
@@ -531,7 +562,10 @@
         if (x.reps > 0) o.reps = x.reps;
         if (x.kg > 0) o.weightKg = x.kg;
         await toggleSet(x.ex.id, x.si, true, o);
-        n++;
+        // Count what was really logged: toggleSet can refuse a set (no weight, a weight to check first).
+        var now = null;
+        try { var cd = getCurrentDay(); var e2 = cd && cd.day.exercises.filter(function (e) { return e.id === x.ex.id; })[0]; now = e2 && e2.sets[x.si]; } catch (e) {}
+        if (now && now.completed) n++; else refused++;
       }
     } finally {
       quiet.forEach(function (k) { window[k] = held[k]; });
@@ -554,7 +588,7 @@
     prs.forEach(function (p) { if (p.kg > 0 && (!best[p.lift] || p.kg > best[p.lift])) best[p.lift] = p.kg; });
     var prTxt = Object.keys(best).map(function (l) { return (LIFT_LABELS[l] || l) + ' ' + Math.round(kgToDisplay(best[l])); }).join(', ');
     renderToday();
-    toast('Session saved · ' + n + (n === 1 ? ' set' : ' sets') + (skipped ? ', ' + skipped + ' not done' : '') + (prTxt ? ' · new estimated max: ' + prTxt + ' ' + unitLabel() : '') + (sendToCoach ? ' · sent to your coach' : ''), 4200);
+    toast('Session saved · ' + n + (n === 1 ? ' set' : ' sets') + (skipped ? ', ' + skipped + ' not done' : '') + (refused ? ', ' + refused + ' still to log' : '') + (prTxt ? ' · new estimated max: ' + prTxt + ' ' + unitLabel() : '') + (sendToCoach ? ' · sent to your coach' : ''), 4200);
   }
 
   // ---------- render ----------

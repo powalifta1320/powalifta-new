@@ -203,6 +203,11 @@ html.lg:not(#_) body.powa-app.at-v2 .dash-shell::before { opacity: 0.45; }
 }
 .at-reps { text-align: center; font: 700 16px/1 var(--at-num); font-variant-numeric: tabular-nums; }
 .at-log-set.is-changed .at-reps { color: var(--warn, #ffb547); }
+.at-log-set .at-in.is-need { border-color: var(--warn, #ffb547); box-shadow: 0 0 0 1px var(--warn, #ffb547); }
+.at-log-need { margin: 8px 0 0; font-size: 13px; line-height: 1.35; color: var(--warn, #ffb547); }
+.at-log-why { margin: 0 0 10px; }
+[data-theme="light"] .at-log-need { color: #a03a08; }
+[data-theme="light"] .at-log-set .at-in.is-need { border-color: #c2570f; box-shadow: 0 0 0 1px #c2570f; }
 .at-skip {
   justify-self: end; min-height: 36px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--text-3);
   font: 500 13px/1 var(--font-body); white-space: nowrap;

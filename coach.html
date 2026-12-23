@@ -3832,7 +3832,10 @@ async function importUseFor(athleteId, weeks, name, setFields, setCount) {
   if (pctRes.noMax.length) setTimeout(() => toast('No max yet for ' + pctRes.noMax.map(l => LIFT_LABELS[l]).join(' and ') + ': those % sets have no load until they log one'), 1600);
   Store.update(st => { st.programs = st.programs.filter(p => p.athleteId !== athleteId); st.programs.push(prog); });
   const saved = await saveProgramNow(prog);   // WALK2-F1: refused or queued, said as it is
-  if (saved.ok) toast('Program ready · ' + setCount + ' sets');
+  // The lifter sees an imported block at once, so they are told at once (23 Dec: a first block arrived in silence).
+  const heard = saved.ok && !window._demoMode && !isInviteAid(athleteId) && (Store.get().athletes || []).some(a => a.id === athleteId);
+  if (saved.ok) toast('Program ready · ' + setCount + ' sets' + (heard ? ' · ' + String(((Store.get().athletes || []).find(a => a.id === athleteId) || {}).name || 'Your lifter').trim().split(/\s+/)[0] + ' gets a heads-up' : ''));
+  if (heard) { try { Promise.resolve(notifyAthleteAssigned(athleteId, { quiet: true })).catch(() => {}); } catch (e) {} }
   activeWeekIdx = 0;
   loadProgram();
   return prog;
@@ -5742,6 +5745,8 @@ async function commitTemplateToLifters(tpl, built, opts) {
 
   let failed = 0, queued = 0, refusedWhy = '';
   const refusedIds = [];
+  const sentOk = [];   // lifters the server has the block for: they get the heads-up once Undo's time has passed
+  let hearTimer = null;
   const took = {};   // REV-C01: lifters whose own program moved to their past blocks (the coach said Send): what Undo gives back
   if (!window._demoMode) {
     for (const prog of built) {
@@ -5749,7 +5754,7 @@ async function commitTemplateToLifters(tpl, built, opts) {
       // A lifter whose one program slot holds their own program: the coach is asked first (REV-S01, upsertProgramAsking
       // inside saveProgramNow); on Send theirs moves to their past blocks and tookSlot is what Undo gives back (REV-C01).
       const r = await saveProgramNow(prog, { sheetOpts: opts.sheetOpts });
-      if (r.ok) { if (r.tookSlot) took[prog.athleteId] = r.tookSlot; continue; }
+      if (r.ok) { if (r.tookSlot) took[prog.athleteId] = r.tookSlot; sentOk.push(prog.athleteId); continue; }
       failed++;
       // WALK2-F1: refused (their slot holds their own program and the coach said Cancel, they left, the server said no).
       // Nothing reached them, so the block doesn't stay on this screen as if it had.
@@ -5766,6 +5771,7 @@ async function commitTemplateToLifters(tpl, built, opts) {
   // queued), or not put back for these lifters (the template stays on their screen, as on the server), with Try again.
   const nameOf = (aid) => String(((lifterOrPendingOf(aid)) || {}).name || 'A lifter').trim().split(/\s+/)[0];
   const undo = async (only) => {
+    if (hearTimer) { clearTimeout(hearTimer); hearTimer = null; }
     const todo = ids.map((aid, i) => i).filter(i => !only || only.includes(i));
     Store.update(s => {
       todo.forEach(i => {
@@ -5824,6 +5830,13 @@ async function commitTemplateToLifters(tpl, built, opts) {
   else if (failed && queued === failed && built.length === 1) toast('No connection: ' + (tpl.name || 'the template') + ' is saved on this device and goes to ' + nameOf(ids[0]) + ' when you\'re back online');
   else if (failed) toast('Sent to ' + (built.length - failed) + ' of ' + built.length + (queued ? '. ' + queued + ' waiting for the connection (saved on this device)' : '') + (refusedIds.length ? '. Not sent to ' + refusedIds.map(nameOf).join(', ') + (refusedWhy ? ': ' + refusedWhy : '') : ''));
   else toastAction(built.length === 1 ? (tpl.name || 'Template') + (isInviteAid(ids[0]) ? ' kept for ' + nameOf(ids[0]) + ': they get it when they join' : ' sent') : ((tpl.name || 'Template') + ' sent to ' + built.length + ' ' + noun), 'Undo', () => undo(), 7000);
+  // The heads-up (push + email), once: after Undo's seven seconds, so a send taken back never reaches a phone. Until
+  // 23 Dec a block sent from a template arrived in silence; only publishing a later week told the lifter.
+  const hear = sentOk.filter(aid => !isInviteAid(aid));
+  if (hear.length && !window._demoMode) hearTimer = setTimeout(() => {
+    hearTimer = null;
+    hear.forEach(aid => { try { Promise.resolve(notifyAthleteAssigned(aid, { quiet: true })).catch(() => {}); } catch (e) {} });
+  }, 7600);
   if (opts.onDone) { try { opts.onDone(failed - queued < built.length); } catch (e) {} }
 
   // Jump to the builder focused on the first athlete we just assigned.

@@ -472,20 +472,36 @@ html.desk.ctx-show.ctx-card .cl-desk.lf .lf-ct > span, html.desk.ctx-show.ctx-ca
 /* ...and with the page's own menu (the ... button, WALK-05) beside it, the "1 of 20" count gives up its room first: the arrows stay (10 Dec scan). */
 @media (max-width: 1560px) { html.desk.ctx-show.ctx-card .cl-desk.lf .lf-pos-n { display: none; } }
 @media (max-width: 1430px) { html.desk.ctx-show.ctx-card .cl-desk.lf .lf-tb-l { gap: var(--s-1); } html.desk.ctx-show.ctx-card .cl-desk.lf .lf-tb .lf-mode .dk-seg-btn { padding: 0 8px; } html.desk.ctx-show.ctx-card .cl-desk.lf .lf-tb .dk-btn.is-primary { padding: 0 12px; } }
-/* The toolbar measures its own room, so it never runs Contact over "Calendar" (desk audit 18 Dec, #2: at 1000 wide,
-   or with a long first name on the crimson). Too short a row first drops the "7 of 20" words (the arrows stay),
-   then tightens the switch, then the arrows' gap. */
-html.desk .cl-desk.lf .lf-tb { container: lftb / inline-size; }
+/* The toolbar measures its own room and its words, so nothing in it can run over anything else (QA 23 Dec: "Bench 145 × 3
+   @8 next week (your rule)" put Contact over Calendar at 1440 and hid the switch at 1000; guessing a width per window
+   couldn't see how long the crimson is). It is a line that wraps: the arrows and the switch, then Contact, Message, the
+   crimson and the ... button; when both don't fit, the second set takes a second line, on the page's right edge, and the
+   page starts under it (the grid's second row, empty while one line is enough). The list keeps its place beside it.
+   Under 640 px of room (the 1000 px window) that is every lifter's layout, so J / K never moves the crimson between lines. */
+html.desk #rosterArea .cl-desk.lf { grid-template-rows: var(--lf-tb) auto minmax(0, 1fr); }
+html.desk #rosterArea .cl-desk.lf .lf-side { grid-row: 2 / 4; }
+html.desk #rosterArea .cl-desk.lf :is(.lf-page, .lf-table) { grid-row: 3; }
+html.desk .cl-desk.lf .lf-tb {
+  container: lftb / inline-size; grid-row: 1 / 3; display: flex; flex-wrap: wrap; align-content: flex-start; row-gap: var(--s-2);
+  padding-bottom: calc(var(--s-4) - (var(--head-ctl, 40px) - var(--title-lh, 35.2px)) / 2);   /* one line = --lf-tb exactly */
+}
+html.desk .cl-desk.lf .lf-tb-l { flex: none; }
+html.desk .cl-desk.lf .lf-tb-name { flex: 1 1 0; }
+html.desk .cl-desk.lf .lf-tb-r { flex: 0 1 auto; max-width: 100%; margin-left: auto; }
+html.desk .cl-desk.lf .lf-tb-r > * { flex: none; }
+/* the last resort, a crimson longer than a whole line: it ends in "…" (the page's Needs you has the same words in full) */
+html.desk .cl-desk.lf .lf-tb-r > .is-primary { flex: 0 1 auto; display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@container lftb (max-width: 1040px) {   /* Contact is its icon, so a long crimson still fits one line at 1440 */
+  html.desk .cl-desk.lf .lf-ct { width: var(--head-ctl, 40px); padding: 0; }
+  html.desk .cl-desk.lf .lf-ct > span, html.desk .cl-desk.lf .lf-ct svg:last-child { display: none; }
+}
 @container lftb (max-width: 700px) {
   html.desk .cl-desk.lf .lf-pos-n { display: none; }
   html.desk .cl-desk.lf .lf-tb-l { gap: var(--s-2); }
   html.desk .cl-desk.lf .lf-tb .lf-mode .dk-seg-btn { padding: 0 10px; }
 }
-@container lftb (max-width: 500px) {
-  html.desk .cl-desk.lf .lf-tb-l, html.desk .cl-desk.lf .lf-pos { gap: 0; }
-  html.desk .cl-desk.lf .lf-tb .lf-mode .dk-seg-btn { padding: 0 8px; }
-  html.desk .cl-desk.lf .lf-tb .dk-btn.is-primary { padding: 0 12px; }
-}
+@container lftb (max-width: 640px) { html.desk .cl-desk.lf:not(.is-table):not(.is-first) .lf-tb-r { flex-basis: 100%; } }
+@container lftb (max-width: 500px) { html.desk .cl-desk.lf .lf-tb .dk-btn.is-primary { padding: 0 12px; } }
 /* Table spans the window under the head: on the title's left edge, its own line a section title, not a second page title */
 html.desk #rosterArea .cl-desk.lf .lf-table { padding-left: var(--gut, 32px); padding-top: 0; }
 html.desk .cl-desk.lf .lf-tv-t { margin: 0; font: 700 20px/1.2 var(--font-body); letter-spacing: -0.01em; color: var(--text); outline: 0; }
