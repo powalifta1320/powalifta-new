@@ -90,17 +90,18 @@ export async function needChromium(who) {
 // stylesheet: "load" waits for it) and html2canvas from cdnjs, and a few suites let those through: a slow or dead
 // network made page.goto time out and a run of train-like-counts fail 20 checks. Every context a suite makes through
 // needChromium now answers every request to a host that isn't this machine itself:
-//   - Google Fonts: the real stylesheet and font when they come within 4 s (the pages look as they do live); otherwise
-//     the repo's own Archivo (fonts/archivo-tw.woff2, the public pages' file) under the same family name.
+//   - Google Fonts: the repo's own Archivo (fonts/archivo-tw.woff2, the public pages' file) under the same family name.
+//     (Until 23 Dec the real font was fetched first: with a dead lookup every page waited 4 s and one in eight hung until
+//     page.goto timed out.) POWA_LIVE_FONTS=1 fetches the real stylesheet and font again.
 //   - anything else (Supabase, Plausible, cdnjs, images): refused. A suite's own routes (registered later) still win.
-// POWA_ONLINE=1 turns this off; POWA_NO_NET=1 acts as if the network were down (the fonts come from the repo).
+// POWA_ONLINE=1 turns this off.
 const LOCAL_HOST = /^(127\.0\.0\.1|localhost|\[::1\]|[a-z0-9-]+\.localhost)$/i;
 const LOCAL_FONT = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'fonts', 'archivo-tw.woff2');
 const FALLBACK_CSS = "@font-face { font-family: 'Archivo'; src: url(https://fonts.gstatic.com/powa-local/archivo-tw.woff2) format('woff2'); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }";
 export async function keepOffline(ctx) {
   if (process.env.POWA_ONLINE === '1' || !ctx || typeof ctx.route !== 'function') return;
   const outside = (url) => { try { const u = new URL(url); return /^(https?|wss?):$/.test(u.protocol) && !LOCAL_HOST.test(u.hostname); } catch (e) { return false; } };
-  const fetchSoon = async (route, ms) => { if (process.env.POWA_NO_NET === '1') return null; try { const r = await route.fetch({ timeout: ms }); return r && r.ok() ? r : null; } catch (e) { return null; } };
+  const fetchSoon = async (route, ms) => { if (process.env.POWA_LIVE_FONTS !== '1') return null; try { const r = await route.fetch({ timeout: ms }); return r && r.ok() ? r : null; } catch (e) { return null; } };
   await ctx.route(outside, async (route) => {
     const u = new URL(route.request().url());
     try {

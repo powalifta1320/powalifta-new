@@ -96,6 +96,8 @@ const myLogs = (p) => p.evaluate(() => Store.get().workoutLogs.filter(l => l.ath
 }
 
 // ---------- 2. the session's ending (coached and solo) ----------
+// Since f1b906f (18 Dec) Today opens on the session's table; the set-by-set screen is one tap away, "Log live, set by set".
+const goLive = async (p) => { await tap(p, '[data-pane=today] .at-live', /^Log live, set by set$/); };
 const logAll = async (p, rate) => {
   for (let g = 0; g < 40; g++) {
     const b = await visBtn(p, '[data-pane=today] .tdh-log', 'Log set'); if (!b) break;
@@ -106,6 +108,8 @@ const logAll = async (p, rate) => {
 };
 for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.html?demo=1&solo=1']]) {
   const p = await page(url);
+  ok(nm + ' Today opens on the table, one crimson: Log the session', await p.evaluate(() => { const r = [...document.querySelectorAll('[data-pane=today] .btn-primary')].filter(e => e.getBoundingClientRect().height > 0).map(e => e.innerText.trim()); return r.length === 1 && r[0] === 'Log the session' && !!document.querySelector('[data-pane=today] .at-kg'); }));
+  await goLive(p);
   await logAll(p, 8);
   await p.waitForTimeout(2600);   // the old note sheet came 0.26 to 1.3 s after the last set
   ok(nm + ' L02: no note sheet on top of the summary', !(await p.evaluate(() => document.getElementById('noteModal').classList.contains('open'))));
@@ -158,6 +162,7 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
   // This week: every day but the first already done at its target; the first (the shelf's Squat) is today's.
   await p.evaluate(() => { Store.update(s => { const pr = s.programs.find(x => x.athleteId === user.id); const w = pr.weeks.find(x => String(x.id) === String(getCurrentDay().week.id)); w.days.filter((d, di) => di > 0).forEach(d => d.exercises.forEach(e => e.sets.forEach(st => { st.completed = true; st.actualRpe = st.rpe || 7; st.completedAt = _addDaysISO(todayISO(), -1); }))); }); renderToday(); });
   const w4before = await p.evaluate(() => { const w = getProgram().weeks.find(x => x.number === getCurrentDay().week.number + 1); return w.days.flatMap(d => d.exercises.filter(e => e.lift === 'squat' && (e.variant || 'Competition') === 'Competition').flatMap(e => e.sets.map(s => s.weight))); });
+  await goLive(p);
   // Every squat set at its target or under: rate each a point under.
   await logAll(p, 6);
   // The set that ended the session had no question left to ask it on the card: the summary's quiet "Rate it".
@@ -192,6 +197,7 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
   const p = await page('athlete.html?demo=1&solo=1');
   const eb = await p.locator('#todayEyebrow').innerText();
   ok('Goal-gradient: Train\'s header says the week of its program', /Week \d of \d+/.test(eb), eb);
+  await goLive(p);
   const lab = await p.locator('[data-pane=today] .tx-sets-done').first().innerText();
   ok('Goal-gradient: the session counts its sets', /^0 of \d+ sets$/.test(lab), lab);
   await p.evaluate(EMPTY);
@@ -204,6 +210,7 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
 // ---------- 6. the NOW card's numbers, warm-up and last time; a logged set edited where it was logged ----------
 {
   const p = await page('athlete.html?demo=1');
+  await goLive(p);
   await tap(p, '[data-pane=today] .tx-hero .tdh-presc', '', 900);
   const st = (await p.locator('.ui-sheet-veil').last().innerText()).replace(/\n+/g, ' | ');
   ok('L04: the NOW card\'s numbers open the set sheet', /Set 1 · /.test(st), st.slice(0, 120));
@@ -229,6 +236,7 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
 // ---------- 7. every exercise: replace, skip, remove (solo); a solo pain note; History as sessions ----------
 {
   const p = await page('athlete.html?demo=1&solo=1');
+  await goLive(p);
   const acc = await p.evaluate(() => { const c = getCurrentDay(); const e = c.day.exercises.find(x => !MAIN_LIFTS.includes(x.lift) && x.lift !== 'cardio'); return e ? e.id : null; });
   ok('L07: the solo day has an accessory to test with', !!acc);
   if (acc) {
@@ -273,7 +281,11 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
 // ---------- 8. Train's order: the session or the rest card first, words that follow the date; the toast on a small phone ----------
 {
   const p = await page('athlete.html?demo=1');
-  const firstKids = () => p.evaluate(() => [...document.getElementById('todayArea').children].filter(e => e.getBoundingClientRect().height > 0).slice(0, 2).map(e => e.className));
+  const lead = await p.evaluate(() => [...document.querySelectorAll('[data-pane=today] > *')].filter(e => e.getBoundingClientRect().height > 0).map(e => e.id || e.className));
+  ok('L16: the session\'s table is right under the title (no banner above it)', /today-head/.test(lead[0] || '') && lead[1] === 'atToday', lead.join(' / '));
+  await goLive(p);
+  // (the set-by-set screen starts with its way back to the table, .at-back: not a card)
+  const firstKids = () => p.evaluate(() => [...document.getElementById('todayArea').children].filter(e => e.getBoundingClientRect().height > 0 && !e.classList.contains('at-back')).slice(0, 2).map(e => e.className));
   const k1 = await firstKids();
   ok('L16: the session card leads Train (the year banner is lower)', /tx-hero/.test(k1[0] || '') || /meet/.test(k1[0] || ''), k1.join(' / '));
   ok('L16: one check-in on Train', (await p.locator('[data-pane=today] .tn-checkin:not(.ik-row)').count()) <= 1);
@@ -296,6 +308,7 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
 }
 {
   const p = await page('athlete.html?demo=1', { w: 375, h: 667 });
+  await goLive(p);
   await tap(p, '[data-pane=today] .tdh-log', /Log set/, 500);
   const ov = await p.evaluate(() => { const t = document.querySelector('.toast'), b = document.querySelector('[data-pane=today] .tdh-log'); if (!t || !b) return 'none'; const a = t.getBoundingClientRect(), c = b.getBoundingClientRect(); return a.bottom <= c.top || a.top >= c.bottom ? 'clear' : 'over ' + Math.round(a.top) + '-' + Math.round(a.bottom) + ' on ' + Math.round(c.top) + '-' + Math.round(c.bottom); });
   ok('L17: at 375x667 the Logged toast is clear of Log set', ov === 'clear' || ov === 'none', ov);
@@ -368,6 +381,7 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
 // ---------- 11. measured steps: the title's chevron rides with the last word; Finish session in the title sheet ----------
 {
   const p = await page('athlete.html?demo=1');
+  await goLive(p);
   for (const t of ['Squat Day', 'Ready to train?']) {
     const m = await p.evaluate((t) => { renderTodayHeader(null, todayISO(), t); const h = document.getElementById('todayTitle'); const r = document.createRange(); r.selectNodeContents(h); const rs = [...r.getClientRects()]; const last = rs[rs.length - 1]; const c = document.querySelector('.th-chev-in').getBoundingClientRect(); return { gap: Math.round(c.left - last.right), dy: Math.abs((c.top + c.height / 2) - (last.top + last.height / 2)) }; }, t);
     ok('L23: "' + t + '": the chevron 8 px after the last word, centred on its line', m.gap >= 6 && m.gap <= 10 && m.dy <= 1, JSON.stringify(m));
@@ -384,6 +398,7 @@ for (const [nm, url] of [['coached', 'athlete.html?demo=1'], ['solo', 'athlete.h
 // ---------- 12. WALK2-F3: a load typed in the next set's row shows on the NOW card, and that is what Log set logs ----------
 {
   const p = await page('athlete.html?demo=1&solo=1');
+  await goLive(p);
   const key = await p.evaluate(() => { const pr = document.querySelector('[data-pane=today] .tx-hero .tdh-presc'); return pr && pr.dataset.set; });
   const box = key && p.locator('#wt_' + key);
   if (!box || !(await box.count())) ok('F3: the next set has a weight box', false, key);

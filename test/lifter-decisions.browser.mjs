@@ -19,7 +19,7 @@ const ok = (name, cond, extra) => { if (cond) pass++; else fail++; console.log((
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: SHOTS + '/' + name + '.png' }); };
 
 async function openPage(path, { lbs = false, w = 393, h = 852, mobile = true, native = true } = {}) {
-  const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block' });
+  const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, isMobile: mobile, hasTouch: mobile, serviceWorkers: 'block', colorScheme: 'dark' });
   await ctx.route(/supabase\.co|127\.0\.0\.1:54321|plausible|sentry|googleapis|gstatic/, (r) => r.abort('blockedbyclient'));
   await ctx.addInitScript(([nat, lb]) => {
     if (nat) {
@@ -47,10 +47,17 @@ const center = async (loc) => { const r = await loc.boundingBox(); return { x: r
 const toMiddle = (loc) => loc.evaluate((e) => e.scrollIntoView({ block: 'center' }));
 
 // ---------------------------------------------------------------- D37 drag to reorder
+// Since 40a6273 (18 Dec) the phone's Program opens on the block table; the builder is one tap away, "Edit the program".
+async function openBuilder(page) {
+  await page.evaluate(() => document.getElementById('tab-program').click());
+  await page.waitForTimeout(500);
+  await page.locator('.ab-edit', { hasText: 'Edit the program' }).click();
+  await page.waitForSelector('#sbMain .pb-day');
+  await page.waitForTimeout(300);
+}
 async function soloBuilder() {
   const o = await openPage('/athlete.html?demo=1&solo=1');
-  await o.page.evaluate(() => document.getElementById('tab-program').click());
-  await o.page.waitForTimeout(500);
+  await openBuilder(o.page);
   // Count the saves the builder asks for (sbPersist → persistProgram).
   await o.page.evaluate(() => { window._saves = 0; const f = window.persistProgram; window.persistProgram = function () { window._saves++; return f.apply(this, arguments); }; });
   return o;
@@ -160,8 +167,7 @@ const dayNames = (page) => page.evaluate(() => _sbView().weeks[_selfBuilderActiv
 {
   // A mouse (an iPad trackpad, a laptop): press the grip, move 4 px and it lifts; no hold.
   const { ctx, page, errs } = await openPage('/athlete.html?demo=1&solo=1', { mobile: false });
-  await page.evaluate(() => document.getElementById('tab-program').click());
-  await page.waitForTimeout(500);
+  await openBuilder(page);
   const di = await page.evaluate(() => _sbView().weeks[_selfBuilderActiveWeek].days.findIndex((d) => d.exercises.length >= 3));
   const dayEl = page.locator('#sbMain .pb-day').nth(di);
   await toMiddle(dayEl.locator('.pb-ex').nth(1));
@@ -191,8 +197,7 @@ const dayNames = (page) => page.evaluate(() => _sbView().weeks[_selfBuilderActiv
   // Reduced motion: siblings jump instead of sliding (no transition class).
   const { ctx, page } = await openPage('/athlete.html?demo=1&solo=1');
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.evaluate(() => document.getElementById('tab-program').click());
-  await page.waitForTimeout(500);
+  await openBuilder(page);
   const cdp = await ctx.newCDPSession(page);
   const di = await page.evaluate(() => _sbView().weeks[_selfBuilderActiveWeek].days.findIndex((d) => d.exercises.length >= 2));
   const dayEl = page.locator('#sbMain .pb-day').nth(di);
@@ -213,6 +218,9 @@ const dayNames = (page) => page.evaluate(() => _sbView().weeks[_selfBuilderActiv
   const { page, errs, ctx } = await openPage('/athlete.html?demo=1');
   const acc = await page.evaluate(() => { const c = getCurrentDay(); const e = c.day.exercises.find((x) => !MAIN_LIFTS.includes(x.lift) && x.lift !== 'cardio'); return e ? { id: e.id, name: e.exerciseName } : null; });
   ok('the coached demo has an accessory today', !!acc, acc && acc.name);
+  // The menu is on the set-by-set screen, one tap from Today's table since f1b906f (18 Dec).
+  await page.locator('[data-pane=today] .at-live', { hasText: 'Log live, set by set' }).tap();
+  await page.waitForTimeout(700);
   const card = page.locator('.tx-card, .ex-card, [data-ex-id]').filter({ hasText: acc.name }).first();
   const more = page.locator('button.tx-more[aria-label="More for ' + acc.name + '"]');
   await more.scrollIntoViewIfNeeded();
@@ -259,7 +267,13 @@ const dayNames = (page) => page.evaluate(() => _sbView().weeks[_selfBuilderActiv
     return t;
   };
   const txt = await sweep('Train');
-  ok('a pounds lifter: Train shows lbs', /\d\s?lbs\b/.test(txt));
+  // Today's table names the unit once, over its Load column (f1b906f, 18 Dec), so the numbers are checked too: each set
+  // row's load is that set's kilos in pounds, rounded to the 5 lbs a bar can be loaded in (402.3 reads 400).
+  const loads = await page.evaluate(() => { const ex = getCurrentDay().day.exercises; return { head: [...document.querySelectorAll('#atToday thead th')].map((t) => t.textContent).join('|'),
+    shown: [...document.querySelectorAll('#atToday .at-kg')].map((e) => parseFloat(e.innerText)), kg: ex.flatMap((e) => e.sets.map((x) => Number(x.weight))), want: ex.flatMap((e) => e.sets.map((x) => kgToDisplay(x.weight))) }; });
+  ok('a pounds lifter: Today\'s table says lbs and shows pounds', /Load · lbs/.test(loads.head) && !/\bkg\b/.test(loads.head) && loads.shown.length >= 3 && loads.shown.every((v) => v % 5 === 0 && loads.want.some((x) => Math.abs(x - v) <= 2.5)), JSON.stringify(loads));
+  await page.evaluate(() => document.querySelector('[data-pane=today] .at-live').click());
+  ok('a pounds lifter: the set-by-set screen says lbs beside the load', /\d\s?lbs\b/.test(await sweep('Log live')));
   await shot(page, 'd29-train-lbs');
   for (const tab of ['progress', 'club', 'coach', 'you']) {
     await page.evaluate((t) => { const el = document.getElementById('tab-' + t); if (el) el.click(); }, tab);
@@ -274,6 +288,9 @@ const dayNames = (page) => page.evaluate(() => _sbView().weeks[_selfBuilderActiv
   const s2 = await openPage('/athlete.html?demo=1&solo=1', { lbs: true });
   await s2.page.evaluate(() => document.getElementById('tab-program').click());
   await s2.page.waitForTimeout(600);
+  const t1 = await s2.page.evaluate(() => document.body.innerText);
+  ok('solo block table (pounds): no bare "lb"', !/\blb\b(?!s)/.test(t1));
+  await openBuilder(s2.page);
   const t2 = await s2.page.evaluate(() => document.body.innerText);
   ok('solo builder (pounds): no bare "lb"', !/\blb\b(?!s)/.test(t2), (t2.match(/[^\n]{0,20}\blb\b(?!s)[^\n]{0,10}/) || [''])[0]);
   await s2.ctx.close();
@@ -291,12 +308,15 @@ const dayNames = (page) => page.evaluate(() => _sbView().weeks[_selfBuilderActiv
   const st = await page.evaluate(() => {
     const lead = [...document.querySelectorAll('#sbMain .pb-add-ex2.is-lead')];
     const goal = document.querySelector('#sbHead .pb-goal');
-    const isCrimson = (b) => /rgb\(220, 38, 55\)/.test(getComputedStyle(b).backgroundImage + getComputedStyle(b).backgroundColor);
+    // The crimson is whatever --crimson is (refresh.css made it #d42233 on 19 Dec), as long as it is a red.
+    const probe = document.body.appendChild(document.createElement('i')); probe.style.background = 'var(--crimson)';
+    const red = getComputedStyle(probe).backgroundImage; probe.remove();
+    const isCrimson = (b) => red !== 'none' && getComputedStyle(b).backgroundImage === red;
     const crimson = [...document.querySelectorAll('#fullProgram button')].filter((b) => b.offsetParent && isCrimson(b));
-    return { lead: lead.length, leadBg: lead[0] ? getComputedStyle(lead[0]).backgroundImage : '', goal: goal ? goal.className + ' | ' + goal.textContent : '', crimson: crimson.map((b) => b.textContent.trim()) };
+    return { red, lead: lead.length, leadBg: lead[0] ? getComputedStyle(lead[0]).backgroundImage : '', goal: goal ? goal.className + ' | ' + goal.textContent : '', crimson: crimson.map((b) => b.textContent.trim()) };
   });
   ok('empty program: one Add exercise leads (the first day)', st.lead === 1, JSON.stringify(st));
-  ok('…in the crimson', /rgb\(220, 38, 55\)|rgb\(196, 26, 44\)/.test(st.leadBg), st.leadBg);
+  ok('…in the crimson', st.leadBg === st.red && /rgb\((1[89]\d|2\d\d), [1-4]?\d, [1-6]?\d\)/.test(st.red), st.leadBg);
   ok('Pick a program is the quiet secondary', /ui-btn-soft/.test(st.goal) && !/btn-primary/.test(st.goal), st.goal);
   ok('one crimson button on the screen', st.crimson.length === 1, JSON.stringify(st.crimson));
   await shot(page, 'd36-empty-program');

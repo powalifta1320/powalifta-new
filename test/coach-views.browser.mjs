@@ -48,8 +48,10 @@ async function page(url, o = {}) {
   return p;
 }
 const shot = async (p, name, full) => { if (SHOTS) await p.screenshot({ path: SHOTS + '/' + name + '.png', fullPage: !!full }); };
-const text = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); return e ? e.innerText : ''; }, sel);
-const clickIn = (p, sel, re) => p.evaluate(([s, r]) => { const e = [...document.querySelectorAll(s)].find(x => (new RegExp(r).test(x.innerText || '') || new RegExp(r).test(x.getAttribute('aria-label') || ''))); if (e) e.click(); return !!e; }, [sel, re]);
+// Read as a person reads: since 8ad446e (18 Dec) a session's facts are joined by no-break spaces ('1 set skipped' never
+// splits across lines), so text() and clickIn() treat them as spaces. That they are there is its own check below.
+const text = (p, sel) => p.evaluate((s) => { const e = document.querySelector(s); return e ? e.innerText.replace(/\u00a0/g, ' ') : ''; }, sel);
+const clickIn = (p, sel, re) => p.evaluate(([s, r]) => { const t = (v) => (v || '').replace(/\u00a0/g, ' '); const e = [...document.querySelectorAll(s)].find(x => (new RegExp(r).test(t(x.innerText)) || new RegExp(r).test(t(x.getAttribute('aria-label'))))); if (e) e.click(); return !!e; }, [sel, re]);
 
 // ---------- 1. the phone: a session, as they lifted it (WIDE-C15) ----------
 for (const theme of ['dark', 'light']) {
@@ -62,6 +64,7 @@ for (const theme of ['dark', 'light']) {
   await p.waitForTimeout(600);
   const list = await text(p, '#lifterPage');
   ok('[' + theme + '] phone: Sessions lists the logged sessions, newest first, with what went differently', /Logged/.test(list) && /Squat Day/.test(list) && /1 set skipped/.test(list));
+  ok('[' + theme + '] phone: a fact in the line never splits (no-break spaces inside each, plain ones between)', await p.evaluate(() => { const t = document.querySelector('#lifterPage').innerText; return t.includes('1\u00a0set\u00a0short\u00a0on\u00a0reps \u00b7 1\u00a0set\u00a0over\u00a0the\u00a0RPE'); }));
   await shot(p, 'phone-sessions-' + theme);
   await clickIn(p, '#lifterPage [data-ses]', 'short on reps');
   await p.waitForTimeout(600);
@@ -318,13 +321,16 @@ for (const [w, theme] of [[1440, 'dark'], [1280, 'light'], [1100, 'dark'], [1100
   await p.keyboard.press('g'); await p.waitForTimeout(150);
   await p.keyboard.press('g'); await p.waitForTimeout(150);
   const K = 'md-l1|squat|1';
+  // Priya's opener is whatever the demo plans (110 kg since 48c5f90 plans from the working max); what is checked is the call.
+  const KG = await p.evaluate((k) => MeetDay._board().cells[k].kg, K);
+  ok('board: G called the first squat good, at a real weight', KG > 0 && (await cell(K)) === 'good:' + KG, await cell(K));
   await p.evaluate((k) => document.querySelector('.md-att[data-key="' + k + '"]').click(), K); await p.waitForTimeout(200);
   ok('board: a called attempt picked on the board shows Change the call', /Change Priya's 1st squat/.test(await text(p, '.md-fix')));
   await shot(p, 'board-change-call');
   await p.keyboard.press('n'); await p.waitForTimeout(200);
-  ok('board: N changes that call (a mis-tap set right), through the outbox like any call', (await cell(K)) === 'no:97.5' && await p.evaluate(() => Object.keys(MeetDay._board().outbox).length >= 0));
+  ok('board: N changes that call (a mis-tap set right), through the outbox like any call', (await cell(K)) === 'no:' + KG && await p.evaluate(() => Object.keys(MeetDay._board().outbox).length >= 0));
   await clickIn(p, '.md-fix button', '^Good lift$'); await p.waitForTimeout(200);
-  ok('board: and back to good', (await cell(K)) === 'good:97.5');
+  ok('board: and back to good', (await cell(K)) === 'good:' + KG);
   for (let i = 0; i < 2; i++) { await p.keyboard.press('g'); await p.waitForTimeout(120); }
   await clickIn(p, 'button', '^Finish meet$'); await p.waitForTimeout(300);
   await clickIn(p, 'button', '^Write results$'); await p.waitForTimeout(600);
@@ -332,7 +338,7 @@ for (const [w, theme] of [[1440, 'dark'], [1280, 'light'], [1100, 'dark'], [1100
   const res = () => p.evaluate((a) => (Store.get().meets || []).filter(m => m.athleteId === a && m.status === 'done').map(m => m.squat + '|' + m.notes)[0] || '', AID);
   ok('board: finished, the board is locked: Edit results is a step of its own', /Edit results/.test(await text(p, '.md-side')) && !(await p.evaluate(() => MeetDay._board().fix)));
   await p.keyboard.press('n'); await p.waitForTimeout(150);
-  ok('board: a key press on a finished board changes nothing', (await cell(K)) === 'good:97.5');
+  ok('board: a key press on a finished board changes nothing', (await cell(K)) === 'good:' + KG);
   const r0 = await res();
   await clickIn(p, '.md-side button', '^Edit results$'); await p.waitForTimeout(200);
   await p.evaluate((k) => document.querySelector('.md-att[data-key="' + k + '"]').click(), K); await p.waitForTimeout(200);
@@ -341,13 +347,13 @@ for (const [w, theme] of [[1440, 'dark'], [1280, 'light'], [1100, 'dark'], [1100
   await shot(p, 'board-edit-results');
   await clickIn(p, '.md-fixmode button', 'Save correction'); await p.waitForTimeout(400);
   const r1 = await res();
-  ok('board: a correction rewrites the lifter\'s result in their meets', r1 !== r0 && /x97\.5/.test(r1) && (await cell(K)) === 'no:97.5', r0 + ' → ' + r1);
+  ok('board: a correction rewrites the lifter\'s result in their meets', r1 !== r0 && r1.includes('x' + KG) && (await cell(K)) === 'no:' + KG, r0 + ' → ' + r1);
   // Not installed yet / offline (a real account): said as it is.
   await p.evaluate((k) => { if (MeetDay._board().sel !== k) document.querySelector('.md-att[data-key="' + k + '"]').click(); }, K); await p.waitForTimeout(150);
   await p.evaluate(() => { const b = MeetDay._board(); b.__mode = b.mode; b.mode = 'remote'; DB.__c = DB.correctMeetAttempt; DB.correctMeetAttempt = async () => ({ ok: false, notReady: true }); });
   await clickIn(p, '.md-fixmode button', '^Good lift$'); await p.waitForTimeout(100);
   await clickIn(p, '.md-fixmode button', 'Save correction'); await p.waitForTimeout(300);
-  ok('board: before the update is installed a correction changes nothing and says so', (await cell(K)) === 'no:97.5' && (await res()) === r1 && /Nothing was changed/.test(await p.evaluate(() => [...document.querySelectorAll('.md-toast, .toast, [role=status]')].map(x => x.innerText).join(' | '))));
+  ok('board: before the update is installed a correction changes nothing and says so', (await cell(K)) === 'no:' + KG && (await res()) === r1 && /Nothing was changed/.test(await p.evaluate(() => [...document.querySelectorAll('.md-toast, .toast, [role=status]')].map(x => x.innerText).join(' | '))));
   await p.evaluate(() => { DB.correctMeetAttempt = async () => ({ ok: false, offline: true, error: new Error('Failed to fetch') }); });
   await clickIn(p, '.md-fixmode button', 'Save correction'); await p.waitForTimeout(300);
   ok('board: offline the correction waits in the outbox and the board says not sent yet', await p.evaluate(() => _readOutbox().some(e => e.kind === 'meetFix')) && /not sent yet/.test(await text(p, '.md-fixmode')));

@@ -90,15 +90,16 @@ const named = (events, n) => events.filter((e) => e[0] === n);
 // ---------------------------------------------------------------- 2. the funnel's events
 {
   const ctx = await ctxFor({ width: 1440, height: 900 });
-  await ctx.route(/coach-preview\/desk\/overview\.html/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>demo</p>' }));
+  await ctx.route(/\/coach\.html\?demo=1/, (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<p>demo</p>' }));
   // Demo opened, from the hero, with its role.
   let { page, events } = await stubbed(ctx, 'index.html');
   ok(named(events, 'pageview').length === 1, 'the pageview still goes (count ' + named(events, 'pageview').length + ')');
   await page.click('#heroCta .demo-pick a[aria-label="Try the demo as a coach"]');
-  await page.waitForURL(/coach-preview/, { timeout: 5000 }).catch(() => {});
+  await page.waitForURL(/\/coach\.html\?demo=1/, { timeout: 5000 }).catch(() => {});
   const demo = named(events, 'Demo opened');
   ok(demo.length === 1 && demo[0][1].role === 'coach' && demo[0][1].source === 'hero', 'Demo opened {role: coach, source: hero} (' + JSON.stringify(demo) + ')');
-  ok(/coach-preview/.test(page.url()), 'the demo link still goes to the demo after the event');
+  // (the real app's demo since 48fcc02, 18 Dec; it was /coach-preview)
+  ok(/\/coach\.html\?demo=1/.test(page.url()), 'the demo link still goes to the demo after the event (' + page.url() + ')');
   await page.close();
 
   // Signup started, from the hero's Start free; Pricing used; Signup completed's sanitising and once-only.

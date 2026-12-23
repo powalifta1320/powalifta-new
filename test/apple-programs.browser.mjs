@@ -4,8 +4,9 @@
 // made-up listing (train-like.js, no real person) is the one the App Store "prices". The demo allows no purchase in the
 // app on its own; the test switches that on with window.__APPLE_PROGRAMS_DEMO_OK.
 // Checked:
-//   - the website (no Capacitor), wide and phone-width: nothing changes (no apple-shop, the web demo's own buy);
-//   - the app without any App Store product: the shop stays hidden, as before (no Browse programs, no pane);
+//   - the website (no Capacitor), wide and phone-width: the web's shop (no apple-shop, the web demo's own buy);
+//   - the app without any App Store product: the shop stays hidden (no Browse programs; the pane, if opened, says where
+//     programs come from in the app: no listing, no price, no buy);
 //   - the app with one: You → Browse programs, the pane lists only that listing at Apple's localized string (€54,99),
 //     no "$", no Lemon Squeezy, no link out; its detail has one crimson action "Buy for €54,99" and Restore purchases;
 //   - every state says what happened: loading (the button waits, disabled), cancelled, Ask to Buy pending, a refusal
@@ -104,11 +105,17 @@ const lastToast = (p) => p.evaluate(() => window.__toasts[window.__toasts.length
 }
 {
   const { p, ctx } = await open('/athlete.html?demo=1&solo=1', { label: 'web phone' });
-  const r = await p.evaluate(() => ({ cls: document.documentElement.className, shop: document.documentElement.classList.contains('apple-shop'),
-    pane: getComputedStyle(document.getElementById('pane-marketplace')).display }));
-  ok('web phone demo (app layout, no Capacitor): no shop, pane hidden as before', /web-demo/.test(r.cls) && !r.shop && r.pane === 'none', JSON.stringify(r));
+  const r = await p.evaluate(() => ({ cls: document.documentElement.className, shop: document.documentElement.classList.contains('apple-shop') }));
+  ok('web phone demo (app layout, no Capacitor): the website, no Apple shop', /web-demo/.test(r.cls) && !r.shop, JSON.stringify(r));
   const rows = await youRows(p);
-  ok('web phone demo: no Browse programs row', !rows.some((t) => /Browse programs/.test(t)), rows.join(' | ').slice(0, 300));
+  // ec029a6 (18 Dec): the phone-width website sells as the website does (it was a black pane before).
+  ok('web phone demo: You has Browse programs', rows.some((t) => /Browse programs/.test(t)), rows.join(' | ').slice(0, 300));
+  await openShop(p);
+  const s = await p.evaluate(() => { const e = document.getElementById('pane-marketplace'); return { h: e.getBoundingClientRect().height, t: e.innerText }; });
+  ok('web phone demo: the shop opens with its listing', s.h > 200 && /Train like Mara/i.test(s.t), s.t.replace(/\n+/g, ' | ').slice(0, 160));
+  await openDetail(p);
+  const d = await p.evaluate(() => ({ demoBuy: (document.getElementById('mpBuyBtn') || {}).textContent || '', apple: !!document.getElementById('mpAppleBuyBtn') }));
+  ok('web phone demo: the web\'s own buy, no Apple button', /\$49\.00 \(demo\)/.test(d.demoBuy) && !d.apple, JSON.stringify(d));
   await ctx.close();
 }
 
@@ -121,7 +128,12 @@ const lastToast = (p) => p.evaluate(() => window.__toasts[window.__toasts.length
   const rows = await youRows(p);
   ok('app without products: no Browse programs row', !rows.some((t) => /Browse programs/.test(t)), rows.join(' | ').slice(0, 300));
   await openShop(p);
-  ok('app without products: the pane stays hidden', await p.evaluate(() => getComputedStyle(document.getElementById('pane-marketplace')).display) === 'none');
+  // ec029a6 (18 Dec): if anything routes to the pane it says where programs come from in the app, never a black page. Apple
+  // 3.1.1: nothing in it sells (no listing, no price, no buy, no link out), the shop's head and search hidden.
+  const np = await p.evaluate(() => { const e = document.getElementById('pane-marketplace'); return { t: e.innerText.replace(/\n+/g, ' | '), tab: getComputedStyle(document.getElementById('tab-marketplace')).display,
+    inputs: [...e.querySelectorAll('input, select')].filter((x) => x.offsetParent).length, links: [...e.querySelectorAll('a[href]')].filter((x) => x.offsetParent).map((x) => x.getAttribute('href')) }; });
+  ok('app without products: the pane says where programs come from in the app', /Programs in the app/.test(np.t) && /Pick a program/.test(np.t) && np.tab === 'none', np.t.slice(0, 240));
+  ok('app without products: nothing in the pane sells', !/[$€£]|\bUSD\b|\bbuy\b|purchase|checkout|Train like|Mara/i.test(np.t) && !np.inputs && !np.links.length, JSON.stringify(np).slice(0, 300));
   await ctx.close();
 }
 

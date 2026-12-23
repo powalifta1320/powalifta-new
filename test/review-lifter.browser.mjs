@@ -37,6 +37,9 @@ async function open(q) {
     const nn = page.locator('.ui-sheet-veil button', { hasText: 'Not now' });
     if (await nn.count()) { await nn.first().click({ timeout: 2000 }).catch(() => {}); await page.waitForTimeout(500); } else break;
   }
+  // The set-by-set screen (where the load box is) is one tap from Today's table since f1b906f (18 Dec).
+  const live = page.locator('[data-pane=today] .at-live', { hasText: 'Log live, set by set' });
+  if (await live.count()) { await live.first().tap(); await page.waitForTimeout(600); }
   return { ctx, page, errs };
 }
 // The first open set on Train whose load box the lifter writes.

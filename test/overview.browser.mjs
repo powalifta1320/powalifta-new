@@ -143,6 +143,19 @@ const visCrimson = (p) => p.evaluate(() => [...document.querySelectorAll('#deskT
   await f.context().close();
 }
 
+// ---------- 1a. more jobs than the list shows: Show all N opens the rest (lost 18 to 23 Dec: `more` was declared twice) ----------
+{
+  const p = await page('coach.html?demo=1');
+  const st = () => p.evaluate(() => ({ open: CoachLifters.model({ reuse: true }).open.length, rows: document.querySelectorAll('.cl-yl .ov-row[data-job]:not(.is-done)').length, more: (document.querySelector('.cl-yl [data-ylmore]') || {}).innerText || '' }));
+  const s0 = await st();
+  ok('Needs you: with more jobs than rows, Show all says how many', s0.open > s0.rows && s0.more === 'Show all ' + s0.open, JSON.stringify(s0));
+  await p.evaluate(() => { const m = document.querySelector('.cl-yl [data-ylmore]'); if (m) m.click(); });
+  await p.waitForTimeout(300);
+  const s1 = await st();
+  ok('Needs you: Show all shows every job, and the button goes', s1.rows === s1.open && !s1.more, JSON.stringify(s1));
+  await p.context().close();
+}
+
 // ---------- 1b. every kind of row action does its thing ----------
 {
   const labels = [['Message', 'pain'], ['Approve', 'busy'], ['Reply', 'message'], ['Open meet day', 'meetday'], ['Apply rule', 'overshoot'], ['See the cut plan', 'weight'], ['Review', 'formcheck']];

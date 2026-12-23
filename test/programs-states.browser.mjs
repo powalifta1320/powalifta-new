@@ -173,7 +173,10 @@ function audit(o) {
     const corner = sc.querySelector('th.bs-corner'); if (!corner) return;
     const fr = corner.getBoundingClientRect().right;
     const firstVis = [...sc.querySelectorAll('th.bs-wk')].find(th => getComputedStyle(th).visibility !== 'hidden');
-    if (firstVis && Math.abs(firstVis.getBoundingClientRect().left - fr) > 1.5) say('scroll', 'the sheet rests ' + Math.round(firstVis.getBoundingClientRect().left - fr) + 'px off a week-group start');
+    // Since 7188095 (18 Dec) the sheet's far end is a resting place too (the last week can't come to the left edge): there,
+    // and only there, the week cut on the left is hidden whole, so the room before the first week is under one week wide.
+    const atEnd = sc.scrollLeft >= sc.scrollWidth - sc.clientWidth - 1, room = firstVis ? firstVis.getBoundingClientRect().left - fr : 0;
+    if (firstVis && Math.abs(room) > 1.5 && !(atEnd && room > 0 && room < firstVis.getBoundingClientRect().width)) say('scroll', 'the sheet rests ' + Math.round(firstVis.getBoundingClientRect().left - fr) + 'px off a week-group start');
     const sliver = [...sc.querySelectorAll('tbody td, thead th.bs-sub')].filter(td => getComputedStyle(td).visibility !== 'hidden' && td.closest('tr').style.visibility !== 'hidden').find(td => { const q = td.getBoundingClientRect(); return q.left < fr - 1 && q.right > fr - 0.5 + 0 && q.width > 1; });
     if (sliver) say('scroll', 'a cell shows under or beside the frozen column: ' + name(sliver));
   });
@@ -325,7 +328,7 @@ const STATES = [
   ['week-picker', async p => { await openLifter(p, 'demo-a3', 'sessions'); const a = await p.$('#programArea .dp-week .dp-addex, #programArea .dp-week button:has-text("Add exercise")'); if (a) { await a.click(); await p.keyboard.type('pa'); await p.waitForTimeout(250); } }],
   // others
   ['template-edit', async p => { await toPrograms(p); await p.click('#programArea .pg-sw-b:has-text("Templates")'); await p.click('#programArea .po-row >> nth=0 >> .po-card'); await p.waitForTimeout(500); }],
-  ['side-list', async p => { await toPrograms(p); await p.evaluate(() => deskSetPbView('progress')); await p.click('#programArea .po-sort-b >> nth=1'); await p.click('#programArea .po-row:has-text("Amara") >> .po-act'); await p.waitForTimeout(700); }],
+  ['side-list', async p => { await toPrograms(p); await p.evaluate(() => deskSetPbView('progress')); await p.click('#programArea .po-sort-b >> nth=1'); await p.click('#programArea .po-row:has-text("Anshul") >> .po-act'); await p.waitForTimeout(700); }],
   ['full-screen', async p => { await openLifter(p, 'demo-a1'); await p.evaluate(() => DeskProgram.fullScreen()); await p.waitForTimeout(400); }],
 ];
 
@@ -389,4 +392,4 @@ console.log('\nevery "…" left (state count):'); Object.entries(cutsSeen).forEa
 console.log('\nrows at 1000 dark:'); Object.entries(rowsSeen).forEach(([k, v]) => console.log('  ' + k + ': ' + [...v].join(' | ')));
 await b.close();
 console.log(`programs-states browser: ${pass} passed, ${fail} failed`);
-exitFor(fail);
+process.exit(exitFor(fail));   // (until 23 Dec the code was worked out and dropped: 24 failures ran as "passed")
