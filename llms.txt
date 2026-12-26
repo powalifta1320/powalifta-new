@@ -23,6 +23,13 @@ Built for the barbell. iPhone app on the App Store; Android in the browser (its 
 - [Peaking for a meet](https://www.powalifta.com/guide-peaking.html): a taper walkthrough
 - [Exercise library](https://www.powalifta.com/exercises.html): cues and faults for the lifts and their variants
 
+## Free tools
+- [All tools](https://www.powalifta.com/tools.html)
+- [DOTS calculator](https://www.powalifta.com/tools-dots.html): DOTS score from bodyweight and total, and a chart of the total needed for each score by weight class
+- [RPE calculator](https://www.powalifta.com/tools-rpe.html): estimated 1RM from a set, and an RPE to percentage chart for 1 to 10 reps
+- [Plate calculator](https://www.powalifta.com/tools-plates.html): the plates for each side of the bar
+- [Attempt planner](https://www.powalifta.com/tools-attempts.html): opener, second and third attempts
+
 ## Facts
 - e1RM: weight / (1 - ((reps - 1) + (10 - RPE)) * 0.0333), with RPE below 6 counted as 6, reps past 10 counted half (12 at most) and no set above 1.5 x the weight
 - Plans: Free (up to 3 lifters), Basic (4 to 10), Pro (11 to 25), Premium (26 or more)

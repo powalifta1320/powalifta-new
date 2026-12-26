@@ -110,3 +110,9 @@ body.site .tl-table :is(th, td) { background: none; text-transform: none; letter
 body.site .tl-table tbody th { font-size: 15px; color: var(--text); }
 body.site .tl-table thead th { font-size: 13px; font-weight: 600; }
 body.site .tl-bar { height: 140px; }
+body.site .tl-table :is(th, td) { border-bottom: 0; }
+/* The seven RPE columns fit a 390 px phone: nothing cut at the edge. */
+@media (max-width: 480px) {
+  body.site .tl-table:not(.tl-att) :is(thead, tbody) :is(th, td) { padding-inline: 5px 0; font-size: 13px; }
+  body.site .tl-table:not(.tl-att) :is(thead, tbody) :is(th, td):first-child { padding-left: 0; }
+}

@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- iPhone app: tag the document as native before first paint (same snippet as athlete.html). -->
 <script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}}catch(e){}})();</script>
-<title>DOTS Score Explained: Comparing Totals Fairly | POWALIFTA</title>
-<meta name="description" content="What a DOTS score is, the formula behind it, how it lets a 60 kg and a 120 kg lifter be compared fairly, what counts as a good score, and why it replaced the Wilks coefficient.">
-<meta property="og:title" content="DOTS Score Explained: Comparing Powerlifting Totals Fairly">
-<meta property="og:description" content="How a 60 kg lifter and a 120 kg lifter get compared fairly, the DOTS formula, what a good score is, and how it replaced Wilks.">
+<title>DOTS score: what it is and what is a good one | POWALIFTA</title>
+<meta name="description" content="A DOTS score adjusts your powerlifting total for bodyweight and sex. What a good score is for men and women, the formula, and worked examples in kg and lb.">
+<meta property="og:title" content="DOTS score: what it is and what is a good one">
+<meta property="og:description" content="A DOTS score adjusts your powerlifting total for bodyweight and sex. What a good score is for men and women, the formula, and worked examples in kg and lb.">
 <meta property="og:type" content="article">
 <link rel="canonical" href="https://www.powalifta.com/guide-dots.html">
 <meta property="og:url" content="https://www.powalifta.com/guide-dots.html">
@@ -17,8 +17,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The powerlifting app for coaches and their lifters: Sam’s laptop with his lifters and Arjun’s page, and Arjun’s phone mid-session, his top set of 182.5 kg for 5 ready to log.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="DOTS Score Explained: Comparing Powerlifting Totals Fairly">
-<meta name="twitter:description" content="How a 60 kg and a 120 kg lifter get compared fairly, the DOTS formula, and what a good score is.">
+<meta name="twitter:title" content="DOTS score: what it is and what is a good one">
+<meta name="twitter:description" content="A DOTS score adjusts your powerlifting total for bodyweight and sex. What a good score is for men and women, the formula, and worked examples in kg and lb.">
 <meta name="twitter:image" content="https://www.powalifta.com/og-home.jpg">
 <meta name="twitter:image:alt" content="The powerlifting app for coaches and their lifters: Sam’s laptop with his lifters and Arjun’s page, and Arjun’s phone mid-session, his top set of 182.5 kg for 5 ready to log.">
 <meta name="theme-color" content="#0b0b0c">
@@ -42,8 +42,8 @@
 {
   "@context": "https://schema.org",
   "@type": "Article",
-  "headline": "DOTS Score Explained: Comparing Powerlifting Totals Fairly",
-  "description": "What a DOTS score is, the formula behind it, how it lets a 60 kg and a 120 kg lifter be compared fairly, what counts as a good score, and why it replaced the Wilks coefficient.",
+  "headline": "What is a DOTS score in powerlifting?",
+  "description": "A DOTS score adjusts your powerlifting total for bodyweight and sex. What a good score is for men and women, the formula, and worked examples in kg and lb.",
   "image": "https://www.powalifta.com/og-home.jpg",
   "author": { "@type": "Organization", "name": "POWALIFTA" },
   "publisher": { "@type": "Organization", "name": "POWALIFTA", "logo": { "@type": "ImageObject", "url": "https://www.powalifta.com/icon-512.png" } },
@@ -59,6 +59,62 @@
     { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.powalifta.com/" },
     { "@type": "ListItem", "position": 2, "name": "Guides", "item": "https://www.powalifta.com/guides.html" },
     { "@type": "ListItem", "position": 3, "name": "DOTS Score", "item": "https://www.powalifta.com/guide-dots.html" }
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What is a good DOTS score?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "As a guide, 350 is about the middle for men who compete raw, and 315 is about the middle for women. A score of 400 is strong for anyone. A score of 500 is around the top 1%."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How is DOTS calculated?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "DOTS is your total in kilos multiplied by a coefficient. The coefficient is 500 divided by a formula that uses your bodyweight, with one set of constants for men and another for women."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What does DOTS stand for?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Dynamic Objective Team Scoring. The formula’s author, Tim Konertz, says the name was picked first and the words were fitted to it later. Some rulebooks spell it out slightly differently."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can you compare men and women with DOTS?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. It was made for that. The German federation introduced DOTS for team competitions where men and women lift on the same team, so each has their own curve and the scores share one scale."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can you use DOTS for one lift?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes, but only compare it with the same lift. USPA, for example, also uses DOTS for its best lifter awards in bench-only and deadlift-only meets. A bench-only score will always look low next to a full total."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What is the highest DOTS score?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "In October 2023 a woman weighing 74 kg totalled 725 kg in knee wraps for 711.18, reported at the time as the highest DOTS score ever. It may have been beaten since."
+      }
+    }
   ]
 }
 </script>
@@ -86,91 +142,125 @@
   </nav>
 
   <header>
-    <h1 class="guide-title">DOTS score, explained</h1>
-    <p class="guide-standfirst">A 500 kg total from a 60 kg lifter and a 700 kg total from a 120 kg lifter: which is more impressive? Raw kilos cannot answer that. DOTS can, and it is the number the sport now uses to crown best lifter.</p>
+    <h1 class="guide-title">What is a DOTS score in powerlifting?</h1>
+    <p class="guide-standfirst">A DOTS score is your squat, bench and deadlift total adjusted for your bodyweight and sex. The higher the score, the more you lifted for your size, so lifters in different weight classes can be compared with one number.</p>
+    <p class="guide-go"><a class="quiet" href="tools-dots.html">Work out yours with the DOTS calculator<svg class="arr" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg></a></p>
   </header>
 
   <nav class="guide-toc" aria-label="Contents">
     <h2>On this page</h2>
     <ol>
-      <li><a href="#problem">The problem DOTS solves</a></li>
-      <li><a href="#what">What DOTS is</a></li>
-      <li><a href="#formula">The formula</a></li>
-      <li><a href="#worked">A worked example</a></li>
-      <li><a href="#good">What counts as a good score</a></li>
-      <li><a href="#wilks">DOTS versus Wilks</a></li>
+      <li><a href="#good">What is a good DOTS score?</a></li>
+      <li><a href="#what">What DOTS is used for</a></li>
+      <li><a href="#formula">How DOTS is calculated</a></li>
+      <li><a href="#worked">DOTS score examples</a></li>
+      <li><a href="#wilks">DOTS, Wilks and IPF GL points</a></li>
+      <li><a href="#questions">More DOTS questions</a></li>
     </ol>
   </nav>
 
   <article class="prose">
-    <p>DOTS is a single number that expresses how strong you are relative to your bodyweight. Feed it your competition total and your weigh-in weight and it returns a score that is directly comparable to any other lifter's, in any weight class, of the same sex. It is how meets pick a best lifter when the heaviest total did not come from the lightest frame.</p>
+    <h2 id="good">What is a good DOTS score?</h2>
+    <p>As a guide, 350 is about the middle for men who compete raw, and 315 is about the middle for women. A score of 400 is strong for anyone. A score of 500 is around the top 1%.</p>
+    <div class="nt-wrap" tabindex="0" role="region" aria-label="What each score means, and the share of raw lifters it beats"><table class="nt nt-words" id="dotsBands"><caption>What each score means, and the share of raw lifters it beats</caption><thead><tr><th scope="col">DOTS</th><th scope="col">As a guide</th><th scope="col">Men</th><th scope="col">Women</th></tr></thead><tbody>
+<tr><th scope="row">300</th><td>A solid club-level total</td><td>22%</td><td>42%</td></tr>
+<tr><th scope="row">400</th><td>Strong at regional level</td><td>79%</td><td>89%</td></tr>
+<tr><th scope="row">470</th><td>National class</td><td>97%</td><td>98%</td></tr>
+<tr><th scope="row">500</th><td>Elite</td><td>99%</td><td>99%</td></tr>
+</tbody></table></div>
+    <p>The words are our own rough guide, not an official standard. The percentages come from real meet results. They include every age group, so a junior or a master may be doing better than the number suggests.</p>
 
-    <h2 id="problem">The problem DOTS solves</h2>
-    <p>Bigger lifters move more absolute weight. That is physics, not merit: a heavier body carries more muscle and better leverages. So a raw-total ranking would hand every best-lifter award to the largest person in the room, which tells you nothing about who trained hardest or is most gifted for the sport.</p>
-    <p>Weight classes fix part of this by grouping similar bodyweights, but they cannot compare <em>across</em> classes. To ask "pound for pound, who was strongest today," you need to discount the advantage that extra bodyweight provides. That discount is exactly what a scoring coefficient does.</p>
+    <h3>Good DOTS scores by weight class</h3>
+    <p>Find your class, then read across. Half the class scores above the middle column and half below it.</p>
+    <div class="nt-wrap" tabindex="0" role="region" aria-label="Men, raw"><table class="nt nt-even" id="dotsMen"><caption>Men, raw</caption><thead><tr><th scope="col">Class</th><th scope="col">Middle</th><th scope="col">Top 25%</th><th scope="col">Top 10%</th><th scope="col">Top 1%</th></tr></thead><tbody>
+<tr><th scope="row">59 kg</th><td>293</td><td>357</td><td>407</td><td>481</td></tr>
+<tr><th scope="row">66 kg</th><td>337</td><td>384</td><td>423</td><td>494</td></tr>
+<tr><th scope="row">74 kg</th><td>347</td><td>387</td><td>425</td><td>494</td></tr>
+<tr><th scope="row">83 kg</th><td>351</td><td>392</td><td>429</td><td>496</td></tr>
+<tr><th scope="row">93 kg</th><td>354</td><td>394</td><td>431</td><td>496</td></tr>
+<tr><th scope="row">105 kg</th><td>356</td><td>397</td><td>434</td><td>497</td></tr>
+<tr><th scope="row">120 kg</th><td>355</td><td>399</td><td>437</td><td>503</td></tr>
+</tbody></table></div>
+    <div class="nt-wrap" tabindex="0" role="region" aria-label="Women, raw"><table class="nt nt-even" id="dotsWomen"><caption>Women, raw</caption><thead><tr><th scope="col">Class</th><th scope="col">Middle</th><th scope="col">Top 25%</th><th scope="col">Top 10%</th><th scope="col">Top 1%</th></tr></thead><tbody>
+<tr><th scope="row">47 kg</th><td>282</td><td>344</td><td>400</td><td>486</td></tr>
+<tr><th scope="row">52 kg</th><td>314</td><td>366</td><td>413</td><td>492</td></tr>
+<tr><th scope="row">57 kg</th><td>321</td><td>369</td><td>415</td><td>496</td></tr>
+<tr><th scope="row">63 kg</th><td>317</td><td>363</td><td>409</td><td>492</td></tr>
+<tr><th scope="row">69 kg</th><td>319</td><td>362</td><td>408</td><td>489</td></tr>
+<tr><th scope="row">76 kg</th><td>312</td><td>358</td><td>404</td><td>493</td></tr>
+<tr><th scope="row">84 kg</th><td>304</td><td>350</td><td>393</td><td>481</td></tr>
+</tbody></table></div>
+    <p class="nt-note">Worked out from the best total of each lifter at sanctioned full-power meets from January 2021 to 24 October 2026, scored at the top of the weight class, so read them as close rather than exact. The open-ended top classes are left out. This page uses data from the <a href="https://www.openpowerlifting.org" rel="noopener">OpenPowerlifting</a> project.</p>
 
-    <h2 id="what">What DOTS is</h2>
-    <p>DOTS stands for Dots Total Score. It takes your total in kilos and multiplies it by a coefficient derived from your bodyweight. Lighter lifters get a coefficient above 1 that rewards their relative strength; heavier lifters get one below 1 that trims their absolute advantage. The result is a level field.</p>
-    <p>The coefficient comes from a polynomial curve fitted to a large pool of competition results. There is one curve for men and one for women, because the strength-to-bodyweight relationship differs between them.</p>
+    <h2 id="what">What is DOTS used for?</h2>
+    <p>Heavier lifters usually total more. Rank a whole meet by kilos and the biggest lifters come out on top. Weight classes group people of a similar size, but they cannot tell you whether a 60 kg lifter out-lifted a 120 kg lifter. DOTS can.</p>
+    <ul>
+      <li><strong>Best lifter awards.</strong> USPA places its best lifters by DOTS.</li>
+      <li><strong>Team scores.</strong> USA Powerlifting uses DOTS points to split teams that are still tied at its national championships.</li>
+      <li><strong>Your own progress.</strong> If you gain weight and your total goes up but your DOTS does not, the extra kilos on the bar only kept pace with the extra kilos on you.</li>
+    </ul>
+    <p>A DOTS score and DOTS points are the same thing.</p>
 
-    <h2 id="formula">The formula</h2>
-    <p>The coefficient is a fourth-order polynomial in bodyweight. POWALIFTA uses the standard published constants and clamps bodyweight to the fitted range so the curve never misbehaves at the extremes.</p>
+    <h2 id="formula">How is DOTS calculated?</h2>
+    <p>DOTS is your total in kilos multiplied by a coefficient. The coefficient is 500 divided by a formula that uses your bodyweight, with one set of constants for men and another for women.</p>
     <div class="guide-formula">
-      denom = a&middot;bw&#8308; + b&middot;bw&#179; + c&middot;bw&#178; + d&middot;bw + e<br>
-      DOTS = (500 &divide; denom) &times; total
-      <span class="fx-note">bw is bodyweight in kg, clamped to 40 to 210 for men and 40 to 150 for women. total is squat + bench + deadlift in kg.</span>
+      bottom = a&middot;bw&#8308; + b&middot;bw&#179; + c&middot;bw&#178; + d&middot;bw + e<br>
+      DOTS = total &times; 500 &divide; bottom
+      <span class="fx-note">bw is bodyweight in kg and total is squat + bench + deadlift in kg. Bodyweight counts as at least 40 kg, and at most 210 kg for men or 150 kg for women.</span>
     </div>
-    <p>The five constants differ by sex. They are not something you ever type in, but for the curious:</p>
+    <p>These are the constants:</p>
     <div class="guide-formula">
       <dl class="fx-rows">
-        <dt>Men</dt><dd>a = &minus;0.000001093, b = 0.0007391293,<br>c = &minus;0.1918759221, d = 24.0900756, e = &minus;307.75076</dd>
-        <dt class="fx-gap">Women</dt><dd class="fx-gap">a = &minus;0.0000010706, b = 0.0005158568,<br>c = &minus;0.1126655495, d = 13.6175032, e = &minus;57.96288</dd>
+        <dt>Men</dt><dd>a = &minus;0.000001093<br>b = 0.0007391293<br>c = &minus;0.1918759221<br>d = 24.0900756<br>e = &minus;307.75076</dd>
+        <dt class="fx-gap">Women</dt><dd class="fx-gap">a = &minus;0.0000010706<br>b = 0.0005158568<br>c = &minus;0.1126655495<br>d = 13.6175032<br>e = &minus;57.96288</dd>
       </dl>
     </div>
+    <p>Working in pounds? Divide your bodyweight and your total by 2.2046 first. The coefficient gets smaller as bodyweight goes up, which is how a lighter lifter can win with a smaller total.</p>
 
-    <h2 id="worked">A worked example</h2>
-    <p>Take an 83 kg man with a 600 kg total. Plug 83 into the men's polynomial and you get a denominator of roughly 740.6. Then:</p>
-    <div class="guide-formula">
-      <dl class="fx-rows">
-        <dt>DOTS</dt><dd>= (500 &divide; 740.6) &times; 600</dd>
-        <dt></dt><dd>&asymp; 0.6751 &times; 600</dd>
-        <dt></dt><dd>&asymp; <strong>405.1</strong></dd>
-      </dl>
-    </div>
-    <p>Now a 120 kg man with the same 600 kg total scores lower, because the curve says a heavier lifter is expected to total more. The lighter lifter did more with less, and the score reflects it. Swap in your own numbers and the comparison holds against anyone.</p>
+    <h2 id="worked">DOTS score examples</h2>
+    <p>Take an 83 kg man with a 600 kg total. The bottom of the formula comes to 740.6, so his coefficient is 500 &divide; 740.6 = 0.6751. Multiply by 600 and his DOTS is <strong>405.1</strong>.</p>
+    <p>Give a 120 kg man the same 600 kg total and he scores 344.6.</p>
+    <div class="nt-wrap" tabindex="0" role="region" aria-label="Men"><table class="nt nt-two" id="exMen"><caption>Men</caption><thead><tr><th scope="col">Bodyweight</th><th scope="col">Total</th><th scope="col">DOTS</th><th scope="col">IPF GL</th></tr></thead><tbody>
+<tr><th scope="row">66 kg <span>146 lb</span></th><td>450 kg <span>992 lb</span></td><td>352.6</td><td>70.2</td></tr>
+<tr><th scope="row">83 kg <span>183 lb</span></th><td>600 kg <span>1323 lb</span></td><td>405.1</td><td>83.1</td></tr>
+<tr><th scope="row">105 kg <span>231 lb</span></th><td>700 kg <span>1543 lb</span></td><td>422.2</td><td>86.4</td></tr>
+</tbody></table></div>
+    <div class="nt-wrap" tabindex="0" role="region" aria-label="Women"><table class="nt nt-two" id="exWomen"><caption>Women</caption><thead><tr><th scope="col">Bodyweight</th><th scope="col">Total</th><th scope="col">DOTS</th><th scope="col">IPF GL</th></tr></thead><tbody>
+<tr><th scope="row">52 kg <span>115 lb</span></th><td>280 kg <span>617 lb</span></td><td>341.3</td><td>70.7</td></tr>
+<tr><th scope="row">63 kg <span>139 lb</span></th><td>350 kg <span>772 lb</span></td><td>376.4</td><td>76.6</td></tr>
+<tr><th scope="row">76 kg <span>168 lb</span></th><td>420 kg <span>926 lb</span></td><td>406.2</td><td>82.8</td></tr>
+</tbody></table></div>
+    <p class="nt-note">IPF GL uses the numbers for raw, three-lift totals.</p>
 
-    <h2 id="good">What counts as a good score</h2>
-    <p>Scores are broadly comparable across the sexes, which is part of the appeal. Rough, real-world tiers for a raw lifter:</p>
-    <div class="guide-formula">
-      <dl class="fx-rows">
-        <dt>~ 300</dt><dd>a solid, competitive club-level total</dd>
-        <dt>~ 400</dt><dd>a strong regional-level lifter</dd>
-        <dt>~ 470+</dt><dd>national-class</dd>
-        <dt>~ 500+</dt><dd>international elite, medals at world meets</dd>
-      </dl>
-      <span class="fx-note">These are approximate. Federations, equipment, and eras shift the bar, but the ladder is a useful gut check.</span>
-    </div>
-    <p>Because the score is bodyweight-normalised, chasing a higher DOTS is the honest way to know whether a bulk actually made you stronger or just heavier. If your total climbs but your DOTS stalls, the extra bodyweight is carrying the gain.</p>
+    <h2 id="wilks">DOTS, Wilks and IPF GL points</h2>
+    <p>All three do the same job with a different curve.</p>
+    <ul>
+      <li><strong>DOTS</strong> was introduced by the German federation, the BVDK. It needs only sex, bodyweight and total.</li>
+      <li><strong>Wilks</strong> is older and named after its author, Robert Wilks. The IPF used it until the end of 2018, and an updated version came out in 2020. You will still meet it in older results.</li>
+      <li><strong>IPF GL points</strong> are the IPF’s own score, in force since 1 May 2020. They have separate numbers for raw and equipped lifting, and for full meets and bench-only.</li>
+    </ul>
+    <p>The scales are different, so a DOTS score can only be compared with another DOTS score. Check which one your federation uses before you plan a meet around it.</p>
+
+    <h2 id="questions">More DOTS questions</h2>
+    <h3>What does DOTS stand for?</h3>
+    <p>Dynamic Objective Team Scoring. The formula’s author, Tim Konertz, says the name was picked first and the words were fitted to it later. Some rulebooks spell it out slightly differently.</p>
+    <h3>Can you compare men and women with DOTS?</h3>
+    <p>Yes. It was made for that. The German federation introduced DOTS for team competitions where men and women lift on the same team, so each has their own curve and the scores share one scale.</p>
+    <h3>Can you use DOTS for one lift?</h3>
+    <p>Yes, but only compare it with the same lift. USPA, for example, also uses DOTS for its best lifter awards in bench-only and deadlift-only meets. A bench-only score will always look low next to a full total.</p>
+    <h3>What is the highest DOTS score?</h3>
+    <p>In October 2023 a woman weighing 74 kg totalled 725 kg in knee wraps for 711.18, reported at the time as the highest DOTS score ever. It may have been beaten since.</p>
 
     <div class="guide-callout">
       <div class="gc-body">
         <strong>See where you stand</strong>
-        <p>POWALIFTA computes your DOTS from your logged lifts automatically and ranks it on a global leaderboard. No manual coefficient lookup.<span data-board-link hidden> <a href="leaderboard.html">Open the leaderboard</a>.</span></p>
+        <p>The free <a href="tools-dots.html">DOTS calculator</a> scores any total and shows the total you need for the next round number.<span data-board-link hidden> The <a href="leaderboard.html">DOTS leaderboard</a> ranks lifters who chose to be listed.</span></p>
       </div>
     </div>
 
-    <h2 id="wilks">DOTS versus Wilks</h2>
-    <p>For years the sport used the Wilks coefficient for the same job. DOTS has largely replaced it, and for good reasons:</p>
-    <ul>
-      <li><strong>Fresher data.</strong> DOTS was fitted to a more recent, larger pool of results, so its curve better matches how modern lifters actually perform.</li>
-      <li><strong>Simpler inputs.</strong> DOTS needs only bodyweight and total. The math is a clean polynomial with no separate lookup tables.</li>
-      <li><strong>Fairer at the tails.</strong> Wilks was criticised for under-rewarding lighter and heavier lifters at the extremes. DOTS smooths that out.</li>
-    </ul>
-    <p>You will still see Wilks in older records and a few federations, so it helps to know both exist. But when a modern meet announces best lifter, the number behind it is almost always DOTS.</p>
-
     <div class="guide-cta">
       <h2>Track your DOTS free.</h2>
-      <p>Log your lifts and POWALIFTA tracks your DOTS over time, so every training block has a scoreboard.</p>
+      <p>Log your lifts and weigh-ins, and POWALIFTA works out your DOTS from your best estimated maxes.</p>
       <a href="/index.html#signup" class="btn btn-primary btn-lg">Start free</a>
     </div>
 
@@ -178,7 +268,7 @@
       <h2>Keep reading</h2>
       <div class="guide-rel-grid">
         <a class="guide-rel-card" href="guide-e1rm.html"><span class="grc-kicker">Progress tracking</span><span class="grc-title">Estimated 1RM: the formula</span></a>
-        <a class="guide-rel-card" href="guide-rpe.html"><span class="grc-kicker">Autoregulation</span><span class="grc-title">RPE and RIR, explained</span></a>
+        <a class="guide-rel-card" href="tools-rpe.html"><span class="grc-kicker">Free tool</span><span class="grc-title">RPE calculator and percentage chart</span></a>
         <a class="guide-rel-card" href="guide-peaking.html"><span class="grc-kicker">Meet prep</span><span class="grc-title">How to peak for a meet</span></a>
       </div>
     </nav>
@@ -193,7 +283,7 @@
     </div>
     <nav class="foot-cols" aria-label="More">
       <div><p class="fc-h">Coaching</p><a href="/for-coaches.html">For coaches</a><a href="/coach.html?demo=1">Coach demo</a><a href="/#meet">Meet day</a><a class="web-only" href="/#pricing">Pricing</a><a href="/switch.html">Bring your history in</a><a href="/vs-google-sheets.html">Coming from Google Sheets</a></div>
-      <div><p class="fc-h">Learn</p><a href="/guides.html">Guides</a><a href="/faq.html">Questions</a><a href="/leaderboard.html" data-board-link hidden>Leaderboard</a></div>
+      <div><p class="fc-h">Learn</p><a href="/tools.html">Tools</a><a href="/guides.html">Guides</a><a href="/faq.html">Questions</a><a href="/leaderboard.html" data-board-link hidden>Leaderboard</a></div>
       <div><p class="fc-h">POWALIFTA</p><a href="/about.html">About</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></div>
     </nav>
     <p class="foot-c"><span>© 2026 POWALIFTA. Sam and his lifters are the demo&nbsp;team.</span></p>

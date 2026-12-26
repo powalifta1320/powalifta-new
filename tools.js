@@ -62,6 +62,19 @@
     return t;
   }
 
+  // The DOTS score chart (tools-dots.html): the smallest loadable total for each score at each weight class limit.
+  // The page carries the kg numbers as plain HTML (test/seo-pages.test.mjs holds them to this); lbs redraws them.
+  var DOTS_CHART = { scores: [300, 350, 400, 450, 500], male: [59, 66, 74, 83, 93, 105, 120], female: [47, 52, 57, 63, 69, 76, 84] };
+  function dotsChart(unit, sex) {
+    return DOTS_CHART[sex].map(function (kg) {
+      var totals = DOTS_CHART.scores.map(function (s) {
+        var t = totalForDots(s, kg, sex, unit);
+        return Math.round((unit === 'lbs' ? t / KG_PER_LB : t) * 10) / 10;
+      });
+      return { bw: unit === 'lbs' ? Math.round(kg / KG_PER_LB) : kg, totals: totals };
+    });
+  }
+
   // platesForSide: fewest plates that make one side, heavier first; when they can't, the heaviest load below.
   function platesForSide(perSide, sizes, unitStep) {
     var q = unitStep || 0.25;
@@ -154,7 +167,7 @@
 
   root.PowaTools = {
     KG_PER_LB: KG_PER_LB, calcE1RM: calcE1RM, weightForTarget: weightForTarget, roundToStep: roundToStep,
-    dotsDenom: dotsDenom, dotsScore: dotsScore, totalForDots: totalForDots,
+    dotsDenom: dotsDenom, dotsScore: dotsScore, totalForDots: totalForDots, DOTS_CHART: DOTS_CHART, dotsChart: dotsChart,
     platesForSide: platesForSide, plateLoad: plateLoad, PLATE_SIZES: PLATE_SIZES, BARS: BARS, COLLAR_KG: COLLAR_KG, PLATE_LOOK: PLATE_LOOK,
     meetStep: meetStep, roundMeet: roundMeet, meetAttempts: meetAttempts, STRATEGIES: STRATEGIES,
     parseNum: parseNum, fmt: fmt
@@ -216,7 +229,15 @@
       var m = radioVal('mode');
       $$('[data-mode]').forEach(function (e) { e.hidden = e.getAttribute('data-mode') !== m; });
     }
+    function drawChart(unit) {
+      $$('[data-dots-chart]').forEach(function (body) {
+        body.innerHTML = dotsChart(unit, body.getAttribute('data-dots-chart')).map(function (r) {
+          return '<tr><th scope="row">' + r.bw + '</th>' + r.totals.map(function (t) { return '<td>' + t + '</td>'; }).join('') + '</tr>';
+        }).join('');
+      });
+    }
     return {
+      unitChanged: drawChart,
       render: function (unit) {
         modeSync();
         var sex = radioVal('sex') === 'female' ? 'female' : 'male';

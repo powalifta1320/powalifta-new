@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- iPhone app: tag the document as native before first paint (same snippet as athlete.html). -->
 <script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}}catch(e){}})();</script>
-<title>DOTS calculator: score your powerlifting total | POWALIFTA</title>
-<meta name="description" content="Free DOTS calculator. Enter your bodyweight and total, or squat, bench and deadlift, to get your DOTS score and the total you need for the next round number. kg or lbs, men and women.">
-<meta property="og:title" content="DOTS calculator: score your powerlifting total">
-<meta property="og:description" content="Free DOTS calculator. Enter your bodyweight and total, or squat, bench and deadlift, to get your DOTS score and the total you need for the next round number. kg or lbs, men and women.">
+<title>DOTS calculator: your powerlifting DOTS score | POWALIFTA</title>
+<meta name="description" content="Free DOTS calculator for powerlifting. Enter your bodyweight and total in kg or lb for your DOTS score, then see the total you need in the DOTS score chart.">
+<meta property="og:title" content="DOTS calculator: your powerlifting DOTS score">
+<meta property="og:description" content="Free DOTS calculator for powerlifting. Enter your bodyweight and total in kg or lb for your DOTS score, then see the total you need in the DOTS score chart.">
 <meta property="og:type" content="website">
 <link rel="canonical" href="https://www.powalifta.com/tools-dots.html">
 <meta property="og:url" content="https://www.powalifta.com/tools-dots.html">
@@ -17,8 +17,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The powerlifting app for coaches and their lifters: Sam’s laptop with his lifters and Arjun’s page, and Arjun’s phone mid-session, his top set of 182.5 kg for 5 ready to log.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="DOTS calculator: score your powerlifting total">
-<meta name="twitter:description" content="Free DOTS calculator. Enter your bodyweight and total, or squat, bench and deadlift, to get your DOTS score and the total you need for the next round number. kg or lbs, men and women.">
+<meta name="twitter:title" content="DOTS calculator: your powerlifting DOTS score">
+<meta name="twitter:description" content="Free DOTS calculator for powerlifting. Enter your bodyweight and total in kg or lb for your DOTS score, then see the total you need in the DOTS score chart.">
 <meta name="twitter:image" content="https://www.powalifta.com/og-home.jpg">
 <meta name="twitter:image:alt" content="The powerlifting app for coaches and their lifters: Sam’s laptop with his lifters and Arjun’s page, and Arjun’s phone mid-session, his top set of 182.5 kg for 5 ready to log.">
 <meta name="theme-color" content="#0b0b0c">
@@ -46,7 +46,7 @@
     "@type": "WebApplication",
     "name": "DOTS calculator",
     "url": "https://www.powalifta.com/tools-dots.html",
-    "description": "Free DOTS calculator. Enter your bodyweight and total, or squat, bench and deadlift, to get your DOTS score and the total you need for the next round number. kg or lbs, men and women.",
+    "description": "Free DOTS calculator for powerlifting. Enter your bodyweight and total in kg or lb for your DOTS score, then see the total you need in the DOTS score chart.",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "Any",
     "browserRequirements": "Requires JavaScript",
@@ -85,6 +85,44 @@
         "item": "https://www.powalifta.com/tools-dots.html"
       }
     ]
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "What does my DOTS score mean?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "It says how strong your total is for your bodyweight. As a guide, 350 is about the middle for men who compete raw and 315 for women, 400 is strong for anyone, and 500 is around the top 1%."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does the DOTS calculator work in pounds?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Pick lbs and enter everything in pounds. The formula runs in kilos, so your numbers are converted first and the score comes out the same."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Which bodyweight should I use?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "For a meet, your weigh-in. For training, this morning’s weight. A kilo or two moves the score by a few points."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Does this calculator adjust for age?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "No. DOTS uses sex, bodyweight and total. Some federations multiply the score by a separate age coefficient for masters lifters."
+        }
+      }
+    ]
   }
 ]
 </script>
@@ -111,7 +149,7 @@
 <div class="s-wrap">
   <header class="s-page-head">
     <h1>DOTS calculator</h1>
-    <p>Your total, adjusted for bodyweight, so a 60 kg lifter and a 120 kg lifter can be compared. Free, no account.</p>
+    <p>Enter your bodyweight and your total to get your DOTS score. Men and women, kg or lbs. Free, no account.</p>
   </header>
   <div class="tl" role="group" aria-label="DOTS calculator">
     <form class="tl-in" novalidate>
@@ -125,10 +163,44 @@
     <div class="tl-out" data-out role="status" aria-live="polite"><p class="tl-wait">Enter your bodyweight and total to see your DOTS.</p></div>
   </div>
   <div class="s-prose tl-prose">
-    <h2>How the number is worked out</h2>
-    <p>DOTS multiplies your total in kilos by a coefficient that depends on your bodyweight and sex. The coefficient is 500 divided by a fourth-degree polynomial in bodyweight, using the published constants for men and for women. Lighter lifters get a coefficient above 1 and heavier lifters one below 1, which is what lets two totals from different weight classes be compared.</p>
-    <p>Bodyweight is limited to the range the formula was fitted on: 40 to 210 kg for men and 40 to 150 kg for women. Pounds are converted to kilos first. The next round number is the next multiple of 10 above your score, and the total needed for it is rounded up to the smallest jump you can load, 2.5 kg or 5 lbs.</p>
-    <p>This is the same calculation POWALIFTA runs on your logged lifts. For what the number means, what counts as a good score and how it replaced Wilks, read <a href="/guide-dots.html">the DOTS guide</a>.</p>
+    <h2 id="chart">DOTS score chart</h2>
+    <p>The total you need for each DOTS score, in <span data-u>kg</span>. Find your weight class on the left, then read across. If you are lighter than the class limit you need a little less.</p>
+    <div class="nt-wrap" tabindex="0" role="region" aria-label="Men"><table class="nt nt-even" id="chartMen"><caption>Men</caption><thead><tr><th scope="col">Class</th><th scope="col">300</th><th scope="col">350</th><th scope="col">400</th><th scope="col">450</th><th scope="col">500</th></tr></thead><tbody data-dots-chart="male">
+<tr><th scope="row">59</th><td>352.5</td><td>410</td><td>467.5</td><td>527.5</td><td>585</td></tr>
+<tr><th scope="row">66</th><td>385</td><td>447.5</td><td>512.5</td><td>575</td><td>640</td></tr>
+<tr><th scope="row">74</th><td>415</td><td>485</td><td>555</td><td>622.5</td><td>692.5</td></tr>
+<tr><th scope="row">83</th><td>445</td><td>520</td><td>595</td><td>667.5</td><td>742.5</td></tr>
+<tr><th scope="row">93</th><td>472.5</td><td>552.5</td><td>630</td><td>707.5</td><td>787.5</td></tr>
+<tr><th scope="row">105</th><td>497.5</td><td>582.5</td><td>665</td><td>747.5</td><td>830</td></tr>
+<tr><th scope="row">120</th><td>522.5</td><td>610</td><td>697.5</td><td>785</td><td>872.5</td></tr>
+</tbody></table></div>
+    <div class="nt-wrap" tabindex="0" role="region" aria-label="Women"><table class="nt nt-even" id="chartWomen"><caption>Women</caption><thead><tr><th scope="col">Class</th><th scope="col">300</th><th scope="col">350</th><th scope="col">400</th><th scope="col">450</th><th scope="col">500</th></tr></thead><tbody data-dots-chart="female">
+<tr><th scope="row">47</th><td>230</td><td>267.5</td><td>307.5</td><td>345</td><td>382.5</td></tr>
+<tr><th scope="row">52</th><td>247.5</td><td>287.5</td><td>330</td><td>370</td><td>412.5</td></tr>
+<tr><th scope="row">57</th><td>262.5</td><td>307.5</td><td>350</td><td>395</td><td>437.5</td></tr>
+<tr><th scope="row">63</th><td>280</td><td>327.5</td><td>372.5</td><td>420</td><td>465</td></tr>
+<tr><th scope="row">69</th><td>295</td><td>345</td><td>392.5</td><td>442.5</td><td>492.5</td></tr>
+<tr><th scope="row">76</th><td>312.5</td><td>362.5</td><td>415</td><td>467.5</td><td>517.5</td></tr>
+<tr><th scope="row">84</th><td>327.5</td><td>382.5</td><td>435</td><td>490</td><td>545</td></tr>
+</tbody></table></div>
+    <p class="nt-note">Rounded up to the next total you can load: 2.5 kg, or 5 lbs if you pick lbs in the calculator.</p>
+
+    <h2>What does my DOTS score mean?</h2>
+    <p>It says how strong your total is for your bodyweight. As a guide, 350 is about the middle for men who compete raw and 315 for women, 400 is strong for anyone, and 500 is around the top 1%.</p>
+    <p>See <a href="/guide-dots.html#good">what a good DOTS score is in your weight class</a>.</p>
+
+    <h2>How DOTS is worked out</h2>
+    <p>Your total in kilos is multiplied by a coefficient that depends on your bodyweight and sex. The heavier you are, the smaller the coefficient. An 83 kg man gets 0.6751, so a 600 kg total scores 405.1. A 63 kg woman gets 1.0755, so a 350 kg total scores 376.4.</p>
+    <p>Bodyweight counts as at least 40 kg, and at most 210 kg for men or 150 kg for women. It is the same calculation POWALIFTA runs on your logged lifts. The full formula is in <a href="/guide-dots.html#formula">the DOTS guide</a>.</p>
+
+    <h3>Does the DOTS calculator work in pounds?</h3>
+    <p>Yes. Pick lbs and enter everything in pounds. The formula runs in kilos, so your numbers are converted first and the score comes out the same.</p>
+
+    <h3>Which bodyweight should I use?</h3>
+    <p>For a meet, your weigh-in. For training, this morning’s weight. A kilo or two moves the score by a few points.</p>
+
+    <h3>Does this calculator adjust for age?</h3>
+    <p>No. DOTS uses sex, bodyweight and total. Some federations multiply the score by a separate age coefficient for masters lifters.</p>
   </div>
   <div class="tl-cta web-only"><p>POWALIFTA works out your DOTS from the lifts you log and keeps it next to your max. Free for lifters.</p><a class="btn btn-primary btn-lg" href="/index.html#signup">Start free</a></div>
   <nav class="tl-more" aria-label="More free tools"><h2>More free tools</h2><ul><li><a href="/tools-rpe.html">RPE calculator</a></li><li><a href="/tools-plates.html">Plate calculator</a></li><li><a href="/tools-attempts.html">Attempt planner</a></li><li><a href="/guides.html">Guides</a></li></ul></nav>

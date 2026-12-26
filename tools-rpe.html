@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- iPhone app: tag the document as native before first paint (same snippet as athlete.html). -->
 <script>(function(){try{var C=window.Capacitor;if(C&&C.isNativePlatform&&C.isNativePlatform()){document.documentElement.classList.add('native');if(!localStorage.getItem('powa-theme'))document.documentElement.setAttribute('data-theme','dark');var vp=document.querySelector('meta[name="viewport"]');if(vp&&!/viewport-fit/.test(vp.getAttribute('content')||'')){vp.setAttribute('content',(vp.getAttribute('content')||'')+', viewport-fit=cover');}}}catch(e){}})();</script>
-<title>RPE calculator: estimated 1RM and RPE chart | POWALIFTA</title>
-<meta name="description" content="Free RPE calculator. Enter a set’s weight, reps and RPE to get your estimated 1RM, then a chart of the load for each rep count at each RPE. kg or lbs, rounded to your plates.">
-<meta property="og:title" content="RPE calculator: estimated 1RM and RPE chart">
-<meta property="og:description" content="Free RPE calculator. Enter a set’s weight, reps and RPE to get your estimated 1RM, then a chart of the load for each rep count at each RPE. kg or lbs, rounded to your plates.">
+<title>RPE calculator and RPE to percentage chart | POWALIFTA</title>
+<meta name="description" content="Free RPE calculator for your estimated 1RM, and an RPE to percentage chart for 1 to 10 reps at RPE 6 to 10. See the load for any reps at any RPE, in kg or lb.">
+<meta property="og:title" content="RPE calculator and RPE to percentage chart">
+<meta property="og:description" content="Free RPE calculator for your estimated 1RM, and an RPE to percentage chart for 1 to 10 reps at RPE 6 to 10. See the load for any reps at any RPE, in kg or lb.">
 <meta property="og:type" content="website">
 <link rel="canonical" href="https://www.powalifta.com/tools-rpe.html">
 <meta property="og:url" content="https://www.powalifta.com/tools-rpe.html">
@@ -17,8 +17,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The powerlifting app for coaches and their lifters: Sam’s laptop with his lifters and Arjun’s page, and Arjun’s phone mid-session, his top set of 182.5 kg for 5 ready to log.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="RPE calculator: estimated 1RM and RPE chart">
-<meta name="twitter:description" content="Free RPE calculator. Enter a set’s weight, reps and RPE to get your estimated 1RM, then a chart of the load for each rep count at each RPE. kg or lbs, rounded to your plates.">
+<meta name="twitter:title" content="RPE calculator and RPE to percentage chart">
+<meta name="twitter:description" content="Free RPE calculator for your estimated 1RM, and an RPE to percentage chart for 1 to 10 reps at RPE 6 to 10. See the load for any reps at any RPE, in kg or lb.">
 <meta name="twitter:image" content="https://www.powalifta.com/og-home.jpg">
 <meta name="twitter:image:alt" content="The powerlifting app for coaches and their lifters: Sam’s laptop with his lifters and Arjun’s page, and Arjun’s phone mid-session, his top set of 182.5 kg for 5 ready to log.">
 <meta name="theme-color" content="#0b0b0c">
@@ -46,7 +46,7 @@
     "@type": "WebApplication",
     "name": "RPE calculator",
     "url": "https://www.powalifta.com/tools-rpe.html",
-    "description": "Free RPE calculator. Enter a set’s weight, reps and RPE to get your estimated 1RM, then a chart of the load for each rep count at each RPE. kg or lbs, rounded to your plates.",
+    "description": "Free RPE calculator for your estimated 1RM, and an RPE to percentage chart for 1 to 10 reps at RPE 6 to 10. See the load for any reps at any RPE, in kg or lb.",
     "applicationCategory": "UtilitiesApplication",
     "operatingSystem": "Any",
     "browserRequirements": "Requires JavaScript",
@@ -85,6 +85,44 @@
         "item": "https://www.powalifta.com/tools-rpe.html"
       }
     ]
+  },
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How do I use the RPE chart?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Find your reps on the left, go across to the RPE you want, and multiply that percentage by your max. With a 200 kg max, 5 reps at RPE 8 is 80.0%, so load 160 kg. With a 440 lb max it is 352 lb, so load 350."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How do I work out my 1RM from RPE?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Divide the weight by the percentage for that set. 180 kg for 5 reps at RPE 8 is 80.0% of your max, so your estimated 1RM is about 225 kg. 315 lb for 3 reps at RPE 9 is 90.0%, which is about 350 lb."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What does the RPE number mean?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "RPE is how hard the set was, out of 10, judged by the reps you had left. RPE 10 means none left, 9 means one, 8 means two, 7 means three and 6 means four."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Why do RPE charts show different percentages?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Some charts are lookup tables and some, like this one, come from a formula. They can differ by a point or more. One widely used table puts 5 reps at RPE 8 at about 81%, and this chart says 80.0%. Pick one chart and stay with it, so your numbers can be compared from week to week."
+        }
+      }
+    ]
   }
 ]
 </script>
@@ -111,7 +149,8 @@
 <div class="s-wrap">
   <header class="s-page-head">
     <h1>RPE calculator</h1>
-    <p>Enter a hard set to get an estimated max, then the load for any reps at any RPE. Free, no account.</p>
+    <p>Enter a hard set to get your estimated 1RM, then the load for any reps at any RPE. Free, no account.</p>
+    <a class="quiet" href="#chart">RPE to percentage chart<svg class="arr" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h9M8.5 4.5 12 8l-3.5 3.5"/></svg></a>
   </header>
   <div class="tl" role="group" aria-label="RPE calculator">
     <form class="tl-in" novalidate>
@@ -123,10 +162,37 @@
     <div class="tl-out" data-out role="status" aria-live="polite"><p class="tl-wait">Enter the weight and reps of a hard set to see your estimated max.</p></div>
   </div>
   <div class="s-prose tl-prose">
-    <h2>How the number is worked out</h2>
-    <p>Each set is turned into a percentage of your max. Count the reps you did, add the reps you had left in the tank (10 minus the RPE), and take one off for the first rep. Every one of those takes about 3.3% off. So your estimated 1RM is the weight divided by (1 minus 0.0333 times that count). Five reps at RPE 8 is 4 reps plus 2 in reserve, 6 in all, and 180 kg becomes about 225 kg.</p>
-    <p>Two limits keep the estimate honest. An RPE below 6 counts as 6, because past four reps in reserve a lifter is guessing. Reps past 10 count half, and no set counts as more than 12 reps, so a set of 20 never reads as a max. The estimate is never more than 1.5 times the weight on the bar.</p>
-    <p>The chart works the other way. From the max above, it takes each rep count and RPE, finds the percentage the same formula gives, and rounds the load to the jump you chose. It is how the program builder in the app sets loads. Read how it works in <a href="/guide-rpe.html">the RPE guide</a> and <a href="/guide-e1rm.html">the estimated 1RM guide</a>.</p>
+    <h2 id="chart">RPE to percentage chart</h2>
+    <p>Each number is the percentage of your one-rep max to put on the bar for that many reps at that RPE.</p>
+    <div class="nt-wrap" tabindex="0" role="region" aria-label="Percentage of 1RM, by reps and RPE"><table class="nt nt-dense" id="rpeChart"><caption>Percentage of 1RM, by reps and RPE</caption><thead><tr><th scope="col">Reps</th><th scope="col">10</th><th scope="col">9.5</th><th scope="col">9</th><th scope="col">8.5</th><th scope="col">8</th><th scope="col">7.5</th><th scope="col">7</th><th scope="col">6.5</th><th scope="col">6</th></tr></thead><tbody>
+<tr><th scope="row">1</th><td>100.0</td><td>98.3</td><td>96.7</td><td>95.0</td><td>93.3</td><td>91.7</td><td>90.0</td><td>88.3</td><td>86.7</td></tr>
+<tr><th scope="row">2</th><td>96.7</td><td>95.0</td><td>93.3</td><td>91.7</td><td>90.0</td><td>88.3</td><td>86.7</td><td>85.0</td><td>83.4</td></tr>
+<tr><th scope="row">3</th><td>93.3</td><td>91.7</td><td>90.0</td><td>88.3</td><td>86.7</td><td>85.0</td><td>83.4</td><td>81.7</td><td>80.0</td></tr>
+<tr><th scope="row">4</th><td>90.0</td><td>88.3</td><td>86.7</td><td>85.0</td><td>83.4</td><td>81.7</td><td>80.0</td><td>78.4</td><td>76.7</td></tr>
+<tr><th scope="row">5</th><td>86.7</td><td>85.0</td><td>83.4</td><td>81.7</td><td>80.0</td><td>78.4</td><td>76.7</td><td>75.0</td><td>73.4</td></tr>
+<tr><th scope="row">6</th><td>83.4</td><td>81.7</td><td>80.0</td><td>78.4</td><td>76.7</td><td>75.0</td><td>73.4</td><td>71.7</td><td>70.0</td></tr>
+<tr><th scope="row">7</th><td>80.0</td><td>78.4</td><td>76.7</td><td>75.0</td><td>73.4</td><td>71.7</td><td>70.0</td><td>68.4</td><td>66.7</td></tr>
+<tr><th scope="row">8</th><td>76.7</td><td>75.0</td><td>73.4</td><td>71.7</td><td>70.0</td><td>68.4</td><td>66.7</td><td>65.0</td><td>63.4</td></tr>
+<tr><th scope="row">9</th><td>73.4</td><td>71.7</td><td>70.0</td><td>68.4</td><td>66.7</td><td>65.0</td><td>63.4</td><td>61.7</td><td>60.0</td></tr>
+<tr><th scope="row">10</th><td>70.0</td><td>68.4</td><td>66.7</td><td>65.0</td><td>63.4</td><td>61.7</td><td>60.0</td><td>58.4</td><td>56.7</td></tr>
+</tbody></table></div>
+
+    <h2>How do I use the RPE chart?</h2>
+    <p>Find your reps on the left, go across to the RPE you want, and multiply that percentage by your max. With a 200 kg max, 5 reps at RPE 8 is 80.0%, so load 160 kg. With a 440 lb max it is 352 lb, so load 350.</p>
+
+    <h2>How do I work out my 1RM from RPE?</h2>
+    <p>Divide the weight by the percentage for that set. 180 kg for 5 reps at RPE 8 is 80.0% of your max, so your estimated 1RM is about 225 kg. 315 lb for 3 reps at RPE 9 is 90.0%, which is about 350 lb.</p>
+
+    <h2>What does the RPE number mean?</h2>
+    <p>RPE is how hard the set was, out of 10, judged by the reps you had left. RPE 10 means none left, 9 means one, 8 means two, 7 means three and 6 means four.</p>
+    <p>Rating sets well takes practice. <a href="/guide-rpe.html">The RPE guide</a> covers how to do it honestly.</p>
+
+    <h2>The formula behind the chart</h2>
+    <p>Count the reps you did, add the reps you had left (10 minus the RPE), and take one off for the first rep. Each of those takes 3.33% off your max. Five reps at RPE 8 is 4 plus 2, so 6 steps, and 100% minus 6 steps is 80.0%.</p>
+    <p>Two limits keep the estimated max honest. An RPE below 6 counts as 6. Reps past 10 count half, no set counts as more than 12 reps, and the estimate is never more than 1.5 times the weight on the bar. So easy sets of high reps never read as a huge max. More in <a href="/guide-e1rm.html">the estimated 1RM guide</a>.</p>
+
+    <h2>Why do RPE charts show different percentages?</h2>
+    <p>Some charts are lookup tables and some, like this one, come from a formula. They can differ by a point or more. One widely used table puts 5 reps at RPE 8 at about 81%, and this chart says 80.0%. Pick one chart and stay with it, so your numbers can be compared from week to week.</p>
   </div>
   <div class="tl-cta web-only"><p>POWALIFTA turns every set you log into an estimated max, so your chart moves without a max test. Free for lifters.</p><a class="btn btn-primary btn-lg" href="/index.html#signup">Start free</a></div>
   <nav class="tl-more" aria-label="More free tools"><h2>More free tools</h2><ul><li><a href="/tools-dots.html">DOTS calculator</a></li><li><a href="/tools-plates.html">Plate calculator</a></li><li><a href="/tools-attempts.html">Attempt planner</a></li><li><a href="/guides.html">Guides</a></li></ul></nav>

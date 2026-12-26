@@ -8,11 +8,11 @@
 <!-- D42: not for search engines while the board has fewer than 10 lifters. Put in by script (not written in the page),
      so a crawler that renders the page also sees app.js gateLeaderboardLinks take it out once the board has 10. -->
 <script>(function(){var m=document.createElement('meta');m.name='robots';m.content='noindex';m.id='boardNoindex';document.head.appendChild(m);})();</script>
-<title>DOTS Leaderboard: Powerlifting Totals Ranked | POWALIFTA</title>
+<title>DOTS leaderboard: powerlifters ranked by DOTS | POWALIFTA</title>
 <meta name="theme-color" content="#0b0b0c">
-<meta name="description" content="The opt-in POWALIFTA leaderboard. See where your competition-equivalent total and DOTS stack up against lifters worldwide. Publish your numbers, or just browse.">
-<meta property="og:title" content="POWALIFTA DOTS Leaderboard: see where you stack up">
-<meta property="og:description" content="An opt-in, bodyweight-adjusted DOTS leaderboard for real lifters. Publish your total, browse the rankings.">
+<meta name="description" content="A powerlifting leaderboard ranked by DOTS score, for men and women, with weight class and total in kg or lb. Free to join, and only lifters who opt in are listed.">
+<meta property="og:title" content="DOTS leaderboard: powerlifters ranked by DOTS">
+<meta property="og:description" content="A powerlifting leaderboard ranked by DOTS score, for men and women, with weight class and total in kg or lb. Free to join, and only lifters who opt in are listed.">
 <meta property="og:type" content="website">
 <link rel="canonical" href="https://www.powalifta.com/leaderboard.html">
 <meta property="og:url" content="https://www.powalifta.com/leaderboard.html">
@@ -21,8 +21,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="The powerlifting app for coaches and their lifters: Sam’s laptop with his lifters and Arjun’s page, and Arjun’s phone mid-session, his top set of 182.5 kg for 5 ready to log.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="POWALIFTA DOTS Leaderboard: see where you stack up">
-<meta name="twitter:description" content="An opt-in, bodyweight-adjusted DOTS leaderboard for real lifters.">
+<meta name="twitter:title" content="DOTS leaderboard: powerlifters ranked by DOTS">
+<meta name="twitter:description" content="A powerlifting leaderboard ranked by DOTS score, for men and women, with weight class and total in kg or lb. Free to join, and only lifters who opt in are listed.">
 <meta name="twitter:image" content="https://www.powalifta.com/og-home.jpg">
 <meta name="twitter:image:alt" content="The powerlifting app for coaches and their lifters: Sam’s laptop with his lifters and Arjun’s page, and Arjun’s phone mid-session, his top set of 182.5 kg for 5 ready to log.">
 <script>/* The theme: on the website the visitor's own setting, followed live (the stored powa-theme is the dashboards' own); inside the iPhone app its stored theme, as before. */(function(){try{var h=document.documentElement,C=window.Capacitor,app=h.classList.contains('native')||!!(C&&C.isNativePlatform&&C.isNativePlatform());var q=window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)');var s=app?localStorage.getItem('powa-theme'):null;var t=(s==='light'||s==='dark')?s:(q&&q.matches?'light':'dark');h.setAttribute('data-theme',t);if(t==='light'){var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content','#ffffff');}if(!app&&q&&q.addEventListener)q.addEventListener('change',function(e){var v=e.matches?'light':'dark';if(window.applyTheme)applyTheme(v);else{h.setAttribute('data-theme',v);var c=document.querySelector('meta[name="theme-color"]');if(c)c.setAttribute('content',v==='light'?'#ffffff':'#0b0b0c');}});}catch(e){}})();</script>
@@ -41,6 +41,16 @@
 <script defer src="error-log.js"></script>
 <script defer src="/site-menu.js"></script>
 <script defer src="cookie-consent.js"></script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://www.powalifta.com/" },
+    { "@type": "ListItem", "position": 2, "name": "DOTS leaderboard", "item": "https://www.powalifta.com/leaderboard.html" }
+  ]
+}
+</script>
 </head>
 <body class="site">
 
@@ -62,7 +72,7 @@
 <main id="lbRoot" class="s-wrap lb-body">
   <header class="s-page-head">
     <h1>DOTS leaderboard</h1>
-    <p>Lifters ranked by DOTS, a score that adjusts for bodyweight. Only lifters who chose to be listed appear. Publish your numbers to join, or just see where you’d land.</p>
+    <p>Powerlifters ranked by DOTS score, so every weight class shares one board. Only lifters who chose to be listed appear.</p>
   </header>
 
   <div class="lb-main">
@@ -91,6 +101,18 @@
       <div class="lb-empty dim">Loading the board…</div>
     </div>
   </div>
+
+  <div class="s-prose lb-about">
+    <h2>How the DOTS leaderboard works</h2>
+    <p>The highest DOTS score is first. If two lifters tie, they share the rank. Use Men and Women to see one or the other, and kg or lbs to change the totals.</p>
+    <p>The total is an estimate from training: the best estimated max for each of squat, bench and deadlift, from sets logged in POWALIFTA. It is not a meet result, and it is not checked by a referee.</p>
+
+    <h2>What is a DOTS score?</h2>
+    <p>DOTS adjusts a total for bodyweight and sex, so a 60 kg lifter and a 120 kg lifter can be ranked together. Read <a href="/guide-dots.html">what DOTS means and what a good score is</a>, or score any total with <a href="/tools-dots.html">the DOTS calculator</a>.</p>
+
+    <h2>How do I get on the board?</h2>
+    <p>Create a free account, log a squat, a bench and a deadlift, and add your bodyweight. Then open You, tap Leaderboard and switch it on. Your name, country flag, sex, weight class, total and DOTS are then public. You can take yourself off at any time.</p>
+  </div>
 </main>
 
 <footer class="foot">
@@ -101,7 +123,7 @@
     </div>
     <nav class="foot-cols" aria-label="More">
       <div><p class="fc-h">Coaching</p><a href="/for-coaches.html">For coaches</a><a href="/coach.html?demo=1">Coach demo</a><a href="/#meet">Meet day</a><a class="web-only" href="/#pricing">Pricing</a><a href="/switch.html">Bring your history in</a><a href="/vs-google-sheets.html">Coming from Google Sheets</a></div>
-      <div><p class="fc-h">Learn</p><a href="/guides.html">Guides</a><a href="/faq.html">Questions</a><a href="/leaderboard.html">Leaderboard</a></div>
+      <div><p class="fc-h">Learn</p><a href="/tools.html">Tools</a><a href="/guides.html">Guides</a><a href="/faq.html">Questions</a><a href="/leaderboard.html">Leaderboard</a></div>
       <div><p class="fc-h">POWALIFTA</p><a href="/about.html">About</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></div>
     </nav>
     <p class="foot-c"><span>© 2026 POWALIFTA. Sam and his lifters are the demo&nbsp;team.</span></p>
@@ -134,7 +156,7 @@ function renderCta() {
   const left = el('div', {});
   if (_lbUser) {
     left.appendChild(el('div', { class: 'lcc-t' }, 'Want on the board?'));
-    left.appendChild(el('div', { class: 'lcc-s' }, 'Publish your numbers from your strength-score card. One tap, and you can leave anytime.'));
+    left.appendChild(el('div', { class: 'lcc-s' }, 'Publish your numbers from Leaderboard on your You screen. One tap, and you can leave any time.'));
     card.appendChild(left);
     card.appendChild(el('a', { class: 'btn btn-primary btn-sm', href: 'athlete.html#progress' }, 'Go to my dashboard'));
   } else {
